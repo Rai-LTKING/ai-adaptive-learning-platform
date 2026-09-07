@@ -1,0 +1,31 @@
+{
+  "name": "khoaluanlms-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI-Driven Adaptive Learning Platform with Learning Analytics and Collaborative Workspace",
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces",
+    "dev:api": "npm run dev --workspace=services/lms-api",
+    "dev:web": "npm run dev --workspace=apps/web",
+    "build": "npm run build --workspaces",
+    "db:generate": "prisma generate --schema=./packages/database/prisma/schema.prisma",
+    "db:push": "prisma db push --schema=./packages/database/prisma/schema.prisma",
+    "db:seed": "ts-node ./packages/database/prisma/seed.ts",
+    "db:studio": "prisma studio --schema=./packages/database/prisma/schema.prisma"
+  },
+  "keywords": [
+    "lms",
+    "adaptive-learning",
+    "learning-analytics",
+    "microservices",
+    "ai-tutor",
+    "rag"
+  ],
+  "author": "Le Minh Tuan & Le Huynh Cong Tiep",
+  "license": "MIT"
+}

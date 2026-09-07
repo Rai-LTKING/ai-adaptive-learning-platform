@@ -1,0 +1,109 @@
+"AI-Driven Adaptive Learning Platform with Learning Analytics and Collaborative Workspace
+
+Nền tảng học tập thích ứng thông minh ứng dụng Trí tuệ nhân tạo, Learning Analytics và Không gian cộng tác học tập"	"Mục tiêu tổng quát: Xây dựng nền tảng học tập thông minh tích hợp Learning Analytics, Adaptive Learning, Artificial Intelligence, Collaborative Workspace và AI Academic Assistant nhằm hỗ trợ người học cá nhân hóa quá trình học tập, hỗ trợ giảng viên theo dõi hiệu quả giảng dạy và dự đoán sớm nguy cơ học tập.
+
+Mục tiêu cụ thể:
+-	Thu thập dữ liệu hành vi học tập từ LMS.
+-	Phân tích mức độ tương tác và hiệu quả học tập bằng Learning Analytics.
+-	Xây dựng mô hình Machine Learning dự đoán: Dropout Risk, Performance Risk, Learning Progress
+-	Xây dựng Adaptive Learning Engine để cá nhân hóa lộ trình học.
+-	Xây dựng AI Tutor hỗ trợ hỏi đáp học tập dựa trên tài liệu môn học (RAG).
+-	Tự động sinh: Quiz, Flashcard, Learning Notes, Lesson Summary 
+-	Xây dựng Collaborative Workspace hỗ trợ học nhóm.
+-	Xây dựng Dashboard dành cho giảng viên và sinh viên."	"1. Hệ thống LMS thông minh
+• Đăng ký và quản lý khóa học.
+• Quản lý bài học, tài liệu, bài tập, quiz.
+• Theo dõi điểm số và tiến độ học tập.
+
+2. Module học trực tuyến và cộng tác
+• Tích hợp lớp học trực tuyến (Jitsi Meet).
+• Chat, chia sẻ ghi chú và học nhóm thời gian thực.
+• Thông báo và nhắc nhở theo thời gian thực.
+
+3. Dashboard Learning Analytics
+• Engagement Score.
+• Completion Rate.
+• Learning Progress.
+• Performance & Dropout Risk.
+• Dashboard thống kê và báo cáo học tập.
+
+4. AI Learning Assistant
+• Dự đoán nguy cơ học kém và bỏ học.
+• AI Tutor hỗ trợ học tập và hỏi đáp.
+• Tự động tạo Quiz, Flashcard và tóm tắt bài học.
+• Gợi ý lộ trình học tập, tài liệu và bài luyện tập.
+• Semantic Search trên tài liệu học tập.
+
+5. Khả năng ứng dụng
+• Trường đại học.
+• Trung tâm đào tạo.
+• Doanh nghiệp EdTech.
+• Nền tảng E-learning thương mại."	"Admin
+• Quản lý người dùng và phân quyền (RBAC).
+• Quản lý khóa học, danh mục và cấu hình hệ thống.
+• Quản lý Dashboard, AI Service và thống kê.
+
+Instructor (Giảng viên)
+• Tạo khóa học, bài giảng, bài tập và quiz.
+• Tổ chức lớp học trực tuyến.
+• Theo dõi Learning Analytics và cảnh báo rủi ro học tập.
+• Quản lý kết quả học tập và phản hồi cho sinh viên.
+
+Student (Người học)
+• Đăng ký và tham gia khóa học trực tuyến.
+• Xem bài giảng, làm bài tập và quiz.
+• Theo dõi tiến độ học tập và Learning Analytics cá nhân.
+• Sử dụng AI Learning Assistant để hỗ trợ học tập.
+
+Công nghệ AI áp dụng
+• Machine Learning: dự đoán Dropout Risk và Performance Risk.
+• LLM + RAG: AI Tutor hỗ trợ học tập theo tài liệu môn học.
+• Recommendation System: gợi ý lộ trình học, tài liệu và bài luyện tập.
+• NLP: tóm tắt bài học, tạo Quiz/Flashcard và Semantic Search.
+
+Kiến trúc công nghệ
+Frontend: Next.js + React Native (Mobile)
+→ Backend: NestJS (REST API + WebSocket)
+→ PostgreSQL + Redis + RabbitMQ
+→ AI Service: FastAPI + LangChain + LLM + Qdrant (Vector Database)
+→ Docker Deployment"	"•	Kiến thức về Next.js, React Native, NestJS, TypeScript và RESTful API. 
+•	Kiến thức về PostgreSQL, Prisma ORM và thiết kế cơ sở dữ liệu. 
+•	Kiến thức về Redis, RabbitMQ, WebSocket và hệ thống Realtime. 
+•	Kiến thức cơ bản về Python, FastAPI, Machine Learning và NLP. 
+•	Hiểu biết về LLM, LangChain, RAG và Vector Database (Qdrant). 
+•	Kỹ năng sử dụng Docker, Git, CI/CD và triển khai hệ thống. 
+•	Dataset giáo dục (OULAD, Moodle hoặc dữ liệu mô phỏng từ LMS)."	"•	Nền tảng Smart LMS hoàn chỉnh hỗ trợ học tập trực tuyến.
+•	Hệ thống Adaptive Learning cá nhân hóa lộ trình học tập.
+•	Dashboard Learning Analytics trực quan.
+•	Collaborative Workspace hỗ trợ học nhóm theo thời gian thực.
+•	AI Learning Assistant hỗ trợ hỏi đáp, tạo Quiz, Flashcard và tóm tắt bài học.
+•	Hệ thống Recommendation và Semantic Search trên tài liệu học tập.
+•	Notification Engine hoạt động theo thời gian thực.
+•	Ứng dụng Mobile đồng bộ với hệ thống Web.
+•	Hệ thống xác thực JWT, phân quyền RBAC và kiến trúc Microservices.
+•	Mô hình AI được đánh giá bằng Accuracy, Precision, Recall, F1-score, ROC-AUC và NDCG.
+•	Bộ tài liệu đầy đủ gồm SRS, UML, ERD, tài liệu thiết kế kiến trúc, mã nguồn và tài liệu API.
+•	Hệ thống được container hóa bằng Docker và có khả năng triển khai trên máy chủ hoặc nền tảng Cloud."
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					

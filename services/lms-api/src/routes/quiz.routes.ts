@@ -1,0 +1,245 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { Role, QuestionType } from '@prisma/client';
+import { prisma } from '../prisma';
+import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
+
+const router = Router();
+
+const createQuizSchema = z.object({
+  lesson_id: z.string().uuid(),
+  title: z.string().min(3),
+  time_limit: z.number().int().min(1).default(15),
+  pass_percentage: z.number().min(0).max(100).default(60.0)
+});
+
+const createQuestionSchema = z.object({
+  content: z.string().min(3),
+  type: z.enum(['MCQ', 'TRUE_FALSE', 'SHORT_ANSWER']).default('MCQ'),
+  options: z.array(z.string()).min(2),
+  correct_answer: z.string().min(1),
+  explanation: z.string().optional()
+});
+
+const submitQuizSchema = z.object({
+  answers: z.array(
+    z.object({
+      questionId: z.string().uuid(),
+      selectedAnswer: z.string()
+    })
+  )
+});
+
+// 1. Get Quiz by ID
+router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const isTeacher = req.user!.role === Role.INSTRUCTOR || req.user!.role === Role.ADMIN;
+
+    const quiz = await prisma.quizzes.findUnique({
+      where: { id },
+      include: {
+        questions: true,
+        lesson: {
+          select: { id: true, title: true, course_id: true }
+        }
+      }
+    });
+
+    if (!quiz) {
+      return res.status(404).json({ success: false, message: 'Bài kiểm tra không tồn tại.' });
+    }
+
+    // Hide answers if student
+    const sanitizedQuestions = quiz.questions.map((q) => {
+      if (isTeacher) return q;
+      const { correct_answer, explanation, ...rest } = q;
+      return rest;
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        quiz: {
+          ...quiz,
+          questions: sanitizedQuestions
+        }
+      }
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 2. Create Quiz (Instructor/Admin)
+router.post('/', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    const validated = createQuizSchema.parse(req.body);
+
+    const quiz = await prisma.quizzes.create({
+      data: validated
+    });
+
+    return res.status(201).json({ success: true, data: { quiz } });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ success: false, message: error.errors[0].message });
+    }
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 3. Add Question to Quiz (Instructor/Admin)
+router.post('/:id/questions', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const validated = createQuestionSchema.parse(req.body);
+
+    const question = await prisma.questions.create({
+      data: {
+        quiz_id: id,
+        content: validated.content,
+        type: validated.type as QuestionType,
+        options: validated.options,
+        correct_answer: validated.correct_answer,
+        explanation: validated.explanation
+      }
+    });
+
+    return res.status(201).json({ success: true, data: { question } });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ success: false, message: error.errors[0].message });
+    }
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 4. Submit Quiz & Auto Grading (Student) - Tuần 6 Core Requirement!
+router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user!.id;
+    const validated = submitQuizSchema.parse(req.body);
+
+    const quiz = await prisma.quizzes.findUnique({
+      where: { id },
+      include: {
+        questions: true,
+        lesson: true
+      }
+    });
+
+    if (!quiz) {
+      return res.status(404).json({ success: false, message: 'Quiz không tồn tại.' });
+    }
+
+    const totalQuestions = quiz.questions.length;
+    if (totalQuestions === 0) {
+      return res.status(400).json({ success: false, message: 'Quiz chưa có câu hỏi nào.' });
+    }
+
+    let totalCorrect = 0;
+    const answersMap = new Map(validated.answers.map((a) => [a.questionId, a.selectedAnswer.trim()]));
+
+    const reviewDetails = quiz.questions.map((q) => {
+      const selected = answersMap.get(q.id) || '';
+      // Simple match (handles "A" or "A. ..." or direct text)
+      const isCorrect = selected.toLowerCase().startsWith(q.correct_answer.toLowerCase()) ||
+                        selected.toLowerCase() === q.correct_answer.toLowerCase();
+
+      if (isCorrect) {
+        totalCorrect += 1;
+      }
+
+      return {
+        questionId: q.id,
+        content: q.content,
+        type: q.type,
+        options: q.options,
+        selectedAnswer: selected,
+        correctAnswer: q.correct_answer,
+        isCorrect,
+        explanation: q.explanation
+      };
+    });
+
+    // Score on scale 10
+    const rawScore = (totalCorrect / totalQuestions) * 10;
+    const score = Math.round(rawScore * 10) / 10;
+
+    // Passing criteria
+    const passScore = (quiz.pass_percentage / 100) * 10;
+    const isPassed = score >= passScore;
+
+    // Save attempt
+    const attempt = await prisma.quiz_Attempts.create({
+      data: {
+        user_id: userId,
+        quiz_id: id,
+        score,
+        total_correct: totalCorrect,
+        is_passed: isPassed,
+        finished_at: new Date()
+      }
+    });
+
+    // Log Activity Event
+    await prisma.activity_Logs.create({
+      data: {
+        user_id: userId,
+        event_type: 'QUIZ_SUBMIT',
+        entity_type: 'QUIZ',
+        entity_id: id,
+        metadata: {
+          course_id: quiz.lesson.course_id,
+          score,
+          total_correct: totalCorrect,
+          total_questions: totalQuestions,
+          is_passed: isPassed
+        }
+      }
+    });
+
+    return res.json({
+      success: true,
+      message: isPassed ? '🎉 Chúc mừng bạn đã vượt qua bài kiểm tra!' : 'Rất tiếc bạn chưa đạt điểm qua môn. Hãy ôn tập lại nhé!',
+      data: {
+        attemptId: attempt.id,
+        score,
+        totalCorrect,
+        totalQuestions,
+        passPercentage: quiz.pass_percentage,
+        isPassed,
+        reviewDetails
+      }
+    });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ success: false, message: error.errors[0].message });
+    }
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 5. Get User Quiz Attempts History
+router.get('/:id/attempts', authenticateToken, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user!.id;
+
+    const attempts = await prisma.quiz_Attempts.findMany({
+      where: {
+        quiz_id: id,
+        user_id: userId
+      },
+      orderBy: { started_at: 'desc' }
+    });
+
+    return res.json({ success: true, data: { attempts } });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+export default router;

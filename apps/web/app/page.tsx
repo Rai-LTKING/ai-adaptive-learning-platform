@@ -1,0 +1,304 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useAuth } from '../lib/auth-context';
+import { fetchApi } from '../lib/api';
+import { BookOpen, Users, PlayCircle, Award, Sparkles, CheckCircle2, Clock, ChevronRight, BarChart2 } from 'lucide-react';
+
+interface Course {
+  id: string;
+  title: string;
+  description: string;
+  thumbnail_url: string;
+  level: string;
+  status: string;
+  instructor: {
+    id: string;
+    full_name: string;
+    avatar_url: string;
+  };
+  category: {
+    id: string;
+    name: string;
+  };
+  _count: {
+    lessons: number;
+    enrollments: number;
+  };
+}
+
+interface EnrolledCourse {
+  id: string;
+  progress_percentage: number;
+  status: string;
+  course: Course;
+}
+
+export default function HomePage() {
+  const { user } = useAuth();
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
+  const [myCourses, setMyCourses] = useState<EnrolledCourse[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadData() {
+      try {
+        const [coursesRes, catRes] = await Promise.all([
+          fetchApi('/courses'),
+          fetchApi('/categories')
+        ]);
+
+        if (coursesRes.success) setCourses(coursesRes.data.courses);
+        if (catRes.success) setCategories(catRes.data.categories);
+
+        if (user) {
+          try {
+            const enrollRes = await fetchApi('/enrollments/my-courses');
+            if (enrollRes.success) setMyCourses(enrollRes.data.enrollments);
+          } catch (e) {
+            // Not enrolled or not student
+          }
+        }
+      } catch (err) {
+        console.error('Lỗi tải dữ liệu:', err);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    loadData();
+  }, [user]);
+
+  const filteredCourses = selectedCategory === 'ALL'
+    ? courses
+    : courses.filter((c) => c.category?.id === selectedCategory);
+
+  return (
+    <div className="min-h-screen">
+      {/* 1. Hero Section */}
+      <section className="relative overflow-hidden bg-gradient-to-b from-indigo-900 via-brand-900 to-slate-900 text-white pt-16 pb-20 px-4 sm:px-6 lg:px-8">
+        <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]"></div>
+        <div className="relative max-w-5xl mx-auto text-center space-y-6">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-indigo-200 text-xs font-semibold">
+            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+            Khóa Luận Tốt Nghiệp • Microservices & AI-Driven Architecture
+          </div>
+
+          <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight sm:leading-none text-white">
+            Nền Tảng Học Tập Thích Ứng Thông Minh
+          </h1>
+          <p className="text-base sm:text-xl text-indigo-200 max-w-3xl mx-auto font-light">
+            Tích hợp <span className="text-white font-medium">Learning Analytics</span>, mô hình dự đoán rủi ro học tập, trợ lý ảo <span className="text-white font-medium">AI Tutor RAG</span> và lớp học cộng tác trực tuyến.
+          </p>
+
+          {/* Quick Metrics */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-3xl mx-auto pt-6 text-left">
+            <div className="bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
+              <p className="text-xs text-indigo-300 font-medium">Kiến trúc</p>
+              <p className="text-lg font-bold text-white mt-0.5">Microservices</p>
+            </div>
+            <div className="bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
+              <p className="text-xs text-indigo-300 font-medium">Database ERD</p>
+              <p className="text-lg font-bold text-white mt-0.5">22 Thực Thể</p>
+            </div>
+            <div className="bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
+              <p className="text-xs text-indigo-300 font-medium">Event Broker</p>
+              <p className="text-lg font-bold text-white mt-0.5">RabbitMQ & Redis</p>
+            </div>
+            <div className="bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
+              <p className="text-xs text-indigo-300 font-medium">AI & Vector DB</p>
+              <p className="text-lg font-bold text-white mt-0.5">RAG + Qdrant</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. My Learning Section (If enrolled courses exist) */}
+      {myCourses.length > 0 && (
+        <section id="my-learning" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
+                <BookOpen className="w-6 h-6 text-brand-600" />
+                Khóa học của tôi
+              </h2>
+              <p className="text-sm text-slate-500 mt-1">Tiếp tục tiến độ học tập và làm bài kiểm tra</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {myCourses.map((item) => (
+              <div
+                key={item.id}
+                className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between text-xs mb-3">
+                    <span className="font-semibold text-brand-600 bg-brand-50 px-2.5 py-1 rounded-md">
+                      {item.course.category?.name || 'Khóa học'}
+                    </span>
+                    <span
+                      className={`font-semibold px-2 py-0.5 rounded ${
+                        item.progress_percentage >= 100
+                          ? 'bg-emerald-50 text-emerald-600'
+                          : 'bg-amber-50 text-amber-600'
+                      }`}
+                    >
+                      {item.progress_percentage >= 100 ? 'Đã hoàn thành' : 'Đang học'}
+                    </span>
+                  </div>
+
+                  <h3 className="font-bold text-base text-slate-800 line-clamp-2 mb-2">
+                    {item.course.title}
+                  </h3>
+
+                  {/* Progress Bar */}
+                  <div className="mt-4">
+                    <div className="flex items-center justify-between text-xs font-semibold text-slate-600 mb-1">
+                      <span>Tiến độ</span>
+                      <span>{item.progress_percentage}%</span>
+                    </div>
+                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-brand-600 rounded-full transition-all duration-500"
+                        style={{ width: `${item.progress_percentage}%` }}
+                      ></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-xs text-slate-500 flex items-center gap-1">
+                    <PlayCircle className="w-4 h-4 text-slate-400" />
+                    {item.course._count?.lessons || 0} bài học
+                  </span>
+                  <Link
+                    href={`/courses/${item.course.id}/learn`}
+                    className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700"
+                  >
+                    Vào học ngay <ChevronRight className="w-4 h-4" />
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 3. Catalog Section */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+          <div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
+              Khám Phá Khóa Học
+            </h2>
+            <p className="text-sm text-slate-500 mt-1">
+              Chương trình đào tạo chuẩn kỹ sư phần mềm và chuyên gia AI
+            </p>
+          </div>
+
+          {/* Category Filter Pills */}
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setSelectedCategory('ALL')}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                selectedCategory === 'ALL'
+                  ? 'bg-brand-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              Tất cả ({courses.length})
+            </button>
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                  selectedCategory === cat.id
+                    ? 'bg-brand-600 text-white shadow-sm'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {cat.name}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {isLoading ? (
+          <div className="text-center py-20 text-slate-400">Đang tải dữ liệu khóa học...</div>
+        ) : filteredCourses.length === 0 ? (
+          <div className="text-center py-16 bg-white rounded-2xl border border-dashed border-slate-300">
+            <p className="text-slate-500 font-medium">Chưa có khóa học nào trong danh mục này.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {filteredCourses.map((course) => (
+              <div
+                key={course.id}
+                className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between"
+              >
+                <div>
+                  {/* Thumbnail */}
+                  <div className="relative h-48 w-full bg-slate-100 overflow-hidden">
+                    <img
+                      src={course.thumbnail_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80'}
+                      alt={course.title}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-700 shadow-sm">
+                      {course.category?.name}
+                    </div>
+                    <div className="absolute top-3 right-3 bg-slate-900/80 backdrop-blur-md text-white px-2 py-0.5 rounded text-[10px] font-semibold uppercase">
+                      {course.level}
+                    </div>
+                  </div>
+
+                  {/* Body */}
+                  <div className="p-6">
+                    <h3 className="font-bold text-lg text-slate-900 line-clamp-2 hover:text-brand-600 transition-colors">
+                      <Link href={`/courses/${course.id}`}>{course.title}</Link>
+                    </h3>
+                    <p className="text-slate-600 text-sm mt-2 line-clamp-3 leading-relaxed">
+                      {course.description}
+                    </p>
+
+                    {/* Instructor */}
+                    <div className="flex items-center gap-3 mt-5 pt-4 border-t border-slate-100">
+                      <img
+                        src={course.instructor?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(course.instructor?.full_name || 'GV')}`}
+                        alt={course.instructor?.full_name}
+                        className="w-8 h-8 rounded-full ring-2 ring-slate-100 object-cover"
+                      />
+                      <div className="text-xs">
+                        <p className="font-semibold text-slate-800">{course.instructor?.full_name}</p>
+                        <p className="text-slate-400">Giảng viên phụ trách</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Footer action */}
+                <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-xs text-slate-500 flex items-center gap-1.5 font-medium">
+                    <BookOpen className="w-4 h-4 text-slate-400" />
+                    {course._count?.lessons || 0} bài học
+                  </span>
+                  <Link
+                    href={`/courses/${course.id}`}
+                    className="px-4 py-2 text-xs font-bold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-sm transition-all"
+                  >
+                    Xem chi tiết
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

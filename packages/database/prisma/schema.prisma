@@ -1,0 +1,515 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// -------------------------------------------------------------
+// ENUMS
+// -------------------------------------------------------------
+
+enum Role {
+  ADMIN
+  INSTRUCTOR
+  STUDENT
+}
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CourseLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum ParsedStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+enum QuestionType {
+  MCQ
+  TRUE_FALSE
+  SHORT_ANSWER
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  DROPPED
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum RecommendationStatus {
+  PENDING
+  ACCEPTED
+  SKIPPED
+}
+
+enum MessageSender {
+  USER
+  AI_ASSISTANT
+}
+
+enum VirtualClassStatus {
+  SCHEDULED
+  LIVE
+  ENDED
+}
+
+enum WorkspaceRole {
+  OWNER
+  MEMBER
+}
+
+enum NotificationType {
+  SYSTEM
+  AI_ALERT
+  REMINDER
+  CLASS
+}
+
+// -------------------------------------------------------------
+// 1. CORE USER & AUTH
+// -------------------------------------------------------------
+
+model Users {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  password_hash String
+  full_name     String
+  role          Role      @default(STUDENT)
+  avatar_url    String?
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+
+  // Relationships
+  instructed_courses        Courses[]                  @relation("InstructorCourses")
+  enrollments               Enrollments[]
+  lesson_completions        Lesson_Completions[]
+  quiz_attempts             Quiz_Attempts[]
+  activity_logs             Activity_Logs[]
+  ai_predictions            AI_Analytics_Predictions[]
+  adaptive_learning_paths   Adaptive_Learning_Paths[]
+  flashcards                Flashcards[]
+  ai_tutor_conversations    AI_Tutor_Conversations[]
+  hosted_classes            Virtual_Classes[]          @relation("InstructorVirtualClasses")
+  attendance_logs           Attendance_Logs[]
+  created_workspaces        Workspaces[]               @relation("CreatedWorkspaces")
+  workspace_memberships     Workspace_Members[]
+  shared_notes              Shared_Notes[]
+  chat_messages             Chat_Messages[]
+  notifications             Notifications[]
+
+  @@map("users")
+}
+
+// -------------------------------------------------------------
+// 2. CATEGORIES & COURSES
+// -------------------------------------------------------------
+
+model Categories {
+  id          String    @id @default(uuid())
+  name        String
+  slug        String    @unique
+  description String?
+
+  courses     Courses[]
+
+  @@map("categories")
+}
+
+model Courses {
+  id            String        @id @default(uuid())
+  instructor_id String
+  category_id   String
+  title         String
+  description   String?       @db.Text
+  thumbnail_url String?
+  status        CourseStatus  @default(DRAFT)
+  level         CourseLevel   @default(BEGINNER)
+  created_at    DateTime      @default(now())
+  updated_at    DateTime      @updatedAt
+
+  instructor    Users         @relation("InstructorCourses", fields: [instructor_id], references: [id], onDelete: Cascade)
+  category      Categories    @relation(fields: [category_id], references: [id], onDelete: Restrict)
+  lessons       Lessons[]
+  enrollments   Enrollments[]
+  ai_predictions AI_Analytics_Predictions[]
+  adaptive_paths Adaptive_Learning_Paths[]
+  ai_conversations AI_Tutor_Conversations[]
+  virtual_classes Virtual_Classes[]
+  workspaces    Workspaces[]
+
+  @@map("courses")
+}
+
+// -------------------------------------------------------------
+// 3. LESSONS & MATERIALS (WITH RAG VECTOR STORE)
+// -------------------------------------------------------------
+
+model Lessons {
+  id           String             @id @default(uuid())
+  course_id    String
+  title        String
+  content      String?            @db.Text
+  video_url    String?
+  order_index  Int                @default(0)
+  is_preview   Boolean            @default(false)
+  summary      String?            @db.Text
+  created_at   DateTime           @default(now())
+
+  course       Courses            @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  materials    Course_Materials[]
+  quizzes      Quizzes[]
+  flashcards   Flashcards[]
+  completions  Lesson_Completions[]
+  recommended_in Adaptive_Learning_Paths[] @relation("RecommendedLesson")
+
+  @@map("lessons")
+}
+
+model Course_Materials {
+  id            String              @id @default(uuid())
+  lesson_id     String
+  file_name     String
+  file_url      String
+  file_type     String
+  parsed_status ParsedStatus        @default(PENDING)
+  uploaded_at   DateTime            @default(now())
+
+  lesson        Lessons             @relation(fields: [lesson_id], references: [id], onDelete: Cascade)
+  vector_chunks Vector_Store_Chunks[]
+
+  @@map("course_materials")
+}
+
+model Vector_Store_Chunks {
+  id              String           @id @default(uuid())
+  material_id     String
+  qdrant_point_id String           @db.VarChar(64)
+  content_chunk   String           @db.Text
+  chunk_index     Int
+  metadata        Json?
+
+  material        Course_Materials @relation(fields: [material_id], references: [id], onDelete: Cascade)
+
+  @@map("vector_store_chunks")
+}
+
+// -------------------------------------------------------------
+// 4. QUIZZES, QUESTIONS & ATTEMPTS
+// -------------------------------------------------------------
+
+model Quizzes {
+  id              String          @id @default(uuid())
+  lesson_id       String
+  title           String
+  time_limit      Int             @default(15) // Minutes
+  pass_percentage Float           @default(60.0)
+  is_ai_generated Boolean         @default(false)
+  created_at      DateTime        @default(now())
+
+  lesson          Lessons         @relation(fields: [lesson_id], references: [id], onDelete: Cascade)
+  questions       Questions[]
+  attempts        Quiz_Attempts[]
+
+  @@map("quizzes")
+}
+
+model Questions {
+  id              String        @id @default(uuid())
+  quiz_id         String
+  content         String        @db.Text
+  type            QuestionType  @default(MCQ)
+  options         Json?         // JSON array: ["A. ...", "B. ...", ...]
+  correct_answer  String        // e.g. "A" or "True"
+  explanation     String?       @db.Text
+  is_ai_generated Boolean       @default(false)
+
+  quiz            Quizzes       @relation(fields: [quiz_id], references: [id], onDelete: Cascade)
+
+  @@map("questions")
+}
+
+model Quiz_Attempts {
+  id            String    @id @default(uuid())
+  user_id       String
+  quiz_id       String
+  score         Float
+  total_correct Int
+  is_passed     Boolean
+  started_at    DateTime  @default(now())
+  finished_at   DateTime?
+
+  user          Users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  quiz          Quizzes   @relation(fields: [quiz_id], references: [id], onDelete: Cascade)
+
+  @@map("quiz_attempts")
+}
+
+// -------------------------------------------------------------
+// 5. ENROLLMENTS & LESSON COMPLETIONS
+// -------------------------------------------------------------
+
+model Enrollments {
+  id                  String           @id @default(uuid())
+  user_id             String
+  course_id           String
+  progress_percentage Float            @default(0.0)
+  status              EnrollmentStatus @default(ACTIVE)
+  enrolled_at         DateTime         @default(now())
+  last_accessed_at    DateTime         @default(now())
+
+  user                Users            @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  course              Courses          @relation(fields: [course_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, course_id])
+  @@map("enrollments")
+}
+
+model Lesson_Completions {
+  id           String   @id @default(uuid())
+  user_id      String
+  lesson_id    String
+  completed_at DateTime @default(now())
+
+  user         Users    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  lesson       Lessons  @relation(fields: [lesson_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, lesson_id])
+  @@map("lesson_completions")
+}
+
+// -------------------------------------------------------------
+// 6. LEARNING ANALYTICS & AI PREDICTIONS
+// -------------------------------------------------------------
+
+model Activity_Logs {
+  id          String   @id @default(uuid())
+  user_id     String
+  event_type  String   @db.VarChar(50)
+  entity_type String   @db.VarChar(50)
+  entity_id   String?
+  metadata    Json?
+  created_at  DateTime @default(now())
+
+  user        Users    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, created_at])
+  @@index([event_type, created_at])
+  @@map("activity_logs")
+}
+
+model AI_Analytics_Predictions {
+  id                    String    @id @default(uuid())
+  user_id               String
+  course_id             String
+  dropout_risk_score    Float
+  predicted_performance Float
+  engagement_score      Float
+  risk_level            RiskLevel @default(LOW)
+  computed_at           DateTime  @default(now())
+
+  user                  Users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  course                Courses   @relation(fields: [course_id], references: [id], onDelete: Cascade)
+
+  @@map("ai_analytics_predictions")
+}
+
+model Adaptive_Learning_Paths {
+  id                    String               @id @default(uuid())
+  user_id               String
+  course_id             String
+  recommended_lesson_id String
+  confidence_score      Float
+  reasoning             String?              @db.Text
+  status                RecommendationStatus @default(PENDING)
+  created_at            DateTime             @default(now())
+
+  user                  Users                @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  course                Courses              @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  recommended_lesson    Lessons              @relation("RecommendedLesson", fields: [recommended_lesson_id], references: [id], onDelete: Cascade)
+
+  @@map("adaptive_learning_paths")
+}
+
+// -------------------------------------------------------------
+// 7. FLASHCARDS (SPACED REPETITION SM-2)
+// -------------------------------------------------------------
+
+model Flashcards {
+  id                  String    @id @default(uuid())
+  user_id             String
+  lesson_id           String
+  front_side          String    @db.Text
+  back_side           String    @db.Text
+  repetition_interval Int       @default(1)
+  ease_factor         Float     @default(2.5)
+  next_review_at      DateTime?
+  is_ai_generated     Boolean   @default(false)
+  created_at          DateTime  @default(now())
+
+  user                Users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  lesson              Lessons   @relation(fields: [lesson_id], references: [id], onDelete: Cascade)
+
+  @@map("flashcards")
+}
+
+// -------------------------------------------------------------
+// 8. AI TUTOR (RAG CHAT)
+// -------------------------------------------------------------
+
+model AI_Tutor_Conversations {
+  id         String              @id @default(uuid())
+  user_id    String
+  course_id  String
+  title      String
+  created_at DateTime            @default(now())
+
+  user       Users               @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  course     Courses             @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  messages   AI_Tutor_Messages[]
+
+  @@map("ai_tutor_conversations")
+}
+
+model AI_Tutor_Messages {
+  id                String                 @id @default(uuid())
+  conversation_id   String
+  sender            MessageSender
+  message           String                 @db.Text
+  retrieved_sources Json?
+  created_at        DateTime               @default(now())
+
+  conversation      AI_Tutor_Conversations @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+
+  @@map("ai_tutor_messages")
+}
+
+// -------------------------------------------------------------
+// 9. VIRTUAL CLASSES (JITSI MEET) & ATTENDANCE
+// -------------------------------------------------------------
+
+model Virtual_Classes {
+  id              String              @id @default(uuid())
+  course_id       String
+  instructor_id   String
+  title           String
+  meeting_room_id String              @db.VarChar(100)
+  start_time      DateTime
+  end_time        DateTime
+  status          VirtualClassStatus  @default(SCHEDULED)
+
+  course          Courses             @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  instructor      Users               @relation("InstructorVirtualClasses", fields: [instructor_id], references: [id], onDelete: Cascade)
+  attendance_logs Attendance_Logs[]
+
+  @@map("virtual_classes")
+}
+
+model Attendance_Logs {
+  id               String          @id @default(uuid())
+  class_id         String
+  user_id          String
+  joined_at        DateTime        @default(now())
+  left_at          DateTime?
+  duration_minutes Int?
+
+  class            Virtual_Classes @relation(fields: [class_id], references: [id], onDelete: Cascade)
+  user             Users           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("attendance_logs")
+}
+
+// -------------------------------------------------------------
+// 10. COLLABORATIVE WORKSPACES, NOTES & CHAT
+// -------------------------------------------------------------
+
+model Workspaces {
+  id          String              @id @default(uuid())
+  course_id   String
+  created_by  String
+  name        String              @db.VarChar(150)
+  created_at  DateTime            @default(now())
+
+  course      Courses             @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  creator     Users               @relation("CreatedWorkspaces", fields: [created_by], references: [id], onDelete: Cascade)
+  members     Workspace_Members[]
+  notes       Shared_Notes[]
+  messages    Chat_Messages[]
+
+  @@map("workspaces")
+}
+
+model Workspace_Members {
+  id           String        @id @default(uuid())
+  workspace_id String
+  user_id      String
+  role         WorkspaceRole @default(MEMBER)
+  joined_at    DateTime      @default(now())
+
+  workspace    Workspaces    @relation(fields: [workspace_id], references: [id], onDelete: Cascade)
+  user         Users         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([workspace_id, user_id])
+  @@map("workspace_members")
+}
+
+model Shared_Notes {
+  id           String     @id @default(uuid())
+  workspace_id String
+  author_id    String
+  title        String     @db.VarChar(255)
+  content      String     @db.Text
+  updated_at   DateTime   @updatedAt
+
+  workspace    Workspaces @relation(fields: [workspace_id], references: [id], onDelete: Cascade)
+  author       Users      @relation(fields: [author_id], references: [id], onDelete: Cascade)
+
+  @@map("shared_notes")
+}
+
+model Chat_Messages {
+  id           String     @id @default(uuid())
+  workspace_id String
+  user_id      String
+  message      String     @db.Text
+  sent_at      DateTime   @default(now())
+
+  workspace    Workspaces @relation(fields: [workspace_id], references: [id], onDelete: Cascade)
+  user         Users      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("chat_messages")
+}
+
+// -------------------------------------------------------------
+// 11. NOTIFICATIONS
+// -------------------------------------------------------------
+
+model Notifications {
+  id         String           @id @default(uuid())
+  user_id    String
+  title      String           @db.VarChar(255)
+  message    String           @db.Text
+  type       NotificationType @default(SYSTEM)
+  is_read    Boolean          @default(false)
+  created_at DateTime         @default(now())
+
+  user       Users            @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}

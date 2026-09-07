@@ -1,0 +1,66 @@
+import express, { Request, Response, NextFunction } from 'express';
+import cors from 'cors';
+import dotenv from 'dotenv';
+
+// Load environment variables from root or local
+dotenv.config();
+
+import authRoutes from './routes/auth.routes';
+import categoryRoutes from './routes/category.routes';
+import courseRoutes from './routes/course.routes';
+import lessonRoutes from './routes/lesson.routes';
+import quizRoutes from './routes/quiz.routes';
+import enrollmentRoutes from './routes/enrollment.routes';
+import activityRoutes from './routes/activity.routes';
+
+const app = express();
+const PORT = process.env.PORT || 4000;
+
+// Middlewares
+app.use(cors({
+  origin: '*',
+  credentials: true
+}));
+app.use(express.json());
+
+// Request logging in dev
+app.use((req, res, next) => {
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
+  next();
+});
+
+// Health check
+app.get('/api/health', (req: Request, res: Response) => {
+  res.json({
+    status: 'healthy',
+    service: 'LMS Core & Auth API Service',
+    timestamp: new Date().toISOString()
+  });
+});
+
+// Register routes
+app.use('/api/auth', authRoutes);
+app.use('/api/categories', categoryRoutes);
+app.use('/api/courses', courseRoutes);
+app.use('/api/lessons', lessonRoutes);
+app.use('/api/quizzes', quizRoutes);
+app.use('/api/enrollments', enrollmentRoutes);
+app.use('/api/activity-logs', activityRoutes);
+
+// Global Error Handler
+app.use((err: any, req: Request, res: Response, next: NextFunction) => {
+  console.error('Unhandled Server Error:', err);
+  res.status(500).json({
+    success: false,
+    message: 'Đã xảy ra lỗi máy chủ nội bộ.',
+    error: process.env.NODE_ENV === 'development' ? err.message : undefined
+  });
+});
+
+app.listen(PORT, () => {
+  console.log(`
+🚀 LMS Core & Auth Service running at: http://localhost:${PORT}
+📚 API Health Check: http://localhost:${PORT}/api/health
+✨ Week 1 - Week 6 Features Ready!
+  `);
+});

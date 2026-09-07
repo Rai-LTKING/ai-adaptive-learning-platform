@@ -1,0 +1,114 @@
+PHỤ LỤC
+Phụ lục 1. Kế hoạch thực hiện đề tài
+Kế hoạch thực hiện đề tài “AI-Driven Adaptive Learning Platform with Learning Analytics and Collaborative Workspace – Nền tảng học tập thích ứng thông minh ứng dụng Trí tuệ nhân tạo, Learning Analytics và Không gian cộng tác học tập” được triển khai trong 15 tuần, từ ngày 03/08/2026 đến ngày 15/11/2026 theo phương pháp Agile/Scrum kết hợp quản lý mã nguồn Git và tích hợp liên tục (CI/CD). Nhóm thực hiện gồm Lê Minh Tuấn  và Lê Huỳnh Công Tiếp. Giai đoạn 1 tập trung khảo sát yêu cầu, phân tích ba vai trò Admin–Instructor–Student, nghiên cứu dữ liệu giáo dục OULAD/Moodle, xây dựng đặc tả SRS, kiến trúc tổng thể, lược đồ PostgreSQL và hợp đồng API/WebSocket. Giai đoạn 2 phát triển nền tảng LMS cốt lõi với NestJS, Prisma ORM, PostgreSQL, Redis và RabbitMQ; hoàn thiện xác thực JWT, phân quyền RBAC, quản lý khóa học, bài giảng, bài tập, quiz, chấm điểm và theo dõi tiến độ trên Web Next.js. Giai đoạn 3 xây dựng ứng dụng React Native, lớp học trực tuyến Jitsi Meet và không gian cộng tác thời gian thực gồm chat, ghi chú, học nhóm, thông báo. Giai đoạn 4 triển khai Learning Analytics, mô hình Machine Learning dự đoán Dropout Risk/Performance Risk, AI Service dùng FastAPI–LangChain–Qdrant, AI Tutor theo kỹ thuật RAG, Semantic Search, Recommendation System và các chức năng tự động tóm tắt, tạo Quiz/Flashcard. Giai đoạn cuối tích hợp toàn hệ thống, đánh giá mô hình bằng Accuracy, Precision, Recall, F1-score, ROC-AUC và NDCG, kiểm thử bảo mật–hiệu năng, đóng gói Docker, triển khai thử nghiệm và hoàn thiện SRS, UML, ERD, tài liệu kiến trúc, API, hướng dẫn sử dụng cùng báo cáo nghiệm thu.
+Phụ lục 2. Nhật ký thực hiện
+Tuần / Thời gian
+Công việc
+  Thành viên thực hiện
+Mức độ hoàn thành
+Ghi chú
+Tuần 01(Từ: 03/08/2026Đến: 09/08/2026)
+- Khảo sát yêu cầu, xác định phạm vi, phân tích vai trò Admin–Instructor–Student; lập Product Backlog và đặc tả SRS ban đầu.
+Cả nhóm 
+100%
+- Nghiên cứu bộ dữ liệu OULAD/Moodle, các chỉ số Learning Analytics và chuẩn bị dữ liệu mẫu phục vụ phân tích.
+Cả nhóm
+100%
+Tuần 02(Từ: 10/08/2026Đến: 16/08/2026)
+- Thiết kế kiến trúc tổng thể Microservice; xác định luồng REST API, WebSocket và Message Queue.
+Cả nhóm
+100%
+- Thiết kế ERD PostgreSQL, mô hình dữ liệu sự kiện học tập, wireframe Web/Mobile và hợp đồng tích hợp giao diện.
+Cả nhóm
+100%
+Tuần 03(Từ: 17/08/2026Đến: 23/08/2026)
+- Khởi tạo monorepo, NestJS, Prisma ORM, PostgreSQL; cấu hình Git workflow, CI/CD và Docker cho môi trường phát triển.
+Cả nhóm
+100%
+- Khởi tạo Next.js, React Native; xây dựng design system, cấu trúc điều hướng và bộ giao diện dùng chung.
+Cả nhóm
+100%
+Tuần 04(Từ: 24/08/2026Đến: 30/08/2026)
+- Xây dựng xác thực JWT, Refresh Token, RBAC và API quản lý tài khoản/người dùng theo ba vai trò.
+Lê Minh Tuấn 
+100%
+- Phát triển giao diện đăng nhập, hồ sơ cá nhân, quản lý người dùng và tích hợp luồng xác thực trên Web.
+Lê Huỳnh Công Tiếp
+100%
+Tuần 05(Từ: 31/08/2026Đến: 06/09/2026)
+- Xây dựng API danh mục, khóa học, ghi danh, bài học, tài liệu và cơ chế tải lên/quản lý học liệu.
+Lê Minh Tuấn 
+100%
+- Xây dựng giao diện quản lý khóa học cho Admin/Giảng viên và giao diện khám phá, đăng ký khóa học cho Sinh viên.
+Lê Huỳnh Công Tiếp
+100%
+Tuần 06(Từ: 07/09/2026Đến: 13/09/2026)
+- Phát triển API bài tập, quiz, nộp bài, chấm điểm, phản hồi và ghi nhận tiến độ hoàn thành bài học.
+Lê Minh Tuấn 
+100%
+- Hoàn thiện giao diện học bài, xem tài liệu, làm quiz/bài tập, xem điểm và theo dõi tiến độ cá nhân.
+Lê Huỳnh Công Tiếp
+100%
+Tuần 07(Từ: 14/09/2026Đến: 20/09/2026)
+- Tích hợp Redis, RabbitMQ, WebSocket; xây dựng Notification Engine và các sự kiện thời gian thực.
+Lê Minh Tuấn 
+100%
+- Xây dựng Collaborative Workspace: chat, ghi chú chia sẻ, nhóm học tập, thông báo và tích hợp lớp học Jitsi Meet.
+Lê Huỳnh Công Tiếp
+100%
+Tuần 08(Từ: 21/09/2026Đến: 27/09/2026)
+- Xây dựng cơ chế thu thập hành vi học tập, pipeline tổng hợp dữ liệu và API Learning Analytics.
+Lê Minh Tuấn 
+100%
+- Phát triển Dashboard cho Giảng viên/Sinh viên: Engagement Score, Completion Rate, Learning Progress và cảnh báo rủi ro.
+Lê Huỳnh Công Tiếp
+100%
+Tuần 09(Từ: 28/09/2026Đến: 04/10/2026)
+- Hoàn thiện API và cơ chế đồng bộ dữ liệu cho Mobile; tích hợp thông báo, khóa học và tiến độ học tập.
+Lê Minh Tuấn 
+100%
+- Phát triển ứng dụng React Native: tham gia khóa học, học bài, làm quiz, theo dõi tiến độ và nhận thông báo.
+Lê Huỳnh Công Tiếp
+100%
+Tuần 10(Từ: 05/10/2026Đến: 11/10/2026)
+- Khởi tạo AI Service bằng FastAPI; xây dựng pipeline nạp tài liệu, embedding, Qdrant và Semantic Search.
+Lê Minh Tuấn 
+100%
+- Tiền xử lý dữ liệu OULAD/Moodle, thiết kế đặc trưng và huấn luyện mô hình nền dự đoán Dropout Risk/Performance Risk.
+Lê Huỳnh Công Tiếp
+100%
+Tuần 11(Từ: 12/10/2026Đến: 18/10/2026)
+- Xây dựng AI Tutor theo RAG với LangChain/LLM, phân quyền truy cập tài liệu và cơ chế dẫn nguồn câu trả lời.
+Lê Minh Tuấn 
+100%
+- Tối ưu và đánh giá mô hình dự báo bằng Accuracy, Precision, Recall, F1-score, ROC-AUC; triển khai API suy luận.
+Lê Huỳnh Công Tiếp
+100%
+Tuần 12(Từ: 19/10/2026Đến: 25/10/2026)
+- Xây dựng Adaptive Learning Engine và Recommendation System; tích hợp gợi ý lộ trình, tài liệu và bài luyện tập.
+Lê Minh Tuấn 
+100%
+- Phát triển tóm tắt bài học, tạo Quiz/Flashcard và giao diện AI Learning Assistant/Semantic Search trên Web–Mobile.
+Lê Huỳnh Công Tiếp
+100%
+Tuần 13(Từ: 26/10/2026Đến: 01/11/2026)
+- Tích hợp các phân hệ, rà soát RBAC, luồng dữ liệu và xử lý lỗi; hoàn thiện Docker Compose và cấu hình triển khai.
+Lê Minh Tuấn 
+100%
+- Kiểm thử luồng người dùng đầu cuối trên Web/Mobile, đồng bộ giao diện và chuẩn bị dữ liệu/demo toàn hệ thống.
+Lê Huỳnh Công Tiếp
+100%
+Tuần 14(Từ: 02/11/2026Đến: 08/11/2026)
+- Thực hiện unit test, integration test, kiểm thử API, bảo mật và hiệu năng; tổng hợp lỗi và điều phối khắc phục.
+Lê Minh Tuấn 
+100%
+- Thực hiện E2E/UAT trên Web–Mobile, kiểm thử AI/Analytics, sửa lỗi giao diện và hoàn thiện trải nghiệm người dùng.
+Lê Huỳnh Công Tiếp
+100%
+Tuần 15(Từ: 09/11/2026Đến: 15/11/2026)
+- Hoàn thiện SRS, UML, ERD, tài liệu kiến trúc/API/triển khai; rà soát mã nguồn và chuẩn bị báo cáo nghiệm thu.
+Lê Minh Tuấn 
+100%
+- Hoàn thiện báo cáo dữ liệu và đánh giá AI, hướng dẫn sử dụng, video demo, slide thuyết trình và kịch bản bảo vệ.
+Lê Huỳnh Công Tiếp
+100%
