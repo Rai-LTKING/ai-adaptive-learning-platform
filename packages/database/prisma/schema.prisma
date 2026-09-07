@@ -94,6 +94,8 @@ model Users {
   role          Role      @default(STUDENT)
   avatar_url        String?
   is_verified       Boolean   @default(true)
+  is_locked         Boolean   @default(false)
+  lock_reason       String?
   instructor_status String?   @default("APPROVED") // "PENDING" | "APPROVED" | "REJECTED"
   created_at        DateTime  @default(now())
   updated_at        DateTime  @updatedAt

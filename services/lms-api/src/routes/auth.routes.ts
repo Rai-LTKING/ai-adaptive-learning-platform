@@ -179,6 +179,16 @@ router.post('/login', async (req, res) => {
       });
     }
 
+    // Kiểm tra tài khoản có bị khóa không
+    if (user.is_locked) {
+      return res.status(403).json({
+        success: false,
+        message: user.lock_reason
+          ? `Tài khoản của bạn đã bị khóa bởi Quản trị viên. Lý do: ${user.lock_reason}`
+          : 'Tài khoản của bạn đã bị khóa bởi Quản trị viên hệ thống. Vui lòng liên hệ hỗ trợ.',
+      });
+    }
+
     // Kiểm tra vai trò mong muốn (Role validation)
     if (validatedData.expectedRole && user.role !== validatedData.expectedRole) {
       const roleName =
@@ -560,6 +570,8 @@ router.get('/users', authenticateToken, requireRole([Role.ADMIN]), async (req, r
         role: true,
         avatar_url: true,
         is_verified: true,
+        is_locked: true,
+        lock_reason: true,
         instructor_status: true,
         created_at: true,
         _count: {
@@ -742,6 +754,146 @@ router.get('/admin/notifications', authenticateToken, requireRole([Role.ADMIN]),
     });
 
     return res.json({ success: true, data: { notifications } });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// -------------------------------------------------------------
+// 13. ADMIN: KHÓA TÀI KHOẢN NGƯỜI DÙNG (Lock Account)
+// -------------------------------------------------------------
+router.put('/users/:id/lock', authenticateToken, requireRole([Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body;
+
+    if (id === req.user!.id) {
+      return res.status(400).json({
+        success: false,
+        message: 'Bạn không thể tự khóa tài khoản Quản trị viên của chính mình.',
+      });
+    }
+
+    const targetUser = await prisma.users.findUnique({ where: { id } });
+    if (!targetUser) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng này.' });
+    }
+
+    const updated = await prisma.users.update({
+      where: { id },
+      data: {
+        is_locked: true,
+        lock_reason: reason || 'Tài khoản bị tạm khóa bởi Quản trị viên hệ thống.',
+      },
+      select: {
+        id: true,
+        email: true,
+        full_name: true,
+        role: true,
+        is_locked: true,
+        lock_reason: true,
+      },
+    });
+
+    await prisma.notifications.create({
+      data: {
+        user_id: id,
+        title: 'Tài khoản của bạn đã bị khóa',
+        message: updated.lock_reason || 'Tài khoản của bạn đã bị khóa bởi Quản trị viên.',
+        type: 'SYSTEM',
+      },
+    });
+
+    return res.json({
+      success: true,
+      message: `Đã khóa tài khoản "${updated.full_name}" thành công!`,
+      data: { user: updated },
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// -------------------------------------------------------------
+// 14. ADMIN: GỠ KHÓA TÀI KHOẢN NGƯỜI DÙNG (Unlock Account)
+// -------------------------------------------------------------
+router.put('/users/:id/unlock', authenticateToken, requireRole([Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+
+    const targetUser = await prisma.users.findUnique({ where: { id } });
+    if (!targetUser) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng này.' });
+    }
+
+    const updated = await prisma.users.update({
+      where: { id },
+      data: {
+        is_locked: false,
+        lock_reason: null,
+      },
+      select: {
+        id: true,
+        email: true,
+        full_name: true,
+        role: true,
+        is_locked: true,
+        lock_reason: true,
+      },
+    });
+
+    await prisma.notifications.create({
+      data: {
+        user_id: id,
+        title: 'Tài khoản của bạn đã được mở khóa! 🎉',
+        message: 'Quản trị viên đã mở khóa tài khoản của bạn. Bạn hiện có thể đăng nhập bình thường vào hệ thống.',
+        type: 'SYSTEM',
+      },
+    });
+
+    return res.json({
+      success: true,
+      message: `Đã mở khóa tài khoản cho "${updated.full_name}" thành công!`,
+      data: { user: updated },
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// -------------------------------------------------------------
+// 15. ADMIN: XÓA VĨNH VIỄN TÀI KHOẢN NGƯỜI DÙNG (Delete User)
+// -------------------------------------------------------------
+router.delete('/users/:id', authenticateToken, requireRole([Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+
+    if (id === req.user!.id) {
+      return res.status(400).json({
+        success: false,
+        message: 'Bạn không thể tự xóa tài khoản Quản trị viên của chính mình.',
+      });
+    }
+
+    const targetUser = await prisma.users.findUnique({ where: { id } });
+    if (!targetUser) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng này.' });
+    }
+
+    // Xóa mã OTP liên quan đến email của người dùng
+    await prisma.otp_Codes.deleteMany({
+      where: { email: targetUser.email },
+    });
+
+    // Xóa user khỏi cơ sở dữ liệu
+    await prisma.users.delete({
+      where: { id },
+    });
+
+    return res.json({
+      success: true,
+      message: `Đã xóa vĩnh viễn tài khoản "${targetUser.full_name}" (${targetUser.email}) khỏi hệ thống!`,
+    });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }

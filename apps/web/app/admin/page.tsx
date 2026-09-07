@@ -14,6 +14,9 @@ import {
   CheckCircle2,
   AlertTriangle,
   Lock,
+  Unlock,
+  Trash2,
+  ShieldAlert,
   RefreshCw,
   Mail,
   UserPlus,
@@ -32,6 +35,8 @@ interface ManagedUser {
   role: 'ADMIN' | 'INSTRUCTOR' | 'STUDENT';
   avatar_url?: string;
   is_verified: boolean;
+  is_locked?: boolean;
+  lock_reason?: string | null;
   instructor_status?: string | null;
   created_at: string;
   _count?: {
@@ -50,7 +55,7 @@ interface NotificationItem {
 
 export default function AdminDashboardPage() {
   const router = useRouter();
-  const { user, isLoading: authLoading, quickLogin } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
 
   const [usersList, setUsersList] = useState<ManagedUser[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -173,6 +178,57 @@ export default function AdminDashboardPage() {
     }
   };
 
+  // Action Confirmation State (Lock / Unlock / Delete)
+  const [confirmAction, setConfirmAction] = useState<{
+    type: 'LOCK' | 'UNLOCK' | 'DELETE';
+    user: ManagedUser;
+    reason?: string;
+  } | null>(null);
+  const [actionLoading, setActionLoading] = useState(false);
+
+  // Execute Lock, Unlock, or Delete Action
+  const executeConfirmAction = async () => {
+    if (!confirmAction) return;
+    setActionLoading(true);
+    setError('');
+    setSuccessMsg('');
+    try {
+      if (confirmAction.type === 'LOCK') {
+        const res = await fetchApi(`/auth/users/${confirmAction.user.id}/lock`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            reason: confirmAction.reason?.trim() || 'Tài khoản bị tạm khóa bởi Quản trị viên hệ thống.',
+          }),
+        });
+        if (res.success) {
+          setSuccessMsg(res.message || `Đã khóa tài khoản của ${confirmAction.user.full_name}.`);
+          await loadData();
+        }
+      } else if (confirmAction.type === 'UNLOCK') {
+        const res = await fetchApi(`/auth/users/${confirmAction.user.id}/unlock`, {
+          method: 'PUT',
+        });
+        if (res.success) {
+          setSuccessMsg(res.message || `Đã gỡ khóa tài khoản cho ${confirmAction.user.full_name}.`);
+          await loadData();
+        }
+      } else if (confirmAction.type === 'DELETE') {
+        const res = await fetchApi(`/auth/users/${confirmAction.user.id}`, {
+          method: 'DELETE',
+        });
+        if (res.success) {
+          setSuccessMsg(res.message || `Đã xóa tài khoản ${confirmAction.user.full_name} khỏi hệ thống.`);
+          await loadData();
+        }
+      }
+      setConfirmAction(null);
+    } catch (err: any) {
+      setError(err.message || 'Thao tác không thành công.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   // If loading user session
   if (authLoading) {
     return (
@@ -197,18 +253,12 @@ export default function AdminDashboardPage() {
             với vai trò <strong>{user?.role || 'Khách'}</strong>.
           </p>
           <div className="space-y-3">
-            <button
-              onClick={() => quickLogin('ADMIN')}
+            <Link
+              href="/login"
               className="w-full py-3 px-4 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl shadow-lg shadow-purple-500/20 transition-all flex items-center justify-center gap-2 text-sm"
             >
               <ShieldCheck className="w-4 h-4" />
-              Đăng Nhập Tài Khoản Admin Mặc Định
-            </button>
-            <Link
-              href="/login"
-              className="block w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition-all text-xs"
-            >
-              Đăng nhập tài khoản khác
+              Đăng Nhập Với Quyền Quản Trị Viên
             </Link>
           </div>
         </div>
@@ -511,15 +561,16 @@ export default function AdminDashboardPage() {
                   <th className="py-3.5 px-4 sm:px-6">Người Dùng</th>
                   <th className="py-3.5 px-4">Vai Trò</th>
                   <th className="py-3.5 px-4">Trạng Thái Giảng Viên</th>
+                  <th className="py-3.5 px-4">Tài Khoản</th>
                   <th className="py-3.5 px-4">Bảo Mật OTP</th>
-                  <th className="py-3.5 px-4 sm:px-6 text-right">Thao Tác</th>
+                  <th className="py-3.5 px-4 sm:px-6 text-right">Quản Trị Thao Tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {filteredUsers.map((u) => {
                   const isPending = u.role === 'INSTRUCTOR' && u.instructor_status === 'PENDING';
                   return (
-                    <tr key={u.id} className="hover:bg-slate-50/60 transition-colors">
+                    <tr key={u.id} className={`transition-colors ${u.is_locked ? 'bg-red-50/30 hover:bg-red-50/50' : 'hover:bg-slate-50/60'}`}>
                       {/* Name & Email */}
                       <td className="py-3.5 px-4 sm:px-6">
                         <div className="flex items-center gap-3">
@@ -532,7 +583,14 @@ export default function AdminDashboardPage() {
                             className="w-9 h-9 rounded-full object-cover ring-1 ring-slate-200"
                           />
                           <div>
-                            <div className="font-bold text-slate-900 text-sm">{u.full_name}</div>
+                            <div className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+                              {u.full_name}
+                              {u.is_locked && (
+                                <span className="text-[10px] text-red-600 font-semibold bg-red-100 px-1.5 py-0.2 rounded border border-red-200">
+                                  Đã khóa
+                                </span>
+                              )}
+                            </div>
                             <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
                               <Mail className="w-3 h-3 text-slate-400" />
                               {u.email}
@@ -583,6 +641,22 @@ export default function AdminDashboardPage() {
                         )}
                       </td>
 
+                      {/* Account Status (Locked / Active) */}
+                      <td className="py-3.5 px-4">
+                        {u.is_locked ? (
+                          <span
+                            title={u.lock_reason || 'Tài khoản đang bị khóa'}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-red-700 bg-red-100/90 px-2.5 py-1 rounded-full border border-red-200"
+                          >
+                            <Lock className="w-3 h-3 text-red-600" /> Bị Khóa
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                            <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Hoạt Động
+                          </span>
+                        )}
+                      </td>
+
                       {/* Security OTP */}
                       <td className="py-3.5 px-4">
                         {u.is_verified ? (
@@ -600,26 +674,62 @@ export default function AdminDashboardPage() {
 
                       {/* Actions */}
                       <td className="py-3.5 px-4 sm:px-6 text-right">
-                        {isPending ? (
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => handleApproveInstructor(u.id, u.full_name)}
-                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs flex items-center gap-1 transition-all shadow-sm"
-                            >
-                              <Check className="w-3 h-3" /> Duyệt
-                            </button>
-                            <button
-                              onClick={() => handleRejectInstructor(u.id, u.full_name)}
-                              className="px-2 py-1 bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-700 font-bold rounded-lg text-xs transition-all"
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="text-slate-400 font-mono text-[11px]">
-                            {new Date(u.created_at).toLocaleDateString('vi-VN')}
-                          </span>
-                        )}
+                        <div className="flex items-center justify-end gap-1.5">
+                          {/* Pending Instructor Approval Actions */}
+                          {isPending && (
+                            <>
+                              <button
+                                onClick={() => handleApproveInstructor(u.id, u.full_name)}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs flex items-center gap-1 transition-all shadow-sm"
+                                title="Phê duyệt giảng viên"
+                              >
+                                <Check className="w-3 h-3" /> Duyệt
+                              </button>
+                              <button
+                                onClick={() => handleRejectInstructor(u.id, u.full_name)}
+                                className="px-2 py-1 bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-700 font-bold rounded-lg text-xs transition-all"
+                                title="Từ chối giảng viên"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </>
+                          )}
+
+                          {/* Admin Account Controls (Lock/Unlock, Delete) */}
+                          {u.id === user.id ? (
+                            <span className="text-purple-600 font-bold text-[11px] bg-purple-50 px-2.5 py-1 rounded-lg border border-purple-200">
+                              Tài khoản của bạn
+                            </span>
+                          ) : (
+                            <>
+                              {u.is_locked ? (
+                                <button
+                                  onClick={() => setConfirmAction({ type: 'UNLOCK', user: u })}
+                                  title="Gỡ khóa tài khoản"
+                                  className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-bold rounded-lg text-xs flex items-center gap-1 transition-all shadow-sm"
+                                >
+                                  <Unlock className="w-3 h-3 text-emerald-600" /> Gỡ khóa
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={() => setConfirmAction({ type: 'LOCK', user: u, reason: '' })}
+                                  title="Khóa tài khoản"
+                                  className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold rounded-lg text-xs flex items-center gap-1 transition-all"
+                                >
+                                  <Lock className="w-3 h-3 text-amber-600" /> Khóa
+                                </button>
+                              )}
+
+                              <button
+                                onClick={() => setConfirmAction({ type: 'DELETE', user: u })}
+                                title="Xóa vĩnh viễn tài khoản"
+                                className="p-1.5 bg-slate-50 hover:bg-red-50 border border-slate-200 hover:border-red-200 text-slate-400 hover:text-red-600 rounded-lg text-xs transition-all"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -803,6 +913,103 @@ export default function AdminDashboardPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: CONFIRM ACTION (LOCK / UNLOCK / DELETE USER) */}
+      {confirmAction && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-2xl relative">
+            <div className="text-center">
+              {confirmAction.type === 'LOCK' && (
+                <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-4 ring-8 ring-amber-50/50">
+                  <Lock className="w-7 h-7" />
+                </div>
+              )}
+              {confirmAction.type === 'UNLOCK' && (
+                <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4 ring-8 ring-emerald-50/50">
+                  <Unlock className="w-7 h-7" />
+                </div>
+              )}
+              {confirmAction.type === 'DELETE' && (
+                <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-4 ring-8 ring-red-50/50">
+                  <Trash2 className="w-7 h-7" />
+                </div>
+              )}
+
+              <h3 className="text-lg font-extrabold text-slate-900 mb-2">
+                {confirmAction.type === 'LOCK' && 'Khóa Tài Khoản Người Dùng'}
+                {confirmAction.type === 'UNLOCK' && 'Mở Khóa Tài Khoản Người Dùng'}
+                {confirmAction.type === 'DELETE' && 'Xác Nhận Xóa Vĩnh Viễn Tài Khoản'}
+              </h3>
+
+              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 mb-4 text-left">
+                <div className="text-xs font-bold text-slate-900">{confirmAction.user.full_name}</div>
+                <div className="text-[11px] text-slate-500 font-mono">{confirmAction.user.email}</div>
+                <div className="text-[10px] text-slate-400 mt-1">Vai trò: <strong className="text-slate-700">{confirmAction.user.role}</strong></div>
+              </div>
+
+              <p className="text-xs text-slate-500 mb-4 leading-relaxed">
+                {confirmAction.type === 'LOCK' &&
+                  'Khi tài khoản bị khóa, người dùng sẽ không thể đăng nhập vào hệ thống Smart LMS cho đến khi được Admin mở khóa.'}
+                {confirmAction.type === 'UNLOCK' &&
+                  'Sau khi mở khóa, người dùng có thể đăng nhập bình thường và tiếp tục sử dụng hệ thống Smart LMS.'}
+                {confirmAction.type === 'DELETE' && (
+                  <span className="text-red-600 font-medium">
+                    Cảnh báo: Hành động này <strong>không thể khôi phục</strong>. Toàn bộ thông tin, dữ liệu khóa học và hoạt động liên quan đến tài khoản này sẽ bị xóa khỏi hệ thống.
+                  </span>
+                )}
+              </p>
+
+              {confirmAction.type === 'LOCK' && (
+                <div className="mb-4 text-left">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Lý do khóa tài khoản (tùy chọn)
+                  </label>
+                  <input
+                    type="text"
+                    value={confirmAction.reason || ''}
+                    onChange={(e) =>
+                      setConfirmAction({ ...confirmAction, reason: e.target.value })
+                    }
+                    placeholder="Ví dụ: Vi phạm quy định sử dụng, yêu cầu kiểm tra..."
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 text-slate-800"
+                  />
+                </div>
+              )}
+
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmAction(null)}
+                  disabled={actionLoading}
+                  className="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-all disabled:opacity-50"
+                >
+                  Hủy Bỏ
+                </button>
+                <button
+                  type="button"
+                  onClick={executeConfirmAction}
+                  disabled={actionLoading}
+                  className={`flex-1 py-2.5 px-4 font-bold rounded-xl text-xs text-white shadow-md transition-all disabled:opacity-50 ${
+                    confirmAction.type === 'LOCK'
+                      ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-500/20'
+                      : confirmAction.type === 'UNLOCK'
+                      ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20'
+                      : 'bg-red-600 hover:bg-red-700 shadow-red-500/20'
+                  }`}
+                >
+                  {actionLoading
+                    ? 'Đang xử lý...'
+                    : confirmAction.type === 'LOCK'
+                    ? 'Xác Nhận Khóa'
+                    : confirmAction.type === 'UNLOCK'
+                    ? 'Xác Nhận Mở Khóa'
+                    : 'Xác Nhận Xóa'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
