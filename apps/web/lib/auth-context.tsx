@@ -114,12 +114,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
-    if (res.success && res.data?.accessToken) {
-      saveAuthSession(res.data.accessToken, res.data.refreshToken, res.data.user);
+    const accessToken = res.data?.tokens?.accessToken || res.data?.accessToken;
+    const refreshToken = res.data?.tokens?.refreshToken || res.data?.refreshToken;
+
+    if (res.success && accessToken) {
+      saveAuthSession(accessToken, refreshToken, res.data.user);
       return {
         requireOtp: false,
         email: res.data.user.email,
         role: res.data.user.role,
+        user: res.data.user,
       };
     }
 

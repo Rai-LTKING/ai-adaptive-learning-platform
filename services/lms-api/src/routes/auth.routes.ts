@@ -203,7 +203,35 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    // Tạo mã OTP đăng nhập 2FA
+    // Tài khoản Quản trị viên (ADMIN) không yêu cầu mã OTP khi đăng nhập
+    if (user.role === 'ADMIN') {
+      const { accessToken, refreshToken } = generateTokens(user);
+
+      return res.json({
+        success: true,
+        requireOtp: false,
+        message: 'Đăng nhập Quản trị viên thành công!',
+        data: {
+          user: {
+            id: user.id,
+            email: user.email,
+            full_name: user.full_name,
+            role: user.role,
+            avatar_url: user.avatar_url,
+            is_verified: user.is_verified,
+            instructor_status: user.instructor_status,
+          },
+          tokens: {
+            accessToken,
+            refreshToken,
+          },
+          accessToken,
+          refreshToken,
+        },
+      });
+    }
+
+    // Tạo mã OTP đăng nhập 2FA cho Giảng viên & Sinh viên
     const { otp, cooldownRemaining } = await createAndStoreOtp({
       email: user.email,
       purpose: 'LOGIN',

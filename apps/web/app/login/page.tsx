@@ -139,8 +139,11 @@ export default function LoginPage() {
           otpInputRefs.current[0]?.focus();
         }, 200);
       } else {
-        // Logged in directly
-        redirectToDashboard(selectedRole);
+        // Logged in directly (e.g. Admin)
+        setSuccessMessage('Đăng nhập Quản trị viên thành công! Đang chuyển hướng...');
+        setTimeout(() => {
+          redirectToDashboard(res.role || selectedRole);
+        }, 500);
       }
     } catch (err: any) {
       setError(err.message || 'Đăng nhập không thành công. Vui lòng kiểm tra lại thông tin.');
