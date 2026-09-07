@@ -92,10 +92,11 @@ model Users {
   password_hash String
   full_name     String
   role          Role      @default(STUDENT)
-  avatar_url    String?
-  is_verified   Boolean   @default(true)
-  created_at    DateTime  @default(now())
-  updated_at    DateTime  @updatedAt
+  avatar_url        String?
+  is_verified       Boolean   @default(true)
+  instructor_status String?   @default("APPROVED") // "PENDING" | "APPROVED" | "REJECTED"
+  created_at        DateTime  @default(now())
+  updated_at        DateTime  @updatedAt
 
   // Relationships
   instructed_courses        Courses[]                  @relation("InstructorCourses")
