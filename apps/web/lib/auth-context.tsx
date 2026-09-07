@@ -12,6 +12,7 @@ export interface User {
   role: Role;
   avatar_url?: string;
   is_verified?: boolean;
+  instructor_status?: string | null;
 }
 
 export interface RegisterPayload {

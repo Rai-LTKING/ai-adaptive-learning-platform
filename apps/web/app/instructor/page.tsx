@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../lib/auth-context';
 import { fetchApi } from '../../lib/api';
-import { LayoutDashboard, Plus, BookOpen, Users, HelpCircle, CheckCircle2, FileText, Layers, ShieldCheck, Video } from 'lucide-react';
+import { LayoutDashboard, Plus, BookOpen, Users, HelpCircle, CheckCircle2, FileText, Layers, ShieldCheck, Video, Clock } from 'lucide-react';
 
 export default function InstructorDashboard() {
   const router = useRouter();
@@ -123,6 +123,64 @@ export default function InstructorDashboard() {
 
   if (authLoading || loading) {
     return <div className="text-center py-20 text-slate-400">Đang kiểm tra quyền truy cập...</div>;
+  }
+
+  // Nếu là Giảng viên đang chờ phê duyệt
+  if (user?.role === 'INSTRUCTOR' && user?.instructor_status === 'PENDING') {
+    return (
+      <div className="min-h-[75vh] flex items-center justify-center px-4 py-12">
+        <div className="max-w-lg w-full bg-white border border-amber-200 rounded-3xl p-8 text-center shadow-xl">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 mb-4 ring-8 ring-amber-50/50">
+            <Clock className="w-8 h-8" />
+          </div>
+          <span className="inline-block px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-amber-100 text-amber-800 mb-3">
+            Trạng thái: Chờ Admin Phê Duyệt
+          </span>
+          <h2 className="text-2xl font-black text-slate-900 mb-2">Hồ Sơ Giảng Viên Đang Được Xét Duyệt</h2>
+          <p className="text-sm text-slate-600 leading-relaxed mb-6">
+            Xin chào <strong>{user.full_name}</strong>! Yêu cầu cấp quyền Giảng viên của bạn đã được tiếp nhận và gửi đến <strong>Ban Quản Trị Hệ Thống (Admin)</strong>.
+            Sau khi Admin xác nhận phê duyệt hồ sơ trong bảng quản lý, bạn sẽ có toàn quyền tạo khóa học và ngân hàng đề thi.
+          </p>
+          <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl text-left text-xs space-y-2 text-slate-700 mb-6">
+            <div className="flex items-center gap-2 font-bold text-slate-800">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Xác thực Email OTP: Đã hoàn tất
+            </div>
+            <div className="flex items-center gap-2 font-bold text-amber-700">
+              <Clock className="w-4 h-4 text-amber-600" /> Phê duyệt bởi Admin: Đang chờ duyệt
+            </div>
+          </div>
+          <a
+            href="/"
+            className="inline-block w-full py-3 px-4 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl transition-all shadow-md text-sm text-center"
+          >
+            Trở về Trang Chủ
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  // Nếu là Giảng viên bị từ chối
+  if (user?.role === 'INSTRUCTOR' && user?.instructor_status === 'REJECTED') {
+    return (
+      <div className="min-h-[75vh] flex items-center justify-center px-4 py-12">
+        <div className="max-w-md w-full bg-white border border-red-200 rounded-3xl p-8 text-center shadow-xl">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-red-50 text-red-600 mb-4 ring-8 ring-red-50/50">
+            <ShieldCheck className="w-8 h-8" />
+          </div>
+          <h2 className="text-2xl font-black text-slate-900 mb-2">Yêu Cầu Chưa Được Chấp Thuận</h2>
+          <p className="text-sm text-slate-600 leading-relaxed mb-6">
+            Hồ sơ Giảng viên của bạn hiện chưa được Quản trị viên chấp thuận. Vui lòng liên hệ bộ phận hỗ trợ quản trị để được hướng dẫn bổ sung thông tin.
+          </p>
+          <a
+            href="/"
+            className="inline-block w-full py-3 px-4 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl transition-all shadow-md text-sm text-center"
+          >
+            Trở về Trang Chủ
+          </a>
+        </div>
+      </div>
+    );
   }
 
   return (
