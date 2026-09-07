@@ -11,14 +11,44 @@ export interface User {
   full_name: string;
   role: Role;
   avatar_url?: string;
+  is_verified?: boolean;
+}
+
+export interface RegisterPayload {
+  full_name: string;
+  email: string;
+  password: string;
+  role: Role;
+  admin_secret_key?: string;
+}
+
+export interface VerifyOtpPayload {
+  email: string;
+  otp: string;
+  purpose: 'REGISTRATION' | 'LOGIN';
+  tempToken?: string;
 }
 
 interface AuthContextType {
   user: User | null;
   token: string | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  quickLogin: (role: Role) => Promise<void>;
+  login: (email: string, password: string, expectedRole?: Role) => Promise<{
+    requireOtp: boolean;
+    email?: string;
+    tempToken?: string;
+    role?: Role;
+    message?: string;
+  }>;
+  register: (payload: RegisterPayload) => Promise<{
+    requireOtp: boolean;
+    email: string;
+    role: Role;
+    message: string;
+  }>;
+  verifyOtp: (payload: VerifyOtpPayload) => Promise<User>;
+  resendOtp: (email: string, purpose: 'REGISTRATION' | 'LOGIN') => Promise<string>;
+  quickLogin: (role: Role) => Promise<User>;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -31,7 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   const refreshUser = async () => {
-    const savedToken = localStorage.getItem('lms_token');
+    const savedToken = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
     if (!savedToken) {
       setUser(null);
       setToken(null);
@@ -58,31 +88,99 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshUser();
   }, []);
 
-  const login = async (email: string, password: string) => {
-    const res = await fetchApi('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    });
-
-    if (res.success && res.data.accessToken) {
-      localStorage.setItem('lms_token', res.data.accessToken);
-      localStorage.setItem('lms_refresh', res.data.refreshToken);
-      setUser(res.data.user);
-      setToken(res.data.accessToken);
+  const saveAuthSession = (accessToken: string, refreshToken: string, userData: User) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('lms_token', accessToken);
+      localStorage.setItem('lms_refresh', refreshToken);
     }
+    setUser(userData);
+    setToken(accessToken);
   };
 
-  const quickLogin = async (role: Role) => {
-    let email = 'student@lms.edu.vn';
-    if (role === 'ADMIN') email = 'admin@lms.edu.vn';
-    if (role === 'INSTRUCTOR') email = 'instructor@lms.edu.vn';
+  const login = async (email: string, password: string, expectedRole?: Role) => {
+    const res = await fetchApi('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, expectedRole }),
+    });
 
-    await login(email, '123456');
+    if (res.requireOtp) {
+      return {
+        requireOtp: true,
+        email: res.email,
+        tempToken: res.tempToken,
+        role: res.role,
+        message: res.message,
+      };
+    }
+
+    if (res.success && res.data?.accessToken) {
+      saveAuthSession(res.data.accessToken, res.data.refreshToken, res.data.user);
+      return {
+        requireOtp: false,
+        email: res.data.user.email,
+        role: res.data.user.role,
+      };
+    }
+
+    throw new Error(res.message || 'Đăng nhập không thành công');
+  };
+
+  const register = async (payload: RegisterPayload) => {
+    const res = await fetchApi('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+
+    return {
+      requireOtp: res.requireOtp,
+      email: res.email,
+      role: res.role,
+      message: res.message,
+    };
+  };
+
+  const verifyOtp = async (payload: VerifyOtpPayload): Promise<User> => {
+    const res = await fetchApi('/auth/verify-otp', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+
+    if (res.success && res.data?.accessToken) {
+      saveAuthSession(res.data.accessToken, res.data.refreshToken, res.data.user);
+      return res.data.user;
+    }
+
+    throw new Error(res.message || 'Xác thực OTP thất bại');
+  };
+
+  const resendOtp = async (email: string, purpose: 'REGISTRATION' | 'LOGIN'): Promise<string> => {
+    const res = await fetchApi('/auth/resend-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email, purpose }),
+    });
+
+    return res.message || 'Mã OTP mới đã được gửi vào email.';
+  };
+
+  const quickLogin = async (role: Role): Promise<User> => {
+    const res = await fetchApi('/auth/quick-login', {
+      method: 'POST',
+      body: JSON.stringify({ role }),
+    });
+
+    if (res.success && res.data?.accessToken) {
+      saveAuthSession(res.data.accessToken, res.data.refreshToken, res.data.user);
+      return res.data.user;
+    }
+
+    throw new Error(res.message || 'Đăng nhập thử nghiệm thất bại');
   };
 
   const logout = () => {
-    localStorage.removeItem('lms_token');
-    localStorage.removeItem('lms_refresh');
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('lms_token');
+      localStorage.removeItem('lms_refresh');
+    }
     setUser(null);
     setToken(null);
   };
@@ -94,6 +192,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         token,
         isLoading,
         login,
+        register,
+        verifyOtp,
+        resendOtp,
         quickLogin,
         logout,
         refreshUser,

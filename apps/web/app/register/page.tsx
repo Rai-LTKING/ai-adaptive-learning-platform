@@ -1,132 +1,573 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth, Role } from '../../lib/auth-context';
-import { fetchApi } from '../../lib/api';
-import { GraduationCap, UserPlus, AlertCircle } from 'lucide-react';
+import {
+  GraduationCap,
+  Briefcase,
+  ShieldCheck,
+  UserPlus,
+  Mail,
+  Lock,
+  User,
+  KeyRound,
+  ShieldAlert,
+  ArrowLeft,
+  RefreshCw,
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  Sparkles,
+} from 'lucide-react';
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { login } = useAuth();
+  const { register, verifyOtp, resendOtp } = useAuth();
+
+  // Role Selection
+  const [selectedRole, setSelectedRole] = useState<Role>('STUDENT');
+
+  // Steps: 'FORM' | 'OTP'
+  const [step, setStep] = useState<'FORM' | 'OTP'>('FORM');
+
+  // Form Fields
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<Role>('STUDENT');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [adminSecretKey, setAdminSecretKey] = useState('');
+
+  // 6-digit OTP Inputs
+  const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
+  const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+  // Timers
+  const [countdown, setCountdown] = useState<number>(300); // 5 phút
+  const [resendCooldown, setResendCooldown] = useState<number>(60);
+
+  // Status
   const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // 5-minute OTP countdown
+  useEffect(() => {
+    let interval: any;
+    if (step === 'OTP' && countdown > 0) {
+      interval = setInterval(() => {
+        setCountdown((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [step, countdown]);
+
+  // 60-second Resend Cooldown
+  useEffect(() => {
+    let interval: any;
+    if (step === 'OTP' && resendCooldown > 0) {
+      interval = setInterval(() => {
+        setResendCooldown((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [step, resendCooldown]);
+
+  const roleConfig = {
+    STUDENT: {
+      title: 'Sinh Viên (Học Viên)',
+      badge: 'Dành Cho Người Học',
+      desc: 'Học tập tương tác, lộ trình cá nhân hóa và làm Quiz có AI hỗ trợ.',
+      color: 'from-blue-600 to-indigo-600',
+      activeBorder: 'border-blue-500 bg-blue-50/60 text-blue-800',
+      icon: GraduationCap,
+      pill: 'bg-blue-100 text-blue-800 border-blue-200',
+    },
+    INSTRUCTOR: {
+      title: 'Giảng Viên (Tác Giả)',
+      badge: 'Dành Cho Giảng Dạy',
+      desc: 'Soạn thảo bài giảng, ngân hàng đề trắc nghiệm và quản lý lớp học trực tuyến.',
+      color: 'from-emerald-600 to-teal-600',
+      activeBorder: 'border-emerald-500 bg-emerald-50/60 text-emerald-800',
+      icon: Briefcase,
+      pill: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    },
+    ADMIN: {
+      title: 'Quản Trị Viên (Admin)',
+      badge: 'Cần Mã Bảo Mật',
+      desc: 'Quản lý toàn diện tài nguyên hệ thống, người dùng và phân quyền RBAC.',
+      color: 'from-purple-600 to-pink-600',
+      activeBorder: 'border-purple-500 bg-purple-50/60 text-purple-800',
+      icon: ShieldCheck,
+      pill: 'bg-purple-100 text-purple-800 border-purple-200',
+    },
+  };
+
+  const currentRole = roleConfig[selectedRole];
+  const CurrentIcon = currentRole.icon;
+
+  const formatTime = (seconds: number) => {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  };
+
+  const maskEmail = (str: string) => {
+    const parts = str.split('@');
+    if (parts.length < 2) return str;
+    const name = parts[0];
+    return `${name.slice(0, 2)}***@${parts[1]}`;
+  };
+
+  // 1. Submit Registration Form
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
+    setSuccessMessage('');
+
+    if (password.length < 6) {
+      setError('Mật khẩu phải chứa ít nhất 6 ký tự.');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setError('Mật khẩu xác nhận không khớp.');
+      return;
+    }
+
+    if (selectedRole === 'ADMIN' && !adminSecretKey.trim()) {
+      setError('Vui lòng nhập Mã bảo mật Quản trị viên (Admin Security Key).');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const res = await register({
+        full_name: fullName,
+        email,
+        password,
+        role: selectedRole,
+        admin_secret_key: selectedRole === 'ADMIN' ? adminSecretKey : undefined,
+      });
+
+      if (res.requireOtp) {
+        setStep('OTP');
+        setCountdown(300);
+        setResendCooldown(60);
+        setSuccessMessage(res.message || 'Mã OTP đã được gửi tới email của bạn.');
+        setTimeout(() => {
+          otpInputRefs.current[0]?.focus();
+        }, 200);
+      }
+    } catch (err: any) {
+      setError(err.message || 'Đăng ký thất bại. Vui lòng kiểm tra lại thông tin.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 2. Handle OTP 6-Digit Inputs
+  const handleOtpChange = (index: number, value: string) => {
+    const cleanVal = value.replace(/\D/g, '');
+
+    if (cleanVal.length > 1) {
+      const pastedDigits = cleanVal.slice(0, 6).split('');
+      const newDigits = [...otpDigits];
+      pastedDigits.forEach((d, i) => {
+        if (index + i < 6) newDigits[index + i] = d;
+      });
+      setOtpDigits(newDigits);
+      const nextFocus = Math.min(index + pastedDigits.length, 5);
+      otpInputRefs.current[nextFocus]?.focus();
+
+      if (newDigits.every((d) => d !== '')) {
+        submitOtp(newDigits.join(''));
+      }
+      return;
+    }
+
+    const newDigits = [...otpDigits];
+    newDigits[index] = cleanVal;
+    setOtpDigits(newDigits);
+
+    if (cleanVal && index < 5) {
+      otpInputRefs.current[index + 1]?.focus();
+    }
+
+    if (newDigits.every((d) => d !== '')) {
+      submitOtp(newDigits.join(''));
+    }
+  };
+
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
+      otpInputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  // 3. Submit OTP for Registration
+  const submitOtp = async (code?: string) => {
+    const fullOtp = code || otpDigits.join('');
+    if (fullOtp.length !== 6) {
+      setError('Vui lòng nhập đầy đủ 6 chữ số mã OTP.');
+      return;
+    }
+
     setError('');
     setLoading(true);
 
     try {
-      const res = await fetchApi('/auth/register', {
-        method: 'POST',
-        body: JSON.stringify({
-          full_name: fullName,
-          email,
-          password,
-          role
-        })
+      const user = await verifyOtp({
+        email,
+        otp: fullOtp,
+        purpose: 'REGISTRATION',
       });
 
-      if (res.success) {
-        await login(email, password);
-        router.push('/');
-      }
+      setSuccessMessage('Đăng ký và kích hoạt tài khoản thành công! Đang chuyển hướng...');
+      setTimeout(() => {
+        if (user.role === 'ADMIN') router.push('/admin');
+        else if (user.role === 'INSTRUCTOR') router.push('/instructor');
+        else router.push('/');
+      }, 700);
     } catch (err: any) {
-      setError(err.message || 'Đăng ký không thành công.');
+      setError(err.message || 'Mã OTP không đúng hoặc đã hết hạn.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 4. Resend OTP
+  const handleResendOtp = async () => {
+    if (resendCooldown > 0) return;
+    setError('');
+    setSuccessMessage('');
+    setLoading(true);
+
+    try {
+      const msg = await resendOtp(email, 'REGISTRATION');
+      setSuccessMessage(msg);
+      setResendCooldown(60);
+      setCountdown(300);
+      setOtpDigits(['', '', '', '', '', '']);
+      otpInputRefs.current[0]?.focus();
+    } catch (err: any) {
+      setError(err.message || 'Không thể gửi lại mã OTP. Vui lòng thử lại sau.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-[85vh] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-8 shadow-xl">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-brand-50 text-brand-600 mb-3 shadow-inner">
-            <GraduationCap className="w-7 h-7" />
-          </div>
-          <h1 className="text-2xl font-extrabold text-slate-900">Tạo Tài Khoản Mới</h1>
-          <p className="text-xs text-slate-500 mt-1">Tham gia nền tảng học tập thích ứng Smart LMS</p>
-        </div>
+    <div className="min-h-[90vh] flex items-center justify-center px-4 py-12 bg-gradient-to-b from-slate-50 via-white to-slate-100">
+      <div className="w-full max-w-xl">
+        <div className="bg-white border border-slate-200/90 rounded-3xl p-8 sm:p-10 shadow-2xl shadow-slate-200/60 relative overflow-hidden">
+          {/* Top Border Glow */}
+          <div
+            className={`absolute top-0 left-0 right-0 h-2 bg-gradient-to-r ${currentRole.color}`}
+          />
 
-        {error && (
-          <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 flex-shrink-0" />
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Họ và tên</label>
-            <input
-              type="text"
-              required
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="Nguyễn Văn A"
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-all"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Email</label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com"
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-all"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Mật khẩu</label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Ít nhất 6 ký tự"
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-all"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Vai trò</label>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as Role)}
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-all bg-white"
+          {/* Header */}
+          <div className="text-center mb-8">
+            <div
+              className={`inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr ${currentRole.color} text-white mb-3 shadow-lg shadow-indigo-500/20`}
             >
-              <option value="STUDENT">Sinh viên (Người học)</option>
-              <option value="INSTRUCTOR">Giảng viên (Tạo khóa học & Quiz)</option>
-            </select>
+              <CurrentIcon className="w-7 h-7" />
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+              Tạo Tài Khoản Smart LMS
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+              Phân quyền theo 3 vai trò & Kích hoạt qua OTP Gmail SMTP
+            </p>
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full mt-2 py-3 px-4 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md shadow-brand-500/20 transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50"
-          >
-            <UserPlus className="w-4 h-4" />
-            {loading ? 'Đang tạo tài khoản...' : 'Đăng Ký Tài Khoản'}
-          </button>
-        </form>
+          {/* Feedback Messages */}
+          {error && (
+            <div className="mb-5 p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2.5 animate-shake">
+              <AlertCircle className="w-5 h-5 flex-shrink-0 text-red-500" />
+              <div className="leading-snug">{error}</div>
+            </div>
+          )}
 
-        <p className="text-center text-xs text-slate-500 mt-6">
-          Đã có tài khoản?{' '}
-          <Link href="/login" className="font-bold text-brand-600 hover:underline">
-            Đăng nhập ngay
-          </Link>
-        </p>
+          {successMessage && (
+            <div className="mb-5 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2.5">
+              <CheckCircle2 className="w-5 h-5 flex-shrink-0 text-emerald-600" />
+              <div className="leading-snug">{successMessage}</div>
+            </div>
+          )}
+
+          {/* STEP 1: REGISTRATION FORM */}
+          {step === 'FORM' && (
+            <form onSubmit={handleFormSubmit} className="space-y-4">
+              {/* Role Selection Cards */}
+              <div>
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-2">
+                  Chọn Vai Trò Tài Khoản:
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {(['STUDENT', 'INSTRUCTOR', 'ADMIN'] as Role[]).map((role) => {
+                    const info = roleConfig[role];
+                    const Icon = info.icon;
+                    const isSelected = selectedRole === role;
+                    return (
+                      <button
+                        key={role}
+                        type="button"
+                        onClick={() => {
+                          setSelectedRole(role);
+                          setError('');
+                        }}
+                        className={`p-3 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between ${
+                          isSelected
+                            ? 'border-indigo-600 bg-indigo-50/50 shadow-md ring-2 ring-indigo-500/20'
+                            : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/60'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <div
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                              isSelected
+                                ? 'bg-indigo-600 text-white'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            <Icon className="w-4 h-4" />
+                          </div>
+                          {isSelected && (
+                            <span className="w-2 h-2 rounded-full bg-indigo-600" />
+                          )}
+                        </div>
+                        <div>
+                          <div className="font-extrabold text-xs text-slate-800">
+                            {info.title.split(' ')[0]}
+                          </div>
+                          <div className="text-[10px] text-slate-500 leading-tight line-clamp-2 mt-0.5">
+                            {info.desc}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* ADMIN SECRET KEY NOTICE IF ADMIN SELECTED */}
+              {selectedRole === 'ADMIN' && (
+                <div className="p-4 rounded-2xl bg-purple-50 border border-purple-200">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-purple-900 mb-1.5">
+                    <ShieldAlert className="w-4 h-4 text-purple-600" />
+                    Bảo Vệ Đăng Ký Quản Trị Viên (Admin)
+                  </div>
+                  <p className="text-[11px] text-purple-700 leading-relaxed mb-3">
+                    Để chống tạo tài khoản Admin trái phép, vui lòng nhập mã bảo mật hệ thống được cung cấp cho ban quản trị.
+                  </p>
+                  <div>
+                    <label className="block text-[11px] font-bold text-purple-900 mb-1">
+                      Mã Bảo Mật Quản Trị Viên (Admin Passcode) *
+                    </label>
+                    <div className="relative">
+                      <KeyRound className="w-4 h-4 text-purple-400 absolute left-3.5 top-3.5" />
+                      <input
+                        type="password"
+                        required
+                        value={adminSecretKey}
+                        onChange={(e) => setAdminSecretKey(e.target.value)}
+                        placeholder="Nhập mã bảo mật Admin..."
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-purple-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition-all text-slate-800"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Full Name */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Họ và Tên
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <input
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Nguyễn Văn A"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all text-slate-800"
+                  />
+                </div>
+              </div>
+
+              {/* Email */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Địa Chỉ Email (Nhận mã OTP kích hoạt)
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="name@example.com"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all text-slate-800"
+                  />
+                </div>
+              </div>
+
+              {/* Passwords */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Mật Khẩu
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                    <input
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Tối thiểu 6 ký tự"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all text-slate-800"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Xác Nhận Mật Khẩu
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                    <input
+                      type="password"
+                      required
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Nhập lại mật khẩu"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all text-slate-800"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className={`w-full mt-3 py-3.5 px-4 bg-gradient-to-r ${currentRole.color} hover:opacity-95 text-white font-black rounded-xl shadow-lg shadow-indigo-500/20 transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50`}
+              >
+                <UserPlus className="w-4 h-4" />
+                {loading ? 'Đang kiểm tra & gửi mã OTP...' : `Tạo Tài Khoản ${currentRole.title.split(' ')[0]}`}
+              </button>
+            </form>
+          )}
+
+          {/* STEP 2: OTP VERIFICATION */}
+          {step === 'OTP' && (
+            <div className="space-y-6">
+              <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-100 text-center">
+                <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-indigo-100 text-indigo-700 mb-2">
+                  <KeyRound className="w-5 h-5" />
+                </div>
+                <h3 className="text-sm font-extrabold text-indigo-950">
+                  Xác Thực Email Kích Hoạt Tài Khoản
+                </h3>
+                <p className="text-xs text-indigo-700 mt-1">
+                  Mã xác thực OTP gồm 6 chữ số đã được gửi đến:{' '}
+                  <strong className="underline">{maskEmail(email)}</strong>
+                </p>
+                <div className="mt-2.5 flex items-center justify-center gap-1.5 text-xs font-bold text-amber-700">
+                  <Clock className="w-3.5 h-3.5 text-amber-600" />
+                  Mã OTP hết hạn sau:{' '}
+                  <span
+                    className={`font-mono ${
+                      countdown < 60 ? 'text-red-600 font-extrabold' : 'text-slate-800'
+                    }`}
+                  >
+                    {formatTime(countdown)}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-center text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-3">
+                  Nhập mã OTP 6 chữ số:
+                </label>
+                <div className="flex justify-center items-center gap-2 sm:gap-3">
+                  {otpDigits.map((digit, index) => (
+                    <input
+                      key={index}
+                      ref={(el) => {
+                        otpInputRefs.current[index] = el;
+                      }}
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={digit}
+                      onChange={(e) => handleOtpChange(index, e.target.value)}
+                      onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                      className="w-11 h-13 sm:w-12 sm:h-14 text-center text-xl sm:text-2xl font-black font-mono bg-slate-50 border-2 border-slate-200 rounded-xl focus:bg-white focus:border-indigo-600 focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition-all text-slate-900"
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => submitOtp()}
+                disabled={loading || countdown <= 0}
+                className={`w-full py-3 px-4 bg-gradient-to-r ${currentRole.color} hover:opacity-95 text-white font-extrabold rounded-xl shadow-lg shadow-indigo-500/25 transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50`}
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                {loading ? 'Đang xác thực mã...' : 'Kích Hoạt Tài Khoản Ngay'}
+              </button>
+
+              <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep('FORM');
+                    setError('');
+                    setSuccessMessage('');
+                    setOtpDigits(['', '', '', '', '', '']);
+                  }}
+                  className="text-slate-500 hover:text-slate-800 font-semibold flex items-center gap-1 transition-colors"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" /> Chỉnh sửa thông tin
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleResendOtp}
+                  disabled={resendCooldown > 0 || loading}
+                  className="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 disabled:text-slate-400 transition-colors"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
+                  />
+                  {resendCooldown > 0
+                    ? `Gửi lại sau ${resendCooldown}s`
+                    : 'Gửi lại mã OTP'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Footer */}
+          <p className="text-center text-xs text-slate-500 mt-6">
+            Đã có tài khoản?{' '}
+            <Link
+              href="/login"
+              className="font-extrabold text-indigo-600 hover:underline"
+            >
+              Đăng nhập ngay
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   );

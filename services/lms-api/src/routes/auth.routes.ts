@@ -5,23 +5,40 @@ import { z } from 'zod';
 import { Role } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
+import { sendOtpEmail } from '../services/mail.service';
+import { createAndStoreOtp, verifyOtpCode } from '../services/otp.service';
 
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'khoaluanlms_jwt_secret_key_2026_tuantiep';
 const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'khoaluanlms_jwt_refresh_secret_key_2026_tuantiep';
+const ADMIN_SECRET_KEY = process.env.ADMIN_SECRET_KEY || 'LMS_ADMIN_SECURITY_2026';
 
 // Validation schemas
 const registerSchema = z.object({
   email: z.string().email('Email không đúng định dạng'),
   password: z.string().min(6, 'Mật khẩu phải từ 6 ký tự'),
   full_name: z.string().min(2, 'Họ tên phải từ 2 ký tự'),
-  role: z.enum(['ADMIN', 'INSTRUCTOR', 'STUDENT']).optional().default('STUDENT'),
-  avatar_url: z.string().url().optional()
+  role: z.enum(['ADMIN', 'INSTRUCTOR', 'STUDENT']).default('STUDENT'),
+  admin_secret_key: z.string().optional(),
+  avatar_url: z.string().url().optional(),
 });
 
 const loginSchema = z.object({
   email: z.string().email('Email không đúng định dạng'),
-  password: z.string().min(1, 'Vui lòng nhập mật khẩu')
+  password: z.string().min(1, 'Vui lòng nhập mật khẩu'),
+  expectedRole: z.enum(['ADMIN', 'INSTRUCTOR', 'STUDENT']).optional(),
+});
+
+const verifyOtpSchema = z.object({
+  email: z.string().email('Email không đúng định dạng'),
+  otp: z.string().length(6, 'Mã OTP phải đúng 6 chữ số'),
+  purpose: z.enum(['REGISTRATION', 'LOGIN']),
+  tempToken: z.string().optional(),
+});
+
+const resendOtpSchema = z.object({
+  email: z.string().email('Email không đúng định dạng'),
+  purpose: z.enum(['REGISTRATION', 'LOGIN']),
 });
 
 // Helper generating tokens
@@ -41,75 +58,109 @@ const generateTokens = (user: { id: string; email: string; role: Role }) => {
   return { accessToken, refreshToken };
 };
 
-// 1. Register
+// -------------------------------------------------------------
+// 1. REGISTER (Khởi tạo yêu cầu đăng ký & gửi OTP qua Email)
+// -------------------------------------------------------------
 router.post('/register', async (req, res) => {
   try {
     const validatedData = registerSchema.parse(req.body);
+    const normalizedEmail = validatedData.email.trim().toLowerCase();
 
+    // Bảo vệ Role ADMIN: Cần Admin Secret Key
+    if (validatedData.role === 'ADMIN') {
+      if (!validatedData.admin_secret_key || validatedData.admin_secret_key !== ADMIN_SECRET_KEY) {
+        return res.status(403).json({
+          success: false,
+          message: 'Mã bảo mật Quản trị viên (Admin Security Key) không chính xác. Bạn không có quyền khởi tạo tài khoản ADMIN.',
+        });
+      }
+    }
+
+    // Kiểm tra trùng email
     const existingUser = await prisma.users.findUnique({
-      where: { email: validatedData.email }
+      where: { email: normalizedEmail },
     });
 
     if (existingUser) {
       return res.status(400).json({
         success: false,
-        message: 'Email này đã được đăng ký trong hệ thống.'
+        message: 'Email này đã tồn tại trong hệ thống. Vui lòng đăng nhập hoặc sử dụng email khác.',
       });
     }
 
+    // Băm mật khẩu trước
     const salt = await bcrypt.genSalt(10);
     const password_hash = await bcrypt.hash(validatedData.password, salt);
 
-    const user = await prisma.users.create({
-      data: {
-        email: validatedData.email,
-        password_hash,
-        full_name: validatedData.full_name,
-        role: validatedData.role as Role,
-        avatar_url: validatedData.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(validatedData.full_name)}&background=random`
-      },
-      select: {
-        id: true,
-        email: true,
-        full_name: true,
-        role: true,
-        avatar_url: true,
-        created_at: true
-      }
+    // Lưu dữ liệu đăng ký tạm thời vào Otp_Codes
+    const registrationMetadata = {
+      email: normalizedEmail,
+      password_hash,
+      full_name: validatedData.full_name,
+      role: validatedData.role,
+      avatar_url:
+        validatedData.avatar_url ||
+        `https://ui-avatars.com/api/?name=${encodeURIComponent(validatedData.full_name)}&background=random`,
+    };
+
+    const { otp, cooldownRemaining } = await createAndStoreOtp({
+      email: normalizedEmail,
+      purpose: 'REGISTRATION',
+      metadata: registrationMetadata,
     });
 
-    const { accessToken, refreshToken } = generateTokens(user);
+    if (cooldownRemaining > 0) {
+      return res.status(429).json({
+        success: false,
+        message: `Vui lòng đợi ${cooldownRemaining} giây trước khi yêu cầu mã OTP mới.`,
+        cooldownRemaining,
+      });
+    }
 
-    return res.status(201).json({
+    // Gửi email OTP qua Gmail SMTP
+    await sendOtpEmail({
+      to: normalizedEmail,
+      otp,
+      purpose: 'REGISTRATION',
+      fullName: validatedData.full_name,
+      role: validatedData.role,
+    });
+
+    return res.status(200).json({
       success: true,
-      message: 'Đăng ký tài khoản thành công!',
-      data: {
-        user,
-        accessToken,
-        refreshToken
-      }
+      requireOtp: true,
+      email: normalizedEmail,
+      role: validatedData.role,
+      message: `Mã xác thực OTP đã được gửi đến email ${normalizedEmail}. Vui lòng kiểm tra hộp thư (cả mục Spam) để hoàn tất đăng ký.`,
     });
   } catch (error: any) {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }
-    return res.status(500).json({ success: false, message: 'Lỗi server khi đăng ký.', error: error.message });
+    console.error('Lỗi khi đăng ký:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi server khi đăng ký: ' + (error.message || 'Không thể gửi email OTP'),
+    });
   }
 });
 
-// 2. Login
+// -------------------------------------------------------------
+// 2. LOGIN (Xác thực mật khẩu, kiểm tra vai trò & gửi OTP 2FA)
+// -------------------------------------------------------------
 router.post('/login', async (req, res) => {
   try {
     const validatedData = loginSchema.parse(req.body);
+    const normalizedEmail = validatedData.email.trim().toLowerCase();
 
     const user = await prisma.users.findUnique({
-      where: { email: validatedData.email }
+      where: { email: normalizedEmail },
     });
 
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: 'Email hoặc mật khẩu không chính xác.'
+        message: 'Email hoặc mật khẩu không chính xác.',
       });
     }
 
@@ -117,48 +168,315 @@ router.post('/login', async (req, res) => {
     if (!isMatch) {
       return res.status(401).json({
         success: false,
-        message: 'Email hoặc mật khẩu không chính xác.'
+        message: 'Email hoặc mật khẩu không chính xác.',
       });
     }
 
-    const { accessToken, refreshToken } = generateTokens(user);
+    // Kiểm tra vai trò mong muốn (Role validation)
+    if (validatedData.expectedRole && user.role !== validatedData.expectedRole) {
+      const roleName =
+        user.role === 'ADMIN'
+          ? 'Quản trị viên (Admin)'
+          : user.role === 'INSTRUCTOR'
+          ? 'Giảng viên'
+          : 'Sinh viên';
+      return res.status(403).json({
+        success: false,
+        message: `Tài khoản này thuộc vai trò "${roleName}". Vui lòng chọn đúng vai trò tương ứng để đăng nhập.`,
+      });
+    }
 
-    const safeUser = {
-      id: user.id,
+    // Tạo mã OTP đăng nhập 2FA
+    const { otp, cooldownRemaining } = await createAndStoreOtp({
       email: user.email,
-      full_name: user.full_name,
+      purpose: 'LOGIN',
+      metadata: {
+        userId: user.id,
+        role: user.role,
+      },
+    });
+
+    if (cooldownRemaining > 0) {
+      return res.status(429).json({
+        success: false,
+        message: `Vui lòng đợi ${cooldownRemaining} giây trước khi yêu cầu mã OTP mới.`,
+        cooldownRemaining,
+      });
+    }
+
+    // Ký token tạm thời ngắn hạn (10 phút) cho bước xác thực OTP
+    const tempToken = jwt.sign(
+      { id: user.id, email: user.email, purpose: 'LOGIN_OTP' },
+      JWT_SECRET,
+      { expiresIn: '10m' }
+    );
+
+    // Gửi email OTP đăng nhập bảo mật
+    await sendOtpEmail({
+      to: user.email,
+      otp,
+      purpose: 'LOGIN',
+      fullName: user.full_name,
       role: user.role,
-      avatar_url: user.avatar_url
-    };
+    });
 
     return res.json({
       success: true,
-      message: 'Đăng nhập thành công!',
-      data: {
-        user: safeUser,
-        accessToken,
-        refreshToken
-      }
+      requireOtp: true,
+      email: user.email,
+      role: user.role,
+      tempToken,
+      message: `Mã OTP xác thực 2 bước đã được gửi tới ${user.email}. Vui lòng nhập mã để hoàn tất đăng nhập.`,
     });
   } catch (error: any) {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }
-    return res.status(500).json({ success: false, message: 'Lỗi server khi đăng nhập.', error: error.message });
+    console.error('Lỗi khi đăng nhập:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi server khi đăng nhập: ' + (error.message || 'Không thể gửi email OTP'),
+    });
   }
 });
 
-// 3. Get Current User Profile
+// -------------------------------------------------------------
+// 3. VERIFY OTP (Hoàn tất Đăng ký hoặc Đăng nhập)
+// -------------------------------------------------------------
+router.post('/verify-otp', async (req, res) => {
+  try {
+    const validatedData = verifyOtpSchema.parse(req.body);
+    const normalizedEmail = validatedData.email.trim().toLowerCase();
+
+    // Xác thực OTP
+    const verification = await verifyOtpCode(
+      normalizedEmail,
+      validatedData.purpose,
+      validatedData.otp
+    );
+
+    if (!verification.valid) {
+      return res.status(400).json({
+        success: false,
+        message: verification.message || 'Mã OTP không hợp lệ.',
+      });
+    }
+
+    // Trường hợp A: Đăng ký tài khoản
+    if (validatedData.purpose === 'REGISTRATION') {
+      const meta = verification.metadata;
+      if (!meta || !meta.password_hash || !meta.full_name) {
+        return res.status(400).json({
+          success: false,
+          message: 'Dữ liệu đăng ký không còn hợp lệ. Vui lòng thực hiện lại từ đầu.',
+        });
+      }
+
+      // Tạo tài khoản chính thức trong Database
+      const newUser = await prisma.users.create({
+        data: {
+          email: normalizedEmail,
+          password_hash: meta.password_hash,
+          full_name: meta.full_name,
+          role: (meta.role as Role) || Role.STUDENT,
+          avatar_url: meta.avatar_url,
+          is_verified: true,
+        },
+        select: {
+          id: true,
+          email: true,
+          full_name: true,
+          role: true,
+          avatar_url: true,
+          created_at: true,
+        },
+      });
+
+      const { accessToken, refreshToken } = generateTokens(newUser);
+
+      return res.status(201).json({
+        success: true,
+        message: 'Xác thực OTP thành công! Tài khoản của bạn đã được kích hoạt.',
+        data: {
+          user: newUser,
+          accessToken,
+          refreshToken,
+        },
+      });
+    }
+
+    // Trường hợp B: Đăng nhập 2FA
+    if (validatedData.purpose === 'LOGIN') {
+      const user = await prisma.users.findUnique({
+        where: { email: normalizedEmail },
+        select: {
+          id: true,
+          email: true,
+          full_name: true,
+          role: true,
+          avatar_url: true,
+          created_at: true,
+        },
+      });
+
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: 'Không tìm thấy tài khoản người dùng tương ứng.',
+        });
+      }
+
+      const { accessToken, refreshToken } = generateTokens(user);
+
+      return res.json({
+        success: true,
+        message: 'Xác thực 2 bước thành công! Chào mừng bạn quay trở lại.',
+        data: {
+          user,
+          accessToken,
+          refreshToken,
+        },
+      });
+    }
+
+    return res.status(400).json({ success: false, message: 'Yêu cầu không hợp lệ.' });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ success: false, message: error.errors[0].message });
+    }
+    console.error('Lỗi khi xác thực OTP:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// -------------------------------------------------------------
+// 4. RESEND OTP (Gửi lại mã OTP qua email)
+// -------------------------------------------------------------
+router.post('/resend-otp', async (req, res) => {
+  try {
+    const validatedData = resendOtpSchema.parse(req.body);
+    const normalizedEmail = validatedData.email.trim().toLowerCase();
+
+    // Lấy metadata gần nhất nếu là đăng ký
+    const lastOtp = await prisma.otp_Codes.findFirst({
+      where: {
+        email: normalizedEmail,
+        purpose: validatedData.purpose,
+      },
+      orderBy: { created_at: 'desc' },
+    });
+
+    let metadata = lastOtp?.metadata || {};
+    let fullName: string | undefined = undefined;
+    let role: string | undefined = undefined;
+
+    if (validatedData.purpose === 'REGISTRATION') {
+      fullName = (metadata as any)?.full_name;
+      role = (metadata as any)?.role;
+    } else {
+      const user = await prisma.users.findUnique({ where: { email: normalizedEmail } });
+      if (user) {
+        fullName = user.full_name;
+        role = user.role;
+        metadata = { userId: user.id, role: user.role };
+      }
+    }
+
+    const { otp, cooldownRemaining } = await createAndStoreOtp({
+      email: normalizedEmail,
+      purpose: validatedData.purpose,
+      metadata,
+    });
+
+    if (cooldownRemaining > 0) {
+      return res.status(429).json({
+        success: false,
+        message: `Vui lòng đợi ${cooldownRemaining} giây trước khi gửi lại mã mới.`,
+        cooldownRemaining,
+      });
+    }
+
+    // Gửi mail OTP mới
+    await sendOtpEmail({
+      to: normalizedEmail,
+      otp,
+      purpose: validatedData.purpose,
+      fullName,
+      role,
+    });
+
+    return res.json({
+      success: true,
+      message: `Mã OTP mới đã được gửi tới ${normalizedEmail}. Vui lòng kiểm tra email.`,
+    });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ success: false, message: error.errors[0].message });
+    }
+    console.error('Lỗi khi gửi lại OTP:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// -------------------------------------------------------------
+// 5. QUICK LOGIN (Dành riêng cho Demo / Đánh giá đồ án)
+// -------------------------------------------------------------
+router.post('/quick-login', async (req, res) => {
+  try {
+    const { role } = req.body;
+    let email = 'student@lms.edu.vn';
+    if (role === 'ADMIN') email = 'admin@lms.edu.vn';
+    if (role === 'INSTRUCTOR') email = 'instructor@lms.edu.vn';
+
+    const user = await prisma.users.findUnique({
+      where: { email },
+      select: {
+        id: true,
+        email: true,
+        full_name: true,
+        role: true,
+        avatar_url: true,
+      },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: `Không tìm thấy tài khoản mẫu cho vai trò ${role}. Vui lòng chạy npm run db:seed.`,
+      });
+    }
+
+    const { accessToken, refreshToken } = generateTokens(user);
+
+    return res.json({
+      success: true,
+      message: `Đăng nhập thử nghiệm thành công với vai trò ${user.role}!`,
+      data: {
+        user,
+        accessToken,
+        refreshToken,
+      },
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// -------------------------------------------------------------
+// 6. GET CURRENT PROFILE
+// -------------------------------------------------------------
 router.get('/me', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
   return res.json({
     success: true,
     data: {
-      user: req.user
-    }
+      user: req.user,
+    },
   });
 });
 
-// 4. Refresh Token
+// -------------------------------------------------------------
+// 7. REFRESH TOKEN
+// -------------------------------------------------------------
 router.post('/refresh', async (req, res) => {
   const { refreshToken } = req.body;
   if (!refreshToken) {
@@ -170,7 +488,7 @@ router.post('/refresh', async (req, res) => {
 
     const user = await prisma.users.findUnique({
       where: { id: decoded.id },
-      select: { id: true, email: true, role: true }
+      select: { id: true, email: true, role: true },
     });
 
     if (!user) {
@@ -185,14 +503,16 @@ router.post('/refresh', async (req, res) => {
 
     return res.json({
       success: true,
-      data: { accessToken }
+      data: { accessToken },
     });
   } catch (error) {
     return res.status(403).json({ success: false, message: 'Refresh token không hợp lệ hoặc đã hết hạn.' });
   }
 });
 
-// 5. Admin: Get all users
+// -------------------------------------------------------------
+// 8. ADMIN: GET ALL USERS (Quản trị viên xem danh sách người dùng)
+// -------------------------------------------------------------
 router.get('/users', authenticateToken, requireRole([Role.ADMIN]), async (req, res) => {
   try {
     const users = await prisma.users.findMany({
@@ -202,15 +522,16 @@ router.get('/users', authenticateToken, requireRole([Role.ADMIN]), async (req, r
         full_name: true,
         role: true,
         avatar_url: true,
+        is_verified: true,
         created_at: true,
         _count: {
           select: {
             instructed_courses: true,
-            enrollments: true
-          }
-        }
+            enrollments: true,
+          },
+        },
       },
-      orderBy: { created_at: 'desc' }
+      orderBy: { created_at: 'desc' },
     });
 
     return res.json({ success: true, data: { users } });

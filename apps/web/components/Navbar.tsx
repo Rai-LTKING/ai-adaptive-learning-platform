@@ -42,6 +42,12 @@ export default function Navbar() {
               Quản lý Giảng viên
             </Link>
           )}
+          {user?.role === 'ADMIN' && (
+            <Link href="/admin" className="flex items-center gap-1.5 text-purple-700 hover:text-purple-900 font-bold transition-colors">
+              <ShieldCheck className="w-4 h-4 text-purple-600" />
+              Quản Trị Hệ Thống
+            </Link>
+          )}
         </nav>
 
         {/* User Auth Section */}
@@ -88,12 +94,12 @@ export default function Navbar() {
                 <div className="hidden sm:block text-left">
                   <p className="text-xs font-semibold text-slate-800 leading-tight">{user.full_name}</p>
                   <span
-                    className={`inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded ${
+                    className={`inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                       user.role === 'ADMIN'
-                        ? 'bg-red-50 text-red-600'
+                        ? 'bg-purple-100 text-purple-800 border-purple-200'
                         : user.role === 'INSTRUCTOR'
-                        ? 'bg-emerald-50 text-emerald-600'
-                        : 'bg-blue-50 text-blue-600'
+                        ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                        : 'bg-blue-100 text-blue-800 border-blue-200'
                     }`}
                   >
                     {user.role}
