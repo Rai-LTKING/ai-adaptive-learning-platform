@@ -179,7 +179,7 @@ export default function CourseLearnPage() {
 
         {/* Footer info */}
         <div className="p-4 border-t border-slate-100 bg-slate-50 text-[11px] text-slate-500 text-center">
-          Smart LMS Learning Workspace • Tuần 6
+          Smart LMS • Không gian học tập cá nhân hóa
         </div>
       </aside>
 

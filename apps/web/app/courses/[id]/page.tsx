@@ -195,7 +195,7 @@ export default function CourseDetailPage() {
             )}
 
             <p className="text-center text-[11px] text-slate-400">
-              Học trực tuyến trên nền tảng Smart LMS Microservices
+              Cam kết chất lượng • Học tập linh hoạt mọi lúc mọi nơi
             </p>
           </div>
         </div>

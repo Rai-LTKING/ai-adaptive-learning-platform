@@ -53,11 +53,11 @@ export default function LoginPage() {
           <p className="text-xs text-slate-500 mt-1">Nền tảng học tập thông minh Smart LMS</p>
         </div>
 
-        {/* Quick Fill Buttons for Thesis Demo */}
+        {/* Quick Role Selection */}
         <div className="mb-6 p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
           <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 mb-2.5">
             <Sparkles className="w-4 h-4 text-amber-500" />
-            Tài khoản mẫu thử nghiệm (Khóa luận):
+            Trải nghiệm nhanh theo vai trò:
           </div>
           <div className="grid grid-cols-3 gap-2">
             <button

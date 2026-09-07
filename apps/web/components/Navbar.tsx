@@ -21,7 +21,7 @@ export default function Navbar() {
               Smart LMS
             </span>
             <span className="hidden sm:inline-block ml-2 px-2 py-0.5 text-[10px] font-semibold bg-brand-50 text-brand-700 rounded-full border border-brand-200">
-              Microservices
+              AI EdTech
             </span>
           </div>
         </Link>
@@ -46,10 +46,10 @@ export default function Navbar() {
 
         {/* User Auth Section */}
         <div className="flex items-center gap-3">
-          {/* Quick Role Switcher for Testing (Rất tiện cho việc nghiệm thu & chấm điểm khóa luận) */}
+          {/* Quick Role Switcher */}
           <div className="hidden lg:flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs font-semibold border border-slate-200">
             <span className="px-2 text-slate-500 flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-amber-500" /> Demo:
+              <Sparkles className="w-3 h-3 text-amber-500" /> Vai trò:
             </span>
             <button
               onClick={() => quickLogin('STUDENT')}

@@ -79,38 +79,76 @@ export default function HomePage() {
   return (
     <div className="min-h-screen">
       {/* 1. Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-indigo-900 via-brand-900 to-slate-900 text-white pt-16 pb-20 px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden bg-gradient-to-b from-indigo-950 via-brand-900 to-slate-900 text-white pt-16 pb-20 px-4 sm:px-6 lg:px-8">
         <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]"></div>
         <div className="relative max-w-5xl mx-auto text-center space-y-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-indigo-200 text-xs font-semibold">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-indigo-200 text-xs font-semibold shadow-inner">
             <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            Khóa Luận Tốt Nghiệp • Microservices & AI-Driven Architecture
+            Nền Tảng Giáo Dục Số Thế Hệ Mới • Ứng Dụng AI Cá Nhân Hóa
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight sm:leading-none text-white">
-            Nền Tảng Học Tập Thích Ứng Thông Minh
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight text-white">
+            Nâng Tầm Tri Thức Với <br className="hidden sm:inline" />
+            <span className="bg-gradient-to-r from-amber-300 via-indigo-200 to-white bg-clip-text text-transparent">
+              Lộ Trình Học Cá Nhân Hóa
+            </span>
           </h1>
-          <p className="text-base sm:text-xl text-indigo-200 max-w-3xl mx-auto font-light">
-            Tích hợp <span className="text-white font-medium">Learning Analytics</span>, mô hình dự đoán rủi ro học tập, trợ lý ảo <span className="text-white font-medium">AI Tutor RAG</span> và lớp học cộng tác trực tuyến.
+          <p className="text-base sm:text-lg text-indigo-200/90 max-w-3xl mx-auto font-light leading-relaxed">
+            Khám phá các khóa học công nghệ chuẩn quốc tế. Tối ưu hóa hiệu quả tiếp thu với trợ lý thông minh <span className="text-white font-medium">AI Tutor 24/7</span>, bài kiểm tra tương tác đếm giờ và phân tích tiến độ chuyên sâu.
           </p>
 
-          {/* Quick Metrics */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-3xl mx-auto pt-6 text-left">
-            <div className="bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
-              <p className="text-xs text-indigo-300 font-medium">Kiến trúc</p>
-              <p className="text-lg font-bold text-white mt-0.5">Microservices</p>
+          {/* CTA Buttons */}
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <a
+              href="#courses-catalog"
+              className="px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm shadow-lg shadow-brand-500/30 transition-all hover:scale-105"
+            >
+              Khám Phá Khóa Học
+            </a>
+            <Link
+              href="/register"
+              className="px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm backdrop-blur-sm border border-white/20 transition-all"
+            >
+              Bắt Đầu Học Miễn Phí
+            </Link>
+          </div>
+
+          {/* Value Props & Metrics */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-4xl mx-auto pt-6 text-left">
+            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-sm hover:bg-white/10 transition-colors">
+              <div className="flex items-center gap-2 text-amber-400 mb-1">
+                <BookOpen className="w-4 h-4" />
+                <span className="text-xs text-indigo-200 font-semibold">Chương trình</span>
+              </div>
+              <p className="text-lg font-black text-white">100+ Khóa Học</p>
+              <p className="text-[11px] text-indigo-300 mt-0.5">Kiến thức thực chiến cập nhật</p>
             </div>
-            <div className="bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
-              <p className="text-xs text-indigo-300 font-medium">Database ERD</p>
-              <p className="text-lg font-bold text-white mt-0.5">22 Thực Thể</p>
+
+            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-sm hover:bg-white/10 transition-colors">
+              <div className="flex items-center gap-2 text-emerald-400 mb-1">
+                <CheckCircle2 className="w-4 h-4" />
+                <span className="text-xs text-indigo-200 font-semibold">Chất lượng</span>
+              </div>
+              <p className="text-lg font-black text-white">98.5% Hài Lòng</p>
+              <p className="text-[11px] text-indigo-300 mt-0.5">Đánh giá 5 sao từ học viên</p>
             </div>
-            <div className="bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
-              <p className="text-xs text-indigo-300 font-medium">Event Broker</p>
-              <p className="text-lg font-bold text-white mt-0.5">RabbitMQ & Redis</p>
+
+            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-sm hover:bg-white/10 transition-colors">
+              <div className="flex items-center gap-2 text-sky-400 mb-1">
+                <Sparkles className="w-4 h-4" />
+                <span className="text-xs text-indigo-200 font-semibold">Trợ lý AI</span>
+              </div>
+              <p className="text-lg font-black text-white">24/7 AI Tutor</p>
+              <p className="text-[11px] text-indigo-300 mt-0.5">Hỏi đáp tài liệu tức thì</p>
             </div>
-            <div className="bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
-              <p className="text-xs text-indigo-300 font-medium">AI & Vector DB</p>
-              <p className="text-lg font-bold text-white mt-0.5">RAG + Qdrant</p>
+
+            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-sm hover:bg-white/10 transition-colors">
+              <div className="flex items-center gap-2 text-indigo-400 mb-1">
+                <Award className="w-4 h-4" />
+                <span className="text-xs text-indigo-200 font-semibold">Đầu ra</span>
+              </div>
+              <p className="text-lg font-black text-white">Chứng Nhận</p>
+              <p className="text-[11px] text-indigo-300 mt-0.5">Xác thực kỹ năng toàn diện</p>
             </div>
           </div>
         </div>
@@ -189,7 +227,7 @@ export default function HomePage() {
       )}
 
       {/* 3. Catalog Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <section id="courses-catalog" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 scroll-mt-20">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
