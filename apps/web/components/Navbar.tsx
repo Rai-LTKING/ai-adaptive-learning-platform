@@ -3,10 +3,10 @@
 import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '../lib/auth-context';
-import { BookOpen, User, LogOut, ShieldCheck, GraduationCap, LayoutDashboard, Sparkles } from 'lucide-react';
+import { BookOpen, User, LogOut, ShieldCheck, GraduationCap, LayoutDashboard } from 'lucide-react';
 
 export default function Navbar() {
-  const { user, logout, quickLogin, isLoading } = useAuth();
+  const { user, logout, isLoading } = useAuth();
 
   return (
     <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
@@ -52,36 +52,6 @@ export default function Navbar() {
 
         {/* User Auth Section */}
         <div className="flex items-center gap-3">
-          {/* Quick Role Switcher */}
-          <div className="hidden lg:flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs font-semibold border border-slate-200">
-            <span className="px-2 text-slate-500 flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-amber-500" /> Vai trò:
-            </span>
-            <button
-              onClick={() => quickLogin('STUDENT')}
-              className={`px-2 py-1 rounded transition-colors ${
-                user?.role === 'STUDENT' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Sinh viên
-            </button>
-            <button
-              onClick={() => quickLogin('INSTRUCTOR')}
-              className={`px-2 py-1 rounded transition-colors ${
-                user?.role === 'INSTRUCTOR' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Giảng viên
-            </button>
-            <button
-              onClick={() => quickLogin('ADMIN')}
-              className={`px-2 py-1 rounded transition-colors ${
-                user?.role === 'ADMIN' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Admin
-            </button>
-          </div>
 
           {!isLoading && user ? (
             <div className="flex items-center gap-3 pl-2 border-l border-slate-200">

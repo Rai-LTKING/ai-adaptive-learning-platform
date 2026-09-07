@@ -13,7 +13,6 @@ import {
   Lock,
   ArrowLeft,
   RefreshCw,
-  Sparkles,
   AlertCircle,
   CheckCircle2,
   Clock,
@@ -22,7 +21,7 @@ import {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, verifyOtp, resendOtp, quickLogin } = useAuth();
+  const { login, verifyOtp, resendOtp } = useAuth();
 
   // Role Tab State
   const [selectedRole, setSelectedRole] = useState<Role>('STUDENT');
@@ -239,21 +238,6 @@ export default function LoginPage() {
       otpInputRefs.current[0]?.focus();
     } catch (err: any) {
       setError(err.message || 'Không thể gửi lại mã OTP. Vui lòng thử lại.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // 5. Quick Demo Login
-  const handleQuickDemo = async (role: Role) => {
-    setError('');
-    setSuccessMessage('');
-    setLoading(true);
-    try {
-      const user = await quickLogin(role);
-      redirectToDashboard(user.role);
-    } catch (err: any) {
-      setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -503,27 +487,6 @@ export default function LoginPage() {
             </div>
           )}
 
-          {/* Quick Demo Section for Defense / Presentation */}
-          <div className="mt-8 pt-6 border-t border-slate-200/80">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-700 mb-2.5">
-              <span className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                Tài khoản Quản trị viên (Admin) mặc định:
-              </span>
-              <span className="text-[10px] text-slate-400 font-mono">admin@lms.edu.vn</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleQuickDemo('ADMIN')}
-              className="w-full py-2.5 px-3 bg-purple-50 hover:bg-purple-100 border border-purple-200 hover:border-purple-300 text-purple-800 font-bold rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 text-xs"
-            >
-              <ShieldCheck className="w-4 h-4 text-purple-600" />
-              Đăng Nhập Nhanh Quản Trị Viên (Admin 1-Click)
-            </button>
-            <p className="text-[10px] text-slate-400 text-center mt-2">
-              Đối với Sinh viên & Giảng viên: Hãy sử dụng nút <strong>Đăng ký ngay</strong> bên dưới để trải nghiệm đầy đủ quy trình xác thực OTP Email thực tế.
-            </p>
-          </div>
 
           {/* Footer link to Register */}
           <p className="text-center text-xs text-slate-500 mt-6">
