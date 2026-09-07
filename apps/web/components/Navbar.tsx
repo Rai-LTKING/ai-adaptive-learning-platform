@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '../lib/auth-context';
@@ -9,6 +9,7 @@ import { BookOpen, User, LogOut, ShieldCheck, GraduationCap, LayoutDashboard } f
 export default function Navbar() {
   const pathname = usePathname();
   const { user, logout, isLoading } = useAuth();
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   const isActive = (path: string) => {
     if (path === '/') return pathname === '/';
@@ -109,7 +110,7 @@ export default function Navbar() {
               </div>
 
               <button
-                onClick={logout}
+                onClick={() => setShowLogoutModal(true)}
                 title="Đăng xuất"
                 className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
               >
@@ -134,6 +135,44 @@ export default function Navbar() {
           )}
         </div>
       </div>
+
+      {/* Logout Confirmation Dialog Modal */}
+      {showLogoutModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 transform transition-all text-center">
+            <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-4 ring-8 ring-red-50/50">
+              <LogOut className="w-7 h-7" />
+            </div>
+
+            <h3 className="text-lg font-extrabold text-slate-900 mb-2">
+              Xác nhận đăng xuất
+            </h3>
+            <p className="text-sm text-slate-500 mb-6 leading-relaxed">
+              Bạn có chắc chắn muốn đăng xuất khỏi tài khoản trên hệ thống <strong>Smart LMS</strong> không?
+            </p>
+
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setShowLogoutModal(false)}
+                className="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition-colors"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowLogoutModal(false);
+                  logout();
+                }}
+                className="flex-1 py-2.5 px-4 bg-red-600 hover:bg-red-700 text-white text-sm font-bold rounded-xl shadow-md shadow-red-500/20 transition-all hover:shadow-lg"
+              >
+                Đăng xuất
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 }
