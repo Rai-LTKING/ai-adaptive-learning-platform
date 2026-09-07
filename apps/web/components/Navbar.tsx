@@ -2,11 +2,18 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useAuth } from '../lib/auth-context';
 import { BookOpen, User, LogOut, ShieldCheck, GraduationCap, LayoutDashboard } from 'lucide-react';
 
 export default function Navbar() {
+  const pathname = usePathname();
   const { user, logout, isLoading } = useAuth();
+
+  const isActive = (path: string) => {
+    if (path === '/') return pathname === '/';
+    return pathname.startsWith(path);
+  };
 
   return (
     <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
@@ -27,24 +34,48 @@ export default function Navbar() {
         </Link>
 
         {/* Navigation Links */}
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
-          <Link href="/" className="hover:text-brand-600 transition-colors">
+        <nav className="hidden md:flex items-center gap-2 text-sm font-medium">
+          <Link
+            href="/"
+            className={`px-3 py-1.5 rounded-xl transition-all ${
+              isActive('/')
+                ? 'text-brand-700 bg-brand-50 font-bold shadow-sm border border-brand-200/70'
+                : 'text-slate-600 hover:text-brand-600 hover:bg-slate-50'
+            }`}
+          >
             Khóa học
           </Link>
           {user?.role === 'STUDENT' && (
-            <Link href="/#my-learning" className="hover:text-brand-600 transition-colors">
+            <Link
+              href="/#my-learning"
+              className="px-3 py-1.5 rounded-xl text-slate-600 hover:text-brand-600 hover:bg-slate-50 transition-all"
+            >
               Khóa học của tôi
             </Link>
           )}
           {(user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN') && (
-            <Link href="/instructor" className="flex items-center gap-1.5 hover:text-brand-600 transition-colors">
-              <LayoutDashboard className="w-4 h-4 text-brand-600" />
+            <Link
+              href="/instructor"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
+                isActive('/instructor')
+                  ? 'text-emerald-700 bg-emerald-50 font-bold shadow-sm border border-emerald-200/70'
+                  : 'text-slate-600 hover:text-emerald-600 hover:bg-slate-50'
+              }`}
+            >
+              <LayoutDashboard className={`w-4 h-4 ${isActive('/instructor') ? 'text-emerald-600' : 'text-slate-400'}`} />
               Quản lý Giảng viên
             </Link>
           )}
           {user?.role === 'ADMIN' && (
-            <Link href="/admin" className="flex items-center gap-1.5 text-purple-700 hover:text-purple-900 font-bold transition-colors">
-              <ShieldCheck className="w-4 h-4 text-purple-600" />
+            <Link
+              href="/admin"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
+                isActive('/admin')
+                  ? 'text-purple-700 bg-purple-50 font-bold shadow-sm border border-purple-200/70'
+                  : 'text-slate-600 hover:text-purple-600 hover:bg-slate-50'
+              }`}
+            >
+              <ShieldCheck className={`w-4 h-4 ${isActive('/admin') ? 'text-purple-600' : 'text-slate-400'}`} />
               Quản Trị Hệ Thống
             </Link>
           )}
