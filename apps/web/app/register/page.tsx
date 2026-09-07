@@ -7,27 +7,27 @@ import { useAuth, Role } from '../../lib/auth-context';
 import {
   GraduationCap,
   Briefcase,
-  ShieldCheck,
   UserPlus,
   Mail,
   Lock,
   User,
   KeyRound,
-  ShieldAlert,
   ArrowLeft,
   RefreshCw,
   AlertCircle,
   CheckCircle2,
   Clock,
-  Sparkles,
+  ShieldCheck,
+  Check,
+  X,
 } from 'lucide-react';
 
 export default function RegisterPage() {
   const router = useRouter();
   const { register, verifyOtp, resendOtp } = useAuth();
 
-  // Role Selection
-  const [selectedRole, setSelectedRole] = useState<Role>('STUDENT');
+  // Role Selection (Only STUDENT and INSTRUCTOR for public registration)
+  const [selectedRole, setSelectedRole] = useState<'STUDENT' | 'INSTRUCTOR'>('STUDENT');
 
   // Steps: 'FORM' | 'OTP'
   const [step, setStep] = useState<'FORM' | 'OTP'>('FORM');
@@ -37,7 +37,6 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [adminSecretKey, setAdminSecretKey] = useState('');
 
   // 6-digit OTP Inputs
   const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
@@ -74,10 +73,12 @@ export default function RegisterPage() {
     return () => clearInterval(interval);
   }, [step, resendCooldown]);
 
+  // Role Configurations (Only Student and Instructor)
   const roleConfig = {
     STUDENT: {
-      title: 'Sinh Viên (Học Viên)',
-      badge: 'Dành Cho Người Học',
+      displayName: 'Sinh Viên',
+      subTitle: 'Người Học',
+      badge: 'Đăng Ký Học Tập',
       desc: 'Học tập tương tác, lộ trình cá nhân hóa và làm Quiz có AI hỗ trợ.',
       color: 'from-blue-600 to-indigo-600',
       activeBorder: 'border-blue-500 bg-blue-50/60 text-blue-800',
@@ -85,27 +86,26 @@ export default function RegisterPage() {
       pill: 'bg-blue-100 text-blue-800 border-blue-200',
     },
     INSTRUCTOR: {
-      title: 'Giảng Viên (Tác Giả)',
-      badge: 'Dành Cho Giảng Dạy',
+      displayName: 'Giảng Viên',
+      subTitle: 'Tác Giả & Giảng Dạy',
+      badge: 'Cần Ban Quản Trị Duyệt',
       desc: 'Soạn thảo bài giảng, ngân hàng đề trắc nghiệm và quản lý lớp học trực tuyến.',
       color: 'from-emerald-600 to-teal-600',
       activeBorder: 'border-emerald-500 bg-emerald-50/60 text-emerald-800',
       icon: Briefcase,
       pill: 'bg-emerald-100 text-emerald-800 border-emerald-200',
     },
-    ADMIN: {
-      title: 'Quản Trị Viên (Admin)',
-      badge: 'Cần Mã Bảo Mật',
-      desc: 'Quản lý toàn diện tài nguyên hệ thống, người dùng và phân quyền RBAC.',
-      color: 'from-purple-600 to-pink-600',
-      activeBorder: 'border-purple-500 bg-purple-50/60 text-purple-800',
-      icon: ShieldCheck,
-      pill: 'bg-purple-100 text-purple-800 border-purple-200',
-    },
   };
 
   const currentRole = roleConfig[selectedRole];
   const CurrentIcon = currentRole.icon;
+
+  // Password criteria evaluation
+  const hasMinLength = password.length >= 8;
+  const hasLowerAndUpper = /[a-z]/.test(password) && /[A-Z]/.test(password);
+  const hasNumber = /\d/.test(password);
+  const hasSpecialChar = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password);
+  const isPasswordStrong = hasMinLength && hasLowerAndUpper && hasNumber && hasSpecialChar;
 
   const formatTime = (seconds: number) => {
     const m = Math.floor(seconds / 60);
@@ -126,18 +126,15 @@ export default function RegisterPage() {
     setError('');
     setSuccessMessage('');
 
-    if (password.length < 6) {
-      setError('Mật khẩu phải chứa ít nhất 6 ký tự.');
+    if (!isPasswordStrong) {
+      setError(
+        'Mật khẩu chưa đạt tiêu chuẩn bảo mật. Vui lòng đảm bảo mật khẩu có ít nhất 8 ký tự, bao gồm cả chữ hoa, chữ thường, số và ký tự đặc biệt.'
+      );
       return;
     }
 
     if (password !== confirmPassword) {
-      setError('Mật khẩu xác nhận không khớp.');
-      return;
-    }
-
-    if (selectedRole === 'ADMIN' && !adminSecretKey.trim()) {
-      setError('Vui lòng nhập Mã bảo mật Quản trị viên (Admin Security Key).');
+      setError('Mật khẩu xác nhận không trùng khớp.');
       return;
     }
 
@@ -149,7 +146,6 @@ export default function RegisterPage() {
         email,
         password,
         role: selectedRole,
-        admin_secret_key: selectedRole === 'ADMIN' ? adminSecretKey : undefined,
       });
 
       if (res.requireOtp) {
@@ -225,12 +221,18 @@ export default function RegisterPage() {
         purpose: 'REGISTRATION',
       });
 
-      setSuccessMessage('Đăng ký và kích hoạt tài khoản thành công! Đang chuyển hướng...');
+      if (selectedRole === 'INSTRUCTOR') {
+        setSuccessMessage(
+          'Đăng ký tài khoản Giảng viên thành công! Thông báo đã được gửi tới Quản trị viên để phê duyệt quyền giảng dạy.'
+        );
+      } else {
+        setSuccessMessage('Đăng ký và kích hoạt tài khoản thành công! Đang chuyển hướng...');
+      }
+
       setTimeout(() => {
-        if (user.role === 'ADMIN') router.push('/admin');
-        else if (user.role === 'INSTRUCTOR') router.push('/instructor');
+        if (user.role === 'INSTRUCTOR') router.push('/instructor');
         else router.push('/');
-      }, 700);
+      }, 1000);
     } catch (err: any) {
       setError(err.message || 'Mã OTP không đúng hoặc đã hết hạn.');
     } finally {
@@ -279,7 +281,7 @@ export default function RegisterPage() {
               Tạo Tài Khoản Smart LMS
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Phân quyền theo 3 vai trò & Kích hoạt qua OTP Gmail SMTP
+              Phân quyền thông minh & Kích hoạt qua OTP Gmail SMTP
             </p>
           </div>
 
@@ -301,13 +303,13 @@ export default function RegisterPage() {
           {/* STEP 1: REGISTRATION FORM */}
           {step === 'FORM' && (
             <form onSubmit={handleFormSubmit} className="space-y-4">
-              {/* Role Selection Cards */}
+              {/* Role Selection Cards (STUDENT & INSTRUCTOR only) */}
               <div>
                 <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-2">
-                  Chọn Vai Trò Tài Khoản:
+                  Chọn Vai Trò Đăng Ký:
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {(['STUDENT', 'INSTRUCTOR', 'ADMIN'] as Role[]).map((role) => {
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {(['STUDENT', 'INSTRUCTOR'] as ('STUDENT' | 'INSTRUCTOR')[]).map((role) => {
                     const info = roleConfig[role];
                     const Icon = info.icon;
                     const isSelected = selectedRole === role;
@@ -319,15 +321,15 @@ export default function RegisterPage() {
                           setSelectedRole(role);
                           setError('');
                         }}
-                        className={`p-3 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between ${
+                        className={`p-4 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between ${
                           isSelected
                             ? 'border-indigo-600 bg-indigo-50/50 shadow-md ring-2 ring-indigo-500/20'
                             : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/60'
                         }`}
                       >
-                        <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center justify-between mb-2.5">
                           <div
-                            className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                            className={`w-8 h-8 rounded-xl flex items-center justify-center ${
                               isSelected
                                 ? 'bg-indigo-600 text-white'
                                 : 'bg-slate-100 text-slate-600'
@@ -336,14 +338,14 @@ export default function RegisterPage() {
                             <Icon className="w-4 h-4" />
                           </div>
                           {isSelected && (
-                            <span className="w-2 h-2 rounded-full bg-indigo-600" />
+                            <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 ring-4 ring-indigo-100" />
                           )}
                         </div>
                         <div>
-                          <div className="font-extrabold text-xs text-slate-800">
-                            {info.title.split(' ')[0]}
+                          <div className="font-extrabold text-sm text-slate-900">
+                            {info.displayName}
                           </div>
-                          <div className="text-[10px] text-slate-500 leading-tight line-clamp-2 mt-0.5">
+                          <div className="text-[11px] text-slate-500 leading-relaxed mt-1">
                             {info.desc}
                           </div>
                         </div>
@@ -351,36 +353,17 @@ export default function RegisterPage() {
                     );
                   })}
                 </div>
-              </div>
 
-              {/* ADMIN SECRET KEY NOTICE IF ADMIN SELECTED */}
-              {selectedRole === 'ADMIN' && (
-                <div className="p-4 rounded-2xl bg-purple-50 border border-purple-200">
-                  <div className="flex items-center gap-2 text-xs font-extrabold text-purple-900 mb-1.5">
-                    <ShieldAlert className="w-4 h-4 text-purple-600" />
-                    Bảo Vệ Đăng Ký Quản Trị Viên (Admin)
-                  </div>
-                  <p className="text-[11px] text-purple-700 leading-relaxed mb-3">
-                    Để chống tạo tài khoản Admin trái phép, vui lòng nhập mã bảo mật hệ thống được cung cấp cho ban quản trị.
-                  </p>
-                  <div>
-                    <label className="block text-[11px] font-bold text-purple-900 mb-1">
-                      Mã Bảo Mật Quản Trị Viên (Admin Passcode) *
-                    </label>
-                    <div className="relative">
-                      <KeyRound className="w-4 h-4 text-purple-400 absolute left-3.5 top-3.5" />
-                      <input
-                        type="password"
-                        required
-                        value={adminSecretKey}
-                        onChange={(e) => setAdminSecretKey(e.target.value)}
-                        placeholder="Nhập mã bảo mật Admin..."
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-purple-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition-all text-slate-800"
-                      />
+                {/* Note regarding Instructor approval */}
+                {selectedRole === 'INSTRUCTOR' && (
+                  <div className="mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start gap-2">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <strong>Lưu ý:</strong> Sau khi đăng ký và xác thực OTP, tài khoản Giảng viên sẽ được gửi yêu cầu tới <strong>Ban Quản Trị (Admin)</strong>. Khi Admin phê duyệt trong bảng quản lý, bạn sẽ có toàn quyền tạo khóa học và đề thi.
                     </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
 
               {/* Full Name */}
               <div>
@@ -422,7 +405,7 @@ export default function RegisterPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Mật Khẩu
+                    Mật Khẩu Phức Tạp
                   </label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
@@ -431,7 +414,7 @@ export default function RegisterPage() {
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Tối thiểu 6 ký tự"
+                      placeholder="Ít nhất 8 ký tự..."
                       className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all text-slate-800"
                     />
                   </div>
@@ -448,20 +431,82 @@ export default function RegisterPage() {
                       required
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Nhập lại mật khẩu"
+                      placeholder="Nhập lại mật khẩu..."
                       className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all text-slate-800"
                     />
                   </div>
                 </div>
               </div>
 
+              {/* Live Password Strength Checklist */}
+              {password.length > 0 && (
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5 text-xs">
+                  <div className="font-extrabold text-[11px] text-slate-600 uppercase tracking-wider mb-1">
+                    Tiêu chuẩn mật khẩu an toàn:
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <div
+                      className={`flex items-center gap-1.5 text-[11px] font-semibold ${
+                        hasMinLength ? 'text-emerald-700' : 'text-slate-400'
+                      }`}
+                    >
+                      {hasMinLength ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <X className="w-3.5 h-3.5 text-slate-300" />
+                      )}
+                      Tối thiểu 8 ký tự
+                    </div>
+                    <div
+                      className={`flex items-center gap-1.5 text-[11px] font-semibold ${
+                        hasLowerAndUpper ? 'text-emerald-700' : 'text-slate-400'
+                      }`}
+                    >
+                      {hasLowerAndUpper ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <X className="w-3.5 h-3.5 text-slate-300" />
+                      )}
+                      Chữ hoa (A-Z) & thường (a-z)
+                    </div>
+                    <div
+                      className={`flex items-center gap-1.5 text-[11px] font-semibold ${
+                        hasNumber ? 'text-emerald-700' : 'text-slate-400'
+                      }`}
+                    >
+                      {hasNumber ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <X className="w-3.5 h-3.5 text-slate-300" />
+                      )}
+                      Chữ số (0-9)
+                    </div>
+                    <div
+                      className={`flex items-center gap-1.5 text-[11px] font-semibold ${
+                        hasSpecialChar ? 'text-emerald-700' : 'text-slate-400'
+                      }`}
+                    >
+                      {hasSpecialChar ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <X className="w-3.5 h-3.5 text-slate-300" />
+                      )}
+                      Ký tự đặc biệt (!@#$%...)
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Submit Button */}
               <button
                 type="submit"
                 disabled={loading}
                 className={`w-full mt-3 py-3.5 px-4 bg-gradient-to-r ${currentRole.color} hover:opacity-95 text-white font-black rounded-xl shadow-lg shadow-indigo-500/20 transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50`}
               >
                 <UserPlus className="w-4 h-4" />
-                {loading ? 'Đang kiểm tra & gửi mã OTP...' : `Tạo Tài Khoản ${currentRole.title.split(' ')[0]}`}
+                {loading
+                  ? 'Đang kiểm tra & gửi mã OTP...'
+                  : `Tạo Tài Khoản ${currentRole.displayName}`}
               </button>
             </form>
           )}
@@ -557,8 +602,18 @@ export default function RegisterPage() {
             </div>
           )}
 
-          {/* Footer */}
-          <p className="text-center text-xs text-slate-500 mt-6">
+          {/* Footer note for Admin */}
+          <div className="mt-8 pt-4 border-t border-slate-100 text-center">
+            <p className="text-xs text-slate-500">
+              Bạn cần tài khoản Quản trị viên?{' '}
+              <span className="font-semibold text-slate-700">
+                Tài khoản Admin do Ban Quản Trị tạo và phân quyền trực tiếp trong hệ thống.
+              </span>
+            </p>
+          </div>
+
+          {/* Link to login */}
+          <p className="text-center text-xs text-slate-500 mt-4">
             Đã có tài khoản?{' '}
             <Link
               href="/login"

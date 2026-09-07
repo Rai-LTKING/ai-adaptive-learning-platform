@@ -13,13 +13,21 @@ const JWT_SECRET = process.env.JWT_SECRET || 'khoaluanlms_jwt_secret_key_2026_tu
 const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'khoaluanlms_jwt_refresh_secret_key_2026_tuantiep';
 const ADMIN_SECRET_KEY = process.env.ADMIN_SECRET_KEY || 'LMS_ADMIN_SECURITY_2026';
 
+// Strong password regex: at least 8 chars, 1 uppercase, 1 lowercase, 1 digit, 1 special char
+const strongPasswordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]).{8,}$/;
+
 // Validation schemas
 const registerSchema = z.object({
   email: z.string().email('Email không đúng định dạng'),
-  password: z.string().min(6, 'Mật khẩu phải từ 6 ký tự'),
+  password: z
+    .string()
+    .min(8, 'Mật khẩu phải chứa ít nhất 8 ký tự')
+    .regex(
+      strongPasswordRegex,
+      'Mật khẩu phải bao gồm cả chữ hoa, chữ thường, chữ số và ít nhất một ký tự đặc biệt (!@#$%...)'
+    ),
   full_name: z.string().min(2, 'Họ tên phải từ 2 ký tự'),
-  role: z.enum(['ADMIN', 'INSTRUCTOR', 'STUDENT']).default('STUDENT'),
-  admin_secret_key: z.string().optional(),
+  role: z.enum(['INSTRUCTOR', 'STUDENT']).default('STUDENT'),
   avatar_url: z.string().url().optional(),
 });
 
@@ -63,18 +71,17 @@ const generateTokens = (user: { id: string; email: string; role: Role }) => {
 // -------------------------------------------------------------
 router.post('/register', async (req, res) => {
   try {
+    // Chặn đăng ký công khai vai trò ADMIN
+    if ((req.body.role as any) === 'ADMIN') {
+      return res.status(403).json({
+        success: false,
+        message:
+          'Tài khoản Quản trị viên (Admin) không thể tự đăng ký công khai. Chỉ Ban Quản trị mới có thể tạo và phân quyền tài khoản Admin trong hệ thống.',
+      });
+    }
+
     const validatedData = registerSchema.parse(req.body);
     const normalizedEmail = validatedData.email.trim().toLowerCase();
-
-    // Bảo vệ Role ADMIN: Cần Admin Secret Key
-    if (validatedData.role === 'ADMIN') {
-      if (!validatedData.admin_secret_key || validatedData.admin_secret_key !== ADMIN_SECRET_KEY) {
-        return res.status(403).json({
-          success: false,
-          message: 'Mã bảo mật Quản trị viên (Admin Security Key) không chính xác. Bạn không có quyền khởi tạo tài khoản ADMIN.',
-        });
-      }
-    }
 
     // Kiểm tra trùng email
     const existingUser = await prisma.users.findUnique({
