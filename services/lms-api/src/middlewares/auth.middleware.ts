@@ -9,6 +9,7 @@ export interface AuthUser {
   role: Role;
   full_name: string;
   avatar_url?: string | null;
+  instructor_status?: string | null;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -37,7 +38,14 @@ export const authenticateToken = async (
 
     const user = await prisma.users.findUnique({
       where: { id: decoded.id },
-      select: { id: true, email: true, role: true, full_name: true, avatar_url: true }
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        full_name: true,
+        avatar_url: true,
+        instructor_status: true
+      }
     });
 
     if (!user) {
@@ -70,6 +78,15 @@ export const requireRole = (allowedRoles: Role[]) => {
       return res.status(403).json({
         success: false,
         message: `Bạn không có quyền truy cập chức năng này (Yêu cầu vai trò: ${allowedRoles.join(', ')}).`
+      });
+    }
+
+    // Nếu là Giảng viên nhưng chưa được Admin duyệt
+    if (req.user.role === 'INSTRUCTOR' && req.user.instructor_status === 'PENDING') {
+      return res.status(403).json({
+        success: false,
+        message: 'Tài khoản Giảng viên của bạn đang ở trạng thái CHỜ PHÊ DUYỆT từ Ban Quản Trị (Admin).',
+        instructorPending: true
       });
     }
 

@@ -280,6 +280,9 @@ router.post('/verify-otp', async (req, res) => {
       }
 
       // Tạo tài khoản chính thức trong Database
+      const isInstructor = meta.role === 'INSTRUCTOR';
+      const instructorStatus = isInstructor ? 'PENDING' : 'APPROVED';
+
       const newUser = await prisma.users.create({
         data: {
           email: normalizedEmail,
@@ -288,6 +291,7 @@ router.post('/verify-otp', async (req, res) => {
           role: (meta.role as Role) || Role.STUDENT,
           avatar_url: meta.avatar_url,
           is_verified: true,
+          instructor_status: instructorStatus,
         },
         select: {
           id: true,
@@ -295,15 +299,41 @@ router.post('/verify-otp', async (req, res) => {
           full_name: true,
           role: true,
           avatar_url: true,
+          instructor_status: true,
           created_at: true,
         },
       });
+
+      // Nếu là Giảng viên: Gửi thông báo đến toàn bộ Quản Trị Viên (Admin)
+      if (isInstructor) {
+        try {
+          const adminUsers = await prisma.users.findMany({
+            where: { role: Role.ADMIN },
+            select: { id: true },
+          });
+
+          for (const admin of adminUsers) {
+            await prisma.notifications.create({
+              data: {
+                user_id: admin.id,
+                title: 'Yêu cầu phê duyệt Giảng viên mới',
+                message: `Giảng viên ${newUser.full_name} (${newUser.email}) vừa hoàn tất xác thực email và đang chờ bạn phê duyệt quyền giảng dạy trong Bảng Quản Trị.`,
+                type: 'SYSTEM',
+              },
+            });
+          }
+        } catch (notifError) {
+          console.error('Lỗi khi gửi thông báo tới Admin:', notifError);
+        }
+      }
 
       const { accessToken, refreshToken } = generateTokens(newUser);
 
       return res.status(201).json({
         success: true,
-        message: 'Xác thực OTP thành công! Tài khoản của bạn đã được kích hoạt.',
+        message: isInstructor
+          ? 'Xác thực email thành công! Hồ sơ Giảng viên của bạn đã được gửi tới Ban Quản Trị để phê duyệt quyền giảng dạy.'
+          : 'Xác thực OTP thành công! Tài khoản của bạn đã được kích hoạt.',
         data: {
           user: newUser,
           accessToken,
@@ -322,6 +352,7 @@ router.post('/verify-otp', async (req, res) => {
           full_name: true,
           role: true,
           avatar_url: true,
+          instructor_status: true,
           created_at: true,
         },
       });
@@ -431,9 +462,7 @@ router.post('/resend-otp', async (req, res) => {
 router.post('/quick-login', async (req, res) => {
   try {
     const { role } = req.body;
-    let email = 'student@lms.edu.vn';
-    if (role === 'ADMIN') email = 'admin@lms.edu.vn';
-    if (role === 'INSTRUCTOR') email = 'instructor@lms.edu.vn';
+    let email = 'admin@lms.edu.vn'; // Mặc định tài khoản Admin duy nhất
 
     const user = await prisma.users.findUnique({
       where: { email },
@@ -443,13 +472,14 @@ router.post('/quick-login', async (req, res) => {
         full_name: true,
         role: true,
         avatar_url: true,
+        instructor_status: true,
       },
     });
 
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: `Không tìm thấy tài khoản mẫu cho vai trò ${role}. Vui lòng chạy npm run db:seed.`,
+        message: 'Chưa có tài khoản Admin mẫu trong hệ thống. Vui lòng chạy npm run db:seed.',
       });
     }
 
@@ -457,7 +487,7 @@ router.post('/quick-login', async (req, res) => {
 
     return res.json({
       success: true,
-      message: `Đăng nhập thử nghiệm thành công với vai trò ${user.role}!`,
+      message: 'Đăng nhập thử nghiệm thành công với tài khoản Admin mặc định!',
       data: {
         user,
         accessToken,
@@ -530,6 +560,7 @@ router.get('/users', authenticateToken, requireRole([Role.ADMIN]), async (req, r
         role: true,
         avatar_url: true,
         is_verified: true,
+        instructor_status: true,
         created_at: true,
         _count: {
           select: {
@@ -542,6 +573,175 @@ router.get('/users', authenticateToken, requireRole([Role.ADMIN]), async (req, r
     });
 
     return res.json({ success: true, data: { users } });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// -------------------------------------------------------------
+// 9. ADMIN: PHÊ DUYỆT QUYỀN GIẢNG VIÊN (Approve Instructor)
+// -------------------------------------------------------------
+router.put('/instructors/:id/approve', authenticateToken, requireRole([Role.ADMIN]), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const instructor = await prisma.users.findUnique({ where: { id } });
+
+    if (!instructor) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng này.' });
+    }
+
+    const updated = await prisma.users.update({
+      where: { id },
+      data: {
+        role: Role.INSTRUCTOR,
+        instructor_status: 'APPROVED',
+      },
+      select: { id: true, email: true, full_name: true, role: true, instructor_status: true },
+    });
+
+    // Tạo thông báo cho Giảng viên
+    await prisma.notifications.create({
+      data: {
+        user_id: id,
+        title: 'Hồ sơ Giảng viên đã được phê duyệt! 🎉',
+        message: 'Chúc mừng bạn! Quản trị viên đã chính thức phê duyệt quyền Giảng viên của bạn. Bạn hiện đã có toàn quyền tạo khóa học, bài giảng và ngân hàng câu hỏi.',
+        type: 'SYSTEM',
+      },
+    });
+
+    return res.json({
+      success: true,
+      message: `Đã phê duyệt quyền Giảng viên thành công cho ${updated.full_name}!`,
+      data: { user: updated },
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// -------------------------------------------------------------
+// 10. ADMIN: TỪ CHỐI QUYỀN GIẢNG VIÊN (Reject Instructor)
+// -------------------------------------------------------------
+router.put('/instructors/:id/reject', authenticateToken, requireRole([Role.ADMIN]), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const instructor = await prisma.users.findUnique({ where: { id } });
+
+    if (!instructor) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng này.' });
+    }
+
+    const updated = await prisma.users.update({
+      where: { id },
+      data: {
+        instructor_status: 'REJECTED',
+      },
+      select: { id: true, email: true, full_name: true, role: true, instructor_status: true },
+    });
+
+    await prisma.notifications.create({
+      data: {
+        user_id: id,
+        title: 'Yêu cầu cấp quyền Giảng viên bị từ chối',
+        message: 'Rất tiếc, yêu cầu quyền Giảng viên của bạn chưa được Quản trị viên chấp thuận vào lúc này. Vui lòng liên hệ bộ phận hỗ trợ.',
+        type: 'SYSTEM',
+      },
+    });
+
+    return res.json({
+      success: true,
+      message: `Đã từ chối cấp quyền Giảng viên cho ${updated.full_name}.`,
+      data: { user: updated },
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// -------------------------------------------------------------
+// 11. ADMIN: TẠO TÀI KHOẢN MỚI (Admin tạo Admin, Giảng viên hoặc Sinh viên)
+// -------------------------------------------------------------
+const adminCreateUserSchema = z.object({
+  email: z.string().email('Email không đúng định dạng'),
+  password: z
+    .string()
+    .min(8, 'Mật khẩu phải chứa ít nhất 8 ký tự')
+    .regex(
+      strongPasswordRegex,
+      'Mật khẩu phải bao gồm chữ hoa, chữ thường, số và ký tự đặc biệt (!@#$%...)'
+    ),
+  full_name: z.string().min(2, 'Họ tên phải từ 2 ký tự'),
+  role: z.enum(['ADMIN', 'INSTRUCTOR', 'STUDENT']),
+});
+
+router.post('/admin/create-user', authenticateToken, requireRole([Role.ADMIN]), async (req, res) => {
+  try {
+    const validatedData = adminCreateUserSchema.parse(req.body);
+    const normalizedEmail = validatedData.email.trim().toLowerCase();
+
+    const existingUser = await prisma.users.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (existingUser) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email này đã tồn tại trong hệ thống.',
+      });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const password_hash = await bcrypt.hash(validatedData.password, salt);
+
+    const newUser = await prisma.users.create({
+      data: {
+        email: normalizedEmail,
+        password_hash,
+        full_name: validatedData.full_name,
+        role: validatedData.role,
+        is_verified: true,
+        instructor_status: validatedData.role === 'INSTRUCTOR' ? 'APPROVED' : 'APPROVED',
+        avatar_url: `https://ui-avatars.com/api/?name=${encodeURIComponent(
+          validatedData.full_name
+        )}&background=random`,
+      },
+      select: {
+        id: true,
+        email: true,
+        full_name: true,
+        role: true,
+        avatar_url: true,
+        is_verified: true,
+        instructor_status: true,
+        created_at: true,
+      },
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: `Quản trị viên đã tạo thành công tài khoản ${validatedData.role}: ${newUser.full_name}!`,
+      data: { user: newUser },
+    });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ success: false, message: error.errors[0].message });
+    }
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// -------------------------------------------------------------
+// 12. ADMIN: LẤY DANH SÁCH THÔNG BÁO HỆ THỐNG
+// -------------------------------------------------------------
+router.get('/admin/notifications', authenticateToken, requireRole([Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    const notifications = await prisma.notifications.findMany({
+      where: { user_id: req.user!.id },
+      orderBy: { created_at: 'desc' },
+      take: 20,
+    });
+
+    return res.json({ success: true, data: { notifications } });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }
