@@ -579,13 +579,6 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
                       {ev.course_title && (
                         <p className="text-[10px] text-slate-500 mt-1 line-clamp-1">{ev.course_title}</p>
                       )}
-
-                      <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-200/50 text-[11px] font-bold">
-                        <span className="text-slate-400">Hoạt động khóa học</span>
-                        <span className={`flex items-center gap-1 ${cfg.text} hover:underline`}>
-                          Mở chi tiết & làm bài →
-                        </span>
-                      </div>
                     </div>
                   );
                 })}
