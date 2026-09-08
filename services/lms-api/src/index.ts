@@ -16,6 +16,7 @@ import lessonRoutes from './routes/lesson.routes';
 import quizRoutes from './routes/quiz.routes';
 import enrollmentRoutes from './routes/enrollment.routes';
 import activityRoutes from './routes/activity.routes';
+import { uploadRouter } from './routes/upload.routes';
 import { verifySmtpConnection } from './services/mail.service';
 
 const app = express();
@@ -51,6 +52,7 @@ app.use('/api/lessons', lessonRoutes);
 app.use('/api/quizzes', quizRoutes);
 app.use('/api/enrollments', enrollmentRoutes);
 app.use('/api/activity-logs', activityRoutes);
+app.use('/api/upload', uploadRouter);
 
 // Global Error Handler
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {

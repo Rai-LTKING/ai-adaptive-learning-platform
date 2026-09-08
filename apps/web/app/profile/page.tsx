@@ -23,6 +23,7 @@ import {
   Award,
   IdCard,
 } from 'lucide-react';
+import MediaUploadInput from '../../components/MediaUploadInput';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -387,15 +388,14 @@ export default function ProfilePage() {
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                  URL Ảnh Đại Diện (Avatar)
-                </label>
-                <input
-                  type="url"
+                <MediaUploadInput
+                  label="Ảnh Đại Diện (Avatar)"
+                  type="image"
+                  folder="avatars"
                   value={avatarUrl}
-                  onChange={(e) => setAvatarUrl(e.target.value)}
-                  placeholder="https://..."
-                  className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600"
+                  onChange={(url) => setAvatarUrl(url)}
+                  placeholder="https://... hoặc tải ảnh chân dung lên Cloudinary"
+                  helperText="Tải ảnh chân dung lên Cloudinary hoặc dán liên kết ảnh trực tiếp"
                 />
               </div>
             </div>

@@ -197,18 +197,37 @@ export default function CourseLearnPage() {
               </h1>
             </div>
 
-            {/* Video Player Placeholder or Iframe */}
-            {activeLesson.video_url && (
-              <div className="aspect-video w-full bg-slate-900 rounded-3xl overflow-hidden shadow-xl flex items-center justify-center text-white relative">
-                <iframe
-                  className="w-full h-full"
-                  src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=0"
-                  title={activeLesson.title}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                ></iframe>
-              </div>
-            )}
+            {/* Dynamic Video Player: Cloudinary Video, Direct MP4, or YouTube */}
+            {activeLesson.video_url && (() => {
+              const url = activeLesson.video_url.trim();
+              const ytRegExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+              const ytMatch = url.match(ytRegExp);
+              const ytId = ytMatch && ytMatch[2].length === 11 ? ytMatch[2] : null;
+
+              return (
+                <div className="aspect-video w-full bg-slate-950 rounded-3xl overflow-hidden shadow-2xl flex items-center justify-center text-white relative border border-slate-800">
+                  {ytId ? (
+                    <iframe
+                      className="w-full h-full"
+                      src={`https://www.youtube.com/embed/${ytId}?autoplay=0&rel=0`}
+                      title={activeLesson.title}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <video
+                      controls
+                      controlsList="nodownload"
+                      className="w-full h-full object-contain"
+                      src={url}
+                      key={url}
+                    >
+                      Trình duyệt của bạn không hỗ trợ thẻ video HTML5.
+                    </video>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Lesson Body Content */}
             <div className="bg-white border border-slate-200 rounded-3xl p-8 shadow-sm">

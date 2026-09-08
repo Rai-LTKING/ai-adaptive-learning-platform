@@ -23,6 +23,7 @@ import {
   Search,
   IdCard,
 } from 'lucide-react';
+import MediaUploadInput from '../../components/MediaUploadInput';
 
 interface EnrolledStudentItem {
   enrollmentId: string;
@@ -55,6 +56,7 @@ export default function InstructorDashboard() {
   const [newCategory, setNewCategory] = useState('');
   const [newLevel, setNewLevel] = useState('BEGINNER');
   const [newDesc, setNewDesc] = useState('');
+  const [newThumbnailUrl, setNewThumbnailUrl] = useState('');
   const [creating, setCreating] = useState(false);
 
   // Add Lesson states
@@ -124,6 +126,7 @@ export default function InstructorDashboard() {
           category_id: newCategory,
           level: newLevel,
           description: newDesc,
+          thumbnail_url: newThumbnailUrl || undefined,
           status: 'PUBLISHED',
         }),
       });
@@ -132,6 +135,7 @@ export default function InstructorDashboard() {
         setShowCreateModal(false);
         setNewTitle('');
         setNewDesc('');
+        setNewThumbnailUrl('');
         await loadData();
       }
     } catch (err: any) {
@@ -724,6 +728,18 @@ export default function InstructorDashboard() {
                 />
               </div>
 
+              <div>
+                <MediaUploadInput
+                  label="Ảnh Bìa Khóa Học (Thumbnail)"
+                  type="image"
+                  folder="thumbnails"
+                  value={newThumbnailUrl}
+                  onChange={(url) => setNewThumbnailUrl(url)}
+                  placeholder="https://... hoặc tải ảnh bìa lên Cloudinary"
+                  helperText="Tải ảnh bìa lên Cloudinary hoặc dán liên kết ảnh từ Unsplash/web"
+                />
+              </div>
+
               <div className="flex items-center justify-end gap-2 pt-4">
                 <button
                   type="button"
@@ -776,13 +792,14 @@ export default function InstructorDashboard() {
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Link Video bài giảng (YouTube URL)</label>
-                <input
-                  type="url"
+                <MediaUploadInput
+                  label="Video Bài Giảng"
+                  type="video"
+                  folder="videos"
                   value={lessonVideo}
-                  onChange={(e) => setLessonVideo(e.target.value)}
-                  placeholder="https://www.youtube.com/watch?v=..."
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 outline-none"
+                  onChange={(url) => setLessonVideo(url)}
+                  placeholder="https://www.youtube.com/watch?v=... hoặc tải video (.mp4) lên Cloudinary"
+                  helperText="Tải video lên Cloudinary hoặc dán liên kết video/YouTube trực tiếp"
                 />
               </div>
 
