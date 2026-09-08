@@ -1,25 +1,26 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   X, 
   HelpCircle, 
   Sparkles, 
   Plus, 
   Trash2, 
-  Clock, 
-  Award, 
   CheckCircle2, 
   Loader2, 
   Bot, 
+  FileSpreadsheet,
+  Download,
+  UploadCloud,
   FileText,
-  Sliders,
-  AlertCircle
+  AlertCircle,
+  FileCheck,
+  ArrowRight
 } from 'lucide-react';
-import { useAuth } from '../lib/auth-context';
 import { fetchApi } from '../lib/api';
 
-interface QuestionDraft {
+export interface QuestionDraft {
   content: string;
   options: string[];
   correct_answer: string;
@@ -39,23 +40,32 @@ export default function CreateQuizModal({
   courseId,
   onQuizCreated
 }: Props) {
-  const { token } = useAuth();
-  const [activeTab, setActiveTab] = useState<'manual' | 'ai'>('manual');
+  // Modes: 'manual' (Soạn thủ công), 'import' (Import từ file CSV/JSON/TXT), 'ai' (AI Studio Preview)
+  const [activeTab, setActiveTab] = useState<'manual' | 'import' | 'ai'>('manual');
 
-  // Manual Form States
+  // Common Quiz Info
   const [title, setTitle] = useState('');
   const [timeLimit, setTimeLimit] = useState(15);
   const [passPercentage, setPassPercentage] = useState(60);
+
+  // Manual Form States
   const [questions, setQuestions] = useState<QuestionDraft[]>([
     {
       content: '',
-      options: ['Phương án A', 'Phương án B', 'Phương án C', 'Phương án D'],
+      options: ['', '', '', ''],
       correct_answer: 'A',
       explanation: ''
     }
   ]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // File Import States
+  const [importFileName, setImportFileName] = useState<string | null>(null);
+  const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [parsedPreviewQuestions, setParsedPreviewQuestions] = useState<QuestionDraft[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // AI Mockup States
   const [aiSelectedDoc, setAiSelectedDoc] = useState('all');
@@ -64,6 +74,9 @@ export default function CreateQuizModal({
 
   if (!isOpen) return null;
 
+  // -------------------------------------------------------------
+  // MANUAL QUESTION HANDLERS
+  // -------------------------------------------------------------
   const handleAddQuestion = () => {
     setQuestions(prev => [
       ...prev,
@@ -103,10 +116,218 @@ export default function CreateQuizModal({
     );
   };
 
-  const handleSubmitManual = async (e: React.FormEvent) => {
+  // -------------------------------------------------------------
+  // TEMPLATE DOWNLOADS
+  // -------------------------------------------------------------
+  const handleDownloadCsvTemplate = () => {
+    const csvContent =
+      '\uFEFF"CauHoi","PhuongAnA","PhuongAnB","PhuongAnC","PhuongAnD","DapAnDung","GiaiThich"\n' +
+      '"Kiến trúc Microservices là gì?","Một hệ thống gồm nhiều dịch vụ nhỏ độc lập","Một khối ứng dụng duy nhất monolithic","Một loại cơ sở dữ liệu NoSQL","Một giao thức mạng LAN","A","Microservices chia nhỏ ứng dụng thành các dịch vụ độc lập."\n' +
+      '"Giao thức nào phổ biến nhất trong REST API?","HTTP / HTTPS","FTP","SMTP","Telnet","A","REST API sử dụng HTTP/HTTPS làm nền tảng truyền tải dữ liệu."\n' +
+      '"Trong cơ sở dữ liệu quan hệ, khóa chính (Primary Key) dùng để làm gì?","Định danh duy nhất từng bản ghi","Tăng dung lượng lưu trữ","Mã hóa dữ liệu","Kết nối mạng nội bộ","A","Khóa chính xác định tính duy nhất của từng dòng trong bảng."';
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'mau_de_trac_nghiem.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadJsonTemplate = () => {
+    const templateData = [
+      {
+        content: 'Kiến trúc Microservices là gì?',
+        options: [
+          'Một hệ thống gồm nhiều dịch vụ nhỏ độc lập',
+          'Một khối ứng dụng duy nhất monolithic',
+          'Một loại cơ sở dữ liệu NoSQL',
+          'Một giao thức mạng LAN'
+        ],
+        correct_answer: 'A',
+        explanation: 'Microservices chia nhỏ ứng dụng thành các dịch vụ độc lập.'
+      },
+      {
+        content: 'Giao thức nào phổ biến nhất trong REST API?',
+        options: [
+          'HTTP / HTTPS',
+          'FTP',
+          'SMTP',
+          'Telnet'
+        ],
+        correct_answer: 'A',
+        explanation: 'REST API sử dụng HTTP/HTTPS làm nền tảng truyền tải dữ liệu.'
+      }
+    ];
+
+    const blob = new Blob([JSON.stringify(templateData, null, 2)], {
+      type: 'application/json;charset=utf-8;'
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'mau_de_trac_nghiem.json';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // -------------------------------------------------------------
+  // FILE PARSING LOGIC (CSV, JSON, TXT)
+  // -------------------------------------------------------------
+  const parseCsvLine = (text: string, delimiter: string = ','): string[] => {
+    const result: string[] = [];
+    let cur = '';
+    let inQuotes = false;
+
+    for (let i = 0; i < text.length; i++) {
+      const char = text[i];
+      const nextChar = text[i + 1];
+
+      if (char === '"') {
+        if (inQuotes && nextChar === '"') {
+          cur += '"';
+          i++; // skip next quote
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (char === delimiter && !inQuotes) {
+        result.push(cur.trim());
+        cur = '';
+      } else {
+        cur += char;
+      }
+    }
+    result.push(cur.trim());
+    return result;
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setImportFileName(file.name);
+    setImportError(null);
+    setImportStatus(null);
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const text = event.target?.result as string;
+        if (!text || !text.trim()) {
+          setImportError('Tệp tải lên rỗng, vui lòng kiểm tra lại.');
+          return;
+        }
+
+        let parsedQuestions: QuestionDraft[] = [];
+
+        // 1. Check if JSON
+        if (file.name.endsWith('.json') || text.trim().startsWith('[') || text.trim().startsWith('{')) {
+          try {
+            const rawJson = JSON.parse(text);
+            const list = Array.isArray(rawJson) ? rawJson : rawJson.questions || [];
+            parsedQuestions = list.map((item: any) => ({
+              content: item.content || item.question || item.CauHoi || '',
+              options: Array.isArray(item.options)
+                ? item.options.map(String)
+                : [
+                    item.optionA || item.PhuongAnA || item.a || '',
+                    item.optionB || item.PhuongAnB || item.b || '',
+                    item.optionC || item.PhuongAnC || item.c || '',
+                    item.optionD || item.PhuongAnD || item.d || '',
+                  ],
+              correct_answer: (item.correct_answer || item.correctAnswer || item.DapAnDung || item.answer || 'A').toUpperCase().trim(),
+              explanation: item.explanation || item.GiaiThich || ''
+            }));
+          } catch (jsonErr: any) {
+            setImportError('Định dạng JSON không hợp lệ: ' + jsonErr.message);
+            return;
+          }
+        } else {
+          // 2. CSV / TSV / TXT parsing
+          const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+          if (lines.length === 0) {
+            setImportError('Tệp không chứa dữ liệu câu hỏi.');
+            return;
+          }
+
+          // Detect delimiter: comma, semicolon, or tab
+          const firstLine = lines[0];
+          const delimiter = firstLine.includes(';') ? ';' : firstLine.includes('\t') ? '\t' : ',';
+
+          // Check if first line is a header
+          const firstCols = parseCsvLine(firstLine, delimiter);
+          const hasHeader = firstCols.some(c => 
+            /cauhoi|question|noidung|tiêu đề|đáp án/i.test(c.normalize("NFD").replace(/[\u0300-\u036f]/g, ""))
+          );
+
+          const dataLines = hasHeader ? lines.slice(1) : lines;
+
+          for (let i = 0; i < dataLines.length; i++) {
+            const cols = parseCsvLine(dataLines[i], delimiter);
+            if (cols.length >= 5) {
+              const content = cols[0];
+              const optA = cols[1] || '';
+              const optB = cols[2] || '';
+              const optC = cols[3] || '';
+              const optD = cols[4] || '';
+              let correct = (cols[5] || 'A').toUpperCase().trim();
+              if (!['A', 'B', 'C', 'D'].includes(correct)) {
+                // If it contains the text or letter
+                if (correct.startsWith('A')) correct = 'A';
+                else if (correct.startsWith('B')) correct = 'B';
+                else if (correct.startsWith('C')) correct = 'C';
+                else if (correct.startsWith('D')) correct = 'D';
+                else correct = 'A';
+              }
+              const explanation = cols[6] || '';
+
+              if (content.trim()) {
+                parsedQuestions.push({
+                  content: content.replace(/^"|"$/g, ''),
+                  options: [
+                    optA.replace(/^"|"$/g, ''),
+                    optB.replace(/^"|"$/g, ''),
+                    optC.replace(/^"|"$/g, ''),
+                    optD.replace(/^"|"$/g, '')
+                  ],
+                  correct_answer: correct,
+                  explanation: explanation.replace(/^"|"$/g, '')
+                });
+              }
+            }
+          }
+        }
+
+        if (parsedQuestions.length === 0) {
+          setImportError('Không tìm thấy câu hỏi hợp lệ trong tệp. Hãy kiểm tra lại định dạng tệp mẫu.');
+          return;
+        }
+
+        // Success: update preview and questions
+        setParsedPreviewQuestions(parsedQuestions);
+        setQuestions(parsedQuestions);
+        setImportStatus(`Đã đọc và nhận diện thành công ${parsedQuestions.length} câu hỏi từ tệp "${file.name}".`);
+      } catch (err: any) {
+        setImportError('Lỗi khi đọc tệp: ' + err.message);
+      }
+    };
+
+    reader.readAsText(file, 'UTF-8');
+  };
+
+  // -------------------------------------------------------------
+  // SUBMIT HANDLER (APPLIES TO BOTH MANUAL & IMPORTED)
+  // -------------------------------------------------------------
+  const handleSubmitQuiz = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
       setError('Vui lòng nhập tiêu đề bài kiểm tra.');
+      return;
+    }
+
+    if (questions.length === 0) {
+      setError('Đề thi chưa có câu hỏi nào. Vui lòng thêm câu hỏi hoặc import từ tệp.');
       return;
     }
 
@@ -159,7 +380,7 @@ export default function CreateQuizModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header */}
         <div className="p-5 bg-gradient-to-r from-slate-50 to-slate-100/70 border-b border-slate-200 flex items-center justify-between">
@@ -185,106 +406,143 @@ export default function CreateQuizModal({
           <button
             type="button"
             onClick={() => setActiveTab('manual')}
-            className={`flex-1 py-2 rounded-xl font-bold transition-all flex items-center justify-center gap-1.5 ${
+            className={`flex-1 py-2.5 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
               activeTab === 'manual'
                 ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
                 : 'text-slate-500 hover:text-slate-800'
             }`}
           >
             <HelpCircle className="w-4 h-4 text-brand-600" />
-            Tự Soạn Đề Thủ Công
+            1. Soạn Đề Thủ Công ({questions.length} câu)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('import')}
+            className={`flex-1 py-2.5 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
+              activeTab === 'import'
+                ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+            2. Import Từ File (Excel/CSV/JSON)
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('ai')}
-            className={`flex-1 py-2 rounded-xl font-bold transition-all flex items-center justify-center gap-1.5 ${
+            className={`flex-1 py-2.5 rounded-xl font-bold transition-all flex items-center justify-center gap-1.5 ${
               activeTab === 'ai'
                 ? 'bg-purple-600 text-white shadow-xs'
                 : 'text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200'
             }`}
           >
             <Sparkles className="w-4 h-4" />
-            AI Tự Động Tạo Từ Giáo Trình
-            <span className="text-[10px] bg-white/20 text-white px-1.5 py-0.2 rounded-full font-mono">
-              Tuần 9-11
-            </span>
+            3. AI Tự Động Tạo (Tuần 9-11)
           </button>
         </div>
 
-        {/* Tab 1: Manual Builder */}
+        {/* Global Error Banner */}
+        {error && (
+          <div className="mx-6 mt-4 p-3 rounded-2xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            {error}
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* TAB 1: MANUAL BUILDER */}
+        {/* ========================================================================= */}
         {activeTab === 'manual' && (
-          <form onSubmit={handleSubmitManual} className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
-            {error && (
-              <div className="p-3 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs">
-                {error}
-              </div>
-            )}
-
-            <div>
-              <label className="block font-bold text-slate-700 mb-1.5">Tiêu đề bài kiểm tra *</label>
-              <input
-                type="text"
-                required
-                placeholder="VD: Kiểm Tra Trắc Nghiệm Chương 1: Giới Thiệu Microservices"
-                value={title}
-                onChange={e => setTitle(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
+          <form onSubmit={handleSubmitQuiz} className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+            {/* Title & Basic Config */}
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
               <div>
-                <label className="block font-bold text-slate-700 mb-1.5">Thời gian làm bài (phút)</label>
+                <label className="block font-bold text-slate-700 mb-1.5">Tiêu đề bài kiểm tra *</label>
                 <input
-                  type="number"
-                  min="1"
-                  max="180"
-                  value={timeLimit}
-                  onChange={e => setTimeLimit(Number(e.target.value))}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 font-bold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  type="text"
+                  required
+                  placeholder="VD: Kiểm Tra Trắc Nghiệm Chương 1: Kiến Trúc Microservices"
+                  value={title}
+                  onChange={e => setTitle(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                 />
               </div>
 
-              <div>
-                <label className="block font-bold text-slate-700 mb-1.5">Tỷ lệ % để đạt (Pass %)</label>
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={passPercentage}
-                  onChange={e => setPassPercentage(Number(e.target.value))}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 font-bold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Thời gian làm bài (phút)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="180"
+                    value={timeLimit}
+                    onChange={e => setTimeLimit(Number(e.target.value))}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-bold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Tỷ lệ % để đạt (Pass %)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={passPercentage}
+                    onChange={e => setPassPercentage(Number(e.target.value))}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-bold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  />
+                </div>
               </div>
             </div>
 
-            {/* Questions List */}
-            <div className="space-y-4 pt-2">
-              <div className="flex items-center justify-between">
-                <h4 className="font-bold text-slate-900 text-sm">
+            {/* Questions Section Header */}
+            <div className="flex items-center justify-between pt-2">
+              <div>
+                <h4 className="font-black text-slate-900 text-sm">
                   Danh Sách Câu Hỏi ({questions.length})
                 </h4>
+                <p className="text-[11px] text-slate-500">
+                  Tự nhập câu hỏi trực tiếp hoặc chuyển sang tab Import File để nạp hàng loạt.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('import')}
+                  className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold rounded-xl border border-emerald-200 flex items-center gap-1.5 transition-colors"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" /> Import từ File
+                </button>
+
                 <button
                   type="button"
                   onClick={handleAddQuestion}
-                  className="px-3 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold rounded-xl border border-brand-200 flex items-center gap-1 transition-colors"
+                  className="px-3 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold rounded-xl border border-brand-200 flex items-center gap-1.5 transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" /> Thêm câu hỏi
                 </button>
               </div>
+            </div>
 
+            {/* Questions List */}
+            <div className="space-y-4">
               {questions.map((q, qIdx) => (
                 <div key={qIdx} className="p-4 bg-slate-50/70 border border-slate-200 rounded-2xl space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="font-black text-slate-800 text-xs">
+                    <span className="font-black text-slate-800 text-xs flex items-center gap-1.5">
+                      <span className="w-5 h-5 rounded-full bg-brand-600 text-white flex items-center justify-center text-[10px]">
+                        {qIdx + 1}
+                      </span>
                       Câu hỏi {qIdx + 1}
                     </span>
                     {questions.length > 1 && (
                       <button
                         type="button"
                         onClick={() => handleRemoveQuestion(qIdx)}
-                        className="text-rose-500 hover:text-rose-700 p-1"
+                        className="text-rose-500 hover:text-rose-700 p-1 rounded-lg hover:bg-rose-50"
                         title="Xóa câu hỏi này"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -299,18 +557,18 @@ export default function CreateQuizModal({
                       placeholder={`Nội dung câu hỏi ${qIdx + 1}...`}
                       value={q.content}
                       onChange={e => handleQuestionChange(qIdx, 'content', e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 font-medium"
                     />
                   </div>
 
                   {/* Options */}
                   <div className="space-y-2">
                     <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      Các đáp án lựa chọn & Đánh dấu đáp án đúng:
+                      Các đáp án lựa chọn & Chọn đáp án đúng:
                     </label>
                     {['A', 'B', 'C', 'D'].map((letter, optIdx) => (
                       <div key={letter} className="flex items-center gap-2">
-                        <label className="flex items-center gap-1 cursor-pointer">
+                        <label className="flex items-center gap-1 cursor-pointer select-none">
                           <input
                             type="radio"
                             name={`correct-${qIdx}`}
@@ -327,7 +585,7 @@ export default function CreateQuizModal({
                           value={q.options[optIdx] || ''}
                           onChange={e => handleOptionChange(qIdx, optIdx, e.target.value)}
                           className={`flex-1 px-3 py-1.5 rounded-xl border text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 ${
-                            q.correct_answer === letter ? 'border-emerald-400 font-bold bg-emerald-50/30' : 'border-slate-200'
+                            q.correct_answer === letter ? 'border-emerald-400 font-bold bg-emerald-50/40' : 'border-slate-200'
                           }`}
                         />
                       </div>
@@ -362,13 +620,220 @@ export default function CreateQuizModal({
                 className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold shadow-md shadow-brand-500/20 flex items-center gap-1.5 disabled:opacity-50"
               >
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                Lưu & Phát Hành Quiz
+                Lưu & Phát Hành Quiz ({questions.length} câu)
               </button>
             </div>
           </form>
         )}
 
-        {/* Tab 2: AI Quiz Generator Studio Preview */}
+        {/* ========================================================================= */}
+        {/* TAB 2: FILE IMPORT (CSV, EXCEL, JSON, TXT) */}
+        {/* ========================================================================= */}
+        {activeTab === 'import' && (
+          <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+            {/* Common info input */}
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1.5">Tiêu đề bài kiểm tra *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="VD: Kiểm Tra Trắc Nghiệm - Nhập Từ File"
+                  value={title}
+                  onChange={e => setTitle(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Thời gian làm bài (phút)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="180"
+                    value={timeLimit}
+                    onChange={e => setTimeLimit(Number(e.target.value))}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-bold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Tỷ lệ % để đạt (Pass %)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={passPercentage}
+                    onChange={e => setPassPercentage(Number(e.target.value))}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-bold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Template Download Banner */}
+            <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-brand-500/10 border border-emerald-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div>
+                <h4 className="font-bold text-emerald-900 text-xs flex items-center gap-1.5">
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                  Mẫu định dạng chuẩn (CSV & JSON)
+                </h4>
+                <p className="text-[11px] text-slate-600 mt-0.5">
+                  Tải mẫu đề về máy, điền câu hỏi và 4 đáp án (A, B, C, D) rồi tải lên hệ thống.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={handleDownloadCsvTemplate}
+                  className="flex-1 sm:flex-initial px-3 py-1.5 bg-white text-emerald-700 border border-emerald-300 hover:bg-emerald-50 font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-xs"
+                >
+                  <Download className="w-3.5 h-3.5" /> Tải mẫu CSV (Excel)
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadJsonTemplate}
+                  className="flex-1 sm:flex-initial px-3 py-1.5 bg-white text-brand-700 border border-brand-300 hover:bg-brand-50 font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-xs"
+                >
+                  <Download className="w-3.5 h-3.5" /> Tải mẫu JSON
+                </button>
+              </div>
+            </div>
+
+            {/* Upload Area */}
+            <div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".csv,.json,.txt"
+                onChange={handleFileUpload}
+                className="hidden"
+              />
+
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                className="border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-2xl p-6 text-center cursor-pointer bg-slate-50/50 hover:bg-emerald-50/30 transition-all space-y-2"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto border border-emerald-200">
+                  <UploadCloud className="w-6 h-6" />
+                </div>
+                <div>
+                  <p className="font-bold text-slate-800 text-xs">
+                    Bấm để chọn tệp CSV, Excel (CSV) hoặc JSON từ máy tính
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Hỗ trợ định dạng .csv, .json, .txt (Tự động nhận diện cột và đáp án)
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Import Error Message */}
+            {importError && (
+              <div className="p-3 bg-rose-50 text-rose-700 rounded-2xl border border-rose-200 text-xs font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                {importError}
+              </div>
+            )}
+
+            {/* Import Success Notification */}
+            {importStatus && (
+              <div className="p-3.5 bg-emerald-50 text-emerald-800 rounded-2xl border border-emerald-200 text-xs font-semibold flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <FileCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{importStatus}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('manual')}
+                  className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[11px] font-bold hover:bg-emerald-700 flex items-center gap-1 transition-colors"
+                >
+                  Xem & Chỉnh sửa <ArrowRight className="w-3 h-3" />
+                </button>
+              </div>
+            )}
+
+            {/* Parsed Preview Table / Cards */}
+            {parsedPreviewQuestions.length > 0 && (
+              <div className="space-y-3 pt-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-black text-slate-900 text-sm">
+                    Xem Trước Danh Sách Câu Hỏi Đã Import ({parsedPreviewQuestions.length})
+                  </h4>
+                  <span className="text-[11px] text-slate-500">
+                    Bạn có thể chỉnh sửa chi tiết ở tab "Soạn Đề Thủ Công"
+                  </span>
+                </div>
+
+                <div className="max-h-60 overflow-y-auto space-y-2.5 pr-1">
+                  {parsedPreviewQuestions.map((q, idx) => (
+                    <div key={idx} className="p-3 rounded-xl border border-slate-200 bg-white space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="font-bold text-slate-800 text-xs">
+                          {idx + 1}. {q.content}
+                        </p>
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-mono font-bold text-[10px] shrink-0">
+                          Đáp án đúng: {q.correct_answer}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600">
+                        {['A', 'B', 'C', 'D'].map((letter, optIdx) => (
+                          <div
+                            key={letter}
+                            className={`p-1.5 rounded-lg border ${
+                              q.correct_answer === letter
+                                ? 'bg-emerald-50 border-emerald-300 font-bold text-emerald-800'
+                                : 'bg-slate-50 border-slate-200'
+                            }`}
+                          >
+                            <span className="font-black mr-1">{letter}.</span>
+                            {q.options[optIdx] || '(Trống)'}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Submit Action */}
+            <div className="flex items-center justify-between pt-4 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setActiveTab('manual')}
+                className="text-brand-600 hover:text-brand-700 font-bold text-xs flex items-center gap-1"
+              >
+                Chuyển sang chế độ chỉnh sửa thủ công
+              </button>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSubmitQuiz}
+                  disabled={saving || questions.length === 0}
+                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-md shadow-emerald-500/20 flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                  Lưu & Phát Hành Quiz ({questions.length} câu)
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* TAB 3: AI QUIZ GENERATOR STUDIO PREVIEW */}
+        {/* ========================================================================= */}
         {activeTab === 'ai' && (
           <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
             {/* Announcement Banner */}
@@ -395,7 +860,7 @@ export default function CreateQuizModal({
                 <select
                   value={aiSelectedDoc}
                   onChange={e => setAiSelectedDoc(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-medium"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-medium bg-white"
                 >
                   <option value="all">Toàn bộ slide và tài liệu trong khóa học này</option>
                   <option value="doc1">Slide_BaiGiang_TongHop.pdf</option>
@@ -409,7 +874,7 @@ export default function CreateQuizModal({
                   <select
                     value={aiQuestionCount}
                     onChange={e => setAiQuestionCount(Number(e.target.value))}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold bg-white"
                   >
                     <option value={5}>5 câu hỏi nhanh</option>
                     <option value={10}>10 câu hỏi tiêu chuẩn</option>
@@ -423,7 +888,7 @@ export default function CreateQuizModal({
                   <select
                     value={aiDifficulty}
                     onChange={e => setAiDifficulty(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold bg-white"
                   >
                     <option value="EASY">Cơ bản (Nhận biết)</option>
                     <option value="MEDIUM">Trung bình (Thông hiểu & Vận dụng)</option>
@@ -438,7 +903,7 @@ export default function CreateQuizModal({
                 <textarea
                   rows={3}
                   defaultValue="Tập trung vào các câu hỏi phân biệt giữa kiến trúc Microservices và Monolithic, cùng với các kỹ thuật giao tiếp REST API và Message Broker..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 leading-relaxed text-slate-600"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 leading-relaxed text-slate-600 bg-white"
                 />
               </div>
             </div>
@@ -446,7 +911,7 @@ export default function CreateQuizModal({
             {/* Notice Footer */}
             <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
               <span className="text-[11px] text-slate-400">
-                Giao diện thử nghiệm trước • Chức năng kích hoạt ở Tuần 9
+                Giao diện thử nghiệm trước • Chức năng AI RAG kích hoạt ở Tuần 9
               </span>
               <button
                 type="button"
