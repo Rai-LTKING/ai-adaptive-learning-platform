@@ -1,15 +1,30 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useAuth } from '../lib/auth-context';
-import { BookOpen, User, LogOut, ShieldCheck, GraduationCap, LayoutDashboard, Sparkles } from 'lucide-react';
+import { BookOpen, User, LogOut, ShieldCheck, GraduationCap, LayoutDashboard } from 'lucide-react';
 
 export default function Navbar() {
-  const { user, logout, quickLogin, isLoading } = useAuth();
+  const pathname = usePathname();
+  const { user, logout, isLoading } = useAuth();
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const isActive = (path: string) => {
+    if (path === '/') return pathname === '/';
+    return pathname.startsWith(path);
+  };
 
   return (
-    <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <>
+      <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Logo */}
         <Link href="/" className="flex items-center gap-3 group">
@@ -27,55 +42,55 @@ export default function Navbar() {
         </Link>
 
         {/* Navigation Links */}
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
-          <Link href="/" className="hover:text-brand-600 transition-colors">
+        <nav className="hidden md:flex items-center gap-2 text-sm font-medium">
+          <Link
+            href="/"
+            className={`px-3 py-1.5 rounded-xl transition-all ${
+              isActive('/')
+                ? 'text-brand-700 bg-brand-50 font-bold shadow-sm border border-brand-200/70'
+                : 'text-slate-600 hover:text-brand-600 hover:bg-slate-50'
+            }`}
+          >
             Khóa học
           </Link>
           {user?.role === 'STUDENT' && (
-            <Link href="/#my-learning" className="hover:text-brand-600 transition-colors">
+            <Link
+              href="/#my-learning"
+              className="px-3 py-1.5 rounded-xl text-slate-600 hover:text-brand-600 hover:bg-slate-50 transition-all"
+            >
               Khóa học của tôi
             </Link>
           )}
           {(user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN') && (
-            <Link href="/instructor" className="flex items-center gap-1.5 hover:text-brand-600 transition-colors">
-              <LayoutDashboard className="w-4 h-4 text-brand-600" />
+            <Link
+              href="/instructor"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
+                isActive('/instructor')
+                  ? 'text-emerald-700 bg-emerald-50 font-bold shadow-sm border border-emerald-200/70'
+                  : 'text-slate-600 hover:text-emerald-600 hover:bg-slate-50'
+              }`}
+            >
+              <LayoutDashboard className={`w-4 h-4 ${isActive('/instructor') ? 'text-emerald-600' : 'text-slate-400'}`} />
               Quản lý Giảng viên
+            </Link>
+          )}
+          {user?.role === 'ADMIN' && (
+            <Link
+              href="/admin"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
+                isActive('/admin')
+                  ? 'text-purple-700 bg-purple-50 font-bold shadow-sm border border-purple-200/70'
+                  : 'text-slate-600 hover:text-purple-600 hover:bg-slate-50'
+              }`}
+            >
+              <ShieldCheck className={`w-4 h-4 ${isActive('/admin') ? 'text-purple-600' : 'text-slate-400'}`} />
+              Quản Trị Hệ Thống
             </Link>
           )}
         </nav>
 
         {/* User Auth Section */}
         <div className="flex items-center gap-3">
-          {/* Quick Role Switcher */}
-          <div className="hidden lg:flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs font-semibold border border-slate-200">
-            <span className="px-2 text-slate-500 flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-amber-500" /> Vai trò:
-            </span>
-            <button
-              onClick={() => quickLogin('STUDENT')}
-              className={`px-2 py-1 rounded transition-colors ${
-                user?.role === 'STUDENT' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Sinh viên
-            </button>
-            <button
-              onClick={() => quickLogin('INSTRUCTOR')}
-              className={`px-2 py-1 rounded transition-colors ${
-                user?.role === 'INSTRUCTOR' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Giảng viên
-            </button>
-            <button
-              onClick={() => quickLogin('ADMIN')}
-              className={`px-2 py-1 rounded transition-colors ${
-                user?.role === 'ADMIN' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Admin
-            </button>
-          </div>
 
           {!isLoading && user ? (
             <div className="flex items-center gap-3 pl-2 border-l border-slate-200">
@@ -88,12 +103,12 @@ export default function Navbar() {
                 <div className="hidden sm:block text-left">
                   <p className="text-xs font-semibold text-slate-800 leading-tight">{user.full_name}</p>
                   <span
-                    className={`inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded ${
+                    className={`inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                       user.role === 'ADMIN'
-                        ? 'bg-red-50 text-red-600'
+                        ? 'bg-purple-100 text-purple-800 border-purple-200'
                         : user.role === 'INSTRUCTOR'
-                        ? 'bg-emerald-50 text-emerald-600'
-                        : 'bg-blue-50 text-blue-600'
+                        ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                        : 'bg-blue-100 text-blue-800 border-blue-200'
                     }`}
                   >
                     {user.role}
@@ -102,7 +117,7 @@ export default function Navbar() {
               </div>
 
               <button
-                onClick={logout}
+                onClick={() => setShowLogoutModal(true)}
                 title="Đăng xuất"
                 className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
               >
@@ -127,6 +142,47 @@ export default function Navbar() {
           )}
         </div>
       </div>
+
     </header>
+
+    {/* Logout Confirmation Dialog Modal (Rendered to body for perfect screen centering) */}
+    {mounted && showLogoutModal && createPortal(
+      <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150">
+        <div className="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-7 shadow-2xl border border-slate-100 text-center animate-in zoom-in-95 duration-150">
+          <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-4 ring-8 ring-red-50/50">
+            <LogOut className="w-7 h-7" />
+          </div>
+
+          <h3 className="text-lg font-extrabold text-slate-900 mb-2">
+            Xác nhận đăng xuất
+          </h3>
+          <p className="text-sm text-slate-500 mb-6 leading-relaxed">
+            Bạn có chắc chắn muốn đăng xuất khỏi tài khoản trên hệ thống <strong>Smart LMS</strong> không?
+          </p>
+
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={() => setShowLogoutModal(false)}
+              className="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition-colors"
+            >
+              Hủy bỏ
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowLogoutModal(false);
+                logout();
+              }}
+              className="flex-1 py-2.5 px-4 bg-red-600 hover:bg-red-700 text-white text-sm font-bold rounded-xl shadow-md shadow-red-500/20 transition-all hover:shadow-lg"
+            >
+              Đăng xuất
+            </button>
+          </div>
+        </div>
+      </div>,
+      document.body
+    )}
+  </>
   );
 }

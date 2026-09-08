@@ -92,9 +92,13 @@ model Users {
   password_hash String
   full_name     String
   role          Role      @default(STUDENT)
-  avatar_url    String?
-  created_at    DateTime  @default(now())
-  updated_at    DateTime  @updatedAt
+  avatar_url        String?
+  is_verified       Boolean   @default(true)
+  is_locked         Boolean   @default(false)
+  lock_reason       String?
+  instructor_status String?   @default("APPROVED") // "PENDING" | "APPROVED" | "REJECTED"
+  created_at        DateTime  @default(now())
+  updated_at        DateTime  @updatedAt
 
   // Relationships
   instructed_courses        Courses[]                  @relation("InstructorCourses")
@@ -115,6 +119,21 @@ model Users {
   notifications             Notifications[]
 
   @@map("users")
+}
+
+model Otp_Codes {
+  id         String    @id @default(uuid())
+  email      String
+  code_hash  String
+  purpose    String    // "REGISTRATION" | "LOGIN"
+  metadata   Json?     // Lưu dữ liệu tạm khi đăng ký
+  attempts   Int       @default(0)
+  is_used    Boolean   @default(false)
+  expires_at DateTime
+  created_at DateTime  @default(now())
+
+  @@index([email, purpose])
+  @@map("otp_codes")
 }
 
 // -------------------------------------------------------------
