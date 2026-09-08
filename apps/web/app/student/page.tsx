@@ -53,6 +53,7 @@ export default function StudentDashboardPage() {
 
   const [enrollments, setEnrollments] = useState<EnrolledCourse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [dashboardTab, setDashboardTab] = useState<'calendar' | 'courses'>('calendar');
 
   // Route Guard
   useEffect(() => {
@@ -105,8 +106,6 @@ export default function StudentDashboardPage() {
   const avgProgress = enrollments.length
     ? Math.round(enrollments.reduce((acc, e) => acc + (e.progress_percentage || 0), 0) / enrollments.length)
     : 0;
-
-  const [dashboardTab, setDashboardTab] = useState<'courses' | 'calendar'>('courses');
 
   return (
     <div className="min-h-screen bg-slate-50/60 pb-16">
@@ -223,20 +222,8 @@ export default function StudentDashboardPage() {
           </div>
         </div>
 
-        {/* Dashboard Navigation Tabs: Courses vs Calendar */}
+        {/* Dashboard Navigation Tabs: Calendar vs Courses */}
         <div className="flex items-center gap-2 mb-6 border-b border-slate-200 pb-3">
-          <button
-            onClick={() => setDashboardTab('courses')}
-            className={`px-5 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 ${
-              dashboardTab === 'courses'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
-            }`}
-          >
-            <BookOpen className="w-4 h-4" />
-            Khóa Học Của Tôi ({enrollments.length})
-          </button>
-
           <button
             onClick={() => setDashboardTab('calendar')}
             className={`px-5 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 ${
@@ -247,6 +234,18 @@ export default function StudentDashboardPage() {
           >
             <CalendarIcon className="w-4 h-4" />
             Lịch Học & Hạn Nộp
+          </button>
+
+          <button
+            onClick={() => setDashboardTab('courses')}
+            className={`px-5 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 ${
+              dashboardTab === 'courses'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            Khóa Học Của Tôi ({enrollments.length})
           </button>
         </div>
 
