@@ -234,11 +234,11 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
           <div className="md:col-span-2 bg-gradient-to-r from-brand-700 via-indigo-700 to-slate-900 rounded-3xl p-6 text-white shadow-xl shadow-indigo-950/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
             <div className="space-y-2">
               <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-white/10 text-indigo-200 border border-white/20">
-                Sổ Điểm Cá Nhân • Thang Điểm 10.0
+                Kết Quả Đánh Giá • Do Giảng Viên Chấm Điểm
               </span>
-              <h3 className="text-2xl font-black">{data.course_title || courseTitle || 'Bảng Điểm Học Phần'}</h3>
+              <h3 className="text-2xl font-black">Bảng Điểm Cá Nhân: {data.course_title || courseTitle || 'Học phần'}</h3>
               <p className="text-xs text-indigo-200 leading-relaxed">
-                Điểm số được tính theo trọng số chuẩn học phần. Điểm chính thức được chốt khi giảng viên hoàn tất chấm điểm toàn khóa.
+                Điểm số do Giảng viên trực tiếp đánh giá và quản lý theo trọng số chương trình đào tạo. Học viên xem kết quả học tập cá nhân tại đây.
               </p>
             </div>
 
