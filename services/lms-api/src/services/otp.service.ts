@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { prisma } from '../prisma';
 
-export type OtpPurpose = 'REGISTRATION' | 'LOGIN';
+export type OtpPurpose = 'REGISTRATION' | 'LOGIN' | 'EMAIL_VERIFICATION' | 'RESET_PASSWORD';
 
 // Băm mã OTP bằng SHA-256 trước khi lưu vào CSDL
 export function hashOtp(code: string): string {

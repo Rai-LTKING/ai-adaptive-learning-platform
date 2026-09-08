@@ -3,7 +3,7 @@ import nodemailer from 'nodemailer';
 export interface SendOtpEmailParams {
   to: string;
   otp: string;
-  purpose: 'REGISTRATION' | 'LOGIN';
+  purpose: 'REGISTRATION' | 'LOGIN' | 'EMAIL_VERIFICATION' | 'RESET_PASSWORD';
   fullName?: string;
   role?: string;
 }
@@ -52,7 +52,7 @@ export async function verifySmtpConnection(): Promise<boolean> {
 }
 
 /**
- * Gửi email thông báo mã OTP đăng ký / đăng nhập
+ * Gửi email thông báo mã OTP đăng ký / đăng nhập / xác thực email / quên mật khẩu
  */
 export async function sendOtpEmail({
   to,
@@ -64,10 +64,22 @@ export async function sendOtpEmail({
   const transporter = getTransporter();
   const from = process.env.SMTP_FROM || `"Smart LMS Platform" <${process.env.SMTP_USER}>`;
 
-  const isRegistration = purpose === 'REGISTRATION';
-  const title = isRegistration
-    ? 'Xác Thực Đăng Ký Tài Khoản Mới'
-    : 'Xác Thực Đăng Nhập 2 Lớp (2FA)';
+  let title = 'Xác Thực Tài Khoản';
+  let descText = 'Vui lòng sử dụng mã OTP dưới đây để hoàn tất thao tác:';
+
+  if (purpose === 'REGISTRATION') {
+    title = 'Xác Thực Đăng Ký Tài Khoản Mới';
+    descText = 'Cảm ơn bạn đã đăng ký tài khoản tại <strong>Smart LMS</strong>. Để hoàn tất việc kích hoạt tài khoản và bảo mật hệ thống, vui lòng nhập mã xác thực OTP dưới đây:';
+  } else if (purpose === 'LOGIN') {
+    title = 'Xác Thực Đăng Nhập 2 Lớp (2FA)';
+    descText = 'Hệ thống nhận được yêu cầu đăng nhập vào tài khoản của bạn. Để xác thực bảo mật 2 bước, vui lòng sử dụng mã OTP dưới đây:';
+  } else if (purpose === 'EMAIL_VERIFICATION') {
+    title = 'Xác Thực Email Tài Khoản Sinh Viên';
+    descText = 'Bạn vừa cập nhật email cho tài khoản Sinh viên của mình trên <strong>Smart LMS</strong>. Vui lòng nhập mã OTP dưới đây để xác nhận địa chỉ email này:';
+  } else if (purpose === 'RESET_PASSWORD') {
+    title = 'Đặt Lại Mật Khẩu Tài Khoản';
+    descText = 'Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản <strong>Smart LMS</strong> của bạn. Vui lòng nhập mã OTP dưới đây để tiến hành tạo mật khẩu mới:';
+  }
 
   const roleLabel =
     role === 'ADMIN'
@@ -112,11 +124,7 @@ export async function sendOtpEmail({
         <div class="greeting">Xin chào ${fullName ? `<strong>${fullName}</strong>` : 'bạn'},</div>
         <div><span class="role-tag">${roleLabel}</span></div>
         <p class="desc">
-          ${
-            isRegistration
-              ? 'Cảm ơn bạn đã đăng ký tài khoản tại <strong>Smart LMS</strong>. Để hoàn tất việc kích hoạt tài khoản và bảo mật hệ thống, vui lòng nhập mã xác thực OTP dưới đây:'
-              : 'Hệ thống nhận được yêu cầu đăng nhập vào tài khoản của bạn. Để xác thực bảo mật 2 bước (2FA), vui lòng sử dụng mã OTP dưới đây:'
-          }
+          ${descText}
         </p>
 
         <div class="otp-wrapper">
@@ -126,8 +134,8 @@ export async function sendOtpEmail({
 
         <div class="warning-card">
           <strong>⚠️ Cảnh báo bảo mật:</strong> Tuyệt đối không chia sẻ mã này cho bất kỳ ai, kể cả quản trị viên hay nhân viên hỗ trợ. ${
-            !isRegistration
-              ? 'Nếu bạn không thực hiện yêu cầu đăng nhập này, tài khoản của bạn có thể đang bị xâm nhập, vui lòng đổi mật khẩu ngay lập tức.'
+            purpose !== 'REGISTRATION'
+              ? 'Nếu bạn không thực hiện yêu cầu này, tài khoản của bạn có thể đang gặp rủi ro bảo mật.'
               : ''
           }
         </div>
