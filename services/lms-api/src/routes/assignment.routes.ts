@@ -387,15 +387,24 @@ assignmentRouter.post(
         });
       }
 
-      // 1. Update submission record
-      const submission = await prisma.assignment_Submissions.update({
+      // 1. Update or create submission record
+      const submission = await prisma.assignment_Submissions.upsert({
         where: {
           assignment_id_user_id: {
             assignment_id: id,
             user_id: validated.student_id,
           },
         },
-        data: {
+        update: {
+          score: validated.score,
+          feedback: validated.feedback || null,
+          status: 'GRADED',
+          graded_at: new Date(),
+          graded_by: user.id,
+        },
+        create: {
+          assignment_id: id,
+          user_id: validated.student_id,
           score: validated.score,
           feedback: validated.feedback || null,
           status: 'GRADED',

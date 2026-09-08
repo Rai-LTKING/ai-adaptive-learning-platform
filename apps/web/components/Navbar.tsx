@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '../lib/auth-context';
 import { BookOpen, User, LogOut, ShieldCheck, GraduationCap, LayoutDashboard } from 'lucide-react';
+import NotificationBell from './NotificationBell';
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -111,9 +112,10 @@ export default function Navbar() {
         </nav>
 
         {/* User Auth Section */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           {!isLoading && user ? (
-            <div className="flex items-center gap-3 pl-2 border-l border-slate-200">
+            <div className="flex items-center gap-2 sm:gap-3 pl-2 border-l border-slate-200">
+              <NotificationBell />
               <Link href="/profile" className="flex items-center gap-2 group">
                 <img
                   src={user.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.full_name)}`}

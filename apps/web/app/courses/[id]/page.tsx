@@ -7,6 +7,10 @@ import { useAuth } from '../../../lib/auth-context';
 import { fetchApi } from '../../../lib/api';
 import CalendarView from '../../../components/CalendarView';
 import GradebookView from '../../../components/GradebookView';
+import AssignmentSubmissionsModal from '../../../components/AssignmentSubmissionsModal';
+import EditCourseModal from '../../../components/EditCourseModal';
+import AddMaterialModal from '../../../components/AddMaterialModal';
+import CreateQuizModal from '../../../components/CreateQuizModal';
 import {
   BookOpen,
   Users,
@@ -29,6 +33,9 @@ import {
   Trash2,
   Search,
   ExternalLink,
+  Edit3,
+  Download,
+  FileCheck,
 } from 'lucide-react';
 
 type TabKey = 'overview' | 'lessons' | 'materials' | 'assignments' | 'quizzes' | 'students' | 'grades' | 'calendar';
@@ -65,6 +72,18 @@ export default function CourseDetailPage() {
   const [newAssignWeight, setNewAssignWeight] = useState(10);
   const [creatingAssign, setCreatingAssign] = useState(false);
 
+  // Instructor Submissions Grading Modal
+  const [gradingAssignment, setGradingAssignment] = useState<any | null>(null);
+
+  // Instructor Edit Course Modal
+  const [showEditCourseModal, setShowEditCourseModal] = useState(false);
+
+  // Instructor Add Material Modal
+  const [showAddMaterialModal, setShowAddMaterialModal] = useState(false);
+
+  // Instructor Create Quiz Modal
+  const [showCreateQuizModal, setShowCreateQuizModal] = useState(false);
+
   // Students tab states (Instructor/Admin)
   const [studentsList, setStudentsList] = useState<any[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
@@ -76,40 +95,47 @@ export default function CourseDetailPage() {
   const isAdmin = user?.role === 'ADMIN';
   const canManage = isInstructor || isAdmin;
 
+  // Refresh course data
+  const fetchCourse = async () => {
+    try {
+      const res = await fetchApi(`/courses/${courseId}`);
+      if (res.success) {
+        setCourse(res.data.course);
+      }
+
+      if (user) {
+        try {
+          const enrollCheck = await fetchApi(`/enrollments/${courseId}/status`);
+          if (enrollCheck.success) {
+            setIsEnrolled(enrollCheck.data.isEnrolled);
+          }
+        } catch (e) {}
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (courseId) fetchCourse();
+  }, [courseId, user]);
+
+  // Handle Tab and Action URL Search Params
   useEffect(() => {
     const tabParam = searchParams.get('tab') as TabKey;
     if (tabParam) {
       setActiveTab(tabParam);
     }
+    const action = searchParams.get('action');
+    if (action === 'submit') {
+      setActiveTab('assignments');
+      loadAssignments();
+    }
   }, [searchParams]);
 
-  useEffect(() => {
-    async function fetchCourse() {
-      try {
-        const res = await fetchApi(`/courses/${courseId}`);
-        if (res.success) {
-          setCourse(res.data.course);
-        }
-
-        if (user) {
-          try {
-            const enrollCheck = await fetchApi(`/enrollments/${courseId}/status`);
-            if (enrollCheck.success) {
-              setIsEnrolled(enrollCheck.data.isEnrolled);
-            }
-          } catch (e) {}
-        }
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    if (courseId) fetchCourse();
-  }, [courseId, user]);
-
-  // Load assignments when assignments tab is opened
+  // Load assignments
   const loadAssignments = async () => {
     setLoadingAssignments(true);
     try {
@@ -123,6 +149,20 @@ export default function CourseDetailPage() {
       setLoadingAssignments(false);
     }
   };
+
+  // Auto-open submit modal if navigated with ?action=submit&assignmentId=...
+  useEffect(() => {
+    const action = searchParams.get('action');
+    const targetAssignId = searchParams.get('assignmentId');
+    if (action === 'submit' && targetAssignId && assignments.length > 0) {
+      const found = assignments.find(a => a.id === targetAssignId);
+      if (found) {
+        setShowSubmitModal(found);
+        setSubmitContent(found.my_submission?.content || '');
+        setSubmitFileUrl(found.my_submission?.file_url || '');
+      }
+    }
+  }, [searchParams, assignments]);
 
   // Load students when students tab is opened
   const loadStudents = async () => {
@@ -228,6 +268,36 @@ export default function CourseDetailPage() {
     }
   };
 
+  // Delete Material
+  const handleDeleteMaterial = async (materialId: string, name: string) => {
+    if (!confirm(`Bạn có chắc muốn xóa tài liệu "${name}"?`)) return;
+    try {
+      const res = await fetchApi(`/courses/${courseId}/materials/${materialId}`, {
+        method: 'DELETE'
+      });
+      if (res.success) {
+        fetchCourse();
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể xóa tài liệu.');
+    }
+  };
+
+  // Delete Quiz
+  const handleDeleteQuiz = async (quizId: string, title: string) => {
+    if (!confirm(`Bạn có chắc muốn xóa bài kiểm tra "${title}"?`)) return;
+    try {
+      const res = await fetchApi(`/courses/${courseId}/quizzes/${quizId}`, {
+        method: 'DELETE'
+      });
+      if (res.success) {
+        fetchCourse();
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể xóa bài kiểm tra.');
+    }
+  };
+
   // Add student by student code
   const handleAddStudent = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -275,14 +345,21 @@ export default function CourseDetailPage() {
     return <div className="text-center py-24 text-slate-500 font-bold">Không tìm thấy khóa học này.</div>;
   }
 
+  // Materials & Quizzes counts
+  const materialsList = course.materials || [];
+  const quizzesList = [
+    ...(course.quizzes || []),
+    ...(course.lessons?.flatMap((l: any) => l.quizzes || []) || [])
+  ];
+
   // Define tabs list
   const tabs = [
     { key: 'overview' as TabKey, label: 'Tổng quan', icon: BookOpen },
     { key: 'lessons' as TabKey, label: `Bài học (${course.lessons?.length || 0})`, icon: PlayCircle },
-    { key: 'materials' as TabKey, label: 'Tài liệu', icon: FolderDown },
+    { key: 'materials' as TabKey, label: `Tài liệu (${materialsList.length})`, icon: FolderDown },
     { key: 'assignments' as TabKey, label: 'Bài tập', icon: FileText },
-    { key: 'quizzes' as TabKey, label: 'Kiểm tra & Quiz', icon: HelpCircle },
-    ...(canManage ? [{ key: 'students' as TabKey, label: 'Học viên', icon: Users }] : []),
+    { key: 'quizzes' as TabKey, label: `Kiểm tra & Quiz (${quizzesList.length})`, icon: HelpCircle },
+    ...(canManage ? [{ key: 'students' as TabKey, label: `Học viên (${course._count?.enrollments || 0})`, icon: Users }] : []),
     ...(isEnrolled || canManage ? [{ key: 'grades' as TabKey, label: 'Sổ điểm', icon: Award }] : []),
     { key: 'calendar' as TabKey, label: 'Lịch học', icon: CalendarIcon },
   ];
@@ -326,12 +403,22 @@ export default function CourseDetailPage() {
           </div>
         </div>
 
-        {/* Action Button */}
-        <div className="flex items-center gap-3 w-full md:w-auto">
+        {/* Header Action Buttons */}
+        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+          {canManage && (
+            <button
+              onClick={() => setShowEditCourseModal(true)}
+              className="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-2xl transition-all flex items-center justify-center gap-1.5 text-xs shadow-2xs"
+            >
+              <Edit3 className="w-4 h-4 text-slate-600" />
+              Chỉnh Sửa Khóa Học
+            </button>
+          )}
+
           {isEnrolled ? (
             <Link
               href={`/courses/${courseId}/learn`}
-              className="w-full md:w-auto px-6 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 text-xs"
+              className="px-6 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 text-xs"
             >
               <PlayCircle className="w-4 h-4" />
               Vào Học Bài Ngay
@@ -340,7 +427,7 @@ export default function CourseDetailPage() {
             <button
               onClick={handleEnroll}
               disabled={enrolling}
-              className="w-full md:w-auto px-6 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-2xl shadow-md shadow-brand-500/20 transition-all flex items-center justify-center gap-2 text-xs disabled:opacity-50"
+              className="px-6 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-2xl shadow-md shadow-brand-500/20 transition-all flex items-center justify-center gap-2 text-xs disabled:opacity-50"
             >
               <Sparkles className="w-4 h-4" />
               {enrolling ? 'Đang ghi danh...' : 'Đăng Ký Khóa Học'}
@@ -476,44 +563,77 @@ export default function CourseDetailPage() {
         {/* TAB 3: MATERIALS */}
         {/* ========================================================================= */}
         {activeTab === 'materials' && (
-          <div className="bg-white rounded-3xl border border-slate-200/80 p-8 shadow-sm space-y-6">
-            <div className="flex items-center justify-between">
+          <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-6">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
                 <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
                   <FolderDown className="w-5 h-5 text-brand-600" />
-                  Tài Liệu & Giáo Trình Học Phần
+                  Tài Liệu & Giáo Trình Môn Học ({materialsList.length})
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">Tải về slide bài giảng, giáo trình PDF và mã nguồn mẫu</p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
-                  <FileText className="w-5 h-5" />
-                </div>
-                <div className="overflow-hidden">
-                  <h4 className="text-xs font-bold text-slate-900 truncate">Slide_BaiGiang_TongHop.pdf</h4>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Tài liệu chính thức • 15.4 MB</p>
-                  <span className="inline-block mt-2 text-[11px] font-bold text-brand-600 cursor-pointer hover:underline">
-                    Tải xuống tệp
-                  </span>
-                </div>
+                <p className="text-xs text-slate-500 mt-0.5">Tải về slide bài giảng, đề cương PDF và mã nguồn mẫu</p>
               </div>
 
-              <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center flex-shrink-0">
-                  <BookOpen className="w-5 h-5" />
-                </div>
-                <div className="overflow-hidden">
-                  <h4 className="text-xs font-bold text-slate-900 truncate">HuongDan_DoAn_MonHoc.docx</h4>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Đề cương bài tập lớn • 4.2 MB</p>
-                  <span className="inline-block mt-2 text-[11px] font-bold text-brand-600 cursor-pointer hover:underline">
-                    Tải xuống tệp
-                  </span>
-                </div>
-              </div>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => setShowAddMaterialModal(true)}
+                  className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-brand-500/20 flex items-center gap-1.5 transition-all shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  + Thêm Tài Liệu Mới
+                </button>
+              )}
             </div>
+
+            {materialsList.length === 0 ? (
+              <div className="py-14 text-center text-slate-400 text-xs">
+                Khóa học hiện chưa có tài liệu nào được tải lên.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {materialsList.map((m: any) => (
+                  <div
+                    key={m.id}
+                    className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 flex items-start justify-between gap-3 hover:border-slate-300 transition-all group"
+                  >
+                    <div className="flex items-start gap-3 overflow-hidden">
+                      <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
+                        <FileText className="w-5 h-5" />
+                      </div>
+                      <div className="overflow-hidden">
+                        <h4 className="text-xs font-bold text-slate-900 truncate" title={m.file_name}>
+                          {m.file_name}
+                        </h4>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          {new Date(m.uploaded_at).toLocaleDateString('vi-VN')} • Định dạng: {m.file_type?.toUpperCase()}
+                        </p>
+                        <a
+                          href={m.file_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          download
+                          className="inline-flex items-center gap-1 mt-2 text-[11px] font-bold text-brand-600 hover:text-brand-700 hover:underline"
+                        >
+                          <Download className="w-3 h-3" />
+                          Tải xuống tệp
+                        </a>
+                      </div>
+                    </div>
+
+                    {canManage && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMaterial(m.id, m.file_name)}
+                        className="text-slate-400 hover:text-rose-600 p-1 transition-colors"
+                        title="Xóa tài liệu"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -566,18 +686,37 @@ export default function CourseDetailPage() {
                             Thang {a.max_score} điểm • Trọng số {a.weight}%
                           </span>
 
-                          {isGraded ? (
-                            <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              Đã chấm: {mySub.score}/{a.max_score}
-                            </span>
-                          ) : isSubmitted ? (
-                            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                              Đã nộp bài
-                            </span>
-                          ) : (
-                            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                              Chưa nộp
-                            </span>
+                          {/* Status Badge for Student */}
+                          {!canManage && (
+                            <>
+                              {isGraded ? (
+                                <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  Đã chấm: {mySub.score}/{a.max_score}
+                                </span>
+                              ) : isSubmitted ? (
+                                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                                  Đã nộp bài
+                                </span>
+                              ) : (
+                                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                                  Chưa nộp
+                                </span>
+                              )}
+                            </>
+                          )}
+
+                          {/* Stats Badges for Instructor */}
+                          {canManage && (
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                                {a.submissions_count || 0}/{a.total_enrolled || 0} đã nộp
+                              </span>
+                              {(a.pending_count || 0) > 0 && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                                  {a.pending_count} chờ chấm
+                                </span>
+                              )}
+                            </div>
                           )}
                         </div>
 
@@ -592,7 +731,17 @@ export default function CourseDetailPage() {
                           Hạn chót: <strong className="text-slate-700">{new Date(a.due_date).toLocaleDateString('vi-VN')}</strong>
                         </span>
 
-                        {!canManage && (
+                        {/* Actions */}
+                        {canManage ? (
+                          <button
+                            type="button"
+                            onClick={() => setGradingAssignment(a)}
+                            className="px-3.5 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold rounded-xl border border-brand-200 transition-colors flex items-center gap-1.5 text-xs shadow-2xs"
+                          >
+                            <FileCheck className="w-3.5 h-3.5" />
+                            Xem Bài Nộp & Chấm Điểm
+                          </button>
+                        ) : (
                           <button
                             onClick={() => {
                               setShowSubmitModal(a);
@@ -618,43 +767,74 @@ export default function CourseDetailPage() {
         {/* TAB 5: QUIZZES */}
         {/* ========================================================================= */}
         {activeTab === 'quizzes' && (
-          <div className="bg-white rounded-3xl border border-slate-200/80 p-8 shadow-sm space-y-6">
-            <div>
-              <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-                <HelpCircle className="w-5 h-5 text-brand-600" />
-                Kiểm Tra & Đánh Giá Năng Lực (Quiz)
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">Hệ thống câu hỏi trắc nghiệm tự động chấm điểm và đo lường sự tiến bộ</p>
+          <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-6">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <HelpCircle className="w-5 h-5 text-brand-600" />
+                  Kiểm Tra & Đánh Giá Năng Lực (Quiz) ({quizzesList.length})
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">Hệ thống câu hỏi trắc nghiệm tự động chấm điểm và đo lường sự tiến bộ</p>
+              </div>
+
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => setShowCreateQuizModal(true)}
+                  className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-brand-500/20 flex items-center gap-1.5 transition-all shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  + Tạo Quiz Mới
+                </button>
+              )}
             </div>
 
             <div className="space-y-3">
-              {course.lessons?.flatMap((l: any) => l.quizzes || []).length === 0 ? (
+              {quizzesList.length === 0 ? (
                 <div className="py-12 text-center text-slate-400 text-xs">
                   Khóa học hiện chưa có bài kiểm tra trắc nghiệm.
                 </div>
               ) : (
-                course.lessons
-                  ?.flatMap((l: any) => l.quizzes || [])
-                  .map((q: any) => (
-                    <div
-                      key={q.id}
-                      className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 flex items-center justify-between"
-                    >
-                      <div>
+                quizzesList.map((q: any) => (
+                  <div
+                    key={q.id}
+                    className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 flex items-center justify-between hover:border-slate-300 transition-all"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
                         <h4 className="text-xs sm:text-sm font-bold text-slate-900">{q.title}</h4>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          Thời gian: {q.time_limit || 15} phút • Điểm đạt: {q.pass_percentage || 80}%
-                        </p>
+                        {q.is_ai_generated && (
+                          <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 border border-purple-200 flex items-center gap-1">
+                            <Sparkles className="w-2.5 h-2.5" /> AI
+                          </span>
+                        )}
                       </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Thời gian: {q.time_limit || 15} phút • Điểm đạt: {q.pass_percentage || 60}% • {q.questions?.length || q._count?.questions || 0} câu hỏi
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {canManage && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteQuiz(q.id, q.title)}
+                          className="p-2 text-slate-400 hover:text-rose-600 rounded-xl hover:bg-rose-50 transition-colors"
+                          title="Xóa bài kiểm tra"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
 
                       <button
                         onClick={() => router.push(`/courses/${courseId}/learn`)}
-                        className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-sm"
+                        className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
                       >
                         Bắt Đầu Làm Quiz
                       </button>
                     </div>
-                  ))
+                  </div>
+                ))
               )}
             </div>
           </div>
@@ -921,6 +1101,62 @@ export default function CourseDetailPage() {
             </form>
           </div>
         </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: INSTRUCTOR SUBMISSIONS & GRADING */}
+      {/* ========================================================================= */}
+      {gradingAssignment && (
+        <AssignmentSubmissionsModal
+          isOpen={!!gradingAssignment}
+          onClose={() => setGradingAssignment(null)}
+          assignment={gradingAssignment}
+          onGraded={() => {
+            loadAssignments();
+          }}
+        />
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: INSTRUCTOR EDIT COURSE */}
+      {/* ========================================================================= */}
+      {showEditCourseModal && (
+        <EditCourseModal
+          isOpen={showEditCourseModal}
+          onClose={() => setShowEditCourseModal(false)}
+          course={course}
+          onCourseUpdated={(updated) => {
+            setCourse((prev: any) => ({ ...prev, ...updated }));
+          }}
+        />
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: INSTRUCTOR ADD MATERIAL */}
+      {/* ========================================================================= */}
+      {showAddMaterialModal && (
+        <AddMaterialModal
+          isOpen={showAddMaterialModal}
+          onClose={() => setShowAddMaterialModal(false)}
+          courseId={courseId}
+          onMaterialAdded={() => {
+            fetchCourse();
+          }}
+        />
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: INSTRUCTOR CREATE QUIZ */}
+      {/* ========================================================================= */}
+      {showCreateQuizModal && (
+        <CreateQuizModal
+          isOpen={showCreateQuizModal}
+          onClose={() => setShowCreateQuizModal(false)}
+          courseId={courseId}
+          onQuizCreated={() => {
+            fetchCourse();
+          }}
+        />
       )}
     </div>
   );

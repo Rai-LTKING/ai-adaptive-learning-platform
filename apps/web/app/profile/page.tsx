@@ -22,6 +22,15 @@ import {
   BookOpen,
   Award,
   IdCard,
+  TrendingUp,
+  BrainCircuit,
+  Flame,
+  CheckCircle,
+  BarChart3,
+  Target,
+  Lightbulb,
+  ShieldAlert,
+  BookCheck,
 } from 'lucide-react';
 import MediaUploadInput from '../../components/MediaUploadInput';
 
@@ -29,7 +38,7 @@ export default function ProfilePage() {
   const router = useRouter();
   const { user, updateProfile, changePassword, isLoading: authLoading } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'PERSONAL' | 'PROFESSIONAL' | 'SECURITY'>('PERSONAL');
+  const [activeTab, setActiveTab] = useState<'PERSONAL' | 'PROFESSIONAL' | 'SECURITY' | 'ACADEMICS'>('PERSONAL');
 
   // Personal form fields
   const [fullName, setFullName] = useState('');
@@ -271,6 +280,23 @@ export default function ProfilePage() {
           >
             <Lock className="w-4 h-4" />
             Bảo Mật & Mật Khẩu
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('ACADEMICS');
+              setError('');
+              setSuccessMsg('');
+            }}
+            className={`pb-3 px-4 text-sm font-bold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
+              activeTab === 'ACADEMICS'
+                ? 'border-brand-600 text-brand-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Award className="w-4 h-4" />
+            Kết Quả Học Tập & Phân Tích AI
           </button>
         </div>
 
@@ -587,6 +613,254 @@ export default function ProfilePage() {
               </button>
             </div>
           </form>
+        )}
+
+        {/* Tab 4: Academics & AI Analytics */}
+        {activeTab === 'ACADEMICS' && (
+          <div className="space-y-8">
+            {/* KPI Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-500">GPA Thang 10</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Giỏi
+                  </span>
+                </div>
+                <div className="text-2xl font-black text-slate-900">8.45<span className="text-xs text-slate-400 font-semibold"> / 10.0</span></div>
+                <p className="text-[11px] text-slate-500">Điểm trung bình tích lũy</p>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-500">GPA Thang 4.0</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-blue-50 text-blue-700 border border-blue-200">
+                    B+
+                  </span>
+                </div>
+                <div className="text-2xl font-black text-slate-900">3.42<span className="text-xs text-slate-400 font-semibold"> / 4.0</span></div>
+                <p className="text-[11px] text-slate-500">Quy đổi hệ 4 tín chỉ</p>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-500">Tín Chỉ Hoàn Thành</span>
+                  <BookCheck className="w-4 h-4 text-brand-600" />
+                </div>
+                <div className="text-2xl font-black text-slate-900">16<span className="text-xs text-slate-400 font-semibold"> / 130 tín</span></div>
+                <p className="text-[11px] text-slate-500">Tiến độ đào tạo: 12.3%</p>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-500">Chuỗi Học Tập</span>
+                  <Flame className="w-4 h-4 text-amber-500" />
+                </div>
+                <div className="text-2xl font-black text-amber-600 flex items-center gap-1.5">
+                  14 <span className="text-xs text-slate-500 font-bold">ngày liên tục 🔥</span>
+                </div>
+                <p className="text-[11px] text-slate-500">Duy trì streak xuất sắc</p>
+              </div>
+            </div>
+
+            {/* Academic Transcript Table */}
+            <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                    <Award className="w-5 h-5 text-brand-600" />
+                    Bảng Điểm Học Tập Chi Tiết
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Kết quả đánh giá quá trình, bài tập và điểm tổng kết học phần</p>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 uppercase tracking-wider text-[11px]">
+                    <tr>
+                      <th className="py-3.5 px-4">Môn Học / Học Phần</th>
+                      <th className="py-3.5 px-3 text-center">Mã HP</th>
+                      <th className="py-3.5 px-3 text-center">Quá Trình (10%)</th>
+                      <th className="py-3.5 px-3 text-center">Bài Tập (30%)</th>
+                      <th className="py-3.5 px-3 text-center">Thi / Quiz (60%)</th>
+                      <th className="py-3.5 px-3 text-center">Điểm Hệ 10</th>
+                      <th className="py-3.5 px-3 text-center">Điểm Chữ</th>
+                      <th className="py-3.5 px-3 text-center">Trạng Thái</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    <tr className="hover:bg-slate-50/60">
+                      <td className="py-3.5 px-4">
+                        <span className="font-bold text-slate-900 block">Kiến Trúc Microservices & Cloud Native</span>
+                        <span className="text-[10px] text-slate-500">Giảng viên hướng dẫn: TS. Nguyễn Văn A</span>
+                      </td>
+                      <td className="py-3.5 px-3 text-center font-mono font-bold text-slate-700">INT3306</td>
+                      <td className="py-3.5 px-3 text-center font-bold text-slate-700">9.5</td>
+                      <td className="py-3.5 px-3 text-center font-bold text-slate-700">8.8</td>
+                      <td className="py-3.5 px-3 text-center font-bold text-slate-700">8.5</td>
+                      <td className="py-3.5 px-3 text-center font-black text-emerald-600 text-sm">8.7</td>
+                      <td className="py-3.5 px-3 text-center font-black text-slate-900">A</td>
+                      <td className="py-3.5 px-3 text-center">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          Đạt
+                        </span>
+                      </td>
+                    </tr>
+
+                    <tr className="hover:bg-slate-50/60">
+                      <td className="py-3.5 px-4">
+                        <span className="font-bold text-slate-900 block">Lập Trình Web Nâng Cao với Next.js & TypeScript</span>
+                        <span className="text-[10px] text-slate-500">Giảng viên hướng dẫn: ThS. Trần Thị B</span>
+                      </td>
+                      <td className="py-3.5 px-3 text-center font-mono font-bold text-slate-700">WEB204</td>
+                      <td className="py-3.5 px-3 text-center font-bold text-slate-700">9.0</td>
+                      <td className="py-3.5 px-3 text-center font-bold text-slate-700">8.5</td>
+                      <td className="py-3.5 px-3 text-center font-bold text-slate-700">8.0</td>
+                      <td className="py-3.5 px-3 text-center font-black text-emerald-600 text-sm">8.3</td>
+                      <td className="py-3.5 px-3 text-center font-black text-slate-900">B+</td>
+                      <td className="py-3.5 px-3 text-center">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          Đạt
+                        </span>
+                      </td>
+                    </tr>
+
+                    <tr className="hover:bg-slate-50/60">
+                      <td className="py-3.5 px-4">
+                        <span className="font-bold text-slate-900 block">Nhập Môn Học Máy & Trí Tuệ Nhân Tạo (AI/ML)</span>
+                        <span className="text-[10px] text-slate-500">Giảng viên hướng dẫn: TS. Lê Văn C</span>
+                      </td>
+                      <td className="py-3.5 px-3 text-center font-mono font-bold text-slate-700">AI101</td>
+                      <td className="py-3.5 px-3 text-center font-bold text-slate-700">9.5</td>
+                      <td className="py-3.5 px-3 text-center font-bold text-slate-700">8.2</td>
+                      <td className="py-3.5 px-3 text-center font-bold text-slate-700">8.5</td>
+                      <td className="py-3.5 px-3 text-center font-black text-emerald-600 text-sm">8.5</td>
+                      <td className="py-3.5 px-3 text-center font-black text-slate-900">A</td>
+                      <td className="py-3.5 px-3 text-center">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          Đạt
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* AI Learning Analytics Preview Card (Tuần 8 Preview) */}
+            <div className="bg-gradient-to-br from-indigo-900 via-slate-900 to-slate-950 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-indigo-800/40 space-y-6 relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-96 h-96 bg-brand-500/10 rounded-full blur-3xl pointer-events-none" />
+              
+              {/* Header Preview Badge */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/10">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center border border-indigo-400/30">
+                    <BrainCircuit className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-base font-black tracking-tight text-white">
+                        AI Learning Analytics & Năng Lực Học Tập
+                      </h3>
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/30 text-indigo-200 border border-indigo-400/30">
+                        Tuần 8 Preview
+                      </span>
+                    </div>
+                    <p className="text-xs text-indigo-200/70 mt-0.5">
+                      Phân tích hành vi học tập, dự báo rủi ro học tập và gợi ý lộ trình thích ứng
+                    </p>
+                  </div>
+                </div>
+
+                <span className="text-[11px] text-indigo-300 font-mono bg-white/5 px-3 py-1 rounded-xl border border-white/10">
+                  Analytics-Service • v1.0
+                </span>
+              </div>
+
+              {/* Skills Breakdown Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Skill Matrix */}
+                <div className="space-y-3 bg-white/5 p-5 rounded-2xl border border-white/10">
+                  <h4 className="text-xs font-black text-indigo-200 uppercase tracking-wider flex items-center gap-1.5">
+                    <Target className="w-4 h-4 text-indigo-400" />
+                    Đo Lường Năng Lực Chuyên Môn (Adaptive Skill Index)
+                  </h4>
+
+                  <div className="space-y-2.5 text-xs">
+                    <div>
+                      <div className="flex justify-between py-1 font-medium">
+                        <span className="text-slate-300">Tư Duy Kiến Trúc & Backend</span>
+                        <span className="font-bold text-indigo-300">88% (Thành thạo)</span>
+                      </div>
+                      <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                        <div className="h-full bg-gradient-to-r from-indigo-500 to-brand-400 rounded-full" style={{ width: '88%' }} />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between py-1 font-medium">
+                        <span className="text-slate-300">Logic Thuật Toán & Cơ Sở Dữ Liệu</span>
+                        <span className="font-bold text-emerald-300">92% (Xuất sắc)</span>
+                      </div>
+                      <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                        <div className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full" style={{ width: '92%' }} />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between py-1 font-medium">
+                        <span className="text-slate-300">Giải Quyết Vấn Đề (Problem Solving)</span>
+                        <span className="font-bold text-amber-300">82% (Khá - Tốt)</span>
+                      </div>
+                      <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                        <div className="h-full bg-gradient-to-r from-amber-500 to-yellow-400 rounded-full" style={{ width: '82%' }} />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between py-1 font-medium">
+                        <span className="text-slate-300">Kỹ Năng Tự Học & Khám Phá Tài Liệu</span>
+                        <span className="font-bold text-purple-300">85% (Tốt)</span>
+                      </div>
+                      <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                        <div className="h-full bg-gradient-to-r from-purple-500 to-pink-400 rounded-full" style={{ width: '85%' }} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Risk and Trajectory */}
+                <div className="space-y-4">
+                  {/* Dropout Risk Forecast */}
+                  <div className="p-4 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 flex items-start gap-3">
+                    <CheckCircle className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                    <div>
+                      <h5 className="text-xs font-bold text-emerald-300">
+                        Chỉ Số Cảnh Báo Sớm: 96% An Toàn (Nguy Cơ Thấp)
+                      </h5>
+                      <p className="text-[11px] text-emerald-200/70 mt-0.5 leading-relaxed">
+                        Mô hình dự báo của hệ thống đánh giá bạn hoàn thành đúng hạn 100% bài tập và có tần suất tương tác bài học đều đặn. Không phát hiện nguy cơ học vụ.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* AI Recommendation */}
+                  <div className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-start gap-3">
+                    <Lightbulb className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                    <div>
+                      <h5 className="text-xs font-bold text-amber-300">
+                        Khuyến Nghị Lộ Trình Thích Ứng (Personalized Recommendation)
+                      </h5>
+                      <p className="text-[11px] text-slate-300 mt-0.5 leading-relaxed">
+                        Bạn đã nắm vững các kiến thức căn bản của microservices. Hãy thử sức với bài toán Message Queue (Kafka/RabbitMQ) và tối ưu hóa bộ nhớ đệm Redis để nâng cao điểm đánh giá năng lực.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </div>
