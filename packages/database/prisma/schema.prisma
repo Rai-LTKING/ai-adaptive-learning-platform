@@ -87,20 +87,35 @@ enum NotificationType {
 // -------------------------------------------------------------
 
 model Users {
-  id            String    @id @default(uuid())
-  email         String    @unique
-  password_hash String
-  full_name     String
-  role          Role      @default(STUDENT)
-  avatar_url        String?
-  is_verified       Boolean   @default(true)
-  is_locked         Boolean   @default(false)
-  lock_reason       String?
-  instructor_status String?   @default("APPROVED") // "PENDING" | "APPROVED" | "REJECTED"
-  created_at        DateTime  @default(now())
-  updated_at        DateTime  @updatedAt
+  id                    String    @id @default(uuid())
+  email                 String?   @unique
+  student_code          String?   @unique
+  instructor_code       String?   @unique
+  password_hash         String
+  full_name             String
+  role                  Role      @default(STUDENT)
+  avatar_url            String?
+  phone                 String?
+  date_of_birth         DateTime?
+  gender                String?
+  address               String?
+  department            String?
+  academic_title        String?
+  specialization        String?
+  bio                   String?   @db.Text
+  is_verified           Boolean   @default(true)
+  is_locked             Boolean   @default(false)
+  lock_reason           String?
+  instructor_status     String?   @default("APPROVED") // "PENDING" | "APPROVED" | "REJECTED"
+  must_change_password  Boolean   @default(false)
+  first_login_completed Boolean   @default(true)
+  last_login_at         DateTime?
+  created_at            DateTime  @default(now())
+  updated_at            DateTime  @updatedAt
 
   // Relationships
+  student                   Students?
+  instructor                Instructors?
   instructed_courses        Courses[]                  @relation("InstructorCourses")
   enrollments               Enrollments[]
   lesson_completions        Lesson_Completions[]
@@ -121,12 +136,42 @@ model Users {
   @@map("users")
 }
 
+model Students {
+  id           String    @id @default(uuid())
+  user_id      String    @unique
+  student_code String    @unique
+  major        String?
+  class_name   String?
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @updatedAt
+
+  user         Users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("students")
+}
+
+model Instructors {
+  id              String    @id @default(uuid())
+  user_id         String    @unique
+  instructor_code String    @unique
+  department      String?
+  academic_title  String?
+  specialization  String?
+  bio             String?   @db.Text
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
+
+  user            Users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("instructors")
+}
+
 model Otp_Codes {
   id         String    @id @default(uuid())
   email      String
   code_hash  String
-  purpose    String    // "REGISTRATION" | "LOGIN"
-  metadata   Json?     // Lưu dữ liệu tạm khi đăng ký
+  purpose    String    // "REGISTRATION" | "LOGIN" | "EMAIL_VERIFICATION" | "RESET_PASSWORD"
+  metadata   Json?     // Lưu dữ liệu tạm khi đăng ký hoặc first login
   attempts   Int       @default(0)
   is_used    Boolean   @default(false)
   expires_at DateTime
@@ -290,6 +335,9 @@ model Enrollments {
   course_id           String
   progress_percentage Float            @default(0.0)
   status              EnrollmentStatus @default(ACTIVE)
+  enrollment_source   String?          @default("SELF") // "ADMIN" | "INSTRUCTOR" | "SELF"
+  enrolled_by         String?          // User ID who enrolled this student
+  completed_at        DateTime?
   enrolled_at         DateTime         @default(now())
   last_accessed_at    DateTime         @default(now())
 
