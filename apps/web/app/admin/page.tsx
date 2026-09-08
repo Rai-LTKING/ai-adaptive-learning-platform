@@ -26,11 +26,16 @@ import {
   Clock,
   KeyRound,
   Sparkles,
+  Upload,
+  FileSpreadsheet,
+  IdCard,
 } from 'lucide-react';
 
 interface ManagedUser {
   id: string;
-  email: string;
+  email?: string | null;
+  student_code?: string | null;
+  instructor_code?: string | null;
   full_name: string;
   role: 'ADMIN' | 'INSTRUCTOR' | 'STUDENT';
   avatar_url?: string;
@@ -38,7 +43,10 @@ interface ManagedUser {
   is_locked?: boolean;
   lock_reason?: string | null;
   instructor_status?: string | null;
+  must_change_password?: boolean;
+  first_login_completed?: boolean;
   created_at: string;
+  last_login_at?: string | null;
   _count?: {
     instructed_courses: number;
     enrollments: number;
@@ -65,7 +73,7 @@ export default function AdminDashboardPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState<'ALL' | 'ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'PENDING_INSTRUCTOR'>('ALL');
 
-  // Modal State for Admin Creating User
+  // Modal: General Create User
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [createFullName, setCreateFullName] = useState('');
   const [createEmail, setCreateEmail] = useState('');
@@ -73,6 +81,23 @@ export default function AdminDashboardPage() {
   const [createRole, setCreateRole] = useState<Role>('INSTRUCTOR');
   const [createLoading, setCreateLoading] = useState(false);
   const [createError, setCreateError] = useState('');
+
+  // Modal: Add Single Student
+  const [showCreateStudentModal, setShowCreateStudentModal] = useState(false);
+  const [studentCode, setStudentCode] = useState('');
+  const [studentFullName, setStudentFullName] = useState('');
+  const [studentEmail, setStudentEmail] = useState('');
+  const [studentPhone, setStudentPhone] = useState('');
+  const [studentClass, setStudentClass] = useState('');
+  const [studentMajor, setStudentMajor] = useState('');
+  const [createStudentLoading, setCreateStudentLoading] = useState(false);
+  const [createStudentError, setCreateStudentError] = useState('');
+
+  // Modal: Batch Import Students
+  const [showImportStudentsModal, setShowImportStudentsModal] = useState(false);
+  const [importText, setImportText] = useState('');
+  const [importLoading, setImportLoading] = useState(false);
+  const [importResult, setImportResult] = useState<any>(null);
 
   // Password criteria for Admin user creation
   const hasMinLength = createPassword.length >= 8;
@@ -140,7 +165,7 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // Handle Create User Submit by Admin
+  // Handle Create General User Submit
   const handleCreateUserSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreateError('');
@@ -175,6 +200,101 @@ export default function AdminDashboardPage() {
       setCreateError(err.message || 'Không thể tạo tài khoản.');
     } finally {
       setCreateLoading(false);
+    }
+  };
+
+  // Handle Create Single Student Submit
+  const handleCreateStudentSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreateStudentError('');
+    setCreateStudentLoading(true);
+
+    try {
+      const res = await fetchApi('/auth/admin/students', {
+        method: 'POST',
+        body: JSON.stringify({
+          student_code: studentCode,
+          full_name: studentFullName,
+          email: studentEmail || undefined,
+          phone: studentPhone || undefined,
+          class_name: studentClass || undefined,
+          major: studentMajor || undefined,
+        }),
+      });
+
+      if (res.success) {
+        setSuccessMsg(res.message || 'Tạo tài khoản sinh viên thành công!');
+        setShowCreateStudentModal(false);
+        setStudentCode('');
+        setStudentFullName('');
+        setStudentEmail('');
+        setStudentPhone('');
+        setStudentClass('');
+        setStudentMajor('');
+        await loadData();
+      }
+    } catch (err: any) {
+      setCreateStudentError(err.message || 'Không thể tạo sinh viên.');
+    } finally {
+      setCreateStudentLoading(false);
+    }
+  };
+
+  // Handle Batch Import Students Submit
+  const handleImportStudentsSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setImportLoading(true);
+    setImportResult(null);
+
+    // Parse CSV or newline text
+    // Format per line: student_code, full_name, email (optional)
+    const lines = importText.split('\n').map((l) => l.trim()).filter(Boolean);
+    const parsedStudents = lines.map((line) => {
+      const parts = line.split(',').map((p) => p.trim());
+      return {
+        student_code: parts[0] || '',
+        full_name: parts[1] || parts[0] || '',
+        email: parts[2] || undefined,
+      };
+    });
+
+    try {
+      const res = await fetchApi('/auth/admin/students/import', {
+        method: 'POST',
+        body: JSON.stringify({ students: parsedStudents }),
+      });
+
+      if (res.success) {
+        setImportResult(res.data);
+        setSuccessMsg(res.message);
+        await loadData();
+      }
+    } catch (err: any) {
+      setError(err.message || 'Lỗi import danh sách sinh viên.');
+    } finally {
+      setImportLoading(false);
+    }
+  };
+
+  // Handle Reset Student Password
+  const handleResetStudentPassword = async (id: string, name: string) => {
+    if (
+      !confirm(
+        `Bạn có chắc chắn muốn đặt lại mật khẩu cho sinh viên "${name}" về mật khẩu mặc định (123456789)?\nSinh viên sẽ bắt buộc đổi mật khẩu ở lần đăng nhập tiếp theo.`
+      )
+    )
+      return;
+
+    try {
+      const res = await fetchApi(`/auth/admin/students/${id}/reset-password`, {
+        method: 'POST',
+      });
+      if (res.success) {
+        setSuccessMsg(res.message);
+        await loadData();
+      }
+    } catch (err: any) {
+      setError(err.message || 'Không thể đặt lại mật khẩu.');
     }
   };
 
@@ -229,7 +349,6 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // If loading user session
   if (authLoading) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center">
@@ -238,7 +357,6 @@ export default function AdminDashboardPage() {
     );
   }
 
-  // Access Denied Screen if NOT ADMIN
   if (!user || user.role !== 'ADMIN') {
     return (
       <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
@@ -266,16 +384,14 @@ export default function AdminDashboardPage() {
     );
   }
 
-  // Pending Instructors list
-  const pendingInstructors = usersList.filter(
-    (u) => u.role === 'INSTRUCTOR' && u.instructor_status === 'PENDING'
-  );
-
   // Filtered Users
   const filteredUsers = usersList.filter((u) => {
+    const q = searchTerm.toLowerCase();
     const matchesSearch =
-      u.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.email.toLowerCase().includes(searchTerm.toLowerCase());
+      u.full_name.toLowerCase().includes(q) ||
+      (u.email && u.email.toLowerCase().includes(q)) ||
+      (u.student_code && u.student_code.toLowerCase().includes(q)) ||
+      (u.instructor_code && u.instructor_code.toLowerCase().includes(q));
 
     if (roleFilter === 'PENDING_INSTRUCTOR') {
       return matchesSearch && u.role === 'INSTRUCTOR' && u.instructor_status === 'PENDING';
@@ -285,11 +401,11 @@ export default function AdminDashboardPage() {
     return matchesSearch && matchesRole;
   });
 
-  // Role Statistics
   const totalCount = usersList.length;
   const studentCount = usersList.filter((u) => u.role === 'STUDENT').length;
   const instructorCount = usersList.filter((u) => u.role === 'INSTRUCTOR').length;
   const adminCount = usersList.filter((u) => u.role === 'ADMIN').length;
+  const pendingCount = usersList.filter((u) => u.role === 'INSTRUCTOR' && u.instructor_status === 'PENDING').length;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -298,31 +414,53 @@ export default function AdminDashboardPage() {
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-purple-100 text-purple-800 text-xs font-black uppercase tracking-wider mb-2">
             <ShieldCheck className="w-4 h-4 text-purple-700" />
-            Admin Security Console
+            Admin Management Console
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-            Quản Trị Người Dùng & Phân Quyền Hệ Thống
+            Quản Trị Người Dùng & Học Viên (RBAC)
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Phê duyệt quyền Giảng viên, cấp tài khoản Admin & Giám sát bảo mật OTP.
+            Quản lý sinh viên theo mã số, import danh sách hàng loạt, phê duyệt giảng viên & kiểm soát bảo mật.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Quick Add Student */}
+          <button
+            onClick={() => setShowCreateStudentModal(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-500/20 transition-all"
+          >
+            <GraduationCap className="w-4 h-4" />
+            + Thêm Sinh Viên
+          </button>
+
+          {/* Import Students CSV */}
+          <button
+            onClick={() => {
+              setShowImportStudentsModal(true);
+              setImportResult(null);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-500/20 transition-all"
+          >
+            <Upload className="w-4 h-4" />
+            📥 Import Danh Sách SV
+          </button>
+
+          {/* General User */}
           <button
             onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:opacity-95 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/20 transition-all"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/20 transition-all"
           >
             <UserPlus className="w-4 h-4" />
-            + Tạo Tài Khoản Mới
+            + Tạo Tài Khoản Khác
           </button>
+
           <button
             onClick={loadData}
             disabled={loading}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-bold text-slate-700 shadow-sm transition-all"
+            className="inline-flex items-center gap-1.5 px-3 py-2.5 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-bold text-slate-700 shadow-sm transition-all"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
-            Làm Mới
           </button>
         </div>
       </div>
@@ -352,226 +490,133 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* PENDING INSTRUCTOR APPROVALS ALERT BOX */}
-      {pendingInstructors.length > 0 && (
-        <div className="mb-8 p-6 rounded-3xl bg-gradient-to-r from-amber-500/10 via-amber-50 to-orange-50 border-2 border-amber-300 shadow-lg">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold shadow-md">
-                <Clock className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-extrabold text-sm text-amber-950">
-                  Có {pendingInstructors.length} Yêu Cầu Phê Duyệt Quyền Giảng Viên
-                </h3>
-                <p className="text-xs text-amber-800 mt-0.5">
-                  Các tài khoản này đã xác thực OTP email thành công và đang chờ bạn kích hoạt quyền giảng dạy.
-                </p>
-              </div>
-            </div>
-            <span className="px-3 py-1 bg-amber-200 text-amber-900 rounded-full text-xs font-black">
-              Cần Xử Lý ({pendingInstructors.length})
-            </span>
+      {/* KPI Stats Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+        <div
+          onClick={() => setRoleFilter('ALL')}
+          className={`cursor-pointer p-4 rounded-2xl border transition-all ${
+            roleFilter === 'ALL'
+              ? 'bg-slate-900 text-white border-slate-900 shadow-lg shadow-slate-900/10'
+              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+          }`}
+        >
+          <p className="text-[11px] uppercase tracking-wider font-extrabold opacity-75">Tất Cả Tài Khoản</p>
+          <h3 className="text-2xl font-black mt-1">{totalCount}</h3>
+        </div>
+
+        <div
+          onClick={() => setRoleFilter('STUDENT')}
+          className={`cursor-pointer p-4 rounded-2xl border transition-all ${
+            roleFilter === 'STUDENT'
+              ? 'bg-blue-600 text-white border-blue-600 shadow-lg shadow-blue-500/20'
+              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] uppercase tracking-wider font-extrabold opacity-75">Học Viên (Student)</p>
+            <GraduationCap className="w-4 h-4 text-blue-500" />
+          </div>
+          <h3 className="text-2xl font-black mt-1">{studentCount}</h3>
+        </div>
+
+        <div
+          onClick={() => setRoleFilter('INSTRUCTOR')}
+          className={`cursor-pointer p-4 rounded-2xl border transition-all ${
+            roleFilter === 'INSTRUCTOR'
+              ? 'bg-emerald-600 text-white border-emerald-600 shadow-lg shadow-emerald-500/20'
+              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] uppercase tracking-wider font-extrabold opacity-75">Giảng Viên (Instructor)</p>
+            <Briefcase className="w-4 h-4 text-emerald-500" />
+          </div>
+          <h3 className="text-2xl font-black mt-1">{instructorCount}</h3>
+        </div>
+
+        <div
+          onClick={() => setRoleFilter('PENDING_INSTRUCTOR')}
+          className={`cursor-pointer p-4 rounded-2xl border transition-all ${
+            roleFilter === 'PENDING_INSTRUCTOR'
+              ? 'bg-amber-600 text-white border-amber-600 shadow-lg shadow-amber-500/20'
+              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] uppercase tracking-wider font-extrabold opacity-75">Chờ Phê Duyệt</p>
+            <Clock className="w-4 h-4 text-amber-500" />
+          </div>
+          <h3 className="text-2xl font-black mt-1">{pendingCount}</h3>
+        </div>
+      </div>
+
+      {/* Main Table Container */}
+      <div className="bg-white border border-slate-200 rounded-3xl shadow-sm overflow-hidden mb-8">
+        {/* Table Search & Filter Bar */}
+        <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="relative w-full sm:w-80">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Tìm theo Mã SV, họ tên, email..."
+              className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition-all text-slate-900"
+            />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {pendingInstructors.map((inst) => (
-              <div
-                key={inst.id}
-                className="bg-white p-4 rounded-2xl border border-amber-200/90 shadow-sm flex flex-col justify-between"
+          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
+            {(['ALL', 'STUDENT', 'INSTRUCTOR', 'ADMIN'] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setRoleFilter(r)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  roleFilter === r
+                    ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                    : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
+                }`}
               >
-                <div>
-                  <div className="flex items-center gap-3 mb-2">
-                    <img
-                      src={inst.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(inst.full_name)}`}
-                      alt={inst.full_name}
-                      className="w-10 h-10 rounded-full ring-2 ring-amber-300 object-cover"
-                    />
-                    <div>
-                      <div className="font-bold text-slate-900 text-sm">{inst.full_name}</div>
-                      <div className="text-xs text-slate-500 flex items-center gap-1">
-                        <Mail className="w-3 h-3 text-slate-400" /> {inst.email}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-[11px] text-slate-500 mb-3">
-                    Đăng ký lúc: {new Date(inst.created_at).toLocaleString('vi-VN')}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
-                  <button
-                    onClick={() => handleApproveInstructor(inst.id, inst.full_name)}
-                    className="flex-1 py-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
-                  >
-                    <Check className="w-3.5 h-3.5" /> Phê Duyệt
-                  </button>
-                  <button
-                    onClick={() => handleRejectInstructor(inst.id, inst.full_name)}
-                    className="py-1.5 px-3 bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-700 font-bold rounded-xl text-xs flex items-center justify-center gap-1 transition-all"
-                  >
-                    <X className="w-3.5 h-3.5" /> Từ Chối
-                  </button>
-                </div>
-              </div>
+                {r === 'ALL' ? 'Tất Cả' : r === 'STUDENT' ? 'Sinh Viên' : r === 'INSTRUCTOR' ? 'Giảng Viên' : 'Admin'}
+              </button>
             ))}
           </div>
         </div>
-      )}
 
-      {/* Metrics Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-slate-500">Tổng Tài Khoản</span>
-            <div className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-slate-700">
-              <Users className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-black text-slate-900">{totalCount}</div>
-          <div className="text-[11px] text-slate-400 mt-1">Toàn hệ thống Smart LMS</div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-blue-600">Sinh Viên</span>
-            <div className="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600">
-              <GraduationCap className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-black text-slate-900">{studentCount}</div>
-          <div className="text-[11px] text-slate-400 mt-1">Người học đăng ký</div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-emerald-600">Giảng Viên</span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600">
-              <Briefcase className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-black text-slate-900">
-            {instructorCount}
-            {pendingInstructors.length > 0 && (
-              <span className="text-xs text-amber-600 font-bold ml-2">({pendingInstructors.length} chờ duyệt)</span>
-            )}
-          </div>
-          <div className="text-[11px] text-slate-400 mt-1">Tác giả & giảng dạy</div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-purple-600">Quản Trị Viên (Admin)</span>
-            <div className="w-8 h-8 rounded-xl bg-purple-50 flex items-center justify-center text-purple-600">
-              <ShieldCheck className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-black text-slate-900">{adminCount}</div>
-          <div className="text-[11px] text-slate-400 mt-1">Cấp quyền bởi Admin</div>
-        </div>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        {/* Search */}
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Tìm theo tên hoặc email..."
-            className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 text-slate-800"
-          />
-        </div>
-
-        {/* Role Filter Tabs */}
-        <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200 overflow-x-auto text-xs font-bold">
-          <button
-            onClick={() => setRoleFilter('ALL')}
-            className={`px-3 py-1.5 rounded-lg transition-all ${
-              roleFilter === 'ALL'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            Tất Cả ({totalCount})
-          </button>
-          <button
-            onClick={() => setRoleFilter('STUDENT')}
-            className={`px-3 py-1.5 rounded-lg transition-all ${
-              roleFilter === 'STUDENT'
-                ? 'bg-white text-blue-700 shadow-sm'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            Sinh Viên ({studentCount})
-          </button>
-          <button
-            onClick={() => setRoleFilter('INSTRUCTOR')}
-            className={`px-3 py-1.5 rounded-lg transition-all ${
-              roleFilter === 'INSTRUCTOR'
-                ? 'bg-white text-emerald-700 shadow-sm'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            Giảng Viên ({instructorCount})
-          </button>
-          {pendingInstructors.length > 0 && (
-            <button
-              onClick={() => setRoleFilter('PENDING_INSTRUCTOR')}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
-                roleFilter === 'PENDING_INSTRUCTOR'
-                  ? 'bg-amber-500 text-white shadow-sm font-black'
-                  : 'text-amber-700 hover:text-amber-900 bg-amber-100/60'
-              }`}
-            >
-              Chờ Duyệt ({pendingInstructors.length})
-            </button>
-          )}
-          <button
-            onClick={() => setRoleFilter('ADMIN')}
-            className={`px-3 py-1.5 rounded-lg transition-all ${
-              roleFilter === 'ADMIN'
-                ? 'bg-white text-purple-700 shadow-sm'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            Admin ({adminCount})
-          </button>
-        </div>
-      </div>
-
-      {/* Users Table */}
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden mb-8">
+        {/* Table Content */}
         {loading ? (
-          <div className="py-16 text-center text-slate-400 text-xs">
-            <RefreshCw className="w-6 h-6 mx-auto mb-2 animate-spin text-purple-600" />
+          <div className="p-12 text-center text-slate-400 text-xs font-medium">
             Đang nạp danh sách tài khoản...
           </div>
         ) : filteredUsers.length === 0 ? (
           <div className="py-16 text-center text-slate-500 text-xs">
-            Không tìm thấy tài khoản người dùng nào.
+            Không tìm thấy tài khoản người dùng nào phù hợp.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 uppercase tracking-wider font-extrabold text-[11px]">
                 <tr>
-                  <th className="py-3.5 px-4 sm:px-6">Người Dùng</th>
+                  <th className="py-3.5 px-4 sm:px-6">Người Dùng / Mã Định Danh</th>
                   <th className="py-3.5 px-4">Vai Trò</th>
-                  <th className="py-3.5 px-4">Trạng Thái Giảng Viên</th>
+                  <th className="py-3.5 px-4">Trạng Thái First Login</th>
                   <th className="py-3.5 px-4">Tài Khoản</th>
-                  <th className="py-3.5 px-4">Bảo Mật OTP</th>
-                  <th className="py-3.5 px-4 sm:px-6 text-right">Quản Trị Thao Tác</th>
+                  <th className="py-3.5 px-4 sm:px-6 text-right">Hành Động</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {filteredUsers.map((u) => {
                   const isPending = u.role === 'INSTRUCTOR' && u.instructor_status === 'PENDING';
+                  const isStudent = u.role === 'STUDENT';
+
                   return (
-                    <tr key={u.id} className={`transition-colors ${u.is_locked ? 'bg-red-50/30 hover:bg-red-50/50' : 'hover:bg-slate-50/60'}`}>
-                      {/* Name & Email */}
+                    <tr
+                      key={u.id}
+                      className={`transition-colors ${
+                        u.is_locked ? 'bg-red-50/30 hover:bg-red-50/50' : 'hover:bg-slate-50/60'
+                      }`}
+                    >
+                      {/* Name & Identifiers */}
                       <td className="py-3.5 px-4 sm:px-6">
                         <div className="flex items-center gap-3">
                           <img
@@ -580,20 +625,33 @@ export default function AdminDashboardPage() {
                               `https://ui-avatars.com/api/?name=${encodeURIComponent(u.full_name)}&background=random`
                             }
                             alt={u.full_name}
-                            className="w-9 h-9 rounded-full object-cover ring-1 ring-slate-200"
+                            className="w-10 h-10 rounded-2xl object-cover ring-1 ring-slate-200"
                           />
                           <div>
                             <div className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
                               {u.full_name}
                               {u.is_locked && (
-                                <span className="text-[10px] text-red-600 font-semibold bg-red-100 px-1.5 py-0.2 rounded border border-red-200">
-                                  Đã khóa
+                                <span className="text-[10px] text-red-600 font-semibold bg-red-100 px-1.5 py-0.5 rounded border border-red-200">
+                                  Bị Khóa
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                              <Mail className="w-3 h-3 text-slate-400" />
-                              {u.email}
+
+                            <div className="flex items-center gap-2 mt-0.5 text-[11px]">
+                              {u.student_code && (
+                                <span className="font-mono font-bold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200">
+                                  MSSV: {u.student_code}
+                                </span>
+                              )}
+                              {u.instructor_code && (
+                                <span className="font-mono font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
+                                  MSGV: {u.instructor_code}
+                                </span>
+                              )}
+                              <span className="text-slate-500 flex items-center gap-1">
+                                <Mail className="w-3 h-3 text-slate-400" />
+                                {u.email || <em className="text-amber-600">Chưa có email</em>}
+                              </span>
                             </div>
                           </div>
                         </div>
@@ -617,37 +675,33 @@ export default function AdminDashboardPage() {
                         </span>
                       </td>
 
-                      {/* Instructor Approval Status */}
+                      {/* First Login & Security State */}
                       <td className="py-3.5 px-4">
-                        {u.role === 'INSTRUCTOR' ? (
-                          u.instructor_status === 'PENDING' ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-full border border-amber-200 animate-pulse">
-                              <Clock className="w-3 h-3 text-amber-600" />
-                              Chờ Admin Duyệt
-                            </span>
-                          ) : u.instructor_status === 'REJECTED' ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-700 bg-red-50 px-2.5 py-1 rounded-full border border-red-200">
-                              <X className="w-3 h-3 text-red-600" />
-                              Đã Từ Chối
+                        {isStudent ? (
+                          u.must_change_password || !u.first_login_completed ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
+                              <KeyRound className="w-3 h-3 text-amber-600" /> Cần First Login Setup
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                              Đã Phê Duyệt
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Đã Kích Hoạt
                             </span>
                           )
+                        ) : isPending ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 animate-pulse">
+                            <Clock className="w-3 h-3 text-amber-600" /> Chờ Admin Duyệt
+                          </span>
                         ) : (
-                          <span className="text-slate-400 text-[11px]">—</span>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                            <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Bình Thường
+                          </span>
                         )}
                       </td>
 
-                      {/* Account Status (Locked / Active) */}
+                      {/* Account Status */}
                       <td className="py-3.5 px-4">
                         {u.is_locked ? (
-                          <span
-                            title={u.lock_reason || 'Tài khoản đang bị khóa'}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-red-700 bg-red-100/90 px-2.5 py-1 rounded-full border border-red-200"
-                          >
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-700 bg-red-100/90 px-2.5 py-1 rounded-full border border-red-200">
                             <Lock className="w-3 h-3 text-red-600" /> Bị Khóa
                           </span>
                         ) : (
@@ -657,25 +711,21 @@ export default function AdminDashboardPage() {
                         )}
                       </td>
 
-                      {/* Security OTP */}
-                      <td className="py-3.5 px-4">
-                        {u.is_verified ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                            Đã Kích Hoạt OTP
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-                            <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                            Chờ Xác Thực
-                          </span>
-                        )}
-                      </td>
-
                       {/* Actions */}
                       <td className="py-3.5 px-4 sm:px-6 text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          {/* Pending Instructor Approval Actions */}
+                          {/* Student Reset Password Action */}
+                          {isStudent && (
+                            <button
+                              onClick={() => handleResetStudentPassword(u.id, u.full_name)}
+                              title="Đặt lại mật khẩu mặc định (123456789)"
+                              className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold rounded-lg text-xs flex items-center gap-1 transition-all"
+                            >
+                              <KeyRound className="w-3 h-3 text-amber-600" /> Reset Pass
+                            </button>
+                          )}
+
+                          {/* Pending Instructor Actions */}
                           {isPending && (
                             <>
                               <button
@@ -695,10 +745,10 @@ export default function AdminDashboardPage() {
                             </>
                           )}
 
-                          {/* Admin Account Controls (Lock/Unlock, Delete) */}
+                          {/* Lock / Unlock / Delete */}
                           {u.id === user.id ? (
-                            <span className="text-purple-600 font-bold text-[11px] bg-purple-50 px-2.5 py-1 rounded-lg border border-purple-200">
-                              Tài khoản của bạn
+                            <span className="text-purple-600 font-bold text-[11px] bg-purple-50 px-2 py-0.5 rounded-lg border border-purple-200">
+                              Bạn
                             </span>
                           ) : (
                             <>
@@ -706,23 +756,23 @@ export default function AdminDashboardPage() {
                                 <button
                                   onClick={() => setConfirmAction({ type: 'UNLOCK', user: u })}
                                   title="Gỡ khóa tài khoản"
-                                  className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-bold rounded-lg text-xs flex items-center gap-1 transition-all shadow-sm"
+                                  className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-bold rounded-lg text-xs flex items-center gap-1 transition-all"
                                 >
-                                  <Unlock className="w-3 h-3 text-emerald-600" /> Gỡ khóa
+                                  <Unlock className="w-3 h-3 text-emerald-600" /> Mở
                                 </button>
                               ) : (
                                 <button
                                   onClick={() => setConfirmAction({ type: 'LOCK', user: u, reason: '' })}
                                   title="Khóa tài khoản"
-                                  className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold rounded-lg text-xs flex items-center gap-1 transition-all"
+                                  className="px-2.5 py-1 bg-slate-100 hover:bg-amber-50 border border-slate-200 hover:border-amber-200 text-slate-700 hover:text-amber-800 font-bold rounded-lg text-xs flex items-center gap-1 transition-all"
                                 >
-                                  <Lock className="w-3 h-3 text-amber-600" /> Khóa
+                                  <Lock className="w-3 h-3 text-slate-500" /> Khóa
                                 </button>
                               )}
 
                               <button
                                 onClick={() => setConfirmAction({ type: 'DELETE', user: u })}
-                                title="Xóa vĩnh viễn tài khoản"
+                                title="Xóa vĩnh viễn"
                                 className="p-1.5 bg-slate-50 hover:bg-red-50 border border-slate-200 hover:border-red-200 text-slate-400 hover:text-red-600 rounded-lg text-xs transition-all"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -740,65 +790,230 @@ export default function AdminDashboardPage() {
         )}
       </div>
 
-      {/* ADMIN NOTIFICATIONS FEED */}
-      {notifications.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
-          <div className="flex items-center gap-2 mb-4">
-            <Bell className="w-5 h-5 text-purple-600" />
-            <h3 className="font-extrabold text-sm text-slate-900">Thông Báo Hệ Thống Gần Đây</h3>
-          </div>
-          <div className="divide-y divide-slate-100">
-            {notifications.map((n) => (
-              <div key={n.id} className="py-3 first:pt-0 last:pb-0">
-                <div className="flex items-center justify-between">
-                  <div className="font-bold text-xs text-slate-800">{n.title}</div>
-                  <div className="text-[10px] text-slate-400 font-mono">
-                    {new Date(n.created_at).toLocaleString('vi-VN')}
-                  </div>
-                </div>
-                <div className="text-xs text-slate-600 mt-0.5">{n.message}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: ADMIN CREATES NEW USER (ADMIN / INSTRUCTOR / STUDENT) */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl relative animate-in fade-in zoom-in-95 duration-200">
+      {/* MODAL 1: CREATE SINGLE STUDENT */}
+      {showCreateStudentModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 relative animate-in zoom-in-95">
             <button
-              onClick={() => setShowCreateModal(false)}
-              className="absolute top-5 right-5 text-slate-400 hover:text-slate-700 font-bold p-1 rounded-full hover:bg-slate-100 transition-all"
+              onClick={() => setShowCreateStudentModal(false)}
+              className="absolute top-6 right-6 p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <div className="text-center mb-6">
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-purple-100 text-purple-700 mb-2">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center">
+                <GraduationCap className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-lg font-black text-slate-900">Thêm Học Viên Mới</h3>
+                <p className="text-xs text-slate-500">Mật khẩu mặc định: <code className="bg-slate-100 px-1 py-0.5 rounded font-bold">123456789</code></p>
+              </div>
+            </div>
+
+            {createStudentError && (
+              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700">
+                {createStudentError}
+              </div>
+            )}
+
+            <form onSubmit={handleCreateStudentSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Mã Số Học Viên (Student ID) *</label>
+                <input
+                  type="text"
+                  required
+                  value={studentCode}
+                  onChange={(e) => setStudentCode(e.target.value)}
+                  placeholder="Ví dụ: 22692271"
+                  className="w-full px-3.5 py-2.5 text-xs sm:text-sm font-mono rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Họ và Tên Học Viên *</label>
+                <input
+                  type="text"
+                  required
+                  value={studentFullName}
+                  onChange={(e) => setStudentFullName(e.target.value)}
+                  placeholder="Ví dụ: Nguyễn Văn An"
+                  className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Địa Chỉ Email (Tùy chọn - sinh viên có thể cập nhật sau)</label>
+                <input
+                  type="email"
+                  value={studentEmail}
+                  onChange={(e) => setStudentEmail(e.target.value)}
+                  placeholder="sinhvien@lms.edu.vn"
+                  className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Số Điện Thoại</label>
+                  <input
+                    type="tel"
+                    value={studentPhone}
+                    onChange={(e) => setStudentPhone(e.target.value)}
+                    placeholder="090..."
+                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Lớp Sinh Hoạt</label>
+                  <input
+                    type="text"
+                    value={studentClass}
+                    onChange={(e) => setStudentClass(e.target.value)}
+                    placeholder="DHKTPM18A"
+                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 bg-blue-50/70 border border-blue-100 rounded-xl text-[11px] text-blue-900 leading-relaxed">
+                ℹ️ Tài khoản sẽ tự động được gán role <strong>STUDENT</strong>, mật khẩu băm <strong>123456789</strong> và cờ <strong>mustChangePassword = true</strong>.
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateStudentModal(false)}
+                  className="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={createStudentLoading}
+                  className="flex-1 py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-md shadow-blue-500/20 transition-all disabled:opacity-60"
+                >
+                  {createStudentLoading ? 'Đang tạo...' : 'Tạo Tài Khoản Sinh Viên'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: BATCH IMPORT STUDENTS */}
+      {showImportStudentsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 relative animate-in zoom-in-95">
+            <button
+              onClick={() => setShowImportStudentsModal(false)}
+              className="absolute top-6 right-6 p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                <FileSpreadsheet className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-lg font-black text-slate-900">Import Danh Sách Học Viên Hàng Loạt</h3>
+                <p className="text-xs text-slate-500">Dán danh sách định dạng: <code>Mã SV, Họ Tên, Email (tùy chọn)</code></p>
+              </div>
+            </div>
+
+            {importResult && (
+              <div className="mb-4 p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2 text-xs">
+                <h4 className="font-extrabold text-slate-900">Kết quả import:</h4>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="p-2 bg-emerald-50 text-emerald-800 rounded-xl border border-emerald-200">
+                    <span className="font-extrabold text-lg">{importResult.addedCount}</span>
+                    <p className="text-[10px]">Thành công</p>
+                  </div>
+                  <div className="p-2 bg-amber-50 text-amber-800 rounded-xl border border-amber-200">
+                    <span className="font-extrabold text-lg">{importResult.duplicateCount}</span>
+                    <p className="text-[10px]">Đã tồn tại</p>
+                  </div>
+                  <div className="p-2 bg-red-50 text-red-800 rounded-xl border border-red-200">
+                    <span className="font-extrabold text-lg">{importResult.invalidCount}</span>
+                    <p className="text-[10px]">Lỗi định dạng</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={handleImportStudentsSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Nhập hoặc Dán Danh Sách Sinh Viên (Mỗi dòng 1 sinh viên)
+                </label>
+                <textarea
+                  rows={7}
+                  required
+                  value={importText}
+                  onChange={(e) => setImportText(e.target.value)}
+                  placeholder="22692271, Nguyen Van A, a@gmail.com&#10;22692272, Tran Van B&#10;22692273, Le Van C, c@lms.edu.vn"
+                  className="w-full p-3 font-mono text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 text-slate-800"
+                />
+              </div>
+
+              <div className="p-3 bg-emerald-50/70 border border-emerald-100 rounded-xl text-[11px] text-emerald-900">
+                🔒 Tất cả sinh viên hợp lệ sẽ được tạo tài khoản với mật khẩu mặc định <strong>123456789</strong> và cờ <strong>mustChangePassword = true</strong>.
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowImportStudentsModal(false)}
+                  className="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="submit"
+                  disabled={importLoading}
+                  className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-md shadow-emerald-500/20 transition-all disabled:opacity-60"
+                >
+                  {importLoading ? 'Đang xử lý import...' : 'Thực Hiện Import'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 3: CREATE GENERAL USER (ADMIN / INSTRUCTOR) */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 relative animate-in zoom-in-95">
+            <button
+              onClick={() => setShowCreateModal(false)}
+              className="absolute top-6 right-6 p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-12 h-12 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center">
                 <UserPlus className="w-6 h-6" />
               </div>
-              <h2 className="text-xl font-black text-slate-900">Tạo & Cấp Tài Khoản Mới</h2>
-              <p className="text-xs text-slate-500 mt-1">
-                Quản trị viên có toàn quyền cấp tài khoản Admin, Giảng viên hoặc Sinh viên
-              </p>
+              <div>
+                <h3 className="text-lg font-black text-slate-900">Tạo Tài Khoản Mới</h3>
+                <p className="text-xs text-slate-500">Khởi tạo tài khoản Giảng viên hoặc Quản trị viên</p>
+              </div>
             </div>
 
             {createError && (
-              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700">
                 {createError}
               </div>
             )}
 
             <form onSubmit={handleCreateUserSubmit} className="space-y-4">
-              {/* Role Selection */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Vai Trò Cần Cấp:
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['STUDENT', 'INSTRUCTOR', 'ADMIN'] as Role[]).map((r) => (
+                <label className="block text-xs font-bold text-slate-700 mb-1">Vai Trò Tài Khoản</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(['INSTRUCTOR', 'ADMIN'] as Role[]).map((r) => (
                     <button
                       key={r}
                       type="button"
@@ -807,19 +1022,16 @@ export default function AdminDashboardPage() {
                         createRole === r
                           ? r === 'ADMIN'
                             ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
-                            : r === 'INSTRUCTOR'
-                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                            : 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                            : 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
                           : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                       }`}
                     >
-                      {r === 'ADMIN' ? '🛡️ Admin' : r === 'INSTRUCTOR' ? '👨‍🏫 Giảng Viên' : '👨‍🎓 Sinh Viên'}
+                      {r === 'ADMIN' ? '🛡️ Quản Trị Viên' : '👨‍🏫 Giảng Viên'}
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Full Name */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Họ và Tên</label>
                 <input
@@ -827,12 +1039,11 @@ export default function AdminDashboardPage() {
                   required
                   value={createFullName}
                   onChange={(e) => setCreateFullName(e.target.value)}
-                  placeholder="Ví dụ: ThS. Lê Văn B"
+                  placeholder="Ví dụ: TS. Nguyễn Văn A"
                   className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 text-slate-800"
                 />
               </div>
 
-              {/* Email */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Địa Chỉ Email</label>
                 <input
@@ -845,7 +1056,6 @@ export default function AdminDashboardPage() {
                 />
               </div>
 
-              {/* Password */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Mật Khẩu Cấp Ban Đầu</label>
                 <input
@@ -858,58 +1068,20 @@ export default function AdminDashboardPage() {
                 />
               </div>
 
-              {/* Password criteria checklist */}
-              {createPassword.length > 0 && (
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1 text-[11px]">
-                  <div
-                    className={`flex items-center gap-1.5 ${
-                      hasMinLength ? 'text-emerald-700 font-bold' : 'text-slate-400'
-                    }`}
-                  >
-                    {hasMinLength ? <Check className="w-3 h-3 text-emerald-600" /> : <X className="w-3 h-3" />}
-                    Tối thiểu 8 ký tự
-                  </div>
-                  <div
-                    className={`flex items-center gap-1.5 ${
-                      hasLowerAndUpper ? 'text-emerald-700 font-bold' : 'text-slate-400'
-                    }`}
-                  >
-                    {hasLowerAndUpper ? <Check className="w-3 h-3 text-emerald-600" /> : <X className="w-3 h-3" />}
-                    Chữ hoa (A-Z) & thường (a-z)
-                  </div>
-                  <div
-                    className={`flex items-center gap-1.5 ${
-                      hasNumber ? 'text-emerald-700 font-bold' : 'text-slate-400'
-                    }`}
-                  >
-                    {hasNumber ? <Check className="w-3 h-3 text-emerald-600" /> : <X className="w-3 h-3" />}
-                    Chữ số (0-9)
-                  </div>
-                  <div
-                    className={`flex items-center gap-1.5 ${
-                      hasSpecialChar ? 'text-emerald-700 font-bold' : 'text-slate-400'
-                    }`}
-                  >
-                    {hasSpecialChar ? <Check className="w-3 h-3 text-emerald-600" /> : <X className="w-3 h-3" />}
-                    Ký tự đặc biệt (!@#$%...)
-                  </div>
-                </div>
-              )}
-
-              <div className="pt-2 flex gap-2">
+              <div className="flex gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-all"
+                  className="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
-                  disabled={createLoading || !isCreatePasswordStrong}
-                  className="flex-1 py-2.5 px-4 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs shadow-md shadow-purple-500/20 transition-all disabled:opacity-50"
+                  disabled={createLoading}
+                  className="flex-1 py-2.5 px-4 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs shadow-md shadow-purple-500/20 transition-all disabled:opacity-60"
                 >
-                  {createLoading ? 'Đang tạo...' : 'Xác Nhận Cấp Tài Khoản'}
+                  {createLoading ? 'Đang tạo...' : 'Khởi Tạo'}
                 </button>
               </div>
             </form>
@@ -917,98 +1089,69 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* MODAL: CONFIRM ACTION (LOCK / UNLOCK / DELETE USER) */}
+      {/* CONFIRM ACTION MODAL (LOCK / UNLOCK / DELETE) */}
       {confirmAction && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-2xl relative">
-            <div className="text-center">
-              {confirmAction.type === 'LOCK' && (
-                <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-4 ring-8 ring-amber-50/50">
-                  <Lock className="w-7 h-7" />
-                </div>
-              )}
-              {confirmAction.type === 'UNLOCK' && (
-                <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4 ring-8 ring-emerald-50/50">
-                  <Unlock className="w-7 h-7" />
-                </div>
-              )}
-              {confirmAction.type === 'DELETE' && (
-                <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-4 ring-8 ring-red-50/50">
-                  <Trash2 className="w-7 h-7" />
-                </div>
-              )}
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border border-slate-100">
+            <div
+              className={`w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4 ring-8 ${
+                confirmAction.type === 'DELETE'
+                  ? 'bg-red-50 text-red-600 ring-red-50/50'
+                  : confirmAction.type === 'LOCK'
+                  ? 'bg-amber-50 text-amber-600 ring-amber-50/50'
+                  : 'bg-emerald-50 text-emerald-600 ring-emerald-50/50'
+              }`}
+            >
+              {confirmAction.type === 'DELETE' && <Trash2 className="w-7 h-7" />}
+              {confirmAction.type === 'LOCK' && <Lock className="w-7 h-7" />}
+              {confirmAction.type === 'UNLOCK' && <Unlock className="w-7 h-7" />}
+            </div>
 
-              <h3 className="text-lg font-extrabold text-slate-900 mb-2">
-                {confirmAction.type === 'LOCK' && 'Khóa Tài Khoản Người Dùng'}
-                {confirmAction.type === 'UNLOCK' && 'Mở Khóa Tài Khoản Người Dùng'}
-                {confirmAction.type === 'DELETE' && 'Xác Nhận Xóa Vĩnh Viễn Tài Khoản'}
-              </h3>
+            <h3 className="text-lg font-extrabold text-slate-900 mb-2">
+              {confirmAction.type === 'DELETE' && 'Xác nhận xóa tài khoản'}
+              {confirmAction.type === 'LOCK' && 'Xác nhận khóa tài khoản'}
+              {confirmAction.type === 'UNLOCK' && 'Xác nhận gỡ khóa tài khoản'}
+            </h3>
 
-              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 mb-4 text-left">
-                <div className="text-xs font-bold text-slate-900">{confirmAction.user.full_name}</div>
-                <div className="text-[11px] text-slate-500 font-mono">{confirmAction.user.email}</div>
-                <div className="text-[10px] text-slate-400 mt-1">Vai trò: <strong className="text-slate-700">{confirmAction.user.role}</strong></div>
+            <p className="text-xs text-slate-500 mb-4 leading-relaxed">
+              Thao tác trên tài khoản: <strong>{confirmAction.user.full_name}</strong>
+            </p>
+
+            {confirmAction.type === 'LOCK' && (
+              <div className="mb-4 text-left">
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Lý do khóa tài khoản:</label>
+                <input
+                  type="text"
+                  value={confirmAction.reason || ''}
+                  onChange={(e) => setConfirmAction({ ...confirmAction, reason: e.target.value })}
+                  placeholder="Ví dụ: Vi phạm quy định sử dụng..."
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                />
               </div>
+            )}
 
-              <p className="text-xs text-slate-500 mb-4 leading-relaxed">
-                {confirmAction.type === 'LOCK' &&
-                  'Khi tài khoản bị khóa, người dùng sẽ không thể đăng nhập vào hệ thống Smart LMS cho đến khi được Admin mở khóa.'}
-                {confirmAction.type === 'UNLOCK' &&
-                  'Sau khi mở khóa, người dùng có thể đăng nhập bình thường và tiếp tục sử dụng hệ thống Smart LMS.'}
-                {confirmAction.type === 'DELETE' && (
-                  <span className="text-red-600 font-medium">
-                    Cảnh báo: Hành động này <strong>không thể khôi phục</strong>. Toàn bộ thông tin, dữ liệu khóa học và hoạt động liên quan đến tài khoản này sẽ bị xóa khỏi hệ thống.
-                  </span>
-                )}
-              </p>
-
-              {confirmAction.type === 'LOCK' && (
-                <div className="mb-4 text-left">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Lý do khóa tài khoản (tùy chọn)
-                  </label>
-                  <input
-                    type="text"
-                    value={confirmAction.reason || ''}
-                    onChange={(e) =>
-                      setConfirmAction({ ...confirmAction, reason: e.target.value })
-                    }
-                    placeholder="Ví dụ: Vi phạm quy định sử dụng, yêu cầu kiểm tra..."
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 text-slate-800"
-                  />
-                </div>
-              )}
-
-              <div className="flex gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setConfirmAction(null)}
-                  disabled={actionLoading}
-                  className="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-all disabled:opacity-50"
-                >
-                  Hủy Bỏ
-                </button>
-                <button
-                  type="button"
-                  onClick={executeConfirmAction}
-                  disabled={actionLoading}
-                  className={`flex-1 py-2.5 px-4 font-bold rounded-xl text-xs text-white shadow-md transition-all disabled:opacity-50 ${
-                    confirmAction.type === 'LOCK'
-                      ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-500/20'
-                      : confirmAction.type === 'UNLOCK'
-                      ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20'
-                      : 'bg-red-600 hover:bg-red-700 shadow-red-500/20'
-                  }`}
-                >
-                  {actionLoading
-                    ? 'Đang xử lý...'
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                className="flex-1 py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={executeConfirmAction}
+                disabled={actionLoading}
+                className={`flex-1 py-2.5 px-3 text-white font-bold rounded-xl text-xs shadow-md transition-all ${
+                  confirmAction.type === 'DELETE'
+                    ? 'bg-red-600 hover:bg-red-700 shadow-red-500/20'
                     : confirmAction.type === 'LOCK'
-                    ? 'Xác Nhận Khóa'
-                    : confirmAction.type === 'UNLOCK'
-                    ? 'Xác Nhận Mở Khóa'
-                    : 'Xác Nhận Xóa'}
-                </button>
-              </div>
+                    ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-500/20'
+                    : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20'
+                }`}
+              >
+                {actionLoading ? 'Đang xử lý...' : 'Xác Nhận'}
+              </button>
             </div>
           </div>
         </div>
