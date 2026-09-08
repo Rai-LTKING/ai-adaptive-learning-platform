@@ -9,6 +9,9 @@ export interface AuthUser {
   role: Role;
   full_name: string;
   avatar_url?: string | null;
+  instructor_status?: string | null;
+  is_locked?: boolean;
+  lock_reason?: string | null;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -37,13 +40,34 @@ export const authenticateToken = async (
 
     const user = await prisma.users.findUnique({
       where: { id: decoded.id },
-      select: { id: true, email: true, role: true, full_name: true, avatar_url: true }
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        full_name: true,
+        avatar_url: true,
+        instructor_status: true,
+        is_locked: true,
+        lock_reason: true,
+      }
     });
 
     if (!user) {
       return res.status(401).json({
         success: false,
         message: 'Tài khoản không tồn tại hoặc đã bị vô hiệu hóa.'
+      });
+    }
+
+    // Kiểm tra tài khoản có bị khóa không
+    if (user.is_locked) {
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_LOCKED',
+        message: user.lock_reason
+          ? `Tài khoản của bạn đã bị khóa bởi Quản trị viên. Lý do: ${user.lock_reason}`
+          : 'Tài khoản của bạn đã bị khóa bởi Quản trị viên hệ thống.',
+        lock_reason: user.lock_reason || 'Tài khoản bị tạm khóa bởi Quản trị viên hệ thống.',
       });
     }
 
@@ -70,6 +94,15 @@ export const requireRole = (allowedRoles: Role[]) => {
       return res.status(403).json({
         success: false,
         message: `Bạn không có quyền truy cập chức năng này (Yêu cầu vai trò: ${allowedRoles.join(', ')}).`
+      });
+    }
+
+    // Nếu là Giảng viên nhưng chưa được Admin duyệt
+    if (req.user.role === 'INSTRUCTOR' && req.user.instructor_status === 'PENDING') {
+      return res.status(403).json({
+        success: false,
+        message: 'Tài khoản Giảng viên của bạn đang ở trạng thái CHỜ PHÊ DUYỆT từ Ban Quản Trị (Admin).',
+        instructorPending: true
       });
     }
 

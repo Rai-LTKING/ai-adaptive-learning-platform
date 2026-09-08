@@ -19,6 +19,17 @@ export async function fetchApi(endpoint: string, options: RequestInit = {}) {
 
   const data = await res.json();
   if (!res.ok) {
+    if (res.status === 403 && data.code === 'ACCOUNT_LOCKED') {
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('lms_token');
+        localStorage.removeItem('lms_refresh');
+        window.dispatchEvent(
+          new CustomEvent('lms:account_locked', {
+            detail: { reason: data.lock_reason || data.message },
+          })
+        );
+      }
+    }
     throw new Error(data.message || 'Đã có lỗi xảy ra');
   }
 

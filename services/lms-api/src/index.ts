@@ -2,8 +2,12 @@ import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 
-// Load environment variables from root or local
+import path from 'path';
+
+// Load environment variables from local or root
 dotenv.config();
+dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 import authRoutes from './routes/auth.routes';
 import categoryRoutes from './routes/category.routes';
@@ -12,6 +16,7 @@ import lessonRoutes from './routes/lesson.routes';
 import quizRoutes from './routes/quiz.routes';
 import enrollmentRoutes from './routes/enrollment.routes';
 import activityRoutes from './routes/activity.routes';
+import { verifySmtpConnection } from './services/mail.service';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -57,10 +62,13 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   });
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, async () => {
   console.log(`
 🚀 LMS Core & Auth Service running at: http://localhost:${PORT}
 📚 API Health Check: http://localhost:${PORT}/api/health
-✨ Week 1 - Week 6 Features Ready!
+✨ Authentication & Role RBAC (STUDENT, INSTRUCTOR, ADMIN) Ready!
+📧 Gmail SMTP OTP Verification Ready!
   `);
+
+  await verifySmtpConnection();
 });
