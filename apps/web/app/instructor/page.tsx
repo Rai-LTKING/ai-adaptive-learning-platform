@@ -735,8 +735,8 @@ export default function InstructorDashboard() {
                   folder="thumbnails"
                   value={newThumbnailUrl}
                   onChange={(url) => setNewThumbnailUrl(url)}
-                  placeholder="https://... hoặc tải ảnh bìa lên Cloudinary"
-                  helperText="Tải ảnh bìa lên Cloudinary hoặc dán liên kết ảnh từ Unsplash/web"
+                  placeholder="https://... hoặc tải ảnh bìa từ máy tính"
+                  helperText="Tải ảnh bìa từ thiết bị hoặc dán liên kết ảnh từ mạng"
                 />
               </div>
 
@@ -798,8 +798,8 @@ export default function InstructorDashboard() {
                   folder="videos"
                   value={lessonVideo}
                   onChange={(url) => setLessonVideo(url)}
-                  placeholder="https://www.youtube.com/watch?v=... hoặc tải video (.mp4) lên Cloudinary"
-                  helperText="Tải video lên Cloudinary hoặc dán liên kết video/YouTube trực tiếp"
+                  placeholder="https://www.youtube.com/watch?v=... hoặc tải video (.mp4) từ máy tính"
+                  helperText="Tải tệp video từ máy tính hoặc dán liên kết bài giảng YouTube"
                 />
               </div>
 

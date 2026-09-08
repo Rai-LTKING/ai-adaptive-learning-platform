@@ -394,8 +394,8 @@ export default function ProfilePage() {
                   folder="avatars"
                   value={avatarUrl}
                   onChange={(url) => setAvatarUrl(url)}
-                  placeholder="https://... hoặc tải ảnh chân dung lên Cloudinary"
-                  helperText="Tải ảnh chân dung lên Cloudinary hoặc dán liên kết ảnh trực tiếp"
+                  placeholder="https://... hoặc tải ảnh chân dung từ thiết bị"
+                  helperText="Tải ảnh chân dung từ máy tính hoặc dán liên kết ảnh trực tiếp"
                 />
               </div>
             </div>

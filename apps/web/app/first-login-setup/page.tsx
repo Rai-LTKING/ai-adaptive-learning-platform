@@ -17,6 +17,7 @@ import {
   EyeOff,
   RefreshCw,
 } from 'lucide-react';
+import OtpInput from '../../components/OtpInput';
 
 export default function FirstLoginSetupPage() {
   const router = useRouter();
@@ -477,23 +478,14 @@ export default function FirstLoginSetupPage() {
                 </p>
               </div>
 
-              {/* 6 Digit Inputs */}
-              <div className="flex justify-center gap-2 sm:gap-3 my-4">
-                {otpDigits.map((digit, i) => (
-                  <input
-                    key={i}
-                    ref={(el) => {
-                      otpRefs.current[i] = el;
-                    }}
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={1}
-                    value={digit}
-                    onChange={(e) => handleOtpChange(i, e.target.value)}
-                    onKeyDown={(e) => handleOtpKeyDown(i, e)}
-                    className="w-11 h-13 sm:w-13 sm:h-16 text-center text-xl sm:text-2xl font-black bg-slate-50 border-2 border-slate-200 focus:border-brand-600 focus:bg-white rounded-2xl focus:outline-none transition-all"
-                  />
-                ))}
+              {/* 6 Digit Inputs with Smart Paste */}
+              <div className="my-4">
+                <OtpInput
+                  value={otpDigits}
+                  onChange={(digits) => setOtpDigits(digits)}
+                  onComplete={(code) => handleVerifyOtp(code)}
+                  disabled={loading}
+                />
               </div>
 
               {/* Timer & Resend */}

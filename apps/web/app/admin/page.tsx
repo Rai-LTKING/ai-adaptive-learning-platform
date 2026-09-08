@@ -680,7 +680,7 @@ export default function AdminDashboardPage() {
                         {isStudent ? (
                           u.must_change_password || !u.first_login_completed ? (
                             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
-                              <KeyRound className="w-3 h-3 text-amber-600" /> Cần First Login Setup
+                              <KeyRound className="w-3 h-3 text-amber-600" /> Chưa kích hoạt (Cần đổi MK)
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
@@ -877,7 +877,7 @@ export default function AdminDashboardPage() {
               </div>
 
               <div className="p-3 bg-blue-50/70 border border-blue-100 rounded-xl text-[11px] text-blue-900 leading-relaxed">
-                ℹ️ Tài khoản sẽ tự động được gán role <strong>STUDENT</strong>, mật khẩu băm <strong>123456789</strong> và cờ <strong>mustChangePassword = true</strong>.
+                ℹ️ Sinh viên sẽ đăng nhập bằng <strong>Mã sinh viên</strong> với mật khẩu ban đầu là <strong>123456789</strong>. Khi đăng nhập lần đầu, sinh viên sẽ được hướng dẫn đổi mật khẩu mới và xác nhận email để kích hoạt tài khoản.
               </div>
 
               <div className="flex gap-2 pt-2">
@@ -957,8 +957,8 @@ export default function AdminDashboardPage() {
                 />
               </div>
 
-              <div className="p-3 bg-emerald-50/70 border border-emerald-100 rounded-xl text-[11px] text-emerald-900">
-                🔒 Tất cả sinh viên hợp lệ sẽ được tạo tài khoản với mật khẩu mặc định <strong>123456789</strong> và cờ <strong>mustChangePassword = true</strong>.
+              <div className="p-3 bg-emerald-50/70 border border-emerald-100 rounded-xl text-[11px] text-emerald-900 leading-relaxed">
+                🔒 Các tài khoản sinh viên được tạo sẽ có mật khẩu ban đầu là <strong>123456789</strong>. Sinh viên cần đổi mật khẩu mới và xác nhận email trong lần đầu đăng nhập.
               </div>
 
               <div className="flex gap-2 pt-2">
