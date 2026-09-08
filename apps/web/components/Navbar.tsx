@@ -46,21 +46,28 @@ export default function Navbar() {
           <Link
             href="/"
             className={`px-3 py-1.5 rounded-xl transition-all ${
-              isActive('/')
+              pathname === '/'
                 ? 'text-brand-700 bg-brand-50 font-bold shadow-sm border border-brand-200/70'
                 : 'text-slate-600 hover:text-brand-600 hover:bg-slate-50'
             }`}
           >
             Khóa học
           </Link>
+
           {user?.role === 'STUDENT' && (
             <Link
-              href="/#my-learning"
-              className="px-3 py-1.5 rounded-xl text-slate-600 hover:text-brand-600 hover:bg-slate-50 transition-all"
+              href="/student"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
+                isActive('/student')
+                  ? 'text-blue-700 bg-blue-50 font-bold shadow-sm border border-blue-200/70'
+                  : 'text-slate-600 hover:text-blue-600 hover:bg-slate-50'
+              }`}
             >
-              Khóa học của tôi
+              <GraduationCap className={`w-4 h-4 ${isActive('/student') ? 'text-blue-600' : 'text-slate-400'}`} />
+              Bảng Học Tập
             </Link>
           )}
+
           {(user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN') && (
             <Link
               href="/instructor"
@@ -74,6 +81,7 @@ export default function Navbar() {
               Quản lý Giảng viên
             </Link>
           )}
+
           {user?.role === 'ADMIN' && (
             <Link
               href="/admin"
@@ -87,34 +95,55 @@ export default function Navbar() {
               Quản Trị Hệ Thống
             </Link>
           )}
+
+          {user && (
+            <Link
+              href="/profile"
+              className={`px-3 py-1.5 rounded-xl transition-all ${
+                isActive('/profile')
+                  ? 'text-slate-900 bg-slate-100 font-bold shadow-sm border border-slate-200'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              Hồ sơ
+            </Link>
+          )}
         </nav>
 
         {/* User Auth Section */}
         <div className="flex items-center gap-3">
-
           {!isLoading && user ? (
             <div className="flex items-center gap-3 pl-2 border-l border-slate-200">
-              <div className="flex items-center gap-2">
+              <Link href="/profile" className="flex items-center gap-2 group">
                 <img
                   src={user.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.full_name)}`}
                   alt={user.full_name}
-                  className="w-9 h-9 rounded-full ring-2 ring-brand-500/30 object-cover"
+                  className="w-9 h-9 rounded-full ring-2 ring-brand-500/30 object-cover group-hover:scale-105 transition-transform"
                 />
                 <div className="hidden sm:block text-left">
-                  <p className="text-xs font-semibold text-slate-800 leading-tight">{user.full_name}</p>
-                  <span
-                    className={`inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                      user.role === 'ADMIN'
-                        ? 'bg-purple-100 text-purple-800 border-purple-200'
-                        : user.role === 'INSTRUCTOR'
-                        ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                        : 'bg-blue-100 text-blue-800 border-blue-200'
-                    }`}
-                  >
-                    {user.role}
-                  </span>
+                  <p className="text-xs font-semibold text-slate-800 leading-tight group-hover:text-brand-600 transition-colors">
+                    {user.full_name}
+                  </p>
+                  <div className="flex items-center gap-1 mt-0.5">
+                    <span
+                      className={`inline-block text-[10px] font-extrabold uppercase tracking-wider px-1.5 py-0.2 rounded border ${
+                        user.role === 'ADMIN'
+                          ? 'bg-purple-100 text-purple-800 border-purple-200'
+                          : user.role === 'INSTRUCTOR'
+                          ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                          : 'bg-blue-100 text-blue-800 border-blue-200'
+                      }`}
+                    >
+                      {user.role}
+                    </span>
+                    {user.student_code && (
+                      <span className="text-[10px] font-mono text-slate-500">
+                        {user.student_code}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
+              </Link>
 
               <button
                 onClick={() => setShowLogoutModal(true)}

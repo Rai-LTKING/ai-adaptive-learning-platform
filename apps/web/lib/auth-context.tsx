@@ -9,12 +9,41 @@ export type Role = 'ADMIN' | 'INSTRUCTOR' | 'STUDENT';
 
 export interface User {
   id: string;
-  email: string;
+  email?: string | null;
+  student_code?: string | null;
+  instructor_code?: string | null;
   full_name: string;
   role: Role;
-  avatar_url?: string;
+  avatar_url?: string | null;
+  phone?: string | null;
+  date_of_birth?: string | null;
+  gender?: string | null;
+  address?: string | null;
+  department?: string | null;
+  academic_title?: string | null;
+  specialization?: string | null;
+  bio?: string | null;
   is_verified?: boolean;
   instructor_status?: string | null;
+  major?: string | null;
+  class_name?: string | null;
+  must_change_password?: boolean;
+  first_login_completed?: boolean;
+  last_login_at?: string | null;
+  student?: {
+    id: string;
+    student_code: string;
+    major?: string | null;
+    class_name?: string | null;
+  } | null;
+  instructor?: {
+    id: string;
+    instructor_code: string;
+    department?: string | null;
+    academic_title?: string | null;
+    specialization?: string | null;
+    bio?: string | null;
+  } | null;
 }
 
 export interface RegisterPayload {
@@ -22,36 +51,38 @@ export interface RegisterPayload {
   email: string;
   password: string;
   role: Role;
-  admin_secret_key?: string;
+  avatar_url?: string;
 }
 
-export interface VerifyOtpPayload {
-  email: string;
-  otp: string;
-  purpose: 'REGISTRATION' | 'LOGIN';
+export interface LoginResult {
+  requireFirstLoginSetup?: boolean;
   tempToken?: string;
+  user?: User;
+  role?: Role;
+  message?: string;
 }
 
 interface AuthContextType {
   user: User | null;
   token: string | null;
   isLoading: boolean;
-  login: (email: string, password: string, expectedRole?: Role) => Promise<{
-    requireOtp: boolean;
-    email?: string;
-    tempToken?: string;
-    role?: Role;
-    message?: string;
-  }>;
+  login: (identifier: string, password: string) => Promise<LoginResult>;
   register: (payload: RegisterPayload) => Promise<{
     requireOtp: boolean;
     email: string;
     role: Role;
     message: string;
   }>;
-  verifyOtp: (payload: VerifyOtpPayload) => Promise<User>;
-  resendOtp: (email: string, purpose: 'REGISTRATION' | 'LOGIN') => Promise<string>;
-  quickLogin: (role: Role) => Promise<User>;
+  verifyRegistrationOtp: (email: string, otp: string) => Promise<User>;
+  verifyOtp: (data: { email: string; otp: string; purpose?: string }) => Promise<User>;
+  resendOtp: (email: string, purpose?: string) => Promise<string>;
+  firstLoginChangePassword: (currentPassword: string, newPassword: string, tempToken?: string) => Promise<void>;
+  firstLoginSendOtp: (email: string, tempToken?: string) => Promise<string>;
+  firstLoginVerifyOtp: (email: string, otp: string, tempToken?: string) => Promise<User>;
+  requestPasswordResetOtp: (email: string) => Promise<string>;
+  resetPasswordWithOtp: (email: string, otp: string, newPassword: string) => Promise<string>;
+  updateProfile: (data: Partial<User>) => Promise<User>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<string>;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -69,6 +100,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('lms_token');
       localStorage.removeItem('lms_refresh');
+      sessionStorage.removeItem('lms_temp_token');
     }
     setUser(null);
     setToken(null);
@@ -85,9 +117,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      const res = await fetchApi('/auth/me');
-      if (res.success && res.data.user) {
-        setUser(res.data.user);
+      const res = await fetchApi('/auth/profile');
+      if (res.success && res.data.profile) {
+        setUser(res.data.profile);
         setToken(savedToken);
       } else {
         logout();
@@ -108,7 +140,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshUser();
   }, []);
 
-  // Lắng nghe sự kiện tài khoản bị khóa từ fetchApi
   useEffect(() => {
     const onLockedEvent = (e: any) => {
       handleAccountLocked(e.detail?.reason);
@@ -117,7 +148,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('lms:account_locked', onLockedEvent);
   }, []);
 
-  // Kiểm tra định kỳ (heartbeat) trạng thái tài khoản đang đăng nhập
+  // Heartbeat check lock status
   useEffect(() => {
     if (!token && !user) return;
 
@@ -128,7 +159,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const res = await fetch(`${API_BASE_URL}/auth/me`, {
           headers: {
-            'Authorization': `Bearer ${savedToken}`,
+            Authorization: `Bearer ${savedToken}`,
             'Content-Type': 'application/json',
           },
         });
@@ -141,7 +172,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    const interval = setInterval(checkLockStatus, 3000);
+    const interval = setInterval(checkLockStatus, 5000);
     const onFocus = () => checkLockStatus();
     window.addEventListener('focus', onFocus);
 
@@ -155,23 +186,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== 'undefined') {
       localStorage.setItem('lms_token', accessToken);
       localStorage.setItem('lms_refresh', refreshToken);
+      sessionStorage.removeItem('lms_temp_token');
     }
     setUser(userData);
     setToken(accessToken);
   };
 
-  const login = async (email: string, password: string, expectedRole?: Role) => {
+  const login = async (identifier: string, password: string): Promise<LoginResult> => {
     const res = await fetchApi('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password, expectedRole }),
+      body: JSON.stringify({ identifier, password }),
     });
 
-    if (res.requireOtp) {
+    if (res.requireFirstLoginSetup) {
+      if (typeof window !== 'undefined' && res.tempToken) {
+        sessionStorage.setItem('lms_temp_token', res.tempToken);
+        sessionStorage.setItem('lms_temp_user', JSON.stringify(res.user));
+      }
       return {
-        requireOtp: true,
-        email: res.email,
+        requireFirstLoginSetup: true,
         tempToken: res.tempToken,
-        role: res.role,
+        user: res.user,
+        role: res.user?.role,
         message: res.message,
       };
     }
@@ -182,10 +218,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (res.success && accessToken) {
       saveAuthSession(accessToken, refreshToken, res.data.user);
       return {
-        requireOtp: false,
-        email: res.data.user.email,
-        role: res.data.user.role,
+        requireFirstLoginSetup: false,
         user: res.data.user,
+        role: res.data.user.role,
+        message: res.message,
       };
     }
 
@@ -206,10 +242,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   };
 
-  const verifyOtp = async (payload: VerifyOtpPayload): Promise<User> => {
+  const verifyRegistrationOtp = async (email: string, otp: string): Promise<User> => {
     const res = await fetchApi('/auth/verify-otp', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ email, otp, purpose: 'REGISTRATION' }),
     });
 
     if (res.success && res.data?.accessToken) {
@@ -220,19 +256,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     throw new Error(res.message || 'Xác thực OTP thất bại');
   };
 
-  const resendOtp = async (email: string, purpose: 'REGISTRATION' | 'LOGIN'): Promise<string> => {
-    const res = await fetchApi('/auth/resend-otp', {
+  const verifyOtp = async ({ email, otp, purpose = 'REGISTRATION' }: { email: string; otp: string; purpose?: string }): Promise<User> => {
+    const res = await fetchApi('/auth/verify-otp', {
       method: 'POST',
-      body: JSON.stringify({ email, purpose }),
-    });
-
-    return res.message || 'Mã OTP mới đã được gửi vào email.';
-  };
-
-  const quickLogin = async (role: Role): Promise<User> => {
-    const res = await fetchApi('/auth/quick-login', {
-      method: 'POST',
-      body: JSON.stringify({ role }),
+      body: JSON.stringify({ email, otp, purpose }),
     });
 
     if (res.success && res.data?.accessToken) {
@@ -240,13 +267,123 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return res.data.user;
     }
 
-    throw new Error(res.message || 'Đăng nhập thử nghiệm thất bại');
+    throw new Error(res.message || 'Xác thực OTP thất bại');
+  };
+
+  const resendOtp = async (email: string, purpose: string = 'REGISTRATION'): Promise<string> => {
+    const res = await fetchApi('/auth/resend-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email, purpose }),
+    });
+    if (res.success) {
+      return res.message || 'Mã OTP mới đã được gửi thành công.';
+    }
+    throw new Error(res.message || 'Không thể gửi lại OTP');
+  };
+
+  const firstLoginChangePassword = async (currentPassword: string, newPassword: string, tempToken?: string) => {
+    const tokenToUse = tempToken || (typeof window !== 'undefined' ? sessionStorage.getItem('lms_temp_token') : null);
+    const res = await fetch(`${API_BASE_URL}/auth/first-login/change-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenToUse}`,
+      },
+      body: JSON.stringify({ currentPassword, newPassword, tempToken: tokenToUse }),
+    });
+    const data = await res.json();
+    if (!data.success) {
+      throw new Error(data.message || 'Không thể đổi mật khẩu');
+    }
+  };
+
+  const firstLoginSendOtp = async (email: string, tempToken?: string): Promise<string> => {
+    const tokenToUse = tempToken || (typeof window !== 'undefined' ? sessionStorage.getItem('lms_temp_token') : null);
+    const res = await fetch(`${API_BASE_URL}/auth/first-login/send-otp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenToUse}`,
+      },
+      body: JSON.stringify({ email, tempToken: tokenToUse }),
+    });
+    const data = await res.json();
+    if (!data.success) {
+      throw new Error(data.message || 'Không thể gửi mã OTP');
+    }
+    return data.message;
+  };
+
+  const firstLoginVerifyOtp = async (email: string, otp: string, tempToken?: string): Promise<User> => {
+    const tokenToUse = tempToken || (typeof window !== 'undefined' ? sessionStorage.getItem('lms_temp_token') : null);
+    const res = await fetch(`${API_BASE_URL}/auth/first-login/verify-otp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenToUse}`,
+      },
+      body: JSON.stringify({ email, otp, tempToken: tokenToUse }),
+    });
+    const data = await res.json();
+    if (!data.success || !data.data?.accessToken) {
+      throw new Error(data.message || 'Xác thực mã OTP thất bại');
+    }
+
+    saveAuthSession(data.data.accessToken, data.data.refreshToken, data.data.user);
+    return data.data.user;
+  };
+
+  const requestPasswordResetOtp = async (email: string): Promise<string> => {
+    const res = await fetchApi('/auth/forgot-password/request-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+    if (!res.success) {
+      throw new Error(res.message || 'Không thể gửi yêu cầu đặt lại mật khẩu');
+    }
+    return res.message;
+  };
+
+  const resetPasswordWithOtp = async (email: string, otp: string, newPassword: string): Promise<string> => {
+    const res = await fetchApi('/auth/forgot-password/reset', {
+      method: 'POST',
+      body: JSON.stringify({ email, otp, newPassword }),
+    });
+    if (!res.success) {
+      throw new Error(res.message || 'Không thể đặt lại mật khẩu');
+    }
+    return res.message;
+  };
+
+  const updateProfile = async (data: Partial<User>): Promise<User> => {
+    const res = await fetchApi('/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+    if (!res.success) {
+      throw new Error(res.message || 'Không thể cập nhật hồ sơ');
+    }
+    setUser(res.data.profile);
+    return res.data.profile;
+  };
+
+  const changePassword = async (currentPassword: string, newPassword: string): Promise<string> => {
+    const res = await fetchApi('/auth/change-password', {
+      method: 'PUT',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    if (!res.success) {
+      throw new Error(res.message || 'Không thể đổi mật khẩu');
+    }
+    return res.message;
   };
 
   const logout = () => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('lms_token');
       localStorage.removeItem('lms_refresh');
+      sessionStorage.removeItem('lms_temp_token');
+      sessionStorage.removeItem('lms_temp_user');
     }
     setUser(null);
     setToken(null);
@@ -260,16 +397,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         login,
         register,
+        verifyRegistrationOtp,
         verifyOtp,
         resendOtp,
-        quickLogin,
+        firstLoginChangePassword,
+        firstLoginSendOtp,
+        firstLoginVerifyOtp,
+        requestPasswordResetOtp,
+        resetPasswordWithOtp,
+        updateProfile,
+        changePassword,
         logout,
         refreshUser,
       }}
     >
       {children}
 
-      {/* GLOBAL ACCOUNT LOCKED POPUP MODAL (CENTERED ON SCREEN) */}
+      {/* Global Account Locked Modal */}
       {mounted && lockedReason && createPortal(
         <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-red-100 text-center animate-in zoom-in-95 duration-200">
