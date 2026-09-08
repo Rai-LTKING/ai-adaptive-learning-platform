@@ -35,8 +35,8 @@ export interface CalendarEventItem {
   meeting_url?: string | null;
   assignment_id?: string | null;
   quiz_id?: string | null;
-  created_by?: string;
   is_deadline?: boolean;
+  metadata?: any;
 }
 
 interface CalendarViewProps {
@@ -579,6 +579,13 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
                       {ev.course_title && (
                         <p className="text-[10px] text-slate-500 mt-1 line-clamp-1">{ev.course_title}</p>
                       )}
+
+                      <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-200/50 text-[11px] font-bold">
+                        <span className="text-slate-400">Hoạt động khóa học</span>
+                        <span className={`flex items-center gap-1 ${cfg.text} hover:underline`}>
+                          Mở chi tiết & làm bài →
+                        </span>
+                      </div>
                     </div>
                   );
                 })}
@@ -682,71 +689,169 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
               </div>
             )}
 
-            {/* Actions */}
-            <div className="flex items-center justify-between pt-2 gap-3">
-              {/* Delete button if instructor/admin & not auto-generated deadline */}
-              {isInstructorOrAdmin && !activeEvent.is_deadline ? (
-                <button
-                  onClick={() => handleDeleteEvent(activeEvent.id)}
-                  className="px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-xl border border-rose-200 transition-colors flex items-center gap-1.5"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  Xóa sự kiện
-                </button>
-              ) : (
-                <div />
-              )}
+            {/* Quick Action Navigation Card & Buttons */}
+            {(() => {
+              const titleLower = (activeEvent.title || '').toLowerCase();
+              const isQuiz =
+                activeEvent.event_type === 'QUIZ_DEADLINE' ||
+                Boolean(activeEvent.quiz_id) ||
+                Boolean(activeEvent.metadata?.quiz_id) ||
+                titleLower.includes('quiz') ||
+                titleLower.includes('trắc nghiệm') ||
+                titleLower.includes('kiểm tra');
 
-              <div className="flex items-center gap-2">
-                {activeEvent.meeting_url && (
-                  <a
-                    href={activeEvent.meeting_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-xl shadow-md shadow-purple-500/20 transition-all flex items-center gap-1.5"
-                  >
-                    <Video className="w-4 h-4" />
-                    Tham Gia Lớp Học Ngay
-                  </a>
-                )}
+              const isAssignment =
+                activeEvent.event_type === 'ASSIGNMENT_DEADLINE' ||
+                Boolean(activeEvent.assignment_id) ||
+                Boolean(activeEvent.metadata?.assignment_id) ||
+                titleLower.includes('bài tập') ||
+                titleLower.includes('hạn nộp') ||
+                titleLower.includes('nộp bài');
 
-                {activeEvent.assignment_id && (
-                  <>
-                    <a
-                      href={`/courses/${activeEvent.course_id}?tab=assignments&action=submit&assignmentId=${activeEvent.assignment_id}`}
-                      className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md shadow-emerald-500/20 transition-all flex items-center gap-1.5"
-                    >
-                      <FileCheck className="w-4 h-4" />
-                      Nộp Bài Ngay
-                    </a>
-                    <a
-                      href={`/courses/${activeEvent.course_id}?tab=assignments`}
-                      className="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5"
-                    >
-                      <FileText className="w-4 h-4" />
-                      Xem Chi Tiết
-                    </a>
-                  </>
-                )}
+              const isClassSession =
+                activeEvent.event_type === 'CLASS_SESSION' ||
+                titleLower.includes('lớp học') ||
+                titleLower.includes('buổi học');
 
-                {activeEvent.quiz_id && (
-                  <a
-                    href={`/courses/${activeEvent.course_id}?tab=quizzes`}
-                    className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-md shadow-rose-500/20 transition-all flex items-center gap-1.5"
-                  >
-                    <HelpCircle className="w-4 h-4" />
-                    Làm Bài Kiểm Tra
-                  </a>
-                )}
+              const quizId = activeEvent.quiz_id || activeEvent.metadata?.quiz_id;
+              const assignmentId = activeEvent.assignment_id || activeEvent.metadata?.assignment_id;
+              const meetingUrl = activeEvent.meeting_url || activeEvent.metadata?.meeting_url;
+              const courseId = activeEvent.course_id;
 
-                <button
-                  onClick={() => setActiveEvent(null)}
-                  className="px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
-                >
-                  Đóng
-                </button>
-              </div>
-            </div>
+              return (
+                <>
+                  {/* Action Banner inside modal */}
+                  <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-50 to-brand-50/40 border border-slate-200 flex items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <p className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
+                        <ExternalLink className="w-4 h-4 text-brand-600" />
+                        Chuyển nhanh đến hoạt động này
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {isQuiz
+                          ? 'Bấm nút để mở đề kiểm tra trắc nghiệm của khóa học'
+                          : isAssignment
+                          ? 'Bấm nút để mở trang nộp bài tập và xem yêu cầu chi tiết'
+                          : isClassSession && meetingUrl
+                          ? 'Bấm nút để tham gia lớp học trực tuyến'
+                          : 'Bấm nút để đi đến trang quản lý khóa học tương ứng'}
+                      </p>
+                    </div>
+
+                    {isQuiz && (
+                      <a
+                        href={quizId ? `/courses/${courseId}/quiz/${quizId}` : `/courses/${courseId}?tab=quizzes`}
+                        className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-md shadow-rose-500/20 transition-all flex items-center gap-1.5 shrink-0"
+                      >
+                        <HelpCircle className="w-4 h-4" />
+                        Làm Quiz Ngay
+                      </a>
+                    )}
+
+                    {isAssignment && (
+                      <a
+                        href={`/courses/${courseId}?tab=assignments${
+                          assignmentId ? `&action=submit&assignmentId=${assignmentId}` : ''
+                        }`}
+                        className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-500/20 transition-all flex items-center gap-1.5 shrink-0"
+                      >
+                        <FileCheck className="w-4 h-4" />
+                        Nộp Bài Ngay
+                      </a>
+                    )}
+
+                    {isClassSession && meetingUrl && (
+                      <a
+                        href={meetingUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/20 transition-all flex items-center gap-1.5 shrink-0"
+                      >
+                        <Video className="w-4 h-4" />
+                        Vào Lớp Ngay
+                      </a>
+                    )}
+
+                    {!isQuiz && !isAssignment && (!isClassSession || !meetingUrl) && courseId && (
+                      <a
+                        href={`/courses/${courseId}`}
+                        className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-md shadow-brand-500/20 transition-all flex items-center gap-1.5 shrink-0"
+                      >
+                        Vào Khóa Học
+                      </a>
+                    )}
+                  </div>
+
+                  {/* Modal Footer Actions */}
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between pt-3 gap-3 border-t border-slate-100">
+                    {/* Delete button if instructor/admin & not auto-generated deadline */}
+                    {isInstructorOrAdmin && !activeEvent.is_deadline ? (
+                      <button
+                        onClick={() => handleDeleteEvent(activeEvent.id)}
+                        className="px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-xl border border-rose-200 transition-colors flex items-center justify-center gap-1.5"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        Xóa sự kiện
+                      </button>
+                    ) : (
+                      <div />
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {courseId && (
+                        <a
+                          href={`/courses/${courseId}`}
+                          className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5"
+                        >
+                          Trang Khóa Học
+                        </a>
+                      )}
+
+                      {isQuiz && (
+                        <a
+                          href={quizId ? `/courses/${courseId}/quiz/${quizId}` : `/courses/${courseId}?tab=quizzes`}
+                          className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-md shadow-rose-500/20 transition-all flex items-center gap-1.5"
+                        >
+                          <HelpCircle className="w-4 h-4" />
+                          Làm Bài Kiểm Tra
+                        </a>
+                      )}
+
+                      {isAssignment && (
+                        <a
+                          href={`/courses/${courseId}?tab=assignments${
+                            assignmentId ? `&action=submit&assignmentId=${assignmentId}` : ''
+                          }`}
+                          className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md shadow-emerald-500/20 transition-all flex items-center gap-1.5"
+                        >
+                          <FileCheck className="w-4 h-4" />
+                          Nộp Bài Ngay
+                        </a>
+                      )}
+
+                      {meetingUrl && (
+                        <a
+                          href={meetingUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-xl shadow-md shadow-purple-500/20 transition-all flex items-center gap-1.5"
+                        >
+                          <Video className="w-4 h-4" />
+                          Vào Học Trực Tuyến
+                        </a>
+                      )}
+
+                      <button
+                        onClick={() => setActiveEvent(null)}
+                        className="px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                      >
+                        Đóng
+                      </button>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}
