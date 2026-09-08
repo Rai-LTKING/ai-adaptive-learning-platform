@@ -10,9 +10,12 @@ const courseSchema = z.object({
   title: z.string().min(3, 'Tiêu đề khóa học tối thiểu 3 ký tự'),
   description: z.string().optional(),
   category_id: z.string().uuid('category_id không hợp lệ'),
+  course_code: z.string().optional(),
   thumbnail_url: z.string().url().optional().or(z.literal('')),
   level: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']).default('BEGINNER'),
-  status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).default('DRAFT')
+  status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).default('DRAFT'),
+  start_date: z.string().datetime().optional().nullable().or(z.literal('')),
+  end_date: z.string().datetime().optional().nullable().or(z.literal(''))
 });
 
 // 1. Get all courses (Public catalog)
@@ -40,7 +43,8 @@ router.get('/', async (req, res) => {
     if (search) {
       whereClause.OR = [
         { title: { contains: String(search), mode: 'insensitive' } },
-        { description: { contains: String(search), mode: 'insensitive' } }
+        { description: { contains: String(search), mode: 'insensitive' } },
+        { course_code: { contains: String(search), mode: 'insensitive' } }
       ];
     }
 
@@ -54,7 +58,7 @@ router.get('/', async (req, res) => {
           select: { id: true, name: true, slug: true }
         },
         _count: {
-          select: { lessons: true, enrollments: true }
+          select: { lessons: true, enrollments: true, materials: true, quizzes: true }
         }
       },
       orderBy: { created_at: 'desc' }
@@ -74,7 +78,7 @@ router.get('/instructor/my-created', authenticateToken, requireRole([Role.INSTRU
       include: {
         category: true,
         _count: {
-          select: { lessons: true, enrollments: true }
+          select: { lessons: true, enrollments: true, materials: true, quizzes: true }
         }
       },
       orderBy: { created_at: 'desc' }
@@ -111,8 +115,20 @@ router.get('/:id', async (req, res) => {
           },
           orderBy: { order_index: 'asc' }
         },
+        materials: {
+          orderBy: { uploaded_at: 'desc' }
+        },
+        quizzes: {
+          include: {
+            questions: true,
+            _count: {
+              select: { attempts: true, questions: true }
+            }
+          },
+          orderBy: { created_at: 'desc' }
+        },
         _count: {
-          select: { enrollments: true, lessons: true }
+          select: { enrollments: true, lessons: true, materials: true, quizzes: true }
         }
       }
     });
@@ -137,9 +153,12 @@ router.post('/', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), 
         title: validated.title,
         description: validated.description,
         category_id: validated.category_id,
+        course_code: validated.course_code || null,
         thumbnail_url: validated.thumbnail_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80',
         level: validated.level,
         status: validated.status,
+        start_date: validated.start_date ? new Date(validated.start_date) : null,
+        end_date: validated.end_date ? new Date(validated.end_date) : null,
         instructor_id: req.user!.id
       },
       include: {
@@ -175,10 +194,17 @@ router.put('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN])
     }
 
     const validated = courseSchema.partial().parse(req.body);
+    const updateData: any = { ...validated };
+    if ('start_date' in validated) {
+      updateData.start_date = validated.start_date ? new Date(validated.start_date) : null;
+    }
+    if ('end_date' in validated) {
+      updateData.end_date = validated.end_date ? new Date(validated.end_date) : null;
+    }
 
     const updatedCourse = await prisma.courses.update({
       where: { id },
-      data: validated
+      data: updateData
     });
 
     return res.json({ success: true, data: { course: updatedCourse } });
@@ -204,6 +230,142 @@ router.delete('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMI
     await prisma.courses.delete({ where: { id } });
 
     return res.json({ success: true, message: 'Đã xóa khóa học thành công.' });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 7. Materials Management
+router.get('/:id/materials', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const materials = await prisma.course_Materials.findMany({
+      where: { course_id: id },
+      orderBy: { uploaded_at: 'desc' }
+    });
+    return res.json({ success: true, data: { materials } });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.post('/:id/materials', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const materialSchema = z.object({
+      file_name: z.string().min(1, 'Tên tài liệu không được để trống'),
+      file_url: z.string().url('Đường dẫn tập tin không hợp lệ'),
+      file_type: z.string().default('document'),
+      lesson_id: z.string().uuid().optional().nullable()
+    });
+
+    const validated = materialSchema.parse(req.body);
+
+    const material = await prisma.course_Materials.create({
+      data: {
+        course_id: id,
+        lesson_id: validated.lesson_id || null,
+        file_name: validated.file_name,
+        file_url: validated.file_url,
+        file_type: validated.file_type
+      }
+    });
+
+    return res.status(201).json({ success: true, data: { material }, message: 'Thêm tài liệu thành công.' });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ success: false, message: error.errors[0].message });
+    }
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.delete('/:id/materials/:materialId', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    const { materialId } = req.params;
+    await prisma.course_Materials.delete({ where: { id: materialId } });
+    return res.json({ success: true, message: 'Đã xóa tài liệu.' });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 8. Quizzes Management
+router.get('/:id/quizzes', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const quizzes = await prisma.quizzes.findMany({
+      where: { course_id: id },
+      include: {
+        questions: true,
+        _count: {
+          select: { attempts: true, questions: true }
+        }
+      },
+      orderBy: { created_at: 'desc' }
+    });
+    return res.json({ success: true, data: { quizzes } });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const quizSchema = z.object({
+      title: z.string().min(3, 'Tiêu đề Quiz tối thiểu 3 ký tự'),
+      time_limit: z.number().int().positive().default(15),
+      pass_percentage: z.number().min(0).max(100).default(60.0),
+      lesson_id: z.string().uuid().optional().nullable(),
+      is_ai_generated: z.boolean().default(false),
+      questions: z.array(z.object({
+        content: z.string().min(1, 'Nội dung câu hỏi không được trống'),
+        options: z.array(z.string()).min(2, 'Tối thiểu 2 đáp án lựa chọn'),
+        correct_answer: z.string().min(1, 'Đáp án đúng không được trống'),
+        explanation: z.string().optional()
+      })).optional()
+    });
+
+    const validated = quizSchema.parse(req.body);
+
+    const quiz = await prisma.quizzes.create({
+      data: {
+        course_id: id,
+        lesson_id: validated.lesson_id || null,
+        title: validated.title,
+        time_limit: validated.time_limit,
+        pass_percentage: validated.pass_percentage,
+        is_ai_generated: validated.is_ai_generated,
+        questions: validated.questions && validated.questions.length > 0 ? {
+          create: validated.questions.map(q => ({
+            content: q.content,
+            options: q.options,
+            correct_answer: q.correct_answer,
+            explanation: q.explanation || null,
+            is_ai_generated: validated.is_ai_generated
+          }))
+        } : undefined
+      },
+      include: {
+        questions: true
+      }
+    });
+
+    return res.status(201).json({ success: true, data: { quiz }, message: 'Tạo Quiz bài kiểm tra thành công.' });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ success: false, message: error.errors[0].message });
+    }
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.delete('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    const { quizId } = req.params;
+    await prisma.quizzes.delete({ where: { id: quizId } });
+    return res.json({ success: true, message: 'Đã xóa Quiz thành công.' });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }

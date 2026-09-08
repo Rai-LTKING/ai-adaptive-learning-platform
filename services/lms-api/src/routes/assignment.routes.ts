@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Role, SubmissionStatus, EnrollmentStatus } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
+import { notifyAssignmentSubmitted, notifyAssignmentGraded } from '../services/notification.service';
 
 export const assignmentRouter = Router();
 
@@ -29,7 +30,7 @@ const gradeSubmissionSchema = z.object({
 
 /**
  * GET /api/courses/:courseId/assignments
- * Get all assignments for a course
+ * Get all assignments for a course with submission statistics
  */
 assignmentRouter.get(
   '/courses/:courseId/assignments',
@@ -39,43 +40,63 @@ assignmentRouter.get(
       const user = req.user!;
       const { courseId } = req.params;
 
-      const assignments = await prisma.assignments.findMany({
-        where: { course_id: courseId },
-        include: {
-          submissions:
-            user.role === Role.STUDENT
-              ? {
-                  where: { user_id: user.id },
-                  select: {
-                    id: true,
-                    status: true,
-                    score: true,
-                    feedback: true,
-                    file_url: true,
-                    content: true,
-                    submitted_at: true,
-                    graded_at: true,
-                  },
-                }
-              : {
-                  select: {
-                    id: true,
-                    status: true,
-                    score: true,
-                    user_id: true,
-                    submitted_at: true,
-                  },
-                },
-          _count: {
-            select: { submissions: true },
+      const [assignments, totalEnrolled] = await Promise.all([
+        prisma.assignments.findMany({
+          where: { course_id: courseId },
+          include: {
+            submissions: {
+              select: {
+                id: true,
+                status: true,
+                score: true,
+                feedback: true,
+                file_url: true,
+                content: true,
+                user_id: true,
+                submitted_at: true,
+                graded_at: true,
+              },
+            },
+            _count: {
+              select: { submissions: true },
+            },
           },
-        },
-        orderBy: { due_date: 'asc' },
+          orderBy: { due_date: 'asc' },
+        }),
+        prisma.enrollments.count({
+          where: { course_id: courseId, status: EnrollmentStatus.ACTIVE },
+        }),
+      ]);
+
+      const mappedAssignments = assignments.map((a) => {
+        const isStudent = user.role === Role.STUDENT;
+        const mySub = a.submissions.find((s) => s.user_id === user.id) || null;
+        const submissionsCount = a._count.submissions;
+        const gradedCount = a.submissions.filter((s) => s.score !== null).length;
+        const pendingCount = Math.max(0, submissionsCount - gradedCount);
+
+        return {
+          id: a.id,
+          course_id: a.course_id,
+          lesson_id: a.lesson_id,
+          title: a.title,
+          description: a.description,
+          max_score: a.max_score,
+          weight: a.weight,
+          due_date: a.due_date,
+          attachments: a.attachments,
+          created_at: a.created_at,
+          my_submission: isStudent ? mySub : undefined,
+          submissions_count: submissionsCount,
+          graded_count: gradedCount,
+          pending_count: pendingCount,
+          total_enrolled: totalEnrolled,
+        };
       });
 
       return res.json({
         success: true,
-        data: { assignments },
+        data: { assignments: mappedAssignments },
       });
     } catch (error: any) {
       return res.status(500).json({ success: false, message: error.message });
@@ -305,6 +326,17 @@ assignmentRouter.post('/assignments/:id/submit', authenticateToken, async (req: 
       },
     });
 
+    // Trigger Notifications for Student and Instructor
+    notifyAssignmentSubmitted({
+      studentId: user.id,
+      studentName: user.full_name || 'Học viên',
+      instructorId: assignment.course.instructor_id,
+      courseId: assignment.course_id,
+      courseTitle: assignment.course.title,
+      assignmentId: assignment.id,
+      assignmentTitle: assignment.title,
+    }).catch(console.error);
+
     return res.json({
       success: true,
       message: isLate ? 'Nộp bài tập thành công (Ghi nhận nộp muộn).' : 'Nộp bài tập thành công!',
@@ -412,6 +444,17 @@ assignmentRouter.post(
         },
       });
 
+      // Trigger notification for Student
+      notifyAssignmentGraded({
+        studentId: validated.student_id,
+        courseId: assignment.course_id,
+        courseTitle: assignment.course.title,
+        assignmentTitle: assignment.title,
+        score: validated.score,
+        maxScore: assignment.max_score,
+        feedback: validated.feedback,
+      }).catch(console.error);
+
       return res.json({
         success: true,
         message: 'Chấm điểm và cập nhật Sổ điểm thành công!',
@@ -421,6 +464,105 @@ assignmentRouter.post(
       if (error instanceof z.ZodError) {
         return res.status(400).json({ success: false, message: error.errors[0].message });
       }
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  }
+);
+
+/**
+ * GET /api/assignments/:id/submissions
+ * Instructor views all student submissions for an assignment
+ */
+assignmentRouter.get(
+  '/assignments/:id/submissions',
+  authenticateToken,
+  requireRole([Role.INSTRUCTOR, Role.ADMIN]),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const user = req.user!;
+      const { id } = req.params;
+
+      const assignment = await prisma.assignments.findUnique({
+        where: { id },
+        include: { course: true },
+      });
+
+      if (!assignment) {
+        return res.status(404).json({ success: false, message: 'Bài tập không tồn tại.' });
+      }
+
+      if (user.role === Role.INSTRUCTOR && assignment.course.instructor_id !== user.id) {
+        return res.status(403).json({ success: false, message: 'Bạn không có quyền xem bài nộp của khóa học này.' });
+      }
+
+      // Fetch enrolled students and their submissions
+      const enrollments = await prisma.enrollments.findMany({
+        where: { course_id: assignment.course_id, status: EnrollmentStatus.ACTIVE },
+        include: {
+          user: {
+            select: {
+              id: true,
+              full_name: true,
+              student_code: true,
+              email: true,
+              avatar_url: true,
+            },
+          },
+        },
+        orderBy: { enrolled_at: 'asc' },
+      });
+
+      const submissions = await prisma.assignment_Submissions.findMany({
+        where: { assignment_id: id },
+        include: {
+          student: {
+            select: {
+              id: true,
+              full_name: true,
+              student_code: true,
+              email: true,
+              avatar_url: true,
+            },
+          },
+        },
+        orderBy: { submitted_at: 'desc' },
+      });
+
+      const submissionMap = new Map(submissions.map((s) => [s.user_id, s]));
+
+      const studentSubmissions = enrollments.map((e) => {
+        const sub = submissionMap.get(e.user_id);
+        return {
+          student: e.user,
+          submission: sub || null,
+          has_submitted: !!sub,
+          status: sub ? sub.status : 'NOT_SUBMITTED',
+          score: sub?.score ?? null,
+          feedback: sub?.feedback ?? null,
+          submitted_at: sub?.submitted_at ?? null,
+          content: sub?.content ?? null,
+          file_url: sub?.file_url ?? null,
+        };
+      });
+
+      return res.json({
+        success: true,
+        data: {
+          assignment: {
+            id: assignment.id,
+            title: assignment.title,
+            max_score: assignment.max_score,
+            weight: assignment.weight,
+            due_date: assignment.due_date,
+          },
+          submissions: studentSubmissions,
+          total_enrolled: enrollments.length,
+          total_submitted: submissions.length,
+          total_graded: submissions.filter((s) => s.score !== null).length,
+          total_pending: Math.max(0, submissions.length - submissions.filter((s) => s.score !== null).length),
+        },
+      });
+    } catch (error: any) {
       return res.status(500).json({ success: false, message: error.message });
     }
   }

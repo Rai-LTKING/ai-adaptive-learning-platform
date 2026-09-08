@@ -192,7 +192,7 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
         entity_type: 'QUIZ',
         entity_id: id,
         metadata: {
-          course_id: quiz.lesson.course_id,
+          course_id: quiz.course_id || quiz.lesson?.course_id || null,
           score,
           total_correct: totalCorrect,
           total_questions: totalQuestions,
