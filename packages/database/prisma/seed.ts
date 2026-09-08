@@ -675,6 +675,47 @@ async function main() {
     },
   });
 
+  // Assessments & Grades cho Course 2
+  const c2AssessAttendance = await prisma.assessments.create({
+    data: {
+      course_id: course2.id,
+      title: 'Chuyên Cần & Thảo Luận AI',
+      type: 'OTHER',
+      max_score: 10.0,
+      weight: 10.0,
+      due_date: new Date('2026-12-25T00:00:00Z'),
+    },
+  });
+  const c2AssessAssign1 = await prisma.assessments.create({
+    data: {
+      course_id: course2.id,
+      title: 'Bài tập: Xây Dựng AI RAG Chatbot',
+      type: 'ASSIGNMENT',
+      max_score: 10.0,
+      weight: 30.0,
+      due_date: new Date('2026-10-20T23:59:00Z'),
+      assignment_id: c2Assign1.id,
+    },
+  });
+  const c2AssessFinal = await prisma.assessments.create({
+    data: {
+      course_id: course2.id,
+      title: 'Đồ Án Nghiên Cứu AI Adaptive Learning',
+      type: 'FINAL',
+      max_score: 10.0,
+      weight: 60.0,
+      due_date: new Date('2026-12-30T23:59:00Z'),
+    },
+  });
+
+  // Điểm mẫu cho Student 1 trong Khóa 2
+  await prisma.grades.createMany({
+    data: [
+      { assessment_id: c2AssessAttendance.id, user_id: student1.id, score: 9.0, feedback: 'Tham gia tích cực thảo luận trên lớp.' },
+      { assessment_id: c2AssessAssign1.id, user_id: student1.id, score: 8.5, feedback: 'Mô hình RAG hoạt động tốt với Qdrant.' },
+    ],
+  });
+
   // Ghi danh Student 1 và Student 5
   await prisma.enrollments.createMany({
     data: [
@@ -721,6 +762,46 @@ async function main() {
     },
   });
 
+  // Assessments & Grades cho Course 3
+  const c3AssessAttendance = await prisma.assessments.create({
+    data: {
+      course_id: course3.id,
+      title: 'Chuyên Cần & Thực Hành Lab',
+      type: 'OTHER',
+      max_score: 10.0,
+      weight: 10.0,
+      due_date: new Date('2026-11-20T00:00:00Z'),
+    },
+  });
+  const c3AssessMidterm = await prisma.assessments.create({
+    data: {
+      course_id: course3.id,
+      title: 'Kiểm Tra Giữa Kỳ: React & TypeScript',
+      type: 'MIDTERM',
+      max_score: 10.0,
+      weight: 30.0,
+      due_date: new Date('2026-10-25T23:59:00Z'),
+    },
+  });
+  const c3AssessFinal = await prisma.assessments.create({
+    data: {
+      course_id: course3.id,
+      title: 'Dự Án Cuối Khóa: Next.js 14 Fullstack App',
+      type: 'FINAL',
+      max_score: 10.0,
+      weight: 60.0,
+      due_date: new Date('2026-11-30T23:59:00Z'),
+    },
+  });
+
+  // Điểm mẫu cho Student 1 trong Khóa 3
+  await prisma.grades.createMany({
+    data: [
+      { assessment_id: c3AssessAttendance.id, user_id: student1.id, score: 9.5, feedback: 'Đi học và nộp lab đầy đủ.' },
+      { assessment_id: c3AssessMidterm.id, user_id: student1.id, score: 9.0, feedback: 'Nắm vững kiến thức TypeScript và Hooks.' },
+    ],
+  });
+
   await prisma.enrollments.createMany({
     data: [
       { user_id: student1.id, course_id: course3.id, progress_percentage: 80.0, status: EnrollmentStatus.ACTIVE, enrollment_source: 'STUDENT' },
@@ -745,6 +826,56 @@ async function main() {
       start_date: new Date('2026-09-10T00:00:00Z'),
       end_date: new Date('2026-12-20T23:59:59Z'),
     },
+  });
+
+  // Assessments & Grades cho Course 4
+  const c4AssessAttendance = await prisma.assessments.create({
+    data: {
+      course_id: course4.id,
+      title: 'Chuyên Cần & Họp Daily Scrum',
+      type: 'OTHER',
+      max_score: 10.0,
+      weight: 10.0,
+      due_date: new Date('2026-12-15T00:00:00Z'),
+    },
+  });
+  const c4AssessGitFlow = await prisma.assessments.create({
+    data: {
+      course_id: course4.id,
+      title: 'Bài tập: Phối Hợp Nhánh & Git Flow',
+      type: 'ASSIGNMENT',
+      max_score: 10.0,
+      weight: 20.0,
+      due_date: new Date('2026-10-10T23:59:00Z'),
+    },
+  });
+  const c4AssessMidterm = await prisma.assessments.create({
+    data: {
+      course_id: course4.id,
+      title: 'Kiểm Tra: Kỹ Năng Thiết Kế Kiến Trúc Agile',
+      type: 'MIDTERM',
+      max_score: 10.0,
+      weight: 30.0,
+      due_date: new Date('2026-11-05T23:59:00Z'),
+    },
+  });
+  const c4AssessFinal = await prisma.assessments.create({
+    data: {
+      course_id: course4.id,
+      title: 'Đồ Án: Xây Dựng CI/CD Pipeline & Deploy Production',
+      type: 'FINAL',
+      max_score: 10.0,
+      weight: 40.0,
+      due_date: new Date('2026-12-20T23:59:00Z'),
+    },
+  });
+
+  // Điểm mẫu cho Student 1 trong Khóa 4
+  await prisma.grades.createMany({
+    data: [
+      { assessment_id: c4AssessAttendance.id, user_id: student1.id, score: 9.0, feedback: 'Thực hiện vai trò Scrum Master xuất sắc.' },
+      { assessment_id: c4AssessGitFlow.id, user_id: student1.id, score: 9.5, feedback: 'Xử lý Merge Conflict và Pull Request chuẩn chỉ.' },
+    ],
   });
 
   await prisma.enrollments.create({

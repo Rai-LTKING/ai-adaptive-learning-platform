@@ -220,10 +220,11 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
 
   // =========================================================================
   // VIEW 1: STUDENT MY GRADES VIEW
+  // Strictly shown for all Students and non-instructors
   // =========================================================================
-  if (data?.view_mode === 'STUDENT') {
-    const studentGrades = (data.assessments || []) as StudentGradeDetail[];
-    const finalScore = data.final_score;
+  if (!isInstructorOrAdmin || user?.role === 'STUDENT' || data?.view_mode === 'STUDENT') {
+    const studentGrades = (data?.assessments || []) as StudentGradeDetail[];
+    const finalScore = data?.final_score !== undefined ? data?.final_score : (data?.finalScore !== undefined ? data?.finalScore : null);
     const gradeInfo = getLetterGrade(finalScore);
 
     return (
@@ -236,7 +237,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
               <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-white/10 text-indigo-200 border border-white/20">
                 Kết Quả Đánh Giá • Do Giảng Viên Chấm Điểm
               </span>
-              <h3 className="text-2xl font-black">Bảng Điểm Cá Nhân: {data.course_title || courseTitle || 'Học phần'}</h3>
+              <h3 className="text-2xl font-black">Bảng Điểm Cá Nhân: {data?.course_title || data?.course?.title || courseTitle || 'Học phần'}</h3>
               <p className="text-xs text-indigo-200 leading-relaxed">
                 Điểm số do Giảng viên trực tiếp đánh giá và quản lý theo trọng số chương trình đào tạo. Học viên xem kết quả học tập cá nhân tại đây.
               </p>
@@ -391,6 +392,10 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
   // =========================================================================
   // VIEW 2: INSTRUCTOR / ADMIN GRADEBOOK MATRIX
   // =========================================================================
+  if (!isInstructorOrAdmin) {
+    return null;
+  }
+
   const assessments = (data?.assessments || []) as AssessmentItem[];
 
   return (
