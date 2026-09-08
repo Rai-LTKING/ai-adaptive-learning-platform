@@ -21,6 +21,7 @@ import {
   Check,
   X,
 } from 'lucide-react';
+import OtpInput from '../../components/OtpInput';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -542,22 +543,13 @@ export default function RegisterPage() {
                 <label className="block text-center text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-3">
                   Nhập mã OTP 6 chữ số:
                 </label>
-                <div className="flex justify-center items-center gap-2 sm:gap-3">
-                  {otpDigits.map((digit, index) => (
-                    <input
-                      key={index}
-                      ref={(el) => {
-                        otpInputRefs.current[index] = el;
-                      }}
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      value={digit}
-                      onChange={(e) => handleOtpChange(index, e.target.value)}
-                      onKeyDown={(e) => handleOtpKeyDown(index, e)}
-                      className="w-11 h-13 sm:w-12 sm:h-14 text-center text-xl sm:text-2xl font-black font-mono bg-slate-50 border-2 border-slate-200 rounded-xl focus:bg-white focus:border-indigo-600 focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition-all text-slate-900"
-                    />
-                  ))}
+                <div className="my-3">
+                  <OtpInput
+                    value={otpDigits}
+                    onChange={(digits) => setOtpDigits(digits)}
+                    onComplete={(code) => submitOtp(code)}
+                    disabled={loading || countdown <= 0}
+                  />
                 </div>
               </div>
 

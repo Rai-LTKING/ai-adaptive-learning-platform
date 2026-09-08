@@ -67,7 +67,7 @@ export default function MediaUploadInput({
         onChange(data.secure_url);
       }
     } catch (err: any) {
-      setUploadError(err.message || 'Không thể tải tệp lên Cloudinary');
+      setUploadError(err.message || 'Không thể tải tệp lên. Vui lòng thử lại.');
     } finally {
       setIsUploading(false);
     }
@@ -92,7 +92,7 @@ export default function MediaUploadInput({
     }
   };
 
-  const isCloudinaryUrl = (url: string) => url?.includes('res.cloudinary.com');
+  const isUploadedUrl = (url: string) => url?.includes('res.cloudinary.com');
   const ytEmbed = type === 'video' ? getYouTubeEmbedUrl(value) : null;
 
   return (
@@ -114,7 +114,7 @@ export default function MediaUploadInput({
             }`}
           >
             <Upload className="w-3.5 h-3.5" />
-            Tải lên Cloudinary
+            Tải tệp lên
           </button>
           <button
             type="button"
@@ -126,7 +126,7 @@ export default function MediaUploadInput({
             }`}
           >
             <LinkIcon className="w-3.5 h-3.5" />
-            Dùng Link URL
+            Dán đường dẫn (URL)
           </button>
         </div>
       </div>
@@ -162,7 +162,7 @@ export default function MediaUploadInput({
               <div className="flex flex-col items-center justify-center py-2 space-y-2">
                 <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
                 <p className="text-sm font-bold text-indigo-900">
-                  Đang tải {type === 'image' ? 'hình ảnh' : 'video'} lên Cloudinary...
+                  Đang tải {type === 'image' ? 'hình ảnh' : 'video'} lên hệ thống...
                 </p>
                 <p className="text-xs text-slate-500">Vui lòng chờ trong giây lát</p>
               </div>
@@ -202,8 +202,8 @@ export default function MediaUploadInput({
               placeholder={
                 placeholder ||
                 (type === 'image'
-                  ? 'https://example.com/image.jpg hoặc Unsplash URL'
-                  : 'https://www.youtube.com/watch?v=... hoặc URL video trực tiếp')
+                  ? 'https://example.com/image.jpg hoặc liên kết ảnh'
+                  : 'https://www.youtube.com/watch?v=... hoặc liên kết video trực tiếp')
               }
               className="w-full pl-9 pr-8 py-2.5 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-hidden bg-slate-50/50"
             />
@@ -221,8 +221,8 @@ export default function MediaUploadInput({
           <p className="text-[11px] text-slate-600">
             {helperText ||
               (type === 'image'
-                ? 'Dán liên kết ảnh từ bất kỳ trang web nào (Unsplash, Pexels, Imgur...)'
-                : 'Hỗ trợ liên kết video trực tiếp (.mp4) hoặc liên kết YouTube')}
+                ? 'Dán liên kết ảnh từ trang web bất kỳ (Unsplash, Pexels, Google...)'
+                : 'Hỗ trợ liên kết video trực tiếp hoặc liên kết bài giảng YouTube')}
           </p>
         </div>
       )}
@@ -240,12 +240,12 @@ export default function MediaUploadInput({
           <div className="flex items-center justify-between text-xs">
             <span className="flex items-center gap-1.5 font-bold text-slate-700">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              {isCloudinaryUrl(value) ? (
-                <span className="text-emerald-700 font-bold">Lưu trữ Cloudinary</span>
+              {isUploadedUrl(value) ? (
+                <span className="text-emerald-700 font-bold">Tệp đã tải lên</span>
               ) : ytEmbed ? (
-                <span className="text-rose-600 font-bold">YouTube Video</span>
+                <span className="text-rose-600 font-bold">Video YouTube</span>
               ) : (
-                <span className="text-slate-600">URL Ngoài</span>
+                <span className="text-slate-600 font-bold">Liên kết ngoài</span>
               )}
             </span>
 

@@ -16,6 +16,7 @@ import {
   ArrowLeft,
   RefreshCw,
 } from 'lucide-react';
+import OtpInput from '../../components/OtpInput';
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -23,7 +24,7 @@ export default function ForgotPasswordPage() {
 
   const [step, setStep] = useState<'REQUEST' | 'RESET'>('REQUEST');
   const [email, setEmail] = useState('');
-  const [otp, setOtp] = useState('');
+  const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -69,7 +70,8 @@ export default function ForgotPasswordPage() {
     setError('');
     setSuccessMsg('');
 
-    if (!otp || otp.trim().length !== 6) {
+    const fullOtp = otpDigits.join('');
+    if (fullOtp.length !== 6) {
       setError('Vui lòng nhập đúng 6 chữ số mã OTP.');
       return;
     }
@@ -86,7 +88,7 @@ export default function ForgotPasswordPage() {
 
     setLoading(true);
     try {
-      const msg = await resetPasswordWithOtp(email.trim(), otp.trim(), newPassword);
+      const msg = await resetPasswordWithOtp(email.trim(), fullOtp, newPassword);
       setSuccessMsg(msg || 'Đặt lại mật khẩu thành công! Đang chuyển về trang đăng nhập...');
       setTimeout(() => {
         router.push('/login');
@@ -174,18 +176,16 @@ export default function ForgotPasswordPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 text-center">
                   Mã OTP 6 Chữ Số
                 </label>
-                <input
-                  type="text"
-                  maxLength={6}
-                  required
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                  placeholder="123456"
-                  className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-center text-xl font-mono tracking-widest text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition-all"
-                />
+                <div className="my-2">
+                  <OtpInput
+                    value={otpDigits}
+                    onChange={(digits) => setOtpDigits(digits)}
+                    disabled={loading}
+                  />
+                </div>
               </div>
 
               <div>
