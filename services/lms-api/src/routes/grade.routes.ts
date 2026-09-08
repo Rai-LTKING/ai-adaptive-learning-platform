@@ -1,0 +1,377 @@
+import { Router, Response } from 'express';
+import { z } from 'zod';
+import { Role, AssessmentType, EnrollmentStatus } from '@prisma/client';
+import { prisma } from '../prisma';
+import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
+
+export const gradeRouter = Router({ mergeParams: true });
+
+const createAssessmentSchema = z.object({
+  title: z.string().min(2, 'Tên đầu điểm tối thiểu 2 ký tự'),
+  type: z.enum(['ASSIGNMENT', 'QUIZ', 'MIDTERM', 'FINAL', 'OTHER']).default('OTHER'),
+  max_score: z.number().min(1).max(100).default(10.0),
+  weight: z.number().min(0).max(100).default(10.0),
+  due_date: z.string().datetime().optional().nullable(),
+  assignment_id: z.string().uuid().optional().nullable(),
+  quiz_id: z.string().uuid().optional().nullable(),
+});
+
+const enterGradeSchema = z.object({
+  assessment_id: z.string().uuid(),
+  student_id: z.string().uuid(),
+  score: z.number().min(0),
+  feedback: z.string().optional().nullable(),
+});
+
+/**
+ * Helper: Compute weighted final score on scale of 10.0
+ */
+function computeWeightedFinalScore(
+  assessments: { id: string; max_score: number; weight: number }[],
+  gradesMap: Map<string, number>
+): { finalScore: number | null; totalWeightWithGrades: number; totalWeightConfigured: number } {
+  let weightedSum = 0;
+  let totalWeightWithGrades = 0;
+  let totalWeightConfigured = 0;
+
+  for (const assess of assessments) {
+    totalWeightConfigured += assess.weight;
+    if (gradesMap.has(assess.id)) {
+      const score = gradesMap.get(assess.id)!;
+      // Convert score to 10-scale proportion: (score / max_score) * 10
+      const normalizedScore = (score / assess.max_score) * 10;
+      weightedSum += normalizedScore * (assess.weight / 100);
+      totalWeightWithGrades += assess.weight;
+    }
+  }
+
+  if (totalWeightWithGrades === 0) {
+    return { finalScore: null, totalWeightWithGrades: 0, totalWeightConfigured };
+  }
+
+  // Final score on scale of 10
+  const final = Math.round((weightedSum / (totalWeightWithGrades / 100)) * 100) / 100;
+  return { finalScore: final, totalWeightWithGrades, totalWeightConfigured };
+}
+
+/**
+ * GET /api/courses/:courseId/grades/gradebook
+ * Course Gradebook (Instructor: full matrix; Student: personal grades only)
+ */
+gradeRouter.get(
+  '/:courseId/grades/gradebook',
+  authenticateToken,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const user = req.user!;
+      const { courseId } = req.params;
+
+      const course = await prisma.courses.findUnique({
+        where: { id: courseId },
+        select: { id: true, title: true, course_code: true, instructor_id: true },
+      });
+
+      if (!course) {
+        return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
+      }
+
+      // 1. Get all assessments for this course
+      const assessments = await prisma.assessments.findMany({
+        where: { course_id: courseId },
+        orderBy: [{ weight: 'asc' }, { created_at: 'asc' }],
+      });
+
+      // CASE 1: STUDENT VIEW (Strict privacy guard)
+      if (user.role === Role.STUDENT) {
+        // Verify student enrollment
+        const enrollment = await prisma.enrollments.findUnique({
+          where: {
+            user_id_course_id: {
+              user_id: user.id,
+              course_id: courseId,
+            },
+          },
+        });
+
+        if (!enrollment) {
+          return res.status(403).json({
+            success: false,
+            message: 'Bạn chưa ghi danh vào khóa học này.',
+          });
+        }
+
+        // Fetch student's grades
+        const grades = await prisma.grades.findMany({
+          where: {
+            assessment: { course_id: courseId },
+            user_id: user.id,
+          },
+        });
+
+        const gradesMap = new Map<string, number>();
+        const gradeDetails: Record<string, any> = {};
+
+        for (const g of grades) {
+          gradesMap.set(g.assessment_id, g.score);
+          gradeDetails[g.assessment_id] = {
+            score: g.score,
+            feedback: g.feedback,
+            graded_at: g.graded_at,
+          };
+        }
+
+        const { finalScore, totalWeightWithGrades, totalWeightConfigured } = computeWeightedFinalScore(
+          assessments,
+          gradesMap
+        );
+
+        return res.json({
+          success: true,
+          data: {
+            course,
+            isInstructor: false,
+            assessments,
+            studentGrades: gradeDetails,
+            finalScore,
+            totalWeightWithGrades,
+            totalWeightConfigured,
+            progressPercentage: enrollment.progress_percentage, // Progress != Grade
+          },
+        });
+      }
+
+      // CASE 2: INSTRUCTOR & ADMIN VIEW (Full Course Gradebook Matrix)
+      if (user.role === Role.INSTRUCTOR && course.instructor_id !== user.id) {
+        return res.status(403).json({
+          success: false,
+          message: 'Bạn không có quyền truy cập Sổ điểm của khóa học này.',
+        });
+      }
+
+      // Fetch all enrolled students
+      const enrollments = await prisma.enrollments.findMany({
+        where: { course_id: courseId, status: EnrollmentStatus.ACTIVE },
+        include: {
+          user: {
+            select: {
+              id: true,
+              full_name: true,
+              student_code: true,
+              email: true,
+              avatar_url: true,
+              student: {
+                select: { class_name: true, major: true },
+              },
+            },
+          },
+        },
+        orderBy: { user: { full_name: 'asc' } },
+      });
+
+      // Fetch all grades for all students in this course
+      const allGrades = await prisma.grades.findMany({
+        where: {
+          assessment: { course_id: courseId },
+        },
+      });
+
+      // Group grades by student
+      const studentGradesMap = new Map<string, Map<string, number>>();
+      const studentGradeObjects = new Map<string, Record<string, any>>();
+
+      for (const g of allGrades) {
+        if (!studentGradesMap.has(g.user_id)) {
+          studentGradesMap.set(g.user_id, new Map());
+          studentGradeObjects.set(g.user_id, {});
+        }
+        studentGradesMap.get(g.user_id)!.set(g.assessment_id, g.score);
+        studentGradeObjects.get(g.user_id)![g.assessment_id] = {
+          score: g.score,
+          feedback: g.feedback,
+          graded_at: g.graded_at,
+        };
+      }
+
+      // Build student rows with calculated weighted totals
+      const studentRows = enrollments.map((enr) => {
+        const student = enr.user;
+        const gMap = studentGradesMap.get(student.id) || new Map();
+        const gObj = studentGradeObjects.get(student.id) || {};
+
+        const { finalScore, totalWeightWithGrades } = computeWeightedFinalScore(assessments, gMap);
+
+        return {
+          student: {
+            id: student.id,
+            full_name: student.full_name,
+            student_code: student.student_code || '---',
+            email: student.email,
+            avatar_url: student.avatar_url,
+            class_name: student.student?.class_name || '---',
+          },
+          enrollmentId: enr.id,
+          progressPercentage: enr.progress_percentage,
+          grades: gObj,
+          finalScore,
+          totalWeightWithGrades,
+        };
+      });
+
+      return res.json({
+        success: true,
+        data: {
+          course,
+          isInstructor: true,
+          assessments,
+          students: studentRows,
+          totalStudents: studentRows.length,
+        },
+      });
+    } catch (error: any) {
+      console.error('Error fetching gradebook:', error);
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  }
+);
+
+/**
+ * POST /api/courses/:courseId/grades/assessments
+ * Create a new Assessment column in Gradebook
+ */
+gradeRouter.post(
+  '/:courseId/grades/assessments',
+  authenticateToken,
+  requireRole([Role.INSTRUCTOR, Role.ADMIN]),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const user = req.user!;
+      const { courseId } = req.params;
+      const validated = createAssessmentSchema.parse(req.body);
+
+      const course = await prisma.courses.findUnique({
+        where: { id: courseId },
+        select: { instructor_id: true },
+      });
+
+      if (!course) {
+        return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
+      }
+
+      if (user.role === Role.INSTRUCTOR && course.instructor_id !== user.id) {
+        return res.status(403).json({
+          success: false,
+          message: 'Bạn không có quyền quản lý đánh giá của khóa học này.',
+        });
+      }
+
+      const assessment = await prisma.assessments.create({
+        data: {
+          course_id: courseId,
+          title: validated.title,
+          type: validated.type as AssessmentType,
+          max_score: validated.max_score,
+          weight: validated.weight,
+          due_date: validated.due_date ? new Date(validated.due_date) : null,
+          assignment_id: validated.assignment_id || null,
+          quiz_id: validated.quiz_id || null,
+        },
+      });
+
+      return res.status(201).json({
+        success: true,
+        message: 'Thêm cột điểm đánh giá thành công!',
+        data: { assessment },
+      });
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ success: false, message: error.errors[0].message });
+      }
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  }
+);
+
+/**
+ * POST /api/courses/:courseId/grades/entry
+ * Enter or update a student's grade in the Gradebook
+ */
+gradeRouter.post(
+  '/:courseId/grades/entry',
+  authenticateToken,
+  requireRole([Role.INSTRUCTOR, Role.ADMIN]),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const user = req.user!;
+      const { courseId } = req.params;
+      const validated = enterGradeSchema.parse(req.body);
+
+      const course = await prisma.courses.findUnique({
+        where: { id: courseId },
+        select: { instructor_id: true },
+      });
+
+      if (!course) {
+        return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
+      }
+
+      if (user.role === Role.INSTRUCTOR && course.instructor_id !== user.id) {
+        return res.status(403).json({
+          success: false,
+          message: 'Bạn không có quyền sửa điểm khóa học này.',
+        });
+      }
+
+      const assessment = await prisma.assessments.findUnique({
+        where: { id: validated.assessment_id },
+      });
+
+      if (!assessment || assessment.course_id !== courseId) {
+        return res.status(400).json({
+          success: false,
+          message: 'Cột điểm đánh giá không thuộc khóa học này.',
+        });
+      }
+
+      if (validated.score > assessment.max_score) {
+        return res.status(400).json({
+          success: false,
+          message: `Điểm số không được vượt quá điểm tối đa (${assessment.max_score} điểm).`,
+        });
+      }
+
+      const grade = await prisma.grades.upsert({
+        where: {
+          assessment_id_user_id: {
+            assessment_id: validated.assessment_id,
+            user_id: validated.student_id,
+          },
+        },
+        update: {
+          score: validated.score,
+          feedback: validated.feedback || null,
+          graded_at: new Date(),
+          graded_by: user.id,
+        },
+        create: {
+          assessment_id: validated.assessment_id,
+          user_id: validated.student_id,
+          score: validated.score,
+          feedback: validated.feedback || null,
+          graded_at: new Date(),
+          graded_by: user.id,
+        },
+      });
+
+      return res.json({
+        success: true,
+        message: 'Lưu điểm vào Sổ điểm thành công!',
+        data: { grade },
+      });
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ success: false, message: error.errors[0].message });
+      }
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  }
+);
