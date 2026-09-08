@@ -159,10 +159,31 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
         };
       });
 
-    // Merge and sort all events
-    const allEvents = [...dbEvents, ...assignmentEvents].sort(
-      (a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime()
-    );
+    // Merge, normalize and sort all events
+    const allEvents = [...dbEvents, ...assignmentEvents]
+      .map((e) => {
+        const meta = (e.metadata as any) || {};
+        return {
+          id: e.id,
+          course_id: e.course_id,
+          course_title: e.course?.title || (e as any).course_title || null,
+          title: e.title,
+          description: e.description,
+          event_type: e.event_type,
+          start_time: e.start_time,
+          end_time: e.end_time,
+          meeting_url: e.meeting_url || (e as any).location_or_url || meta.meeting_url || null,
+          assignment_id: meta.assignment_id || (e as any).assignment_id || null,
+          quiz_id: meta.quiz_id || (e as any).quiz_id || null,
+          is_mandatory: Boolean(e.is_mandatory),
+          is_deadline:
+            e.event_type === 'ASSIGNMENT_DEADLINE' ||
+            e.event_type === 'QUIZ_DEADLINE' ||
+            Boolean((e as any).is_deadline),
+          metadata: e.metadata || null,
+        };
+      })
+      .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
 
     return res.json({
       success: true,
