@@ -1,0 +1,804 @@
+'use client';
+
+import React, { useEffect, useState, useMemo } from 'react';
+import { fetchApi } from '../lib/api';
+import { useAuth } from '../lib/auth-context';
+import {
+  Award,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  Plus,
+  X,
+  AlertCircle,
+  Search,
+  Edit3,
+  TrendingUp,
+  FileSpreadsheet,
+  HelpCircle,
+  FileText,
+  Percent,
+} from 'lucide-react';
+
+interface AssessmentItem {
+  id: string;
+  title: string;
+  type: string;
+  max_score: number;
+  weight: number;
+  due_date?: string | null;
+  assignment_id?: string | null;
+}
+
+interface StudentGradeDetail {
+  assessment_id: string;
+  assessment_title: string;
+  type: string;
+  weight: number;
+  max_score: number;
+  score: number | null;
+  score_on_10: number | null;
+  feedback?: string | null;
+  graded_at?: string | null;
+  due_date?: string | null;
+  status: string;
+}
+
+interface InstructorStudentRow {
+  student_id: string;
+  student_code?: string;
+  full_name: string;
+  email?: string;
+  avatar_url?: string;
+  grades: Record<string, { score: number | null; feedback?: string | null; max_score: number }>;
+  final_score: number | null;
+}
+
+interface GradebookViewProps {
+  courseId: string;
+  courseTitle?: string;
+}
+
+export default function GradebookView({ courseId, courseTitle }: GradebookViewProps) {
+  const { user } = useAuth();
+  const isInstructorOrAdmin = user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN';
+
+  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<any>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Add Assessment Modal
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newType, setNewType] = useState('ASSIGNMENT');
+  const [newWeight, setNewWeight] = useState(10);
+  const [newMaxScore, setNewMaxScore] = useState(10);
+  const [newDueDate, setNewDueDate] = useState('');
+  const [addingAssessment, setAddingAssessment] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+
+  // Grade Entry Modal
+  const [showGradeModal, setShowGradeModal] = useState(false);
+  const [gradeTargetStudent, setGradeTargetStudent] = useState<{ id: string; name: string; code?: string } | null>(null);
+  const [gradeTargetAssessment, setGradeTargetAssessment] = useState<AssessmentItem | null>(null);
+  const [inputScore, setInputScore] = useState<number | string>('');
+  const [inputFeedback, setInputFeedback] = useState<string>('');
+  const [savingGrade, setSavingGrade] = useState(false);
+
+  const loadGradebook = async () => {
+    setLoading(true);
+    try {
+      const res = await fetchApi(`/courses/${courseId}/grades/gradebook`);
+      if (res.success && res.data) {
+        setData(res.data);
+      }
+    } catch (err) {
+      console.error('Lỗi khi tải bảng điểm:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (courseId) loadGradebook();
+  }, [courseId]);
+
+  // Handle Add Assessment
+  const handleAddAssessment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalError(null);
+
+    if (!newTitle.trim()) {
+      setModalError('Vui lòng nhập tên cột điểm.');
+      return;
+    }
+
+    setAddingAssessment(true);
+    try {
+      const res = await fetchApi(`/courses/${courseId}/grades/assessments`, {
+        method: 'POST',
+        body: JSON.stringify({
+          title: newTitle.trim(),
+          type: newType,
+          weight: Number(newWeight),
+          max_score: Number(newMaxScore),
+          due_date: newDueDate ? new Date(newDueDate).toISOString() : undefined,
+        }),
+      });
+
+      if (res.success) {
+        setShowAddModal(false);
+        setNewTitle('');
+        setNewWeight(10);
+        setNewMaxScore(10);
+        setNewDueDate('');
+        loadGradebook();
+      }
+    } catch (err: any) {
+      setModalError(err.message || 'Không thể tạo cột điểm.');
+    } finally {
+      setAddingAssessment(false);
+    }
+  };
+
+  // Handle Save Grade
+  const handleSaveGrade = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!gradeTargetStudent || !gradeTargetAssessment) return;
+
+    setSavingGrade(true);
+    try {
+      const res = await fetchApi(`/courses/${courseId}/grades/entry`, {
+        method: 'POST',
+        body: JSON.stringify({
+          student_id: gradeTargetStudent.id,
+          assessment_id: gradeTargetAssessment.id,
+          score: Number(inputScore),
+          feedback: inputFeedback.trim() || undefined,
+        }),
+      });
+
+      if (res.success) {
+        setShowGradeModal(false);
+        setGradeTargetStudent(null);
+        setGradeTargetAssessment(null);
+        setInputScore('');
+        setInputFeedback('');
+        loadGradebook();
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể cập nhật điểm.');
+    } finally {
+      setSavingGrade(false);
+    }
+  };
+
+  // Quick helper for Letter Grade and classification
+  const getLetterGrade = (score: number | null) => {
+    if (score === null || score === undefined) return { letter: '--', text: 'Chưa có', color: 'text-slate-400' };
+    if (score >= 8.5) return { letter: 'A', text: 'Xuất sắc / Giỏi', color: 'text-emerald-600 bg-emerald-50 border-emerald-200' };
+    if (score >= 7.0) return { letter: 'B', text: 'Khá', color: 'text-blue-600 bg-blue-50 border-blue-200' };
+    if (score >= 5.5) return { letter: 'C', text: 'Trung bình', color: 'text-amber-600 bg-amber-50 border-amber-200' };
+    if (score >= 4.0) return { letter: 'D', text: 'Đạt', color: 'text-orange-600 bg-orange-50 border-orange-200' };
+    return { letter: 'F', text: 'Không đạt', color: 'text-rose-600 bg-rose-50 border-rose-200' };
+  };
+
+  // Filter students for instructor table
+  const filteredStudents = useMemo(() => {
+    if (!data?.students) return [];
+    if (!searchQuery.trim()) return data.students as InstructorStudentRow[];
+    const q = searchQuery.toLowerCase();
+    return (data.students as InstructorStudentRow[]).filter(
+      (s) =>
+        s.full_name?.toLowerCase().includes(q) ||
+        s.student_code?.toLowerCase().includes(q) ||
+        s.email?.toLowerCase().includes(q)
+    );
+  }, [data?.students, searchQuery]);
+
+  // Overall statistics for instructor
+  const stats = useMemo(() => {
+    if (!data?.students || data.students.length === 0) return null;
+    const students = data.students as InstructorStudentRow[];
+    const scores = students.map((s) => s.final_score).filter((sc): sc is number => sc !== null);
+    const avg = scores.length ? Number((scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(2)) : 0;
+    const highest = scores.length ? Math.max(...scores) : 0;
+    const lowest = scores.length ? Math.min(...scores) : 0;
+    const passCount = scores.filter((sc) => sc >= 5.0).length;
+    const passRate = scores.length ? Math.round((passCount / scores.length) * 100) : 0;
+    return { avg, highest, lowest, passRate, totalGraded: scores.length, totalStudents: students.length };
+  }, [data?.students]);
+
+  if (loading) {
+    return (
+      <div className="py-24 flex flex-col items-center justify-center text-slate-400 gap-3">
+        <div className="w-9 h-9 border-3 border-brand-600 border-t-transparent rounded-full animate-spin" />
+        <p className="text-xs font-semibold">Đang tổng hợp sổ điểm học phần...</p>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // VIEW 1: STUDENT MY GRADES VIEW
+  // =========================================================================
+  if (data?.view_mode === 'STUDENT') {
+    const studentGrades = (data.assessments || []) as StudentGradeDetail[];
+    const finalScore = data.final_score;
+    const gradeInfo = getLetterGrade(finalScore);
+
+    return (
+      <div className="space-y-6">
+        {/* Student Highlight Banner */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {/* Final Score Card */}
+          <div className="md:col-span-2 bg-gradient-to-r from-brand-700 via-indigo-700 to-slate-900 rounded-3xl p-6 text-white shadow-xl shadow-indigo-950/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+            <div className="space-y-2">
+              <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-white/10 text-indigo-200 border border-white/20">
+                Sổ Điểm Cá Nhân • Thang Điểm 10.0
+              </span>
+              <h3 className="text-2xl font-black">{data.course_title || courseTitle || 'Bảng Điểm Học Phần'}</h3>
+              <p className="text-xs text-indigo-200 leading-relaxed">
+                Điểm số được tính theo trọng số chuẩn học phần. Điểm chính thức được chốt khi giảng viên hoàn tất chấm điểm toàn khóa.
+              </p>
+            </div>
+
+            <div className="bg-white/10 backdrop-blur-md px-6 py-5 rounded-2xl border border-white/20 text-center flex-shrink-0">
+              <span className="text-xs font-bold text-indigo-200 block mb-1 uppercase tracking-wider">
+                Điểm Tổng Kết
+              </span>
+              <div className="text-4xl font-black tracking-tight text-white">
+                {finalScore !== null ? finalScore.toFixed(2) : '--'}
+                <span className="text-sm font-semibold text-indigo-200 ml-1">/ 10</span>
+              </div>
+              <div className="mt-2">
+                <span
+                  className={`inline-block text-[11px] font-black px-2.5 py-0.5 rounded-full ${
+                    finalScore !== null ? 'bg-emerald-400 text-slate-900' : 'bg-slate-700 text-slate-300'
+                  }`}
+                >
+                  Xếp loại: {gradeInfo.text}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Metrics Card */}
+          <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm flex flex-col justify-between space-y-4">
+            <div>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Tổng số cột điểm</p>
+              <h4 className="text-2xl font-black text-slate-900 mt-1">{studentGrades.length} đầu điểm</h4>
+            </div>
+            <div className="space-y-2 text-xs text-slate-600 pt-3 border-t border-slate-100">
+              <div className="flex justify-between">
+                <span>Số cột đã có điểm:</span>
+                <span className="font-bold text-emerald-600">
+                  {studentGrades.filter((g) => g.score !== null).length} / {studentGrades.length}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Tổng trọng số:</span>
+                <span className="font-bold text-slate-900">
+                  {studentGrades.reduce((a, b) => a + (b.weight || 0), 0)}%
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Grades Breakdown Table */}
+        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+            <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
+              <FileSpreadsheet className="w-4 h-4 text-brand-600" />
+              Chi Tiết Từng Cột Điểm Thành Phần
+            </h4>
+            <span className="text-xs text-slate-500">Thang điểm chuẩn 10.0</span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200/80 uppercase tracking-wider text-[11px]">
+                <tr>
+                  <th className="py-3.5 px-5">Đầu Điểm Thành Phần</th>
+                  <th className="py-3.5 px-4 text-center">Hình Thức</th>
+                  <th className="py-3.5 px-4 text-center">Trọng Số</th>
+                  <th className="py-3.5 px-4 text-center">Điểm Gốc</th>
+                  <th className="py-3.5 px-4 text-center">Quy Đổi Hệ 10</th>
+                  <th className="py-3.5 px-4 text-center">Trạng Thái</th>
+                  <th className="py-3.5 px-5">Nhận Xét Của Giảng Viên</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {studentGrades.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-12 text-center text-slate-400 font-medium">
+                      Khóa học chưa thiết lập cột điểm nào.
+                    </td>
+                  </tr>
+                ) : (
+                  studentGrades.map((g) => {
+                    const isGraded = g.score !== null;
+                    return (
+                      <tr key={g.assessment_id} className="hover:bg-slate-50/60 transition-colors">
+                        <td className="py-4 px-5">
+                          <span className="font-bold text-slate-900 block">{g.assessment_title}</span>
+                          {g.due_date && (
+                            <span className="text-[10px] text-slate-400 block mt-0.5">
+                              Hạn nộp: {new Date(g.due_date).toLocaleDateString('vi-VN')}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-4 px-4 text-center">
+                          <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700">
+                            {g.type}
+                          </span>
+                        </td>
+                        <td className="py-4 px-4 text-center font-bold text-slate-700">
+                          {g.weight}%
+                        </td>
+                        <td className="py-4 px-4 text-center font-semibold text-slate-600">
+                          {isGraded ? `${g.score} / ${g.max_score}` : '--'}
+                        </td>
+                        <td className="py-4 px-4 text-center">
+                          {isGraded ? (
+                            <span
+                              className={`inline-block px-2.5 py-1 rounded-lg text-xs font-black ${
+                                (g.score_on_10 || 0) >= 8.5
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : (g.score_on_10 || 0) >= 5.0
+                                  ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                  : 'bg-rose-50 text-rose-700 border border-rose-200'
+                              }`}
+                            >
+                              {g.score_on_10?.toFixed(2)}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 font-medium">--</span>
+                          )}
+                        </td>
+                        <td className="py-4 px-4 text-center">
+                          {isGraded ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                              <CheckCircle2 className="w-3 h-3" /> Đã chấm
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                              <Clock className="w-3 h-3" /> Chờ chấm
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-4 px-5 text-slate-600">
+                          {g.feedback ? (
+                            <span className="italic text-slate-700 bg-slate-50 px-2 py-1 rounded-md inline-block">
+                              "{g.feedback}"
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">Chưa có nhận xét</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // VIEW 2: INSTRUCTOR / ADMIN GRADEBOOK MATRIX
+  // =========================================================================
+  const assessments = (data?.assessments || []) as AssessmentItem[];
+
+  return (
+    <div className="space-y-6">
+      {/* Top Toolbar & Stats */}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
+        {/* Quick KPI stats */}
+        {stats && (
+          <>
+            <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Điểm Trung Bình Lớp</p>
+                <h3 className="text-2xl font-black text-brand-600 mt-1">{stats.avg} / 10</h3>
+              </div>
+              <div className="w-12 h-12 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center">
+                <TrendingUp className="w-6 h-6" />
+              </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Tỷ Lệ Đạt (Score ≥ 5.0)</p>
+                <h3 className="text-2xl font-black text-emerald-600 mt-1">{stats.passRate}%</h3>
+              </div>
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Cao Nhất / Thấp Nhất</p>
+                <h3 className="text-2xl font-black text-indigo-600 mt-1">
+                  {stats.highest} / {stats.lowest}
+                </h3>
+              </div>
+              <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <Award className="w-6 h-6" />
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Action card: Add Assessment column */}
+        <div className="bg-gradient-to-br from-brand-600 to-indigo-700 p-5 rounded-3xl text-white shadow-lg shadow-brand-500/20 flex items-center justify-between">
+          <div>
+            <h4 className="text-sm font-black">Cột Điểm Đánh Giá</h4>
+            <p className="text-xs text-indigo-100 mt-0.5">Hiện có {assessments.length} cột điểm trọng số</p>
+          </div>
+          <button
+            onClick={() => {
+              setShowAddModal(true);
+              setModalError(null);
+            }}
+            className="px-4 py-2.5 bg-white text-brand-700 hover:bg-brand-50 text-xs font-bold rounded-2xl shadow-sm transition-all flex items-center gap-1.5 flex-shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            Thêm Cột Điểm
+          </button>
+        </div>
+      </div>
+
+      {/* Gradebook Matrix Card */}
+      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+        {/* Table Header Controls */}
+        <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <h4 className="text-base font-black text-slate-900 flex items-center gap-2">
+              <FileSpreadsheet className="w-5 h-5 text-brand-600" />
+              Ma Trận Sổ Điểm Học Viên (Gradebook Matrix)
+            </h4>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Nhấp vào ô điểm của bất kỳ học viên nào để nhập điểm và gửi lời nhận xét trực tiếp.
+            </p>
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Tìm theo Tên hoặc MSSV..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+            />
+          </div>
+        </div>
+
+        {/* Matrix Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 text-[11px] uppercase tracking-wider">
+              <tr>
+                <th className="py-4 px-5 min-w-[220px] sticky left-0 bg-slate-50 z-10 shadow-sm">
+                  Học Viên
+                </th>
+                {assessments.map((a) => (
+                  <th key={a.id} className="py-4 px-4 text-center min-w-[130px]">
+                    <div className="font-bold text-slate-900">{a.title}</div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">
+                      {a.weight}% • Thang {a.max_score}
+                    </div>
+                  </th>
+                ))}
+                <th className="py-4 px-5 text-center min-w-[140px] bg-slate-100/60 sticky right-0 z-10">
+                  <div className="font-black text-brand-700">Điểm Tổng Kết</div>
+                  <div className="text-[10px] text-slate-500 font-medium mt-0.5">Hệ 10.0</div>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredStudents.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={assessments.length + 2}
+                    className="py-16 text-center text-slate-400 font-medium"
+                  >
+                    Chưa có học viên nào trong danh sách.
+                  </td>
+                </tr>
+              ) : (
+                filteredStudents.map((st) => {
+                  const finalInfo = getLetterGrade(st.final_score);
+
+                  return (
+                    <tr key={st.student_id} className="hover:bg-slate-50/70 transition-colors">
+                      {/* Student Info Col (Sticky left) */}
+                      <td className="py-3.5 px-5 sticky left-0 bg-white hover:bg-slate-50/70 z-10 shadow-sm">
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={
+                              st.avatar_url ||
+                              `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                                st.full_name || 'SV'
+                              )}&background=random`
+                            }
+                            alt={st.full_name}
+                            className="w-9 h-9 rounded-xl object-cover ring-2 ring-slate-100"
+                          />
+                          <div>
+                            <div className="font-bold text-slate-900 line-clamp-1">{st.full_name}</div>
+                            <div className="text-[10px] text-slate-500 font-mono">
+                              {st.student_code ? `MSSV: ${st.student_code}` : st.email}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Assessment Grade Cells */}
+                      {assessments.map((a) => {
+                        const g = st.grades[a.id];
+                        const hasScore = g && g.score !== null;
+
+                        return (
+                          <td key={a.id} className="py-3.5 px-4 text-center">
+                            <button
+                              onClick={() => {
+                                setGradeTargetStudent({ id: st.student_id, name: st.full_name, code: st.student_code });
+                                setGradeTargetAssessment(a);
+                                setInputScore(hasScore ? g.score! : '');
+                                setInputFeedback(g?.feedback || '');
+                                setShowGradeModal(true);
+                              }}
+                              className={`w-full py-1.5 px-2 rounded-xl text-xs font-bold transition-all border group flex items-center justify-center gap-1 ${
+                                hasScore
+                                  ? 'bg-slate-50 hover:bg-brand-50 border-slate-200 hover:border-brand-300 text-slate-900 hover:text-brand-700'
+                                  : 'bg-white hover:bg-slate-50 border-dashed border-slate-300 text-slate-400 hover:text-slate-600'
+                              }`}
+                              title={g?.feedback ? `Nhận xét: ${g.feedback}` : 'Bấm để nhập điểm'}
+                            >
+                              <span>{hasScore ? g.score : '--'}</span>
+                              <Edit3 className="w-3 h-3 opacity-0 group-hover:opacity-100 text-brand-600 transition-opacity" />
+                            </button>
+                          </td>
+                        );
+                      })}
+
+                      {/* Final Score Col (Sticky right) */}
+                      <td className="py-3.5 px-5 text-center bg-slate-50/60 sticky right-0 z-10">
+                        {st.final_score !== null ? (
+                          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white border border-slate-200 shadow-2xs">
+                            <span className="text-xs font-black text-slate-900">
+                              {st.final_score.toFixed(2)}
+                            </span>
+                            <span
+                              className={`text-[10px] font-black px-1.5 py-0.2 rounded-md ${finalInfo.color}`}
+                            >
+                              {finalInfo.letter}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-slate-400 font-medium">--</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* ========================================================================= */}
+      {/* 1. ADD ASSESSMENT MODAL */}
+      {/* ========================================================================= */}
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-in fade-in zoom-in duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center border border-brand-200">
+                  <Award className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-slate-900">Thêm Cột Điểm Đánh Giá</h3>
+                  <p className="text-xs text-slate-500">Tạo đầu điểm thành phần trong cấu trúc môn</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowAddModal(false)}
+                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {modalError && (
+              <div className="p-3 bg-rose-50 text-rose-700 text-xs font-semibold rounded-2xl border border-rose-200 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                {modalError}
+              </div>
+            )}
+
+            <form onSubmit={handleAddAssessment} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1.5">Tên đầu điểm *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="VD: Kiểm tra giữa kỳ, Chuyên cần, Đồ án lớn..."
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs font-semibold"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Hình thức đánh giá</label>
+                  <select
+                    value={newType}
+                    onChange={(e) => setNewType(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs font-semibold"
+                  >
+                    <option value="ASSIGNMENT">Bài tập</option>
+                    <option value="QUIZ">Quiz trắc nghiệm</option>
+                    <option value="MIDTERM">Giữa kỳ</option>
+                    <option value="FINAL">Cuối kỳ</option>
+                    <option value="OTHER">Khác (Chuyên cần...)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Trọng số (%) *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="100"
+                    required
+                    value={newWeight}
+                    onChange={(e) => setNewWeight(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs font-bold"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Thang điểm tối đa</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="100"
+                    required
+                    value={newMaxScore}
+                    onChange={(e) => setNewMaxScore(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Hạn nộp / Ngày kiểm tra</label>
+                  <input
+                    type="date"
+                    value={newDueDate}
+                    onChange={(e) => setNewDueDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="submit"
+                  disabled={addingAssessment}
+                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-all disabled:opacity-50"
+                >
+                  {addingAssessment ? 'Đang tạo...' : 'Tạo Cột Điểm'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 2. GRADE ENTRY MODAL */}
+      {/* ========================================================================= */}
+      {showGradeModal && gradeTargetStudent && gradeTargetAssessment && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-in fade-in zoom-in duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-black text-slate-900">Nhập & Chấm Điểm</h3>
+                <p className="text-xs text-slate-500">
+                  Học viên: <strong className="text-slate-800">{gradeTargetStudent.name}</strong>{' '}
+                  {gradeTargetStudent.code && `(${gradeTargetStudent.code})`}
+                </p>
+              </div>
+              <button
+                onClick={() => setShowGradeModal(false)}
+                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 text-xs flex items-center justify-between">
+              <div>
+                <span className="font-bold text-slate-700">{gradeTargetAssessment.title}</span>
+                <span className="text-[11px] text-slate-500 block">
+                  Trọng số: {gradeTargetAssessment.weight}%
+                </span>
+              </div>
+              <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-bold text-slate-700">
+                Thang: {gradeTargetAssessment.max_score} điểm
+              </span>
+            </div>
+
+            <form onSubmit={handleSaveGrade} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1.5">
+                  Điểm số (0 đến {gradeTargetAssessment.max_score}) *
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max={gradeTargetAssessment.max_score}
+                  required
+                  placeholder={`0 - ${gradeTargetAssessment.max_score}`}
+                  value={inputScore}
+                  onChange={(e) => setInputScore(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-base font-black"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1.5">
+                  Lời nhận xét / Phản hồi cho học viên
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="Nhận xét ưu điểm, điểm cần khắc phục của bài làm..."
+                  value={inputFeedback}
+                  onChange={(e) => setInputFeedback(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowGradeModal(false)}
+                  className="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingGrade}
+                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-all disabled:opacity-50"
+                >
+                  {savingGrade ? 'Đang lưu...' : 'Lưu Điểm Số'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

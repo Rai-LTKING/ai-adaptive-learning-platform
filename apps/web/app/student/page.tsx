@@ -19,7 +19,9 @@ import {
   Users,
   Layers,
   Award,
+  Calendar as CalendarIcon,
 } from 'lucide-react';
+import CalendarView from '../../components/CalendarView';
 
 interface EnrolledCourse {
   id: string;
@@ -103,6 +105,8 @@ export default function StudentDashboardPage() {
   const avgProgress = enrollments.length
     ? Math.round(enrollments.reduce((acc, e) => acc + (e.progress_percentage || 0), 0) / enrollments.length)
     : 0;
+
+  const [dashboardTab, setDashboardTab] = useState<'courses' | 'calendar'>('courses');
 
   return (
     <div className="min-h-screen bg-slate-50/60 pb-16">
@@ -219,22 +223,53 @@ export default function StudentDashboardPage() {
           </div>
         </div>
 
-        {/* Section: My Enrolled Courses */}
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-xl font-black text-slate-900 tracking-tight">
-                Khóa Học Đang Theo Học
-              </h2>
-              <p className="text-xs text-slate-500">Các chương trình học bạn đã ghi danh hoặc được Giảng viên phân công</p>
-            </div>
-            <Link
-              href="/"
-              className="text-xs font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1"
-            >
-              Xem tất cả môn học <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+        {/* Dashboard Navigation Tabs: Courses vs Calendar */}
+        <div className="flex items-center gap-2 mb-6 border-b border-slate-200 pb-3">
+          <button
+            onClick={() => setDashboardTab('courses')}
+            className={`px-5 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 ${
+              dashboardTab === 'courses'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            Khóa Học Của Tôi ({enrollments.length})
+          </button>
+
+          <button
+            onClick={() => setDashboardTab('calendar')}
+            className={`px-5 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 ${
+              dashboardTab === 'calendar'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
+            }`}
+          >
+            <CalendarIcon className="w-4 h-4" />
+            Lịch Học & Hạn Nộp
+          </button>
+        </div>
+
+        {dashboardTab === 'calendar' ? (
+          <div className="mb-12">
+            <CalendarView />
           </div>
+        ) : (
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-xl font-black text-slate-900 tracking-tight">
+                  Khóa Học Đang Theo Học
+                </h2>
+                <p className="text-xs text-slate-500">Các chương trình học bạn đã ghi danh hoặc được Giảng viên phân công</p>
+              </div>
+              <Link
+                href="/"
+                className="text-xs font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1"
+              >
+                Xem tất cả môn học <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
 
           {loading ? (
             <div className="p-12 text-center text-slate-400 font-medium text-sm">
@@ -323,6 +358,7 @@ export default function StudentDashboardPage() {
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );

@@ -22,8 +22,10 @@ import {
   Trash2,
   Search,
   IdCard,
+  Calendar as CalendarIcon,
 } from 'lucide-react';
 import MediaUploadInput from '../../components/MediaUploadInput';
+import CalendarView from '../../components/CalendarView';
 
 interface EnrolledStudentItem {
   enrollmentId: string;
@@ -49,6 +51,7 @@ export default function InstructorDashboard() {
   const [courses, setCourses] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [currentTab, setCurrentTab] = useState<'courses' | 'calendar'>('courses');
 
   // Form states for Course creation
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -337,77 +340,110 @@ export default function InstructorDashboard() {
         </button>
       </div>
 
-      {/* Courses List */}
-      <div className="mt-8 space-y-6">
-        <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-          <BookOpen className="w-5 h-5 text-brand-600" />
-          Khóa học do bạn phụ trách ({courses.length})
-        </h2>
+      {/* Navigation Tabs */}
+      <div className="flex items-center gap-2 my-6 border-b border-slate-200 pb-3">
+        <button
+          onClick={() => setCurrentTab('courses')}
+          className={`px-5 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 ${
+            currentTab === 'courses'
+              ? 'bg-slate-900 text-white shadow-sm'
+              : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
+          }`}
+        >
+          <BookOpen className="w-4 h-4" />
+          Khóa Học Giảng Dạy ({courses.length})
+        </button>
 
-        {courses.length === 0 ? (
-          <div className="text-center py-16 bg-white rounded-3xl border border-dashed border-slate-200">
-            <p className="text-slate-500 font-medium text-sm">Bạn chưa tạo khóa học nào.</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {courses.map((c) => (
-              <div
-                key={c.id}
-                className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between text-xs mb-3">
-                    <span className="font-bold text-brand-600 bg-brand-50 px-2.5 py-1 rounded-md">
-                      {c.category?.name}
-                    </span>
-                    <span className="font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-600">
-                      {c.status}
-                    </span>
-                  </div>
-
-                  <h3 className="font-bold text-base text-slate-900 line-clamp-2">{c.title}</h3>
-                  <p className="text-xs text-slate-500 mt-2 line-clamp-2">{c.description}</p>
-
-                  <div className="grid grid-cols-2 gap-2 mt-4 pt-4 border-t border-slate-100 text-xs">
-                    <div className="p-3 rounded-xl bg-slate-50">
-                      <span className="text-slate-400 block text-[11px]">Bài học</span>
-                      <span className="font-black text-slate-800 text-base">{c._count?.lessons || 0}</span>
-                    </div>
-                    <div className="p-3 rounded-xl bg-blue-50/60">
-                      <span className="text-blue-500 block text-[11px] font-bold">Học viên đã ghi danh</span>
-                      <span className="font-black text-blue-700 text-base">{c._count?.enrollments || 0}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-6 pt-4 border-t border-slate-100 space-y-2">
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => openManageStudents(c)}
-                      className="flex-1 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm shadow-blue-500/20 transition-all flex items-center justify-center gap-1.5"
-                    >
-                      <Users className="w-3.5 h-3.5" /> Quản lý học viên ({c._count?.enrollments || 0})
-                    </button>
-                    <button
-                      onClick={() => setSelectedCourseId(c.id)}
-                      className="py-2 px-3 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-1"
-                      title="Thêm bài học"
-                    >
-                      <Plus className="w-3.5 h-3.5" /> Bài học
-                    </button>
-                  </div>
-                  <a
-                    href={`/courses/${c.id}`}
-                    className="block text-center py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors"
-                  >
-                    Xem Chi Tiết Môn Học
-                  </a>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        <button
+          onClick={() => setCurrentTab('calendar')}
+          className={`px-5 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 ${
+            currentTab === 'calendar'
+              ? 'bg-slate-900 text-white shadow-sm'
+              : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
+          }`}
+        >
+          <CalendarIcon className="w-4 h-4" />
+          Lịch Giảng Dạy & Sự Kiện
+        </button>
       </div>
+
+      {currentTab === 'calendar' ? (
+        <div className="mb-12">
+          <CalendarView canManage={true} />
+        </div>
+      ) : (
+        /* Courses List */
+        <div className="mt-4 space-y-6">
+          <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <BookOpen className="w-5 h-5 text-brand-600" />
+            Khóa học do bạn phụ trách ({courses.length})
+          </h2>
+
+          {courses.length === 0 ? (
+            <div className="text-center py-16 bg-white rounded-3xl border border-dashed border-slate-200">
+              <p className="text-slate-500 font-medium text-sm">Bạn chưa tạo khóa học nào.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {courses.map((c) => (
+                <div
+                  key={c.id}
+                  className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between text-xs mb-3">
+                      <span className="font-bold text-brand-600 bg-brand-50 px-2.5 py-1 rounded-md">
+                        {c.category?.name}
+                      </span>
+                      <span className="font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-600">
+                        {c.status}
+                      </span>
+                    </div>
+
+                    <h3 className="font-bold text-base text-slate-900 line-clamp-2">{c.title}</h3>
+                    <p className="text-xs text-slate-500 mt-2 line-clamp-2">{c.description}</p>
+
+                    <div className="grid grid-cols-2 gap-2 mt-4 pt-4 border-t border-slate-100 text-xs">
+                      <div className="p-3 rounded-xl bg-slate-50">
+                        <span className="text-slate-400 block text-[11px]">Bài học</span>
+                        <span className="font-black text-slate-800 text-base">{c._count?.lessons || 0}</span>
+                      </div>
+                      <div className="p-3 rounded-xl bg-blue-50/60">
+                        <span className="text-blue-500 block text-[11px] font-bold">Học viên đã ghi danh</span>
+                        <span className="font-black text-blue-700 text-base">{c._count?.enrollments || 0}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-6 pt-4 border-t border-slate-100 space-y-2">
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => openManageStudents(c)}
+                        className="flex-1 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm shadow-blue-500/20 transition-all flex items-center justify-center gap-1.5"
+                      >
+                        <Users className="w-3.5 h-3.5" /> Quản lý học viên ({c._count?.enrollments || 0})
+                      </button>
+                      <button
+                        onClick={() => setSelectedCourseId(c.id)}
+                        className="py-2 px-3 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-1"
+                        title="Thêm bài học"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Bài học
+                      </button>
+                    </div>
+                    <a
+                      href={`/courses/${c.id}`}
+                      className="block text-center py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors"
+                    >
+                      Xem Chi Tiết Môn Học
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* MODAL: MANAGE COURSE STUDENTS (ADD, BATCH IMPORT, VIEW PROGRESS) */}
       {managingCourse && (

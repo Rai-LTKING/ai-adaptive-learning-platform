@@ -67,7 +67,7 @@ export async function uploadFileApi(
 
   const data = await res.json();
   if (!res.ok || !data.success) {
-    throw new Error(data.message || 'Tải tệp lên Cloudinary thất bại');
+    throw new Error(data.message || 'Tải tệp lên thất bại. Vui lòng thử lại.');
   }
 
   return data.data;
