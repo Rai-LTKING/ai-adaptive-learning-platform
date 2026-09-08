@@ -18,6 +18,7 @@ import {
   Sparkles,
   AlertCircle,
   Trash2,
+  FileCheck,
 } from 'lucide-react';
 
 export type CalendarEventType = 'CLASS_SESSION' | 'ASSIGNMENT_DEADLINE' | 'QUIZ_DEADLINE' | 'COURSE_EVENT';
@@ -692,13 +693,22 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
                 )}
 
                 {activeEvent.assignment_id && (
-                  <a
-                    href={`/courses/${activeEvent.course_id}?tab=assignments`}
-                    className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow-md shadow-amber-500/20 transition-all flex items-center gap-1.5"
-                  >
-                    <FileText className="w-4 h-4" />
-                    Xem Bài Tập
-                  </a>
+                  <>
+                    <a
+                      href={`/courses/${activeEvent.course_id}?tab=assignments&action=submit&assignmentId=${activeEvent.assignment_id}`}
+                      className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md shadow-emerald-500/20 transition-all flex items-center gap-1.5"
+                    >
+                      <FileCheck className="w-4 h-4" />
+                      Nộp Bài Ngay
+                    </a>
+                    <a
+                      href={`/courses/${activeEvent.course_id}?tab=assignments`}
+                      className="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5"
+                    >
+                      <FileText className="w-4 h-4" />
+                      Xem Chi Tiết
+                    </a>
+                  </>
                 )}
 
                 {activeEvent.quiz_id && (
