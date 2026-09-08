@@ -5,13 +5,17 @@ import { prisma } from '../prisma';
 
 export interface AuthUser {
   id: string;
-  email: string;
+  email?: string | null;
+  student_code?: string | null;
+  instructor_code?: string | null;
   role: Role;
   full_name: string;
   avatar_url?: string | null;
   instructor_status?: string | null;
   is_locked?: boolean;
   lock_reason?: string | null;
+  must_change_password?: boolean;
+  first_login_completed?: boolean;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -36,19 +40,23 @@ export const authenticateToken = async (
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { id: string; email: string; role: Role };
+    const decoded = jwt.verify(token, JWT_SECRET) as { id: string; email?: string; role: Role };
 
     const user = await prisma.users.findUnique({
       where: { id: decoded.id },
       select: {
         id: true,
         email: true,
+        student_code: true,
+        instructor_code: true,
         role: true,
         full_name: true,
         avatar_url: true,
         instructor_status: true,
         is_locked: true,
         lock_reason: true,
+        must_change_password: true,
+        first_login_completed: true,
       }
     });
 
