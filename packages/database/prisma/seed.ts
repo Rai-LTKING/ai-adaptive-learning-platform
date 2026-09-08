@@ -246,11 +246,181 @@ async function main() {
     data: {
       user_id: student1.id,
       course_id: courseWeb.id,
-      progress_percentage: 50.0,
+      progress_percentage: 65.0,
       status: EnrollmentStatus.ACTIVE,
       enrollment_source: 'INSTRUCTOR',
       enrolled_by: instructorUser.id,
     },
+  });
+
+  // 11. Seed Assignments & Submissions
+  const assignment1 = await prisma.assignments.create({
+    data: {
+      course_id: courseWeb.id,
+      lesson_id: lesson1.id,
+      title: 'Bài tập 01: Thiết Kế Lược Đồ Cơ Sở Dữ Liệu & API',
+      description: 'Sinh viên thiết kế ERD gồm tối thiểu 10 thực thể cho hệ thống LMS và mô tả danh sách các API Endpoint cơ bản.',
+      max_score: 10.0,
+      weight: 10.0,
+      due_date: new Date('2026-09-20T23:59:00Z'),
+    },
+  });
+
+  const assignmentMidterm = await prisma.assignments.create({
+    data: {
+      course_id: courseWeb.id,
+      title: 'Đồ Án Giữa Kỳ: Triển khai Microservices Cơ Bản',
+      description: 'Xây dựng dịch vụ Xác thực và Quản lý khóa học với Node.js, Express, Prisma ORM và Docker.',
+      max_score: 10.0,
+      weight: 30.0,
+      due_date: new Date('2026-10-15T23:59:00Z'),
+    },
+  });
+
+  // Sinh viên 1 đã nộp bài tập 1 và được Giảng viên chấm 8.5
+  await prisma.assignment_Submissions.create({
+    data: {
+      assignment_id: assignment1.id,
+      user_id: student1.id,
+      content: 'Em đã nộp file thiết kế ERD và tài liệu mô tả Swagger API theo đúng yêu cầu đề bài.',
+      file_url: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600',
+      status: 'GRADED',
+      score: 8.5,
+      feedback: 'Bài làm rất tốt, sơ đồ thiết kế chuẩn hóa 3NF, API mạch lạc.',
+      submitted_at: new Date('2026-09-18T15:30:00Z'),
+      graded_at: new Date('2026-09-19T09:00:00Z'),
+      graded_by: instructorUser.id,
+    },
+  });
+
+  // 12. Seed Assessments & Grades (Hệ thống Sổ điểm theo Trọng số)
+  const assessA01 = await prisma.assessments.create({
+    data: {
+      course_id: courseWeb.id,
+      title: 'Bài tập 01 (Thực hành CSDL)',
+      type: 'ASSIGNMENT',
+      max_score: 10.0,
+      weight: 10.0, // 10%
+      due_date: new Date('2026-09-20T23:59:00Z'),
+      assignment_id: assignment1.id,
+    },
+  });
+
+  const assessQuiz01 = await prisma.assessments.create({
+    data: {
+      course_id: courseWeb.id,
+      title: 'Quiz 01 (Trắc nghiệm Phân quyền)',
+      type: 'QUIZ',
+      max_score: 10.0,
+      weight: 10.0, // 10%
+      due_date: new Date('2026-09-22T23:59:00Z'),
+      quiz_id: quiz1.id,
+    },
+  });
+
+  const assessMidterm = await prisma.assessments.create({
+    data: {
+      course_id: courseWeb.id,
+      title: 'Kiểm tra Giữa kỳ',
+      type: 'MIDTERM',
+      max_score: 10.0,
+      weight: 30.0, // 30%
+      due_date: new Date('2026-10-15T23:59:00Z'),
+      assignment_id: assignmentMidterm.id,
+    },
+  });
+
+  const assessFinal = await prisma.assessments.create({
+    data: {
+      course_id: courseWeb.id,
+      title: 'Thi Cuối kỳ (Đồ án tổng kết)',
+      type: 'FINAL',
+      max_score: 10.0,
+      weight: 50.0, // 50%
+      due_date: new Date('2026-11-20T23:59:00Z'),
+    },
+  });
+
+  // Ghi điểm mẫu cho Sinh viên 1
+  await prisma.grades.createMany({
+    data: [
+      {
+        assessment_id: assessA01.id,
+        user_id: student1.id,
+        score: 8.5,
+        feedback: 'Thiết kế ERD chuẩn hóa tốt',
+        graded_by: instructorUser.id,
+      },
+      {
+        assessment_id: assessQuiz01.id,
+        user_id: student1.id,
+        score: 9.0,
+        feedback: 'Hoàn thành xuất sắc bài trắc nghiệm',
+        graded_by: instructorUser.id,
+      },
+      {
+        assessment_id: assessMidterm.id,
+        user_id: student1.id,
+        score: 7.5,
+        feedback: 'Triển khai tốt, cần tối ưu thêm Docker volume',
+        graded_by: instructorUser.id,
+      },
+      {
+        assessment_id: assessFinal.id,
+        user_id: student1.id,
+        score: 8.0,
+        feedback: 'Bảo vệ đồ án tự tin, logic hoàn chỉnh',
+        graded_by: instructorUser.id,
+      },
+    ],
+  });
+
+  // 13. Seed Calendar Events (Lịch học & Sự kiện tháng 9/2026)
+  await prisma.calendar_Events.createMany({
+    data: [
+      {
+        course_id: courseWeb.id,
+        created_by: instructorUser.id,
+        title: 'Buổi 01: Giới thiệu Kiến trúc Microservices & Docker',
+        description: 'Lớp học trực tuyến tổng quan môn học, phân nhóm đồ án và thiết lập môi trường.',
+        event_type: 'CLASS_SESSION',
+        start_time: new Date('2026-09-15T08:00:00Z'),
+        end_time: new Date('2026-09-15T10:00:00Z'),
+        meeting_url: 'https://meet.jit.si/LMS_Microservices_Class_01',
+        is_mandatory: true,
+      },
+      {
+        course_id: courseWeb.id,
+        created_by: instructorUser.id,
+        title: 'Hạn chót: Nộp Bài tập 01 (Thiết kế Database)',
+        description: 'Học viên nộp bài tập đúng hạn lên hệ thống trước 23:59.',
+        event_type: 'ASSIGNMENT_DEADLINE',
+        start_time: new Date('2026-09-20T23:59:00Z'),
+        end_time: new Date('2026-09-20T23:59:00Z'),
+        is_mandatory: true,
+      },
+      {
+        course_id: courseWeb.id,
+        created_by: instructorUser.id,
+        title: 'Hạn chót: Làm Quiz 01 - Phân Quyền & RBAC',
+        description: 'Làm bài trắc nghiệm trực tuyến 10 phút trên hệ thống.',
+        event_type: 'QUIZ_DEADLINE',
+        start_time: new Date('2026-09-22T23:59:00Z'),
+        end_time: new Date('2026-09-22T23:59:00Z'),
+        is_mandatory: true,
+      },
+      {
+        course_id: courseWeb.id,
+        created_by: instructorUser.id,
+        title: 'Hội thảo: Xu hướng Phát triển AI & Cloud LMS 2026',
+        description: 'Buổi chia sẻ chuyên môn từ các chuyên gia đầu ngành công nghệ giáo dục.',
+        event_type: 'COURSE_EVENT',
+        start_time: new Date('2026-09-28T14:00:00Z'),
+        end_time: new Date('2026-09-28T16:30:00Z'),
+        location_or_url: 'Hội trường E4 - IUH hoặc Livestream',
+        is_mandatory: false,
+      },
+    ],
   });
 
   console.log('🎉 Reset và gieo mầm dữ liệu Database hoàn tất 100%!');
