@@ -125,13 +125,36 @@ gradeRouter.get(
           gradesMap
         );
 
+        const formattedAssessments = assessments.map((a) => {
+          const g = gradeDetails[a.id];
+          const score = g?.score !== undefined ? g.score : null;
+          const score_on_10 =
+            score !== null ? Number(((score / (a.max_score || 10)) * 10).toFixed(2)) : null;
+          return {
+            assessment_id: a.id,
+            assessment_title: a.title,
+            type: a.type,
+            weight: a.weight,
+            max_score: a.max_score,
+            score,
+            score_on_10,
+            feedback: g?.feedback || null,
+            graded_at: g?.graded_at || null,
+            due_date: a.due_date,
+            status: score !== null ? 'GRADED' : 'PENDING',
+          };
+        });
+
         return res.json({
           success: true,
           data: {
-            course,
+            view_mode: 'STUDENT',
             isInstructor: false,
-            assessments,
+            course_title: course.title,
+            course_code: course.course_code,
+            assessments: formattedAssessments,
             studentGrades: gradeDetails,
+            final_score: finalScore,
             finalScore,
             totalWeightWithGrades,
             totalWeightConfigured,
@@ -201,17 +224,16 @@ gradeRouter.get(
         const { finalScore, totalWeightWithGrades } = computeWeightedFinalScore(assessments, gMap);
 
         return {
-          student: {
-            id: student.id,
-            full_name: student.full_name,
-            student_code: student.student_code || '---',
-            email: student.email,
-            avatar_url: student.avatar_url,
-            class_name: student.student?.class_name || '---',
-          },
+          student_id: student.id,
+          student_code: student.student_code || student.student?.class_name || '---',
+          full_name: student.full_name,
+          email: student.email,
+          avatar_url: student.avatar_url,
+          class_name: student.student?.class_name || '---',
           enrollmentId: enr.id,
           progressPercentage: enr.progress_percentage,
           grades: gObj,
+          final_score: finalScore,
           finalScore,
           totalWeightWithGrades,
         };
@@ -220,6 +242,7 @@ gradeRouter.get(
       return res.json({
         success: true,
         data: {
+          view_mode: 'INSTRUCTOR',
           course,
           isInstructor: true,
           assessments,
