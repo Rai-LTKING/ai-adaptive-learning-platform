@@ -719,71 +719,7 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
               const courseId = activeEvent.course_id;
 
               return (
-                <>
-                  {/* Action Banner inside modal */}
-                  <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-50 to-brand-50/40 border border-slate-200 flex items-center justify-between gap-3">
-                    <div className="space-y-0.5">
-                      <p className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
-                        <ExternalLink className="w-4 h-4 text-brand-600" />
-                        Chuyển nhanh đến hoạt động này
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        {isQuiz
-                          ? 'Bấm nút để mở đề kiểm tra trắc nghiệm của khóa học'
-                          : isAssignment
-                          ? 'Bấm nút để mở trang nộp bài tập và xem yêu cầu chi tiết'
-                          : isClassSession && meetingUrl
-                          ? 'Bấm nút để tham gia lớp học trực tuyến'
-                          : 'Bấm nút để đi đến trang quản lý khóa học tương ứng'}
-                      </p>
-                    </div>
-
-                    {isQuiz && (
-                      <a
-                        href={quizId ? `/courses/${courseId}/quiz/${quizId}` : `/courses/${courseId}?tab=quizzes`}
-                        className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-md shadow-rose-500/20 transition-all flex items-center gap-1.5 shrink-0"
-                      >
-                        <HelpCircle className="w-4 h-4" />
-                        Làm Quiz Ngay
-                      </a>
-                    )}
-
-                    {isAssignment && (
-                      <a
-                        href={`/courses/${courseId}?tab=assignments${
-                          assignmentId ? `&action=submit&assignmentId=${assignmentId}` : ''
-                        }`}
-                        className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-500/20 transition-all flex items-center gap-1.5 shrink-0"
-                      >
-                        <FileCheck className="w-4 h-4" />
-                        Nộp Bài Ngay
-                      </a>
-                    )}
-
-                    {isClassSession && meetingUrl && (
-                      <a
-                        href={meetingUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/20 transition-all flex items-center gap-1.5 shrink-0"
-                      >
-                        <Video className="w-4 h-4" />
-                        Vào Lớp Ngay
-                      </a>
-                    )}
-
-                    {!isQuiz && !isAssignment && (!isClassSession || !meetingUrl) && courseId && (
-                      <a
-                        href={`/courses/${courseId}`}
-                        className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-md shadow-brand-500/20 transition-all flex items-center gap-1.5 shrink-0"
-                      >
-                        Vào Khóa Học
-                      </a>
-                    )}
-                  </div>
-
-                  {/* Modal Footer Actions */}
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between pt-3 gap-3 border-t border-slate-100">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between pt-3 gap-3 border-t border-slate-100">
                     {/* Delete button if instructor/admin & not auto-generated deadline */}
                     {isInstructorOrAdmin && !activeEvent.is_deadline ? (
                       <button
@@ -797,17 +733,8 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
                       <div />
                     )}
 
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      {courseId && (
-                        <a
-                          href={`/courses/${courseId}`}
-                          className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5"
-                        >
-                          Trang Khóa Học
-                        </a>
-                      )}
-
-                      {isQuiz && (
+                    <div className="flex items-center justify-end gap-2.5">
+                      {isQuiz ? (
                         <a
                           href={quizId ? `/courses/${courseId}/quiz/${quizId}` : `/courses/${courseId}?tab=quizzes`}
                           className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-md shadow-rose-500/20 transition-all flex items-center gap-1.5"
@@ -815,9 +742,7 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
                           <HelpCircle className="w-4 h-4" />
                           Làm Bài Kiểm Tra
                         </a>
-                      )}
-
-                      {isAssignment && (
+                      ) : isAssignment ? (
                         <a
                           href={`/courses/${courseId}?tab=assignments${
                             assignmentId ? `&action=submit&assignmentId=${assignmentId}` : ''
@@ -827,9 +752,7 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
                           <FileCheck className="w-4 h-4" />
                           Nộp Bài Ngay
                         </a>
-                      )}
-
-                      {meetingUrl && (
+                      ) : meetingUrl ? (
                         <a
                           href={meetingUrl}
                           target="_blank"
@@ -839,7 +762,14 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
                           <Video className="w-4 h-4" />
                           Vào Học Trực Tuyến
                         </a>
-                      )}
+                      ) : courseId ? (
+                        <a
+                          href={`/courses/${courseId}`}
+                          className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl shadow-md shadow-brand-500/20 transition-all flex items-center gap-1.5"
+                        >
+                          Trang Khóa Học
+                        </a>
+                      ) : null}
 
                       <button
                         onClick={() => setActiveEvent(null)}
@@ -849,7 +779,6 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
                       </button>
                     </div>
                   </div>
-                </>
               );
             })()}
           </div>
