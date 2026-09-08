@@ -126,9 +126,9 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
       const res = await fetchApi(`/calendar/events?${q.toString()}`);
       if (res.success && res.data) {
         setEvents(res.data.events || []);
-        if (res.data.courses && courses.length === 0) {
+        if (res.data.courses && res.data.courses.length > 0) {
           setCourses(res.data.courses);
-          if (!newEventCourseId && res.data.courses.length > 0) {
+          if (!newEventCourseId) {
             setNewEventCourseId(res.data.courses[0].id);
           }
         }
@@ -139,6 +139,24 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
       setLoading(false);
     }
   };
+
+  // Ensure courses list is always populated for event creation
+  useEffect(() => {
+    const fetchCoursesList = async () => {
+      try {
+        const res = await fetchApi('/courses');
+        if (res.success && res.data?.courses && res.data.courses.length > 0) {
+          setCourses(res.data.courses);
+          if (!newEventCourseId) {
+            setNewEventCourseId(res.data.courses[0].id);
+          }
+        }
+      } catch (e) {
+        // Silent catch
+      }
+    };
+    fetchCoursesList();
+  }, []);
 
   useEffect(() => {
     loadEvents();

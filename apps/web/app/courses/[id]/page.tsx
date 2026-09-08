@@ -11,6 +11,8 @@ import AssignmentSubmissionsModal from '../../../components/AssignmentSubmission
 import EditCourseModal from '../../../components/EditCourseModal';
 import AddMaterialModal from '../../../components/AddMaterialModal';
 import CreateQuizModal from '../../../components/CreateQuizModal';
+import LessonModal from '../../../components/LessonModal';
+import EditQuizModal from '../../../components/EditQuizModal';
 import {
   BookOpen,
   Users,
@@ -83,6 +85,14 @@ export default function CourseDetailPage() {
 
   // Instructor Create Quiz Modal
   const [showCreateQuizModal, setShowCreateQuizModal] = useState(false);
+
+  // Instructor Lesson Modal (Create / Edit)
+  const [showLessonModal, setShowLessonModal] = useState(false);
+  const [editingLesson, setEditingLesson] = useState<any | null>(null);
+
+  // Instructor Edit Quiz Modal
+  const [showEditQuizModal, setShowEditQuizModal] = useState(false);
+  const [editingQuiz, setEditingQuiz] = useState<any | null>(null);
 
   // Students tab states (Instructor/Admin)
   const [studentsList, setStudentsList] = useState<any[]>([]);
@@ -337,6 +347,21 @@ export default function CourseDetailPage() {
     }
   };
 
+  // Delete lesson
+  const handleDeleteLesson = async (lessonId: string, lessonTitle: string) => {
+    if (!confirm(`Bạn có chắc chắn muốn xóa bài học "${lessonTitle}"?`)) return;
+    try {
+      const res = await fetchApi(`/lessons/${lessonId}`, { method: 'DELETE' });
+      if (res.success) {
+        fetchCourse();
+      } else {
+        alert(res.message || 'Không thể xóa bài học.');
+      }
+    } catch (err: any) {
+      alert(err.message || 'Đã có lỗi xảy ra.');
+    }
+  };
+
   if (loading) {
     return <div className="text-center py-24 text-slate-400 font-semibold">Đang tải dữ liệu khóa học...</div>;
   }
@@ -519,10 +544,29 @@ export default function CourseDetailPage() {
         {/* ========================================================================= */}
         {activeTab === 'lessons' && (
           <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm space-y-4">
-            <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-              <PlayCircle className="w-5 h-5 text-brand-600" />
-              Chương trình bài học chi tiết ({course.lessons?.length || 0} bài)
-            </h3>
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-2 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <PlayCircle className="w-5 h-5 text-brand-600" />
+                  Chương trình bài học chi tiết ({course.lessons?.length || 0} bài)
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">Lộ trình học tập từng chuyên đề học phần</p>
+              </div>
+
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingLesson(null);
+                    setShowLessonModal(true);
+                  }}
+                  className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-brand-500/20 flex items-center gap-1.5 transition-all"
+                >
+                  <Plus className="w-4 h-4" />
+                  + Thêm Bài Học
+                </button>
+              )}
+            </div>
 
             <div className="space-y-3 pt-2">
               {course.lessons?.map((lesson: any, index: number) => (
@@ -535,7 +579,14 @@ export default function CourseDetailPage() {
                       {index + 1}
                     </span>
                     <div>
-                      <h4 className="text-xs sm:text-sm font-bold text-slate-900">{lesson.title}</h4>
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-xs sm:text-sm font-bold text-slate-900">{lesson.title}</h4>
+                        {lesson.is_preview && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            Học thử
+                          </span>
+                        )}
+                      </div>
                       {lesson.summary && (
                         <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">{lesson.summary}</p>
                       )}
@@ -555,6 +606,30 @@ export default function CourseDetailPage() {
                       >
                         Học bài
                       </Link>
+                    )}
+
+                    {canManage && (
+                      <div className="flex items-center gap-1 border-l border-slate-200 pl-2 ml-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingLesson(lesson);
+                            setShowLessonModal(true);
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors text-xs font-bold"
+                          title="Sửa bài học"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteLesson(lesson.id, lesson.title)}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors text-xs font-bold"
+                          title="Xóa bài học"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -820,14 +895,27 @@ export default function CourseDetailPage() {
 
                     <div className="flex items-center gap-2">
                       {canManage && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteQuiz(q.id, q.title)}
-                          className="p-2 text-slate-400 hover:text-rose-600 rounded-xl hover:bg-rose-50 transition-colors"
-                          title="Xóa bài kiểm tra"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingQuiz(q);
+                              setShowEditQuizModal(true);
+                            }}
+                            className="p-2 text-slate-400 hover:text-amber-600 rounded-xl hover:bg-amber-50 transition-colors"
+                            title="Chỉnh sửa bài kiểm tra"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteQuiz(q.id, q.title)}
+                            className="p-2 text-slate-400 hover:text-rose-600 rounded-xl hover:bg-rose-50 transition-colors"
+                            title="Xóa bài kiểm tra"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </>
                       )}
 
                       <button
@@ -1158,6 +1246,42 @@ export default function CourseDetailPage() {
           onClose={() => setShowCreateQuizModal(false)}
           courseId={courseId}
           onQuizCreated={() => {
+            fetchCourse();
+          }}
+        />
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: LESSON (CREATE / EDIT) */}
+      {/* ========================================================================= */}
+      {showLessonModal && (
+        <LessonModal
+          isOpen={showLessonModal}
+          onClose={() => {
+            setShowLessonModal(false);
+            setEditingLesson(null);
+          }}
+          courseId={courseId}
+          lesson={editingLesson}
+          onSuccess={() => {
+            fetchCourse();
+          }}
+        />
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: EDIT QUIZ */}
+      {/* ========================================================================= */}
+      {showEditQuizModal && editingQuiz && (
+        <EditQuizModal
+          isOpen={showEditQuizModal}
+          onClose={() => {
+            setShowEditQuizModal(false);
+            setEditingQuiz(null);
+          }}
+          courseId={courseId}
+          quiz={editingQuiz}
+          onSuccess={() => {
             fetchCourse();
           }}
         />

@@ -37,32 +37,44 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
     const endDate = new Date(currentYear, currentMonth, 0);
     endDate.setDate(endDate.getDate() + 14); // Buffer next month days
 
-    // Determine eligible course IDs based on role
-    let eligibleCourseIds: string[] = [];
+    // Determine eligible courses and IDs based on role
+    let eligibleCourses: { id: string; title: string; course_code: string | null }[] = [];
 
-    if (course_id) {
-      eligibleCourseIds = [course_id as string];
-    } else if (user.role === Role.STUDENT) {
+    if (user.role === Role.INSTRUCTOR) {
+      eligibleCourses = await prisma.courses.findMany({
+        where: { instructor_id: user.id },
+        select: { id: true, title: true, course_code: true },
+        orderBy: { title: 'asc' },
+      });
+    } else if (user.role === Role.ADMIN) {
+      eligibleCourses = await prisma.courses.findMany({
+        select: { id: true, title: true, course_code: true },
+        orderBy: { title: 'asc' },
+      });
+    } else {
       const enrollments = await prisma.enrollments.findMany({
         where: { user_id: user.id, status: EnrollmentStatus.ACTIVE },
-        select: { course_id: true },
+        include: {
+          course: {
+            select: { id: true, title: true, course_code: true },
+          },
+        },
       });
-      eligibleCourseIds = enrollments.map((e) => e.course_id);
-    } else if (user.role === Role.INSTRUCTOR) {
-      const courses = await prisma.courses.findMany({
-        where: { instructor_id: user.id },
-        select: { id: true },
-      });
-      eligibleCourseIds = courses.map((c) => c.id);
-    } else if (user.role === Role.ADMIN) {
-      const courses = await prisma.courses.findMany({
-        select: { id: true },
-      });
-      eligibleCourseIds = courses.map((c) => c.id);
+      eligibleCourses = enrollments.map((e) => e.course);
+    }
+
+    let eligibleCourseIds: string[] = [];
+    if (course_id) {
+      eligibleCourseIds = [course_id as string];
+    } else {
+      eligibleCourseIds = eligibleCourses.map((c) => c.id);
     }
 
     if (eligibleCourseIds.length === 0) {
-      return res.json({ success: true, data: { events: [], currentMonth, currentYear } });
+      return res.json({
+        success: true,
+        data: { events: [], courses: eligibleCourses, currentMonth, currentYear }
+      });
     }
 
     // 1. Query explicitly registered Calendar_Events
@@ -156,6 +168,7 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
       success: true,
       data: {
         events: allEvents,
+        courses: eligibleCourses,
         currentMonth,
         currentYear,
       },
