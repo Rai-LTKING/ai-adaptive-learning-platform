@@ -360,7 +360,11 @@ export default function CourseDetailPage() {
     { key: 'assignments' as TabKey, label: 'Bài tập', icon: FileText },
     { key: 'quizzes' as TabKey, label: `Kiểm tra & Quiz (${quizzesList.length})`, icon: HelpCircle },
     ...(canManage ? [{ key: 'students' as TabKey, label: `Học viên (${course._count?.enrollments || 0})`, icon: Users }] : []),
-    ...(isEnrolled || canManage ? [{ key: 'grades' as TabKey, label: 'Sổ điểm', icon: Award }] : []),
+    ...(canManage
+      ? [{ key: 'grades' as TabKey, label: 'Sổ điểm lớp học', icon: Award }]
+      : isEnrolled
+      ? [{ key: 'grades' as TabKey, label: 'Điểm của tôi', icon: Award }]
+      : []),
     { key: 'calendar' as TabKey, label: 'Lịch học', icon: CalendarIcon },
   ];
 
