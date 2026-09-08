@@ -361,7 +361,42 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
   }
 });
 
-router.delete('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id, quizId } = req.params;
+    const { title, time_limit, pass_percentage, lesson_id } = req.body;
+
+    const quiz = await prisma.quizzes.findUnique({
+      where: { id: quizId },
+      include: { course: true }
+    });
+
+    if (!quiz) {
+      return res.status(404).json({ success: false, message: 'Bài kiểm tra không tồn tại.' });
+    }
+
+    if (req.user!.role === Role.INSTRUCTOR && quiz.course.instructor_id !== req.user!.id) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền chỉnh sửa bài kiểm tra này.' });
+    }
+
+    const updateData: any = {};
+    if (title !== undefined) updateData.title = title.trim();
+    if (time_limit !== undefined) updateData.time_limit = Number(time_limit);
+    if (pass_percentage !== undefined) updateData.pass_percentage = Number(pass_percentage);
+    if (lesson_id !== undefined) updateData.lesson_id = lesson_id || null;
+
+    const updated = await prisma.quizzes.update({
+      where: { id: quizId },
+      data: updateData
+    });
+
+    return res.json({ success: true, data: { quiz: updated }, message: 'Cập nhật bài kiểm tra thành công.' });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.delete('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { quizId } = req.params;
     await prisma.quizzes.delete({ where: { id: quizId } });

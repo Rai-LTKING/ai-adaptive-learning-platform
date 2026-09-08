@@ -3,7 +3,7 @@
 import React, { useState, useRef } from 'react';
 import { X, Upload, Plus, FileText, Loader2, Link as LinkIcon, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
-import { uploadFileApi } from '../lib/api';
+import { uploadFileApi, fetchApi } from '../lib/api';
 
 interface Props {
   isOpen: boolean;
@@ -50,13 +50,14 @@ export default function AddMaterialModal({
     setError(null);
     try {
       const res = await uploadFileApi(file, { folder: 'materials', type: 'auto' });
-      if (res.success && res.data?.url) {
-        setFileUrl(res.data.url);
+      const uploadedUrl = res?.url || (res as any)?.data?.url;
+      if (uploadedUrl) {
+        setFileUrl(uploadedUrl);
       } else {
-        setError(res.message || 'Lỗi khi tải tệp lên máy chủ.');
+        setError('Không nhận được đường dẫn tệp sau khi tải lên.');
       }
     } catch (err: any) {
-      setError(err.message || 'Lỗi khi tải tệp.');
+      setError(err.message || 'Lỗi khi tải tệp lên máy chủ.');
     } finally {
       setIsUploading(false);
     }
@@ -76,27 +77,22 @@ export default function AddMaterialModal({
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`http://localhost:5000/api/courses/${courseId}/materials`, {
+      const res = await fetchApi(`/courses/${courseId}/materials`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
         body: JSON.stringify({
           file_name: fileName.trim(),
           file_url: fileUrl.trim(),
-          file_type: fileType
-        })
+          file_type: fileType,
+        }),
       });
 
-      const data = await res.json();
-      if (data.success) {
+      if (res.success) {
         onMaterialAdded();
         onClose();
         setFileName('');
         setFileUrl('');
       } else {
-        setError(data.message || 'Không thể thêm tài liệu.');
+        setError(res.message || 'Không thể thêm tài liệu.');
       }
     } catch (err: any) {
       setError(err.message || 'Lỗi mạng khi tải lên tài liệu.');

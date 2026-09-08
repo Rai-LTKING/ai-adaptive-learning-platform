@@ -201,4 +201,66 @@ router.post('/:id/complete', authenticateToken, async (req: AuthenticatedRequest
   }
 });
 
+// 4. Update Lesson (Instructor/Admin)
+router.put('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const lesson = await prisma.lessons.findUnique({
+      where: { id },
+      include: { course: true }
+    });
+
+    if (!lesson) {
+      return res.status(404).json({ success: false, message: 'Bài học không tồn tại.' });
+    }
+
+    if (req.user!.role === Role.INSTRUCTOR && lesson.course.instructor_id !== req.user!.id) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền chỉnh sửa bài học này.' });
+    }
+
+    const { title, content, video_url, summary, order_index, is_preview } = req.body;
+    const updateData: any = {};
+    if (title !== undefined) updateData.title = title.trim();
+    if (content !== undefined) updateData.content = content;
+    if (video_url !== undefined) updateData.video_url = video_url ? video_url.trim() : null;
+    if (summary !== undefined) updateData.summary = summary ? summary.trim() : null;
+    if (order_index !== undefined) updateData.order_index = Number(order_index);
+    if (is_preview !== undefined) updateData.is_preview = Boolean(is_preview);
+
+    const updated = await prisma.lessons.update({
+      where: { id },
+      data: updateData
+    });
+
+    return res.json({ success: true, data: { lesson: updated }, message: 'Cập nhật bài học thành công.' });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 5. Delete Lesson (Instructor/Admin)
+router.delete('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const lesson = await prisma.lessons.findUnique({
+      where: { id },
+      include: { course: true }
+    });
+
+    if (!lesson) {
+      return res.status(404).json({ success: false, message: 'Bài học không tồn tại.' });
+    }
+
+    if (req.user!.role === Role.INSTRUCTOR && lesson.course.instructor_id !== req.user!.id) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền xóa bài học này.' });
+    }
+
+    await prisma.lessons.delete({ where: { id } });
+
+    return res.json({ success: true, message: 'Đã xóa bài học thành công.' });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 export default router;
