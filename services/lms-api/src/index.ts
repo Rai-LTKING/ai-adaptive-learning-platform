@@ -17,6 +17,9 @@ import quizRoutes from './routes/quiz.routes';
 import enrollmentRoutes from './routes/enrollment.routes';
 import activityRoutes from './routes/activity.routes';
 import { uploadRouter } from './routes/upload.routes';
+import { calendarRouter } from './routes/calendar.routes';
+import { assignmentRouter } from './routes/assignment.routes';
+import { gradeRouter } from './routes/grade.routes';
 import { verifySmtpConnection } from './services/mail.service';
 
 const app = express();
@@ -47,12 +50,15 @@ app.get('/api/health', (req: Request, res: Response) => {
 // Register routes
 app.use('/api/auth', authRoutes);
 app.use('/api/categories', categoryRoutes);
+app.use('/api/courses', gradeRouter);
 app.use('/api/courses', courseRoutes);
 app.use('/api/lessons', lessonRoutes);
 app.use('/api/quizzes', quizRoutes);
 app.use('/api/enrollments', enrollmentRoutes);
 app.use('/api/activity-logs', activityRoutes);
 app.use('/api/upload', uploadRouter);
+app.use('/api/calendar', calendarRouter);
+app.use('/api', assignmentRouter);
 
 // Global Error Handler
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
