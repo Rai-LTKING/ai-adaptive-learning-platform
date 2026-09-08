@@ -82,6 +82,28 @@ enum NotificationType {
   CLASS
 }
 
+enum CalendarEventType {
+  CLASS_SESSION
+  ASSIGNMENT_DEADLINE
+  QUIZ_DEADLINE
+  COURSE_EVENT
+}
+
+enum AssessmentType {
+  ASSIGNMENT
+  QUIZ
+  MIDTERM
+  FINAL
+  OTHER
+}
+
+enum SubmissionStatus {
+  NOT_SUBMITTED
+  SUBMITTED
+  LATE
+  GRADED
+}
+
 // -------------------------------------------------------------
 // 1. CORE USER & AUTH
 // -------------------------------------------------------------
@@ -132,6 +154,9 @@ model Users {
   shared_notes              Shared_Notes[]
   chat_messages             Chat_Messages[]
   notifications             Notifications[]
+  assignment_submissions    Assignment_Submissions[]
+  grades                    Grades[]
+  created_calendar_events   Calendar_Events[]          @relation("CreatedCalendarEvents")
 
   @@map("users")
 }
@@ -202,9 +227,12 @@ model Courses {
   category_id   String
   title         String
   description   String?       @db.Text
+  course_code   String?
   thumbnail_url String?
   status        CourseStatus  @default(DRAFT)
   level         CourseLevel   @default(BEGINNER)
+  start_date    DateTime?
+  end_date      DateTime?
   created_at    DateTime      @default(now())
   updated_at    DateTime      @updatedAt
 
@@ -212,6 +240,9 @@ model Courses {
   category      Categories    @relation(fields: [category_id], references: [id], onDelete: Restrict)
   lessons       Lessons[]
   enrollments   Enrollments[]
+  assignments   Assignments[]
+  assessments   Assessments[]
+  calendar_events Calendar_Events[]
   ai_predictions AI_Analytics_Predictions[]
   adaptive_paths Adaptive_Learning_Paths[]
   ai_conversations AI_Tutor_Conversations[]
@@ -239,6 +270,7 @@ model Lessons {
   course       Courses            @relation(fields: [course_id], references: [id], onDelete: Cascade)
   materials    Course_Materials[]
   quizzes      Quizzes[]
+  assignments  Assignments[]
   flashcards   Flashcards[]
   completions  Lesson_Completions[]
   recommended_in Adaptive_Learning_Paths[] @relation("RecommendedLesson")
@@ -290,6 +322,7 @@ model Quizzes {
   lesson          Lessons         @relation(fields: [lesson_id], references: [id], onDelete: Cascade)
   questions       Questions[]
   attempts        Quiz_Attempts[]
+  assessments     Assessments[]
 
   @@map("quizzes")
 }
@@ -580,3 +613,117 @@ model Notifications {
 
   @@map("notifications")
 }
+
+// -------------------------------------------------------------
+// 12. ASSIGNMENTS & SUBMISSIONS
+// -------------------------------------------------------------
+
+model Assignments {
+  id          String                   @id @default(uuid())
+  course_id   String
+  lesson_id   String?
+  title       String
+  description String?                  @db.Text
+  attachments Json?                    // Mảng file đính kèm nếu có: [{ name, url }]
+  max_score   Float                    @default(10.0)
+  weight      Float                    @default(10.0) // Trọng số % mặc định trong khóa học
+  due_date    DateTime
+  created_at  DateTime                 @default(now())
+  updated_at  DateTime                 @updatedAt
+
+  course      Courses                  @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  lesson      Lessons?                 @relation(fields: [lesson_id], references: [id], onDelete: SetNull)
+  submissions Assignment_Submissions[]
+  assessments Assessments[]
+
+  @@map("assignments")
+}
+
+model Assignment_Submissions {
+  id            String           @id @default(uuid())
+  assignment_id String
+  user_id       String
+  content       String?          @db.Text
+  file_url      String?
+  status        SubmissionStatus @default(SUBMITTED)
+  score         Float?
+  feedback      String?          @db.Text
+  submitted_at  DateTime         @default(now())
+  graded_at     DateTime?
+  graded_by     String?
+
+  assignment    Assignments      @relation(fields: [assignment_id], references: [id], onDelete: Cascade)
+  student       Users            @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([assignment_id, user_id])
+  @@map("assignment_submissions")
+}
+
+// -------------------------------------------------------------
+// 13. ASSESSMENTS & GRADES (GRADEBOOK)
+// -------------------------------------------------------------
+
+model Assessments {
+  id            String         @id @default(uuid())
+  course_id     String
+  title         String
+  type          AssessmentType @default(ASSIGNMENT)
+  max_score     Float          @default(10.0)
+  weight        Float          @default(10.0) // Trọng số % tính điểm tổng kết (VD: 10, 20, 30, 50)
+  due_date      DateTime?
+  assignment_id String?
+  quiz_id       String?
+  created_at    DateTime       @default(now())
+  updated_at    DateTime       @updatedAt
+
+  course        Courses        @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  assignment    Assignments?   @relation(fields: [assignment_id], references: [id], onDelete: SetNull)
+  quiz          Quizzes?       @relation(fields: [quiz_id], references: [id], onDelete: SetNull)
+  grades        Grades[]
+
+  @@map("assessments")
+}
+
+model Grades {
+  id            String      @id @default(uuid())
+  assessment_id String
+  user_id       String
+  score         Float
+  feedback      String?     @db.Text
+  graded_at     DateTime    @default(now())
+  graded_by     String?
+
+  assessment    Assessments @relation(fields: [assessment_id], references: [id], onDelete: Cascade)
+  student       Users       @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([assessment_id, user_id])
+  @@map("grades")
+}
+
+// -------------------------------------------------------------
+// 14. CALENDAR & SCHEDULE EVENTS
+// -------------------------------------------------------------
+
+model Calendar_Events {
+  id              String            @id @default(uuid())
+  course_id       String
+  created_by      String
+  title           String
+  description     String?           @db.Text
+  event_type      CalendarEventType @default(COURSE_EVENT)
+  start_time      DateTime
+  end_time        DateTime
+  location_or_url String?
+  meeting_url     String?
+  is_mandatory    Boolean           @default(false)
+  metadata        Json?
+  created_at      DateTime          @default(now())
+  updated_at      DateTime          @updatedAt
+
+  course          Courses           @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  creator         Users             @relation("CreatedCalendarEvents", fields: [created_by], references: [id], onDelete: Cascade)
+
+  @@index([course_id, start_time])
+  @@map("calendar_events")
+}
+
