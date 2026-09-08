@@ -221,6 +221,46 @@ async function main() {
     },
   });
 
+  const catSE = await prisma.categories.create({
+    data: {
+      name: 'Kỹ Nghệ Phần Mềm & Quản Trị Agile',
+      slug: 'ky-nghe-phan-mem-agile',
+      description: 'Quy trình phát triển phần mềm Agile/Scrum, thiết kế mẫu (Design Patterns), kiểm thử tự động',
+    },
+  });
+
+  const catData = await prisma.categories.create({
+    data: {
+      name: 'Khoa Học Dữ Liệu & Khai Phá Dữ Liệu',
+      slug: 'khoa-hoc-du-lieu-data-science',
+      description: 'Phân tích dữ liệu lớn, trực quan hóa dữ liệu, xác suất thống kê và mô hình phân tích hành vi học tập',
+    },
+  });
+
+  const catSecurity = await prisma.categories.create({
+    data: {
+      name: 'An Ninh Mạng & An Toàn Thông Tin',
+      slug: 'an-ninh-mang-bao-mat',
+      description: 'Mật mã học, kiểm thử thâm nhập (Penetration Testing), an toàn mạng và phòng chống tấn công hệ thống',
+    },
+  });
+
+  const catMobile = await prisma.categories.create({
+    data: {
+      name: 'Phát Triển Ứng Dụng Di Động',
+      slug: 'phat-trien-ung-dung-di-dong',
+      description: 'Lập trình ứng dụng di động đa nền tảng Flutter, React Native và Native Android/iOS hiện đại',
+    },
+  });
+
+  const catCloud = await prisma.categories.create({
+    data: {
+      name: 'Điện Toán Đám Mây & Hạ Tầng Phân Tán',
+      slug: 'dien-toan-dam-may-cloud-computing',
+      description: 'Hạ tầng AWS/GCP, Kubernetes Cluster, Serverless và quản trị hệ thống điện toán đám mây quy mô lớn',
+    },
+  });
+
   // ---------------------------------------------------------------------------
   // 6. KHÓA HỌC 1: KIẾN TRÚC MICROSERVICES & CLOUD-NATIVE SYSTEMS (TRỌNG TÂM)
   // ---------------------------------------------------------------------------
@@ -695,7 +735,7 @@ async function main() {
   const course4 = await prisma.courses.create({
     data: {
       instructor_id: instructorUser.id,
-      category_id: catSoftware.id,
+      category_id: catSE.id,
       title: 'Kỹ Nghệ Phần Mềm Chuyên Nghiệp: Agile/Scrum & CI/CD Pipeline',
       course_code: 'SE305',
       description: 'Trang bị quy trình phát triển phần mềm chuẩn công nghiệp: Quản lý dự án theo Agile/Scrum, kiểm thử tự động (Unit Test & Integration Test), Git flow chuyên nghiệp và xây dựng đường ống CI/CD tự động hóa kiểm định và đóng gói.',

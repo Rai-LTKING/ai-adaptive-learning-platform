@@ -33,19 +33,108 @@ router.get('/', async (req, res) => {
 // Create Category (Admin only)
 router.post('/', authenticateToken, requireRole([Role.ADMIN]), async (req, res) => {
   try {
-    const validated = categorySchema.parse(req.body);
+    let { name, slug, description } = req.body;
+    if (!name || name.trim().length < 2) {
+      return res.status(400).json({ success: false, message: 'Tên danh mục tối thiểu 2 ký tự' });
+    }
+    if (!slug || slug.trim().length < 2) {
+      // Auto-generate slug from name
+      slug = name
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+    }
+
+    // Check slug collision
+    const existing = await prisma.categories.findUnique({ where: { slug } });
+    if (existing) {
+      slug = `${slug}-${Date.now().toString().slice(-4)}`;
+    }
 
     const category = await prisma.categories.create({
-      data: validated
+      data: {
+        name: name.trim(),
+        slug: slug.trim(),
+        description: description?.trim() || null
+      }
     });
 
     return res.status(201).json({ success: true, data: { category } });
   } catch (error: any) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ success: false, message: error.errors[0].message });
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Update Category (Admin only)
+router.put('/:id', authenticateToken, requireRole([Role.ADMIN]), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, slug, description } = req.body;
+
+    const existing = await prisma.categories.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy danh mục' });
     }
+
+    const updateData: any = {};
+    if (name) updateData.name = name.trim();
+    if (slug) {
+      const slugExisting = await prisma.categories.findFirst({
+        where: { slug: slug.trim(), NOT: { id } }
+      });
+      if (slugExisting) {
+        return res.status(400).json({ success: false, message: 'Đường dẫn (slug) đã tồn tại' });
+      }
+      updateData.slug = slug.trim();
+    }
+    if (description !== undefined) updateData.description = description?.trim() || null;
+
+    const category = await prisma.categories.update({
+      where: { id },
+      data: updateData
+    });
+
+    return res.json({ success: true, data: { category } });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Delete Category (Admin only)
+router.delete('/:id', authenticateToken, requireRole([Role.ADMIN]), async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const category = await prisma.categories.findUnique({
+      where: { id },
+      include: {
+        _count: {
+          select: { courses: true }
+        }
+      }
+    });
+
+    if (!category) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy danh mục' });
+    }
+
+    if (category._count.courses > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Không thể xóa danh mục này vì đang có ${category._count.courses} khóa học thuộc danh mục. Vui lòng chuyển khóa học sang danh mục khác trước khi xóa.`
+      });
+    }
+
+    await prisma.categories.delete({ where: { id } });
+
+    return res.json({ success: true, message: 'Xóa danh mục thành công' });
+  } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }
 });
 
 export default router;
+
