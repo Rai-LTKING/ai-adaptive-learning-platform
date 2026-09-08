@@ -20,7 +20,9 @@ import { uploadRouter } from './routes/upload.routes';
 import { calendarRouter } from './routes/calendar.routes';
 import { assignmentRouter } from './routes/assignment.routes';
 import { gradeRouter } from './routes/grade.routes';
+import { notificationRouter } from './routes/notification.routes';
 import { verifySmtpConnection } from './services/mail.service';
+import { initRedis } from './services/redis.service';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -58,6 +60,7 @@ app.use('/api/enrollments', enrollmentRoutes);
 app.use('/api/activity-logs', activityRoutes);
 app.use('/api/upload', uploadRouter);
 app.use('/api/calendar', calendarRouter);
+app.use('/api/notifications', notificationRouter);
 app.use('/api', assignmentRouter);
 
 // Global Error Handler
@@ -79,4 +82,5 @@ app.listen(PORT, async () => {
   `);
 
   await verifySmtpConnection();
+  initRedis();
 });

@@ -1,0 +1,126 @@
+import { NotificationType } from '@prisma/client';
+import { prisma } from '../prisma';
+
+export interface CreateNotificationParams {
+  userId: string;
+  title: string;
+  message: string;
+  type?: NotificationType;
+  linkUrl?: string | null;
+}
+
+/**
+ * Tạo một thông báo mới cho người dùng
+ */
+export async function createNotification(params: CreateNotificationParams) {
+  try {
+    return await prisma.notifications.create({
+      data: {
+        user_id: params.userId,
+        title: params.title,
+        message: params.message,
+        type: params.type || NotificationType.SYSTEM,
+        link_url: params.linkUrl || undefined,
+        is_read: false,
+      },
+    });
+  } catch (error: any) {
+    console.error('Lỗi khi tạo thông báo:', error.message);
+    return null;
+  }
+}
+
+/**
+ * Thông báo khi Sinh viên nộp bài tập
+ * Gửi cho cả Giảng viên (để chấm) và Sinh viên (xác nhận)
+ */
+export async function notifyAssignmentSubmitted(params: {
+  studentId: string;
+  studentName: string;
+  instructorId: string;
+  courseId: string;
+  courseTitle: string;
+  assignmentId: string;
+  assignmentTitle: string;
+}) {
+  const { studentId, studentName, instructorId, courseId, courseTitle, assignmentId, assignmentTitle } = params;
+
+  // 1. Thông báo cho Giảng viên
+  if (instructorId && instructorId !== studentId) {
+    await createNotification({
+      userId: instructorId,
+      title: 'Học viên vừa nộp bài tập mới',
+      message: `Sinh viên ${studentName} đã nộp bài tập "${assignmentTitle}" trong khóa học "${courseTitle}".`,
+      type: NotificationType.ASSIGNMENT_SUBMITTED,
+      linkUrl: `/courses/${courseId}?tab=assignments&action=view_submissions&assignmentId=${assignmentId}`,
+    });
+  }
+
+  // 2. Xác nhận nộp bài cho Sinh viên
+  await createNotification({
+    userId: studentId,
+    title: 'Nộp bài tập thành công!',
+    message: `Bạn đã nộp thành công bài tập "${assignmentTitle}" trong môn học "${courseTitle}". Vui lòng chờ Giảng viên chấm điểm.`,
+    type: NotificationType.ASSIGNMENT_SUBMITTED,
+    linkUrl: `/courses/${courseId}?tab=assignments`,
+  });
+}
+
+/**
+ * Thông báo khi Giảng viên chấm điểm bài tập
+ * Gửi cho Sinh viên
+ */
+export async function notifyAssignmentGraded(params: {
+  studentId: string;
+  courseId: string;
+  courseTitle: string;
+  assignmentTitle: string;
+  score: number;
+  maxScore: number;
+  feedback?: string;
+}) {
+  const { studentId, courseId, courseTitle, assignmentTitle, score, maxScore, feedback } = params;
+
+  await createNotification({
+    userId: studentId,
+    title: 'Bài tập của bạn đã được chấm điểm! 🎓',
+    message: `Bài tập "${assignmentTitle}" (${courseTitle}) đã có điểm: ${score}/${maxScore}.${
+      feedback ? ` Lời phê: "${feedback}"` : ''
+    }`,
+    type: NotificationType.ASSIGNMENT_GRADED,
+    linkUrl: `/courses/${courseId}?tab=grades`,
+  });
+}
+
+/**
+ * Thông báo khi có buổi học trực tuyến mới được tạo
+ */
+export async function notifyClassSessionScheduled(params: {
+  enrolledStudentIds: string[];
+  courseId: string;
+  courseTitle: string;
+  sessionTitle: string;
+  startTime: Date;
+  meetingUrl?: string | null;
+}) {
+  const { enrolledStudentIds, courseId, courseTitle, sessionTitle, startTime, meetingUrl } = params;
+
+  const dateFormatted = startTime.toLocaleString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+  });
+
+  const promises = enrolledStudentIds.map((studentId) =>
+    createNotification({
+      userId: studentId,
+      title: 'Lịch học trực tuyến mới 🎥',
+      message: `Giảng viên đã xếp lịch "${sessionTitle}" (${courseTitle}) vào lúc ${dateFormatted}. Hãy chuẩn bị tham gia!`,
+      type: NotificationType.CLASS_SESSION_REMINDER,
+      linkUrl: meetingUrl || `/courses/${courseId}?tab=calendar`,
+    })
+  );
+
+  await Promise.allSettled(promises);
+}
