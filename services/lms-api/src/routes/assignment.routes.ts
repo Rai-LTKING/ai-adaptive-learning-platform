@@ -513,9 +513,12 @@ assignmentRouter.get(
         return res.status(403).json({ success: false, message: 'Bạn không có quyền xem bài nộp của khóa học này.' });
       }
 
-      // Fetch enrolled students and their submissions
+      // Fetch enrolled students and their submissions (both ACTIVE and COMPLETED)
       const enrollments = await prisma.enrollments.findMany({
-        where: { course_id: assignment.course_id, status: EnrollmentStatus.ACTIVE },
+        where: {
+          course_id: assignment.course_id,
+          status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] },
+        },
         include: {
           user: {
             select: {
@@ -524,10 +527,13 @@ assignmentRouter.get(
               student_code: true,
               email: true,
               avatar_url: true,
+              student: {
+                select: { student_code: true, class_name: true },
+              },
             },
           },
         },
-        orderBy: { enrolled_at: 'asc' },
+        orderBy: { user: { full_name: 'asc' } },
       });
 
       const submissions = await prisma.assignment_Submissions.findMany({
@@ -540,6 +546,9 @@ assignmentRouter.get(
               student_code: true,
               email: true,
               avatar_url: true,
+              student: {
+                select: { student_code: true, class_name: true },
+              },
             },
           },
         },
@@ -550,8 +559,15 @@ assignmentRouter.get(
 
       const studentSubmissions = enrollments.map((e) => {
         const sub = submissionMap.get(e.user_id);
+        const studentInfo = {
+          id: e.user.id,
+          full_name: e.user.full_name,
+          student_code: e.user.student_code || (e.user as any).student?.student_code || '---',
+          email: e.user.email,
+          avatar_url: e.user.avatar_url,
+        };
         return {
-          student: e.user,
+          student: studentInfo,
           submission: sub || null,
           has_submitted: !!sub,
           status: sub ? sub.status : 'NOT_SUBMITTED',
