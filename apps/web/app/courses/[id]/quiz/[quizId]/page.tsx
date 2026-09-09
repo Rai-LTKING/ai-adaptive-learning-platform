@@ -40,7 +40,7 @@ function shuffleArray<T>(array: T[]): T[] {
 export default function QuizTakePage() {
   const params = useParams();
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const courseId = params?.id as string;
   const quizId = params?.quizId as string;
 
@@ -96,12 +96,14 @@ export default function QuizTakePage() {
 
   // 1. Fetch Quiz
   useEffect(() => {
-    async function loadQuiz() {
-      if (!user) {
-        router.push('/login');
-        return;
-      }
+    if (authLoading) return;
 
+    if (!user) {
+      router.push('/login');
+      return;
+    }
+
+    async function loadQuiz() {
       try {
         const res = await fetchApi(`/quizzes/${quizId}`);
         if (res.success && res.data?.quiz) {
@@ -118,7 +120,7 @@ export default function QuizTakePage() {
     }
 
     if (quizId) loadQuiz();
-  }, [quizId, user, router]);
+  }, [quizId, user, authLoading, router]);
 
   // 2. Countdown Timer
   useEffect(() => {
