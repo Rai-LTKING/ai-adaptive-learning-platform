@@ -15,6 +15,7 @@ import {
   FileText
 } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
+import { useModal } from '../lib/modal-context';
 import { fetchApi } from '../lib/api';
 
 interface StudentSubmission {
@@ -51,6 +52,7 @@ export default function AssignmentSubmissionsModal({
   onGraded
 }: Props) {
   const { token } = useAuth();
+  const { showAlert } = useModal();
   const [submissions, setSubmissions] = useState<StudentSubmission[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -118,13 +120,13 @@ export default function AssignmentSubmissionsModal({
     if (!token) return;
     const current = gradingState[studentId];
     if (!current || current.score === '') {
-      alert('Vui lòng nhập điểm trước khi lưu.');
+      showAlert('Vui lòng nhập điểm trước khi lưu.', 'warning');
       return;
     }
 
     const numScore = parseFloat(current.score);
     if (isNaN(numScore) || numScore < 0 || numScore > assignment.max_score) {
-      alert(`Điểm số phải nằm trong khoảng từ 0 đến ${assignment.max_score}`);
+      showAlert(`Điểm số phải nằm trong khoảng từ 0 đến ${assignment.max_score}`, 'warning');
       return;
     }
 
@@ -172,10 +174,10 @@ export default function AssignmentSubmissionsModal({
 
         if (onGraded) onGraded();
       } else {
-        alert(data.message || 'Lỗi khi lưu điểm');
+        showAlert(data.message || 'Lỗi khi lưu điểm', 'error');
       }
     } catch (err: any) {
-      alert(err.message || 'Lỗi mạng khi lưu điểm');
+      showAlert(err.message || 'Lỗi mạng khi lưu điểm', 'error');
     } finally {
       setGradingState(prev => ({
         ...prev,

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../lib/auth-context';
+import { useModal } from '../../lib/modal-context';
 import { fetchApi } from '../../lib/api';
 import {
   LayoutDashboard,
@@ -47,6 +48,7 @@ interface EnrolledStudentItem {
 export default function InstructorDashboard() {
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
+  const { showAlert, showConfirm } = useModal();
 
   const [courses, setCourses] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
@@ -140,9 +142,10 @@ export default function InstructorDashboard() {
         setNewDesc('');
         setNewThumbnailUrl('');
         await loadData();
+        showAlert('Tạo khóa học mới thành công!', 'success');
       }
     } catch (err: any) {
-      alert(err.message || 'Lỗi khi tạo khóa học');
+      showAlert(err.message || 'Lỗi khi tạo khóa học', 'error');
     } finally {
       setCreating(false);
     }
@@ -166,15 +169,15 @@ export default function InstructorDashboard() {
       });
 
       if (res.success) {
-        alert('Thêm bài học mới thành công!');
         setSelectedCourseId(null);
         setLessonTitle('');
         setLessonContent('');
         setLessonVideo('');
         await loadData();
+        showAlert('Thêm bài học mới thành công!', 'success');
       }
     } catch (err: any) {
-      alert(err.message || 'Lỗi khi thêm bài học');
+      showAlert(err.message || 'Lỗi khi thêm bài học', 'error');
     } finally {
       setAddingLesson(false);
     }
@@ -250,9 +253,10 @@ export default function InstructorDashboard() {
         const refresh = await fetchApi(`/enrollments/courses/${managingCourse.id}/students`);
         if (refresh.success) setCourseStudents(refresh.data.students);
         await loadData();
+        showAlert('Import danh sách học viên hoàn tất!', 'success');
       }
     } catch (err: any) {
-      alert(err.message || 'Lỗi khi import danh sách học viên');
+      showAlert(err.message || 'Lỗi khi import danh sách học viên', 'error');
     } finally {
       setImportingStudents(false);
     }
@@ -260,7 +264,13 @@ export default function InstructorDashboard() {
 
   // Remove student from course
   const handleRemoveStudent = async (studentId: string, studentName: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa học viên "${studentName}" khỏi khóa học này?`)) return;
+    const confirmed = await showConfirm({
+      title: 'Xác nhận xóa học viên',
+      message: `Bạn có chắc chắn muốn xóa học viên "${studentName}" khỏi khóa học này?`,
+      type: 'danger',
+      confirmText: 'Xóa học viên',
+    });
+    if (!confirmed) return;
 
     try {
       const res = await fetchApi(`/enrollments/courses/${managingCourse.id}/students/${studentId}`, {
@@ -269,9 +279,10 @@ export default function InstructorDashboard() {
       if (res.success) {
         setCourseStudents((prev) => prev.filter((item) => item.student.id !== studentId));
         await loadData();
+        showAlert('Đã xóa học viên khỏi khóa học!', 'success');
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể xóa học viên.');
+      showAlert(err.message || 'Không thể xóa học viên.', 'error');
     }
   };
 

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth, Role } from '../../lib/auth-context';
+import { useModal } from '../../lib/modal-context';
 import { fetchApi } from '../../lib/api';
 import {
   ShieldCheck,
@@ -65,7 +66,8 @@ interface NotificationItem {
 
 export default function AdminDashboardPage() {
   const router = useRouter();
-  const { user, isLoading: authLoading } = useAuth();
+  const { user, token, isLoading: authLoading } = useAuth();
+  const { showAlert, showConfirm } = useModal();
 
   const [usersList, setUsersList] = useState<ManagedUser[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -154,7 +156,14 @@ export default function AdminDashboardPage() {
 
   // Handle Reject Instructor
   const handleRejectInstructor = async (id: string, name: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn từ chối quyền Giảng viên của ${name}?`)) return;
+    const confirmed = await showConfirm({
+      title: 'Từ chối quyền Giảng viên',
+      message: `Bạn có chắc chắn muốn từ chối quyền Giảng viên của ${name}?`,
+      type: 'danger',
+      confirmText: 'Từ chối',
+    });
+    if (!confirmed) return;
+
     try {
       const res = await fetchApi(`/auth/instructors/${id}/reject`, {
         method: 'PUT',
@@ -281,12 +290,13 @@ export default function AdminDashboardPage() {
 
   // Handle Reset Student Password
   const handleResetStudentPassword = async (id: string, name: string) => {
-    if (
-      !confirm(
-        `Bạn có chắc chắn muốn đặt lại mật khẩu cho sinh viên "${name}" về mật khẩu mặc định (123456789)?\nSinh viên sẽ bắt buộc đổi mật khẩu ở lần đăng nhập tiếp theo.`
-      )
-    )
-      return;
+    const confirmed = await showConfirm({
+      title: 'Đặt lại mật khẩu sinh viên',
+      message: `Bạn có chắc chắn muốn đặt lại mật khẩu cho sinh viên "${name}" về mật khẩu mặc định (123456789)?\nSinh viên sẽ bắt buộc đổi mật khẩu ở lần đăng nhập tiếp theo.`,
+      type: 'warning',
+      confirmText: 'Đặt lại mật khẩu',
+    });
+    if (!confirmed) return;
 
     try {
       const res = await fetchApi(`/auth/admin/students/${id}/reset-password`, {

@@ -88,7 +88,7 @@ assignmentRouter.get(
           due_date: a.due_date,
           attachments: a.attachments,
           created_at: a.created_at,
-          my_submission: isStudent ? mySub : undefined,
+          my_submission: mySub,
           submissions_count: submissionsCount,
           graded_count: gradedCount,
           pending_count: pendingCount,

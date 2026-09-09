@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { fetchApi } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
+import { useModal } from '../lib/modal-context';
 import {
   ChevronLeft,
   ChevronRight,
@@ -48,6 +49,7 @@ export interface CalendarEventItem {
 interface CalendarViewProps {
   courseId?: string;
   canManage?: boolean;
+  isMini?: boolean;
 }
 
 const EVENT_CONFIG: Record<CalendarEventType, { label: string; bg: string; text: string; border: string; badge: string; icon: any }> = {
@@ -94,8 +96,9 @@ const formatLocalDateKey = (d: Date): string => {
   return `${y}-${m}-${day}`;
 };
 
-export default function CalendarView({ courseId, canManage }: CalendarViewProps) {
+export default function CalendarView({ courseId, canManage, isMini = false }: CalendarViewProps) {
   const { user } = useAuth();
+  const { showAlert, showConfirm } = useModal();
   const isInstructorOrAdmin = user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN' || canManage;
 
   const today = new Date();
@@ -427,6 +430,12 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
     }
 
     if (isAssignment) {
+      const isSubmitted = !!(
+        ev.metadata?.is_submitted ||
+        (ev.metadata?.submission_status && ev.metadata?.submission_status !== 'NOT_SUBMITTED')
+      );
+      const isGraded = ev.metadata?.score !== null && ev.metadata?.score !== undefined;
+
       return (
         <a
           href={
@@ -437,11 +446,21 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
           className={`px-3 py-1.5 ${
             isInstructorOrAdmin
               ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/10'
+              : isGraded
+              ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/10'
+              : isSubmitted
+              ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-500/10'
               : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/10'
           } font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 ${isMini ? 'text-[11px]' : 'text-xs'}`}
         >
           <FileCheck className="w-3.5 h-3.5" />
-          {isInstructorOrAdmin ? 'Xem Danh Sách Bài Nộp' : 'Nộp Bài Ngay'}
+          {isInstructorOrAdmin
+            ? 'Xem Danh Sách Bài Nộp'
+            : isGraded
+            ? `Đã Chấm: ${ev.metadata.score}đ`
+            : isSubmitted
+            ? 'Đã Nộp (Cập nhật)'
+            : 'Nộp Bài Ngay'}
         </a>
       );
     }
@@ -529,15 +548,23 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
 
   // Delete event handler
   const handleDeleteEvent = async (eventId: string) => {
-    if (!confirm('Bạn có chắc chắn muốn xóa sự kiện này khỏi lịch học?')) return;
+    const confirmed = await showConfirm({
+      title: 'Xác nhận xóa sự kiện',
+      message: 'Bạn có chắc chắn muốn xóa sự kiện này khỏi lịch học?',
+      type: 'danger',
+      confirmText: 'Xóa sự kiện',
+    });
+    if (!confirmed) return;
+
     try {
       const res = await fetchApi(`/calendar/events/${eventId}`, { method: 'DELETE' });
       if (res.success) {
         setActiveEvent(null);
         loadEvents();
+        showAlert('Đã xóa sự kiện thành công!', 'success');
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể xóa sự kiện.');
+      showAlert(err.message || 'Không thể xóa sự kiện.', 'error');
     }
   };
 
@@ -1165,6 +1192,23 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
                   })}
                 </span>
               </div>
+
+              {activeEvent.metadata?.assignment_id && !isInstructorOrAdmin && (
+                <div className="flex justify-between items-center py-1 border-t border-slate-200/60 pt-2">
+                  <span className="font-semibold text-slate-500">Trạng thái nộp bài:</span>
+                  {activeEvent.metadata?.is_submitted || (activeEvent.metadata?.submission_status && activeEvent.metadata?.submission_status !== 'NOT_SUBMITTED') ? (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-blue-100 text-blue-800 border border-blue-200 flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3 text-blue-600" />
+                      Đã nộp bài
+                      {activeEvent.metadata?.score !== null && activeEvent.metadata?.score !== undefined && ` • Điểm: ${activeEvent.metadata.score}đ`}
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                      Chưa nộp bài
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Description */}

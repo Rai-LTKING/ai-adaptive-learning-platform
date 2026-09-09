@@ -189,7 +189,20 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
         e.start_time = targetDue;
         e.end_time = targetDue;
       }
-      if (meta.assignment_id) existingAssignmentIds.add(meta.assignment_id);
+      if (meta.assignment_id) {
+        existingAssignmentIds.add(meta.assignment_id);
+        const studentSub = await prisma.assignment_Submissions.findFirst({
+          where: { assignment_id: meta.assignment_id, user_id: user.id },
+          select: { id: true, status: true, score: true, submitted_at: true },
+        });
+        e.metadata = {
+          ...meta,
+          submission_status: studentSub ? studentSub.status : 'NOT_SUBMITTED',
+          score: studentSub?.score ?? null,
+          is_submitted: !!studentSub,
+          submitted_at: studentSub?.submitted_at ?? null,
+        };
+      }
       if (meta.quiz_id) existingQuizIds.add(meta.quiz_id);
     }
 
@@ -201,13 +214,10 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
       if (!isAll && (dueTime < startDate.getTime() || dueTime > endDate.getTime())) continue;
       if (existingAssignmentIds.has(a.id)) continue;
 
-      let studentSub = null;
-      if (user.role === Role.STUDENT) {
-        studentSub = await prisma.assignment_Submissions.findFirst({
-          where: { assignment_id: a.id, user_id: user.id },
-          select: { id: true, status: true, score: true, submitted_at: true },
-        });
-      }
+      const studentSub = await prisma.assignment_Submissions.findFirst({
+        where: { assignment_id: a.id, user_id: user.id },
+        select: { id: true, status: true, score: true, submitted_at: true },
+      });
 
       existingAssignmentIds.add(a.id);
       assignmentEvents.push({
@@ -228,6 +238,8 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
           weight: a.weight,
           submission_status: studentSub ? studentSub.status : 'NOT_SUBMITTED',
           score: studentSub?.score ?? null,
+          is_submitted: !!studentSub,
+          submitted_at: studentSub?.submitted_at ?? null,
         },
         course: eligibleCourses.find((c) => c.id === a.course_id) || null,
         creator: null,

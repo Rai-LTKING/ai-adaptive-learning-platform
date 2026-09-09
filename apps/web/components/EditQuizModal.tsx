@@ -160,7 +160,7 @@ export default function EditQuizModal({
 
   const handleRemoveQuestion = (idx: number) => {
     if (questions.length === 1) {
-      alert('Bài kiểm tra cần có tối thiểu 1 câu hỏi.');
+      setError('Bài kiểm tra cần có tối thiểu 1 câu hỏi.');
       return;
     }
     setQuestions(prev => prev.filter((_, i) => i !== idx));
