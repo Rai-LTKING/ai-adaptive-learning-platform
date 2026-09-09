@@ -234,6 +234,11 @@ export default function CourseDetailPage() {
       return;
     }
 
+    if (canManage) {
+      alert('Bạn là giảng viên / quản trị viên của khóa học này nên không cần đăng ký học viên.');
+      return;
+    }
+
     setEnrolling(true);
     try {
       const res = await fetchApi(`/enrollments/${courseId}`, { method: 'POST' });
@@ -459,6 +464,18 @@ export default function CourseDetailPage() {
                   Mã môn: {course.course_code}
                 </span>
               )}
+              {isInstructor && (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1">
+                  <Shield className="w-3 h-3 text-amber-600" />
+                  Khóa học của bạn (Giảng viên phụ trách)
+                </span>
+              )}
+              {isAdmin && !isInstructor && (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-800 border border-purple-300 flex items-center gap-1">
+                  <Shield className="w-3 h-3 text-purple-600" />
+                  Quyền Quản trị viên
+                </span>
+              )}
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-snug">
@@ -477,7 +494,7 @@ export default function CourseDetailPage() {
 
         {/* Header Action Buttons */}
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          {canManage && (
+          {canManage ? (
             <>
               <button
                 onClick={() => setShowEditCourseModal(true)}
@@ -493,10 +510,15 @@ export default function CourseDetailPage() {
                 <Video className="w-4 h-4 text-purple-600" />
                 + Lịch Học Trực Tuyến
               </button>
+              <Link
+                href={`/courses/${courseId}/learn`}
+                className="px-6 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-2xl shadow-md shadow-brand-500/20 transition-all flex items-center justify-center gap-2 text-xs"
+              >
+                <PlayCircle className="w-4 h-4" />
+                Xem Nội Dung Bài Học
+              </Link>
             </>
-          )}
-
-          {isEnrolled ? (
+          ) : isEnrolled ? (
             <div className="flex items-center gap-3">
               {enrollment && (
                 <div className="hidden sm:flex flex-col items-end justify-center px-3.5 py-2 bg-slate-50 border border-slate-200/80 rounded-2xl">
