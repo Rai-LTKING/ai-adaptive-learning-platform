@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import MediaUploadInput from '../../components/MediaUploadInput';
 import CalendarView from '../../components/CalendarView';
+import LessonModal from '../../components/LessonModal';
 
 interface EnrolledStudentItem {
   enrollmentId: string;
@@ -436,10 +437,10 @@ export default function InstructorDashboard() {
                       </button>
                       <button
                         onClick={() => setSelectedCourseId(c.id)}
-                        className="py-2 px-3 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-1"
-                        title="Thêm bài học"
+                        className="py-2 px-3 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-xs rounded-xl border border-brand-200/80 shadow-2xs transition-all flex items-center justify-center gap-1.5 hover:scale-[1.02]"
+                        title="Thêm bài học mới"
                       >
-                        <Plus className="w-3.5 h-3.5" /> Bài học
+                        <Plus className="w-3.5 h-3.5" /> Thêm bài học
                       </button>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -819,65 +820,16 @@ export default function InstructorDashboard() {
 
       {/* Modal: Add Lesson */}
       {selectedCourseId && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-8 max-w-lg w-full shadow-2xl space-y-4">
-            <h2 className="text-xl font-black text-slate-900">Thêm Bài Học Mới</h2>
-
-            <form onSubmit={handleAddLesson} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Tên bài học</label>
-                <input
-                  type="text"
-                  required
-                  value={lessonTitle}
-                  onChange={(e) => setLessonTitle(e.target.value)}
-                  placeholder="VD: Bài 1: Cài đặt môi trường Docker"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Nội dung chi tiết (Markdown)</label>
-                <textarea
-                  rows={4}
-                  value={lessonContent}
-                  onChange={(e) => setLessonContent(e.target.value)}
-                  placeholder="Kiến thức trọng tâm, ghi chú bài học..."
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 outline-none"
-                />
-              </div>
-
-              <div>
-                <MediaUploadInput
-                  label="Video Bài Giảng"
-                  type="video"
-                  folder="videos"
-                  value={lessonVideo}
-                  onChange={(url) => setLessonVideo(url)}
-                  placeholder="https://www.youtube.com/watch?v=... hoặc tải video (.mp4) từ máy tính"
-                  helperText="Tải tệp video từ máy tính hoặc dán liên kết bài giảng YouTube"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setSelectedCourseId(null)}
-                  className="px-4 py-2.5 rounded-xl text-slate-600 font-bold hover:bg-slate-100"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={addingLesson}
-                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md disabled:opacity-50"
-                >
-                  {addingLesson ? 'Đang lưu...' : 'Thêm Bài Học'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <LessonModal
+          isOpen={!!selectedCourseId}
+          courseId={selectedCourseId}
+          onClose={() => setSelectedCourseId(null)}
+          onSuccess={() => {
+            setSelectedCourseId(null);
+            loadData();
+            showAlert('Thêm bài học mới thành công!', 'success');
+          }}
+        />
       )}
     </div>
   );

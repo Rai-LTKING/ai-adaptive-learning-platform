@@ -80,6 +80,25 @@ export default function LessonModal({
       } else {
         setVideoMode('link');
       }
+
+      // Fetch fresh lesson detail in case parent object only had partial fields
+      if (lesson.id) {
+        fetchApi(`/lessons/${lesson.id}`).then((res) => {
+          if (res.success && res.data?.lesson) {
+            const l = res.data.lesson;
+            if (l.title) setTitle(l.title);
+            if (l.summary) setSummary(l.summary);
+            if (l.video_url) setVideoUrl(l.video_url);
+            if (l.content) setContent(l.content);
+            if (l.order_index) setOrderIndex(l.order_index);
+            if (typeof l.is_preview === 'boolean') setIsPreview(l.is_preview);
+            if (l.video_url && (l.video_url.includes('res.cloudinary.com') || l.video_url.endsWith('.mp4'))) {
+              setVideoMode('upload');
+              setUploadedFileName('Video bài giảng đã tải lên');
+            }
+          }
+        }).catch(console.error);
+      }
     } else {
       setTitle('');
       setSummary('');
