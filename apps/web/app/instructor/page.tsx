@@ -431,12 +431,21 @@ export default function InstructorDashboard() {
                         <Plus className="w-3.5 h-3.5" /> Bài học
                       </button>
                     </div>
-                    <a
-                      href={`/courses/${c.id}`}
-                      className="block text-center py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors"
-                    >
-                      Xem Chi Tiết Môn Học
-                    </a>
+                    <div className="grid grid-cols-2 gap-2">
+                      <a
+                        href={`/courses/${c.id}?tab=calendar`}
+                        className="py-2 px-2.5 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-1 border border-purple-200"
+                      >
+                        <Video className="w-3.5 h-3.5 text-purple-600" />
+                        Lịch học trực tuyến
+                      </a>
+                      <a
+                        href={`/courses/${c.id}`}
+                        className="py-2 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors flex items-center justify-center gap-1"
+                      >
+                        Chi tiết môn học
+                      </a>
+                    </div>
                   </div>
                 </div>
               ))}

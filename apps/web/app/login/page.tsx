@@ -37,10 +37,17 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
 
+  // Check if already authenticated -> redirect to dedicated /already-logged-in page
+  React.useEffect(() => {
+    if (!authLoading && user && !loading) {
+      router.replace('/already-logged-in');
+    }
+  }, [authLoading, user, loading, router]);
+
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (user) {
-      setError('Bạn đang đăng nhập. Vui lòng đăng xuất tài khoản hiện tại trước khi đăng nhập tài khoản khác.');
+      router.replace('/already-logged-in');
       return;
     }
     setError('');
@@ -67,28 +74,21 @@ export default function LoginPage() {
       // Nếu cần First Login Setup (ví dụ Sinh viên đăng nhập lần đầu với mật khẩu mặc định 123456789)
       if (res.requireFirstLoginSetup) {
         setSuccessMsg('Phát hiện đăng nhập lần đầu! Đang chuyển đến trang Thiết lập tài khoản...');
-        setTimeout(() => {
-          router.push('/first-login-setup');
-        }, 800);
+        router.replace('/first-login-setup');
         return;
       }
 
-      // Đăng nhập thành công -> Điều hướng tự động dựa trên Role do Backend trả về
+      // Đăng nhập thành công -> Điều hướng ngay lập tức dựa trên Role do Backend trả về
       const role = res.role || res.user?.role;
-      setSuccessMsg(`Đăng nhập thành công với vai trò ${role}! Đang chuyển hướng...`);
-
-      setTimeout(() => {
-        if (role === 'ADMIN') {
-          router.push('/admin');
-        } else if (role === 'INSTRUCTOR') {
-          router.push('/instructor');
-        } else {
-          router.push('/student');
-        }
-      }, 700);
+      if (role === 'ADMIN') {
+        router.replace('/admin');
+      } else if (role === 'INSTRUCTOR') {
+        router.replace('/instructor');
+      } else {
+        router.replace('/student');
+      }
     } catch (err: any) {
       setError(err.message || 'Đăng nhập không thành công. Vui lòng kiểm tra lại thông tin.');
-    } finally {
       setLoading(false);
     }
   };
@@ -109,70 +109,10 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {/* If user is already authenticated -> Show blocking card */}
-        {!authLoading && user ? (
-          <div className="bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-slate-200/80 relative overflow-hidden space-y-5 animate-in fade-in zoom-in-95">
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-500 via-brand-600 to-indigo-600" />
-
-            <div className="text-center space-y-2">
-              <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 mx-auto flex items-center justify-center">
-                <ShieldCheck className="w-7 h-7" />
-              </div>
-              <h2 className="text-lg font-black text-slate-900">Tài Khoản Đang Đăng Nhập</h2>
-              <p className="text-xs text-slate-500">
-                Hệ thống nhận diện bạn đã đăng nhập với thông tin sau:
-              </p>
-            </div>
-
-            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-1.5">
-              <div className="text-sm font-black text-slate-900">{user.full_name}</div>
-              <div className="text-xs text-slate-600 font-mono">
-                {user.email || user.student?.student_code || user.student_code}
-              </div>
-              <div className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-brand-50 text-brand-700 border border-brand-200">
-                Vai trò: {user.role === 'ADMIN' ? 'Quản trị viên' : user.role === 'INSTRUCTOR' ? 'Giảng viên' : 'Sinh viên'}
-              </div>
-            </div>
-
-            <div className="p-3.5 bg-amber-50 rounded-2xl border border-amber-200 text-xs text-amber-800 flex items-start gap-2.5 leading-relaxed">
-              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <span>
-                Để bảo vệ phiên làm việc và bảo mật tài khoản, bạn không thể đăng nhập tài khoản khác khi chưa đăng xuất tài khoản hiện tại.
-              </span>
-            </div>
-
-            <div className="space-y-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  if (user.role === 'ADMIN') router.push('/admin');
-                  else if (user.role === 'INSTRUCTOR') router.push('/instructor');
-                  else router.push('/student');
-                }}
-                className="w-full py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-md shadow-brand-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                Tiếp tục phiên với tài khoản này
-                <ArrowRight className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  logout(false);
-                  setError('');
-                  setSuccessMsg('Đã đăng xuất tài khoản hiện tại. Bạn có thể đăng nhập tài khoản mới.');
-                }}
-                className="w-full py-3 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                Đăng xuất tài khoản này để đăng nhập tài khoản khác
-              </button>
-            </div>
-          </div>
-        ) : (
-          /* Main Card */
-          <div className="bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-slate-200/80 relative overflow-hidden">
-            {/* Top Decorative bar */}
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-brand-600 via-indigo-600 to-purple-600" />
+        {/* Main Card */}
+        <div className="bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-slate-200/80 relative overflow-hidden">
+          {/* Top Decorative bar */}
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-brand-600 via-indigo-600 to-purple-600" />
 
           {/* Mode Switch Tabs (Email vs Mã số sinh viên - NO ROLE SELECTOR) */}
           <div className="grid grid-cols-2 p-1.5 bg-slate-100 rounded-2xl mb-6">
@@ -398,7 +338,6 @@ export default function LoginPage() {
             </div>
           </div>
         </div>
-        )}
 
         {/* Footer Note */}
         <p className="text-center text-xs text-slate-500 mt-6 font-medium">
