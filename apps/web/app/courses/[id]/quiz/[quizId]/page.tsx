@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../../../lib/auth-context';
 import { fetchApi } from '../../../../../lib/api';
+import { useModal } from '../../../../../lib/modal-context';
 import { HelpCircle, Clock, CheckCircle2, XCircle, ArrowLeft, RotateCcw, Award, CheckCheck, AlertTriangle, Shuffle, AlertCircle } from 'lucide-react';
 
 interface PreparedOption {
@@ -41,6 +42,7 @@ export default function QuizTakePage() {
   const params = useParams();
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
+  const { showAlert } = useModal();
   const courseId = params?.id as string;
   const quizId = params?.quizId as string;
 
@@ -177,7 +179,7 @@ export default function QuizTakePage() {
         setResult(res.data);
       }
     } catch (err: any) {
-      alert(err.message || 'Lỗi khi nộp bài');
+      showAlert(err.message || 'Lỗi khi nộp bài', 'error');
     } finally {
       setIsSubmitting(false);
     }

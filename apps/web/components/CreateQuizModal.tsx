@@ -22,6 +22,7 @@ import {
   Calendar
 } from 'lucide-react';
 import { fetchApi } from '../lib/api';
+import { useModal } from '../lib/modal-context';
 
 export interface QuestionDraft {
   content: string;
@@ -43,6 +44,7 @@ export default function CreateQuizModal({
   courseId,
   onQuizCreated
 }: Props) {
+  const { showAlert } = useModal();
   // Modes: 'manual' (Soạn thủ công), 'import' (Import từ file CSV/JSON/TXT), 'ai' (AI Studio Preview)
   const [activeTab, setActiveTab] = useState<'manual' | 'import' | 'ai'>('manual');
 
@@ -1304,7 +1306,7 @@ export default function CreateQuizModal({
               </span>
               <button
                 type="button"
-                onClick={() => alert('Giao diện sinh đề bằng AI đang trong chế độ thử nghiệm UI (Preview). Module AI RAG sẽ chính thức kết nối theo kế hoạch ở Tuần 9-11.')}
+                onClick={() => showAlert('Giao diện sinh đề bằng AI đang trong chế độ thử nghiệm UI (Preview). Module AI RAG sẽ chính thức kết nối theo kế hoạch ở Tuần 9-11.', 'info')}
                 className="px-5 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-xl font-bold shadow-md shadow-purple-500/20 hover:opacity-95 transition-opacity flex items-center gap-1.5"
               >
                 <Sparkles className="w-4 h-4" />
