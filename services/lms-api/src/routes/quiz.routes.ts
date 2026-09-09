@@ -8,11 +8,15 @@ import { recalculateCourseProgress } from '../services/course-progress.service';
 const router = Router();
 
 const createQuizSchema = z.object({
-  lesson_id: z.string().uuid(),
+  lesson_id: z.string().uuid().optional().nullable(),
   title: z.string().min(3),
   time_limit: z.number().int().min(1).default(15),
   pass_percentage: z.number().min(0).max(100).default(60.0),
-  shuffle_options: z.boolean().default(false)
+  shuffle_options: z.boolean().default(false),
+  allow_retake: z.boolean().default(true),
+  max_attempts: z.number().int().min(0).default(0),
+  start_date: z.string().datetime().optional().nullable().or(z.literal('')),
+  due_date: z.string().datetime().optional().nullable().or(z.literal(''))
 });
 
 const createQuestionSchema = z.object({
@@ -52,6 +56,12 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
       return res.status(404).json({ success: false, message: 'Bài kiểm tra không tồn tại.' });
     }
 
+    // User attempts for this quiz
+    const userAttempts = req.user ? await prisma.quiz_Attempts.findMany({
+      where: { quiz_id: id, user_id: req.user.id },
+      orderBy: { started_at: 'desc' }
+    }) : [];
+
     // Hide answers if student
     const sanitizedQuestions = quiz.questions.map((q) => {
       if (isTeacher) return q;
@@ -64,7 +74,9 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
       data: {
         quiz: {
           ...quiz,
-          questions: sanitizedQuestions
+          questions: sanitizedQuestions,
+          my_attempts: userAttempts,
+          my_attempts_count: userAttempts.length
         }
       }
     });
@@ -204,6 +216,40 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
 
     if (!quiz) {
       return res.status(404).json({ success: false, message: 'Quiz không tồn tại.' });
+    }
+
+    const now = new Date();
+    if (quiz.start_date && now < new Date(quiz.start_date)) {
+      return res.status(400).json({
+        success: false,
+        message: `Bài kiểm tra chưa mở. Thời gian bắt đầu: ${new Date(quiz.start_date).toLocaleString('vi-VN')}`
+      });
+    }
+
+    if (quiz.due_date && now > new Date(quiz.due_date)) {
+      return res.status(400).json({
+        success: false,
+        message: `Bài kiểm tra đã kết thúc vào lúc ${new Date(quiz.due_date).toLocaleString('vi-VN')}.`
+      });
+    }
+
+    // Check retake & max_attempts
+    const previousAttemptsCount = await prisma.quiz_Attempts.count({
+      where: { quiz_id: id, user_id: userId }
+    });
+
+    if (!quiz.allow_retake && previousAttemptsCount >= 1) {
+      return res.status(400).json({
+        success: false,
+        message: 'Bài kiểm tra này không cho phép làm lại.'
+      });
+    }
+
+    if (quiz.allow_retake && quiz.max_attempts > 0 && previousAttemptsCount >= quiz.max_attempts) {
+      return res.status(400).json({
+        success: false,
+        message: `Bạn đã đạt số lần làm bài tối đa (${quiz.max_attempts} lần).`
+      });
     }
 
     const totalQuestions = quiz.questions.length;
