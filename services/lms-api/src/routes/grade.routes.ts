@@ -23,46 +23,126 @@ const enterGradeSchema = z.object({
   feedback: z.string().optional().nullable(),
 });
 
+export interface FinalGradeResult {
+  finalScore: number | null;
+  regularAvg: number | null;
+  regularCount: number;
+  midtermScore: number | null;
+  finalExamScore: number | null;
+  isPendingFinal: boolean;
+  totalWeightWithGrades: number;
+  totalWeightConfigured: number;
+}
+
 /**
  * Helper: Compute weighted final score on scale of 10.0
- * Yêu cầu: Phải có điểm của bài đánh giá cuối kỳ (type === 'FINAL') thì mới hiện điểm tổng kết.
+ * 4 loại hình đánh giá:
+ * 1. Ôn tập (PRACTICE): 0% (không tính vào điểm tổng kết)
+ * 2. Thường kỳ (REGULAR / ASSIGNMENT / QUIZ / OTHER): Lấy trung bình cộng các cột chiếm 20%
+ * 3. Giữa kỳ (MIDTERM): 1 bài duy nhất, chiếm 30%
+ * 4. Cuối kỳ (FINAL): 1 bài duy nhất, chiếm 50%
+ * Yêu cầu: Phải có điểm của bài thi cuối kỳ (type === 'FINAL') thì mới hiện điểm tổng kết.
  */
 function computeWeightedFinalScore(
-  assessments: { id: string; max_score: number; weight: number; type?: AssessmentType | string }[],
+  assessments: { id: string; max_score: number; weight?: number; type?: AssessmentType | string }[],
   gradesMap: Map<string, number>
-): { finalScore: number | null; totalWeightWithGrades: number; totalWeightConfigured: number; isPendingFinal: boolean } {
-  let weightedSum = 0;
-  let totalWeightWithGrades = 0;
-  let totalWeightConfigured = 0;
+): FinalGradeResult {
+  const regularItems: { id: string; max_score: number }[] = [];
+  let midtermItem: { id: string; max_score: number } | null = null;
+  let finalItem: { id: string; max_score: number } | null = null;
 
-  // Kiểm tra xem khóa học có cột điểm Cuối kỳ (FINAL) không
-  const finalAssessment = assessments.find((a) => a.type === 'FINAL');
-  const hasFinalAssessment = Boolean(finalAssessment);
-  const hasFinalGrade = hasFinalAssessment && finalAssessment ? gradesMap.has(finalAssessment.id) : true;
-
-  for (const assess of assessments) {
-    totalWeightConfigured += assess.weight;
-    if (gradesMap.has(assess.id)) {
-      const score = gradesMap.get(assess.id)!;
-      // Convert score to 10-scale proportion: (score / max_score) * 10
-      const normalizedScore = (score / assess.max_score) * 10;
-      weightedSum += normalizedScore * (assess.weight / 100);
-      totalWeightWithGrades += assess.weight;
+  for (const a of assessments) {
+    const t = String(a.type || '').toUpperCase();
+    if (t === 'PRACTICE') {
+      continue;
+    } else if (t === 'MIDTERM') {
+      midtermItem = a;
+    } else if (t === 'FINAL') {
+      finalItem = a;
+    } else {
+      regularItems.push(a);
     }
   }
 
-  // Nếu khóa học có điểm cuối kỳ nhưng sinh viên chưa có điểm cuối kỳ -> Chưa hiển thị điểm tổng kết
-  if (hasFinalAssessment && !hasFinalGrade) {
-    return { finalScore: null, totalWeightWithGrades, totalWeightConfigured, isPendingFinal: true };
+  // 1. Tính trung bình các bài thường kỳ
+  const regularScoresOn10: number[] = [];
+  for (const r of regularItems) {
+    if (gradesMap.has(r.id)) {
+      const raw = gradesMap.get(r.id)!;
+      const on10 = (raw / (r.max_score || 10)) * 10;
+      regularScoresOn10.push(on10);
+    }
   }
 
-  if (totalWeightWithGrades === 0) {
-    return { finalScore: null, totalWeightWithGrades: 0, totalWeightConfigured, isPendingFinal: false };
+  const regularAvg =
+    regularScoresOn10.length > 0
+      ? Math.round((regularScoresOn10.reduce((s, val) => s + val, 0) / regularScoresOn10.length) * 100) / 100
+      : null;
+
+  // 2. Tính điểm Giữa kỳ (hệ 10)
+  let midtermScore: number | null = null;
+  if (midtermItem && gradesMap.has(midtermItem.id)) {
+    const raw = gradesMap.get(midtermItem.id)!;
+    midtermScore = Math.round(((raw / (midtermItem.max_score || 10)) * 10) * 100) / 100;
   }
 
-  // Final score on scale of 10
-  const final = Math.round((weightedSum / (totalWeightWithGrades / 100)) * 100) / 100;
-  return { finalScore: final, totalWeightWithGrades, totalWeightConfigured, isPendingFinal: false };
+  // 3. Tính điểm Cuối kỳ (hệ 10)
+  let finalExamScore: number | null = null;
+  if (finalItem && gradesMap.has(finalItem.id)) {
+    const raw = gradesMap.get(finalItem.id)!;
+    finalExamScore = Math.round(((raw / (finalItem.max_score || 10)) * 10) * 100) / 100;
+  }
+
+  // 4. Kiểm tra điều kiện bài Cuối kỳ
+  const hasFinalAssessment = Boolean(finalItem);
+  const hasFinalGrade = finalExamScore !== null;
+  const isPendingFinal = hasFinalAssessment && !hasFinalGrade;
+
+  if (isPendingFinal) {
+    return {
+      finalScore: null,
+      regularAvg,
+      regularCount: regularScoresOn10.length,
+      midtermScore,
+      finalExamScore: null,
+      isPendingFinal: true,
+      totalWeightWithGrades: (regularAvg !== null ? 20 : 0) + (midtermScore !== null ? 30 : 0),
+      totalWeightConfigured: (regularItems.length > 0 ? 20 : 0) + (midtermItem ? 30 : 0) + (finalItem ? 50 : 0),
+    };
+  }
+
+  // 5. Tính điểm tổng kết theo công thức chuẩn: (TB Thường kỳ * 0.2) + (Giữa kỳ * 0.3) + (Cuối kỳ * 0.5)
+  let weightedSum = 0;
+  let activeWeights = 0;
+
+  if (regularAvg !== null) {
+    weightedSum += regularAvg * 0.20;
+    activeWeights += 0.20;
+  }
+  if (midtermScore !== null) {
+    weightedSum += midtermScore * 0.30;
+    activeWeights += 0.30;
+  }
+  if (finalExamScore !== null) {
+    weightedSum += finalExamScore * 0.50;
+    activeWeights += 0.50;
+  }
+
+  let finalScore: number | null = null;
+  if (activeWeights > 0 && finalExamScore !== null) {
+    finalScore = Math.round((weightedSum / activeWeights) * 100) / 100;
+  }
+
+  return {
+    finalScore,
+    regularAvg,
+    regularCount: regularScoresOn10.length,
+    midtermScore,
+    finalExamScore,
+    isPendingFinal: false,
+    totalWeightWithGrades: Math.round(activeWeights * 100),
+    totalWeightConfigured: (regularItems.length > 0 ? 20 : 0) + (midtermItem ? 30 : 0) + (finalItem ? 50 : 0),
+  };
 }
 
 /**
@@ -131,7 +211,7 @@ gradeRouter.get(
           };
         }
 
-        const { finalScore, totalWeightWithGrades, totalWeightConfigured, isPendingFinal } = computeWeightedFinalScore(
+        const calculation = computeWeightedFinalScore(
           assessments,
           gradesMap
         );
@@ -165,11 +245,15 @@ gradeRouter.get(
             course_code: course.course_code,
             assessments: formattedAssessments,
             studentGrades: gradeDetails,
-            final_score: finalScore,
-            finalScore,
-            isPendingFinal,
-            totalWeightWithGrades,
-            totalWeightConfigured,
+            final_score: calculation.finalScore,
+            finalScore: calculation.finalScore,
+            regularAvg: calculation.regularAvg,
+            regularCount: calculation.regularCount,
+            midtermScore: calculation.midtermScore,
+            finalExamScore: calculation.finalExamScore,
+            isPendingFinal: calculation.isPendingFinal,
+            totalWeightWithGrades: calculation.totalWeightWithGrades,
+            totalWeightConfigured: calculation.totalWeightConfigured,
             progressPercentage: enrollment.progress_percentage, // Progress != Grade
           },
         });
@@ -233,7 +317,7 @@ gradeRouter.get(
         const gMap = studentGradesMap.get(student.id) || new Map();
         const gObj = studentGradeObjects.get(student.id) || {};
 
-        const { finalScore, totalWeightWithGrades, isPendingFinal } = computeWeightedFinalScore(assessments, gMap);
+        const calculation = computeWeightedFinalScore(assessments, gMap);
 
         return {
           student_id: student.id,
@@ -245,10 +329,13 @@ gradeRouter.get(
           enrollmentId: enr.id,
           progressPercentage: enr.progress_percentage,
           grades: gObj,
-          final_score: finalScore,
-          finalScore,
-          isPendingFinal,
-          totalWeightWithGrades,
+          final_score: calculation.finalScore,
+          finalScore: calculation.finalScore,
+          regularAvg: calculation.regularAvg,
+          midtermScore: calculation.midtermScore,
+          finalExamScore: calculation.finalExamScore,
+          isPendingFinal: calculation.isPendingFinal,
+          totalWeightWithGrades: calculation.totalWeightWithGrades,
         };
       });
 

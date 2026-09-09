@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Role, QuestionType, EnrollmentStatus } from '@prisma/client';
+import { Role, QuestionType, EnrollmentStatus, AssessmentType } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { recalculateCourseProgress } from '../services/course-progress.service';
@@ -310,21 +310,30 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
       });
 
       if (!assessment) {
-        const existingAssessments = await prisma.assessments.findMany({
-          where: { course_id: courseId },
-          select: { weight: true }
-        });
-        const currentTotalWeight = existingAssessments.reduce((sum, a) => sum + (a.weight || 0), 0);
-        const remainingWeight = Math.max(0, 100 - currentTotalWeight);
-        const assignedWeight = remainingWeight > 0 ? Math.min(10.0, remainingWeight) : 0;
+        let assessType: AssessmentType = AssessmentType.REGULAR;
+        let assessWeight = 20;
+
+        if (quiz.quiz_type === 'PRACTICE') {
+          assessType = AssessmentType.PRACTICE;
+          assessWeight = 0;
+        } else if (quiz.quiz_type === 'MIDTERM') {
+          assessType = AssessmentType.MIDTERM;
+          assessWeight = 30;
+        } else if (quiz.quiz_type === 'FINAL') {
+          assessType = AssessmentType.FINAL;
+          assessWeight = 50;
+        } else {
+          assessType = AssessmentType.REGULAR;
+          assessWeight = 20;
+        }
 
         assessment = await prisma.assessments.create({
           data: {
             course_id: courseId,
             title: quiz.title,
-            type: 'QUIZ',
+            type: assessType,
             max_score: 10.0,
-            weight: assignedWeight,
+            weight: assessWeight,
             quiz_id: id
           }
         });

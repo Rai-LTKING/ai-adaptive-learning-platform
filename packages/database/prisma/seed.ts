@@ -1,4 +1,4 @@
-import { PrismaClient, Role, CourseStatus, CourseLevel, QuestionType, EnrollmentStatus } from '@prisma/client';
+import { PrismaClient, Role, CourseStatus, CourseLevel, QuestionType, EnrollmentStatus, QuizType, AssessmentType } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
@@ -317,6 +317,7 @@ async function main() {
       title: 'Quiz 01: Kiến Trúc Microservices & Docker Containers',
       time_limit: 15,
       pass_percentage: 60.0,
+      quiz_type: QuizType.REGULAR,
       questions: {
         create: [
           {
@@ -372,6 +373,60 @@ async function main() {
     },
   });
 
+  const c1Midterm = await prisma.quizzes.create({
+    data: {
+      course_id: course1.id,
+      title: 'Kiểm Tra Giữa Kỳ: Thiết Kế Hệ Thống Microservices',
+      time_limit: 45,
+      pass_percentage: 50.0,
+      quiz_type: QuizType.MIDTERM,
+      due_date: new Date('2026-10-18T23:59:00Z'),
+      questions: {
+        create: [
+          {
+            content: 'Chiến lược phân tách cơ sở dữ liệu (Database Decomposition) phổ biến trong Microservices là gì?',
+            type: QuestionType.MCQ,
+            options: [
+              'A. Database per Service và Saga Pattern cho phân tán giao dịch',
+              'B. Shared Database cho toàn bộ các service',
+              'C. Không lưu trữ dữ liệu',
+              'D. Dùng chung 1 bảng users',
+            ],
+            correct_answer: 'A',
+            explanation: 'Database per Service kết hợp Saga Pattern giúp quản lý tính nhất quán dữ liệu phân tán.',
+          },
+        ],
+      },
+    },
+  });
+
+  const c1Final = await prisma.quizzes.create({
+    data: {
+      course_id: course1.id,
+      title: 'Thi Kết Thúc Học Phần: Kiến Trúc Microservices & Cloud-Native',
+      time_limit: 60,
+      pass_percentage: 50.0,
+      quiz_type: QuizType.FINAL,
+      due_date: new Date('2026-12-15T23:59:00Z'),
+      questions: {
+        create: [
+          {
+            content: 'Trong Kubernetes, Service Mesh (ví dụ Istio) hỗ trợ tính năng quan trọng nào?',
+            type: QuestionType.MCQ,
+            options: [
+              'A. Quản lý lưu lượng (Traffic Management), mTLS security và Observability giữa các service',
+              'B. Tự động viết unit tests',
+              'C. Quản lý tài khoản ngân hàng',
+              'D. Thay thế Docker engine',
+            ],
+            correct_answer: 'A',
+            explanation: 'Service Mesh cung cấp hạ tầng kết nối mTLS, định tuyến traffic canary và quan sát luồng gọi service.',
+          },
+        ],
+      },
+    },
+  });
+
   // 2 Assignments
   const c1Assign1 = await prisma.assignments.create({
     data: {
@@ -402,9 +457,9 @@ async function main() {
     data: {
       course_id: course1.id,
       title: 'Chuyên Cần & Tương Tác Lớp',
-      type: 'OTHER',
+      type: AssessmentType.REGULAR,
       max_score: 10.0,
-      weight: 10.0,
+      weight: 20.0,
       due_date: new Date('2026-11-25T00:00:00Z'),
     },
   });
@@ -413,7 +468,7 @@ async function main() {
     data: {
       course_id: course1.id,
       title: 'Quiz 01: Kiến Trúc Microservices',
-      type: 'QUIZ',
+      type: AssessmentType.REGULAR,
       max_score: 10.0,
       weight: 20.0,
       due_date: new Date('2026-09-28T23:59:00Z'),
@@ -425,9 +480,9 @@ async function main() {
     data: {
       course_id: course1.id,
       title: 'Bài tập 01: Thiết Kế API & DB',
-      type: 'ASSIGNMENT',
+      type: AssessmentType.REGULAR,
       max_score: 10.0,
-      weight: 30.0,
+      weight: 20.0,
       due_date: new Date('2026-09-25T23:59:00Z'),
       assignment_id: c1Assign1.id,
     },
@@ -437,11 +492,35 @@ async function main() {
     data: {
       course_id: course1.id,
       title: 'Bài tập 02: Message Queue & Redis Cache',
-      type: 'ASSIGNMENT',
+      type: AssessmentType.REGULAR,
       max_score: 10.0,
-      weight: 40.0,
+      weight: 20.0,
       due_date: new Date('2026-10-15T23:59:00Z'),
       assignment_id: c1Assign2.id,
+    },
+  });
+
+  const c1AssessMidterm = await prisma.assessments.create({
+    data: {
+      course_id: course1.id,
+      title: 'Kiểm Tra Giữa Kỳ: Microservices',
+      type: AssessmentType.MIDTERM,
+      max_score: 10.0,
+      weight: 30.0,
+      due_date: new Date('2026-10-18T23:59:00Z'),
+      quiz_id: c1Midterm.id,
+    },
+  });
+
+  const c1AssessFinal = await prisma.assessments.create({
+    data: {
+      course_id: course1.id,
+      title: 'Thi Kết Thúc Học Phần: Microservices',
+      type: AssessmentType.FINAL,
+      max_score: 10.0,
+      weight: 50.0,
+      due_date: new Date('2026-12-15T23:59:00Z'),
+      quiz_id: c1Final.id,
     },
   });
 
@@ -566,6 +645,7 @@ async function main() {
       title: 'Quiz 01: Công Nghệ RAG & Vector Embeddings',
       time_limit: 15,
       pass_percentage: 60.0,
+      quiz_type: QuizType.REGULAR,
       questions: {
         create: [
           {
@@ -629,7 +709,7 @@ async function main() {
       title: 'Bài tập 01: Xây Dựng AI Chatbot Tra Cứu Giáo Trình Môn Học',
       description: 'Viết module phân tích tài liệu PDF, phân đoạn văn bản và lưu vào Vector Store để trả lời câu hỏi.',
       max_score: 10.0,
-      weight: 25.0,
+      weight: 20.0,
       due_date: new Date('2026-10-10T23:59:00Z'),
     },
   });
@@ -641,7 +721,7 @@ async function main() {
       title: 'Bài tập 02: Thuật Toán Gợi Ý Bài Học Thích Ứng (Adaptive Recommendation)',
       description: 'Xây dựng thuật toán phân tích kết quả quiz để đề xuất bài học tiếp theo phù hợp với điểm yếu của học viên.',
       max_score: 10.0,
-      weight: 35.0,
+      weight: 20.0,
       due_date: new Date('2026-11-05T23:59:00Z'),
     },
   });
@@ -651,9 +731,9 @@ async function main() {
     data: {
       course_id: course2.id,
       title: 'Chuyên Cần & Thảo Luận AI',
-      type: 'OTHER',
+      type: AssessmentType.REGULAR,
       max_score: 10.0,
-      weight: 10.0,
+      weight: 20.0,
       due_date: new Date('2026-11-20T00:00:00Z'),
     },
   });
@@ -661,7 +741,7 @@ async function main() {
     data: {
       course_id: course2.id,
       title: 'Quiz 01: RAG & Vector Embeddings',
-      type: 'QUIZ',
+      type: AssessmentType.REGULAR,
       max_score: 10.0,
       weight: 20.0,
       due_date: new Date('2026-09-30T23:59:00Z'),
@@ -672,9 +752,9 @@ async function main() {
     data: {
       course_id: course2.id,
       title: 'Bài tập 01: Xây Dựng AI Chatbot Tra Cứu',
-      type: 'ASSIGNMENT',
+      type: AssessmentType.REGULAR,
       max_score: 10.0,
-      weight: 35.0,
+      weight: 20.0,
       due_date: new Date('2026-10-10T23:59:00Z'),
       assignment_id: c2Assign1.id,
     },
@@ -683,9 +763,9 @@ async function main() {
     data: {
       course_id: course2.id,
       title: 'Bài tập 02: Thuật Toán Gợi Ý Thích Ứng',
-      type: 'ASSIGNMENT',
+      type: AssessmentType.REGULAR,
       max_score: 10.0,
-      weight: 35.0,
+      weight: 20.0,
       due_date: new Date('2026-11-05T23:59:00Z'),
       assignment_id: c2Assign2.id,
     },
@@ -782,7 +862,28 @@ async function main() {
     },
   });
 
-  // 1 Quiz
+  // Quizzes for Course 3: Practice, Regular, Midterm, Final
+  const c3QuizPractice = await prisma.quizzes.create({
+    data: {
+      course_id: course3.id,
+      title: 'Ôn tập: Nền Tảng TypeScript & Modern ES6+',
+      time_limit: 10,
+      pass_percentage: 50.0,
+      quiz_type: QuizType.PRACTICE,
+      questions: {
+        create: [
+          {
+            content: 'Trong TypeScript, kiểu dữ liệu nào đại diện cho tập hợp giá trị không thể thay đổi?',
+            type: QuestionType.MCQ,
+            options: ['A. readonly tuple / as const', 'B. let', 'C. any', 'D. var'],
+            correct_answer: 'A',
+            explanation: 'Dùng "as const" hoặc modifier "readonly" để tạo kiểu bất biến.',
+          },
+        ],
+      },
+    },
+  });
+
   const c3Quiz = await prisma.quizzes.create({
     data: {
       course_id: course3.id,
@@ -790,6 +891,7 @@ async function main() {
       title: 'Quiz 01: Next.js 14 App Router & TypeScript Core',
       time_limit: 15,
       pass_percentage: 60.0,
+      quiz_type: QuizType.REGULAR,
       questions: {
         create: [
           {
@@ -845,6 +947,60 @@ async function main() {
     },
   });
 
+  const c3Midterm = await prisma.quizzes.create({
+    data: {
+      course_id: course3.id,
+      title: 'Kiểm Tra Giữa Kỳ: Lập Trình Next.js 14 & State Management',
+      time_limit: 45,
+      pass_percentage: 50.0,
+      quiz_type: QuizType.MIDTERM,
+      due_date: new Date('2026-10-20T23:59:00Z'),
+      questions: {
+        create: [
+          {
+            content: 'Kỹ thuật nào trong Next.js giúp giảm kích thước gói JavaScript tải về trình duyệt client nhất?',
+            type: QuestionType.MCQ,
+            options: [
+              'A. Sử dụng React Server Components cho các phần tĩnh và chỉ dùng Client Components ở nơi có tương tác',
+              'B. Import tất cả thư viện vào layout',
+              'C. Tắt tính năng nén gzip',
+              'D. Dùng inline base64 cho tất cả ảnh',
+            ],
+            correct_answer: 'A',
+            explanation: 'RSC chạy hoàn toàn trên server, mã nguồn thư viện không bị đóng gói vào bundle gửi về client.',
+          },
+        ],
+      },
+    },
+  });
+
+  const c3Final = await prisma.quizzes.create({
+    data: {
+      course_id: course3.id,
+      title: 'Thi Kết Thúc Học Phần: Next.js 14 & Fullstack Production Deployment',
+      time_limit: 60,
+      pass_percentage: 50.0,
+      quiz_type: QuizType.FINAL,
+      due_date: new Date('2026-11-28T23:59:00Z'),
+      questions: {
+        create: [
+          {
+            content: 'Để bảo mật JWT HttpOnly Cookie chống lại tấn công XSS và CSRF, cấu hình cờ cookie nào sau đây là chuẩn nhất?',
+            type: QuestionType.MCQ,
+            options: [
+              'A. httpOnly: true, secure: true, sameSite: "lax" hoặc "strict"',
+              'B. httpOnly: false, secure: false',
+              'C. Lưu JWT vào localStorage và không đặt cờ gì',
+              'D. Đính kèm token vào URL query parameter',
+            ],
+            correct_answer: 'A',
+            explanation: 'HttpOnly ngăn JavaScript truy cập cướp token, Secure đảm bảo chỉ gửi qua HTTPS và SameSite chống tấn công CSRF.',
+          },
+        ],
+      },
+    },
+  });
+
   // 2 Assignments
   const c3Assign1 = await prisma.assignments.create({
     data: {
@@ -853,7 +1009,7 @@ async function main() {
       title: 'Bài tập 01: Xây Dựng Trang Chi Tiết Khóa Học Với Next.js 14 & Tailwind',
       description: 'Thiết kế giao diện trang khóa học chuẩn UX/UI gồm banner, danh sách tab, thanh tiến độ và thông tin giảng viên.',
       max_score: 10.0,
-      weight: 30.0,
+      weight: 20.0,
       due_date: new Date('2026-09-24T23:59:00Z'),
     },
   });
@@ -865,53 +1021,92 @@ async function main() {
       title: 'Bài tập 02: Tích Hợp Xác Thực JWT Đa Phân Quyền & Route Guard Middleware',
       description: 'Viết Next.js Middleware để chặn các trang nhạy cảm theo Role: STUDENT, INSTRUCTOR, ADMIN.',
       max_score: 10.0,
-      weight: 40.0,
+      weight: 20.0,
       due_date: new Date('2026-10-25T23:59:00Z'),
     },
   });
 
-  // Assessments for Course 3
-  await prisma.assessments.create({
+  // Assessments for Course 3 (Standard 4 Categories)
+  const c3AssessLab = await prisma.assessments.create({
     data: {
       course_id: course3.id,
       title: 'Chuyên Cần & Thực Hành Lab',
-      type: 'OTHER',
+      type: AssessmentType.REGULAR,
       max_score: 10.0,
-      weight: 10.0,
+      weight: 20.0,
       due_date: new Date('2026-11-20T00:00:00Z'),
     },
   });
-  await prisma.assessments.create({
+
+  const c3AssessQuiz = await prisma.assessments.create({
     data: {
       course_id: course3.id,
       title: 'Quiz 01: Next.js 14 App Router',
-      type: 'QUIZ',
+      type: AssessmentType.REGULAR,
       max_score: 10.0,
       weight: 20.0,
       due_date: new Date('2026-09-27T23:59:00Z'),
       quiz_id: c3Quiz.id,
     },
   });
-  await prisma.assessments.create({
+
+  const c3AssessA1 = await prisma.assessments.create({
     data: {
       course_id: course3.id,
       title: 'Bài tập 01: Giao Diện Khóa Học Next.js',
-      type: 'ASSIGNMENT',
+      type: AssessmentType.REGULAR,
       max_score: 10.0,
-      weight: 35.0,
+      weight: 20.0,
       due_date: new Date('2026-09-24T23:59:00Z'),
       assignment_id: c3Assign1.id,
     },
   });
-  await prisma.assessments.create({
+
+  const c3AssessA2 = await prisma.assessments.create({
     data: {
       course_id: course3.id,
       title: 'Bài tập 02: Xác Thực JWT & Middleware',
-      type: 'ASSIGNMENT',
+      type: AssessmentType.REGULAR,
       max_score: 10.0,
-      weight: 35.0,
+      weight: 20.0,
       due_date: new Date('2026-10-25T23:59:00Z'),
       assignment_id: c3Assign2.id,
+    },
+  });
+
+  const c3AssessMidterm = await prisma.assessments.create({
+    data: {
+      course_id: course3.id,
+      title: 'Kiểm Tra Giữa Kỳ: Next.js 14',
+      type: AssessmentType.MIDTERM,
+      max_score: 10.0,
+      weight: 30.0,
+      due_date: new Date('2026-10-20T23:59:00Z'),
+      quiz_id: c3Midterm.id,
+    },
+  });
+
+  const c3AssessFinal = await prisma.assessments.create({
+    data: {
+      course_id: course3.id,
+      title: 'Thi Kết Thúc Học Phần: Next.js 14',
+      type: AssessmentType.FINAL,
+      max_score: 10.0,
+      weight: 50.0,
+      due_date: new Date('2026-11-28T23:59:00Z'),
+      quiz_id: c3Final.id,
+    },
+  });
+
+  await prisma.assessments.create({
+    data: {
+      course_id: course3.id,
+      title: 'Ôn tập Nền Tảng TypeScript',
+      type: AssessmentType.PRACTICE,
+      max_score: 10.0,
+      weight: 0.0,
+      due_date: new Date('2026-09-20T23:59:00Z'),
+      quiz_id: c3QuizPractice.id,
     },
   });
 
@@ -1014,6 +1209,7 @@ async function main() {
       title: 'Quiz 01: Quy Trình Phát Triển Agile/Scrum',
       time_limit: 15,
       pass_percentage: 60.0,
+      quiz_type: QuizType.REGULAR,
       questions: {
         create: [
           {
@@ -1077,7 +1273,7 @@ async function main() {
       title: 'Bài tập 01: Phối Hợp Nhánh & Xử Lý Merge Conflict Chuẩn Git Flow',
       description: 'Thực hành tạo nhánh tính năng, giải quyết xung đột mã nguồn và tạo Pull Request có mô tả chuẩn.',
       max_score: 10.0,
-      weight: 30.0,
+      weight: 20.0,
       due_date: new Date('2026-10-08T23:59:00Z'),
     },
   });
@@ -1089,7 +1285,7 @@ async function main() {
       title: 'Bài tập 02: Viết GitHub Actions Workflow Tự Động Kiểm Thử & Build Docker',
       description: 'Xây dựng file workflow .github/workflows/ci.yml kiểm định mã nguồn Node.js.',
       max_score: 10.0,
-      weight: 40.0,
+      weight: 20.0,
       due_date: new Date('2026-11-12T23:59:00Z'),
     },
   });
@@ -1099,9 +1295,9 @@ async function main() {
     data: {
       course_id: course4.id,
       title: 'Chuyên Cần & Họp Daily Scrum',
-      type: 'OTHER',
+      type: AssessmentType.REGULAR,
       max_score: 10.0,
-      weight: 10.0,
+      weight: 20.0,
       due_date: new Date('2026-12-15T00:00:00Z'),
     },
   });
@@ -1109,7 +1305,7 @@ async function main() {
     data: {
       course_id: course4.id,
       title: 'Quiz 01: Quy Trình Agile/Scrum',
-      type: 'QUIZ',
+      type: AssessmentType.REGULAR,
       max_score: 10.0,
       weight: 20.0,
       due_date: new Date('2026-09-29T23:59:00Z'),
@@ -1120,9 +1316,9 @@ async function main() {
     data: {
       course_id: course4.id,
       title: 'Bài tập 01: Git Flow & Merge Conflict',
-      type: 'ASSIGNMENT',
+      type: AssessmentType.REGULAR,
       max_score: 10.0,
-      weight: 35.0,
+      weight: 20.0,
       due_date: new Date('2026-10-08T23:59:00Z'),
       assignment_id: c4Assign1.id,
     },
@@ -1131,9 +1327,9 @@ async function main() {
     data: {
       course_id: course4.id,
       title: 'Bài tập 02: CI/CD Pipeline GitHub Actions',
-      type: 'ASSIGNMENT',
+      type: AssessmentType.REGULAR,
       max_score: 10.0,
-      weight: 35.0,
+      weight: 20.0,
       due_date: new Date('2026-11-12T23:59:00Z'),
       assignment_id: c4Assign2.id,
     },
@@ -1287,14 +1483,16 @@ async function main() {
       graded_by: instructorUser.id,
     },
   });
-  await prisma.quiz_Attempts.create({
-    data: {
-      quiz_id: c3Quiz.id,
-      user_id: student1.id,
-      score: 10.0,
-      total_correct: 4,
-      is_passed: true,
-    },
+  // Quiz attempts for student1
+  await prisma.quiz_Attempts.createMany({
+    data: [
+      { quiz_id: c1Quiz.id, user_id: student1.id, score: 10.0, total_correct: 4, is_passed: true },
+      { quiz_id: c1Midterm.id, user_id: student1.id, score: 8.0, total_correct: 1, is_passed: true },
+      { quiz_id: c3QuizPractice.id, user_id: student1.id, score: 10.0, total_correct: 1, is_passed: true },
+      { quiz_id: c3Quiz.id, user_id: student1.id, score: 10.0, total_correct: 4, is_passed: true },
+      { quiz_id: c3Midterm.id, user_id: student1.id, score: 8.5, total_correct: 1, is_passed: true },
+      { quiz_id: c3Final.id, user_id: student1.id, score: 9.0, total_correct: 1, is_passed: true },
+    ],
   });
 
   // --- Khóa 4 (SE305 - Agile & DevOps): Hoàn thành Bài 1
@@ -1332,12 +1530,32 @@ async function main() {
   // Nhập điểm Sổ điểm (Grades table)
   await prisma.grades.createMany({
     data: [
+      // Khóa 1 (INT3306): An có điểm Thường kỳ (Chuyên cần 9.5, Quiz 10.0, BT1 9.0, BT2 8.5) và Giữa kỳ 8.0, CHỜ Cuối kỳ
       { assessment_id: c1AssessAttendance.id, user_id: student1.id, score: 9.5, feedback: 'Tham gia đầy đủ các buổi học trực tuyến', graded_by: instructorUser.id },
-      { assessment_id: c1AssessA1.id, user_id: student1.id, score: 9.0, feedback: 'Thiết kế ERD chuẩn hóa 3NF', graded_by: instructorUser.id },
       { assessment_id: c1AssessQuiz.id, user_id: student1.id, score: 10.0, feedback: 'Đạt điểm tối đa trắc nghiệm', graded_by: instructorUser.id },
+      { assessment_id: c1AssessA1.id, user_id: student1.id, score: 9.0, feedback: 'Thiết kế ERD chuẩn hóa 3NF', graded_by: instructorUser.id },
+      { assessment_id: c1AssessA2.id, user_id: student1.id, score: 8.5, feedback: 'Cấu hình RabbitMQ hoạt động tốt', graded_by: instructorUser.id },
+      { assessment_id: c1AssessMidterm.id, user_id: student1.id, score: 8.0, feedback: 'Thiết kế hệ thống microservices tốt', graded_by: instructorUser.id },
+
+      // Khóa 1: Sinh viên 4 và 5
       { assessment_id: c1AssessAttendance.id, user_id: student4.id, score: 8.5, feedback: 'Chuyên cần tốt', graded_by: instructorUser.id },
       { assessment_id: c1AssessA1.id, user_id: student4.id, score: 8.5, feedback: 'Bài làm đạt yêu cầu', graded_by: instructorUser.id },
       { assessment_id: c1AssessAttendance.id, user_id: student5.id, score: 9.0, feedback: 'Tương tác sôi nổi trên lớp', graded_by: instructorUser.id },
+
+      // Khóa 3 (WEB204): An có ĐẦY ĐỦ 4 hạng mục (Thường kỳ avg 9.5 -> 20%, Giữa kỳ 8.5 -> 30%, Cuối kỳ 9.0 -> 50%) -> GPA = 8.95 (Xuất sắc)
+      { assessment_id: c3AssessLab.id, user_id: student1.id, score: 10.0, feedback: 'Thực hành Lab đầy đủ, hoàn thành trước hạn', graded_by: instructorUser.id },
+      { assessment_id: c3AssessQuiz.id, user_id: student1.id, score: 9.5, feedback: 'Nắm vững kiến thức React Server Components', graded_by: instructorUser.id },
+      { assessment_id: c3AssessA1.id, user_id: student1.id, score: 9.5, feedback: 'Giao diện cực kỳ đẹp mắt, responsive mượt mà', graded_by: instructorUser.id },
+      { assessment_id: c3AssessA2.id, user_id: student1.id, score: 9.0, feedback: 'Cấu hình bảo mật tốt', graded_by: instructorUser.id },
+      { assessment_id: c3AssessMidterm.id, user_id: student1.id, score: 8.5, feedback: 'Làm bài giữa kỳ mạch lạc', graded_by: instructorUser.id },
+      { assessment_id: c3AssessFinal.id, user_id: student1.id, score: 9.0, feedback: 'Thi kết thúc học phần xuất sắc', graded_by: instructorUser.id },
+
+      // Khóa 3: Sinh viên 4
+      { assessment_id: c3AssessLab.id, user_id: student4.id, score: 8.0, feedback: 'Thực hành khá', graded_by: instructorUser.id },
+      { assessment_id: c3AssessQuiz.id, user_id: student4.id, score: 7.5, feedback: 'Cần ôn lại App Router', graded_by: instructorUser.id },
+      { assessment_id: c3AssessA1.id, user_id: student4.id, score: 8.0, feedback: 'Giao diện tốt', graded_by: instructorUser.id },
+      { assessment_id: c3AssessMidterm.id, user_id: student4.id, score: 7.5, feedback: 'Đạt yêu cầu', graded_by: instructorUser.id },
+      { assessment_id: c3AssessFinal.id, user_id: student4.id, score: 8.0, feedback: 'Thi đạt điểm khá', graded_by: instructorUser.id },
     ],
   });
 
