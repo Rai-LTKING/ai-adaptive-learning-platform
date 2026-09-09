@@ -77,11 +77,11 @@ export default function QuizTakePage() {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const handleSelectOption = (questionId: string, option: string) => {
+  const handleSelectOption = (questionId: string, letter: string) => {
     if (result) return; // Prevent change after submit
     setSelectedAnswers((prev) => ({
       ...prev,
-      [questionId]: option
+      [questionId]: letter
     }));
   };
 
@@ -267,14 +267,13 @@ export default function QuizTakePage() {
                 {q.options?.map((opt: string, optIndex: number) => {
                   const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
                   const letter = LETTERS[optIndex] || '';
-                  const isChecked = selected === opt || selected === letter;
+                  const isChecked = selected === letter;
 
                   const isCorrectAnswer = Boolean(
                     result && (
                       q.correctAnswer?.toUpperCase() === letter ||
+                      (q.correctAnswer && LETTERS.indexOf(q.correctAnswer.toUpperCase()) === optIndex) ||
                       q.correctAnswer?.toLowerCase() === opt.toLowerCase() ||
-                      opt.toLowerCase() === q.correctAnswer?.toLowerCase() ||
-                      opt.startsWith(q.correctAnswer) ||
                       opt.toLowerCase().startsWith(q.correctAnswer?.toLowerCase() + '.') ||
                       opt.toLowerCase().startsWith(q.correctAnswer?.toLowerCase() + ':') ||
                       opt.toLowerCase().startsWith(q.correctAnswer?.toLowerCase() + ' ')
@@ -300,7 +299,7 @@ export default function QuizTakePage() {
                       key={optIndex}
                       type="button"
                       disabled={!!result}
-                      onClick={() => handleSelectOption(q.id, opt)}
+                      onClick={() => handleSelectOption(q.id || q.questionId, letter)}
                       className={`w-full text-left p-3.5 rounded-xl border text-xs sm:text-sm transition-all flex items-center justify-between ${optionStyle}`}
                     >
                       <div className="flex items-center gap-3">
