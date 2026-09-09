@@ -32,7 +32,8 @@ app.use(cors({
   origin: '*',
   credentials: true
 }));
-app.use(express.json());
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 // Request logging in dev
 app.use((req, res, next) => {
@@ -66,9 +67,15 @@ app.use('/api', assignmentRouter);
 // Global Error Handler
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error('Unhandled Server Error:', err);
-  res.status(500).json({
+  if (err.type === 'entity.too.large' || err.status === 413) {
+    return res.status(413).json({
+      success: false,
+      message: 'Dung lượng dữ liệu bài học gửi lên quá lớn (vượt quá giới hạn 50MB).',
+    });
+  }
+  res.status(err.status || 500).json({
     success: false,
-    message: 'Đã xảy ra lỗi máy chủ nội bộ.',
+    message: err.message || 'Đã xảy ra lỗi máy chủ nội bộ.',
     error: process.env.NODE_ENV === 'development' ? err.message : undefined
   });
 });
