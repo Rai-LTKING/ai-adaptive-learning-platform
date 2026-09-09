@@ -47,6 +47,7 @@ export default function CreateQuizModal({
   const [title, setTitle] = useState('');
   const [timeLimit, setTimeLimit] = useState(15);
   const [passPercentage, setPassPercentage] = useState(60);
+  const [dueDate, setDueDate] = useState('');
 
   // Manual Form States
   const [questions, setQuestions] = useState<QuestionDraft[]>([
@@ -346,6 +347,14 @@ export default function CreateQuizModal({
       }
     }
 
+    if (dueDate) {
+      const selectedDue = new Date(dueDate);
+      if (isNaN(selectedDue.getTime()) || selectedDue <= new Date()) {
+        setError('Hạn chót làm bài kiểm tra phải lớn hơn thời điểm hiện tại.');
+        return;
+      }
+    }
+
     setSaving(true);
     setError(null);
     try {
@@ -355,6 +364,7 @@ export default function CreateQuizModal({
           title: title.trim(),
           time_limit: Number(timeLimit),
           pass_percentage: Number(passPercentage),
+          due_date: dueDate ? new Date(dueDate).toISOString() : undefined,
           is_ai_generated: false,
           questions: questions.map(q => ({
             content: q.content.trim(),
@@ -470,9 +480,9 @@ export default function CreateQuizModal({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">Thời gian làm bài (phút)</label>
+                  <label className="block font-bold text-slate-700 mb-1.5">Thời gian làm bài (phút) *</label>
                   <input
                     type="number"
                     min="1"
@@ -484,7 +494,7 @@ export default function CreateQuizModal({
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">Tỷ lệ % để đạt (Pass %)</label>
+                  <label className="block font-bold text-slate-700 mb-1.5">Tỷ lệ % để đạt (Pass %) *</label>
                   <input
                     type="number"
                     min="0"
@@ -492,6 +502,17 @@ export default function CreateQuizModal({
                     value={passPercentage}
                     onChange={e => setPassPercentage(Number(e.target.value))}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-bold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Hạn chót nộp bài (Tùy chọn)</label>
+                  <input
+                    type="datetime-local"
+                    min={new Date().toISOString().slice(0, 16)}
+                    value={dueDate}
+                    onChange={e => setDueDate(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                   />
                 </div>
               </div>

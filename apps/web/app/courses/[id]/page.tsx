@@ -251,6 +251,12 @@ export default function CourseDetailPage() {
       return;
     }
 
+    const selectedDue = new Date(newAssignDueDate);
+    if (isNaN(selectedDue.getTime()) || selectedDue <= new Date()) {
+      alert('Hạn nộp bài tập phải lớn hơn thời điểm hiện tại.');
+      return;
+    }
+
     setCreatingAssign(true);
     try {
       const res = await fetchApi(`/courses/${courseId}/assignments`, {
@@ -1156,6 +1162,7 @@ export default function CourseDetailPage() {
                   <label className="block font-bold text-slate-700 mb-1.5">Hạn nộp bài *</label>
                   <input
                     type="datetime-local"
+                    min={new Date().toISOString().slice(0, 16)}
                     required
                     value={newAssignDueDate}
                     onChange={(e) => setNewAssignDueDate(e.target.value)}
