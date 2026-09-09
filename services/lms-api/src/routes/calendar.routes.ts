@@ -25,7 +25,8 @@ const createEventSchema = z.object({
 calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const user = req.user!;
-    const { course_id, month, year, type } = req.query;
+    const { course_id, month, year, type, all } = req.query;
+    const isAll = all === 'true';
 
     const currentYear = year ? parseInt(year as string, 10) : new Date().getFullYear();
     const currentMonth = month ? parseInt(month as string, 10) : new Date().getMonth() + 1;
@@ -126,7 +127,9 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
     // 1. Query explicitly registered Calendar_Events (either start_time or end_time falling in month window)
     const whereEvent: any = {
       course_id: { in: eligibleCourseIds },
-      OR: [
+    };
+    if (!isAll) {
+      whereEvent.OR = [
         {
           start_time: {
             gte: startDate,
@@ -139,8 +142,8 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
             lte: endDate,
           },
         },
-      ],
-    };
+      ];
+    }
     if (type) {
       whereEvent.event_type = type as CalendarEventType;
     }
@@ -195,7 +198,7 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
     for (const a of activeAssignments) {
       if (!a.due_date) continue;
       const dueTime = new Date(a.due_date).getTime();
-      if (dueTime < startDate.getTime() || dueTime > endDate.getTime()) continue;
+      if (!isAll && (dueTime < startDate.getTime() || dueTime > endDate.getTime())) continue;
       if (existingAssignmentIds.has(a.id)) continue;
 
       let studentSub = null;
@@ -234,16 +237,20 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
     }
 
     // 3. Query Quizzes due in this window (only active quizzes from assessments not already in Calendar_Events)
+    const whereQuizAssess: any = {
+      course_id: { in: eligibleCourseIds },
+      type: 'QUIZ',
+      quiz_id: { not: null },
+    };
+    if (!isAll) {
+      whereQuizAssess.due_date = {
+        gte: startDate,
+        lte: endDate,
+      };
+    }
+
     const quizAssessments = await prisma.assessments.findMany({
-      where: {
-        course_id: { in: eligibleCourseIds },
-        type: 'QUIZ',
-        quiz_id: { not: null },
-        due_date: {
-          gte: startDate,
-          lte: endDate,
-        },
-      },
+      where: whereQuizAssess,
       include: {
         course: {
           select: { id: true, title: true, course_code: true },
