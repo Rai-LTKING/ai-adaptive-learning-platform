@@ -576,3 +576,69 @@ assignmentRouter.get(
     }
   }
 );
+
+/**
+ * DELETE /api/assignments/:id
+ * Delete assignment and cascade delete calendar events and assessments
+ */
+const deleteAssignmentHandler = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const user = req.user!;
+    const { id } = req.params;
+
+    const assignment = await prisma.assignments.findUnique({
+      where: { id },
+      include: { course: true },
+    });
+
+    if (!assignment) {
+      return res.status(404).json({ success: false, message: 'Bài tập không tồn tại.' });
+    }
+
+    if (user.role === Role.INSTRUCTOR && assignment.course.instructor_id !== user.id) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền xóa bài tập của khóa học này.' });
+    }
+
+    // 1. Delete linked calendar events
+    const calEvents = await prisma.calendar_Events.findMany({
+      where: { course_id: assignment.course_id },
+    });
+    const matchedCalEventIds = calEvents
+      .filter((e) => {
+        const meta = (e.metadata as any) || {};
+        return meta.assignment_id === id || (e.title && e.title.includes(assignment.title));
+      })
+      .map((e) => e.id);
+
+    if (matchedCalEventIds.length > 0) {
+      await prisma.calendar_Events.deleteMany({
+        where: { id: { in: matchedCalEventIds } },
+      });
+    }
+
+    // 2. Delete linked assessment in Gradebook
+    await prisma.assessments.deleteMany({
+      where: {
+        course_id: assignment.course_id,
+        OR: [
+          { assignment_id: id },
+          { title: assignment.title, type: 'ASSIGNMENT' },
+        ],
+      },
+    });
+
+    // 3. Delete submissions
+    await prisma.assignment_Submissions.deleteMany({ where: { assignment_id: id } });
+
+    // 4. Delete the assignment
+    await prisma.assignments.delete({ where: { id } });
+
+    return res.json({ success: true, message: 'Đã xóa bài tập và đồng bộ xóa khỏi Lịch học & Sổ điểm thành công.' });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+assignmentRouter.delete('/assignments/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), deleteAssignmentHandler);
+assignmentRouter.delete('/courses/:courseId/assignments/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), deleteAssignmentHandler);
+
