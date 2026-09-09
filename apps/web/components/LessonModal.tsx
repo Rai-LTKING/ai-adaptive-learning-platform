@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { fetchApi, uploadFileApi } from '../lib/api';
 import RichTextEditor from './RichTextEditor';
+import { useModal } from '../lib/modal-context';
 
 interface LessonModalProps {
   isOpen: boolean;
@@ -46,6 +47,7 @@ export default function LessonModal({
   lesson,
   onSuccess,
 }: LessonModalProps) {
+  const { showAlert, showConfirm } = useModal();
   const isEditing = Boolean(lesson);
 
   const [activeTab, setActiveTab] = useState<'content' | 'video' | 'preview'>('content');
@@ -151,7 +153,9 @@ export default function LessonModal({
     }
   };
 
-  const handleRemoveUploadedVideo = () => {
+  const handleRemoveUploadedVideo = async () => {
+    const confirmed = await showConfirm('Bạn có chắc chắn muốn gỡ video bài giảng này không?');
+    if (!confirmed) return;
     setVideoUrl('');
     setUploadedFileName(null);
     if (fileInputRef.current) {
@@ -162,7 +166,9 @@ export default function LessonModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
-      setError('Vui lòng nhập tiêu đề bài học.');
+      const msg = 'Vui lòng nhập tiêu đề bài học.';
+      setError(msg);
+      showAlert(msg, 'warning');
       setActiveTab('content');
       return;
     }
@@ -184,10 +190,13 @@ export default function LessonModal({
         });
 
         if (res.success) {
+          showAlert('Cập nhật bài học thành công!', 'success');
           onSuccess();
           onClose();
         } else {
-          setError(res.message || 'Không thể cập nhật bài học.');
+          const msg = res.message || 'Không thể cập nhật bài học.';
+          setError(msg);
+          showAlert(msg, 'error');
         }
       } else {
         const res = await fetchApi(`/lessons/course/${courseId}`, {
@@ -203,14 +212,19 @@ export default function LessonModal({
         });
 
         if (res.success) {
+          showAlert('Tạo bài học mới thành công!', 'success');
           onSuccess();
           onClose();
         } else {
-          setError(res.message || 'Không thể tạo bài học.');
+          const msg = res.message || 'Không thể tạo bài học.';
+          setError(msg);
+          showAlert(msg, 'error');
         }
       }
     } catch (err: any) {
-      setError(err.message || 'Đã có lỗi xảy ra.');
+      const msg = err.message || 'Đã có lỗi xảy ra khi lưu bài học.';
+      setError(msg);
+      showAlert(msg, 'error');
     } finally {
       setLoading(false);
     }

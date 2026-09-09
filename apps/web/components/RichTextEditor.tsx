@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Bold,
   Italic,
@@ -33,8 +34,15 @@ import {
   Eye,
   Edit3,
   Check,
-  ChevronDown
+  ChevronDown,
+  X,
+  UploadCloud,
+  Loader2,
+  ExternalLink,
+  AlertCircle,
+  Plus
 } from 'lucide-react';
+import { uploadFileApi } from '../lib/api';
 
 interface RichTextEditorProps {
   value: string;
@@ -77,6 +85,49 @@ export default function RichTextEditor({
   const [showHeadingMenu, setShowHeadingMenu] = useState(false);
   const [showInsertMenu, setShowInsertMenu] = useState(false);
   const [selectedHeading, setSelectedHeading] = useState<'p' | 'h1' | 'h2' | 'h3'>('p');
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Link Modal State
+  const [showLinkModal, setShowLinkModal] = useState(false);
+  const [linkUrl, setLinkUrl] = useState('');
+  const [linkText, setLinkText] = useState('');
+  const [linkTargetBlank, setLinkTargetBlank] = useState(true);
+
+  // Image Modal State
+  const [showImageModal, setShowImageModal] = useState(false);
+  const [imageTab, setImageTab] = useState<'upload' | 'url'>('upload');
+  const [imageUrl, setImageUrl] = useState('');
+  const [imageCaption, setImageCaption] = useState('');
+  const [imageAlt, setImageAlt] = useState('');
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [imageUploading, setImageUploading] = useState(false);
+  const [imageUploadError, setImageUploadError] = useState<string | null>(null);
+  const imageFileInputRef = useRef<HTMLInputElement>(null);
+
+  // Saved range for restoring cursor before execCommand
+  const savedRangeRef = useRef<Range | null>(null);
+
+  const saveSelection = () => {
+    if (typeof window === 'undefined') return;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      savedRangeRef.current = sel.getRangeAt(0).cloneRange();
+    }
+  };
+
+  const restoreSelection = () => {
+    if (typeof window === 'undefined' || !savedRangeRef.current) return;
+    const sel = window.getSelection();
+    if (sel) {
+      sel.removeAllRanges();
+      sel.addRange(savedRangeRef.current);
+    }
+  };
 
   // Stats
   const [wordCount, setWordCount] = useState(0);
@@ -210,24 +261,100 @@ function viDuBaiHoc() {
     setShowInsertMenu(false);
   };
 
-  const handleInsertLink = () => {
-    const url = prompt('Nhập địa chỉ URL liên kết (VD: https://docs.oracle.com):');
-    if (!url) return;
-    exec('createLink', url);
+  const handleOpenLinkModal = () => {
+    saveSelection();
+    let currentSel = '';
+    if (typeof window !== 'undefined') {
+      currentSel = window.getSelection()?.toString() || '';
+    }
+    setLinkText(currentSel);
+    setLinkUrl('');
+    setLinkTargetBlank(true);
+    setShowLinkModal(true);
+    setShowInsertMenu(false);
   };
 
-  const handleInsertImage = () => {
-    const url = prompt('Nhập đường dẫn hình ảnh (URL .png, .jpg, .webp):');
-    if (!url) return;
+  const handleConfirmLink = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!linkUrl.trim()) return;
+    restoreSelection();
+    if (editorRef.current) {
+      editorRef.current.focus();
+    }
+    const finalUrl = linkUrl.trim().startsWith('http://') || linkUrl.trim().startsWith('https://') || linkUrl.trim().startsWith('mailto:')
+      ? linkUrl.trim()
+      : `https://${linkUrl.trim()}`;
+    const textToShow = linkText.trim() || finalUrl;
+    const linkHtml = `<a href="${finalUrl}" ${linkTargetBlank ? 'target="_blank" rel="noopener noreferrer"' : ''} style="color: #4f46e5; text-decoration: underline; font-weight: 600;">${textToShow}</a>`;
+    exec('insertHTML', linkHtml);
+    setShowLinkModal(false);
+  };
+
+  const handleOpenImageModal = () => {
+    saveSelection();
+    setImageTab('upload');
+    setImageUrl('');
+    setImageCaption('');
+    setImageAlt('');
+    setImageFile(null);
+    setImagePreview(null);
+    setImageUploading(false);
+    setImageUploadError(null);
+    setShowImageModal(true);
+    setShowInsertMenu(false);
+  };
+
+  const handleSelectImageFile = (file: File) => {
+    setImageFile(file);
+    setImageUploadError(null);
+    const objectUrl = URL.createObjectURL(file);
+    setImagePreview(objectUrl);
+  };
+
+  const handleConfirmImage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    let finalUrl = imageUrl.trim();
+
+    if (imageTab === 'upload') {
+      if (!imageFile && !finalUrl) {
+        setImageUploadError('Vui lòng chọn một tệp hình ảnh để tải lên.');
+        return;
+      }
+      if (imageFile) {
+        try {
+          setImageUploading(true);
+          setImageUploadError(null);
+          const uploadRes = await uploadFileApi(imageFile, { type: 'image', folder: 'lessons/content-images' });
+          finalUrl = uploadRes.url || uploadRes.secure_url;
+        } catch (err: any) {
+          setImageUploadError(err.message || 'Tải ảnh lên thất bại. Vui lòng thử lại.');
+          setImageUploading(false);
+          return;
+        } finally {
+          setImageUploading(false);
+        }
+      }
+    }
+
+    if (!finalUrl) {
+      setImageUploadError('Vui lòng nhập hoặc tải lên đường dẫn hình ảnh hợp lệ.');
+      return;
+    }
+
+    restoreSelection();
+    if (editorRef.current) {
+      editorRef.current.focus();
+    }
+
     const imgHtml = `
-      <figure style="margin: 16px 0; text-align: center;">
-        <img src="${url}" alt="Minh họa bài học" style="max-width: 100%; border-radius: 12px; border: 1px solid #e2e8f0; margin: 0 auto;" />
-        <figcaption style="font-size: 12px; color: #64748b; margin-top: 6px; font-style: italic;">Hình minh họa bài giảng</figcaption>
+      <figure style="margin: 20px 0; text-align: center;">
+        <img src="${finalUrl}" alt="${imageAlt.trim() || 'Hình minh họa bài học'}" style="max-width: 100%; height: auto; border-radius: 12px; border: 1px solid #e2e8f0; margin: 0 auto; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);" />
+        ${imageCaption.trim() ? `<figcaption style="font-size: 13px; color: #64748b; margin-top: 8px; font-style: italic;">${imageCaption.trim()}</figcaption>` : ''}
       </figure>
       <p><br></p>
     `;
     exec('insertHTML', imgHtml);
-    setShowInsertMenu(false);
+    setShowImageModal(false);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -541,6 +668,26 @@ function viDuBaiHoc() {
             </button>
           </div>
 
+          {/* Quick Link & Image Toolbar Buttons */}
+          <div className="flex items-center bg-white rounded-xl border border-slate-200 shadow-2xs p-0.5">
+            <button
+              type="button"
+              onClick={handleOpenLinkModal}
+              title="Chèn liên kết web (Hyperlink)"
+              className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600 hover:text-blue-600 transition-colors"
+            >
+              <LinkIcon className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenImageModal}
+              title="Chèn hình ảnh (Tải lên máy tính / URL)"
+              className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600 hover:text-indigo-600 transition-colors"
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
           {/* Quick Insert Menu (Table, Callout, Code, Link, Image) */}
           <div className="relative rte-dropdown">
             <button
@@ -622,20 +769,26 @@ function viDuBaiHoc() {
 
                 <button
                   type="button"
-                  onClick={handleInsertImage}
+                  onClick={handleOpenImageModal}
                   className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-slate-800 font-medium"
                 >
                   <ImageIcon className="w-4 h-4 text-indigo-600" />
-                  <span>Chèn hình ảnh qua URL</span>
+                  <div>
+                    <p className="font-bold">Chèn hình ảnh</p>
+                    <p className="text-[10px] text-slate-400">Tải ảnh từ máy hoặc URL</p>
+                  </div>
                 </button>
 
                 <button
                   type="button"
-                  onClick={handleInsertLink}
+                  onClick={handleOpenLinkModal}
                   className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-slate-800 font-medium"
                 >
                   <LinkIcon className="w-4 h-4 text-blue-600" />
-                  <span>Chèn liên kết web (Hyperlink)</span>
+                  <div>
+                    <p className="font-bold">Chèn liên kết web (Hyperlink)</p>
+                    <p className="text-[10px] text-slate-400">Tạo đường dẫn tài liệu</p>
+                  </div>
                 </button>
 
                 <button
@@ -725,6 +878,275 @@ function viDuBaiHoc() {
           <span>Hỗ trợ phím tắt: <strong>Ctrl+B</strong>, <strong>Ctrl+I</strong>, <strong>Ctrl+U</strong>, <strong>Ctrl+Z</strong></span>
         </div>
       </div>
+
+      {/* 4. LINK MODAL POPUP */}
+      {mounted && showLinkModal && typeof document !== 'undefined' && createPortal(
+        <div style={{ zIndex: 1000000 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150 relative">
+            <button
+              type="button"
+              onClick={() => setShowLinkModal(false)}
+              className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-200 shadow-2xs">
+                <LinkIcon className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-black text-slate-900">Chèn liên kết web (Hyperlink)</h3>
+                <p className="text-xs text-slate-500">Tạo liên kết tới trang web hoặc tài liệu học tập</p>
+              </div>
+            </div>
+
+            <form onSubmit={handleConfirmLink} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Địa chỉ URL liên kết <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  placeholder="https://docs.oracle.com/..."
+                  value={linkUrl}
+                  onChange={(e) => setLinkUrl(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-xs font-medium"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Văn bản hiển thị (Tùy chọn)
+                </label>
+                <input
+                  type="text"
+                  placeholder="VD: Xem tài liệu chi tiết tại đây"
+                  value={linkText}
+                  onChange={(e) => setLinkText(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-xs font-medium"
+                />
+              </div>
+
+              <div className="pt-1">
+                <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-slate-600 font-medium">
+                  <input
+                    type="checkbox"
+                    checked={linkTargetBlank}
+                    onChange={(e) => setLinkTargetBlank(e.target.checked)}
+                    className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                  />
+                  <span>Mở liên kết trong tab mới (khuyên dùng)</span>
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowLinkModal(false)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="submit"
+                  disabled={!linkUrl.trim()}
+                  className="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-md shadow-blue-500/20 transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  Chèn liên kết
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* 5. IMAGE MODAL POPUP */}
+      {mounted && showImageModal && typeof document !== 'undefined' && createPortal(
+        <div style={{ zIndex: 1000000 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150 relative">
+            <button
+              type="button"
+              onClick={() => setShowImageModal(false)}
+              className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-200 shadow-2xs">
+                <ImageIcon className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-black text-slate-900">Chèn hình ảnh vào bài giảng</h3>
+                <p className="text-xs text-slate-500">Tải ảnh từ máy tính hoặc nhập đường dẫn URL ảnh</p>
+              </div>
+            </div>
+
+            {/* Tabs: Upload / URL */}
+            <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl mb-4 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => {
+                  setImageTab('upload');
+                  setImageUploadError(null);
+                }}
+                className={`flex-1 py-1.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                  imageTab === 'upload' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <UploadCloud className="w-3.5 h-3.5" />
+                <span>Tải ảnh từ máy tính</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setImageTab('url');
+                  setImageUploadError(null);
+                }}
+                className={`flex-1 py-1.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                  imageTab === 'url' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <LinkIcon className="w-3.5 h-3.5" />
+                <span>Đường dẫn ảnh URL</span>
+              </button>
+            </div>
+
+            {imageUploadError && (
+              <div className="mb-3.5 p-2.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{imageUploadError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleConfirmImage} className="space-y-3.5">
+              {imageTab === 'upload' ? (
+                <div>
+                  <input
+                    type="file"
+                    ref={imageFileInputRef}
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleSelectImageFile(file);
+                    }}
+                    className="hidden"
+                  />
+                  <div
+                    onClick={() => imageFileInputRef.current?.click()}
+                    className="border-2 border-dashed border-slate-200 hover:border-indigo-400 bg-slate-50/60 hover:bg-indigo-50/20 rounded-2xl p-6 text-center cursor-pointer transition-colors"
+                  >
+                    {imagePreview ? (
+                      <div className="space-y-2">
+                        <img
+                          src={imagePreview}
+                          alt="Xem trước"
+                          className="max-h-40 mx-auto rounded-xl object-contain border border-slate-200 shadow-xs"
+                        />
+                        <p className="text-xs font-bold text-slate-700">{imageFile?.name}</p>
+                        <p className="text-[11px] text-indigo-600 hover:underline">Bấm vào để chọn ảnh khác</p>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center">
+                        <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 text-indigo-600 flex items-center justify-center mb-2.5 shadow-2xs">
+                          <UploadCloud className="w-6 h-6" />
+                        </div>
+                        <p className="text-xs font-bold text-slate-800 mb-0.5">Bấm để chọn hoặc kéo thả ảnh vào đây</p>
+                        <p className="text-[11px] text-slate-400">Hỗ trợ định dạng PNG, JPG, WEBP, GIF, SVG (tối đa 10MB)</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Đường dẫn hình ảnh (URL) <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="https://example.com/hinh-anh.png"
+                    value={imageUrl}
+                    onChange={(e) => {
+                      setImageUrl(e.target.value);
+                      setImagePreview(e.target.value);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-xs font-medium"
+                  />
+                  {imageUrl && (
+                    <div className="mt-2 text-center p-2 bg-slate-50 rounded-xl border border-slate-200">
+                      <p className="text-[10px] text-slate-400 mb-1">Xem trước ảnh</p>
+                      <img
+                        src={imageUrl}
+                        alt="Xem trước"
+                        onError={() => setImageUploadError('Không thể tải trước hình ảnh từ URL này.')}
+                        className="max-h-36 mx-auto rounded-lg object-contain"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Chú thích ảnh (Caption - Tùy chọn)
+                </label>
+                <input
+                  type="text"
+                  placeholder="VD: Sơ đồ luồng xử lý dữ liệu hệ thống"
+                  value={imageCaption}
+                  onChange={(e) => setImageCaption(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-xs font-medium"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Mô tả thay thế (Alt text - Tùy chọn)
+                </label>
+                <input
+                  type="text"
+                  placeholder="VD: Mô tả nội dung hình ảnh"
+                  value={imageAlt}
+                  onChange={(e) => setImageAlt(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-xs font-medium"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={imageUploading}
+                  onClick={() => setShowImageModal(false)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="submit"
+                  disabled={imageUploading || (imageTab === 'upload' ? !imageFile && !imageUrl : !imageUrl.trim())}
+                  className="px-5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-md shadow-indigo-500/20 transition-colors disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
+                >
+                  {imageUploading ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Đang tải ảnh lên...</span>
+                    </>
+                  ) : (
+                    <span>Chèn hình ảnh</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }
