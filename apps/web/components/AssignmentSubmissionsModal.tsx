@@ -97,34 +97,41 @@ export default function AssignmentSubmissionsModal({
   if (!isOpen || !assignment) return null;
 
   const handleScoreChange = (studentId: string, val: string) => {
-    setGradingState(prev => ({
-      ...prev,
-      [studentId]: {
-        ...prev[studentId],
-        score: val
-      }
-    }));
+    setGradingState(prev => {
+      const existing = prev[studentId] || { score: '', feedback: '', saving: false };
+      return {
+        ...prev,
+        [studentId]: {
+          ...existing,
+          score: val
+        }
+      };
+    });
   };
 
   const handleFeedbackChange = (studentId: string, val: string) => {
-    setGradingState(prev => ({
-      ...prev,
-      [studentId]: {
-        ...prev[studentId],
-        feedback: val
-      }
-    }));
+    setGradingState(prev => {
+      const existing = prev[studentId] || { score: '', feedback: '', saving: false };
+      return {
+        ...prev,
+        [studentId]: {
+          ...existing,
+          feedback: val
+        }
+      };
+    });
   };
 
   const handleSaveGrade = async (studentId: string) => {
     if (!token) return;
-    const current = gradingState[studentId];
-    if (!current || current.score === '') {
+    const current = gradingState[studentId] || { score: '', feedback: '', saving: false };
+    const rawScore = String(current.score ?? '').trim().replace(',', '.');
+    if (rawScore === '') {
       showAlert('Vui lòng nhập điểm trước khi lưu.', 'warning');
       return;
     }
 
-    const numScore = parseFloat(current.score);
+    const numScore = parseFloat(rawScore);
     if (isNaN(numScore) || numScore < 0 || numScore > assignment.max_score) {
       showAlert(`Điểm số phải nằm trong khoảng từ 0 đến ${assignment.max_score}`, 'warning');
       return;
@@ -132,7 +139,7 @@ export default function AssignmentSubmissionsModal({
 
     setGradingState(prev => ({
       ...prev,
-      [studentId]: { ...prev[studentId], saving: true }
+      [studentId]: { ...(prev[studentId] || { score: rawScore, feedback: '', saving: false }), saving: true }
     }));
 
     try {
@@ -141,7 +148,7 @@ export default function AssignmentSubmissionsModal({
         body: JSON.stringify({
           student_id: studentId,
           score: numScore,
-          feedback: current.feedback.trim() || undefined
+          feedback: (current.feedback || '').trim() || undefined
         })
       });
 
