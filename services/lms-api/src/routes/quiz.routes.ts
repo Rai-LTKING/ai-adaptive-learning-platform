@@ -263,13 +263,21 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
       });
 
       if (!assessment) {
+        const existingAssessments = await prisma.assessments.findMany({
+          where: { course_id: courseId },
+          select: { weight: true }
+        });
+        const currentTotalWeight = existingAssessments.reduce((sum, a) => sum + (a.weight || 0), 0);
+        const remainingWeight = Math.max(0, 100 - currentTotalWeight);
+        const assignedWeight = remainingWeight > 0 ? Math.min(10.0, remainingWeight) : 0;
+
         assessment = await prisma.assessments.create({
           data: {
             course_id: courseId,
             title: quiz.title,
             type: 'QUIZ',
             max_score: 10.0,
-            weight: 10.0,
+            weight: assignedWeight,
             quiz_id: id
           }
         });
