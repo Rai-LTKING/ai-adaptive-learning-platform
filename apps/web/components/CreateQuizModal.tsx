@@ -47,6 +47,7 @@ export default function CreateQuizModal({
   const [title, setTitle] = useState('');
   const [timeLimit, setTimeLimit] = useState(15);
   const [passPercentage, setPassPercentage] = useState(60);
+  const [weight, setWeight] = useState(0);
   const [dueDate, setDueDate] = useState('');
 
   // Manual Form States
@@ -365,6 +366,7 @@ export default function CreateQuizModal({
           time_limit: Number(timeLimit),
           pass_percentage: Number(passPercentage),
           due_date: dueDate ? new Date(dueDate).toISOString() : undefined,
+          weight: Number(weight),
           is_ai_generated: false,
           questions: questions.map(q => ({
             content: q.content.trim(),
@@ -480,9 +482,9 @@ export default function CreateQuizModal({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">Thời gian làm bài (phút) *</label>
+                  <label className="block font-bold text-slate-700 mb-1.5">Thời gian (phút) *</label>
                   <input
                     type="number"
                     min="1"
@@ -494,7 +496,7 @@ export default function CreateQuizModal({
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">Tỷ lệ % để đạt (Pass %) *</label>
+                  <label className="block font-bold text-slate-700 mb-1.5">Điểm đạt Pass (%) *</label>
                   <input
                     type="number"
                     min="0"
@@ -506,7 +508,20 @@ export default function CreateQuizModal({
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">Hạn chót nộp bài (Tùy chọn)</label>
+                  <label className="block font-bold text-slate-700 mb-1.5">Trọng số Sổ Điểm (%)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={weight}
+                    onChange={e => setWeight(Number(e.target.value))}
+                    placeholder="VD: 0 hoặc 10"
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-bold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Hạn chót (Tùy chọn)</label>
                   <input
                     type="datetime-local"
                     min={new Date().toISOString().slice(0, 16)}

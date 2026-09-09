@@ -319,6 +319,7 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
       pass_percentage: z.number().min(0).max(100).default(60.0),
       due_date: z.string().datetime().optional().nullable().or(z.literal('')),
       lesson_id: z.string().uuid().optional().nullable(),
+      weight: z.number().min(0).max(100).optional(),
       is_ai_generated: z.boolean().default(false),
       questions: z.array(z.object({
         content: z.string().min(1, 'Nội dung câu hỏi không được trống'),
@@ -353,7 +354,17 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
       }
     });
 
-    // Luôn tự động tạo cột điểm Quiz trong Sổ Điểm
+    // Luôn tự động tạo cột điểm Quiz trong Sổ Điểm, tính toán trọng số không vượt quá 100%
+    const existingAssessments = await prisma.assessments.findMany({
+      where: { course_id: id },
+      select: { weight: true }
+    });
+    const currentTotalWeight = existingAssessments.reduce((sum, a) => sum + (a.weight || 0), 0);
+    const remainingWeight = Math.max(0, 100 - currentTotalWeight);
+    const assignedWeight = validated.weight !== undefined
+      ? validated.weight
+      : (remainingWeight > 0 ? Math.min(10.0, remainingWeight) : 0);
+
     const dueDate = validated.due_date ? new Date(validated.due_date) : null;
     await prisma.assessments.create({
       data: {
@@ -361,7 +372,7 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
         title: validated.title,
         type: 'QUIZ',
         max_score: 10.0,
-        weight: 10.0,
+        weight: assignedWeight,
         due_date: dueDate,
         quiz_id: quiz.id,
       },

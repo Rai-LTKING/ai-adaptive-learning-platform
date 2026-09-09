@@ -300,6 +300,19 @@ gradeRouter.post(
         });
       }
 
+      // Validate total weight does not exceed 100%
+      const existingAssessments = await prisma.assessments.findMany({
+        where: { course_id: courseId },
+        select: { weight: true }
+      });
+      const currentTotalWeight = existingAssessments.reduce((sum, a) => sum + (a.weight || 0), 0);
+      if (currentTotalWeight + validated.weight > 100) {
+        return res.status(400).json({
+          success: false,
+          message: `Tổng trọng số các cột điểm không được vượt quá 100%. Hiện tại đã là ${currentTotalWeight}%, bạn chỉ có thể thêm tối đa ${Math.max(0, 100 - currentTotalWeight)}%.`
+        });
+      }
+
       const assessment = await prisma.assessments.create({
         data: {
           course_id: courseId,
