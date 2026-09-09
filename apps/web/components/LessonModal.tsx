@@ -163,8 +163,11 @@ export default function LessonModal({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     if (!title.trim()) {
       const msg = 'Vui lòng nhập tiêu đề bài học.';
       setError(msg);
@@ -319,7 +322,7 @@ export default function LessonModal({
         )}
 
         {/* MODAL BODY */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto flex flex-col">
+        <div className="flex-1 overflow-y-auto flex flex-col">
           {/* TAB 1: RICH TEXT EDITOR & LESSON META */}
           {activeTab === 'content' && (
             <div className="p-6 space-y-4 flex-1 flex flex-col">
@@ -666,9 +669,10 @@ export default function LessonModal({
               </button>
 
               <button
-                type="submit"
+                type="button"
+                onClick={handleSubmit}
                 disabled={loading || uploadingVideo}
-                className="px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                className="px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
               >
                 {loading ? (
                   <>
@@ -684,7 +688,7 @@ export default function LessonModal({
               </button>
             </div>
           </div>
-        </form>
+        </div>
       </div>
     </div>
   );
