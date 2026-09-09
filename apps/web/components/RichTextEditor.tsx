@@ -82,11 +82,25 @@ export default function RichTextEditor({
   const [wordCount, setWordCount] = useState(0);
   const [charCount, setCharCount] = useState(0);
 
+  // Helper to format plain text with linebreaks from old textareas into paragraphs
+  const formatInitialContent = (val: string): string => {
+    if (!val) return '';
+    const trimmed = val.trim();
+    if (/<[a-z][\s\S]*>/i.test(trimmed)) {
+      return val;
+    }
+    return trimmed
+      .split('\n\n')
+      .map((p) => `<p>${p.replace(/\n/g, '<br />')}</p>`)
+      .join('');
+  };
+
   // Sync external value into editor without resetting cursor
   useEffect(() => {
     if (editorRef.current && !showSource) {
-      if (editorRef.current.innerHTML !== value) {
-        editorRef.current.innerHTML = value || '';
+      const formatted = formatInitialContent(value);
+      if (editorRef.current.innerHTML !== formatted) {
+        editorRef.current.innerHTML = formatted;
       }
       updateStats();
     }

@@ -109,6 +109,8 @@ router.get('/:id', async (req, res) => {
             order_index: true,
             is_preview: true,
             summary: true,
+            content: true,
+            video_url: true,
             quizzes: {
               select: { id: true, title: true, time_limit: true, pass_percentage: true }
             }
