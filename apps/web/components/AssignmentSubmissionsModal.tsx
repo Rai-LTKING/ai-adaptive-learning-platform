@@ -363,18 +363,41 @@ export default function AssignmentSubmissionsModal({
                     <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 text-xs space-y-2">
                       <div className="flex items-center justify-between text-[11px] text-slate-500">
                         <span>Nộp lúc: {new Date(sub.submitted_at).toLocaleString('vi-VN')}</span>
-                        {sub.file_url && (
-                          <a
-                            href={sub.file_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-brand-600 font-bold hover:underline inline-flex items-center gap-1"
-                          >
-                            <FileText className="w-3.5 h-3.5" />
-                            Mở tệp đính kèm bài làm
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                        )}
+                        {sub.file_url && (() => {
+                          const fileName = (() => {
+                            try {
+                              const base = new URL(sub.file_url).pathname.split('/').pop() || '';
+                              return decodeURIComponent(base);
+                            } catch {
+                              return 'Mở tệp đính kèm bài làm';
+                            }
+                          })();
+                          const downloadProxyUrl = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/upload/download?url=${encodeURIComponent(sub.file_url)}&filename=${encodeURIComponent(fileName)}`;
+
+                          return (
+                            <div className="flex items-center gap-2">
+                              <a
+                                href={sub.file_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-brand-600 font-bold hover:underline inline-flex items-center gap-1 max-w-[220px] truncate"
+                                title={fileName}
+                              >
+                                <FileText className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">{fileName || 'Mở tệp đính kèm'}</span>
+                                <ExternalLink className="w-3 h-3 shrink-0" />
+                              </a>
+                              <a
+                                href={downloadProxyUrl}
+                                download={fileName}
+                                className="text-slate-600 hover:text-slate-900 bg-slate-200/80 hover:bg-slate-300/80 px-2 py-0.5 rounded text-[10px] font-semibold transition-colors shrink-0"
+                                title={`Tải xuống ${fileName}`}
+                              >
+                                Tải về
+                              </a>
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       {sub.content && (

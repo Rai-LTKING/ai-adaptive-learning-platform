@@ -85,8 +85,9 @@ export default function CourseDetailPage() {
     setUploadingSubmitFile(true);
     try {
       const res = await uploadFileApi(file, { folder: 'assignments' });
-      if (res?.url) {
-        setSubmitFileUrl(res.url);
+      const uploadedUrl = res?.secure_url || res?.url;
+      if (uploadedUrl) {
+        setSubmitFileUrl(uploadedUrl);
         setSubmitFileName(file.name);
       }
     } catch (err: any) {
@@ -203,8 +204,10 @@ export default function CourseDetailPage() {
       if (found) {
         setShowSubmitModal(found);
         setSubmitContent(found.my_submission?.content || '');
-        setSubmitFileUrl(found.my_submission?.file_url || '');
-        setSubmitFileName(found.my_submission?.file_url ? 'Tệp bài nộp đã đính kèm' : '');
+        const existingUrl = found.my_submission?.file_url || '';
+        setSubmitFileUrl(existingUrl);
+        const derivedName = existingUrl ? decodeURIComponent(existingUrl.split('/').pop()?.split('?')[0] || '') : '';
+        setSubmitFileName(derivedName || (existingUrl ? 'Tệp bài nộp đã đính kèm' : ''));
         setSubmitFileUploadError(null);
       }
     }
@@ -944,8 +947,10 @@ export default function CourseDetailPage() {
                             onClick={() => {
                               setShowSubmitModal(a);
                               setSubmitContent(mySub?.content || '');
-                              setSubmitFileUrl(mySub?.file_url || '');
-                              setSubmitFileName(mySub?.file_url ? 'Tệp bài nộp đã đính kèm' : '');
+                              const existingUrl = mySub?.file_url || '';
+                              setSubmitFileUrl(existingUrl);
+                              const derivedName = existingUrl ? decodeURIComponent(existingUrl.split('/').pop()?.split('?')[0] || '') : '';
+                              setSubmitFileName(derivedName || (existingUrl ? 'Tệp bài nộp đã đính kèm' : ''));
                               setSubmitFileUploadError(null);
                             }}
                             className="px-3.5 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold rounded-xl border border-brand-200 transition-colors flex items-center gap-1 text-xs"
