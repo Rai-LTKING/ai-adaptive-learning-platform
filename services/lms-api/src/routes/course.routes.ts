@@ -353,21 +353,22 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
       }
     });
 
-    // Nếu có hạn chót (due_date), tự động tạo cột điểm Quiz trong Sổ Điểm và Sự kiện Lịch học
-    if (validated.due_date) {
-      const dueDate = new Date(validated.due_date);
-      await prisma.assessments.create({
-        data: {
-          course_id: id,
-          title: validated.title,
-          type: 'QUIZ',
-          max_score: 10.0,
-          weight: 10.0,
-          due_date: dueDate,
-          quiz_id: quiz.id,
-        },
-      });
+    // Luôn tự động tạo cột điểm Quiz trong Sổ Điểm
+    const dueDate = validated.due_date ? new Date(validated.due_date) : null;
+    await prisma.assessments.create({
+      data: {
+        course_id: id,
+        title: validated.title,
+        type: 'QUIZ',
+        max_score: 10.0,
+        weight: 10.0,
+        due_date: dueDate,
+        quiz_id: quiz.id,
+      },
+    });
 
+    // Nếu có hạn chót (due_date), tự động tạo Sự kiện Lịch học
+    if (dueDate) {
       await prisma.calendar_Events.create({
         data: {
           course_id: id,
