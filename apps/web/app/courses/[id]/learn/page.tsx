@@ -1,15 +1,31 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../../lib/auth-context';
 import { fetchApi } from '../../../../lib/api';
-import { BookOpen, CheckCircle, Circle, PlayCircle, HelpCircle, ArrowLeft, ArrowRight, Award, FileText, CheckCheck } from 'lucide-react';
+import {
+  BookOpen,
+  CheckCircle,
+  Circle,
+  PlayCircle,
+  HelpCircle,
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  FileText,
+  CheckCheck,
+  Lock,
+  Sparkles,
+  AlertCircle,
+  ExternalLink,
+} from 'lucide-react';
 
 export default function CourseLearnPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, isLoading: authLoading } = useAuth();
   const courseId = params?.id as string;
 
@@ -20,6 +36,10 @@ export default function CourseLearnPage() {
   const [progress, setProgress] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [completing, setCompleting] = useState(false);
+  const [isEnrolled, setIsEnrolled] = useState<boolean>(false);
+  const [canManage, setCanManage] = useState<boolean>(false);
+  const [enrolling, setEnrolling] = useState<boolean>(false);
+  const [previewAlertMsg, setPreviewAlertMsg] = useState<string | null>(null);
 
   // 1. Fetch Course & Enrollments
   useEffect(() => {
@@ -31,23 +51,62 @@ export default function CourseLearnPage() {
     }
 
     async function loadData() {
-
       try {
         const [courseRes, enrollRes] = await Promise.all([
           fetchApi(`/courses/${courseId}`),
-          fetchApi(`/enrollments/${courseId}/status`)
+          fetchApi(`/enrollments/${courseId}/status`),
         ]);
 
         if (courseRes.success) {
           const c = courseRes.data.course;
           setCourse(c);
 
-          if (enrollRes.success && enrollRes.data.enrollment) {
+          const enrolled = !!(enrollRes.success && enrollRes.data?.isEnrolled);
+          const manage = !!(enrollRes.success && enrollRes.data?.canManage);
+          const hasFullAccess = enrolled || manage;
+
+          setIsEnrolled(enrolled);
+          setCanManage(manage);
+
+          if (enrollRes.success && enrollRes.data?.enrollment) {
             setProgress(enrollRes.data.enrollment.progress_percentage || 0);
           }
 
-          if (c.lessons && c.lessons.length > 0) {
-            setActiveLessonId(c.lessons[0].id);
+          const lessons = c.lessons || [];
+          const previewLessons = lessons.filter((l: any) => l.is_preview);
+
+          // If user is not enrolled and cannot manage course
+          if (!hasFullAccess) {
+            // Case A: Course does NOT have any preview lesson at all
+            if (previewLessons.length === 0) {
+              alert('Khóa học này không có bài học học thử. Vui lòng đăng ký khóa học để bắt đầu học tập.');
+              router.replace(`/courses/${courseId}`);
+              return;
+            }
+
+            // Case B: Course HAS preview lessons -> student can preview those lessons!
+            const requestedLessonId = searchParams.get('lessonId');
+            if (requestedLessonId) {
+              const matchedLesson = lessons.find((l: any) => l.id === requestedLessonId);
+              if (matchedLesson && matchedLesson.is_preview) {
+                setActiveLessonId(matchedLesson.id);
+              } else {
+                setPreviewAlertMsg(
+                  `Bài học "${matchedLesson?.title || 'đã chọn'}" yêu cầu đăng ký khóa học. Bạn đang ở chế độ học thử miễn phí.`
+                );
+                setActiveLessonId(previewLessons[0].id);
+              }
+            } else {
+              setActiveLessonId(previewLessons[0].id);
+            }
+          } else {
+            // Full access: user is enrolled or course owner/admin
+            const requestedLessonId = searchParams.get('lessonId');
+            if (requestedLessonId && lessons.some((l: any) => l.id === requestedLessonId)) {
+              setActiveLessonId(requestedLessonId);
+            } else if (lessons.length > 0) {
+              setActiveLessonId(lessons[0].id);
+            }
           }
         }
       } catch (err) {
@@ -58,7 +117,7 @@ export default function CourseLearnPage() {
     }
 
     if (courseId) loadData();
-  }, [courseId, user, router]);
+  }, [courseId, user, authLoading, router, searchParams]);
 
   // 2. Fetch specific active lesson detail
   useEffect(() => {
@@ -75,13 +134,14 @@ export default function CourseLearnPage() {
         }
       } catch (err: any) {
         console.error(err);
+        setPreviewAlertMsg(err.message || 'Không thể tải nội dung bài học này.');
       }
     }
 
     loadLesson();
   }, [activeLessonId]);
 
-  // 3. Mark Lesson Completed
+  // 3. Mark Lesson Completed (for enrolled students)
   const handleMarkComplete = async () => {
     if (!activeLessonId) return;
     setCompleting(true);
@@ -99,6 +159,39 @@ export default function CourseLearnPage() {
     }
   };
 
+  // 4. Enroll Handler (for preview students wishing to register)
+  const handleEnroll = async () => {
+    if (enrolling) return;
+    setEnrolling(true);
+    try {
+      const res = await fetchApi(`/enrollments/${courseId}`, { method: 'POST' });
+      if (res.success) {
+        alert('Chúc mừng bạn đã ghi danh khóa học thành công! Bạn đã mở khóa toàn bộ bài học.');
+        setIsEnrolled(true);
+        setPreviewAlertMsg(null);
+        // Refresh page data
+        window.location.reload();
+      }
+    } catch (err: any) {
+      alert(err.message || 'Lỗi khi ghi danh khóa học.');
+    } finally {
+      setEnrolling(false);
+    }
+  };
+
+  // 5. Select lesson from sidebar with access control
+  const handleSelectLesson = (lesson: any) => {
+    const hasFullAccess = isEnrolled || canManage;
+    if (!hasFullAccess && !lesson.is_preview) {
+      setPreviewAlertMsg(
+        `Bài học "${lesson.title}" không hỗ trợ học thử. Vui lòng đăng ký khóa học để mở khóa bài học này.`
+      );
+      return;
+    }
+    setPreviewAlertMsg(null);
+    setActiveLessonId(lesson.id);
+  };
+
   if (loading) {
     return <div className="text-center py-20 text-slate-400">Đang khởi tạo không gian học tập...</div>;
   }
@@ -107,208 +200,353 @@ export default function CourseLearnPage() {
     return <div className="text-center py-20 text-slate-500 font-bold">Không tìm thấy khóa học.</div>;
   }
 
+  const hasFullAccess = isEnrolled || canManage;
   const isCurrentCompleted = completedLessonIds.has(activeLessonId);
   const currentQuiz = activeLesson?.quizzes && activeLesson.quizzes.length > 0 ? activeLesson.quizzes[0] : null;
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] overflow-hidden bg-slate-100">
-      {/* 1. Lessons Sidebar */}
-      <aside className="w-80 sm:w-96 bg-white border-r border-slate-200 flex flex-col justify-between flex-shrink-0">
-        <div>
-          {/* Header */}
-          <div className="p-4 border-b border-slate-100">
+    <div className="flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-slate-100">
+      {/* Top Banner for Free Preview Mode */}
+      {!hasFullAccess && (
+        <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white px-4 sm:px-6 py-2.5 shadow-md flex flex-wrap items-center justify-between gap-3 shrink-0 z-10 border-b border-emerald-500">
+          <div className="flex items-center gap-2.5">
+            <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[11px] font-black uppercase tracking-wider backdrop-blur-xs">
+              Học Thử Miễn Phí
+            </span>
+            <p className="text-xs sm:text-sm font-semibold">
+              Bạn đang học thử các bài học miễn phí. Hãy đăng ký khóa học để mở khóa toàn bộ {course.lessons?.length || 0} bài học, bài tập & thi trắc nghiệm!
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleEnroll}
+              disabled={enrolling}
+              className="px-4 py-1.5 bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-black rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+              {enrolling ? 'Đang ghi danh...' : 'Đăng Ký Khóa Học Ngay'}
+            </button>
             <Link
               href={`/courses/${courseId}`}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-brand-600 mb-2 transition-colors"
+              className="px-3 py-1.5 bg-emerald-700/60 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-all"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> Quay lại trang khóa học
+              Xem giới thiệu
             </Link>
-            <h2 className="font-bold text-sm text-slate-900 line-clamp-1">{course.title}</h2>
+          </div>
+        </div>
+      )}
 
-            {/* Progress Bar */}
-            <div className="mt-3">
-              <div className="flex justify-between text-xs font-bold text-slate-600 mb-1">
-                <span>Tiến độ học tập</span>
-                <span className="text-brand-600">{progress}%</span>
+      {/* Main Workspace Layout */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* 1. Lessons Sidebar */}
+        <aside className="w-80 sm:w-96 bg-white border-r border-slate-200 flex flex-col justify-between flex-shrink-0">
+          <div className="flex flex-col h-full overflow-hidden">
+            {/* Header */}
+            <div className="p-4 border-b border-slate-100 shrink-0">
+              <Link
+                href={`/courses/${courseId}`}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-brand-600 mb-2 transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" /> Quay lại trang khóa học
+              </Link>
+              <h2 className="font-bold text-sm text-slate-900 line-clamp-1">{course.title}</h2>
+
+              {/* Progress Bar or Preview Badge */}
+              {hasFullAccess ? (
+                <div className="mt-3">
+                  <div className="flex justify-between text-xs font-bold text-slate-600 mb-1">
+                    <span>Tiến độ học tập</span>
+                    <span className="text-brand-600">{progress}%</span>
+                  </div>
+                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-2.5 p-2 bg-emerald-50/80 rounded-xl border border-emerald-200/80 flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-emerald-800 flex items-center gap-1.5">
+                    <PlayCircle className="w-3.5 h-3.5 text-emerald-600" />
+                    Chế độ học thử
+                  </span>
+                  <button
+                    onClick={handleEnroll}
+                    disabled={enrolling}
+                    className="text-[11px] font-black text-emerald-700 hover:text-emerald-900 underline cursor-pointer"
+                  >
+                    Đăng ký ngay
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Lessons List */}
+            <div className="overflow-y-auto flex-1 divide-y divide-slate-100">
+              {course.lessons?.map((lesson: any, index: number) => {
+                const isActive = lesson.id === activeLessonId;
+                const isDone = completedLessonIds.has(lesson.id);
+                const isLocked = !hasFullAccess && !lesson.is_preview;
+
+                return (
+                  <button
+                    key={lesson.id}
+                    onClick={() => handleSelectLesson(lesson)}
+                    className={`w-full text-left p-3.5 sm:p-4 flex items-start gap-3 transition-colors ${
+                      isActive
+                        ? 'bg-brand-50/80 border-l-4 border-brand-600'
+                        : isLocked
+                        ? 'bg-slate-50/40 hover:bg-slate-100/70 text-slate-400 opacity-80'
+                        : 'hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="mt-0.5 shrink-0">
+                      {isDone ? (
+                        <CheckCircle className="w-5 h-5 text-emerald-500" />
+                      ) : isLocked ? (
+                        <Lock className="w-4 h-4 text-slate-400" />
+                      ) : (
+                        <Circle className={`w-5 h-5 ${isActive ? 'text-brand-600' : 'text-slate-300'}`} />
+                      )}
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <p
+                          className={`text-xs font-bold truncate ${
+                            isActive
+                              ? 'text-brand-700'
+                              : isLocked
+                              ? 'text-slate-500'
+                              : 'text-slate-800'
+                          }`}
+                        >
+                          Bài {index + 1}: {lesson.title}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                        {lesson.is_preview && (
+                          <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            Học thử
+                          </span>
+                        )}
+                        {isLocked && (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
+                            <Lock className="w-2.5 h-2.5" /> Khóa
+                          </span>
+                        )}
+                        {lesson.quizzes?.length > 0 && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200">
+                            <HelpCircle className="w-2.5 h-2.5" /> Có kiểm tra
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Quizzes Section on Sidebar */}
+            {course.quizzes && course.quizzes.length > 0 && (
+              <div className="p-3 border-t border-slate-200 bg-amber-50/30 shrink-0">
+                <div className="px-2 py-1 text-[11px] font-extrabold uppercase tracking-wider text-amber-800 flex items-center justify-between">
+                  <span>Bài kiểm tra trắc nghiệm ({course.quizzes.length})</span>
+                  <HelpCircle className="w-3.5 h-3.5 text-amber-600" />
+                </div>
+                <div className="space-y-1.5 mt-1.5 max-h-36 overflow-y-auto">
+                  {course.quizzes.map((qz: any) =>
+                    hasFullAccess ? (
+                      <Link
+                        key={qz.id}
+                        href={`/courses/${courseId}/quiz/${qz.id}`}
+                        className="flex items-center justify-between p-2 rounded-xl text-xs font-bold text-slate-800 bg-white hover:bg-amber-100/60 border border-amber-200/80 shadow-2xs transition-all group"
+                      >
+                        <div className="flex items-center gap-2 truncate pr-2">
+                          <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+                          <span className="truncate">{qz.title}</span>
+                        </div>
+                        <span className="text-[10px] text-amber-700 font-bold px-2 py-0.5 rounded-lg bg-amber-100 shrink-0 group-hover:bg-amber-600 group-hover:text-white transition-colors">
+                          Vào thi
+                        </span>
+                      </Link>
+                    ) : (
+                      <button
+                        key={qz.id}
+                        type="button"
+                        onClick={handleEnroll}
+                        className="w-full flex items-center justify-between p-2 rounded-xl text-xs font-bold text-slate-500 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-all text-left cursor-pointer"
+                        title="Đăng ký khóa học để làm bài thi này"
+                      >
+                        <div className="flex items-center gap-2 truncate pr-2">
+                          <Lock className="w-3 h-3 text-slate-400 shrink-0" />
+                          <span className="truncate">{qz.title}</span>
+                        </div>
+                        <span className="text-[10px] text-slate-500 font-bold px-2 py-0.5 rounded-lg bg-slate-200 shrink-0">
+                          Cần đăng ký
+                        </span>
+                      </button>
+                    )
+                  )}
+                </div>
               </div>
-              <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-emerald-500 rounded-full transition-all duration-500"
-                  style={{ width: `${progress}%` }}
-                ></div>
-              </div>
+            )}
+
+            {/* Footer info */}
+            <div className="p-3 border-t border-slate-100 bg-slate-50 text-[11px] text-slate-500 text-center shrink-0">
+              Smart LMS • Không gian học tập cá nhân hóa
             </div>
           </div>
+        </aside>
 
-          {/* Lessons List */}
-          <div className="overflow-y-auto max-h-[calc(100vh-22rem)] divide-y divide-slate-50">
-            {course.lessons?.map((lesson: any, index: number) => {
-              const isActive = lesson.id === activeLessonId;
-              const isDone = completedLessonIds.has(lesson.id);
+        {/* 2. Main Lesson Content Area */}
+        <main className="flex-1 overflow-y-auto p-6 sm:p-10 flex flex-col justify-between">
+          {previewAlertMsg && (
+            <div className="max-w-4xl mx-auto w-full mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 flex items-center justify-between gap-3 shadow-2xs">
+              <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold">
+                <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
+                <span>{previewAlertMsg}</span>
+              </div>
+              <button
+                onClick={handleEnroll}
+                disabled={enrolling}
+                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shrink-0 transition-colors cursor-pointer"
+              >
+                {enrolling ? 'Đang đăng ký...' : 'Đăng Ký Khóa Học'}
+              </button>
+            </div>
+          )}
 
-              return (
-                <button
-                  key={lesson.id}
-                  onClick={() => setActiveLessonId(lesson.id)}
-                  className={`w-full text-left p-4 flex items-start gap-3 transition-colors ${
-                    isActive
-                      ? 'bg-brand-50/70 border-l-4 border-brand-600'
-                      : 'hover:bg-slate-50'
-                  }`}
-                >
-                  <div className="mt-0.5">
-                    {isDone ? (
-                      <CheckCircle className="w-5 h-5 text-emerald-500" />
-                    ) : (
-                      <Circle className={`w-5 h-5 ${isActive ? 'text-brand-600' : 'text-slate-300'}`} />
-                    )}
-                  </div>
-
-                  <div className="flex-1">
-                    <p className={`text-xs font-bold ${isActive ? 'text-brand-700' : 'text-slate-800'}`}>
-                      Bài {index + 1}: {lesson.title}
-                    </p>
-                    {lesson.quizzes?.length > 0 && (
-                      <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200">
-                        <HelpCircle className="w-2.5 h-2.5" /> Có bài kiểm tra
+          {activeLesson ? (
+            <div className="max-w-4xl mx-auto w-full space-y-8">
+              {/* Title Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-brand-600">
+                      Đang học bài
+                    </span>
+                    {activeLesson.is_preview && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                        Bài học thử miễn phí
                       </span>
                     )}
                   </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Quizzes Section on Sidebar */}
-          {course.quizzes && course.quizzes.length > 0 && (
-            <div className="p-3 border-t border-slate-200 bg-amber-50/30">
-              <div className="px-2 py-1 text-[11px] font-extrabold uppercase tracking-wider text-amber-800 flex items-center justify-between">
-                <span>Bài kiểm tra trắc nghiệm ({course.quizzes.length})</span>
-                <HelpCircle className="w-3.5 h-3.5 text-amber-600" />
-              </div>
-              <div className="space-y-1.5 mt-1.5 max-h-36 overflow-y-auto">
-                {course.quizzes.map((qz: any) => (
-                  <Link
-                    key={qz.id}
-                    href={`/courses/${courseId}/quiz/${qz.id}`}
-                    className="flex items-center justify-between p-2.5 rounded-xl text-xs font-bold text-slate-800 bg-white hover:bg-amber-100/60 border border-amber-200/80 shadow-xs transition-all group"
-                  >
-                    <div className="flex items-center gap-2 truncate pr-2">
-                      <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
-                      <span className="truncate">{qz.title}</span>
-                    </div>
-                    <span className="text-[10px] text-amber-700 font-bold px-2 py-0.5 rounded-lg bg-amber-100 shrink-0 group-hover:bg-amber-600 group-hover:text-white transition-colors">
-                      Vào thi
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Footer info */}
-        <div className="p-4 border-t border-slate-100 bg-slate-50 text-[11px] text-slate-500 text-center">
-          Smart LMS • Không gian học tập cá nhân hóa
-        </div>
-      </aside>
-
-      {/* 2. Main Lesson Content Area */}
-      <main className="flex-1 overflow-y-auto p-6 sm:p-10 flex flex-col justify-between">
-        {activeLesson ? (
-          <div className="max-w-4xl mx-auto w-full space-y-8">
-            {/* Title Header */}
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-brand-600">
-                Đang học bài
-              </span>
-              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
-                {activeLesson.title}
-              </h1>
-            </div>
-
-            {/* Dynamic Video Player: Cloudinary Video, Direct MP4, or YouTube */}
-            {activeLesson.video_url && (() => {
-              const url = activeLesson.video_url.trim();
-              const ytRegExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
-              const ytMatch = url.match(ytRegExp);
-              const ytId = ytMatch && ytMatch[2].length === 11 ? ytMatch[2] : null;
-
-              return (
-                <div className="aspect-video w-full bg-slate-950 rounded-3xl overflow-hidden shadow-2xl flex items-center justify-center text-white relative border border-slate-800">
-                  {ytId ? (
-                    <iframe
-                      className="w-full h-full"
-                      src={`https://www.youtube.com/embed/${ytId}?autoplay=0&rel=0`}
-                      title={activeLesson.title}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                  ) : (
-                    <video
-                      controls
-                      controlsList="nodownload"
-                      className="w-full h-full object-contain"
-                      src={url}
-                      key={url}
-                    >
-                      Trình duyệt của bạn không hỗ trợ thẻ video HTML5.
-                    </video>
-                  )}
+                  <h1 className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
+                    {activeLesson.title}
+                  </h1>
                 </div>
-              );
-            })()}
 
-            {/* Lesson Body Content */}
-            <div className="bg-white border border-slate-200 rounded-3xl p-8 shadow-sm">
-              <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">
-                Nội dung bài học
-              </h3>
-              <div className="prose prose-slate max-w-none text-slate-700 leading-relaxed space-y-4">
-                <p className="text-base font-normal">
-                  {activeLesson.content || 'Nội dung chi tiết của bài học đang được giảng viên hoàn thiện.'}
-                </p>
-
-                {activeLesson.summary && (
-                  <div className="p-4 rounded-2xl bg-brand-50 border border-brand-100 text-brand-900 text-sm">
-                    <p className="font-bold flex items-center gap-1.5 mb-1">
-                      <FileText className="w-4 h-4 text-brand-600" /> Tóm tắt cốt lõi:
-                    </p>
-                    {activeLesson.summary}
-                  </div>
+                {!hasFullAccess && (
+                  <button
+                    onClick={handleEnroll}
+                    disabled={enrolling}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs shadow-md shadow-emerald-500/20 flex items-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {enrolling ? 'Đang đăng ký...' : 'Đăng Ký Khóa Học Toàn Bộ'}
+                  </button>
                 )}
               </div>
-            </div>
 
-            {/* Bottom Actions Bar */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-white border border-slate-200">
-              <div>
-                <button
-                  onClick={handleMarkComplete}
-                  disabled={completing || isCurrentCompleted}
-                  className={`px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all ${
-                    isCurrentCompleted
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
-                      : 'bg-brand-600 hover:bg-brand-700 text-white shadow-md shadow-brand-500/20'
-                  }`}
-                >
-                  {isCurrentCompleted ? (
-                    <>
-                      <CheckCheck className="w-4 h-4" /> Đã hoàn thành bài học
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle className="w-4 h-4" /> {completing ? 'Đang lưu...' : 'Hoàn thành bài này'}
-                    </>
+              {/* Dynamic Video Player: Cloudinary Video, Direct MP4, or YouTube */}
+              {activeLesson.video_url && (() => {
+                const url = activeLesson.video_url.trim();
+                const ytRegExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+                const ytMatch = url.match(ytRegExp);
+                const ytId = ytMatch && ytMatch[2].length === 11 ? ytMatch[2] : null;
+
+                return (
+                  <div className="aspect-video w-full bg-slate-950 rounded-3xl overflow-hidden shadow-2xl flex items-center justify-center text-white relative border border-slate-800">
+                    {ytId ? (
+                      <iframe
+                        className="w-full h-full"
+                        src={`https://www.youtube.com/embed/${ytId}?autoplay=0&rel=0`}
+                        title={activeLesson.title}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                      />
+                    ) : (
+                      <video
+                        controls
+                        controlsList="nodownload"
+                        className="w-full h-full object-contain"
+                        src={url}
+                        key={url}
+                      >
+                        Trình duyệt của bạn không hỗ trợ thẻ video HTML5.
+                      </video>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* Lesson Body Content */}
+              <div className="bg-white border border-slate-200 rounded-3xl p-8 shadow-sm">
+                <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">
+                  Nội dung bài học
+                </h3>
+                <div className="prose prose-slate max-w-none text-slate-700 leading-relaxed space-y-4">
+                  <p className="text-base font-normal">
+                    {activeLesson.content || 'Nội dung chi tiết của bài học đang được giảng viên hoàn thiện.'}
+                  </p>
+
+                  {activeLesson.summary && (
+                    <div className="p-4 rounded-2xl bg-brand-50 border border-brand-100 text-brand-900 text-sm">
+                      <p className="font-bold flex items-center gap-1.5 mb-1">
+                        <FileText className="w-4 h-4 text-brand-600" /> Tóm tắt cốt lõi:
+                      </p>
+                      {activeLesson.summary}
+                    </div>
                   )}
-                </button>
+                </div>
               </div>
+
+              {/* Bottom Actions Bar */}
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-white border border-slate-200">
+                <div>
+                  {hasFullAccess ? (
+                    <button
+                      onClick={handleMarkComplete}
+                      disabled={completing || isCurrentCompleted}
+                      className={`px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all ${
+                        isCurrentCompleted
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
+                          : 'bg-brand-600 hover:bg-brand-700 text-white shadow-md shadow-brand-500/20 cursor-pointer'
+                      }`}
+                    >
+                      {isCurrentCompleted ? (
+                        <>
+                          <CheckCheck className="w-4 h-4" /> Đã hoàn thành bài học
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle className="w-4 h-4" /> {completing ? 'Đang lưu...' : 'Hoàn thành bài này'}
+                        </>
+                      )}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleEnroll}
+                      disabled={enrolling}
+                      className="px-5 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/20 flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      <Sparkles className="w-4 h-4" />
+                      {enrolling ? 'Đang ghi danh...' : 'Đăng ký khóa học để lưu tiến độ hoàn thành'}
+                    </button>
+                  )}
+                </div>
 
                 {/* Show current lesson quiz OR first available course quiz */}
                 {(() => {
-                  const targetQuiz = currentQuiz || (course?.quizzes && course.quizzes.length > 0 ? course.quizzes[0] : null);
+                  const targetQuiz =
+                    currentQuiz || (course?.quizzes && course.quizzes.length > 0 ? course.quizzes[0] : null);
                   if (!targetQuiz) return null;
-                  return (
+
+                  return hasFullAccess ? (
                     <Link
                       href={`/courses/${courseId}/quiz/${targetQuiz.id}`}
                       className="px-5 py-2.5 rounded-xl font-bold text-xs bg-amber-500 hover:bg-amber-600 text-white shadow-md shadow-amber-500/20 flex items-center gap-2 transition-all"
@@ -316,14 +554,25 @@ export default function CourseLearnPage() {
                       <HelpCircle className="w-4 h-4" />
                       Làm bài kiểm tra: {targetQuiz.title} ({targetQuiz.time_limit || 15} phút)
                     </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleEnroll}
+                      className="px-5 py-2.5 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 flex items-center gap-2 transition-all cursor-pointer"
+                      title="Đăng ký khóa học để làm bài kiểm tra"
+                    >
+                      <Lock className="w-4 h-4 text-slate-400" />
+                      Đăng ký để thi trắc nghiệm ({targetQuiz.title})
+                    </button>
                   );
                 })()}
+              </div>
             </div>
-          </div>
-        ) : (
-          <div className="text-center py-20 text-slate-400">Vui lòng chọn bài học ở danh sách bên trái.</div>
-        )}
-      </main>
+          ) : (
+            <div className="text-center py-20 text-slate-400">Vui lòng chọn bài học ở danh sách bên trái.</div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }
