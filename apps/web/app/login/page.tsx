@@ -21,7 +21,7 @@ import {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, user, isLoading: authLoading, logout } = useAuth();
 
   // Login Mode: 'EMAIL' | 'STUDENT_ID'
   const [loginMode, setLoginMode] = useState<'EMAIL' | 'STUDENT_ID'>('EMAIL');
@@ -37,8 +37,19 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
 
+  // Check if already authenticated -> redirect to dedicated /already-logged-in page
+  React.useEffect(() => {
+    if (!authLoading && user && !loading) {
+      router.replace('/already-logged-in');
+    }
+  }, [authLoading, user, loading, router]);
+
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (user) {
+      router.replace('/already-logged-in');
+      return;
+    }
     setError('');
     setSuccessMsg('');
     setLoading(true);
@@ -63,28 +74,21 @@ export default function LoginPage() {
       // Nếu cần First Login Setup (ví dụ Sinh viên đăng nhập lần đầu với mật khẩu mặc định 123456789)
       if (res.requireFirstLoginSetup) {
         setSuccessMsg('Phát hiện đăng nhập lần đầu! Đang chuyển đến trang Thiết lập tài khoản...');
-        setTimeout(() => {
-          router.push('/first-login-setup');
-        }, 800);
+        router.replace('/first-login-setup');
         return;
       }
 
-      // Đăng nhập thành công -> Điều hướng tự động dựa trên Role do Backend trả về
+      // Đăng nhập thành công -> Điều hướng ngay lập tức dựa trên Role do Backend trả về
       const role = res.role || res.user?.role;
-      setSuccessMsg(`Đăng nhập thành công với vai trò ${role}! Đang chuyển hướng...`);
-
-      setTimeout(() => {
-        if (role === 'ADMIN') {
-          router.push('/admin');
-        } else if (role === 'INSTRUCTOR') {
-          router.push('/instructor');
-        } else {
-          router.push('/student');
-        }
-      }, 700);
+      if (role === 'ADMIN') {
+        router.replace('/admin');
+      } else if (role === 'INSTRUCTOR') {
+        router.replace('/instructor');
+      } else {
+        router.replace('/student');
+      }
     } catch (err: any) {
       setError(err.message || 'Đăng nhập không thành công. Vui lòng kiểm tra lại thông tin.');
-    } finally {
       setLoading(false);
     }
   };
@@ -274,11 +278,12 @@ export default function LoginPage() {
                   setLoginMode('EMAIL');
                   setEmail('admin@lms.edu.vn');
                   setPassword('Admin@123456');
+                  setError('');
                 }}
                 className="text-left px-3 py-2 rounded-xl bg-purple-50 hover:bg-purple-100/80 border border-purple-100 text-purple-900 flex items-center justify-between group transition-colors"
               >
                 <span>
-                  <strong className="font-bold">👑 Admin:</strong> admin@lms.edu.vn
+                  <strong className="font-bold">👑 Admin:</strong> admin@lms.edu.vn <span className="text-purple-600 font-mono text-[11px]">(Pass: Admin@123456)</span>
                 </span>
                 <span className="text-[10px] text-purple-600 font-semibold group-hover:underline">Điền mẫu</span>
               </button>
@@ -289,11 +294,12 @@ export default function LoginPage() {
                   setLoginMode('EMAIL');
                   setEmail('giangvien@lms.edu.vn');
                   setPassword('Giangvien@123456');
+                  setError('');
                 }}
                 className="text-left px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-100 text-emerald-900 flex items-center justify-between group transition-colors"
               >
                 <span>
-                  <strong className="font-bold">👨‍🏫 Giảng viên:</strong> giangvien@lms.edu.vn
+                  <strong className="font-bold">👨‍🏫 Giảng viên:</strong> giangvien@lms.edu.vn <span className="text-emerald-600 font-mono text-[11px]">(Pass: Giangvien@123456)</span>
                 </span>
                 <span className="text-[10px] text-emerald-600 font-semibold group-hover:underline">Điền mẫu</span>
               </button>
@@ -304,11 +310,12 @@ export default function LoginPage() {
                   setLoginMode('STUDENT_ID');
                   setStudentCode('22692271');
                   setPassword('Sinhvien@123456');
+                  setError('');
                 }}
                 className="text-left px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100/80 border border-blue-100 text-blue-900 flex items-center justify-between group transition-colors"
               >
                 <span>
-                  <strong className="font-bold">🎓 Sinh viên:</strong> Mã 22692271
+                  <strong className="font-bold">🎓 Sinh viên:</strong> Mã 22692271 <span className="text-blue-600 font-mono text-[11px]">(Pass: Sinhvien@123456)</span>
                 </span>
                 <span className="text-[10px] text-blue-600 font-semibold group-hover:underline">Điền mẫu</span>
               </button>
@@ -319,11 +326,12 @@ export default function LoginPage() {
                   setLoginMode('STUDENT_ID');
                   setStudentCode('22692272');
                   setPassword('123456789');
+                  setError('');
                 }}
                 className="text-left px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100/80 border border-amber-100 text-amber-900 flex items-center justify-between group transition-colors"
               >
                 <span>
-                  <strong className="font-bold">⚡ First Login:</strong> Mã 22692272 (Pass: 123456789)
+                  <strong className="font-bold">⚡ First Login:</strong> Mã 22692272 <span className="text-amber-700 font-mono text-[11px]">(Pass: 123456789)</span>
                 </span>
                 <span className="text-[10px] text-amber-600 font-semibold group-hover:underline">Thử First Login</span>
               </button>

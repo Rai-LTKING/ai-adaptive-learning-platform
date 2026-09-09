@@ -81,6 +81,13 @@ const EVENT_CONFIG: Record<CalendarEventType, { label: string; bg: string; text:
 
 const WEEKDAYS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
 
+const formatLocalDateKey = (d: Date): string => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
 export default function CalendarView({ courseId, canManage }: CalendarViewProps) {
   const { user } = useAuth();
   const isInstructorOrAdmin = user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN' || canManage;
@@ -140,23 +147,27 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
     }
   };
 
-  // Ensure courses list is always populated for event creation
+  // Ensure courses list is populated for event creation
   useEffect(() => {
     const fetchCoursesList = async () => {
       try {
-        const res = await fetchApi('/courses');
-        if (res.success && res.data?.courses && res.data.courses.length > 0) {
-          setCourses(res.data.courses);
+        const endpoint = user?.role === 'INSTRUCTOR' ? '/courses/instructor/my-created' : '/courses';
+        const res = await fetchApi(endpoint);
+        const list = res.data?.courses || [];
+        if (list.length > 0) {
+          setCourses(list);
           if (!newEventCourseId) {
-            setNewEventCourseId(res.data.courses[0].id);
+            setNewEventCourseId(courseId || list[0].id);
           }
         }
       } catch (e) {
         // Silent catch
       }
     };
-    fetchCoursesList();
-  }, []);
+    if (user) {
+      fetchCoursesList();
+    }
+  }, [user, courseId]);
 
   useEffect(() => {
     loadEvents();
@@ -208,7 +219,7 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
         date,
         isCurrentMonth: false,
         dayNumber: d,
-        dateString: date.toISOString().split('T')[0],
+        dateString: formatLocalDateKey(date),
       });
     }
 
@@ -219,7 +230,7 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
         date,
         isCurrentMonth: true,
         dayNumber: d,
-        dateString: date.toISOString().split('T')[0],
+        dateString: formatLocalDateKey(date),
       });
     }
 
@@ -231,7 +242,7 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
         date,
         isCurrentMonth: false,
         dayNumber: d,
-        dateString: date.toISOString().split('T')[0],
+        dateString: formatLocalDateKey(date),
       });
     }
 
@@ -247,15 +258,19 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
   }, [events, selectedTypeFilter]);
 
   // Group events by day "YYYY-MM-DD"
+  // ĐẶC BIỆT: Đối với Bài tập & Quiz (Deadlines), luôn hiển thị ở ngày hết hạn (end_time) thay vì ngày bắt đầu!
   const eventsByDay = useMemo(() => {
     const map: Record<string, CalendarEventItem[]> = {};
     for (const ev of filteredEvents) {
-      const d = new Date(ev.start_time);
-      // Format local YYYY-MM-DD
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      const key = `${y}-${m}-${day}`;
+      const isDeadline =
+        ev.event_type === 'ASSIGNMENT_DEADLINE' ||
+        ev.event_type === 'QUIZ_DEADLINE' ||
+        ev.is_deadline ||
+        (ev.title || '').toLowerCase().includes('hạn');
+
+      const targetTime = isDeadline ? (ev.end_time || ev.start_time) : ev.start_time;
+      const d = new Date(targetTime);
+      const key = formatLocalDateKey(d);
       if (!map[key]) map[key] = [];
       map[key].push(ev);
     }
@@ -267,7 +282,15 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
     const now = new Date().getTime();
     return [...filteredEvents]
       .filter((e) => new Date(e.end_time || e.start_time).getTime() >= now)
-      .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime())
+      .sort((a, b) => {
+        const timeA = (a.event_type === 'ASSIGNMENT_DEADLINE' || a.event_type === 'QUIZ_DEADLINE')
+          ? new Date(a.end_time || a.start_time).getTime()
+          : new Date(a.start_time).getTime();
+        const timeB = (b.event_type === 'ASSIGNMENT_DEADLINE' || b.event_type === 'QUIZ_DEADLINE')
+          ? new Date(b.end_time || b.start_time).getTime()
+          : new Date(b.start_time).getTime();
+        return timeA - timeB;
+      })
       .slice(0, 5);
   }, [filteredEvents]);
 
@@ -338,7 +361,7 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
     }
   };
 
-  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const todayStr = formatLocalDateKey(today);
 
   return (
     <div className="space-y-6">
@@ -884,13 +907,26 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
 
               {/* Meeting URL */}
               {newEventType === 'CLASS_SESSION' && (
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">
-                    Link phòng học trực tuyến (Jitsi Meet / Google Meet / Zoom)
-                  </label>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="block font-bold text-slate-700">
+                      Link phòng học trực tuyến (Jitsi Meet / Google Meet / Zoom)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const roomCode = `LMS-${(newEventCourseId || 'online').slice(0, 6)}-${Math.floor(1000 + Math.random() * 9000)}`;
+                        setNewEventMeetingUrl(`https://meet.jit.si/${roomCode}`);
+                      }}
+                      className="text-[11px] font-bold text-brand-600 hover:text-brand-700 hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <Sparkles className="w-3 h-3 text-amber-500" />
+                      Tự động tạo link phòng học Jitsi
+                    </button>
+                  </div>
                   <input
                     type="url"
-                    placeholder="VD: https://meet.jit.si/LMS_Class_2026"
+                    placeholder="VD: https://meet.jit.si/LMS_Class_2026 hoặc link Google Meet / Zoom"
                     value={newEventMeetingUrl}
                     onChange={(e) => setNewEventMeetingUrl(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs font-mono"

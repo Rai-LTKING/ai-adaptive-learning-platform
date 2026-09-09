@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../lib/auth-context';
-import { fetchApi } from '../../../lib/api';
+import { fetchApi, uploadFileApi } from '../../../lib/api';
 import CalendarView from '../../../components/CalendarView';
 import GradebookView from '../../../components/GradebookView';
 import AssignmentSubmissionsModal from '../../../components/AssignmentSubmissionsModal';
@@ -13,6 +13,7 @@ import AddMaterialModal from '../../../components/AddMaterialModal';
 import CreateQuizModal from '../../../components/CreateQuizModal';
 import LessonModal from '../../../components/LessonModal';
 import EditQuizModal from '../../../components/EditQuizModal';
+import CreateAssignmentModal from '../../../components/CreateAssignmentModal';
 import {
   BookOpen,
   Users,
@@ -38,6 +39,11 @@ import {
   Edit3,
   Download,
   FileCheck,
+  UploadCloud,
+  Loader2,
+  Paperclip,
+  Link as LinkIcon,
+  Video,
 } from 'lucide-react';
 
 type TabKey = 'overview' | 'lessons' | 'materials' | 'assignments' | 'quizzes' | 'students' | 'grades' | 'calendar';
@@ -53,8 +59,9 @@ export default function CourseDetailPage() {
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
 
   const [course, setCourse] = useState<any>(null);
-  const [isEnrolled, setIsEnrolled] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [isEnrolled, setIsEnrolled] = useState(false);
+  const [enrollment, setEnrollment] = useState<any>(null);
   const [enrolling, setEnrolling] = useState(false);
 
   // Assignments tab states
@@ -63,16 +70,36 @@ export default function CourseDetailPage() {
   const [showSubmitModal, setShowSubmitModal] = useState<any | null>(null);
   const [submitContent, setSubmitContent] = useState('');
   const [submitFileUrl, setSubmitFileUrl] = useState('');
+  const [submitFileName, setSubmitFileName] = useState('');
+  const [uploadingSubmitFile, setUploadingSubmitFile] = useState(false);
+  const [submitFileUploadError, setSubmitFileUploadError] = useState<string | null>(null);
+  const [submitFileMode, setSubmitFileMode] = useState<'upload' | 'url'>('upload');
   const [submitting, setSubmitting] = useState(false);
+
+  const handleUploadSubmissionFile = async (file: File) => {
+    if (!file) return;
+    setSubmitFileUploadError(null);
+    if (file.size > 50 * 1024 * 1024) {
+      setSubmitFileUploadError('Kích thước tệp không được vượt quá 50MB.');
+      return;
+    }
+    setUploadingSubmitFile(true);
+    try {
+      const res = await uploadFileApi(file, { folder: 'assignments' });
+      const uploadedUrl = res?.secure_url || res?.url;
+      if (uploadedUrl) {
+        setSubmitFileUrl(uploadedUrl);
+        setSubmitFileName(file.name);
+      }
+    } catch (err: any) {
+      setSubmitFileUploadError(err.message || 'Không thể tải tệp lên.');
+    } finally {
+      setUploadingSubmitFile(false);
+    }
+  };
 
   // Instructor Add Assignment Modal
   const [showAddAssignmentModal, setShowAddAssignmentModal] = useState(false);
-  const [newAssignTitle, setNewAssignTitle] = useState('');
-  const [newAssignDesc, setNewAssignDesc] = useState('');
-  const [newAssignDueDate, setNewAssignDueDate] = useState('');
-  const [newAssignMaxScore, setNewAssignMaxScore] = useState(10);
-  const [newAssignWeight, setNewAssignWeight] = useState(10);
-  const [creatingAssign, setCreatingAssign] = useState(false);
 
   // Instructor Submissions Grading Modal
   const [gradingAssignment, setGradingAssignment] = useState<any | null>(null);
@@ -105,6 +132,21 @@ export default function CourseDetailPage() {
   const isAdmin = user?.role === 'ADMIN';
   const canManage = isInstructor || isAdmin;
 
+  // Load assignments
+  const loadAssignments = async () => {
+    setLoadingAssignments(true);
+    try {
+      const res = await fetchApi(`/courses/${courseId}/assignments`);
+      if (res.success && res.data) {
+        setAssignments(res.data.assignments || []);
+      }
+    } catch (err) {
+      console.error('Lỗi khi tải bài tập:', err);
+    } finally {
+      setLoadingAssignments(false);
+    }
+  };
+
   // Refresh course data
   const fetchCourse = async () => {
     try {
@@ -113,11 +155,14 @@ export default function CourseDetailPage() {
         setCourse(res.data.course);
       }
 
+      loadAssignments();
+
       if (user) {
         try {
           const enrollCheck = await fetchApi(`/enrollments/${courseId}/status`);
           if (enrollCheck.success) {
             setIsEnrolled(enrollCheck.data.isEnrolled);
+            setEnrollment(enrollCheck.data.enrollment || null);
           }
         } catch (e) {}
       }
@@ -145,21 +190,6 @@ export default function CourseDetailPage() {
     }
   }, [searchParams]);
 
-  // Load assignments
-  const loadAssignments = async () => {
-    setLoadingAssignments(true);
-    try {
-      const res = await fetchApi(`/courses/${courseId}/assignments`);
-      if (res.success && res.data) {
-        setAssignments(res.data.assignments || []);
-      }
-    } catch (err) {
-      console.error('Lỗi khi tải bài tập:', err);
-    } finally {
-      setLoadingAssignments(false);
-    }
-  };
-
   // Auto-open submit modal if navigated with ?action=submit&assignmentId=...
   useEffect(() => {
     const action = searchParams.get('action');
@@ -169,7 +199,11 @@ export default function CourseDetailPage() {
       if (found) {
         setShowSubmitModal(found);
         setSubmitContent(found.my_submission?.content || '');
-        setSubmitFileUrl(found.my_submission?.file_url || '');
+        const existingUrl = found.my_submission?.file_url || '';
+        setSubmitFileUrl(existingUrl);
+        const derivedName = existingUrl ? decodeURIComponent(existingUrl.split('/').pop()?.split('?')[0] || '') : '';
+        setSubmitFileName(derivedName || (existingUrl ? 'Tệp bài nộp đã đính kèm' : ''));
+        setSubmitFileUploadError(null);
       }
     }
   }, [searchParams, assignments]);
@@ -219,6 +253,11 @@ export default function CourseDetailPage() {
     e.preventDefault();
     if (!showSubmitModal) return;
 
+    if (!submitContent.trim() && !submitFileUrl.trim()) {
+      alert('Vui lòng nhập nội dung trả lời hoặc đính kèm tệp bài làm.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetchApi(`/assignments/${showSubmitModal.id}/submit`, {
@@ -230,11 +269,15 @@ export default function CourseDetailPage() {
       });
 
       if (res.success) {
-        alert('Nộp bài tập thành công!');
         setShowSubmitModal(null);
         setSubmitContent('');
         setSubmitFileUrl('');
+        setSubmitFileName('');
+        setSubmitFileUploadError(null);
         loadAssignments();
+        setTimeout(() => {
+          alert(res.message || 'Nộp bài tập thành công!');
+        }, 50);
       }
     } catch (err: any) {
       alert(err.message || 'Nộp bài thất bại');
@@ -243,38 +286,22 @@ export default function CourseDetailPage() {
     }
   };
 
-  // Create Assignment (Instructor)
-  const handleCreateAssignment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newAssignTitle.trim() || !newAssignDueDate) {
-      alert('Vui lòng nhập đầy đủ tiêu đề và hạn nộp bài tập.');
+
+
+  // Delete Assignment (Instructor)
+  const handleDeleteAssignment = async (assignmentId: string, title: string) => {
+    if (!confirm(`Bạn có chắc chắn muốn xóa bài tập "${title}"? Hạn nộp trên lịch và cột điểm tương ứng trong sổ điểm cũng sẽ tự động được xóa.`)) {
       return;
     }
-
-    setCreatingAssign(true);
     try {
-      const res = await fetchApi(`/courses/${courseId}/assignments`, {
-        method: 'POST',
-        body: JSON.stringify({
-          title: newAssignTitle.trim(),
-          description: newAssignDesc.trim() || undefined,
-          due_date: new Date(newAssignDueDate).toISOString(),
-          max_score: Number(newAssignMaxScore),
-          weight: Number(newAssignWeight),
-        }),
-      });
-
+      const res = await fetchApi(`/assignments/${assignmentId}`, { method: 'DELETE' });
       if (res.success) {
-        setShowAddAssignmentModal(false);
-        setNewAssignTitle('');
-        setNewAssignDesc('');
-        setNewAssignDueDate('');
         loadAssignments();
+      } else {
+        alert(res.message || 'Không thể xóa bài tập.');
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể tạo bài tập.');
-    } finally {
-      setCreatingAssign(false);
+      alert(err.message || 'Lỗi khi xóa bài tập.');
     }
   };
 
@@ -362,6 +389,25 @@ export default function CourseDetailPage() {
     }
   };
 
+  // Memoized quizzes list (must be called unconditionally before early returns)
+  const quizzesList = useMemo(() => {
+    if (!course) return [];
+    const map = new Map<string, any>();
+    // Add quizzes from course.quizzes first (as they have full questions and _count)
+    (course.quizzes || []).forEach((q: any) => {
+      if (q && q.id) map.set(q.id, q);
+    });
+    // Add any quizzes from lessons if not already present
+    (course.lessons || []).forEach((lesson: any) => {
+      (lesson.quizzes || []).forEach((q: any) => {
+        if (q && q.id && !map.has(q.id)) {
+          map.set(q.id, q);
+        }
+      });
+    });
+    return Array.from(map.values());
+  }, [course]);
+
   if (loading) {
     return <div className="text-center py-24 text-slate-400 font-semibold">Đang tải dữ liệu khóa học...</div>;
   }
@@ -372,17 +418,14 @@ export default function CourseDetailPage() {
 
   // Materials & Quizzes counts
   const materialsList = course.materials || [];
-  const quizzesList = [
-    ...(course.quizzes || []),
-    ...(course.lessons?.flatMap((l: any) => l.quizzes || []) || [])
-  ];
+  const assignmentsCount = assignments?.length || course._count?.assignments || 0;
 
   // Define tabs list
   const tabs = [
     { key: 'overview' as TabKey, label: 'Tổng quan', icon: BookOpen },
     { key: 'lessons' as TabKey, label: `Bài học (${course.lessons?.length || 0})`, icon: PlayCircle },
     { key: 'materials' as TabKey, label: `Tài liệu (${materialsList.length})`, icon: FolderDown },
-    { key: 'assignments' as TabKey, label: 'Bài tập', icon: FileText },
+    { key: 'assignments' as TabKey, label: `Bài tập (${assignmentsCount})`, icon: FileText },
     { key: 'quizzes' as TabKey, label: `Kiểm tra & Quiz (${quizzesList.length})`, icon: HelpCircle },
     ...(canManage ? [{ key: 'students' as TabKey, label: `Học viên (${course._count?.enrollments || 0})`, icon: Users }] : []),
     ...(canManage
@@ -435,23 +478,48 @@ export default function CourseDetailPage() {
         {/* Header Action Buttons */}
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
           {canManage && (
-            <button
-              onClick={() => setShowEditCourseModal(true)}
-              className="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-2xl transition-all flex items-center justify-center gap-1.5 text-xs shadow-2xs"
-            >
-              <Edit3 className="w-4 h-4 text-slate-600" />
-              Chỉnh Sửa Khóa Học
-            </button>
+            <>
+              <button
+                onClick={() => setShowEditCourseModal(true)}
+                className="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-2xl transition-all flex items-center justify-center gap-1.5 text-xs shadow-2xs cursor-pointer"
+              >
+                <Edit3 className="w-4 h-4 text-slate-600" />
+                Chỉnh Sửa Khóa Học
+              </button>
+              <button
+                onClick={() => setActiveTab('calendar')}
+                className="px-4 py-3 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold rounded-2xl transition-all flex items-center justify-center gap-1.5 text-xs border border-purple-200 shadow-2xs cursor-pointer"
+              >
+                <Video className="w-4 h-4 text-purple-600" />
+                + Lịch Học Trực Tuyến
+              </button>
+            </>
           )}
 
           {isEnrolled ? (
-            <Link
-              href={`/courses/${courseId}/learn`}
-              className="px-6 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 text-xs"
-            >
-              <PlayCircle className="w-4 h-4" />
-              Vào Học Bài Ngay
-            </Link>
+            <div className="flex items-center gap-3">
+              {enrollment && (
+                <div className="hidden sm:flex flex-col items-end justify-center px-3.5 py-2 bg-slate-50 border border-slate-200/80 rounded-2xl">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                    <span>Tiến độ:</span>
+                    <span className="text-emerald-600 font-extrabold">{enrollment.progress_percentage || 0}%</span>
+                  </div>
+                  <div className="w-24 h-1.5 bg-slate-200 rounded-full mt-1 overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500 rounded-full transition-all duration-300"
+                      style={{ width: `${Math.min(100, enrollment.progress_percentage || 0)}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+              <Link
+                href={`/courses/${courseId}/learn`}
+                className="px-6 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 text-xs"
+              >
+                <PlayCircle className="w-4 h-4" />
+                Vào Học Bài Ngay
+              </Link>
+            </div>
           ) : (
             <button
               onClick={handleEnroll}
@@ -812,20 +880,34 @@ export default function CourseDetailPage() {
 
                         {/* Actions */}
                         {canManage ? (
-                          <button
-                            type="button"
-                            onClick={() => setGradingAssignment(a)}
-                            className="px-3.5 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold rounded-xl border border-brand-200 transition-colors flex items-center gap-1.5 text-xs shadow-2xs"
-                          >
-                            <FileCheck className="w-3.5 h-3.5" />
-                            Xem Bài Nộp & Chấm Điểm
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setGradingAssignment(a)}
+                              className="px-3.5 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold rounded-xl border border-brand-200 transition-colors flex items-center gap-1.5 text-xs shadow-2xs"
+                            >
+                              <FileCheck className="w-3.5 h-3.5" />
+                              Xem Bài Nộp & Chấm Điểm
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteAssignment(a.id, a.title)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors border border-transparent hover:border-rose-200"
+                              title="Xóa bài tập"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         ) : (
                           <button
                             onClick={() => {
                               setShowSubmitModal(a);
                               setSubmitContent(mySub?.content || '');
-                              setSubmitFileUrl(mySub?.file_url || '');
+                              const existingUrl = mySub?.file_url || '';
+                              setSubmitFileUrl(existingUrl);
+                              const derivedName = existingUrl ? decodeURIComponent(existingUrl.split('/').pop()?.split('?')[0] || '') : '';
+                              setSubmitFileName(derivedName || (existingUrl ? 'Tệp bài nộp đã đính kèm' : ''));
+                              setSubmitFileUploadError(null);
                             }}
                             className="px-3.5 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold rounded-xl border border-brand-200 transition-colors flex items-center gap-1 text-xs"
                           >
@@ -919,10 +1001,11 @@ export default function CourseDetailPage() {
                       )}
 
                       <button
-                        onClick={() => router.push(`/courses/${courseId}/learn`)}
-                        className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
+                        onClick={() => router.push(`/courses/${courseId}/quiz/${q.id}`)}
+                        className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-1.5"
                       >
-                        Bắt Đầu Làm Quiz
+                        <span>Bắt Đầu Làm Quiz</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
@@ -1066,22 +1149,129 @@ export default function CourseDetailPage() {
                 <label className="block font-bold text-slate-700 mb-1.5">Nội dung bài làm / Lời giải</label>
                 <textarea
                   rows={4}
-                  placeholder="Ghi chú câu trả lời hoặc tóm tắt nội dung bài nộp..."
+                  placeholder="Ghi chú câu trả lời, lời giải hoặc tóm tắt nội dung bài nộp..."
                   value={submitContent}
                   onChange={(e) => setSubmitContent(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs"
                 />
               </div>
 
-              <div>
-                <label className="block font-bold text-slate-700 mb-1.5">Đường dẫn tệp đính kèm (Google Drive / GitHub / PDF)</label>
-                <input
-                  type="url"
-                  placeholder="https://..."
-                  value={submitFileUrl}
-                  onChange={(e) => setSubmitFileUrl(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs font-mono"
-                />
+              {/* Submission File Upload Section */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block font-bold text-slate-700">Tệp bài nộp đính kèm</label>
+                  <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-[11px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => setSubmitFileMode('upload')}
+                      className={`px-2.5 py-1 rounded-md transition-all ${
+                        submitFileMode === 'upload'
+                          ? 'bg-white text-slate-900 shadow-2xs font-bold'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      Tải tệp lên
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSubmitFileMode('url')}
+                      className={`px-2.5 py-1 rounded-md transition-all ${
+                        submitFileMode === 'url'
+                          ? 'bg-white text-slate-900 shadow-2xs font-bold'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      Dán link ngoài
+                    </button>
+                  </div>
+                </div>
+
+                {submitFileUploadError && (
+                  <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{submitFileUploadError}</span>
+                  </div>
+                )}
+
+                {submitFileMode === 'upload' ? (
+                  <div>
+                    {submitFileUrl ? (
+                      <div className="p-3 bg-emerald-50/80 border border-emerald-200 rounded-2xl flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                            <FileText className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900 truncate text-xs">
+                              {submitFileName || 'Tệp bài nộp đã đính kèm'}
+                            </p>
+                            <a
+                              href={submitFileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[11px] text-emerald-700 hover:underline flex items-center gap-1 mt-0.5"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              Xem tệp đã tải lên
+                            </a>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSubmitFileUrl('');
+                            setSubmitFileName('');
+                          }}
+                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-100 transition-colors"
+                          title="Xóa tệp"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ) : (
+                      <label className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all ${
+                        uploadingSubmitFile
+                          ? 'border-brand-300 bg-brand-50/30 cursor-wait'
+                          : 'border-slate-200 hover:border-brand-400 hover:bg-slate-50/80'
+                      }`}>
+                        <input
+                          type="file"
+                          className="hidden"
+                          disabled={uploadingSubmitFile}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleUploadSubmissionFile(f);
+                          }}
+                        />
+                        {uploadingSubmitFile ? (
+                          <>
+                            <Loader2 className="w-8 h-8 text-brand-600 animate-spin" />
+                            <span className="font-bold text-brand-700 text-xs">Đang tải tệp bài làm lên Cloudinary...</span>
+                          </>
+                        ) : (
+                          <>
+                            <div className="w-10 h-10 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center">
+                              <UploadCloud className="w-5 h-5" />
+                            </div>
+                            <span className="font-bold text-slate-800 text-xs">Bấm để tải tệp lên hoặc kéo thả vào đây</span>
+                            <span className="text-[11px] text-slate-400 font-medium">Hỗ trợ PDF, DOCX, ZIP, JPG, PNG... (Tối đa 50MB)</span>
+                          </>
+                        )}
+                      </label>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <input
+                      type="url"
+                      placeholder="https://drive.google.com/... hoặc https://github.com/..."
+                      value={submitFileUrl}
+                      onChange={(e) => setSubmitFileUrl(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs font-mono"
+                    />
+                    <p className="text-[11px] text-slate-400 mt-1">Đường dẫn liên kết bài làm từ Google Drive, GitHub hoặc tài liệu trực tuyến</p>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
@@ -1094,10 +1284,17 @@ export default function CourseDetailPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 disabled:opacity-50"
+                  disabled={submitting || uploadingSubmitFile}
+                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 disabled:opacity-50 flex items-center gap-1.5"
                 >
-                  {submitting ? 'Đang nộp...' : 'Xác Nhận Nộp Bài'}
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Đang nộp bài...
+                    </>
+                  ) : (
+                    'Xác Nhận Nộp Bài'
+                  )}
                 </button>
               </div>
             </form>
@@ -1109,90 +1306,14 @@ export default function CourseDetailPage() {
       {/* MODAL: INSTRUCTOR CREATE ASSIGNMENT */}
       {/* ========================================================================= */}
       {showAddAssignmentModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div>
-                <h3 className="text-base font-black text-slate-900">Tạo Bài Tập Mới Cho Khóa Học</h3>
-                <p className="text-xs text-slate-500">Tự động đồng bộ cột điểm vào sổ điểm và lịch học</p>
-              </div>
-              <button
-                onClick={() => setShowAddAssignmentModal(false)}
-                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateAssignment} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1.5">Tiêu đề bài tập *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="VD: Bài tập 02: Viết RESTful API & Unit Testing"
-                  value={newAssignTitle}
-                  onChange={(e) => setNewAssignTitle(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs font-semibold"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">Trọng số môn học (%) *</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="100"
-                    required
-                    value={newAssignWeight}
-                    onChange={(e) => setNewAssignWeight(Number(e.target.value))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">Hạn nộp bài *</label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={newAssignDueDate}
-                    onChange={(e) => setNewAssignDueDate(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1.5">Mô tả / Đề bài chi tiết</label>
-                <textarea
-                  rows={3}
-                  placeholder="Yêu cầu và hướng dẫn làm bài tập..."
-                  value={newAssignDesc}
-                  onChange={(e) => setNewAssignDesc(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowAddAssignmentModal(false)}
-                  className="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={creatingAssign}
-                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 disabled:opacity-50"
-                >
-                  {creatingAssign ? 'Đang tạo...' : 'Giao Bài Tập'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <CreateAssignmentModal
+          isOpen={showAddAssignmentModal}
+          onClose={() => setShowAddAssignmentModal(false)}
+          courseId={courseId}
+          onAssignmentCreated={() => {
+            loadAssignments();
+          }}
+        />
       )}
 
       {/* ========================================================================= */}

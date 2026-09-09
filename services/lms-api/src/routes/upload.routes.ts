@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import path from 'path';
 import multer from 'multer';
 import { CloudinaryService } from '../services/cloudinary.service';
 import { authenticateToken } from '../middlewares/auth.middleware';
@@ -110,9 +111,10 @@ uploadRouter.post(
   }
 );
 
+
 /**
  * POST /api/upload
- * General upload (Images, Videos, Raw Documents like PDF, slides)
+ * General upload (Images, Videos, Raw Documents like PDF, slides, DOCX)
  */
 uploadRouter.post(
   '/',
@@ -132,9 +134,26 @@ uploadRouter.post(
       const isImage = req.file.mimetype.startsWith('image/');
       const resourceType = isVideo ? 'video' : isImage ? 'image' : 'raw';
 
+      // Preserve original extension and name for Cloudinary
+      // Essential for raw files (docx, doc, pdf, pptx, xlsx, zip) so Cloudinary retains the extension on download
+      const originalExt = path.extname(req.file.originalname || '');
+      const rawBaseName = path.basename(req.file.originalname || 'file', originalExt);
+      const cleanBaseName = rawBaseName
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .substring(0, 50) || 'file';
+
+      const uniqueSuffix = `${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+      const publicId = resourceType === 'raw' && originalExt
+        ? `${cleanBaseName}_${uniqueSuffix}${originalExt}`
+        : `${cleanBaseName}_${uniqueSuffix}`;
+
       const result = await CloudinaryService.uploadBuffer(req.file.buffer, {
         folder,
         resource_type: resourceType,
+        public_id: publicId,
       });
 
       return res.status(200).json({
@@ -148,6 +167,44 @@ uploadRouter.post(
         success: false,
         message: error.message || 'Lỗi khi tải tệp lên Cloudinary',
       });
+    }
+  }
+);
+
+/**
+ * GET /api/upload/download
+ * Safe download proxy that sets Content-Disposition headers with original filename & extension
+ */
+uploadRouter.get(
+  '/download',
+  async (req: Request, res: Response) => {
+    try {
+      const fileUrl = req.query.url as string;
+      const customFilename = req.query.filename as string;
+
+      if (!fileUrl) {
+        return res.status(400).json({ success: false, message: 'Thiếu đường dẫn tệp (url)' });
+      }
+
+      const response = await fetch(fileUrl);
+      if (!response.ok) {
+        return res.status(response.status).json({ success: false, message: 'Không thể tải tệp từ liên kết nguồn' });
+      }
+
+      let filename = customFilename;
+      if (!filename) {
+        const parsedUrl = new URL(fileUrl);
+        filename = path.basename(parsedUrl.pathname);
+      }
+
+      const contentType = response.headers.get('content-type') || 'application/octet-stream';
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"; filename*=UTF-8''${encodeURIComponent(filename)}`);
+
+      const arrayBuffer = await response.arrayBuffer();
+      return res.send(Buffer.from(arrayBuffer));
+    } catch (error: any) {
+      return res.status(500).json({ success: false, message: error.message });
     }
   }
 );

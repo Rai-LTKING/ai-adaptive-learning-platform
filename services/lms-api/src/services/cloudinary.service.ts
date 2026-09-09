@@ -2,9 +2,9 @@ import { v2 as cloudinary, UploadApiResponse, UploadApiErrorResponse } from 'clo
 
 // Configure Cloudinary with environment variables
 cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME || 'dftw9picq',
-  api_key: process.env.CLOUDINARY_API_KEY || '549165327651421',
-  api_secret: process.env.CLOUDINARY_API_SECRET || 'GXLsGtor7k1JyBZ3trDAlI0fKUo',
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME || '',
+  api_key: process.env.CLOUDINARY_API_KEY || '',
+  api_secret: process.env.CLOUDINARY_API_SECRET || '',
   secure: true,
 });
 

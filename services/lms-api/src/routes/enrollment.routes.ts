@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { EnrollmentStatus, Role } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
+import { recalculateCourseProgress } from '../services/course-progress.service';
 
 const router = Router();
 
@@ -141,11 +142,23 @@ router.get('/:courseId/status', authenticateToken, async (req: AuthenticatedRequ
       },
     });
 
+    let progressInfo = null;
+    let currentEnrollment = enrollment;
+    if (enrollment) {
+      progressInfo = await recalculateCourseProgress(userId, courseId);
+      currentEnrollment = {
+        ...enrollment,
+        progress_percentage: progressInfo.progressPercentage,
+        status: progressInfo.isCompleted ? EnrollmentStatus.COMPLETED : enrollment.status,
+      };
+    }
+
     return res.json({
       success: true,
       data: {
         isEnrolled: !!enrollment,
-        enrollment,
+        enrollment: currentEnrollment,
+        progressInfo,
       },
     });
   } catch (error: any) {

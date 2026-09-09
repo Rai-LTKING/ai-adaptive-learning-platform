@@ -52,6 +52,7 @@ interface InstructorStudentRow {
   avatar_url?: string;
   grades: Record<string, { score: number | null; feedback?: string | null; max_score: number }>;
   final_score: number | null;
+  isPendingFinal?: boolean;
 }
 
 interface GradebookViewProps {
@@ -248,38 +249,82 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                 Điểm Tổng Kết
               </span>
               <div className="text-4xl font-black tracking-tight text-white">
-                {finalScore !== null ? finalScore.toFixed(2) : '--'}
-                <span className="text-sm font-semibold text-indigo-200 ml-1">/ 10</span>
+                {finalScore !== null ? (
+                  <>
+                    {finalScore.toFixed(2)}
+                    <span className="text-sm font-semibold text-indigo-200 ml-1">/ 10</span>
+                  </>
+                ) : data?.isPendingFinal ? (
+                  <span className="text-lg font-bold text-amber-200">Chờ điểm cuối kỳ</span>
+                ) : (
+                  <>
+                    --<span className="text-sm font-semibold text-indigo-200 ml-1">/ 10</span>
+                  </>
+                )}
               </div>
               <div className="mt-2">
                 <span
                   className={`inline-block text-[11px] font-black px-2.5 py-0.5 rounded-full ${
-                    finalScore !== null ? 'bg-emerald-400 text-slate-900' : 'bg-slate-700 text-slate-300'
+                    finalScore !== null
+                      ? 'bg-emerald-400 text-slate-900'
+                      : data?.isPendingFinal
+                      ? 'bg-amber-400 text-slate-900'
+                      : 'bg-slate-700 text-slate-300'
                   }`}
                 >
-                  Xếp loại: {gradeInfo.text}
+                  {finalScore !== null
+                    ? `Xếp loại: ${gradeInfo.text}`
+                    : data?.isPendingFinal
+                    ? 'Chưa tổng kết môn'
+                    : 'Chưa đủ dữ liệu tính điểm'}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Quick Metrics Card */}
-          <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm flex flex-col justify-between space-y-4">
+          {/* 3-Component Grading Structure Breakdown Card */}
+          <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm flex flex-col justify-between space-y-3">
             <div>
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Tổng số cột điểm</p>
-              <h4 className="text-2xl font-black text-slate-900 mt-1">{studentGrades.length} đầu điểm</h4>
+              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                Cơ cấu tính điểm học phần
+              </p>
+              <h4 className="text-base font-black text-slate-900 mt-0.5">Hệ Số Tín Chỉ Chuẩn</h4>
             </div>
-            <div className="space-y-2 text-xs text-slate-600 pt-3 border-t border-slate-100">
-              <div className="flex justify-between">
-                <span>Số cột đã có điểm:</span>
-                <span className="font-bold text-emerald-600">
-                  {studentGrades.filter((g) => g.score !== null).length} / {studentGrades.length}
+
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between p-2 rounded-xl bg-blue-50/70 border border-blue-100">
+                <div>
+                  <span className="font-bold text-blue-900 block text-[11px]">🔵 Thường kỳ (20%)</span>
+                  <span className="text-[10px] text-blue-700">Lấy điểm TB các bài</span>
+                </div>
+                <span className="font-black text-xs text-blue-900">
+                  {data?.regularAvg !== undefined && data?.regularAvg !== null
+                    ? `${data.regularAvg.toFixed(2)}/10`
+                    : '--'}
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span>Tổng trọng số:</span>
-                <span className="font-bold text-slate-900">
-                  {studentGrades.reduce((a, b) => a + (b.weight || 0), 0)}%
+
+              <div className="flex items-center justify-between p-2 rounded-xl bg-purple-50/70 border border-purple-100">
+                <div>
+                  <span className="font-bold text-purple-900 block text-[11px]">🟣 Giữa kỳ (30%)</span>
+                  <span className="text-[10px] text-purple-700">1 bài kiểm tra</span>
+                </div>
+                <span className="font-black text-xs text-purple-900">
+                  {data?.midtermScore !== undefined && data?.midtermScore !== null
+                    ? `${data.midtermScore.toFixed(2)}/10`
+                    : '--'}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between p-2 rounded-xl bg-rose-50/70 border border-rose-100">
+                <div>
+                  <span className="font-bold text-rose-900 block text-[11px]">🔴 Cuối kỳ (50%)</span>
+                  <span className="text-[10px] text-rose-700">1 bài thi kết thúc</span>
+                </div>
+                <span className="font-black text-xs text-rose-900">
+                  {data?.finalExamScore !== undefined && data?.finalExamScore !== null
+                    ? `${data.finalExamScore.toFixed(2)}/10`
+                    : '--'}
                 </span>
               </div>
             </div>
@@ -300,19 +345,18 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200/80 uppercase tracking-wider text-[11px]">
                 <tr>
-                  <th className="py-3.5 px-5">Đầu Điểm Thành Phần</th>
-                  <th className="py-3.5 px-4 text-center">Hình Thức</th>
-                  <th className="py-3.5 px-4 text-center">Trọng Số</th>
-                  <th className="py-3.5 px-4 text-center">Điểm Gốc</th>
-                  <th className="py-3.5 px-4 text-center">Quy Đổi Hệ 10</th>
-                  <th className="py-3.5 px-4 text-center">Trạng Thái</th>
-                  <th className="py-3.5 px-5">Nhận Xét Của Giảng Viên</th>
+                  <th className="py-3.5 px-5 min-w-[220px]">Đầu Điểm Thành Phần</th>
+                  <th className="py-3.5 px-4 text-center whitespace-nowrap min-w-[170px]">Phân Loại Đánh Giá</th>
+                  <th className="py-3.5 px-4 text-center whitespace-nowrap min-w-[100px]">Điểm Gốc</th>
+                  <th className="py-3.5 px-4 text-center whitespace-nowrap min-w-[120px]">Quy Đổi Hệ 10</th>
+                  <th className="py-3.5 px-4 text-center whitespace-nowrap min-w-[120px]">Trạng Thái</th>
+                  <th className="py-3.5 px-5 min-w-[240px]">Nhận Xét Của Giảng Viên</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {studentGrades.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-slate-400 font-medium">
+                    <td colSpan={6} className="py-12 text-center text-slate-400 font-medium">
                       Khóa học chưa thiết lập cột điểm nào.
                     </td>
                   </tr>
@@ -322,28 +366,43 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                     return (
                       <tr key={g.assessment_id} className="hover:bg-slate-50/60 transition-colors">
                         <td className="py-4 px-5">
-                          <span className="font-bold text-slate-900 block">{g.assessment_title}</span>
+                          <span className="font-bold text-slate-900 block text-xs">{g.assessment_title}</span>
                           {g.due_date && (
-                            <span className="text-[10px] text-slate-400 block mt-0.5">
+                            <span className="text-[11px] text-slate-400 block mt-0.5">
                               Hạn nộp: {new Date(g.due_date).toLocaleDateString('vi-VN')}
                             </span>
                           )}
                         </td>
-                        <td className="py-4 px-4 text-center">
-                          <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700">
-                            {g.type}
-                          </span>
+                        <td className="py-4 px-4 text-center whitespace-nowrap">
+                          {g.type === 'PRACTICE' ? (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap shadow-2xs">
+                              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                              Ôn tập (0%)
+                            </span>
+                          ) : g.type === 'MIDTERM' ? (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200 whitespace-nowrap shadow-2xs">
+                              <span className="w-2 h-2 rounded-full bg-purple-500 shrink-0" />
+                              Giữa kỳ (30%)
+                            </span>
+                          ) : g.type === 'FINAL' ? (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap shadow-2xs">
+                              <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+                              Cuối kỳ (50%)
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap shadow-2xs">
+                              <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
+                              Thường kỳ (20%)
+                            </span>
+                          )}
                         </td>
-                        <td className="py-4 px-4 text-center font-bold text-slate-700">
-                          {g.weight}%
-                        </td>
-                        <td className="py-4 px-4 text-center font-semibold text-slate-600">
+                        <td className="py-4 px-4 text-center font-bold text-slate-700 whitespace-nowrap">
                           {isGraded ? `${g.score} / ${g.max_score}` : '--'}
                         </td>
-                        <td className="py-4 px-4 text-center">
+                        <td className="py-4 px-4 text-center whitespace-nowrap">
                           {isGraded ? (
                             <span
-                              className={`inline-block px-2.5 py-1 rounded-lg text-xs font-black ${
+                              className={`inline-block px-3 py-1 rounded-lg text-xs font-black shadow-2xs ${
                                 (g.score_on_10 || 0) >= 8.5
                                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                   : (g.score_on_10 || 0) >= 5.0
@@ -357,20 +416,20 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                             <span className="text-slate-400 font-medium">--</span>
                           )}
                         </td>
-                        <td className="py-4 px-4 text-center">
+                        <td className="py-4 px-4 text-center whitespace-nowrap">
                           {isGraded ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                              <CheckCircle2 className="w-3 h-3" /> Đã chấm
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full whitespace-nowrap shadow-2xs">
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Đã chấm
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
-                              <Clock className="w-3 h-3" /> Chờ chấm
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full whitespace-nowrap">
+                              <Clock className="w-3.5 h-3.5 shrink-0" /> Chờ chấm
                             </span>
                           )}
                         </td>
                         <td className="py-4 px-5 text-slate-600">
                           {g.feedback ? (
-                            <span className="italic text-slate-700 bg-slate-50 px-2 py-1 rounded-md inline-block">
+                            <span className="italic text-slate-700 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100 inline-block leading-relaxed">
                               "{g.feedback}"
                             </span>
                           ) : (
@@ -484,25 +543,36 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
           </div>
         </div>
 
-        {/* Matrix Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+        {/* Matrix Table - Horizontal scrollable to see all grade columns clearly */}
+        <div className="w-full overflow-x-auto">
+          <table className="w-full text-left text-xs min-w-[1000px]">
             <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 text-[11px] uppercase tracking-wider">
               <tr>
-                <th className="py-4 px-5 min-w-[220px] sticky left-0 bg-slate-50 z-10 shadow-sm">
+                <th className="py-3.5 px-4 min-w-[220px] whitespace-nowrap">
                   Học Viên
                 </th>
                 {assessments.map((a) => (
-                  <th key={a.id} className="py-4 px-4 text-center min-w-[130px]">
-                    <div className="font-bold text-slate-900">{a.title}</div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">
-                      {a.weight}% • Thang {a.max_score}
+                  <th key={a.id} className="py-3.5 px-3 text-center min-w-[170px] max-w-[220px]">
+                    <div className="font-bold text-slate-900 text-xs line-clamp-2 leading-tight" title={a.title}>
+                      {a.title}
+                    </div>
+                    <div className="text-[10px] font-bold mt-1 whitespace-nowrap inline-flex items-center justify-center gap-1 px-2.5 py-0.5 rounded-full bg-white border border-slate-200 shadow-2xs">
+                      {a.type === 'PRACTICE' ? (
+                        <span className="text-emerald-700">Ôn tập (0%)</span>
+                      ) : a.type === 'MIDTERM' ? (
+                        <span className="text-purple-700">Giữa kỳ (30%)</span>
+                      ) : a.type === 'FINAL' ? (
+                        <span className="text-rose-700">Cuối kỳ (50%)</span>
+                      ) : (
+                        <span className="text-blue-700">Thường kỳ (20%)</span>
+                      )}
+                      <span className="text-slate-400 font-normal">/{a.max_score}</span>
                     </div>
                   </th>
                 ))}
-                <th className="py-4 px-5 text-center min-w-[140px] bg-slate-100/60 sticky right-0 z-10">
-                  <div className="font-black text-brand-700">Điểm Tổng Kết</div>
-                  <div className="text-[10px] text-slate-500 font-medium mt-0.5">Hệ 10.0</div>
+                <th className="py-3.5 px-4 text-center min-w-[140px] bg-slate-100/70 whitespace-nowrap">
+                  <div className="font-black text-brand-700 text-xs">Tổng Kết</div>
+                  <div className="text-[10px] text-slate-500 font-medium">Hệ 10.0</div>
                 </th>
               </tr>
             </thead>
@@ -522,9 +592,9 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
 
                   return (
                     <tr key={st.student_id} className="hover:bg-slate-50/70 transition-colors">
-                      {/* Student Info Col (Sticky left) */}
-                      <td className="py-3.5 px-5 sticky left-0 bg-white hover:bg-slate-50/70 z-10 shadow-sm">
-                        <div className="flex items-center gap-3">
+                      {/* Student Info Col */}
+                      <td className="py-3 px-4 min-w-[220px] whitespace-nowrap">
+                        <div className="flex items-center gap-2.5">
                           <img
                             src={
                               st.avatar_url ||
@@ -533,11 +603,13 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                               )}&background=random`
                             }
                             alt={st.full_name}
-                            className="w-9 h-9 rounded-xl object-cover ring-2 ring-slate-100"
+                            className="w-8 h-8 rounded-xl object-cover ring-2 ring-slate-100 shrink-0"
                           />
-                          <div>
-                            <div className="font-bold text-slate-900 line-clamp-1">{st.full_name}</div>
-                            <div className="text-[10px] text-slate-500 font-mono">
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 text-xs truncate" title={st.full_name}>
+                              {st.full_name}
+                            </div>
+                            <div className="text-[10px] text-slate-500 font-mono truncate">
                               {st.student_code ? `MSSV: ${st.student_code}` : st.email}
                             </div>
                           </div>
@@ -550,7 +622,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                         const hasScore = g && g.score !== null;
 
                         return (
-                          <td key={a.id} className="py-3.5 px-4 text-center">
+                          <td key={a.id} className="py-3 px-3 text-center min-w-[170px] max-w-[220px]">
                             <button
                               onClick={() => {
                                 setGradeTargetStudent({ id: st.student_id, name: st.full_name, code: st.student_code });
@@ -559,7 +631,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                                 setInputFeedback(g?.feedback || '');
                                 setShowGradeModal(true);
                               }}
-                              className={`w-full py-1.5 px-2 rounded-xl text-xs font-bold transition-all border group flex items-center justify-center gap-1 ${
+                              className={`w-full py-1.5 px-2 rounded-lg text-xs font-bold transition-all border group flex items-center justify-center gap-1 cursor-pointer ${
                                 hasScore
                                   ? 'bg-slate-50 hover:bg-brand-50 border-slate-200 hover:border-brand-300 text-slate-900 hover:text-brand-700'
                                   : 'bg-white hover:bg-slate-50 border-dashed border-slate-300 text-slate-400 hover:text-slate-600'
@@ -567,27 +639,31 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                               title={g?.feedback ? `Nhận xét: ${g.feedback}` : 'Bấm để nhập điểm'}
                             >
                               <span>{hasScore ? g.score : '--'}</span>
-                              <Edit3 className="w-3 h-3 opacity-0 group-hover:opacity-100 text-brand-600 transition-opacity" />
+                              <Edit3 className="w-3 h-3 opacity-0 group-hover:opacity-100 text-brand-600 transition-opacity shrink-0" />
                             </button>
                           </td>
                         );
                       })}
 
-                      {/* Final Score Col (Sticky right) */}
-                      <td className="py-3.5 px-5 text-center bg-slate-50/60 sticky right-0 z-10">
+                      {/* Final Score Col */}
+                      <td className="py-3 px-4 text-center min-w-[140px] bg-slate-50/70 whitespace-nowrap">
                         {st.final_score !== null ? (
-                          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white border border-slate-200 shadow-2xs">
+                          <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 shadow-2xs">
                             <span className="text-xs font-black text-slate-900">
                               {st.final_score.toFixed(2)}
                             </span>
                             <span
-                              className={`text-[10px] font-black px-1.5 py-0.2 rounded-md ${finalInfo.color}`}
+                              className={`text-[9px] font-black px-1.5 py-0.2 rounded-md ${finalInfo.color}`}
                             >
                               {finalInfo.letter}
                             </span>
                           </div>
+                        ) : st.isPendingFinal ? (
+                          <span className="inline-flex items-center gap-1 text-[9px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 whitespace-nowrap">
+                            ⏳ Chờ cuối kỳ
+                          </span>
                         ) : (
-                          <span className="text-slate-400 font-medium">--</span>
+                          <span className="text-slate-400 font-medium text-xs">--</span>
                         )}
                       </td>
                     </tr>

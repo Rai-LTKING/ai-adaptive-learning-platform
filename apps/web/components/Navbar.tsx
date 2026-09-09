@@ -52,7 +52,7 @@ export default function Navbar() {
                 : 'text-slate-600 hover:text-brand-600 hover:bg-slate-50'
             }`}
           >
-            Khóa học
+            Khám phá Khóa học
           </Link>
 
           {user?.role === 'STUDENT' && (
@@ -69,7 +69,7 @@ export default function Navbar() {
             </Link>
           )}
 
-          {(user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN') && (
+          {user?.role === 'INSTRUCTOR' && (
             <Link
               href="/instructor"
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
@@ -79,22 +79,35 @@ export default function Navbar() {
               }`}
             >
               <LayoutDashboard className={`w-4 h-4 ${isActive('/instructor') ? 'text-emerald-600' : 'text-slate-400'}`} />
-              Quản lý Giảng viên
+              Không gian Giảng viên
             </Link>
           )}
 
           {user?.role === 'ADMIN' && (
-            <Link
-              href="/admin"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
-                isActive('/admin')
-                  ? 'text-purple-700 bg-purple-50 font-bold shadow-sm border border-purple-200/70'
-                  : 'text-slate-600 hover:text-purple-600 hover:bg-slate-50'
-              }`}
-            >
-              <ShieldCheck className={`w-4 h-4 ${isActive('/admin') ? 'text-purple-600' : 'text-slate-400'}`} />
-              Quản Trị Hệ Thống
-            </Link>
+            <>
+              <Link
+                href="/admin"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
+                  isActive('/admin')
+                    ? 'text-purple-700 bg-purple-50 font-bold shadow-sm border border-purple-200/70'
+                    : 'text-slate-600 hover:text-purple-600 hover:bg-slate-50'
+                }`}
+              >
+                <ShieldCheck className={`w-4 h-4 ${isActive('/admin') ? 'text-purple-600' : 'text-slate-400'}`} />
+                Quản Trị Hệ Thống
+              </Link>
+              <Link
+                href="/instructor"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
+                  isActive('/instructor')
+                    ? 'text-emerald-700 bg-emerald-50 font-bold shadow-sm border border-emerald-200/70'
+                    : 'text-slate-600 hover:text-emerald-600 hover:bg-slate-50'
+                }`}
+              >
+                <LayoutDashboard className={`w-4 h-4 ${isActive('/instructor') ? 'text-emerald-600' : 'text-slate-400'}`} />
+                Quản lý Đào tạo
+              </Link>
+            </>
           )}
 
           {user && (

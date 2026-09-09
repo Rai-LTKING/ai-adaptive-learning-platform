@@ -1,16 +1,22 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Role, QuestionType } from '@prisma/client';
+import { Role, QuestionType, EnrollmentStatus, AssessmentType } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
+import { recalculateCourseProgress } from '../services/course-progress.service';
 
 const router = Router();
 
 const createQuizSchema = z.object({
-  lesson_id: z.string().uuid(),
+  lesson_id: z.string().uuid().optional().nullable(),
   title: z.string().min(3),
   time_limit: z.number().int().min(1).default(15),
-  pass_percentage: z.number().min(0).max(100).default(60.0)
+  pass_percentage: z.number().min(0).max(100).default(60.0),
+  shuffle_options: z.boolean().default(false),
+  allow_retake: z.boolean().default(true),
+  max_attempts: z.number().int().min(0).default(0),
+  start_date: z.string().datetime().optional().nullable().or(z.literal('')),
+  due_date: z.string().datetime().optional().nullable().or(z.literal(''))
 });
 
 const createQuestionSchema = z.object({
@@ -50,6 +56,12 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
       return res.status(404).json({ success: false, message: 'Bài kiểm tra không tồn tại.' });
     }
 
+    // User attempts for this quiz
+    const userAttempts = req.user ? await prisma.quiz_Attempts.findMany({
+      where: { quiz_id: id, user_id: req.user.id },
+      orderBy: { started_at: 'desc' }
+    }) : [];
+
     // Hide answers if student
     const sanitizedQuestions = quiz.questions.map((q) => {
       if (isTeacher) return q;
@@ -62,7 +74,9 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
       data: {
         quiz: {
           ...quiz,
-          questions: sanitizedQuestions
+          questions: sanitizedQuestions,
+          my_attempts: userAttempts,
+          my_attempts_count: userAttempts.length
         }
       }
     });
@@ -115,6 +129,75 @@ router.post('/:id/questions', authenticateToken, requireRole([Role.INSTRUCTOR, R
   }
 });
 
+function evaluateAnswer(optionsRaw: any, correctAnswerRaw: string, selectedAnswerRaw: string): boolean {
+  if (!selectedAnswerRaw || !correctAnswerRaw) return false;
+
+  const selected = selectedAnswerRaw.trim();
+  const correct = correctAnswerRaw.trim();
+
+  // 1. Direct case-insensitive match
+  if (selected.toLowerCase() === correct.toLowerCase()) {
+    return true;
+  }
+
+  // 2. Parse options array
+  let options: string[] = [];
+  if (Array.isArray(optionsRaw)) {
+    options = optionsRaw.map((o) => String(o).trim());
+  } else if (typeof optionsRaw === 'string') {
+    try {
+      const parsed = JSON.parse(optionsRaw);
+      if (Array.isArray(parsed)) options = parsed.map((o) => String(o).trim());
+    } catch {
+      // ignore
+    }
+  }
+
+  const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+  // Resolve correct option index
+  let correctIndex = LETTERS.indexOf(correct.toUpperCase());
+  if (correctIndex === -1) {
+    const num = parseInt(correct, 10);
+    if (!isNaN(num) && num >= 0 && num < options.length) {
+      correctIndex = num;
+    } else {
+      correctIndex = options.findIndex((opt) => opt.toLowerCase() === correct.toLowerCase());
+    }
+  }
+
+  // Resolve selected option index
+  let selectedIndex = LETTERS.indexOf(selected.toUpperCase());
+  if (selectedIndex === -1) {
+    selectedIndex = options.findIndex((opt) => opt.toLowerCase() === selected.toLowerCase());
+    if (selectedIndex === -1) {
+      selectedIndex = options.findIndex(
+        (opt) =>
+          opt.toLowerCase().startsWith(selected.toLowerCase()) ||
+          selected.toLowerCase().startsWith(opt.toLowerCase())
+      );
+    }
+  }
+
+  if (correctIndex !== -1 && selectedIndex !== -1) {
+    return correctIndex === selectedIndex;
+  }
+
+  // 3. Fallback: Prefix matching like "A. ...", "A: ..."
+  if (
+    selected.toLowerCase().startsWith(correct.toLowerCase() + '.') ||
+    selected.toLowerCase().startsWith(correct.toLowerCase() + ':') ||
+    selected.toLowerCase().startsWith(correct.toLowerCase() + ' ') ||
+    correct.toLowerCase().startsWith(selected.toLowerCase() + '.') ||
+    correct.toLowerCase().startsWith(selected.toLowerCase() + ':') ||
+    correct.toLowerCase().startsWith(selected.toLowerCase() + ' ')
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 // 4. Submit Quiz & Auto Grading (Student) - Tuần 6 Core Requirement!
 router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
@@ -126,12 +209,47 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
       where: { id },
       include: {
         questions: true,
-        lesson: true
+        lesson: true,
+        course: true
       }
     });
 
     if (!quiz) {
       return res.status(404).json({ success: false, message: 'Quiz không tồn tại.' });
+    }
+
+    const now = new Date();
+    if (quiz.start_date && now < new Date(quiz.start_date)) {
+      return res.status(400).json({
+        success: false,
+        message: `Bài kiểm tra chưa mở. Thời gian bắt đầu: ${new Date(quiz.start_date).toLocaleString('vi-VN')}`
+      });
+    }
+
+    if (quiz.due_date && now > new Date(quiz.due_date)) {
+      return res.status(400).json({
+        success: false,
+        message: `Bài kiểm tra đã kết thúc vào lúc ${new Date(quiz.due_date).toLocaleString('vi-VN')}.`
+      });
+    }
+
+    // Check retake & max_attempts
+    const previousAttemptsCount = await prisma.quiz_Attempts.count({
+      where: { quiz_id: id, user_id: userId }
+    });
+
+    if (!quiz.allow_retake && previousAttemptsCount >= 1) {
+      return res.status(400).json({
+        success: false,
+        message: 'Bài kiểm tra này không cho phép làm lại.'
+      });
+    }
+
+    if (quiz.allow_retake && quiz.max_attempts > 0 && previousAttemptsCount >= quiz.max_attempts) {
+      return res.status(400).json({
+        success: false,
+        message: `Bạn đã đạt số lần làm bài tối đa (${quiz.max_attempts} lần).`
+      });
     }
 
     const totalQuestions = quiz.questions.length;
@@ -144,9 +262,7 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
 
     const reviewDetails = quiz.questions.map((q) => {
       const selected = answersMap.get(q.id) || '';
-      // Simple match (handles "A" or "A. ..." or direct text)
-      const isCorrect = selected.toLowerCase().startsWith(q.correct_answer.toLowerCase()) ||
-                        selected.toLowerCase() === q.correct_answer.toLowerCase();
+      const isCorrect = evaluateAnswer(q.options, q.correct_answer, selected);
 
       if (isCorrect) {
         totalCorrect += 1;
@@ -184,6 +300,99 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
       }
     });
 
+    const courseId = quiz.course_id || quiz.lesson?.course_id || null;
+
+    // 1. Tự động đồng bộ Sổ Điểm: Tìm hoặc tạo cột điểm Quiz trong Assessments và lưu Grades
+    let assessment: any = null;
+    if (courseId) {
+      assessment = await prisma.assessments.findFirst({
+        where: { quiz_id: id, course_id: courseId }
+      });
+
+      if (!assessment) {
+        let assessType: AssessmentType = AssessmentType.REGULAR;
+        let assessWeight = 20;
+
+        if (quiz.quiz_type === 'PRACTICE') {
+          assessType = AssessmentType.PRACTICE;
+          assessWeight = 0;
+        } else if (quiz.quiz_type === 'MIDTERM') {
+          assessType = AssessmentType.MIDTERM;
+          assessWeight = 30;
+        } else if (quiz.quiz_type === 'FINAL') {
+          assessType = AssessmentType.FINAL;
+          assessWeight = 50;
+        } else {
+          assessType = AssessmentType.REGULAR;
+          assessWeight = 20;
+        }
+
+        assessment = await prisma.assessments.create({
+          data: {
+            course_id: courseId,
+            title: quiz.title,
+            type: assessType,
+            max_score: 10.0,
+            weight: assessWeight,
+            quiz_id: id
+          }
+        });
+      }
+
+      await prisma.grades.upsert({
+        where: {
+          assessment_id_user_id: {
+            assessment_id: assessment.id,
+            user_id: userId
+          }
+        },
+        update: {
+          score,
+          feedback: `Kết quả trắc nghiệm tự động: ${totalCorrect}/${totalQuestions} câu đúng (${score}/10 điểm). Hoàn thành lúc ${new Date().toLocaleTimeString('vi-VN')} ${new Date().toLocaleDateString('vi-VN')}.`,
+          graded_at: new Date()
+        },
+        create: {
+          assessment_id: assessment.id,
+          user_id: userId,
+          score,
+          feedback: `Kết quả trắc nghiệm tự động: ${totalCorrect}/${totalQuestions} câu đúng (${score}/10 điểm).`,
+          graded_at: new Date()
+        }
+      });
+    }
+
+    // 2. Nếu Quiz liên kết với Bài học (lesson_id) và Đạt, đánh dấu hoàn thành bài học
+    if (quiz.lesson_id && isPassed) {
+      await prisma.lesson_Completions.upsert({
+        where: {
+          user_id_lesson_id: {
+            user_id: userId,
+            lesson_id: quiz.lesson_id
+          }
+        },
+        update: {
+          completed_at: new Date()
+        },
+        create: {
+          user_id: userId,
+          lesson_id: quiz.lesson_id,
+          completed_at: new Date()
+        }
+      });
+    }
+
+    // 3. Tính toán và cập nhật Tiến độ khóa học đồng bộ (Bài học, Bài tập, Quiz)
+    let progressResult = {
+      progressPercentage: 0,
+      totalItems: 0,
+      completedItems: 0,
+      isCompleted: false,
+    };
+
+    if (courseId) {
+      progressResult = await recalculateCourseProgress(userId, courseId);
+    }
+
     // Log Activity Event
     await prisma.activity_Logs.create({
       data: {
@@ -192,11 +401,14 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
         entity_type: 'QUIZ',
         entity_id: id,
         metadata: {
-          course_id: quiz.course_id || quiz.lesson?.course_id || null,
+          course_id: courseId,
           score,
           total_correct: totalCorrect,
           total_questions: totalQuestions,
-          is_passed: isPassed
+          is_passed: isPassed,
+          progress_percentage: progressResult.progressPercentage,
+          total_items: progressResult.totalItems,
+          completed_items: progressResult.completedItems,
         }
       }
     });
@@ -211,6 +423,13 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
         totalQuestions,
         passPercentage: quiz.pass_percentage,
         isPassed,
+        progressPercentage: progressResult.progressPercentage,
+        totalItems: progressResult.totalItems,
+        completedItems: progressResult.completedItems,
+        courseId,
+        isCourseCompleted: progressResult.isCompleted,
+        gradeRecorded: !!assessment,
+        assessmentTitle: assessment?.title || quiz.title,
         reviewDetails
       }
     });
