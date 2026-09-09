@@ -224,8 +224,21 @@ export default function QuizTakePage() {
               {/* Options */}
               <div className="space-y-2.5">
                 {q.options?.map((opt: string, optIndex: number) => {
-                  const isChecked = selected === opt;
-                  const isCorrectAnswer = result && (opt.startsWith(q.correctAnswer) || opt === q.correctAnswer);
+                  const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+                  const letter = LETTERS[optIndex] || '';
+                  const isChecked = selected === opt || selected === letter;
+
+                  const isCorrectAnswer = Boolean(
+                    result && (
+                      q.correctAnswer?.toUpperCase() === letter ||
+                      q.correctAnswer?.toLowerCase() === opt.toLowerCase() ||
+                      opt.toLowerCase() === q.correctAnswer?.toLowerCase() ||
+                      opt.startsWith(q.correctAnswer) ||
+                      opt.toLowerCase().startsWith(q.correctAnswer?.toLowerCase() + '.') ||
+                      opt.toLowerCase().startsWith(q.correctAnswer?.toLowerCase() + ':') ||
+                      opt.toLowerCase().startsWith(q.correctAnswer?.toLowerCase() + ' ')
+                    )
+                  );
 
                   let optionStyle = 'border-slate-200 hover:bg-slate-50 text-slate-700';
 
@@ -249,7 +262,16 @@ export default function QuizTakePage() {
                       onClick={() => handleSelectOption(q.id, opt)}
                       className={`w-full text-left p-3.5 rounded-xl border text-xs sm:text-sm transition-all flex items-center justify-between ${optionStyle}`}
                     >
-                      <span>{opt}</span>
+                      <div className="flex items-center gap-3">
+                        <span className={`w-6 h-6 rounded-lg font-bold text-xs flex items-center justify-center shrink-0 ${
+                          isChecked
+                            ? 'bg-brand-600 text-white'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}>
+                          {letter}
+                        </span>
+                        <span>{opt}</span>
+                      </div>
                       {isChecked && !result && (
                         <span className="w-2 h-2 rounded-full bg-brand-600"></span>
                       )}
