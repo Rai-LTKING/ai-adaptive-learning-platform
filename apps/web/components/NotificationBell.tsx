@@ -44,7 +44,9 @@ export default function NotificationBell() {
       const data = await fetchApi('/notifications');
       if (data.success && data.data) {
         setNotifications(data.data.notifications || []);
-        setUnreadCount(data.data.unread_count || 0);
+        const rawCount = data.data.unreadCount ?? data.data.unread_count;
+        const count = typeof rawCount === 'number' ? rawCount : 0;
+        setUnreadCount(count);
       }
     } catch (err) {
       console.error('Failed to fetch notifications', err);
@@ -54,9 +56,17 @@ export default function NotificationBell() {
   useEffect(() => {
     if (user && token) {
       fetchNotifications();
-      // Poll every 45s for updates
-      const interval = setInterval(fetchNotifications, 45000);
-      return () => clearInterval(interval);
+      // Poll every 15s for updates
+      const interval = setInterval(fetchNotifications, 15000);
+      const onFocus = () => fetchNotifications();
+      const onCustomRefresh = () => fetchNotifications();
+      window.addEventListener('focus', onFocus);
+      window.addEventListener('refresh-notifications', onCustomRefresh);
+      return () => {
+        clearInterval(interval);
+        window.removeEventListener('focus', onFocus);
+        window.removeEventListener('refresh-notifications', onCustomRefresh);
+      };
     }
   }, [user, token]);
 
@@ -157,12 +167,15 @@ export default function NotificationBell() {
           if (!isOpen) fetchNotifications();
         }}
         aria-label="Thông báo"
-        className="relative p-2 rounded-xl text-slate-600 hover:text-brand-600 hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+        className="relative p-2 rounded-xl text-slate-600 hover:text-brand-600 hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/30 cursor-pointer flex items-center justify-center"
       >
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
-          <span className="absolute top-1 right-1 flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[11px] font-bold text-white bg-red-500 rounded-full shadow-sm animate-pulse">
-            {unreadCount > 9 ? '9+' : unreadCount}
+          <span
+            className="absolute -top-1 -right-1 flex items-center justify-center min-w-[19px] h-[19px] px-1 text-[10px] font-black leading-none text-white bg-red-600 rounded-full shadow-md ring-2 ring-white select-none transition-transform"
+            title={`${unreadCount} thông báo chưa đọc`}
+          >
+            {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </button>

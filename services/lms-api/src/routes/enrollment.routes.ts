@@ -1,8 +1,9 @@
 import { Router } from 'express';
-import { EnrollmentStatus, Role } from '@prisma/client';
+import { EnrollmentStatus, Role, NotificationType } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { recalculateCourseProgress } from '../services/course-progress.service';
+import { createNotification } from '../services/notification.service';
 
 const router = Router();
 
@@ -102,6 +103,26 @@ router.post('/:courseId', authenticateToken, async (req: AuthenticatedRequest, r
         metadata: { course_title: course.title },
       },
     });
+
+    // Notify student about successful enrollment
+    await createNotification({
+      userId,
+      title: 'Đăng ký khóa học thành công! 🎉',
+      message: `Bạn đã ghi danh thành công khóa học "${course.title}". Hãy bắt đầu học ngay!`,
+      type: NotificationType.COURSE_ENROLLMENT,
+      linkUrl: `/courses/${courseId}`,
+    });
+
+    // Notify instructor about new student enrollment
+    if (course.instructor_id && course.instructor_id !== userId) {
+      await createNotification({
+        userId: course.instructor_id,
+        title: 'Học viên mới tham gia khóa học 📚',
+        message: `Học viên ${req.user!.full_name || ''} đã đăng ký vào khóa học "${course.title}".`,
+        type: NotificationType.COURSE_ENROLLMENT,
+        linkUrl: `/courses/${courseId}?tab=students`,
+      });
+    }
 
     return res.status(201).json({
       success: true,
