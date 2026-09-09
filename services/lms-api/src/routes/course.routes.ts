@@ -317,6 +317,7 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
       title: z.string().min(3, 'Tiêu đề Quiz tối thiểu 3 ký tự'),
       time_limit: z.number().int().positive().default(15),
       pass_percentage: z.number().min(0).max(100).default(60.0),
+      due_date: z.string().datetime().optional().nullable().or(z.literal('')),
       lesson_id: z.string().uuid().optional().nullable(),
       is_ai_generated: z.boolean().default(false),
       questions: z.array(z.object({
@@ -351,6 +352,39 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
         questions: true
       }
     });
+
+    // Nếu có hạn chót (due_date), tự động tạo cột điểm Quiz trong Sổ Điểm và Sự kiện Lịch học
+    if (validated.due_date) {
+      const dueDate = new Date(validated.due_date);
+      await prisma.assessments.create({
+        data: {
+          course_id: id,
+          title: validated.title,
+          type: 'QUIZ',
+          max_score: 10.0,
+          weight: 10.0,
+          due_date: dueDate,
+          quiz_id: quiz.id,
+        },
+      });
+
+      await prisma.calendar_Events.create({
+        data: {
+          course_id: id,
+          created_by: req.user!.id,
+          title: `Hạn làm Quiz: ${validated.title}`,
+          description: `Bài kiểm tra trắc nghiệm (${validated.time_limit} phút)`,
+          event_type: 'QUIZ_DEADLINE',
+          start_time: dueDate,
+          end_time: dueDate,
+          is_mandatory: true,
+          metadata: {
+            quiz_id: quiz.id,
+            time_limit: validated.time_limit,
+          },
+        },
+      });
+    }
 
     return res.status(201).json({ success: true, data: { quiz }, message: 'Tạo Quiz bài kiểm tra thành công.' });
   } catch (error: any) {
