@@ -29,6 +29,7 @@ notificationRouter.get('/', authenticateToken, async (req: AuthenticatedRequest,
       data: {
         notifications,
         unreadCount,
+        unread_count: unreadCount,
       },
     });
   } catch (error: any) {
