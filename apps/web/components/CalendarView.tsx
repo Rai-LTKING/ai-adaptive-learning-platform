@@ -81,6 +81,13 @@ const EVENT_CONFIG: Record<CalendarEventType, { label: string; bg: string; text:
 
 const WEEKDAYS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
 
+const formatLocalDateKey = (d: Date): string => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
 export default function CalendarView({ courseId, canManage }: CalendarViewProps) {
   const { user } = useAuth();
   const isInstructorOrAdmin = user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN' || canManage;
@@ -208,7 +215,7 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
         date,
         isCurrentMonth: false,
         dayNumber: d,
-        dateString: date.toISOString().split('T')[0],
+        dateString: formatLocalDateKey(date),
       });
     }
 
@@ -219,7 +226,7 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
         date,
         isCurrentMonth: true,
         dayNumber: d,
-        dateString: date.toISOString().split('T')[0],
+        dateString: formatLocalDateKey(date),
       });
     }
 
@@ -231,7 +238,7 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
         date,
         isCurrentMonth: false,
         dayNumber: d,
-        dateString: date.toISOString().split('T')[0],
+        dateString: formatLocalDateKey(date),
       });
     }
 
@@ -251,11 +258,7 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
     const map: Record<string, CalendarEventItem[]> = {};
     for (const ev of filteredEvents) {
       const d = new Date(ev.start_time);
-      // Format local YYYY-MM-DD
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      const key = `${y}-${m}-${day}`;
+      const key = formatLocalDateKey(d);
       if (!map[key]) map[key] = [];
       map[key].push(ev);
     }
@@ -338,7 +341,7 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
     }
   };
 
-  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const todayStr = formatLocalDateKey(today);
 
   return (
     <div className="space-y-6">

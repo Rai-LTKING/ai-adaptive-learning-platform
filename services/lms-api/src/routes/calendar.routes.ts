@@ -31,10 +31,10 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
     const currentMonth = month ? parseInt(month as string, 10) : new Date().getMonth() + 1;
 
     // Start & end date of the month (inclusive buffer of 7 days before and after for calendar display)
-    const startDate = new Date(currentYear, currentMonth - 1, 1);
+    const startDate = new Date(currentYear, currentMonth - 1, 1, 0, 0, 0, 0);
     startDate.setDate(startDate.getDate() - 7); // Buffer prev month days
 
-    const endDate = new Date(currentYear, currentMonth, 0);
+    const endDate = new Date(currentYear, currentMonth, 0, 23, 59, 59, 999);
     endDate.setDate(endDate.getDate() + 14); // Buffer next month days
 
     // Determine eligible courses and IDs based on role
@@ -159,8 +159,59 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
         };
       });
 
+    // 3. Query Quizzes due in this window to ensure quiz deadlines are visible
+    const quizAssessments = await prisma.assessments.findMany({
+      where: {
+        course_id: { in: eligibleCourseIds },
+        type: 'QUIZ',
+        due_date: {
+          gte: startDate,
+          lte: endDate,
+        },
+      },
+      include: {
+        course: {
+          select: { id: true, title: true, course_code: true },
+        },
+        quiz: {
+          select: { id: true, title: true, time_limit: true, pass_percentage: true },
+        },
+      },
+    });
+
+    const existingQuizIds = new Set(
+      dbEvents
+        .filter((e) => (e.metadata as any)?.quiz_id)
+        .map((e) => (e.metadata as any).quiz_id)
+    );
+
+    const quizEvents = quizAssessments
+      .filter((qa) => qa.due_date && (!qa.quiz_id || !existingQuizIds.has(qa.quiz_id)))
+      .map((qa) => ({
+        id: `quiz_${qa.quiz_id || qa.id}`,
+        course_id: qa.course_id,
+        created_by: '',
+        title: `Hạn làm Quiz: ${qa.title}`,
+        description: qa.quiz ? `Bài kiểm tra trắc nghiệm (${qa.quiz.time_limit} phút)` : 'Hạn làm bài kiểm tra Quiz',
+        event_type: 'QUIZ_DEADLINE' as CalendarEventType,
+        start_time: qa.due_date!,
+        end_time: qa.due_date!,
+        location_or_url: null,
+        meeting_url: null,
+        is_mandatory: true,
+        metadata: {
+          quiz_id: qa.quiz_id,
+          assessment_id: qa.id,
+          time_limit: qa.quiz?.time_limit || 15,
+        },
+        course: qa.course,
+        creator: null,
+        created_at: qa.created_at,
+        updated_at: qa.updated_at,
+      }));
+
     // Merge, normalize and sort all events
-    const allEvents = [...dbEvents, ...assignmentEvents]
+    const allEvents = [...dbEvents, ...assignmentEvents, ...quizEvents]
       .map((e) => {
         const meta = (e.metadata as any) || {};
         return {
