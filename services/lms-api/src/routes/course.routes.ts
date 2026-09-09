@@ -78,7 +78,7 @@ router.get('/instructor/my-created', authenticateToken, requireRole([Role.INSTRU
       include: {
         category: true,
         _count: {
-          select: { lessons: true, enrollments: true, materials: true, quizzes: true }
+          select: { lessons: true, enrollments: true, materials: true, quizzes: true, assignments: true }
         }
       },
       orderBy: { created_at: 'desc' }
@@ -128,7 +128,7 @@ router.get('/:id', async (req, res) => {
           orderBy: { created_at: 'desc' }
         },
         _count: {
-          select: { enrollments: true, lessons: true, materials: true, quizzes: true }
+          select: { enrollments: true, lessons: true, materials: true, quizzes: true, assignments: true }
         }
       }
     });

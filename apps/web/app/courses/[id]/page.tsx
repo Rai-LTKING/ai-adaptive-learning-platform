@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../lib/auth-context';
@@ -106,6 +106,21 @@ export default function CourseDetailPage() {
   const isAdmin = user?.role === 'ADMIN';
   const canManage = isInstructor || isAdmin;
 
+  // Load assignments
+  const loadAssignments = async () => {
+    setLoadingAssignments(true);
+    try {
+      const res = await fetchApi(`/courses/${courseId}/assignments`);
+      if (res.success && res.data) {
+        setAssignments(res.data.assignments || []);
+      }
+    } catch (err) {
+      console.error('Lỗi khi tải bài tập:', err);
+    } finally {
+      setLoadingAssignments(false);
+    }
+  };
+
   // Refresh course data
   const fetchCourse = async () => {
     try {
@@ -113,6 +128,8 @@ export default function CourseDetailPage() {
       if (res.success) {
         setCourse(res.data.course);
       }
+
+      loadAssignments();
 
       if (user) {
         try {
@@ -146,21 +163,6 @@ export default function CourseDetailPage() {
       loadAssignments();
     }
   }, [searchParams]);
-
-  // Load assignments
-  const loadAssignments = async () => {
-    setLoadingAssignments(true);
-    try {
-      const res = await fetchApi(`/courses/${courseId}/assignments`);
-      if (res.success && res.data) {
-        setAssignments(res.data.assignments || []);
-      }
-    } catch (err) {
-      console.error('Lỗi khi tải bài tập:', err);
-    } finally {
-      setLoadingAssignments(false);
-    }
-  };
 
   // Auto-open submit modal if navigated with ?action=submit&assignmentId=...
   useEffect(() => {
@@ -397,17 +399,32 @@ export default function CourseDetailPage() {
 
   // Materials & Quizzes counts
   const materialsList = course.materials || [];
-  const quizzesList = [
-    ...(course.quizzes || []),
-    ...(course.lessons?.flatMap((l: any) => l.quizzes || []) || [])
-  ];
+  const quizzesList = useMemo(() => {
+    if (!course) return [];
+    const map = new Map<string, any>();
+    // Add quizzes from course.quizzes first (as they have full questions and _count)
+    (course.quizzes || []).forEach((q: any) => {
+      if (q && q.id) map.set(q.id, q);
+    });
+    // Add any quizzes from lessons if not already present
+    (course.lessons || []).forEach((lesson: any) => {
+      (lesson.quizzes || []).forEach((q: any) => {
+        if (q && q.id && !map.has(q.id)) {
+          map.set(q.id, q);
+        }
+      });
+    });
+    return Array.from(map.values());
+  }, [course]);
+
+  const assignmentsCount = assignments?.length || course._count?.assignments || 0;
 
   // Define tabs list
   const tabs = [
     { key: 'overview' as TabKey, label: 'Tổng quan', icon: BookOpen },
     { key: 'lessons' as TabKey, label: `Bài học (${course.lessons?.length || 0})`, icon: PlayCircle },
     { key: 'materials' as TabKey, label: `Tài liệu (${materialsList.length})`, icon: FolderDown },
-    { key: 'assignments' as TabKey, label: 'Bài tập', icon: FileText },
+    { key: 'assignments' as TabKey, label: `Bài tập (${assignmentsCount})`, icon: FileText },
     { key: 'quizzes' as TabKey, label: `Kiểm tra & Quiz (${quizzesList.length})`, icon: HelpCircle },
     ...(canManage ? [{ key: 'students' as TabKey, label: `Học viên (${course._count?.enrollments || 0})`, icon: Users }] : []),
     ...(canManage
