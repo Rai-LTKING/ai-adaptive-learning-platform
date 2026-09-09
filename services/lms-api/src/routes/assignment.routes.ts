@@ -4,6 +4,7 @@ import { Role, SubmissionStatus, EnrollmentStatus } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { notifyAssignmentSubmitted, notifyAssignmentGraded } from '../services/notification.service';
+import { recalculateCourseProgress } from '../services/course-progress.service';
 
 export const assignmentRouter = Router();
 
@@ -337,10 +338,18 @@ assignmentRouter.post('/assignments/:id/submit', authenticateToken, async (req: 
       assignmentTitle: assignment.title,
     }).catch(console.error);
 
+    // Recalculate unified course progress across lessons, assignments, and quizzes
+    const progressResult = await recalculateCourseProgress(user.id, assignment.course_id);
+
     return res.json({
       success: true,
       message: isLate ? 'Nộp bài tập thành công (Ghi nhận nộp muộn).' : 'Nộp bài tập thành công!',
-      data: { submission },
+      data: {
+        submission,
+        progress_percentage: progressResult.progressPercentage,
+        total_items: progressResult.totalItems,
+        completed_items: progressResult.completedItems,
+      },
     });
   } catch (error: any) {
     if (error instanceof z.ZodError) {

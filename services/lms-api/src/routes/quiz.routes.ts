@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Role, QuestionType, EnrollmentStatus } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
+import { recalculateCourseProgress } from '../services/course-progress.service';
 
 const router = Router();
 
@@ -316,62 +317,16 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
       });
     }
 
-    // 3. Tính toán và cập nhật Tiến độ khóa học (progress_percentage)
-    let progressPercentage = 0;
-    let isCourseCompleted = false;
+    // 3. Tính toán và cập nhật Tiến độ khóa học đồng bộ (Bài học, Bài tập, Quiz)
+    let progressResult = {
+      progressPercentage: 0,
+      totalItems: 0,
+      completedItems: 0,
+      isCompleted: false,
+    };
 
     if (courseId) {
-      const totalLessons = await prisma.lessons.count({
-        where: { course_id: courseId }
-      });
-
-      const completedLessonsCount = await prisma.lesson_Completions.count({
-        where: {
-          user_id: userId,
-          lesson: { course_id: courseId }
-        }
-      });
-
-      const standaloneQuizzes = await prisma.quizzes.findMany({
-        where: { course_id: courseId, lesson_id: null },
-        select: { id: true }
-      });
-      const totalStandaloneQuizzes = standaloneQuizzes.length;
-
-      const passedStandaloneAttempts = await prisma.quiz_Attempts.findMany({
-        where: {
-          user_id: userId,
-          is_passed: true,
-          quiz_id: { in: standaloneQuizzes.map((q) => q.id) }
-        },
-        select: { quiz_id: true },
-        distinct: ['quiz_id']
-      });
-      const passedStandaloneCount = passedStandaloneAttempts.length;
-
-      const totalTrackableItems = totalLessons + totalStandaloneQuizzes;
-      const completedTrackableItems = completedLessonsCount + passedStandaloneCount;
-
-      if (totalTrackableItems > 0) {
-        progressPercentage = Math.min(100, Math.round((completedTrackableItems / totalTrackableItems) * 100));
-      } else if (isPassed) {
-        progressPercentage = 100;
-      }
-
-      isCourseCompleted = progressPercentage >= 100;
-
-      await prisma.enrollments.updateMany({
-        where: {
-          user_id: userId,
-          course_id: courseId
-        },
-        data: {
-          progress_percentage: progressPercentage,
-          status: isCourseCompleted ? EnrollmentStatus.COMPLETED : EnrollmentStatus.ACTIVE,
-          completed_at: isCourseCompleted ? new Date() : undefined,
-          last_accessed_at: new Date()
-        }
-      });
+      progressResult = await recalculateCourseProgress(userId, courseId);
     }
 
     // Log Activity Event
@@ -387,7 +342,9 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
           total_correct: totalCorrect,
           total_questions: totalQuestions,
           is_passed: isPassed,
-          progress_percentage: progressPercentage
+          progress_percentage: progressResult.progressPercentage,
+          total_items: progressResult.totalItems,
+          completed_items: progressResult.completedItems,
         }
       }
     });
@@ -402,9 +359,11 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
         totalQuestions,
         passPercentage: quiz.pass_percentage,
         isPassed,
-        progressPercentage,
+        progressPercentage: progressResult.progressPercentage,
+        totalItems: progressResult.totalItems,
+        completedItems: progressResult.completedItems,
         courseId,
-        isCourseCompleted,
+        isCourseCompleted: progressResult.isCompleted,
         gradeRecorded: !!assessment,
         assessmentTitle: assessment?.title || quiz.title,
         reviewDetails
