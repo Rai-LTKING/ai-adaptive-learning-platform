@@ -328,6 +328,7 @@ model Quizzes {
   time_limit      Int             @default(15) // Minutes
   pass_percentage Float           @default(60.0)
   is_ai_generated Boolean         @default(false)
+  shuffle_options Boolean         @default(false)
   created_at      DateTime        @default(now())
 
   course          Courses?        @relation(fields: [course_id], references: [id], onDelete: Cascade)

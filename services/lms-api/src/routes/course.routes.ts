@@ -321,6 +321,7 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
       lesson_id: z.string().uuid().optional().nullable(),
       weight: z.number().min(0).max(100).optional(),
       is_ai_generated: z.boolean().default(false),
+      shuffle_options: z.boolean().default(false),
       questions: z.array(z.object({
         content: z.string().min(1, 'Nội dung câu hỏi không được trống'),
         options: z.array(z.string()).min(2, 'Tối thiểu 2 đáp án lựa chọn'),
@@ -339,6 +340,7 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
         time_limit: validated.time_limit,
         pass_percentage: validated.pass_percentage,
         is_ai_generated: validated.is_ai_generated,
+        shuffle_options: validated.shuffle_options,
         questions: validated.questions && validated.questions.length > 0 ? {
           create: validated.questions.map(q => ({
             content: q.content,
@@ -410,7 +412,7 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
 router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
   try {
     const { id, quizId } = req.params;
-    const { title, time_limit, pass_percentage, lesson_id } = req.body;
+    const { title, time_limit, pass_percentage, lesson_id, shuffle_options } = req.body;
 
     const quiz = await prisma.quizzes.findUnique({
       where: { id: quizId },
@@ -430,6 +432,7 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
     if (time_limit !== undefined) updateData.time_limit = Number(time_limit);
     if (pass_percentage !== undefined) updateData.pass_percentage = Number(pass_percentage);
     if (lesson_id !== undefined) updateData.lesson_id = lesson_id || null;
+    if (shuffle_options !== undefined) updateData.shuffle_options = Boolean(shuffle_options);
 
     const updated = await prisma.quizzes.update({
       where: { id: quizId },

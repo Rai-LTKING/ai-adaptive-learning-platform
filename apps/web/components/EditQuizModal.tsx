@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, HelpCircle, AlertCircle, Clock, Percent } from 'lucide-react';
+import { X, HelpCircle, AlertCircle, Clock, Percent, Shuffle } from 'lucide-react';
 import { fetchApi } from '../lib/api';
 
 interface EditQuizModalProps {
@@ -13,6 +13,7 @@ interface EditQuizModalProps {
     title: string;
     time_limit?: number;
     pass_percentage?: number;
+    shuffle_options?: boolean;
   } | null;
   onSuccess: () => void;
 }
@@ -27,6 +28,7 @@ export default function EditQuizModal({
   const [title, setTitle] = useState('');
   const [timeLimit, setTimeLimit] = useState(15);
   const [passPercentage, setPassPercentage] = useState(60);
+  const [shuffleOptions, setShuffleOptions] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,6 +37,7 @@ export default function EditQuizModal({
       setTitle(quiz.title || '');
       setTimeLimit(quiz.time_limit || 15);
       setPassPercentage(quiz.pass_percentage || 60);
+      setShuffleOptions(Boolean(quiz.shuffle_options));
     }
     setError(null);
   }, [quiz, isOpen]);
@@ -57,6 +60,7 @@ export default function EditQuizModal({
           title: title.trim(),
           time_limit: Number(timeLimit),
           pass_percentage: Number(passPercentage),
+          shuffle_options: shuffleOptions,
         }),
       });
 
@@ -147,6 +151,33 @@ export default function EditQuizModal({
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 text-xs font-semibold"
               />
             </div>
+          </div>
+
+          {/* Shuffle Options Toggle */}
+          <div className="p-3.5 rounded-2xl bg-amber-50/50 border border-amber-200/60 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <Shuffle className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="font-bold text-slate-800 text-xs block">
+                  Tráo đổi đáp án (Shuffle)
+                </span>
+                <span className="text-[11px] text-slate-500 block">
+                  Đảo ngẫu nhiên thứ tự A, B, C, D khi làm bài
+                </span>
+              </div>
+            </div>
+
+            <label className="relative inline-flex items-center cursor-pointer shrink-0 ml-3">
+              <input
+                type="checkbox"
+                checked={shuffleOptions}
+                onChange={(e) => setShuffleOptions(e.target.checked)}
+                className="sr-only peer"
+              />
+              <div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-600"></div>
+            </label>
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
