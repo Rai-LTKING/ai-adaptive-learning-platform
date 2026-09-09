@@ -13,7 +13,8 @@ const createAssignmentSchema = z.object({
   description: z.string().optional(),
   lesson_id: z.string().uuid().optional().nullable(),
   max_score: z.number().min(1).max(100).default(10.0),
-  weight: z.number().min(0).max(100).default(10.0),
+  weight: z.number().min(0).max(100).optional(),
+  assignment_type: z.enum(['PRACTICE', 'REGULAR', 'MIDTERM', 'FINAL']).default('REGULAR'),
   due_date: z.string().datetime(),
   attachments: z.any().optional(),
 });
@@ -137,6 +138,16 @@ assignmentRouter.post(
       }
 
       const dueDate = new Date(validated.due_date);
+      const assignmentType = validated.assignment_type || 'REGULAR';
+      const defaultWeight =
+        assignmentType === 'PRACTICE'
+          ? 0
+          : assignmentType === 'MIDTERM'
+          ? 30
+          : assignmentType === 'FINAL'
+          ? 50
+          : 20;
+      const weight = validated.weight !== undefined ? validated.weight : defaultWeight;
 
       // 1. Create Assignment
       const assignment = await prisma.assignments.create({
@@ -146,20 +157,20 @@ assignmentRouter.post(
           title: validated.title,
           description: validated.description || null,
           max_score: validated.max_score,
-          weight: validated.weight,
+          weight: weight,
           due_date: dueDate,
           attachments: validated.attachments || null,
         },
       });
 
-      // 2. Automatically create an Assessment column in the Gradebook
+      // 2. Automatically create an Assessment column in the Gradebook matching the type
       await prisma.assessments.create({
         data: {
           course_id: courseId,
           title: validated.title,
-          type: 'ASSIGNMENT',
+          type: assignmentType as any,
           max_score: validated.max_score,
-          weight: validated.weight,
+          weight: weight,
           due_date: dueDate,
           assignment_id: assignment.id,
         },

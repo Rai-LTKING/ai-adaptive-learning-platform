@@ -13,6 +13,7 @@ import AddMaterialModal from '../../../components/AddMaterialModal';
 import CreateQuizModal from '../../../components/CreateQuizModal';
 import LessonModal from '../../../components/LessonModal';
 import EditQuizModal from '../../../components/EditQuizModal';
+import CreateAssignmentModal from '../../../components/CreateAssignmentModal';
 import {
   BookOpen,
   Users,
@@ -99,12 +100,6 @@ export default function CourseDetailPage() {
 
   // Instructor Add Assignment Modal
   const [showAddAssignmentModal, setShowAddAssignmentModal] = useState(false);
-  const [newAssignTitle, setNewAssignTitle] = useState('');
-  const [newAssignDesc, setNewAssignDesc] = useState('');
-  const [newAssignDueDate, setNewAssignDueDate] = useState('');
-  const [newAssignMaxScore, setNewAssignMaxScore] = useState(10);
-  const [newAssignWeight, setNewAssignWeight] = useState(10);
-  const [creatingAssign, setCreatingAssign] = useState(false);
 
   // Instructor Submissions Grading Modal
   const [gradingAssignment, setGradingAssignment] = useState<any | null>(null);
@@ -291,46 +286,7 @@ export default function CourseDetailPage() {
     }
   };
 
-  // Create Assignment (Instructor)
-  const handleCreateAssignment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newAssignTitle.trim() || !newAssignDueDate) {
-      alert('Vui lòng nhập đầy đủ tiêu đề và hạn nộp bài tập.');
-      return;
-    }
 
-    const selectedDue = new Date(newAssignDueDate);
-    if (isNaN(selectedDue.getTime()) || selectedDue <= new Date()) {
-      alert('Hạn nộp bài tập phải lớn hơn thời điểm hiện tại.');
-      return;
-    }
-
-    setCreatingAssign(true);
-    try {
-      const res = await fetchApi(`/courses/${courseId}/assignments`, {
-        method: 'POST',
-        body: JSON.stringify({
-          title: newAssignTitle.trim(),
-          description: newAssignDesc.trim() || undefined,
-          due_date: new Date(newAssignDueDate).toISOString(),
-          max_score: Number(newAssignMaxScore),
-          weight: Number(newAssignWeight),
-        }),
-      });
-
-      if (res.success) {
-        setShowAddAssignmentModal(false);
-        setNewAssignTitle('');
-        setNewAssignDesc('');
-        setNewAssignDueDate('');
-        loadAssignments();
-      }
-    } catch (err: any) {
-      alert(err.message || 'Không thể tạo bài tập.');
-    } finally {
-      setCreatingAssign(false);
-    }
-  };
 
   // Delete Assignment (Instructor)
   const handleDeleteAssignment = async (assignmentId: string, title: string) => {
@@ -1350,91 +1306,14 @@ export default function CourseDetailPage() {
       {/* MODAL: INSTRUCTOR CREATE ASSIGNMENT */}
       {/* ========================================================================= */}
       {showAddAssignmentModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div>
-                <h3 className="text-base font-black text-slate-900">Tạo Bài Tập Mới Cho Khóa Học</h3>
-                <p className="text-xs text-slate-500">Tự động đồng bộ cột điểm vào sổ điểm và lịch học</p>
-              </div>
-              <button
-                onClick={() => setShowAddAssignmentModal(false)}
-                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateAssignment} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1.5">Tiêu đề bài tập *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="VD: Bài tập 02: Viết RESTful API & Unit Testing"
-                  value={newAssignTitle}
-                  onChange={(e) => setNewAssignTitle(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs font-semibold"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">Trọng số môn học (%) *</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="100"
-                    required
-                    value={newAssignWeight}
-                    onChange={(e) => setNewAssignWeight(Number(e.target.value))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">Hạn nộp bài *</label>
-                  <input
-                    type="datetime-local"
-                    min={new Date().toISOString().slice(0, 16)}
-                    required
-                    value={newAssignDueDate}
-                    onChange={(e) => setNewAssignDueDate(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1.5">Mô tả / Đề bài chi tiết</label>
-                <textarea
-                  rows={3}
-                  placeholder="Yêu cầu và hướng dẫn làm bài tập..."
-                  value={newAssignDesc}
-                  onChange={(e) => setNewAssignDesc(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowAddAssignmentModal(false)}
-                  className="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={creatingAssign}
-                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 disabled:opacity-50"
-                >
-                  {creatingAssign ? 'Đang tạo...' : 'Giao Bài Tập'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <CreateAssignmentModal
+          isOpen={showAddAssignmentModal}
+          onClose={() => setShowAddAssignmentModal(false)}
+          courseId={courseId}
+          onAssignmentCreated={() => {
+            loadAssignments();
+          }}
+        />
       )}
 
       {/* ========================================================================= */}
