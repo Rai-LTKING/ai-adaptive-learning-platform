@@ -52,6 +52,7 @@ interface InstructorStudentRow {
   avatar_url?: string;
   grades: Record<string, { score: number | null; feedback?: string | null; max_score: number }>;
   final_score: number | null;
+  isPendingFinal?: boolean;
 }
 
 interface GradebookViewProps {
