@@ -619,6 +619,36 @@ export default function CourseDetailPage() {
                   </div>
                 </div>
               )}
+
+              {/* Course Schedule Preview Card */}
+              <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                    <CalendarIcon className="w-4 h-4 text-brand-600" />
+                    Lịch Học & Hoạt Động Cần Học
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('calendar')}
+                    className="text-xs font-bold text-brand-600 hover:text-brand-700 hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    Xem lịch & danh sách &rarr;
+                  </button>
+                </div>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Xem chi tiết các buổi học trực tuyến (Jitsi Meet), hạn nộp bài tập và bài kiểm tra theo dạng Lịch tháng hoặc Dạng Danh sách từng buổi học.
+                </p>
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('calendar')}
+                    className="px-4 py-2.5 bg-slate-50 hover:bg-brand-50 text-slate-700 hover:text-brand-700 rounded-2xl border border-slate-200 text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shadow-2xs"
+                  >
+                    <CalendarIcon className="w-4 h-4 text-brand-600" />
+                    Mở Lịch Học Khóa Học (Dạng Lịch & Danh Sách)
+                  </button>
+                </div>
+              </div>
             </div>
 
             {/* Instructor Info & Stats */}
