@@ -248,16 +248,34 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                 Điểm Tổng Kết
               </span>
               <div className="text-4xl font-black tracking-tight text-white">
-                {finalScore !== null ? finalScore.toFixed(2) : '--'}
-                <span className="text-sm font-semibold text-indigo-200 ml-1">/ 10</span>
+                {finalScore !== null ? (
+                  <>
+                    {finalScore.toFixed(2)}
+                    <span className="text-sm font-semibold text-indigo-200 ml-1">/ 10</span>
+                  </>
+                ) : data?.isPendingFinal ? (
+                  <span className="text-lg font-bold text-amber-200">Chờ điểm cuối kỳ</span>
+                ) : (
+                  <>
+                    --<span className="text-sm font-semibold text-indigo-200 ml-1">/ 10</span>
+                  </>
+                )}
               </div>
               <div className="mt-2">
                 <span
                   className={`inline-block text-[11px] font-black px-2.5 py-0.5 rounded-full ${
-                    finalScore !== null ? 'bg-emerald-400 text-slate-900' : 'bg-slate-700 text-slate-300'
+                    finalScore !== null
+                      ? 'bg-emerald-400 text-slate-900'
+                      : data?.isPendingFinal
+                      ? 'bg-amber-400 text-slate-900'
+                      : 'bg-slate-700 text-slate-300'
                   }`}
                 >
-                  Xếp loại: {gradeInfo.text}
+                  {finalScore !== null
+                    ? `Xếp loại: ${gradeInfo.text}`
+                    : data?.isPendingFinal
+                    ? 'Chưa tổng kết môn'
+                    : 'Chưa đủ dữ liệu tính điểm'}
                 </span>
               </div>
             </div>
@@ -586,6 +604,10 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                               {finalInfo.letter}
                             </span>
                           </div>
+                        ) : st.isPendingFinal ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                            ⏳ Chờ điểm cuối kỳ
+                          </span>
                         ) : (
                           <span className="text-slate-400 font-medium">--</span>
                         )}
