@@ -271,13 +271,15 @@ export default function CourseDetailPage() {
       });
 
       if (res.success) {
-        alert('Nộp bài tập thành công!');
         setShowSubmitModal(null);
         setSubmitContent('');
         setSubmitFileUrl('');
         setSubmitFileName('');
         setSubmitFileUploadError(null);
         loadAssignments();
+        setTimeout(() => {
+          alert(res.message || 'Nộp bài tập thành công!');
+        }, 50);
       }
     } catch (err: any) {
       alert(err.message || 'Nộp bài thất bại');
