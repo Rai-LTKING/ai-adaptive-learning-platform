@@ -24,6 +24,9 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
     const lesson = await prisma.lessons.findUnique({
       where: { id },
       include: {
+        course: {
+          select: { id: true, title: true, instructor_id: true }
+        },
         materials: true,
         quizzes: {
           include: {
@@ -40,8 +43,10 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
       return res.status(404).json({ success: false, message: 'Bài học không tồn tại.' });
     }
 
+    const isOwnerOrAdmin = req.user!.role === Role.ADMIN || lesson.course.instructor_id === req.user!.id;
+
     // Check enrollment access or preview
-    if (!lesson.is_preview && req.user!.role === Role.STUDENT) {
+    if (!isOwnerOrAdmin && !lesson.is_preview) {
       const enrollment = await prisma.enrollments.findUnique({
         where: {
           user_id_course_id: {
@@ -51,10 +56,10 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
         }
       });
 
-      if (!enrollment) {
+      if (!enrollment || enrollment.status === EnrollmentStatus.DROPPED) {
         return res.status(403).json({
           success: false,
-          message: 'Bạn cần ghi danh vào khóa học để xem toàn bộ nội dung bài học này.'
+          message: 'Khóa học này yêu cầu đăng ký. Vui lòng ghi danh vào khóa học để xem nội dung bài học này.'
         });
       }
     }
@@ -130,6 +135,23 @@ router.post('/:id/complete', authenticateToken, async (req: AuthenticatedRequest
 
     if (!lesson) {
       return res.status(404).json({ success: false, message: 'Bài học không tồn tại.' });
+    }
+
+    // Must be actively enrolled to record completions and course progress
+    const enrollment = await prisma.enrollments.findUnique({
+      where: {
+        user_id_course_id: {
+          user_id: userId,
+          course_id: lesson.course_id
+        }
+      }
+    });
+
+    if (!enrollment || enrollment.status === EnrollmentStatus.DROPPED) {
+      return res.status(403).json({
+        success: false,
+        message: 'Bạn đang ở chế độ học thử. Vui lòng đăng ký khóa học để lưu tiến độ hoàn thành bài học.'
+      });
     }
 
     // 1. Check or create completion record
