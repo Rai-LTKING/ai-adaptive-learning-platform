@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../../lib/auth-context';
+import { useModal } from '../../../../lib/modal-context';
 import { fetchApi } from '../../../../lib/api';
 import {
   BookOpen,
@@ -27,6 +28,7 @@ export default function CourseLearnPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, isLoading: authLoading } = useAuth();
+  const { showAlert } = useModal();
   const courseId = params?.id as string;
 
   const [course, setCourse] = useState<any>(null);
@@ -79,7 +81,7 @@ export default function CourseLearnPage() {
           if (!hasFullAccess) {
             // Case A: Course does NOT have any preview lesson at all
             if (previewLessons.length === 0) {
-              alert('Khóa học này không có bài học học thử. Vui lòng đăng ký khóa học để bắt đầu học tập.');
+              await showAlert('Khóa học này không có bài học học thử. Vui lòng đăng ký khóa học để bắt đầu học tập.', 'warning');
               router.replace(`/courses/${courseId}`);
               return;
             }
@@ -151,9 +153,10 @@ export default function CourseLearnPage() {
       if (res.success) {
         setCompletedLessonIds((prev) => new Set(prev).add(activeLessonId));
         setProgress(res.data.progress_percentage);
+        showAlert(res.message || 'Chúc mừng bạn đã hoàn thành bài học!', 'success');
       }
     } catch (err: any) {
-      alert(err.message || 'Lỗi khi hoàn thành bài học');
+      showAlert(err.message || 'Lỗi khi hoàn thành bài học', 'error');
     } finally {
       setCompleting(false);
     }
@@ -166,14 +169,14 @@ export default function CourseLearnPage() {
     try {
       const res = await fetchApi(`/enrollments/${courseId}`, { method: 'POST' });
       if (res.success) {
-        alert('Chúc mừng bạn đã ghi danh khóa học thành công! Bạn đã mở khóa toàn bộ bài học.');
         setIsEnrolled(true);
         setPreviewAlertMsg(null);
+        await showAlert('Chúc mừng bạn đã ghi danh khóa học thành công! Bạn đã mở khóa toàn bộ bài học.', 'success');
         // Refresh page data
         window.location.reload();
       }
     } catch (err: any) {
-      alert(err.message || 'Lỗi khi ghi danh khóa học.');
+      showAlert(err.message || 'Lỗi khi ghi danh khóa học.', 'error');
     } finally {
       setEnrolling(false);
     }

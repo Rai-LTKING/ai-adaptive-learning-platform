@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { fetchApi } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
+import { useModal } from '../lib/modal-context';
 import {
   Award,
   BookOpen,
@@ -62,6 +63,7 @@ interface GradebookViewProps {
 
 export default function GradebookView({ courseId, courseTitle }: GradebookViewProps) {
   const { user } = useAuth();
+  const { showAlert } = useModal();
   const isInstructorOrAdmin = user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN';
 
   const [loading, setLoading] = useState(true);
@@ -166,9 +168,10 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
         setInputScore('');
         setInputFeedback('');
         loadGradebook();
+        showAlert('Đã cập nhật điểm thành công!', 'success');
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể cập nhật điểm.');
+      showAlert(err.message || 'Không thể cập nhật điểm.', 'error');
     } finally {
       setSavingGrade(false);
     }

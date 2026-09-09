@@ -4,6 +4,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../lib/auth-context';
+import { useModal } from '../../../lib/modal-context';
 import { fetchApi, uploadFileApi } from '../../../lib/api';
 import CalendarView from '../../../components/CalendarView';
 import GradebookView from '../../../components/GradebookView';
@@ -54,6 +55,7 @@ export default function CourseDetailPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
+  const { showAlert, showConfirm } = useModal();
   const courseId = params?.id as string;
 
   const initialTab = (searchParams.get('tab') as TabKey) || 'overview';
@@ -76,6 +78,20 @@ export default function CourseDetailPage() {
   const [submitFileUploadError, setSubmitFileUploadError] = useState<string | null>(null);
   const [submitFileMode, setSubmitFileMode] = useState<'upload' | 'url'>('upload');
   const [submitting, setSubmitting] = useState(false);
+
+  const handleCloseSubmitModal = () => {
+    setShowSubmitModal(null);
+    setSubmitContent('');
+    setSubmitFileUrl('');
+    setSubmitFileName('');
+    setSubmitFileUploadError(null);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('action');
+      url.searchParams.delete('assignmentId');
+      window.history.replaceState(null, '', url.pathname + (url.searchParams.toString() ? `?${url.searchParams.toString()}` : ''));
+    }
+  };
 
   const handleUploadSubmissionFile = async (file: File) => {
     if (!file) return;
@@ -248,7 +264,7 @@ export default function CourseDetailPage() {
     }
 
     if (canManage) {
-      alert('Bạn là giảng viên / quản trị viên của khóa học này nên không cần đăng ký học viên.');
+      showAlert('Bạn là giảng viên / quản trị viên của khóa học này nên không cần đăng ký học viên.', 'info');
       return;
     }
 
@@ -257,10 +273,11 @@ export default function CourseDetailPage() {
       const res = await fetchApi(`/enrollments/${courseId}`, { method: 'POST' });
       if (res.success) {
         setIsEnrolled(true);
+        showAlert('Chúc mừng bạn đã ghi danh khóa học thành công!', 'success');
         router.push(`/courses/${courseId}/learn`);
       }
     } catch (err: any) {
-      alert(err.message || 'Ghi danh thất bại');
+      showAlert(err.message || 'Ghi danh thất bại', 'error');
     } finally {
       setEnrolling(false);
     }
@@ -272,7 +289,7 @@ export default function CourseDetailPage() {
     if (!showSubmitModal) return;
 
     if (!submitContent.trim() && !submitFileUrl.trim()) {
-      alert('Vui lòng nhập nội dung trả lời hoặc đính kèm tệp bài làm.');
+      showAlert('Vui lòng nhập nội dung trả lời hoặc đính kèm tệp bài làm.', 'warning');
       return;
     }
 
@@ -287,69 +304,87 @@ export default function CourseDetailPage() {
       });
 
       if (res.success) {
-        setShowSubmitModal(null);
-        setSubmitContent('');
-        setSubmitFileUrl('');
-        setSubmitFileName('');
-        setSubmitFileUploadError(null);
-        loadAssignments();
-        setTimeout(() => {
-          alert(res.message || 'Nộp bài tập thành công!');
-        }, 50);
+        handleCloseSubmitModal();
+        await loadAssignments();
+        showAlert({
+          title: 'Nộp bài tập thành công! 🎉',
+          message: res.message || 'Bài làm của bạn đã được ghi nhận trên hệ thống và chuyển đến giảng viên chấm điểm.',
+          type: 'success',
+        });
       }
     } catch (err: any) {
-      alert(err.message || 'Nộp bài thất bại');
+      showAlert(err.message || 'Nộp bài thất bại', 'error');
     } finally {
       setSubmitting(false);
     }
   };
 
-
-
   // Delete Assignment (Instructor)
   const handleDeleteAssignment = async (assignmentId: string, title: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa bài tập "${title}"? Hạn nộp trên lịch và cột điểm tương ứng trong sổ điểm cũng sẽ tự động được xóa.`)) {
-      return;
-    }
+    const confirmed = await showConfirm({
+      title: 'Xác nhận xóa bài tập',
+      message: `Bạn có chắc chắn muốn xóa bài tập "${title}"? Hạn nộp trên lịch và cột điểm tương ứng trong sổ điểm cũng sẽ tự động được xóa.`,
+      type: 'danger',
+      confirmText: 'Xóa bài tập',
+    });
+    if (!confirmed) return;
+
     try {
       const res = await fetchApi(`/assignments/${assignmentId}`, { method: 'DELETE' });
       if (res.success) {
         loadAssignments();
+        showAlert('Đã xóa bài tập thành công!', 'success');
       } else {
-        alert(res.message || 'Không thể xóa bài tập.');
+        showAlert(res.message || 'Không thể xóa bài tập.', 'error');
       }
     } catch (err: any) {
-      alert(err.message || 'Lỗi khi xóa bài tập.');
+      showAlert(err.message || 'Lỗi khi xóa bài tập.', 'error');
     }
   };
 
   // Delete Material
   const handleDeleteMaterial = async (materialId: string, name: string) => {
-    if (!confirm(`Bạn có chắc muốn xóa tài liệu "${name}"?`)) return;
+    const confirmed = await showConfirm({
+      title: 'Xác nhận xóa tài liệu',
+      message: `Bạn có chắc muốn xóa tài liệu "${name}"?`,
+      type: 'danger',
+      confirmText: 'Xóa tài liệu',
+    });
+    if (!confirmed) return;
+
     try {
       const res = await fetchApi(`/courses/${courseId}/materials/${materialId}`, {
         method: 'DELETE'
       });
       if (res.success) {
         fetchCourse();
+        showAlert('Đã xóa tài liệu thành công!', 'success');
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể xóa tài liệu.');
+      showAlert(err.message || 'Không thể xóa tài liệu.', 'error');
     }
   };
 
   // Delete Quiz
   const handleDeleteQuiz = async (quizId: string, title: string) => {
-    if (!confirm(`Bạn có chắc muốn xóa bài kiểm tra "${title}"?`)) return;
+    const confirmed = await showConfirm({
+      title: 'Xác nhận xóa bài kiểm tra',
+      message: `Bạn có chắc muốn xóa bài kiểm tra "${title}"?`,
+      type: 'danger',
+      confirmText: 'Xóa bài kiểm tra',
+    });
+    if (!confirmed) return;
+
     try {
       const res = await fetchApi(`/courses/${courseId}/quizzes/${quizId}`, {
         method: 'DELETE'
       });
       if (res.success) {
         fetchCourse();
+        showAlert('Đã xóa bài kiểm tra thành công!', 'success');
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể xóa bài kiểm tra.');
+      showAlert(err.message || 'Không thể xóa bài kiểm tra.', 'error');
     }
   };
 
@@ -366,12 +401,12 @@ export default function CourseDetailPage() {
       });
 
       if (res.success) {
-        alert(res.message || 'Đã thêm học viên thành công!');
         setNewStudentCode('');
         loadStudents();
+        showAlert(res.message || 'Đã thêm học viên thành công!', 'success');
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể thêm học viên.');
+      showAlert(err.message || 'Không thể thêm học viên.', 'error');
     } finally {
       setAddingStudent(false);
     }
@@ -379,31 +414,47 @@ export default function CourseDetailPage() {
 
   // Remove student from course
   const handleRemoveStudent = async (studentId: string, name: string) => {
-    if (!confirm(`Bạn có chắc muốn xóa học viên "${name}" khỏi khóa học này?`)) return;
+    const confirmed = await showConfirm({
+      title: 'Xác nhận xóa học viên',
+      message: `Bạn có chắc muốn xóa học viên "${name}" khỏi khóa học này?`,
+      type: 'danger',
+      confirmText: 'Xóa học viên',
+    });
+    if (!confirmed) return;
+
     try {
       const res = await fetchApi(`/enrollments/courses/${courseId}/students/${studentId}`, {
         method: 'DELETE',
       });
       if (res.success) {
         loadStudents();
+        showAlert('Đã xóa học viên khỏi khóa học!', 'success');
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể xóa học viên.');
+      showAlert(err.message || 'Không thể xóa học viên.', 'error');
     }
   };
 
   // Delete lesson
   const handleDeleteLesson = async (lessonId: string, lessonTitle: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa bài học "${lessonTitle}"?`)) return;
+    const confirmed = await showConfirm({
+      title: 'Xác nhận xóa bài học',
+      message: `Bạn có chắc chắn muốn xóa bài học "${lessonTitle}"?`,
+      type: 'danger',
+      confirmText: 'Xóa bài học',
+    });
+    if (!confirmed) return;
+
     try {
       const res = await fetchApi(`/lessons/${lessonId}`, { method: 'DELETE' });
       if (res.success) {
         fetchCourse();
+        showAlert('Đã xóa bài học thành công!', 'success');
       } else {
-        alert(res.message || 'Không thể xóa bài học.');
+        showAlert(res.message || 'Không thể xóa bài học.', 'error');
       }
     } catch (err: any) {
-      alert(err.message || 'Đã có lỗi xảy ra.');
+      showAlert(err.message || 'Đã có lỗi xảy ra.', 'error');
     }
   };
 
@@ -1232,7 +1283,7 @@ export default function CourseDetailPage() {
                 <p className="text-xs text-slate-500">{showSubmitModal.title}</p>
               </div>
               <button
-                onClick={() => setShowSubmitModal(null)}
+                onClick={handleCloseSubmitModal}
                 className="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100"
               >
                 <X className="w-5 h-5" />
@@ -1372,8 +1423,8 @@ export default function CourseDetailPage() {
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setShowSubmitModal(null)}
-                  className="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs"
+                  onClick={handleCloseSubmitModal}
+                  className="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs cursor-pointer"
                 >
                   Hủy
                 </button>
