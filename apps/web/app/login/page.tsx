@@ -109,11 +109,11 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {/* If user is already authenticated */}
+        {/* If user is already authenticated -> Show blocking card */}
         {!authLoading && user ? (
           <div className="bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-slate-200/80 relative overflow-hidden space-y-5 animate-in fade-in zoom-in-95">
             <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-500 via-brand-600 to-indigo-600" />
-            
+
             <div className="text-center space-y-2">
               <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 mx-auto flex items-center justify-center">
                 <ShieldCheck className="w-7 h-7" />
@@ -126,7 +126,9 @@ export default function LoginPage() {
 
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-1.5">
               <div className="text-sm font-black text-slate-900">{user.full_name}</div>
-              <div className="text-xs text-slate-600 font-mono">{user.email || user.student?.student_code}</div>
+              <div className="text-xs text-slate-600 font-mono">
+                {user.email || user.student?.student_code || user.student_code}
+              </div>
               <div className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-brand-50 text-brand-700 border border-brand-200">
                 Vai trò: {user.role === 'ADMIN' ? 'Quản trị viên' : user.role === 'INSTRUCTOR' ? 'Giảng viên' : 'Sinh viên'}
               </div>
@@ -156,7 +158,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => {
-                  logout();
+                  logout(false);
                   setError('');
                   setSuccessMsg('Đã đăng xuất tài khoản hiện tại. Bạn có thể đăng nhập tài khoản mới.');
                 }}

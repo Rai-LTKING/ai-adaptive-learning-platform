@@ -83,7 +83,7 @@ interface AuthContextType {
   resetPasswordWithOtp: (email: string, otp: string, newPassword: string) => Promise<string>;
   updateProfile: (data: Partial<User>) => Promise<User>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<string>;
-  logout: () => void;
+  logout: (redirectUrl?: string | false) => void;
   refreshUser: () => Promise<void>;
 }
 
@@ -378,17 +378,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.message;
   };
 
-  const logout = () => {
+  const logout = (redirectUrl?: string | false) => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('lms_token');
       localStorage.removeItem('lms_refresh');
+      localStorage.removeItem('lms_user');
       sessionStorage.removeItem('lms_temp_token');
       sessionStorage.removeItem('lms_temp_user');
+      sessionStorage.clear();
     }
     setUser(null);
     setToken(null);
-    if (typeof window !== 'undefined') {
-      window.location.href = '/';
+    if (redirectUrl !== false && typeof window !== 'undefined') {
+      window.location.href = redirectUrl || '/';
     }
   };
 
