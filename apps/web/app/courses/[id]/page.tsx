@@ -389,16 +389,7 @@ export default function CourseDetailPage() {
     }
   };
 
-  if (loading) {
-    return <div className="text-center py-24 text-slate-400 font-semibold">Đang tải dữ liệu khóa học...</div>;
-  }
-
-  if (!course) {
-    return <div className="text-center py-24 text-slate-500 font-bold">Không tìm thấy khóa học này.</div>;
-  }
-
-  // Materials & Quizzes counts
-  const materialsList = course.materials || [];
+  // Memoized quizzes list (must be called unconditionally before early returns)
   const quizzesList = useMemo(() => {
     if (!course) return [];
     const map = new Map<string, any>();
@@ -417,6 +408,16 @@ export default function CourseDetailPage() {
     return Array.from(map.values());
   }, [course]);
 
+  if (loading) {
+    return <div className="text-center py-24 text-slate-400 font-semibold">Đang tải dữ liệu khóa học...</div>;
+  }
+
+  if (!course) {
+    return <div className="text-center py-24 text-slate-500 font-bold">Không tìm thấy khóa học này.</div>;
+  }
+
+  // Materials & Quizzes counts
+  const materialsList = course.materials || [];
   const assignmentsCount = assignments?.length || course._count?.assignments || 0;
 
   // Define tabs list
