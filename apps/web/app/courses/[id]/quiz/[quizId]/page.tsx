@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../../../lib/auth-context';
 import { fetchApi } from '../../../../../lib/api';
-import { HelpCircle, Clock, CheckCircle2, XCircle, ArrowLeft, RotateCcw, Award, CheckCheck, AlertTriangle, Shuffle } from 'lucide-react';
+import { HelpCircle, Clock, CheckCircle2, XCircle, ArrowLeft, RotateCcw, Award, CheckCheck, AlertTriangle, Shuffle, AlertCircle } from 'lucide-react';
 
 interface PreparedOption {
   originalIndex: number;
@@ -200,6 +200,110 @@ export default function QuizTakePage() {
     return <div className="text-center py-20 text-slate-500 font-bold">Không tìm thấy bài kiểm tra.</div>;
   }
 
+  const now = new Date();
+  const isBeforeStart = quiz.start_date && now < new Date(quiz.start_date);
+  const isPastDue = quiz.due_date && now > new Date(quiz.due_date);
+  const myAttemptsCount = quiz.my_attempts_count || 0;
+  const allowRetake = quiz.allow_retake !== undefined ? Boolean(quiz.allow_retake) : true;
+  const maxAttempts = quiz.max_attempts || 0;
+  const isMaxAttemptsReached = !allowRetake ? myAttemptsCount >= 1 : (maxAttempts > 0 && myAttemptsCount >= maxAttempts);
+
+  // Locked: Before start date
+  if (isBeforeStart && !result) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5 animate-in fade-in zoom-in-95">
+        <div className="w-16 h-16 rounded-3xl bg-amber-50 text-amber-600 border border-amber-200 mx-auto flex items-center justify-center">
+          <Clock className="w-8 h-8" />
+        </div>
+        <div className="space-y-2">
+          <h2 className="text-xl font-black text-slate-900">Bài Kiểm Tra Chưa Mở</h2>
+          <p className="text-xs text-slate-600">
+            Giảng viên đã lên lịch mở bài kiểm tra này vào lúc:
+          </p>
+          <div className="p-3 bg-slate-100 rounded-2xl font-mono text-sm font-bold text-slate-800">
+            {new Date(quiz.start_date).toLocaleString('vi-VN')}
+          </div>
+          <p className="text-[11px] text-slate-400">
+            Vui lòng quay lại sau khi đề thi chính thức mở.
+          </p>
+        </div>
+        <div>
+          <Link
+            href={`/courses/${courseId}/learn`}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold shadow-md shadow-brand-500/20"
+          >
+            <ArrowLeft className="w-4 h-4" /> Quay lại bài học
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // Locked: Past due date and no current session
+  if (isPastDue && !result) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5 animate-in fade-in zoom-in-95">
+        <div className="w-16 h-16 rounded-3xl bg-rose-50 text-rose-600 border border-rose-200 mx-auto flex items-center justify-center">
+          <AlertCircle className="w-8 h-8" />
+        </div>
+        <div className="space-y-2">
+          <h2 className="text-xl font-black text-slate-900">Hạn Làm Bài Đã Kết Thúc</h2>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Bài kiểm tra đã kết thúc vào lúc: <strong className="text-slate-800 font-bold">{new Date(quiz.due_date).toLocaleString('vi-VN')}</strong>.
+            Hệ thống không còn tiếp nhận bài làm của quiz này.
+          </p>
+        </div>
+        <div className="flex items-center justify-center gap-3">
+          <Link
+            href={`/courses/${courseId}?tab=grades`}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold shadow-sm"
+          >
+            <Award className="w-4 h-4" /> Xem sổ điểm
+          </Link>
+          <Link
+            href={`/courses/${courseId}/learn`}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold"
+          >
+            <ArrowLeft className="w-4 h-4" /> Quay lại bài học
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // Locked: Max attempts reached and user hasn't just submitted in this session
+  if (isMaxAttemptsReached && !result && myAttemptsCount > 0) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5 animate-in fade-in zoom-in-95">
+        <div className="w-16 h-16 rounded-3xl bg-indigo-50 text-indigo-600 border border-indigo-200 mx-auto flex items-center justify-center">
+          <RotateCcw className="w-8 h-8" />
+        </div>
+        <div className="space-y-2">
+          <h2 className="text-xl font-black text-slate-900">Đã Đạt Giới Hạn Số Lần Làm Bài</h2>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            {!allowRetake
+              ? 'Bài kiểm tra này được thiết lập chỉ cho phép làm bài đúng 1 lần duy nhất và bạn đã hoàn thành bài thi.'
+              : `Bạn đã hoàn thành tối đa ${myAttemptsCount}/${maxAttempts} lần làm bài được phép.`}
+          </p>
+        </div>
+        <div className="flex items-center justify-center gap-3">
+          <Link
+            href={`/courses/${courseId}?tab=grades`}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold shadow-sm"
+          >
+            <Award className="w-4 h-4" /> Xem kết quả trong sổ điểm
+          </Link>
+          <Link
+            href={`/courses/${courseId}/learn`}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold"
+          >
+            <ArrowLeft className="w-4 h-4" /> Quay lại bài học
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
       {/* Top Header */}
@@ -218,9 +322,14 @@ export default function QuizTakePage() {
                 <Shuffle className="w-3 h-3 text-indigo-600" /> Tráo đáp án
               </span>
             )}
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
+              <RotateCcw className="w-3 h-3 text-emerald-600" />
+              Lần làm: {result ? myAttemptsCount : myAttemptsCount + 1} / {allowRetake ? (maxAttempts > 0 ? maxAttempts : 'Không giới hạn') : '1 lần'}
+            </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
             Điểm đạt yêu cầu: {quiz.pass_percentage}% • Tổng số câu: {questionsList.length || quiz.questions?.length || 0}
+            {quiz.due_date && ` • Hạn nộp: ${new Date(quiz.due_date).toLocaleString('vi-VN')}`}
           </p>
         </div>
 
@@ -480,12 +589,26 @@ export default function QuizTakePage() {
             {isSubmitting ? 'Đang chấm điểm...' : `Nộp bài kiểm tra (${Object.keys(selectedAnswers).length}/${questionsList.length})`}
           </button>
         ) : (
-          <button
-            onClick={handleRetake}
-            className="px-5 py-2.5 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-2"
-          >
-            <RotateCcw className="w-4 h-4" /> Làm lại bài Quiz
-          </button>
+          <div className="flex items-center gap-3">
+            {allowRetake && (maxAttempts === 0 || (myAttemptsCount + 1) < maxAttempts) ? (
+              <button
+                onClick={handleRetake}
+                className="px-5 py-2.5 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" /> Làm lại bài Quiz
+                {maxAttempts > 0 && (
+                  <span className="text-[11px] text-amber-300 font-mono">
+                    (Còn lại {maxAttempts - (myAttemptsCount + 1)} lượt)
+                  </span>
+                )}
+              </button>
+            ) : (
+              <div className="px-4 py-2.5 bg-slate-100 text-slate-600 font-bold text-xs rounded-xl border border-slate-200 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-slate-400" />
+                Đã đạt số lần làm bài tối đa (Không thể làm lại)
+              </div>
+            )}
+          </div>
         )}
       </div>
     </div>

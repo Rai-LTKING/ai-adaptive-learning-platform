@@ -17,7 +17,9 @@ import {
   AlertCircle,
   FileCheck,
   ArrowRight,
-  Shuffle
+  Shuffle,
+  RotateCcw,
+  Calendar
 } from 'lucide-react';
 import { fetchApi } from '../lib/api';
 
@@ -50,7 +52,10 @@ export default function CreateQuizModal({
   const [passPercentage, setPassPercentage] = useState(60);
   const [weight, setWeight] = useState(0);
   const [shuffleOptions, setShuffleOptions] = useState(false);
+  const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
+  const [allowRetake, setAllowRetake] = useState(true);
+  const [maxAttempts, setMaxAttempts] = useState(0); // 0 = unlimited
 
   // Manual Form States
   const [questions, setQuestions] = useState<QuestionDraft[]>([
@@ -350,7 +355,14 @@ export default function CreateQuizModal({
       }
     }
 
-    if (dueDate) {
+    if (startDate && dueDate) {
+      const start = new Date(startDate);
+      const due = new Date(dueDate);
+      if (due <= start) {
+        setError('Hạn chót làm bài kiểm tra phải sau thời điểm bắt đầu mở quiz.');
+        return;
+      }
+    } else if (dueDate) {
       const selectedDue = new Date(dueDate);
       if (isNaN(selectedDue.getTime()) || selectedDue <= new Date()) {
         setError('Hạn chót làm bài kiểm tra phải lớn hơn thời điểm hiện tại.');
@@ -367,9 +379,12 @@ export default function CreateQuizModal({
           title: title.trim(),
           time_limit: Number(timeLimit),
           pass_percentage: Number(passPercentage),
+          start_date: startDate ? new Date(startDate).toISOString() : undefined,
           due_date: dueDate ? new Date(dueDate).toISOString() : undefined,
           weight: Number(weight),
           shuffle_options: shuffleOptions,
+          allow_retake: allowRetake,
+          max_attempts: allowRetake ? Number(maxAttempts) : 1,
           is_ai_generated: false,
           questions: questions.map(q => ({
             content: q.content.trim(),
@@ -485,7 +500,7 @@ export default function CreateQuizModal({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1.5">Thời gian (phút) *</label>
                   <input
@@ -522,16 +537,41 @@ export default function CreateQuizModal({
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-bold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                   />
                 </div>
+              </div>
 
+              {/* Quiz Schedule (Start Time & Deadline) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">Hạn chót (Tùy chọn)</label>
+                  <label className="block font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-brand-600" />
+                    Thời gian bắt đầu mở Quiz (Tùy chọn)
+                  </label>
                   <input
                     type="datetime-local"
-                    min={new Date().toISOString().slice(0, 16)}
+                    value={startDate}
+                    onChange={e => setStartDate(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  />
+                  <span className="text-[10px] text-slate-400 mt-1 block">
+                    Trước thời điểm này, học viên chưa thể vào làm bài
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-rose-500" />
+                    Hạn chót kết thúc Quiz (Tùy chọn)
+                  </label>
+                  <input
+                    type="datetime-local"
+                    min={startDate || new Date().toISOString().slice(0, 16)}
                     value={dueDate}
                     onChange={e => setDueDate(e.target.value)}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                   />
+                  <span className="text-[10px] text-slate-400 mt-1 block">
+                    Sau thời điểm này, hệ thống sẽ tự động đóng đề thi
+                  </span>
                 </div>
               </div>
 
@@ -563,6 +603,59 @@ export default function CreateQuizModal({
                   />
                   <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600 shadow-inner"></div>
                 </label>
+              </div>
+
+              {/* Allow Retake & Max Attempts Toggle */}
+              <div className="pt-3 border-t border-slate-200/70 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-200/60 shrink-0">
+                      <RotateCcw className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <span className="font-bold text-slate-800 text-xs block flex items-center gap-1.5">
+                        Cho phép làm lại bài thi (Quiz Retake)
+                        {allowRetake ? (
+                          <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700">CHO PHÉP</span>
+                        ) : (
+                          <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-200 text-slate-700">CHỈ 1 LẦN</span>
+                        )}
+                      </span>
+                      <span className="text-[11px] text-slate-500 block">
+                        Quy định học viên có thể làm lại bài kiểm tra này nhiều lần hay chỉ được làm đúng 1 lần duy nhất
+                      </span>
+                    </div>
+                  </div>
+
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0 ml-3">
+                    <input
+                      type="checkbox"
+                      checked={allowRetake}
+                      onChange={e => setAllowRetake(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600 shadow-inner"></div>
+                  </label>
+                </div>
+
+                {allowRetake && (
+                  <div className="pl-10.5 pt-1 flex items-center gap-3">
+                    <label className="font-bold text-slate-700 text-[11px] shrink-0">
+                      Số lần làm bài tối đa:
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="10"
+                      value={maxAttempts}
+                      onChange={e => setMaxAttempts(Number(e.target.value))}
+                      className="w-24 px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-bold text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    />
+                    <span className="text-[11px] text-slate-500">
+                      {maxAttempts === 0 ? '(0 = Không giới hạn số lần làm bài)' : `(Tối đa ${maxAttempts} lần làm bài)`}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -714,7 +807,7 @@ export default function CreateQuizModal({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1.5">Thời gian làm bài (phút)</label>
                   <input
@@ -737,6 +830,102 @@ export default function CreateQuizModal({
                     onChange={e => setPassPercentage(Number(e.target.value))}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-bold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                   />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Trọng số Sổ Điểm (%)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={weight}
+                    onChange={e => setWeight(Number(e.target.value))}
+                    placeholder="VD: 0 hoặc 10"
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-bold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  />
+                </div>
+              </div>
+
+              {/* Schedule */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-brand-600" />
+                    Thời gian bắt đầu mở Quiz (Tùy chọn)
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={startDate}
+                    onChange={e => setStartDate(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-rose-500" />
+                    Hạn chót kết thúc Quiz (Tùy chọn)
+                  </label>
+                  <input
+                    type="datetime-local"
+                    min={startDate || new Date().toISOString().slice(0, 16)}
+                    value={dueDate}
+                    onChange={e => setDueDate(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  />
+                </div>
+              </div>
+
+              {/* Toggles */}
+              <div className="pt-3 border-t border-slate-200/70 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Shuffle className="w-4 h-4 text-indigo-600" />
+                  <span className="font-bold text-slate-800 text-xs">Tráo đổi đáp án (Shuffle)</span>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={shuffleOptions}
+                    onChange={e => setShuffleOptions(e.target.checked)}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600 shadow-inner"></div>
+                </label>
+              </div>
+
+              <div className="pt-3 border-t border-slate-200/70 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <RotateCcw className="w-4 h-4 text-emerald-600" />
+                  <div>
+                    <span className="font-bold text-slate-800 text-xs block">Cho phép làm lại bài thi</span>
+                    {allowRetake && (
+                      <span className="text-[11px] text-slate-500 block">
+                        {maxAttempts === 0 ? 'Không giới hạn số lần' : `Tối đa ${maxAttempts} lần`}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  {allowRetake && (
+                    <input
+                      type="number"
+                      min="0"
+                      max="10"
+                      value={maxAttempts}
+                      onChange={e => setMaxAttempts(Number(e.target.value))}
+                      placeholder="Số lần"
+                      className="w-20 px-2 py-1 rounded-lg border border-slate-200 bg-white font-bold text-xs"
+                    />
+                  )}
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={allowRetake}
+                      onChange={e => setAllowRetake(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600 shadow-inner"></div>
+                  </label>
                 </div>
               </div>
             </div>
