@@ -329,6 +329,10 @@ model Quizzes {
   pass_percentage Float           @default(60.0)
   is_ai_generated Boolean         @default(false)
   shuffle_options Boolean         @default(false)
+  allow_retake    Boolean         @default(true)
+  max_attempts    Int             @default(0) // 0 = không giới hạn, > 0 = số lần tối đa
+  start_date      DateTime?
+  due_date        DateTime?
   created_at      DateTime        @default(now())
 
   course          Courses?        @relation(fields: [course_id], references: [id], onDelete: Cascade)

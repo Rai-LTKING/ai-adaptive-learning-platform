@@ -317,7 +317,10 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
       title: z.string().min(3, 'Tiêu đề Quiz tối thiểu 3 ký tự'),
       time_limit: z.number().int().positive().default(15),
       pass_percentage: z.number().min(0).max(100).default(60.0),
+      start_date: z.string().datetime().optional().nullable().or(z.literal('')),
       due_date: z.string().datetime().optional().nullable().or(z.literal('')),
+      allow_retake: z.boolean().default(true),
+      max_attempts: z.number().int().min(0).default(0),
       lesson_id: z.string().uuid().optional().nullable(),
       weight: z.number().min(0).max(100).optional(),
       is_ai_generated: z.boolean().default(false),
@@ -332,6 +335,9 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
 
     const validated = quizSchema.parse(req.body);
 
+    const startDate = validated.start_date ? new Date(validated.start_date) : null;
+    const dueDate = validated.due_date ? new Date(validated.due_date) : null;
+
     const quiz = await prisma.quizzes.create({
       data: {
         course_id: id,
@@ -341,6 +347,10 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
         pass_percentage: validated.pass_percentage,
         is_ai_generated: validated.is_ai_generated,
         shuffle_options: validated.shuffle_options,
+        allow_retake: validated.allow_retake,
+        max_attempts: validated.max_attempts,
+        start_date: startDate,
+        due_date: dueDate,
         questions: validated.questions && validated.questions.length > 0 ? {
           create: validated.questions.map(q => ({
             content: q.content,
@@ -367,7 +377,6 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
       ? validated.weight
       : (remainingWeight > 0 ? Math.min(10.0, remainingWeight) : 0);
 
-    const dueDate = validated.due_date ? new Date(validated.due_date) : null;
     await prisma.assessments.create({
       data: {
         course_id: id,
@@ -380,8 +389,10 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
       },
     });
 
-    // Nếu có hạn chót (due_date), tự động tạo Sự kiện Lịch học
-    if (dueDate) {
+    // Nếu có lịch mở hoặc hạn chót, tự động tạo Sự kiện Lịch học
+    if (startDate || dueDate) {
+      const eventStart = startDate || dueDate;
+      const eventEnd = dueDate || startDate;
       await prisma.calendar_Events.create({
         data: {
           course_id: id,
@@ -389,8 +400,8 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
           title: `Hạn làm Quiz: ${validated.title}`,
           description: `Bài kiểm tra trắc nghiệm (${validated.time_limit} phút)`,
           event_type: 'QUIZ_DEADLINE',
-          start_time: dueDate,
-          end_time: dueDate,
+          start_time: eventStart!,
+          end_time: eventEnd!,
           is_mandatory: true,
           metadata: {
             quiz_id: quiz.id,
@@ -412,7 +423,19 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
 router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
   try {
     const { id, quizId } = req.params;
-    const { title, time_limit, pass_percentage, lesson_id, shuffle_options } = req.body;
+    const {
+      title,
+      time_limit,
+      pass_percentage,
+      lesson_id,
+      shuffle_options,
+      allow_retake,
+      max_attempts,
+      start_date,
+      due_date,
+      weight,
+      questions
+    } = req.body;
 
     const quiz = await prisma.quizzes.findUnique({
       where: { id: quizId },
@@ -433,13 +456,88 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
     if (pass_percentage !== undefined) updateData.pass_percentage = Number(pass_percentage);
     if (lesson_id !== undefined) updateData.lesson_id = lesson_id || null;
     if (shuffle_options !== undefined) updateData.shuffle_options = Boolean(shuffle_options);
+    if (allow_retake !== undefined) updateData.allow_retake = Boolean(allow_retake);
+    if (max_attempts !== undefined) updateData.max_attempts = Number(max_attempts);
+    if (start_date !== undefined) updateData.start_date = start_date ? new Date(start_date) : null;
+    if (due_date !== undefined) updateData.due_date = due_date ? new Date(due_date) : null;
 
     const updated = await prisma.quizzes.update({
       where: { id: quizId },
       data: updateData
     });
 
-    return res.json({ success: true, data: { quiz: updated }, message: 'Cập nhật bài kiểm tra thành công.' });
+    // Cập nhật lại câu hỏi nếu được cung cấp
+    if (Array.isArray(questions)) {
+      await prisma.questions.deleteMany({ where: { quiz_id: quizId } });
+      if (questions.length > 0) {
+        await prisma.questions.createMany({
+          data: questions.map((q: any) => ({
+            quiz_id: quizId,
+            content: q.content.trim(),
+            options: Array.isArray(q.options) ? q.options : [],
+            correct_answer: q.correct_answer || 'A',
+            explanation: q.explanation?.trim() || null,
+            is_ai_generated: false
+          }))
+        });
+      }
+    }
+
+    // Cập nhật Sổ điểm (Assessments)
+    const assessmentUpdate: any = {};
+    if (title !== undefined) assessmentUpdate.title = title.trim();
+    if (due_date !== undefined) assessmentUpdate.due_date = due_date ? new Date(due_date) : null;
+    if (weight !== undefined) assessmentUpdate.weight = Number(weight);
+    if (Object.keys(assessmentUpdate).length > 0) {
+      await prisma.assessments.updateMany({
+        where: { quiz_id: quizId },
+        data: assessmentUpdate
+      });
+    }
+
+    // Cập nhật hoặc tạo Lịch sự kiện
+    const finalStart = updateData.start_date !== undefined ? updateData.start_date : quiz.start_date;
+    const finalEnd = updateData.due_date !== undefined ? updateData.due_date : quiz.due_date;
+    if (finalStart || finalEnd) {
+      const existingCal = await prisma.calendar_Events.findFirst({
+        where: { course_id: id, metadata: { path: ['quiz_id'], equals: quizId } }
+      });
+      const sTime = finalStart || finalEnd;
+      const eTime = finalEnd || finalStart;
+
+      if (existingCal) {
+        await prisma.calendar_Events.update({
+          where: { id: existingCal.id },
+          data: {
+            title: `Hạn làm Quiz: ${updateData.title || quiz.title}`,
+            start_time: sTime,
+            end_time: eTime,
+            metadata: { quiz_id: quizId, time_limit: updateData.time_limit || quiz.time_limit }
+          }
+        });
+      } else {
+        await prisma.calendar_Events.create({
+          data: {
+            course_id: id,
+            created_by: req.user!.id,
+            title: `Hạn làm Quiz: ${updateData.title || quiz.title}`,
+            description: `Bài kiểm tra trắc nghiệm (${updateData.time_limit || quiz.time_limit} phút)`,
+            event_type: 'QUIZ_DEADLINE',
+            start_time: sTime,
+            end_time: eTime,
+            is_mandatory: true,
+            metadata: { quiz_id: quizId, time_limit: updateData.time_limit || quiz.time_limit }
+          }
+        });
+      }
+    }
+
+    const fullUpdatedQuiz = await prisma.quizzes.findUnique({
+      where: { id: quizId },
+      include: { questions: true }
+    });
+
+    return res.json({ success: true, data: { quiz: fullUpdatedQuiz }, message: 'Cập nhật bài kiểm tra thành công.' });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }
