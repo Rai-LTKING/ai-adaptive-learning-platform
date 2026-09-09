@@ -72,10 +72,11 @@ npm run db:seed
 ```
 
 > **Sau khi seed xong, hệ thống đã sẵn sàng với:**
-> - Tài khoản **Admin**: `admin@lms.edu.vn` (Mật khẩu: `123456`)
-> - Tài khoản **Giảng viên**: `instructor@lms.edu.vn` (Mật khẩu: `123456`)
-> - Tài khoản **Sinh viên**: `student@lms.edu.vn` (Mật khẩu: `123456`)
-> - 2 khóa học mẫu về Microservices & AI RAG kèm bài giảng và bài thi trắc nghiệm trọn gói!
+> - Tài khoản **Admin**: `admin@lms.edu.vn` (Mật khẩu: `Admin@123456`)
+> - Tài khoản **Giảng viên**: `giangvien@lms.edu.vn` (Mật khẩu: `Giangvien@123456`)
+> - Tài khoản **Sinh viên**: Mã SV `22692271` hoặc email `sinhvien@lms.edu.vn` (Mật khẩu: `Sinhvien@123456`)
+> - Tài khoản **First Login**: Mã SV `22692272` (Mật khẩu mặc định: `123456789`)
+> - Đầy đủ khóa học mẫu về Microservices & AI RAG kèm bài giảng và bài thi trắc nghiệm trọn gói!
 
 ---
 

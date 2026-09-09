@@ -274,11 +274,12 @@ export default function LoginPage() {
                   setLoginMode('EMAIL');
                   setEmail('admin@lms.edu.vn');
                   setPassword('Admin@123456');
+                  setError('');
                 }}
                 className="text-left px-3 py-2 rounded-xl bg-purple-50 hover:bg-purple-100/80 border border-purple-100 text-purple-900 flex items-center justify-between group transition-colors"
               >
                 <span>
-                  <strong className="font-bold">👑 Admin:</strong> admin@lms.edu.vn
+                  <strong className="font-bold">👑 Admin:</strong> admin@lms.edu.vn <span className="text-purple-600 font-mono text-[11px]">(Pass: Admin@123456)</span>
                 </span>
                 <span className="text-[10px] text-purple-600 font-semibold group-hover:underline">Điền mẫu</span>
               </button>
@@ -289,11 +290,12 @@ export default function LoginPage() {
                   setLoginMode('EMAIL');
                   setEmail('giangvien@lms.edu.vn');
                   setPassword('Giangvien@123456');
+                  setError('');
                 }}
                 className="text-left px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-100 text-emerald-900 flex items-center justify-between group transition-colors"
               >
                 <span>
-                  <strong className="font-bold">👨‍🏫 Giảng viên:</strong> giangvien@lms.edu.vn
+                  <strong className="font-bold">👨‍🏫 Giảng viên:</strong> giangvien@lms.edu.vn <span className="text-emerald-600 font-mono text-[11px]">(Pass: Giangvien@123456)</span>
                 </span>
                 <span className="text-[10px] text-emerald-600 font-semibold group-hover:underline">Điền mẫu</span>
               </button>
@@ -304,11 +306,12 @@ export default function LoginPage() {
                   setLoginMode('STUDENT_ID');
                   setStudentCode('22692271');
                   setPassword('Sinhvien@123456');
+                  setError('');
                 }}
                 className="text-left px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100/80 border border-blue-100 text-blue-900 flex items-center justify-between group transition-colors"
               >
                 <span>
-                  <strong className="font-bold">🎓 Sinh viên:</strong> Mã 22692271
+                  <strong className="font-bold">🎓 Sinh viên:</strong> Mã 22692271 <span className="text-blue-600 font-mono text-[11px]">(Pass: Sinhvien@123456)</span>
                 </span>
                 <span className="text-[10px] text-blue-600 font-semibold group-hover:underline">Điền mẫu</span>
               </button>
@@ -319,11 +322,12 @@ export default function LoginPage() {
                   setLoginMode('STUDENT_ID');
                   setStudentCode('22692272');
                   setPassword('123456789');
+                  setError('');
                 }}
                 className="text-left px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100/80 border border-amber-100 text-amber-900 flex items-center justify-between group transition-colors"
               >
                 <span>
-                  <strong className="font-bold">⚡ First Login:</strong> Mã 22692272 (Pass: 123456789)
+                  <strong className="font-bold">⚡ First Login:</strong> Mã 22692272 <span className="text-amber-700 font-mono text-[11px]">(Pass: 123456789)</span>
                 </span>
                 <span className="text-[10px] text-amber-600 font-semibold group-hover:underline">Thử First Login</span>
               </button>
