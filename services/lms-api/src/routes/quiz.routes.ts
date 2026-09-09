@@ -115,6 +115,75 @@ router.post('/:id/questions', authenticateToken, requireRole([Role.INSTRUCTOR, R
   }
 });
 
+function evaluateAnswer(optionsRaw: any, correctAnswerRaw: string, selectedAnswerRaw: string): boolean {
+  if (!selectedAnswerRaw || !correctAnswerRaw) return false;
+
+  const selected = selectedAnswerRaw.trim();
+  const correct = correctAnswerRaw.trim();
+
+  // 1. Direct case-insensitive match
+  if (selected.toLowerCase() === correct.toLowerCase()) {
+    return true;
+  }
+
+  // 2. Parse options array
+  let options: string[] = [];
+  if (Array.isArray(optionsRaw)) {
+    options = optionsRaw.map((o) => String(o).trim());
+  } else if (typeof optionsRaw === 'string') {
+    try {
+      const parsed = JSON.parse(optionsRaw);
+      if (Array.isArray(parsed)) options = parsed.map((o) => String(o).trim());
+    } catch {
+      // ignore
+    }
+  }
+
+  const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+  // Resolve correct option index
+  let correctIndex = LETTERS.indexOf(correct.toUpperCase());
+  if (correctIndex === -1) {
+    const num = parseInt(correct, 10);
+    if (!isNaN(num) && num >= 0 && num < options.length) {
+      correctIndex = num;
+    } else {
+      correctIndex = options.findIndex((opt) => opt.toLowerCase() === correct.toLowerCase());
+    }
+  }
+
+  // Resolve selected option index
+  let selectedIndex = LETTERS.indexOf(selected.toUpperCase());
+  if (selectedIndex === -1) {
+    selectedIndex = options.findIndex((opt) => opt.toLowerCase() === selected.toLowerCase());
+    if (selectedIndex === -1) {
+      selectedIndex = options.findIndex(
+        (opt) =>
+          opt.toLowerCase().startsWith(selected.toLowerCase()) ||
+          selected.toLowerCase().startsWith(opt.toLowerCase())
+      );
+    }
+  }
+
+  if (correctIndex !== -1 && selectedIndex !== -1) {
+    return correctIndex === selectedIndex;
+  }
+
+  // 3. Fallback: Prefix matching like "A. ...", "A: ..."
+  if (
+    selected.toLowerCase().startsWith(correct.toLowerCase() + '.') ||
+    selected.toLowerCase().startsWith(correct.toLowerCase() + ':') ||
+    selected.toLowerCase().startsWith(correct.toLowerCase() + ' ') ||
+    correct.toLowerCase().startsWith(selected.toLowerCase() + '.') ||
+    correct.toLowerCase().startsWith(selected.toLowerCase() + ':') ||
+    correct.toLowerCase().startsWith(selected.toLowerCase() + ' ')
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 // 4. Submit Quiz & Auto Grading (Student) - Tuần 6 Core Requirement!
 router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
@@ -144,9 +213,7 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
 
     const reviewDetails = quiz.questions.map((q) => {
       const selected = answersMap.get(q.id) || '';
-      // Simple match (handles "A" or "A. ..." or direct text)
-      const isCorrect = selected.toLowerCase().startsWith(q.correct_answer.toLowerCase()) ||
-                        selected.toLowerCase() === q.correct_answer.toLowerCase();
+      const isCorrect = evaluateAnswer(q.options, q.correct_answer, selected);
 
       if (isCorrect) {
         totalCorrect += 1;
