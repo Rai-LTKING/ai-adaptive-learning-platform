@@ -539,18 +539,20 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
           </div>
         </div>
 
-        {/* Matrix Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+        {/* Matrix Table - Clean Responsive Grid without overlapping or horizontal scrollbars */}
+        <div className="w-full overflow-hidden">
+          <table className="w-full text-left text-xs table-auto">
             <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 text-[11px] uppercase tracking-wider">
               <tr>
-                <th className="py-4 px-5 min-w-[220px] sticky left-0 bg-slate-50 z-10 shadow-sm">
+                <th className="py-3.5 px-4 w-[24%]">
                   Học Viên
                 </th>
                 {assessments.map((a) => (
-                  <th key={a.id} className="py-4 px-4 text-center min-w-[130px]">
-                    <div className="font-bold text-slate-900">{a.title}</div>
-                    <div className="text-[10px] font-semibold mt-0.5">
+                  <th key={a.id} className="py-3.5 px-2 text-center">
+                    <div className="font-bold text-slate-900 truncate text-[11px]" title={a.title}>
+                      {a.title}
+                    </div>
+                    <div className="text-[9px] font-semibold mt-0.5 whitespace-nowrap">
                       {a.type === 'PRACTICE' ? (
                         <span className="text-emerald-600">Ôn tập (0%)</span>
                       ) : a.type === 'MIDTERM' ? (
@@ -560,13 +562,13 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                       ) : (
                         <span className="text-blue-600">Thường kỳ (20%)</span>
                       )}{' '}
-                      <span className="text-slate-400 font-normal">• Thang {a.max_score}</span>
+                      <span className="text-slate-400 font-normal">/{a.max_score}</span>
                     </div>
                   </th>
                 ))}
-                <th className="py-4 px-5 text-center min-w-[140px] bg-slate-100/60 sticky right-0 z-10">
-                  <div className="font-black text-brand-700">Điểm Tổng Kết</div>
-                  <div className="text-[10px] text-slate-500 font-medium mt-0.5">Hệ 10.0</div>
+                <th className="py-3.5 px-3 text-center w-[13%] bg-slate-100/70">
+                  <div className="font-black text-brand-700 text-[11px]">Tổng Kết</div>
+                  <div className="text-[9px] text-slate-500 font-medium">Hệ 10.0</div>
                 </th>
               </tr>
             </thead>
@@ -586,9 +588,9 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
 
                   return (
                     <tr key={st.student_id} className="hover:bg-slate-50/70 transition-colors">
-                      {/* Student Info Col (Sticky left) */}
-                      <td className="py-3.5 px-5 sticky left-0 bg-white hover:bg-slate-50/70 z-10 shadow-sm">
-                        <div className="flex items-center gap-3">
+                      {/* Student Info Col */}
+                      <td className="py-2.5 px-4">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <img
                             src={
                               st.avatar_url ||
@@ -597,11 +599,13 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                               )}&background=random`
                             }
                             alt={st.full_name}
-                            className="w-9 h-9 rounded-xl object-cover ring-2 ring-slate-100"
+                            className="w-8 h-8 rounded-xl object-cover ring-2 ring-slate-100 shrink-0"
                           />
-                          <div>
-                            <div className="font-bold text-slate-900 line-clamp-1">{st.full_name}</div>
-                            <div className="text-[10px] text-slate-500 font-mono">
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 text-xs truncate" title={st.full_name}>
+                              {st.full_name}
+                            </div>
+                            <div className="text-[10px] text-slate-500 font-mono truncate">
                               {st.student_code ? `MSSV: ${st.student_code}` : st.email}
                             </div>
                           </div>
@@ -614,7 +618,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                         const hasScore = g && g.score !== null;
 
                         return (
-                          <td key={a.id} className="py-3.5 px-4 text-center">
+                          <td key={a.id} className="py-2.5 px-1.5 text-center">
                             <button
                               onClick={() => {
                                 setGradeTargetStudent({ id: st.student_id, name: st.full_name, code: st.student_code });
@@ -623,7 +627,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                                 setInputFeedback(g?.feedback || '');
                                 setShowGradeModal(true);
                               }}
-                              className={`w-full py-1.5 px-2 rounded-xl text-xs font-bold transition-all border group flex items-center justify-center gap-1 ${
+                              className={`w-full py-1 px-1.5 rounded-lg text-xs font-bold transition-all border group flex items-center justify-center gap-1 ${
                                 hasScore
                                   ? 'bg-slate-50 hover:bg-brand-50 border-slate-200 hover:border-brand-300 text-slate-900 hover:text-brand-700'
                                   : 'bg-white hover:bg-slate-50 border-dashed border-slate-300 text-slate-400 hover:text-slate-600'
@@ -631,31 +635,31 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                               title={g?.feedback ? `Nhận xét: ${g.feedback}` : 'Bấm để nhập điểm'}
                             >
                               <span>{hasScore ? g.score : '--'}</span>
-                              <Edit3 className="w-3 h-3 opacity-0 group-hover:opacity-100 text-brand-600 transition-opacity" />
+                              <Edit3 className="w-3 h-3 opacity-0 group-hover:opacity-100 text-brand-600 transition-opacity shrink-0" />
                             </button>
                           </td>
                         );
                       })}
 
-                      {/* Final Score Col (Sticky right) */}
-                      <td className="py-3.5 px-5 text-center bg-slate-50/60 sticky right-0 z-10">
+                      {/* Final Score Col */}
+                      <td className="py-2.5 px-3 text-center bg-slate-50/70">
                         {st.final_score !== null ? (
-                          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white border border-slate-200 shadow-2xs">
+                          <div className="inline-flex items-center justify-center gap-1.5 px-2 py-0.5 rounded-lg bg-white border border-slate-200 shadow-2xs">
                             <span className="text-xs font-black text-slate-900">
                               {st.final_score.toFixed(2)}
                             </span>
                             <span
-                              className={`text-[10px] font-black px-1.5 py-0.2 rounded-md ${finalInfo.color}`}
+                              className={`text-[9px] font-black px-1 py-0.2 rounded-md ${finalInfo.color}`}
                             >
                               {finalInfo.letter}
                             </span>
                           </div>
                         ) : st.isPendingFinal ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                            ⏳ Chờ điểm cuối kỳ
+                          <span className="inline-flex items-center gap-1 text-[9px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded-md border border-amber-200 whitespace-nowrap">
+                            ⏳ Chờ cuối kỳ
                           </span>
                         ) : (
-                          <span className="text-slate-400 font-medium">--</span>
+                          <span className="text-slate-400 font-medium text-xs">--</span>
                         )}
                       </td>
                     </tr>

@@ -11,8 +11,8 @@ const createEventSchema = z.object({
   title: z.string().min(2, 'Tiêu đề sự kiện tối thiểu 2 ký tự'),
   description: z.string().optional(),
   event_type: z.enum(['CLASS_SESSION', 'ASSIGNMENT_DEADLINE', 'QUIZ_DEADLINE', 'COURSE_EVENT']).default('CLASS_SESSION'),
-  start_time: z.string().datetime(),
-  end_time: z.string().datetime(),
+  start_time: z.string().refine((val) => !isNaN(Date.parse(val)), 'Thời gian bắt đầu không hợp lệ'),
+  end_time: z.string().refine((val) => !isNaN(Date.parse(val)), 'Thời gian kết thúc không hợp lệ'),
   meeting_url: z.string().optional().or(z.literal('')),
   location_or_url: z.string().optional().or(z.literal('')),
   is_mandatory: z.boolean().default(false),
@@ -123,13 +123,23 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
     });
     const activeQuizMap = new Map(activeQuizzes.map((q) => [q.id, q]));
 
-    // 1. Query explicitly registered Calendar_Events
+    // 1. Query explicitly registered Calendar_Events (either start_time or end_time falling in month window)
     const whereEvent: any = {
       course_id: { in: eligibleCourseIds },
-      start_time: {
-        gte: startDate,
-        lte: endDate,
-      },
+      OR: [
+        {
+          start_time: {
+            gte: startDate,
+            lte: endDate,
+          },
+        },
+        {
+          end_time: {
+            gte: startDate,
+            lte: endDate,
+          },
+        },
+      ],
     };
     if (type) {
       whereEvent.event_type = type as CalendarEventType;
@@ -170,6 +180,12 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
 
     for (const e of validDbEvents) {
       const meta = (e.metadata as any) || {};
+      // Đối với sự kiện hạn chót bài tập và quiz, đảm bảo hiển thị ở ngày hết hạn
+      if (e.event_type === 'ASSIGNMENT_DEADLINE' || e.event_type === 'QUIZ_DEADLINE') {
+        const targetDue = e.end_time || e.start_time;
+        e.start_time = targetDue;
+        e.end_time = targetDue;
+      }
       if (meta.assignment_id) existingAssignmentIds.add(meta.assignment_id);
       if (meta.quiz_id) existingQuizIds.add(meta.quiz_id);
     }

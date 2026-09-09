@@ -267,9 +267,12 @@ gradeRouter.get(
         });
       }
 
-      // Fetch all enrolled students
+      // Fetch all enrolled students (both ACTIVE and COMPLETED)
       const enrollments = await prisma.enrollments.findMany({
-        where: { course_id: courseId, status: EnrollmentStatus.ACTIVE },
+        where: {
+          course_id: courseId,
+          status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] },
+        },
         include: {
           user: {
             select: {
@@ -279,7 +282,7 @@ gradeRouter.get(
               email: true,
               avatar_url: true,
               student: {
-                select: { class_name: true, major: true },
+                select: { student_code: true, class_name: true, major: true },
               },
             },
           },
@@ -321,7 +324,7 @@ gradeRouter.get(
 
         return {
           student_id: student.id,
-          student_code: student.student_code || student.student?.class_name || '---',
+          student_code: student.student_code || student.student?.student_code || '---',
           full_name: student.full_name,
           email: student.email,
           avatar_url: student.avatar_url,

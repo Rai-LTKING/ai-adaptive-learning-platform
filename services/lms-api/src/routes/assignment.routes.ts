@@ -279,7 +279,7 @@ assignmentRouter.post('/assignments/:id/submit', authenticateToken, async (req: 
       },
     });
 
-    if (!enrollment || enrollment.status !== EnrollmentStatus.ACTIVE) {
+    if (!enrollment || (enrollment.status !== EnrollmentStatus.ACTIVE && enrollment.status !== EnrollmentStatus.COMPLETED)) {
       return res.status(403).json({
         success: false,
         message: 'Bạn phải đang theo học khóa học này để nộp bài.',

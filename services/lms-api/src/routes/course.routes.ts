@@ -423,10 +423,9 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
       },
     });
 
-    // Nếu có lịch mở hoặc hạn chót, tự động tạo Sự kiện Lịch học
-    if (startDate || dueDate) {
-      const eventStart = startDate || dueDate;
-      const eventEnd = dueDate || startDate;
+    // Nếu có lịch mở hoặc hạn chót, tự động tạo Sự kiện Lịch học ở ngày hết hạn
+    if (dueDate || startDate) {
+      const deadlineDate = dueDate || startDate;
       await prisma.calendar_Events.create({
         data: {
           course_id: id,
@@ -434,12 +433,13 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
           title: `Hạn làm Quiz: ${validated.title}`,
           description: `Bài kiểm tra trắc nghiệm (${validated.time_limit} phút)`,
           event_type: 'QUIZ_DEADLINE',
-          start_time: eventStart!,
-          end_time: eventEnd!,
+          start_time: deadlineDate!,
+          end_time: deadlineDate!,
           is_mandatory: true,
           metadata: {
             quiz_id: quiz.id,
             time_limit: validated.time_limit,
+            due_date: deadlineDate,
           },
         },
       });
@@ -575,24 +575,23 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
       });
     }
 
-    // Cập nhật hoặc tạo Lịch sự kiện
+    // Cập nhật hoặc tạo Lịch sự kiện ở ngày hết hạn
     const finalStart = updateData.start_date !== undefined ? updateData.start_date : quiz.start_date;
     const finalEnd = updateData.due_date !== undefined ? updateData.due_date : quiz.due_date;
-    if (finalStart || finalEnd) {
+    if (finalEnd || finalStart) {
       const existingCal = await prisma.calendar_Events.findFirst({
         where: { course_id: id, metadata: { path: ['quiz_id'], equals: quizId } }
       });
-      const sTime = finalStart || finalEnd;
-      const eTime = finalEnd || finalStart;
+      const deadlineDate = finalEnd || finalStart;
 
       if (existingCal) {
         await prisma.calendar_Events.update({
           where: { id: existingCal.id },
           data: {
             title: `Hạn làm Quiz: ${updateData.title || quiz.title}`,
-            start_time: sTime,
-            end_time: eTime,
-            metadata: { quiz_id: quizId, time_limit: updateData.time_limit || quiz.time_limit }
+            start_time: deadlineDate,
+            end_time: deadlineDate,
+            metadata: { quiz_id: quizId, time_limit: updateData.time_limit || quiz.time_limit, due_date: deadlineDate }
           }
         });
       } else {
@@ -603,10 +602,10 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
             title: `Hạn làm Quiz: ${updateData.title || quiz.title}`,
             description: `Bài kiểm tra trắc nghiệm (${updateData.time_limit || quiz.time_limit} phút)`,
             event_type: 'QUIZ_DEADLINE',
-            start_time: sTime,
-            end_time: eTime,
+            start_time: deadlineDate,
+            end_time: deadlineDate,
             is_mandatory: true,
-            metadata: { quiz_id: quizId, time_limit: updateData.time_limit || quiz.time_limit }
+            metadata: { quiz_id: quizId, time_limit: updateData.time_limit || quiz.time_limit, due_date: deadlineDate }
           }
         });
       }
