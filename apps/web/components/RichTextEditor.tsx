@@ -241,8 +241,11 @@ export default function RichTextEditor({
     setShowInsertMenu(false);
   };
 
-  const handleConfirmInsertTable = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleConfirmInsertTable = (e?: React.SyntheticEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     restoreSelection();
     if (editorRef.current) {
       editorRef.current.focus();
@@ -478,8 +481,11 @@ function viDuBaiHoc() {
     setShowInsertMenu(false);
   };
 
-  const handleConfirmLink = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleConfirmLink = (e?: React.SyntheticEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     if (!linkUrl.trim()) return;
     restoreSelection();
     if (editorRef.current) {
@@ -515,8 +521,11 @@ function viDuBaiHoc() {
     setImagePreview(objectUrl);
   };
 
-  const handleConfirmImage = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleConfirmImage = async (e?: React.SyntheticEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     let finalUrl = imageUrl.trim();
 
     if (imageTab === 'upload') {
@@ -1225,7 +1234,7 @@ function viDuBaiHoc() {
               </div>
             </div>
 
-            <form onSubmit={handleConfirmLink} className="space-y-3.5">
+            <div className="space-y-3.5">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Địa chỉ URL liên kết <span className="text-rose-500">*</span>
@@ -1236,6 +1245,13 @@ function viDuBaiHoc() {
                   autoFocus
                   placeholder="https://docs.oracle.com/..."
                   value={linkUrl}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleConfirmLink();
+                    }
+                  }}
                   onChange={(e) => setLinkUrl(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-xs font-medium"
                 />
@@ -1249,6 +1265,13 @@ function viDuBaiHoc() {
                   type="text"
                   placeholder="VD: Xem tài liệu chi tiết tại đây"
                   value={linkText}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleConfirmLink();
+                    }
+                  }}
                   onChange={(e) => setLinkText(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-xs font-medium"
                 />
@@ -1275,14 +1298,19 @@ function viDuBaiHoc() {
                   Hủy bỏ
                 </button>
                 <button
-                  type="submit"
+                  type="button"
                   disabled={!linkUrl.trim()}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleConfirmLink();
+                  }}
                   className="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-md shadow-blue-500/20 transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   Chèn liên kết
                 </button>
               </div>
-            </form>
+            </div>
           </div>
         </div>,
         document.body
@@ -1348,7 +1376,7 @@ function viDuBaiHoc() {
               </div>
             )}
 
-            <form onSubmit={handleConfirmImage} className="space-y-3.5">
+            <div className="space-y-3.5">
               {imageTab === 'upload' ? (
                 <div>
                   <input
@@ -1396,6 +1424,13 @@ function viDuBaiHoc() {
                     required
                     placeholder="https://example.com/hinh-anh.png"
                     value={imageUrl}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleConfirmImage();
+                      }
+                    }}
                     onChange={(e) => {
                       setImageUrl(e.target.value);
                       setImagePreview(e.target.value);
@@ -1424,6 +1459,13 @@ function viDuBaiHoc() {
                   type="text"
                   placeholder="VD: Sơ đồ luồng xử lý dữ liệu hệ thống"
                   value={imageCaption}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleConfirmImage();
+                    }
+                  }}
                   onChange={(e) => setImageCaption(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-xs font-medium"
                 />
@@ -1437,6 +1479,13 @@ function viDuBaiHoc() {
                   type="text"
                   placeholder="VD: Mô tả nội dung hình ảnh"
                   value={imageAlt}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleConfirmImage();
+                    }
+                  }}
                   onChange={(e) => setImageAlt(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-xs font-medium"
                 />
@@ -1452,8 +1501,13 @@ function viDuBaiHoc() {
                   Hủy bỏ
                 </button>
                 <button
-                  type="submit"
+                  type="button"
                   disabled={imageUploading || (imageTab === 'upload' ? !imageFile && !imageUrl : !imageUrl.trim())}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleConfirmImage();
+                  }}
                   className="px-5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-md shadow-indigo-500/20 transition-colors disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
                 >
                   {imageUploading ? (
@@ -1466,7 +1520,7 @@ function viDuBaiHoc() {
                   )}
                 </button>
               </div>
-            </form>
+            </div>
           </div>
         </div>,
         document.body
@@ -1494,7 +1548,7 @@ function viDuBaiHoc() {
               </div>
             </div>
 
-            <form onSubmit={handleConfirmInsertTable} className="space-y-4">
+            <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -1506,6 +1560,13 @@ function viDuBaiHoc() {
                     max="30"
                     required
                     value={tableRows}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleConfirmInsertTable();
+                      }
+                    }}
                     onChange={(e) => setTableRows(Math.max(1, parseInt(e.target.value) || 1))}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-xs font-bold text-center"
                   />
@@ -1521,6 +1582,13 @@ function viDuBaiHoc() {
                     max="15"
                     required
                     value={tableCols}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleConfirmInsertTable();
+                      }
+                    }}
                     onChange={(e) => setTableCols(Math.max(1, parseInt(e.target.value) || 1))}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-xs font-bold text-center"
                   />
@@ -1589,14 +1657,19 @@ function viDuBaiHoc() {
                   Hủy bỏ
                 </button>
                 <button
-                  type="submit"
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleConfirmInsertTable();
+                  }}
                   className="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md shadow-emerald-500/20 transition-colors cursor-pointer flex items-center gap-1.5"
                 >
                   <TableIcon className="w-3.5 h-3.5" />
                   <span>Chèn bảng</span>
                 </button>
               </div>
-            </form>
+            </div>
           </div>
         </div>,
         document.body
