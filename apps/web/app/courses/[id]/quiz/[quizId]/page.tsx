@@ -149,36 +149,77 @@ export default function QuizTakePage() {
 
       {/* 4. Results Card (If Submitted) */}
       {result && (
-        <div
-          className={`mt-6 p-6 rounded-3xl border shadow-lg ${
-            result.isPassed
-              ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
-              : 'bg-rose-50/80 border-rose-200 text-rose-950'
-          }`}
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div
-                className={`w-14 h-14 rounded-2xl flex items-center justify-center text-white ${
-                  result.isPassed ? 'bg-emerald-600' : 'bg-rose-600'
-                }`}
-              >
-                <Award className="w-8 h-8" />
+        <div className="mt-6 space-y-4">
+          <div
+            className={`p-6 rounded-3xl border shadow-lg ${
+              result.isPassed
+                ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
+                : 'bg-rose-50/80 border-rose-200 text-rose-950'
+            }`}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div
+                  className={`w-14 h-14 rounded-2xl flex items-center justify-center text-white ${
+                    result.isPassed ? 'bg-emerald-600' : 'bg-rose-600'
+                  }`}
+                >
+                  <Award className="w-8 h-8" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-black">
+                    {result.isPassed ? '🎉 Chúc Mừng Bạn Đã Vượt Qua!' : 'Rất Tiếc, Bạn Chưa Đạt Yêu Cầu'}
+                  </h2>
+                  <p className="text-xs opacity-80 mt-0.5">
+                    Đúng {result.totalCorrect} / {result.totalQuestions} câu hỏi (Yêu cầu đạt: {result.passPercentage || quiz.pass_percentage}%)
+                  </p>
+                </div>
               </div>
-              <div>
-                <h2 className="text-lg font-black">
-                  {result.isPassed ? '🎉 Chúc Mừng Bạn Đã Vượt Qua!' : 'Rất Tiếc, Bạn Chưa Đạt Yêu Cầu'}
-                </h2>
-                <p className="text-xs opacity-80 mt-0.5">
-                  Đúng {result.totalCorrect} / {result.totalQuestions} câu hỏi
-                </p>
+
+              <div className="text-right">
+                <span className="text-3xl font-black font-mono">{result.score}</span>
+                <span className="text-sm font-semibold opacity-70"> / 10 điểm</span>
               </div>
             </div>
 
-            <div className="text-right">
-              <span className="text-3xl font-black font-mono">{result.score}</span>
-              <span className="text-sm font-semibold opacity-70"> / 10 điểm</span>
+            {/* Course Progress & Gradebook info banner */}
+            <div className="mt-5 pt-4 border-t border-slate-200/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2">
+                <CheckCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>
+                  <strong className="font-bold">Điểm số {result.score}/10</strong> đã được tự động ghi nhận vào <strong className="font-bold">Sổ Điểm</strong> khóa học.
+                </span>
+              </div>
+
+              {typeof result.progressPercentage === 'number' && (
+                <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end bg-white/70 px-3.5 py-1.5 rounded-xl border border-slate-200/50">
+                  <span className="font-bold text-slate-700">Tiến độ khóa học:</span>
+                  <div className="w-24 bg-slate-200 h-2.5 rounded-full overflow-hidden">
+                    <div
+                      className="bg-emerald-500 h-full rounded-full transition-all duration-700"
+                      style={{ width: `${result.progressPercentage}%` }}
+                    />
+                  </div>
+                  <span className="font-mono font-bold text-emerald-700">{result.progressPercentage}%</span>
+                </div>
+              )}
             </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 px-2">
+            <Link
+              href={`/courses/${courseId}?tab=gradebook`}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600 hover:text-brand-700 hover:underline"
+            >
+              <Award className="w-3.5 h-3.5" /> Xem sổ điểm môn học
+            </Link>
+
+            <Link
+              href={`/courses/${courseId}/learn`}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800 hover:underline"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Tiếp tục không gian bài học
+            </Link>
           </div>
         </div>
       )}

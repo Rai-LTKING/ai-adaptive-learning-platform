@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Role, QuestionType } from '@prisma/client';
+import { Role, QuestionType, EnrollmentStatus } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 
@@ -195,7 +195,8 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
       where: { id },
       include: {
         questions: true,
-        lesson: true
+        lesson: true,
+        course: true
       }
     });
 
@@ -251,6 +252,128 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
       }
     });
 
+    const courseId = quiz.course_id || quiz.lesson?.course_id || null;
+
+    // 1. Tự động đồng bộ Sổ Điểm: Tìm hoặc tạo cột điểm Quiz trong Assessments và lưu Grades
+    let assessment: any = null;
+    if (courseId) {
+      assessment = await prisma.assessments.findFirst({
+        where: { quiz_id: id, course_id: courseId }
+      });
+
+      if (!assessment) {
+        assessment = await prisma.assessments.create({
+          data: {
+            course_id: courseId,
+            title: quiz.title,
+            type: 'QUIZ',
+            max_score: 10.0,
+            weight: 10.0,
+            quiz_id: id
+          }
+        });
+      }
+
+      await prisma.grades.upsert({
+        where: {
+          assessment_id_user_id: {
+            assessment_id: assessment.id,
+            user_id: userId
+          }
+        },
+        update: {
+          score,
+          feedback: `Kết quả trắc nghiệm tự động: ${totalCorrect}/${totalQuestions} câu đúng (${score}/10 điểm). Hoàn thành lúc ${new Date().toLocaleTimeString('vi-VN')} ${new Date().toLocaleDateString('vi-VN')}.`,
+          graded_at: new Date()
+        },
+        create: {
+          assessment_id: assessment.id,
+          user_id: userId,
+          score,
+          feedback: `Kết quả trắc nghiệm tự động: ${totalCorrect}/${totalQuestions} câu đúng (${score}/10 điểm).`,
+          graded_at: new Date()
+        }
+      });
+    }
+
+    // 2. Nếu Quiz liên kết với Bài học (lesson_id) và Đạt, đánh dấu hoàn thành bài học
+    if (quiz.lesson_id && isPassed) {
+      await prisma.lesson_Completions.upsert({
+        where: {
+          user_id_lesson_id: {
+            user_id: userId,
+            lesson_id: quiz.lesson_id
+          }
+        },
+        update: {
+          completed_at: new Date()
+        },
+        create: {
+          user_id: userId,
+          lesson_id: quiz.lesson_id,
+          completed_at: new Date()
+        }
+      });
+    }
+
+    // 3. Tính toán và cập nhật Tiến độ khóa học (progress_percentage)
+    let progressPercentage = 0;
+    let isCourseCompleted = false;
+
+    if (courseId) {
+      const totalLessons = await prisma.lessons.count({
+        where: { course_id: courseId }
+      });
+
+      const completedLessonsCount = await prisma.lesson_Completions.count({
+        where: {
+          user_id: userId,
+          lesson: { course_id: courseId }
+        }
+      });
+
+      const standaloneQuizzes = await prisma.quizzes.findMany({
+        where: { course_id: courseId, lesson_id: null },
+        select: { id: true }
+      });
+      const totalStandaloneQuizzes = standaloneQuizzes.length;
+
+      const passedStandaloneAttempts = await prisma.quiz_Attempts.findMany({
+        where: {
+          user_id: userId,
+          is_passed: true,
+          quiz_id: { in: standaloneQuizzes.map((q) => q.id) }
+        },
+        select: { quiz_id: true },
+        distinct: ['quiz_id']
+      });
+      const passedStandaloneCount = passedStandaloneAttempts.length;
+
+      const totalTrackableItems = totalLessons + totalStandaloneQuizzes;
+      const completedTrackableItems = completedLessonsCount + passedStandaloneCount;
+
+      if (totalTrackableItems > 0) {
+        progressPercentage = Math.min(100, Math.round((completedTrackableItems / totalTrackableItems) * 100));
+      } else if (isPassed) {
+        progressPercentage = 100;
+      }
+
+      isCourseCompleted = progressPercentage >= 100;
+
+      await prisma.enrollments.updateMany({
+        where: {
+          user_id: userId,
+          course_id: courseId
+        },
+        data: {
+          progress_percentage: progressPercentage,
+          status: isCourseCompleted ? EnrollmentStatus.COMPLETED : EnrollmentStatus.ACTIVE,
+          completed_at: isCourseCompleted ? new Date() : undefined,
+          last_accessed_at: new Date()
+        }
+      });
+    }
+
     // Log Activity Event
     await prisma.activity_Logs.create({
       data: {
@@ -259,11 +382,12 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
         entity_type: 'QUIZ',
         entity_id: id,
         metadata: {
-          course_id: quiz.course_id || quiz.lesson?.course_id || null,
+          course_id: courseId,
           score,
           total_correct: totalCorrect,
           total_questions: totalQuestions,
-          is_passed: isPassed
+          is_passed: isPassed,
+          progress_percentage: progressPercentage
         }
       }
     });
@@ -278,6 +402,11 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
         totalQuestions,
         passPercentage: quiz.pass_percentage,
         isPassed,
+        progressPercentage,
+        courseId,
+        isCourseCompleted,
+        gradeRecorded: !!assessment,
+        assessmentTitle: assessment?.title || quiz.title,
         reviewDetails
       }
     });
