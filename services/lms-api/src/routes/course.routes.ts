@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Role, CourseStatus, CourseLevel } from '@prisma/client';
+import { Role, CourseStatus, CourseLevel, AssessmentType, QuizType } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 
@@ -78,7 +78,7 @@ router.get('/instructor/my-created', authenticateToken, requireRole([Role.INSTRU
       include: {
         category: true,
         _count: {
-          select: { lessons: true, enrollments: true, materials: true, quizzes: true }
+          select: { lessons: true, enrollments: true, materials: true, quizzes: true, assignments: true }
         }
       },
       orderBy: { created_at: 'desc' }
@@ -128,7 +128,7 @@ router.get('/:id', async (req, res) => {
           orderBy: { created_at: 'desc' }
         },
         _count: {
-          select: { enrollments: true, lessons: true, materials: true, quizzes: true }
+          select: { enrollments: true, lessons: true, materials: true, quizzes: true, assignments: true }
         }
       }
     });
@@ -317,8 +317,15 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
       title: z.string().min(3, 'Tiêu đề Quiz tối thiểu 3 ký tự'),
       time_limit: z.number().int().positive().default(15),
       pass_percentage: z.number().min(0).max(100).default(60.0),
+      quiz_type: z.enum(['PRACTICE', 'REGULAR', 'MIDTERM', 'FINAL']).default('REGULAR'),
+      start_date: z.string().datetime().optional().nullable().or(z.literal('')),
+      due_date: z.string().datetime().optional().nullable().or(z.literal('')),
+      allow_retake: z.boolean().default(true),
+      max_attempts: z.number().int().min(0).default(0),
       lesson_id: z.string().uuid().optional().nullable(),
+      weight: z.number().min(0).max(100).optional(),
       is_ai_generated: z.boolean().default(false),
+      shuffle_options: z.boolean().default(false),
       questions: z.array(z.object({
         content: z.string().min(1, 'Nội dung câu hỏi không được trống'),
         options: z.array(z.string()).min(2, 'Tối thiểu 2 đáp án lựa chọn'),
@@ -329,6 +336,34 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
 
     const validated = quizSchema.parse(req.body);
 
+    // Kiểm tra ràng buộc: Mỗi môn học chỉ có tối đa 1 bài Giữa kỳ và 1 bài Cuối kỳ
+    if (validated.quiz_type === 'MIDTERM') {
+      const existingMidterm = await prisma.quizzes.findFirst({
+        where: { course_id: id, quiz_type: 'MIDTERM' }
+      });
+      if (existingMidterm) {
+        return res.status(400).json({
+          success: false,
+          message: 'Khóa học đã có 1 bài kiểm tra Giữa kỳ. Mỗi môn học chỉ có duy nhất 1 bài Giữa kỳ (30%).'
+        });
+      }
+    }
+
+    if (validated.quiz_type === 'FINAL') {
+      const existingFinal = await prisma.quizzes.findFirst({
+        where: { course_id: id, quiz_type: 'FINAL' }
+      });
+      if (existingFinal) {
+        return res.status(400).json({
+          success: false,
+          message: 'Khóa học đã có 1 bài thi Cuối kỳ. Mỗi môn học chỉ có duy nhất 1 bài Cuối kỳ (50%).'
+        });
+      }
+    }
+
+    const startDate = validated.start_date ? new Date(validated.start_date) : null;
+    const dueDate = validated.due_date ? new Date(validated.due_date) : null;
+
     const quiz = await prisma.quizzes.create({
       data: {
         course_id: id,
@@ -336,7 +371,13 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
         title: validated.title,
         time_limit: validated.time_limit,
         pass_percentage: validated.pass_percentage,
+        quiz_type: validated.quiz_type,
         is_ai_generated: validated.is_ai_generated,
+        shuffle_options: validated.shuffle_options,
+        allow_retake: validated.allow_retake,
+        max_attempts: validated.max_attempts,
+        start_date: startDate,
+        due_date: dueDate,
         questions: validated.questions && validated.questions.length > 0 ? {
           create: validated.questions.map(q => ({
             content: q.content,
@@ -352,6 +393,58 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
       }
     });
 
+    // Tự động tạo cột điểm Quiz trong Sổ Điểm theo đúng 4 nhóm chuẩn hóa
+    let assessType: AssessmentType = AssessmentType.REGULAR;
+    let assessWeight = 20;
+
+    if (validated.quiz_type === 'PRACTICE') {
+      assessType = AssessmentType.PRACTICE;
+      assessWeight = 0;
+    } else if (validated.quiz_type === 'MIDTERM') {
+      assessType = AssessmentType.MIDTERM;
+      assessWeight = 30;
+    } else if (validated.quiz_type === 'FINAL') {
+      assessType = AssessmentType.FINAL;
+      assessWeight = 50;
+    } else {
+      assessType = AssessmentType.REGULAR;
+      assessWeight = 20;
+    }
+
+    await prisma.assessments.create({
+      data: {
+        course_id: id,
+        title: validated.title,
+        type: assessType,
+        max_score: 10.0,
+        weight: assessWeight,
+        due_date: dueDate,
+        quiz_id: quiz.id,
+      },
+    });
+
+    // Nếu có lịch mở hoặc hạn chót, tự động tạo Sự kiện Lịch học ở ngày hết hạn
+    if (dueDate || startDate) {
+      const deadlineDate = dueDate || startDate;
+      await prisma.calendar_Events.create({
+        data: {
+          course_id: id,
+          created_by: req.user!.id,
+          title: `Hạn làm Quiz: ${validated.title}`,
+          description: `Bài kiểm tra trắc nghiệm (${validated.time_limit} phút)`,
+          event_type: 'QUIZ_DEADLINE',
+          start_time: deadlineDate!,
+          end_time: deadlineDate!,
+          is_mandatory: true,
+          metadata: {
+            quiz_id: quiz.id,
+            time_limit: validated.time_limit,
+            due_date: deadlineDate,
+          },
+        },
+      });
+    }
+
     return res.status(201).json({ success: true, data: { quiz }, message: 'Tạo Quiz bài kiểm tra thành công.' });
   } catch (error: any) {
     if (error instanceof z.ZodError) {
@@ -364,7 +457,20 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
 router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
   try {
     const { id, quizId } = req.params;
-    const { title, time_limit, pass_percentage, lesson_id } = req.body;
+    const {
+      title,
+      time_limit,
+      pass_percentage,
+      quiz_type,
+      lesson_id,
+      shuffle_options,
+      allow_retake,
+      max_attempts,
+      start_date,
+      due_date,
+      weight,
+      questions
+    } = req.body;
 
     const quiz = await prisma.quizzes.findUnique({
       where: { id: quizId },
@@ -375,32 +481,196 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
       return res.status(404).json({ success: false, message: 'Bài kiểm tra không tồn tại.' });
     }
 
-    if (req.user!.role === Role.INSTRUCTOR && quiz.course.instructor_id !== req.user!.id) {
+    if (req.user!.role === Role.INSTRUCTOR && quiz.course?.instructor_id !== req.user!.id) {
       return res.status(403).json({ success: false, message: 'Bạn không có quyền chỉnh sửa bài kiểm tra này.' });
+    }
+
+    // Kiểm tra ràng buộc khi đổi loại thành MIDTERM hoặc FINAL
+    if (quiz_type !== undefined) {
+      if (quiz_type === 'MIDTERM') {
+        const existingMidterm = await prisma.quizzes.findFirst({
+          where: { course_id: id, quiz_type: 'MIDTERM', id: { not: quizId } }
+        });
+        if (existingMidterm) {
+          return res.status(400).json({
+            success: false,
+            message: 'Khóa học đã có 1 bài kiểm tra Giữa kỳ. Mỗi môn học chỉ có duy nhất 1 bài Giữa kỳ (30%).'
+          });
+        }
+      }
+
+      if (quiz_type === 'FINAL') {
+        const existingFinal = await prisma.quizzes.findFirst({
+          where: { course_id: id, quiz_type: 'FINAL', id: { not: quizId } }
+        });
+        if (existingFinal) {
+          return res.status(400).json({
+            success: false,
+            message: 'Khóa học đã có 1 bài thi Cuối kỳ. Mỗi môn học chỉ có duy nhất 1 bài Cuối kỳ (50%).'
+          });
+        }
+      }
     }
 
     const updateData: any = {};
     if (title !== undefined) updateData.title = title.trim();
     if (time_limit !== undefined) updateData.time_limit = Number(time_limit);
     if (pass_percentage !== undefined) updateData.pass_percentage = Number(pass_percentage);
+    if (quiz_type !== undefined) updateData.quiz_type = quiz_type;
     if (lesson_id !== undefined) updateData.lesson_id = lesson_id || null;
+    if (shuffle_options !== undefined) updateData.shuffle_options = Boolean(shuffle_options);
+    if (allow_retake !== undefined) updateData.allow_retake = Boolean(allow_retake);
+    if (max_attempts !== undefined) updateData.max_attempts = Number(max_attempts);
+    if (start_date !== undefined) updateData.start_date = start_date ? new Date(start_date) : null;
+    if (due_date !== undefined) updateData.due_date = due_date ? new Date(due_date) : null;
 
     const updated = await prisma.quizzes.update({
       where: { id: quizId },
       data: updateData
     });
 
-    return res.json({ success: true, data: { quiz: updated }, message: 'Cập nhật bài kiểm tra thành công.' });
+    // Cập nhật lại câu hỏi nếu được cung cấp
+    if (Array.isArray(questions)) {
+      await prisma.questions.deleteMany({ where: { quiz_id: quizId } });
+      if (questions.length > 0) {
+        await prisma.questions.createMany({
+          data: questions.map((q: any) => ({
+            quiz_id: quizId,
+            content: q.content.trim(),
+            options: Array.isArray(q.options) ? q.options : [],
+            correct_answer: q.correct_answer || 'A',
+            explanation: q.explanation?.trim() || null,
+            is_ai_generated: false
+          }))
+        });
+      }
+    }
+
+    // Cập nhật Sổ điểm (Assessments)
+    const assessmentUpdate: any = {};
+    if (title !== undefined) assessmentUpdate.title = title.trim();
+    if (due_date !== undefined) assessmentUpdate.due_date = due_date ? new Date(due_date) : null;
+    if (quiz_type !== undefined) {
+      if (quiz_type === 'PRACTICE') {
+        assessmentUpdate.type = AssessmentType.PRACTICE;
+        assessmentUpdate.weight = 0;
+      } else if (quiz_type === 'MIDTERM') {
+        assessmentUpdate.type = AssessmentType.MIDTERM;
+        assessmentUpdate.weight = 30;
+      } else if (quiz_type === 'FINAL') {
+        assessmentUpdate.type = AssessmentType.FINAL;
+        assessmentUpdate.weight = 50;
+      } else {
+        assessmentUpdate.type = AssessmentType.REGULAR;
+        assessmentUpdate.weight = 20;
+      }
+    } else if (weight !== undefined) {
+      assessmentUpdate.weight = Number(weight);
+    }
+
+    if (Object.keys(assessmentUpdate).length > 0) {
+      await prisma.assessments.updateMany({
+        where: { quiz_id: quizId },
+        data: assessmentUpdate
+      });
+    }
+
+    // Cập nhật hoặc tạo Lịch sự kiện ở ngày hết hạn
+    const finalStart = updateData.start_date !== undefined ? updateData.start_date : quiz.start_date;
+    const finalEnd = updateData.due_date !== undefined ? updateData.due_date : quiz.due_date;
+    if (finalEnd || finalStart) {
+      const existingCal = await prisma.calendar_Events.findFirst({
+        where: { course_id: id, metadata: { path: ['quiz_id'], equals: quizId } }
+      });
+      const deadlineDate = finalEnd || finalStart;
+
+      if (existingCal) {
+        await prisma.calendar_Events.update({
+          where: { id: existingCal.id },
+          data: {
+            title: `Hạn làm Quiz: ${updateData.title || quiz.title}`,
+            start_time: deadlineDate,
+            end_time: deadlineDate,
+            metadata: { quiz_id: quizId, time_limit: updateData.time_limit || quiz.time_limit, due_date: deadlineDate }
+          }
+        });
+      } else {
+        await prisma.calendar_Events.create({
+          data: {
+            course_id: id,
+            created_by: req.user!.id,
+            title: `Hạn làm Quiz: ${updateData.title || quiz.title}`,
+            description: `Bài kiểm tra trắc nghiệm (${updateData.time_limit || quiz.time_limit} phút)`,
+            event_type: 'QUIZ_DEADLINE',
+            start_time: deadlineDate,
+            end_time: deadlineDate,
+            is_mandatory: true,
+            metadata: { quiz_id: quizId, time_limit: updateData.time_limit || quiz.time_limit, due_date: deadlineDate }
+          }
+        });
+      }
+    }
+
+    const fullUpdatedQuiz = await prisma.quizzes.findUnique({
+      where: { id: quizId },
+      include: { questions: true }
+    });
+
+    return res.json({ success: true, data: { quiz: fullUpdatedQuiz }, message: 'Cập nhật bài kiểm tra thành công.' });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }
 });
 
-router.delete('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res: Response) => {
+router.delete('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
   try {
-    const { quizId } = req.params;
+    const { id, quizId } = req.params;
+
+    const quiz = await prisma.quizzes.findUnique({
+      where: { id: quizId },
+      include: { course: true },
+    });
+
+    if (!quiz) {
+      return res.status(404).json({ success: false, message: 'Bài kiểm tra không tồn tại.' });
+    }
+
+    // 1. Xóa các sự kiện lịch học tương ứng
+    const calEvents = await prisma.calendar_Events.findMany({
+      where: { course_id: id },
+    });
+    const matchedCalEventIds = calEvents
+      .filter((e) => {
+        const meta = (e.metadata as any) || {};
+        return meta.quiz_id === quizId || (e.title && e.title.includes(quiz.title));
+      })
+      .map((e) => e.id);
+
+    if (matchedCalEventIds.length > 0) {
+      await prisma.calendar_Events.deleteMany({
+        where: { id: { in: matchedCalEventIds } },
+      });
+    }
+
+    // 2. Xóa cột điểm tương ứng trong Sổ Điểm
+    await prisma.assessments.deleteMany({
+      where: {
+        course_id: id,
+        OR: [
+          { quiz_id: quizId },
+          { title: quiz.title, type: 'QUIZ' },
+        ],
+      },
+    });
+
+    // 3. Xóa các lần thi và câu hỏi
+    await prisma.quiz_Attempts.deleteMany({ where: { quiz_id: quizId } });
+    await prisma.questions.deleteMany({ where: { quiz_id: quizId } });
+
+    // 4. Xóa Quiz
     await prisma.quizzes.delete({ where: { id: quizId } });
-    return res.json({ success: true, message: 'Đã xóa Quiz thành công.' });
+
+    return res.json({ success: true, message: 'Đã xóa Quiz và đồng bộ xóa khỏi Lịch học & Sổ điểm thành công.' });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }

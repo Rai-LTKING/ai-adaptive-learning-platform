@@ -4,6 +4,7 @@ import { Role, SubmissionStatus, EnrollmentStatus } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { notifyAssignmentSubmitted, notifyAssignmentGraded } from '../services/notification.service';
+import { recalculateCourseProgress } from '../services/course-progress.service';
 
 export const assignmentRouter = Router();
 
@@ -12,7 +13,8 @@ const createAssignmentSchema = z.object({
   description: z.string().optional(),
   lesson_id: z.string().uuid().optional().nullable(),
   max_score: z.number().min(1).max(100).default(10.0),
-  weight: z.number().min(0).max(100).default(10.0),
+  weight: z.number().min(0).max(100).optional(),
+  assignment_type: z.enum(['PRACTICE', 'REGULAR', 'MIDTERM', 'FINAL']).default('REGULAR'),
   due_date: z.string().datetime(),
   attachments: z.any().optional(),
 });
@@ -136,6 +138,16 @@ assignmentRouter.post(
       }
 
       const dueDate = new Date(validated.due_date);
+      const assignmentType = validated.assignment_type || 'REGULAR';
+      const defaultWeight =
+        assignmentType === 'PRACTICE'
+          ? 0
+          : assignmentType === 'MIDTERM'
+          ? 30
+          : assignmentType === 'FINAL'
+          ? 50
+          : 20;
+      const weight = validated.weight !== undefined ? validated.weight : defaultWeight;
 
       // 1. Create Assignment
       const assignment = await prisma.assignments.create({
@@ -145,20 +157,20 @@ assignmentRouter.post(
           title: validated.title,
           description: validated.description || null,
           max_score: validated.max_score,
-          weight: validated.weight,
+          weight: weight,
           due_date: dueDate,
           attachments: validated.attachments || null,
         },
       });
 
-      // 2. Automatically create an Assessment column in the Gradebook
+      // 2. Automatically create an Assessment column in the Gradebook matching the type
       await prisma.assessments.create({
         data: {
           course_id: courseId,
           title: validated.title,
-          type: 'ASSIGNMENT',
+          type: assignmentType as any,
           max_score: validated.max_score,
-          weight: validated.weight,
+          weight: weight,
           due_date: dueDate,
           assignment_id: assignment.id,
         },
@@ -278,7 +290,7 @@ assignmentRouter.post('/assignments/:id/submit', authenticateToken, async (req: 
       },
     });
 
-    if (!enrollment || enrollment.status !== EnrollmentStatus.ACTIVE) {
+    if (!enrollment || (enrollment.status !== EnrollmentStatus.ACTIVE && enrollment.status !== EnrollmentStatus.COMPLETED)) {
       return res.status(403).json({
         success: false,
         message: 'Bạn phải đang theo học khóa học này để nộp bài.',
@@ -337,10 +349,18 @@ assignmentRouter.post('/assignments/:id/submit', authenticateToken, async (req: 
       assignmentTitle: assignment.title,
     }).catch(console.error);
 
+    // Recalculate unified course progress across lessons, assignments, and quizzes
+    const progressResult = await recalculateCourseProgress(user.id, assignment.course_id);
+
     return res.json({
       success: true,
       message: isLate ? 'Nộp bài tập thành công (Ghi nhận nộp muộn).' : 'Nộp bài tập thành công!',
-      data: { submission },
+      data: {
+        submission,
+        progress_percentage: progressResult.progressPercentage,
+        total_items: progressResult.totalItems,
+        completed_items: progressResult.completedItems,
+      },
     });
   } catch (error: any) {
     if (error instanceof z.ZodError) {
@@ -504,9 +524,12 @@ assignmentRouter.get(
         return res.status(403).json({ success: false, message: 'Bạn không có quyền xem bài nộp của khóa học này.' });
       }
 
-      // Fetch enrolled students and their submissions
+      // Fetch enrolled students and their submissions (both ACTIVE and COMPLETED)
       const enrollments = await prisma.enrollments.findMany({
-        where: { course_id: assignment.course_id, status: EnrollmentStatus.ACTIVE },
+        where: {
+          course_id: assignment.course_id,
+          status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] },
+        },
         include: {
           user: {
             select: {
@@ -515,10 +538,13 @@ assignmentRouter.get(
               student_code: true,
               email: true,
               avatar_url: true,
+              student: {
+                select: { student_code: true, class_name: true },
+              },
             },
           },
         },
-        orderBy: { enrolled_at: 'asc' },
+        orderBy: { user: { full_name: 'asc' } },
       });
 
       const submissions = await prisma.assignment_Submissions.findMany({
@@ -531,6 +557,9 @@ assignmentRouter.get(
               student_code: true,
               email: true,
               avatar_url: true,
+              student: {
+                select: { student_code: true, class_name: true },
+              },
             },
           },
         },
@@ -541,8 +570,15 @@ assignmentRouter.get(
 
       const studentSubmissions = enrollments.map((e) => {
         const sub = submissionMap.get(e.user_id);
+        const studentInfo = {
+          id: e.user.id,
+          full_name: e.user.full_name,
+          student_code: e.user.student_code || (e.user as any).student?.student_code || '---',
+          email: e.user.email,
+          avatar_url: e.user.avatar_url,
+        };
         return {
-          student: e.user,
+          student: studentInfo,
           submission: sub || null,
           has_submitted: !!sub,
           status: sub ? sub.status : 'NOT_SUBMITTED',
@@ -576,3 +612,69 @@ assignmentRouter.get(
     }
   }
 );
+
+/**
+ * DELETE /api/assignments/:id
+ * Delete assignment and cascade delete calendar events and assessments
+ */
+const deleteAssignmentHandler = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const user = req.user!;
+    const { id } = req.params;
+
+    const assignment = await prisma.assignments.findUnique({
+      where: { id },
+      include: { course: true },
+    });
+
+    if (!assignment) {
+      return res.status(404).json({ success: false, message: 'Bài tập không tồn tại.' });
+    }
+
+    if (user.role === Role.INSTRUCTOR && assignment.course.instructor_id !== user.id) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền xóa bài tập của khóa học này.' });
+    }
+
+    // 1. Delete linked calendar events
+    const calEvents = await prisma.calendar_Events.findMany({
+      where: { course_id: assignment.course_id },
+    });
+    const matchedCalEventIds = calEvents
+      .filter((e) => {
+        const meta = (e.metadata as any) || {};
+        return meta.assignment_id === id || (e.title && e.title.includes(assignment.title));
+      })
+      .map((e) => e.id);
+
+    if (matchedCalEventIds.length > 0) {
+      await prisma.calendar_Events.deleteMany({
+        where: { id: { in: matchedCalEventIds } },
+      });
+    }
+
+    // 2. Delete linked assessment in Gradebook
+    await prisma.assessments.deleteMany({
+      where: {
+        course_id: assignment.course_id,
+        OR: [
+          { assignment_id: id },
+          { title: assignment.title, type: 'ASSIGNMENT' },
+        ],
+      },
+    });
+
+    // 3. Delete submissions
+    await prisma.assignment_Submissions.deleteMany({ where: { assignment_id: id } });
+
+    // 4. Delete the assignment
+    await prisma.assignments.delete({ where: { id } });
+
+    return res.json({ success: true, message: 'Đã xóa bài tập và đồng bộ xóa khỏi Lịch học & Sổ điểm thành công.' });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+assignmentRouter.delete('/assignments/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), deleteAssignmentHandler);
+assignmentRouter.delete('/courses/:courseId/assignments/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), deleteAssignmentHandler);
+
