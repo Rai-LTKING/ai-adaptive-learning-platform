@@ -234,7 +234,10 @@ export function ModalProvider({ children }: { children: ReactNode }) {
       {mounted &&
         alertState.isOpen &&
         createPortal(
-          <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div
+            style={{ zIndex: 9999999 }}
+            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150"
+          >
             <div
               className="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-7 shadow-2xl border border-slate-100 text-center animate-in zoom-in-95 duration-150 relative"
               role="dialog"
@@ -274,7 +277,10 @@ export function ModalProvider({ children }: { children: ReactNode }) {
       {mounted &&
         confirmState.isOpen &&
         createPortal(
-          <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div
+            style={{ zIndex: 9999999 }}
+            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150"
+          >
             <div
               className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 text-center animate-in zoom-in-95 duration-150 relative"
               role="dialog"

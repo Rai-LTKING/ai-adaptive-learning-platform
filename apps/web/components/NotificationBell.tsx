@@ -182,7 +182,10 @@ export default function NotificationBell() {
 
       {/* Notification Dropdown Panel */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-slate-200/80 overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-150">
+        <div
+          style={{ zIndex: 99999 }}
+          className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200/80 overflow-hidden z-[9999] animate-in fade-in zoom-in-95 duration-150"
+        >
           {/* Header */}
           <div className="p-3.5 bg-gradient-to-r from-slate-50 to-slate-100/70 border-b border-slate-200 flex items-center justify-between">
             <div className="flex items-center gap-2">
