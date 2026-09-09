@@ -184,29 +184,41 @@ export default function CourseDetailPage() {
       setActiveTab(tabParam);
     }
     const action = searchParams.get('action');
-    if (action === 'submit') {
+    if (action === 'submit' || action === 'grade' || action === 'submissions') {
       setActiveTab('assignments');
       loadAssignments();
     }
   }, [searchParams]);
 
-  // Auto-open submit modal if navigated with ?action=submit&assignmentId=...
+  // Auto-open modal if navigated with ?action=submit|grade|submissions&assignmentId=...
   useEffect(() => {
     const action = searchParams.get('action');
     const targetAssignId = searchParams.get('assignmentId');
-    if (action === 'submit' && targetAssignId && assignments.length > 0) {
-      const found = assignments.find(a => a.id === targetAssignId);
+    if (
+      (action === 'submit' || action === 'grade' || action === 'submissions') &&
+      targetAssignId &&
+      assignments.length > 0
+    ) {
+      const found = assignments.find((a) => a.id === targetAssignId);
       if (found) {
-        setShowSubmitModal(found);
-        setSubmitContent(found.my_submission?.content || '');
-        const existingUrl = found.my_submission?.file_url || '';
-        setSubmitFileUrl(existingUrl);
-        const derivedName = existingUrl ? decodeURIComponent(existingUrl.split('/').pop()?.split('?')[0] || '') : '';
-        setSubmitFileName(derivedName || (existingUrl ? 'Tệp bài nộp đã đính kèm' : ''));
-        setSubmitFileUploadError(null);
+        if (canManage || action === 'grade' || action === 'submissions') {
+          // GIẢNG VIÊN / QUẢN TRỊ VIÊN: Mở modal xem danh sách bài nộp và chấm điểm
+          setGradingAssignment(found);
+        } else {
+          // HỌC VIÊN: Mở modal nộp bài tập cá nhân
+          setShowSubmitModal(found);
+          setSubmitContent(found.my_submission?.content || '');
+          const existingUrl = found.my_submission?.file_url || '';
+          setSubmitFileUrl(existingUrl);
+          const derivedName = existingUrl
+            ? decodeURIComponent(existingUrl.split('/').pop()?.split('?')[0] || '')
+            : '';
+          setSubmitFileName(derivedName || (existingUrl ? 'Tệp bài nộp đã đính kèm' : ''));
+          setSubmitFileUploadError(null);
+        }
       }
     }
-  }, [searchParams, assignments]);
+  }, [searchParams, assignments, canManage]);
 
   // Load students when students tab is opened
   const loadStudents = async () => {
