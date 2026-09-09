@@ -756,17 +756,27 @@ export default function CalendarView({ courseId, canManage }: CalendarViewProps)
                           className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-md shadow-rose-500/20 transition-all flex items-center gap-1.5"
                         >
                           <HelpCircle className="w-4 h-4" />
-                          Làm Bài Kiểm Tra
+                          {isInstructorOrAdmin ? 'Xem Bài Kiểm Tra' : 'Làm Bài Kiểm Tra'}
                         </a>
                       ) : isAssignment ? (
                         <a
-                          href={`/courses/${courseId}?tab=assignments${
-                            assignmentId ? `&action=submit&assignmentId=${assignmentId}` : ''
-                          }`}
-                          className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md shadow-emerald-500/20 transition-all flex items-center gap-1.5"
+                          href={
+                            isInstructorOrAdmin
+                              ? `/courses/${courseId}?tab=assignments${
+                                  assignmentId ? `&action=grade&assignmentId=${assignmentId}` : ''
+                                }`
+                              : `/courses/${courseId}?tab=assignments${
+                                  assignmentId ? `&action=submit&assignmentId=${assignmentId}` : ''
+                                }`
+                          }
+                          className={`px-4 py-2.5 ${
+                            isInstructorOrAdmin
+                              ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/20'
+                              : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/20'
+                          } text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-1.5`}
                         >
                           <FileCheck className="w-4 h-4" />
-                          Nộp Bài Ngay
+                          {isInstructorOrAdmin ? 'Xem Danh Sách Bài Nộp' : 'Nộp Bài Ngay'}
                         </a>
                       ) : meetingUrl ? (
                         <a
