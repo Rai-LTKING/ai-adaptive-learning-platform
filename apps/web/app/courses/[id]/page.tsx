@@ -919,10 +919,11 @@ export default function CourseDetailPage() {
                       )}
 
                       <button
-                        onClick={() => router.push(`/courses/${courseId}/learn`)}
-                        className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
+                        onClick={() => router.push(`/courses/${courseId}/quiz/${q.id}`)}
+                        className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-1.5"
                       >
-                        Bắt Đầu Làm Quiz
+                        <span>Bắt Đầu Làm Quiz</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
