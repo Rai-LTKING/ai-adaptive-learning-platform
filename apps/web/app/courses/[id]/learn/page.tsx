@@ -491,10 +491,17 @@ export default function CourseLearnPage() {
                 <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">
                   Nội dung bài học
                 </h3>
-                <div className="prose prose-slate max-w-none text-slate-700 leading-relaxed space-y-4">
-                  <p className="text-base font-normal">
-                    {activeLesson.content || 'Nội dung chi tiết của bài học đang được giảng viên hoàn thiện.'}
-                  </p>
+                <div className="prose prose-slate max-w-none text-slate-800 leading-relaxed space-y-4">
+                  {activeLesson.content ? (
+                    <div
+                      className="lesson-rich-body leading-relaxed text-slate-800 text-sm sm:text-base space-y-3"
+                      dangerouslySetInnerHTML={{ __html: activeLesson.content }}
+                    />
+                  ) : (
+                    <p className="text-base text-slate-500 font-normal italic">
+                      Nội dung chi tiết của bài học đang được giảng viên hoàn thiện.
+                    </p>
+                  )}
 
                   {activeLesson.summary && (
                     <div className="p-4 rounded-2xl bg-brand-50 border border-brand-100 text-brand-900 text-sm">

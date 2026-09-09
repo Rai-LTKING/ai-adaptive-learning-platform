@@ -755,100 +755,129 @@ export default function CourseDetailPage() {
                     setEditingLesson(null);
                     setShowLessonModal(true);
                   }}
-                  className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-brand-500/20 flex items-center gap-1.5 transition-all"
+                  className="px-4 py-2.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-brand-500/20 flex items-center gap-2 transition-all hover:scale-[1.02]"
                 >
                   <Plus className="w-4 h-4" />
-                  + Thêm Bài Học
+                  + Thêm Bài Học Mới
                 </button>
               )}
             </div>
 
-            <div className="space-y-3 pt-2">
-              {course.lessons?.map((lesson: any, index: number) => (
-                <div
-                  key={lesson.id}
-                  className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 flex items-center justify-between hover:bg-slate-50 transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="w-8 h-8 rounded-xl bg-white text-slate-700 flex items-center justify-center text-xs font-black shadow-2xs border border-slate-200">
-                      {index + 1}
-                    </span>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h4 className="text-xs sm:text-sm font-bold text-slate-900">{lesson.title}</h4>
-                        {lesson.is_preview && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Học thử
-                          </span>
+            {(!course.lessons || course.lessons.length === 0) ? (
+              <div className="py-14 px-4 text-center rounded-3xl border-2 border-dashed border-slate-200 bg-slate-50/50 space-y-3 mt-2">
+                <div className="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto border border-brand-200 shadow-2xs">
+                  <PlayCircle className="w-7 h-7" />
+                </div>
+                <div className="space-y-1">
+                  <h4 className="text-sm font-black text-slate-800">Khóa học hiện chưa có bài học nào</h4>
+                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                    {canManage
+                      ? 'Hãy bắt đầu thiết lập lộ trình giảng dạy bằng cách thêm bài học đầu tiên với trình soạn thảo giáo án Word chi tiết.'
+                      : 'Giảng viên đang trong quá trình biên soạn và cập nhật các bài học cho học phần này.'}
+                  </p>
+                </div>
+                {canManage && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingLesson(null);
+                      setShowLessonModal(true);
+                    }}
+                    className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl shadow-md shadow-brand-500/20 inline-flex items-center gap-1.5 transition-all"
+                  >
+                    <Plus className="w-4 h-4" />
+                    + Thêm Bài Học Đầu Tiên
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3 pt-2">
+                {course.lessons.map((lesson: any, index: number) => (
+                  <div
+                    key={lesson.id}
+                    className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 flex items-center justify-between hover:bg-slate-50 transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="w-8 h-8 rounded-xl bg-white text-slate-700 flex items-center justify-center text-xs font-black shadow-2xs border border-slate-200">
+                        {index + 1}
+                      </span>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-xs sm:text-sm font-bold text-slate-900">{lesson.title}</h4>
+                          {lesson.is_preview && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              Học thử
+                            </span>
+                          )}
+                        </div>
+                        {lesson.summary && (
+                          <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">{lesson.summary}</p>
                         )}
                       </div>
-                      {lesson.summary && (
-                        <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">{lesson.summary}</p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {lesson.quizzes?.length > 0 && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                          <HelpCircle className="w-3 h-3" /> Quiz
+                        </span>
+                      )}
+                      {isEnrolled || canManage ? (
+                        <Link
+                          href={`/courses/${courseId}/learn?lessonId=${lesson.id}`}
+                          className="px-3 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold hover:bg-brand-700 transition-colors flex items-center gap-1"
+                        >
+                          <PlayCircle className="w-3.5 h-3.5" />
+                          Học bài
+                        </Link>
+                      ) : lesson.is_preview ? (
+                        <Link
+                          href={`/courses/${courseId}/learn?lessonId=${lesson.id}`}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors flex items-center gap-1 shadow-sm"
+                        >
+                          <PlayCircle className="w-3.5 h-3.5" />
+                          Học thử ngay
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleEnroll}
+                          className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-700 text-xs font-bold transition-colors flex items-center gap-1 border border-slate-200 cursor-pointer"
+                          title="Bài học bị khóa. Vui lòng đăng ký khóa học để học bài này."
+                        >
+                          <Lock className="w-3.5 h-3.5 text-slate-400" />
+                          Chưa mở khóa
+                        </button>
+                      )}
+
+                      {canManage && (
+                        <div className="flex items-center gap-1 border-l border-slate-200 pl-2 ml-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingLesson(lesson);
+                              setShowLessonModal(true);
+                            }}
+                            className="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors text-xs font-bold"
+                            title="Sửa bài học"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteLesson(lesson.id, lesson.title)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors text-xs font-bold"
+                            title="Xóa bài học"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-2">
-                    {lesson.quizzes?.length > 0 && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-                        <HelpCircle className="w-3 h-3" /> Quiz
-                      </span>
-                    )}
-                    {isEnrolled || canManage ? (
-                      <Link
-                        href={`/courses/${courseId}/learn?lessonId=${lesson.id}`}
-                        className="px-3 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold hover:bg-brand-700 transition-colors flex items-center gap-1"
-                      >
-                        <PlayCircle className="w-3.5 h-3.5" />
-                        Học bài
-                      </Link>
-                    ) : lesson.is_preview ? (
-                      <Link
-                        href={`/courses/${courseId}/learn?lessonId=${lesson.id}`}
-                        className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors flex items-center gap-1 shadow-sm"
-                      >
-                        <PlayCircle className="w-3.5 h-3.5" />
-                        Học thử ngay
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleEnroll}
-                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-700 text-xs font-bold transition-colors flex items-center gap-1 border border-slate-200 cursor-pointer"
-                        title="Bài học bị khóa. Vui lòng đăng ký khóa học để học bài này."
-                      >
-                        <Lock className="w-3.5 h-3.5 text-slate-400" />
-                        Chưa mở khóa
-                      </button>
-                    )}
-
-                    {canManage && (
-                      <div className="flex items-center gap-1 border-l border-slate-200 pl-2 ml-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingLesson(lesson);
-                            setShowLessonModal(true);
-                          }}
-                          className="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors text-xs font-bold"
-                          title="Sửa bài học"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteLesson(lesson.id, lesson.title)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors text-xs font-bold"
-                          title="Xóa bài học"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
