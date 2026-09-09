@@ -421,7 +421,7 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
       return res.status(404).json({ success: false, message: 'Bài kiểm tra không tồn tại.' });
     }
 
-    if (req.user!.role === Role.INSTRUCTOR && quiz.course.instructor_id !== req.user!.id) {
+    if (req.user!.role === Role.INSTRUCTOR && quiz.course?.instructor_id !== req.user!.id) {
       return res.status(403).json({ success: false, message: 'Bạn không có quyền chỉnh sửa bài kiểm tra này.' });
     }
 
@@ -442,7 +442,7 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
   }
 });
 
-router.delete('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res: Response) => {
+router.delete('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
   try {
     const { id, quizId } = req.params;
 
