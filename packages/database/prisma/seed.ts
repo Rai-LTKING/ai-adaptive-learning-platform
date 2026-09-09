@@ -1127,6 +1127,17 @@ async function main() {
       {
         course_id: course3.id,
         created_by: instructorUser.id,
+        title: 'Lớp Học Trực Tuyến: Giải Đáp Thắc Mắc & Hướng Dẫn Đồ Án Next.js 14',
+        description: 'Phòng học trực tuyến Google Meet. Link: https://meet.google.com/lms-nextjs-class, Mã cuộc họp: lms-nextjs-class, Passcode: 2026',
+        event_type: 'CLASS_SESSION',
+        start_time: new Date('2026-09-21T08:00:00Z'),
+        end_time: new Date('2026-09-21T10:30:00Z'),
+        meeting_url: 'https://meet.google.com/lms-nextjs-class',
+        is_mandatory: true,
+      },
+      {
+        course_id: course3.id,
+        created_by: instructorUser.id,
         title: 'Hạn nộp: Bài tập 01: Xây Dựng Trang Chi Tiết Khóa Học',
         description: 'Hạn nộp bài tập thiết kế UI trang khóa học.',
         event_type: 'ASSIGNMENT_DEADLINE',
@@ -1138,12 +1149,45 @@ async function main() {
       {
         course_id: course3.id,
         created_by: instructorUser.id,
+        title: 'Hạn nộp: Bài tập 02: Tích Hợp Xác Thực JWT Đa Phân Quyền & Route Guard Middleware',
+        description: 'Hạn nộp bài tập bảo mật JWT và Middleware Next.js 14.',
+        event_type: 'ASSIGNMENT_DEADLINE',
+        start_time: new Date('2026-10-25T23:59:00Z'),
+        end_time: new Date('2026-10-25T23:59:00Z'),
+        metadata: { assignment_id: c3Assign2.id },
+        is_mandatory: true,
+      },
+      {
+        course_id: course3.id,
+        created_by: instructorUser.id,
         title: 'Hạn chót: Làm Quiz 01 - Next.js 14 App Router & TypeScript',
         description: 'Làm bài kiểm tra trắc nghiệm 15 phút về Server Components và TypeScript.',
         event_type: 'QUIZ_DEADLINE',
         start_time: new Date('2026-09-27T23:59:00Z'),
         end_time: new Date('2026-09-27T23:59:00Z'),
         metadata: { quiz_id: c3Quiz.id, time_limit: 15 },
+        is_mandatory: true,
+      },
+      {
+        course_id: course3.id,
+        created_by: instructorUser.id,
+        title: 'Hạn chót: Kiểm Tra Giữa Kỳ: Next.js 14',
+        description: 'Bài kiểm tra trắc nghiệm giữa kỳ đánh giá kiến thức tổng hợp.',
+        event_type: 'QUIZ_DEADLINE',
+        start_time: new Date('2026-10-20T23:59:00Z'),
+        end_time: new Date('2026-10-20T23:59:00Z'),
+        metadata: { quiz_id: c3Midterm.id },
+        is_mandatory: true,
+      },
+      {
+        course_id: course3.id,
+        created_by: instructorUser.id,
+        title: 'Hạn chót: Thi Kết Thúc Học Phần: Next.js 14',
+        description: 'Đề thi trắc nghiệm kết thúc học phần Lập trình Web Hiện đại.',
+        event_type: 'QUIZ_DEADLINE',
+        start_time: new Date('2026-11-28T23:59:00Z'),
+        end_time: new Date('2026-11-28T23:59:00Z'),
+        metadata: { quiz_id: c3Final.id },
         is_mandatory: true,
       },
     ],
@@ -1445,22 +1489,27 @@ async function main() {
     },
   });
 
-  // --- Khóa 3 (WEB204 - Next.js 14): Hoàn thành TOÀN BỘ (3 Bài giảng, 2 Bài tập, 1 Quiz) -> Đạt 100%
-  await prisma.lesson_Completions.create({
-    data: { user_id: student1.id, lesson_id: c3L1.id },
+  // --- Khóa 3: WEB1402 (Lập Trình Web Hiện Đại Fullstack Với Next.js 14 & TypeScript)
+  await prisma.lesson_Completions.createMany({
+    data: [
+      { user_id: student1.id, lesson_id: c3L1.id },
+      { user_id: student1.id, lesson_id: c3L2.id },
+      { user_id: student1.id, lesson_id: c3L3.id },
+      { user_id: student3.id, lesson_id: c3L1.id },
+      { user_id: student3.id, lesson_id: c3L2.id },
+      { user_id: student4.id, lesson_id: c3L1.id },
+      { user_id: student5.id, lesson_id: c3L1.id },
+    ],
   });
-  await prisma.lesson_Completions.create({
-    data: { user_id: student1.id, lesson_id: c3L2.id },
-  });
-  await prisma.lesson_Completions.create({
-    data: { user_id: student1.id, lesson_id: c3L3.id },
-  });
+
+  // Bài tập 01 (c3Assign1): Đầy đủ các trạng thái bài nộp
+  // 1. Nguyễn Văn An: Đã chấm 9.5
   await prisma.assignment_Submissions.create({
     data: {
       assignment_id: c3Assign1.id,
       user_id: student1.id,
-      content: 'Hoàn thành trang chi tiết khóa học responsive đầy đủ tab và thanh tiến độ.',
-      file_url: 'https://github.com/example/nextjs-course-ui',
+      content: 'Em xin nộp bài tập 01: Thiết kế giao diện khóa học chuẩn responsive Next.js 14 & Tailwind CSS, tích hợp đầy đủ tab và thanh tiến độ học tập.',
+      file_url: 'https://res.cloudinary.com/dftw9picq/raw/upload/v1788961455/khoaluanlms/assignments/bia_iuh_1788961455.docx',
       status: 'GRADED',
       score: 9.5,
       feedback: 'Giao diện cực kỳ đẹp mắt, responsive mượt mà.',
@@ -1469,12 +1518,56 @@ async function main() {
       graded_by: instructorUser.id,
     },
   });
+
+  // 2. Lê Văn Cường: Đã chấm 8.5
+  await prisma.assignment_Submissions.create({
+    data: {
+      assignment_id: c3Assign1.id,
+      user_id: student3.id,
+      content: 'Em đã nộp bài tập 01 và đính kèm báo cáo Word chi tiết.',
+      file_url: 'https://res.cloudinary.com/dftw9picq/raw/upload/v1788961307/khoaluanlms/assignments/bai_tap_1788961307.docx',
+      status: 'GRADED',
+      score: 8.5,
+      feedback: 'Code sạch sẽ, tổ chức component Next.js 14 tốt.',
+      submitted_at: new Date('2026-09-22T08:30:00Z'),
+      graded_at: new Date('2026-09-22T14:20:00Z'),
+      graded_by: instructorUser.id,
+    },
+  });
+
+  // 3. Phạm Hoàng Dũng: Chờ chấm điểm (SUBMITTED)
+  await prisma.assignment_Submissions.create({
+    data: {
+      assignment_id: c3Assign1.id,
+      user_id: student4.id,
+      content: 'Em gửi thầy bài làm giao diện trang khóa học ạ, em đã hoàn thành theo layout Figma.',
+      file_url: 'https://res.cloudinary.com/dftw9picq/raw/upload/v1788961803/khoaluanlms/assignments/bao_cao_do_an_nextjs14.docx',
+      status: 'SUBMITTED',
+      score: null,
+      submitted_at: new Date('2026-09-22T20:15:00Z'),
+    },
+  });
+
+  // 4. Võ Thị Mai: Chờ chấm điểm (SUBMITTED)
+  await prisma.assignment_Submissions.create({
+    data: {
+      assignment_id: c3Assign1.id,
+      user_id: student5.id,
+      content: 'Em nộp bài tập 01 đúng hạn, đã hoàn thành đầy đủ các tab và thanh điều hướng.',
+      file_url: 'https://res.cloudinary.com/dftw9picq/raw/upload/v1788961455/khoaluanlms/assignments/bia_iuh_1788961455.docx',
+      status: 'SUBMITTED',
+      score: null,
+      submitted_at: new Date('2026-09-23T07:45:00Z'),
+    },
+  });
+
+  // Bài tập 02 (c3Assign2):
   await prisma.assignment_Submissions.create({
     data: {
       assignment_id: c3Assign2.id,
       user_id: student1.id,
-      content: 'Đã triển khai Middleware route guard bảo vệ các đường dẫn nhạy cảm.',
-      file_url: 'https://github.com/example/nextjs-jwt-middleware',
+      content: 'Đã triển khai Middleware route guard bảo vệ các đường dẫn nhạy cảm cho các role STUDENT, INSTRUCTOR, ADMIN.',
+      file_url: 'https://res.cloudinary.com/dftw9picq/raw/upload/v1788961307/khoaluanlms/assignments/bai_tap_1788961307.docx',
       status: 'GRADED',
       score: 9.0,
       feedback: 'Cấu hình bảo mật tốt.',
@@ -1483,7 +1576,35 @@ async function main() {
       graded_by: instructorUser.id,
     },
   });
-  // Quiz attempts for student1
+
+  await prisma.assignment_Submissions.create({
+    data: {
+      assignment_id: c3Assign2.id,
+      user_id: student4.id,
+      content: 'Em đã xây dựng xong Middleware xác thực JWT cho khóa học.',
+      file_url: 'https://res.cloudinary.com/dftw9picq/raw/upload/v1788961803/khoaluanlms/assignments/bao_cao_do_an_nextjs14.docx',
+      status: 'GRADED',
+      score: 8.0,
+      feedback: 'Middleware chạy ổn định.',
+      submitted_at: new Date('2026-09-23T16:00:00Z'),
+      graded_at: new Date('2026-09-24T09:00:00Z'),
+      graded_by: instructorUser.id,
+    },
+  });
+
+  await prisma.assignment_Submissions.create({
+    data: {
+      assignment_id: c3Assign2.id,
+      user_id: student3.id,
+      content: 'Em xin nộp bài tập 02 bảo mật JWT & Route Guard.',
+      file_url: 'https://res.cloudinary.com/dftw9picq/raw/upload/v1788961455/khoaluanlms/assignments/bia_iuh_1788961455.docx',
+      status: 'SUBMITTED',
+      score: null,
+      submitted_at: new Date('2026-09-24T10:30:00Z'),
+    },
+  });
+
+  // Quiz attempts for students
   await prisma.quiz_Attempts.createMany({
     data: [
       { quiz_id: c1Quiz.id, user_id: student1.id, score: 10.0, total_correct: 4, is_passed: true },
@@ -1492,6 +1613,15 @@ async function main() {
       { quiz_id: c3Quiz.id, user_id: student1.id, score: 10.0, total_correct: 4, is_passed: true },
       { quiz_id: c3Midterm.id, user_id: student1.id, score: 8.5, total_correct: 1, is_passed: true },
       { quiz_id: c3Final.id, user_id: student1.id, score: 9.0, total_correct: 1, is_passed: true },
+
+      { quiz_id: c3Quiz.id, user_id: student4.id, score: 7.5, total_correct: 3, is_passed: true },
+      { quiz_id: c3Midterm.id, user_id: student4.id, score: 7.5, total_correct: 1, is_passed: true },
+      { quiz_id: c3Final.id, user_id: student4.id, score: 8.0, total_correct: 1, is_passed: true },
+
+      { quiz_id: c3Quiz.id, user_id: student3.id, score: 8.5, total_correct: 3, is_passed: true },
+      { quiz_id: c3Midterm.id, user_id: student3.id, score: 8.0, total_correct: 1, is_passed: true },
+
+      { quiz_id: c3Quiz.id, user_id: student5.id, score: 8.0, total_correct: 3, is_passed: true },
     ],
   });
 
@@ -1500,13 +1630,13 @@ async function main() {
     data: { user_id: student1.id, lesson_id: c4L1.id },
   });
 
-  // Thêm một số bài nộp của Sinh viên 4 và Sinh viên 5 để Giảng viên có dữ liệu chấm
+  // Khóa 1 bài nộp
   await prisma.assignment_Submissions.create({
     data: {
       assignment_id: c1Assign1.id,
       user_id: student4.id,
       content: 'Đã hoàn thành sơ đồ lược đồ quan hệ và thiết lập API Gateway cơ bản.',
-      file_url: 'https://github.com/example/student4-api-gateway',
+      file_url: 'https://res.cloudinary.com/dftw9picq/raw/upload/v1788961307/khoaluanlms/assignments/bai_tap_1788961307.docx',
       status: 'GRADED',
       score: 8.5,
       feedback: 'Thiết kế tốt, cần chú ý thêm rate limiting.',
@@ -1515,15 +1645,28 @@ async function main() {
       graded_by: instructorUser.id,
     },
   });
+
   await prisma.assignment_Submissions.create({
     data: {
       assignment_id: c1Assign1.id,
       user_id: student5.id,
       content: 'Em vừa cập nhật hoàn thiện bản vẽ kiến trúc và file postman collection.',
-      file_url: 'https://github.com/example/student5-submission',
+      file_url: 'https://res.cloudinary.com/dftw9picq/raw/upload/v1788961803/khoaluanlms/assignments/bao_cao_do_an_nextjs14.docx',
       status: 'SUBMITTED',
       score: null,
       submitted_at: new Date('2026-09-22T21:00:00Z'),
+    },
+  });
+
+  await prisma.assignment_Submissions.create({
+    data: {
+      assignment_id: c1Assign1.id,
+      user_id: student3.id,
+      content: 'Em nộp báo cáo phân tích Microservices và mô hình Domain Driven Design.',
+      file_url: 'https://res.cloudinary.com/dftw9picq/raw/upload/v1788961455/khoaluanlms/assignments/bia_iuh_1788961455.docx',
+      status: 'SUBMITTED',
+      score: null,
+      submitted_at: new Date('2026-09-23T11:00:00Z'),
     },
   });
 
@@ -1537,12 +1680,13 @@ async function main() {
       { assessment_id: c1AssessA2.id, user_id: student1.id, score: 8.5, feedback: 'Cấu hình RabbitMQ hoạt động tốt', graded_by: instructorUser.id },
       { assessment_id: c1AssessMidterm.id, user_id: student1.id, score: 8.0, feedback: 'Thiết kế hệ thống microservices tốt', graded_by: instructorUser.id },
 
-      // Khóa 1: Sinh viên 4 và 5
+      // Khóa 1: Sinh viên 4, 5, 3
       { assessment_id: c1AssessAttendance.id, user_id: student4.id, score: 8.5, feedback: 'Chuyên cần tốt', graded_by: instructorUser.id },
       { assessment_id: c1AssessA1.id, user_id: student4.id, score: 8.5, feedback: 'Bài làm đạt yêu cầu', graded_by: instructorUser.id },
       { assessment_id: c1AssessAttendance.id, user_id: student5.id, score: 9.0, feedback: 'Tương tác sôi nổi trên lớp', graded_by: instructorUser.id },
+      { assessment_id: c1AssessAttendance.id, user_id: student3.id, score: 8.0, feedback: 'Có mặt đầy đủ', graded_by: instructorUser.id },
 
-      // Khóa 3 (WEB204): An có ĐẦY ĐỦ 4 hạng mục (Thường kỳ avg 9.5 -> 20%, Giữa kỳ 8.5 -> 30%, Cuối kỳ 9.0 -> 50%) -> GPA = 8.95 (Xuất sắc)
+      // Khóa 3 (WEB1402): An có ĐẦY ĐỦ 4 hạng mục (Thường kỳ avg 9.5 -> 20%, Giữa kỳ 8.5 -> 30%, Cuối kỳ 9.0 -> 50%) -> GPA = 8.95 (Xuất sắc)
       { assessment_id: c3AssessLab.id, user_id: student1.id, score: 10.0, feedback: 'Thực hành Lab đầy đủ, hoàn thành trước hạn', graded_by: instructorUser.id },
       { assessment_id: c3AssessQuiz.id, user_id: student1.id, score: 9.5, feedback: 'Nắm vững kiến thức React Server Components', graded_by: instructorUser.id },
       { assessment_id: c3AssessA1.id, user_id: student1.id, score: 9.5, feedback: 'Giao diện cực kỳ đẹp mắt, responsive mượt mà', graded_by: instructorUser.id },
@@ -1550,12 +1694,24 @@ async function main() {
       { assessment_id: c3AssessMidterm.id, user_id: student1.id, score: 8.5, feedback: 'Làm bài giữa kỳ mạch lạc', graded_by: instructorUser.id },
       { assessment_id: c3AssessFinal.id, user_id: student1.id, score: 9.0, feedback: 'Thi kết thúc học phần xuất sắc', graded_by: instructorUser.id },
 
-      // Khóa 3: Sinh viên 4
+      // Khóa 3: Sinh viên 4 (Phạm Hoàng Dũng) -> Đầy đủ điểm -> GPA = 7.83 (Khá)
       { assessment_id: c3AssessLab.id, user_id: student4.id, score: 8.0, feedback: 'Thực hành khá', graded_by: instructorUser.id },
       { assessment_id: c3AssessQuiz.id, user_id: student4.id, score: 7.5, feedback: 'Cần ôn lại App Router', graded_by: instructorUser.id },
       { assessment_id: c3AssessA1.id, user_id: student4.id, score: 8.0, feedback: 'Giao diện tốt', graded_by: instructorUser.id },
+      { assessment_id: c3AssessA2.id, user_id: student4.id, score: 8.0, feedback: 'Middleware ổn định', graded_by: instructorUser.id },
       { assessment_id: c3AssessMidterm.id, user_id: student4.id, score: 7.5, feedback: 'Đạt yêu cầu', graded_by: instructorUser.id },
       { assessment_id: c3AssessFinal.id, user_id: student4.id, score: 8.0, feedback: 'Thi đạt điểm khá', graded_by: instructorUser.id },
+
+      // Khóa 3: Sinh viên 3 (Lê Văn Cường) -> Điểm thường kỳ & giữa kỳ (Chờ cuối kỳ)
+      { assessment_id: c3AssessLab.id, user_id: student3.id, score: 9.0, feedback: 'Thực hành lab năng nổ', graded_by: instructorUser.id },
+      { assessment_id: c3AssessQuiz.id, user_id: student3.id, score: 8.5, feedback: 'Làm quiz tốt', graded_by: instructorUser.id },
+      { assessment_id: c3AssessA1.id, user_id: student3.id, score: 8.5, feedback: 'Bài tập 01 hoàn thành tốt', graded_by: instructorUser.id },
+      { assessment_id: c3AssessMidterm.id, user_id: student3.id, score: 8.0, feedback: 'Kiểm tra giữa kỳ đạt điểm giỏi', graded_by: instructorUser.id },
+
+      // Khóa 3: Sinh viên 5 (Võ Thị Mai) -> Điểm thường kỳ (Chờ giữa kỳ & cuối kỳ)
+      { assessment_id: c3AssessLab.id, user_id: student5.id, score: 8.5, feedback: 'Đi học chuyên cần', graded_by: instructorUser.id },
+      { assessment_id: c3AssessQuiz.id, user_id: student5.id, score: 8.0, feedback: 'Hoàn thành quiz đúng giờ', graded_by: instructorUser.id },
+      { assessment_id: c3AssessA1.id, user_id: student5.id, score: 8.0, feedback: 'Giao diện đạt yêu cầu', graded_by: instructorUser.id },
     ],
   });
 
