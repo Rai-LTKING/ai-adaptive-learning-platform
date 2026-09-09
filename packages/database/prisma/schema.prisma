@@ -101,6 +101,15 @@ enum AssessmentType {
   MIDTERM
   FINAL
   OTHER
+  PRACTICE
+  REGULAR
+}
+
+enum QuizType {
+  PRACTICE
+  REGULAR
+  MIDTERM
+  FINAL
 }
 
 enum SubmissionStatus {
@@ -328,6 +337,7 @@ model Quizzes {
   time_limit      Int             @default(15) // Minutes
   pass_percentage Float           @default(60.0)
   is_ai_generated Boolean         @default(false)
+  quiz_type       QuizType        @default(REGULAR)
   shuffle_options Boolean         @default(false)
   allow_retake    Boolean         @default(true)
   max_attempts    Int             @default(0) // 0 = không giới hạn, > 0 = số lần tối đa

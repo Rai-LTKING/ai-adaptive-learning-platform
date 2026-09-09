@@ -50,7 +50,7 @@ export default function CreateQuizModal({
   const [title, setTitle] = useState('');
   const [timeLimit, setTimeLimit] = useState(15);
   const [passPercentage, setPassPercentage] = useState(60);
-  const [weight, setWeight] = useState(0);
+  const [quizType, setQuizType] = useState<'PRACTICE' | 'REGULAR' | 'MIDTERM' | 'FINAL'>('REGULAR');
   const [shuffleOptions, setShuffleOptions] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
@@ -379,9 +379,9 @@ export default function CreateQuizModal({
           title: title.trim(),
           time_limit: Number(timeLimit),
           pass_percentage: Number(passPercentage),
+          quiz_type: quizType,
           start_date: startDate ? new Date(startDate).toISOString() : undefined,
           due_date: dueDate ? new Date(dueDate).toISOString() : undefined,
-          weight: Number(weight),
           shuffle_options: shuffleOptions,
           allow_retake: allowRetake,
           max_attempts: allowRetake ? Number(maxAttempts) : 1,
@@ -500,9 +500,9 @@ export default function CreateQuizModal({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">Thời gian (phút) *</label>
+                  <label className="block font-bold text-slate-700 mb-1.5">Thời gian làm bài (phút) *</label>
                   <input
                     type="number"
                     min="1"
@@ -524,18 +524,105 @@ export default function CreateQuizModal({
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-bold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                   />
                 </div>
+              </div>
 
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">Trọng số Sổ Điểm (%)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    value={weight}
-                    onChange={e => setWeight(Number(e.target.value))}
-                    placeholder="VD: 0 hoặc 10"
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-bold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                  />
+              {/* Quiz Type Selector (4 Types) */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1.5">
+                  Phân loại bài kiểm tra & Trọng số tính điểm *
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setQuizType('PRACTICE')}
+                    className={`p-3 rounded-2xl border text-left transition-all ${
+                      quizType === 'PRACTICE'
+                        ? 'border-emerald-500 bg-emerald-50/70 text-emerald-900 ring-2 ring-emerald-500/20 shadow-xs'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-xs flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                        Ôn tập kiến thức
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                        0% Điểm
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                      Luyện tập củng cố kiến thức, không tính vào điểm tổng kết môn học.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setQuizType('REGULAR')}
+                    className={`p-3 rounded-2xl border text-left transition-all ${
+                      quizType === 'REGULAR'
+                        ? 'border-blue-500 bg-blue-50/70 text-blue-900 ring-2 ring-blue-500/20 shadow-xs'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-xs flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-blue-500" />
+                        Điểm thường kỳ
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
+                        TB chiếm 20%
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                      Nhiều cột điểm, hệ thống tự động tính trung bình cộng chiếm 20% tổng kết.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setQuizType('MIDTERM')}
+                    className={`p-3 rounded-2xl border text-left transition-all ${
+                      quizType === 'MIDTERM'
+                        ? 'border-purple-500 bg-purple-50/70 text-purple-900 ring-2 ring-purple-500/20 shadow-xs'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-xs flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-purple-500" />
+                        Kiểm tra giữa kỳ
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">
+                        Duy nhất 1 bài (30%)
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                      Đánh giá giữa kỳ quan trọng, chiếm 30% tổng kết môn (mỗi môn chỉ có 1 bài).
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setQuizType('FINAL')}
+                    className={`p-3 rounded-2xl border text-left transition-all ${
+                      quizType === 'FINAL'
+                        ? 'border-rose-500 bg-rose-50/70 text-rose-900 ring-2 ring-rose-500/20 shadow-xs'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-xs flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-rose-500" />
+                        Thi kết thúc học phần
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">
+                        Duy nhất 1 bài (50%)
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                      Đánh giá cuối kỳ chiếm 50% tổng kết. Bắt buộc có điểm bài này để tổng kết môn.
+                    </p>
+                  </button>
                 </div>
               </div>
 
@@ -807,7 +894,7 @@ export default function CreateQuizModal({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1.5">Thời gian làm bài (phút)</label>
                   <input
@@ -831,18 +918,62 @@ export default function CreateQuizModal({
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-bold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                   />
                 </div>
+              </div>
 
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">Trọng số Sổ Điểm (%)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    value={weight}
-                    onChange={e => setWeight(Number(e.target.value))}
-                    placeholder="VD: 0 hoặc 10"
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-bold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                  />
+              {/* Quiz Type Selector */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1.5">
+                  Phân loại bài kiểm tra & Trọng số tính điểm *
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setQuizType('PRACTICE')}
+                    className={`p-2.5 rounded-xl border text-left transition-all ${
+                      quizType === 'PRACTICE'
+                        ? 'border-emerald-500 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-500/20 font-bold'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 font-semibold'
+                    }`}
+                  >
+                    <div className="text-xs">Ôn tập</div>
+                    <div className="text-[10px] text-emerald-600 font-bold">0% Điểm</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuizType('REGULAR')}
+                    className={`p-2.5 rounded-xl border text-left transition-all ${
+                      quizType === 'REGULAR'
+                        ? 'border-blue-500 bg-blue-50 text-blue-900 ring-2 ring-blue-500/20 font-bold'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 font-semibold'
+                    }`}
+                  >
+                    <div className="text-xs">Thường kỳ</div>
+                    <div className="text-[10px] text-blue-600 font-bold">20% Điểm</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuizType('MIDTERM')}
+                    className={`p-2.5 rounded-xl border text-left transition-all ${
+                      quizType === 'MIDTERM'
+                        ? 'border-purple-500 bg-purple-50 text-purple-900 ring-2 ring-purple-500/20 font-bold'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 font-semibold'
+                    }`}
+                  >
+                    <div className="text-xs">Giữa kỳ</div>
+                    <div className="text-[10px] text-purple-600 font-bold">30% Điểm</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuizType('FINAL')}
+                    className={`p-2.5 rounded-xl border text-left transition-all ${
+                      quizType === 'FINAL'
+                        ? 'border-rose-500 bg-rose-50 text-rose-900 ring-2 ring-rose-500/20 font-bold'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 font-semibold'
+                    }`}
+                  >
+                    <div className="text-xs">Cuối kỳ</div>
+                    <div className="text-[10px] text-rose-600 font-bold">50% Điểm</div>
+                  </button>
                 </div>
               </div>
 

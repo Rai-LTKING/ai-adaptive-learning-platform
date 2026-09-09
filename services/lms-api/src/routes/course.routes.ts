@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Role, CourseStatus, CourseLevel } from '@prisma/client';
+import { Role, CourseStatus, CourseLevel, AssessmentType, QuizType } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 
@@ -317,6 +317,7 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
       title: z.string().min(3, 'Tiêu đề Quiz tối thiểu 3 ký tự'),
       time_limit: z.number().int().positive().default(15),
       pass_percentage: z.number().min(0).max(100).default(60.0),
+      quiz_type: z.enum(['PRACTICE', 'REGULAR', 'MIDTERM', 'FINAL']).default('REGULAR'),
       start_date: z.string().datetime().optional().nullable().or(z.literal('')),
       due_date: z.string().datetime().optional().nullable().or(z.literal('')),
       allow_retake: z.boolean().default(true),
@@ -335,6 +336,31 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
 
     const validated = quizSchema.parse(req.body);
 
+    // Kiểm tra ràng buộc: Mỗi môn học chỉ có tối đa 1 bài Giữa kỳ và 1 bài Cuối kỳ
+    if (validated.quiz_type === 'MIDTERM') {
+      const existingMidterm = await prisma.quizzes.findFirst({
+        where: { course_id: id, quiz_type: 'MIDTERM' }
+      });
+      if (existingMidterm) {
+        return res.status(400).json({
+          success: false,
+          message: 'Khóa học đã có 1 bài kiểm tra Giữa kỳ. Mỗi môn học chỉ có duy nhất 1 bài Giữa kỳ (30%).'
+        });
+      }
+    }
+
+    if (validated.quiz_type === 'FINAL') {
+      const existingFinal = await prisma.quizzes.findFirst({
+        where: { course_id: id, quiz_type: 'FINAL' }
+      });
+      if (existingFinal) {
+        return res.status(400).json({
+          success: false,
+          message: 'Khóa học đã có 1 bài thi Cuối kỳ. Mỗi môn học chỉ có duy nhất 1 bài Cuối kỳ (50%).'
+        });
+      }
+    }
+
     const startDate = validated.start_date ? new Date(validated.start_date) : null;
     const dueDate = validated.due_date ? new Date(validated.due_date) : null;
 
@@ -345,6 +371,7 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
         title: validated.title,
         time_limit: validated.time_limit,
         pass_percentage: validated.pass_percentage,
+        quiz_type: validated.quiz_type,
         is_ai_generated: validated.is_ai_generated,
         shuffle_options: validated.shuffle_options,
         allow_retake: validated.allow_retake,
@@ -366,24 +393,31 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
       }
     });
 
-    // Luôn tự động tạo cột điểm Quiz trong Sổ Điểm, tính toán trọng số không vượt quá 100%
-    const existingAssessments = await prisma.assessments.findMany({
-      where: { course_id: id },
-      select: { weight: true }
-    });
-    const currentTotalWeight = existingAssessments.reduce((sum, a) => sum + (a.weight || 0), 0);
-    const remainingWeight = Math.max(0, 100 - currentTotalWeight);
-    const assignedWeight = validated.weight !== undefined
-      ? validated.weight
-      : (remainingWeight > 0 ? Math.min(10.0, remainingWeight) : 0);
+    // Tự động tạo cột điểm Quiz trong Sổ Điểm theo đúng 4 nhóm chuẩn hóa
+    let assessType: AssessmentType = AssessmentType.REGULAR;
+    let assessWeight = 20;
+
+    if (validated.quiz_type === 'PRACTICE') {
+      assessType = AssessmentType.PRACTICE;
+      assessWeight = 0;
+    } else if (validated.quiz_type === 'MIDTERM') {
+      assessType = AssessmentType.MIDTERM;
+      assessWeight = 30;
+    } else if (validated.quiz_type === 'FINAL') {
+      assessType = AssessmentType.FINAL;
+      assessWeight = 50;
+    } else {
+      assessType = AssessmentType.REGULAR;
+      assessWeight = 20;
+    }
 
     await prisma.assessments.create({
       data: {
         course_id: id,
         title: validated.title,
-        type: 'QUIZ',
+        type: assessType,
         max_score: 10.0,
-        weight: assignedWeight,
+        weight: assessWeight,
         due_date: dueDate,
         quiz_id: quiz.id,
       },
@@ -427,6 +461,7 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
       title,
       time_limit,
       pass_percentage,
+      quiz_type,
       lesson_id,
       shuffle_options,
       allow_retake,
@@ -450,10 +485,38 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
       return res.status(403).json({ success: false, message: 'Bạn không có quyền chỉnh sửa bài kiểm tra này.' });
     }
 
+    // Kiểm tra ràng buộc khi đổi loại thành MIDTERM hoặc FINAL
+    if (quiz_type !== undefined) {
+      if (quiz_type === 'MIDTERM') {
+        const existingMidterm = await prisma.quizzes.findFirst({
+          where: { course_id: id, quiz_type: 'MIDTERM', id: { not: quizId } }
+        });
+        if (existingMidterm) {
+          return res.status(400).json({
+            success: false,
+            message: 'Khóa học đã có 1 bài kiểm tra Giữa kỳ. Mỗi môn học chỉ có duy nhất 1 bài Giữa kỳ (30%).'
+          });
+        }
+      }
+
+      if (quiz_type === 'FINAL') {
+        const existingFinal = await prisma.quizzes.findFirst({
+          where: { course_id: id, quiz_type: 'FINAL', id: { not: quizId } }
+        });
+        if (existingFinal) {
+          return res.status(400).json({
+            success: false,
+            message: 'Khóa học đã có 1 bài thi Cuối kỳ. Mỗi môn học chỉ có duy nhất 1 bài Cuối kỳ (50%).'
+          });
+        }
+      }
+    }
+
     const updateData: any = {};
     if (title !== undefined) updateData.title = title.trim();
     if (time_limit !== undefined) updateData.time_limit = Number(time_limit);
     if (pass_percentage !== undefined) updateData.pass_percentage = Number(pass_percentage);
+    if (quiz_type !== undefined) updateData.quiz_type = quiz_type;
     if (lesson_id !== undefined) updateData.lesson_id = lesson_id || null;
     if (shuffle_options !== undefined) updateData.shuffle_options = Boolean(shuffle_options);
     if (allow_retake !== undefined) updateData.allow_retake = Boolean(allow_retake);
@@ -487,7 +550,24 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
     const assessmentUpdate: any = {};
     if (title !== undefined) assessmentUpdate.title = title.trim();
     if (due_date !== undefined) assessmentUpdate.due_date = due_date ? new Date(due_date) : null;
-    if (weight !== undefined) assessmentUpdate.weight = Number(weight);
+    if (quiz_type !== undefined) {
+      if (quiz_type === 'PRACTICE') {
+        assessmentUpdate.type = AssessmentType.PRACTICE;
+        assessmentUpdate.weight = 0;
+      } else if (quiz_type === 'MIDTERM') {
+        assessmentUpdate.type = AssessmentType.MIDTERM;
+        assessmentUpdate.weight = 30;
+      } else if (quiz_type === 'FINAL') {
+        assessmentUpdate.type = AssessmentType.FINAL;
+        assessmentUpdate.weight = 50;
+      } else {
+        assessmentUpdate.type = AssessmentType.REGULAR;
+        assessmentUpdate.weight = 20;
+      }
+    } else if (weight !== undefined) {
+      assessmentUpdate.weight = Number(weight);
+    }
+
     if (Object.keys(assessmentUpdate).length > 0) {
       await prisma.assessments.updateMany({
         where: { quiz_id: quizId },
