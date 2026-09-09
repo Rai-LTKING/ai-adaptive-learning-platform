@@ -53,8 +53,9 @@ export default function CourseDetailPage() {
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
 
   const [course, setCourse] = useState<any>(null);
-  const [isEnrolled, setIsEnrolled] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [isEnrolled, setIsEnrolled] = useState(false);
+  const [enrollment, setEnrollment] = useState<any>(null);
   const [enrolling, setEnrolling] = useState(false);
 
   // Assignments tab states
@@ -118,6 +119,7 @@ export default function CourseDetailPage() {
           const enrollCheck = await fetchApi(`/enrollments/${courseId}/status`);
           if (enrollCheck.success) {
             setIsEnrolled(enrollCheck.data.isEnrolled);
+            setEnrollment(enrollCheck.data.enrollment || null);
           }
         } catch (e) {}
       }
@@ -468,13 +470,29 @@ export default function CourseDetailPage() {
           )}
 
           {isEnrolled ? (
-            <Link
-              href={`/courses/${courseId}/learn`}
-              className="px-6 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 text-xs"
-            >
-              <PlayCircle className="w-4 h-4" />
-              Vào Học Bài Ngay
-            </Link>
+            <div className="flex items-center gap-3">
+              {enrollment && (
+                <div className="hidden sm:flex flex-col items-end justify-center px-3.5 py-2 bg-slate-50 border border-slate-200/80 rounded-2xl">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                    <span>Tiến độ:</span>
+                    <span className="text-emerald-600 font-extrabold">{enrollment.progress_percentage || 0}%</span>
+                  </div>
+                  <div className="w-24 h-1.5 bg-slate-200 rounded-full mt-1 overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500 rounded-full transition-all duration-300"
+                      style={{ width: `${Math.min(100, enrollment.progress_percentage || 0)}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+              <Link
+                href={`/courses/${courseId}/learn`}
+                className="px-6 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 text-xs"
+              >
+                <PlayCircle className="w-4 h-4" />
+                Vào Học Bài Ngay
+              </Link>
+            </div>
           ) : (
             <button
               onClick={handleEnroll}

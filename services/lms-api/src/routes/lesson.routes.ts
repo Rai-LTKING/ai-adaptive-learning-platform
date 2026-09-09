@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Role, EnrollmentStatus } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
+import { recalculateCourseProgress } from '../services/course-progress.service';
 
 const router = Router({ mergeParams: true });
 
@@ -146,44 +147,23 @@ router.post('/:id/complete', authenticateToken, async (req: AuthenticatedRequest
       }
     });
 
-    // 2. Count total lessons in course
-    const totalLessons = await prisma.lessons.count({
-      where: { course_id: lesson.course_id }
-    });
+    // 2. Recalculate unified course progress across lessons, assignments, and quizzes
+    const progressResult = await recalculateCourseProgress(userId, lesson.course_id);
 
-    // 3. Count completed lessons by user in this course
-    const completedCount = await prisma.lesson_Completions.count({
-      where: {
-        user_id: userId,
-        lesson: { course_id: lesson.course_id }
-      }
-    });
-
-    const progressPercentage = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
-    const isFinished = progressPercentage >= 100;
-
-    // 4. Update Enrollment progress
-    const updatedEnrollment = await prisma.enrollments.updateMany({
-      where: {
-        user_id: userId,
-        course_id: lesson.course_id
-      },
-      data: {
-        progress_percentage: progressPercentage,
-        status: isFinished ? EnrollmentStatus.COMPLETED : EnrollmentStatus.ACTIVE,
-        last_accessed_at: new Date()
-      }
-    });
-
-    // 5. Activity Log
+    // 3. Activity Log
     await prisma.activity_Logs.create({
       data: {
         user_id: userId,
         event_type: 'LESSON_COMPLETE',
         entity_type: 'LESSON',
         entity_id: id,
-        metadata: { course_id: lesson.course_id, progress: progressPercentage }
-      }
+        metadata: {
+          course_id: lesson.course_id,
+          progress: progressResult.progressPercentage,
+          total_items: progressResult.totalItems,
+          completed_items: progressResult.completedItems,
+        },
+      },
     });
 
     return res.json({
@@ -191,10 +171,12 @@ router.post('/:id/complete', authenticateToken, async (req: AuthenticatedRequest
       message: 'Chúc mừng bạn đã hoàn thành bài học!',
       data: {
         lesson_id: id,
-        progress_percentage: progressPercentage,
+        progress_percentage: progressResult.progressPercentage,
+        total_items: progressResult.totalItems,
+        completed_items: progressResult.completedItems,
         is_completed: true,
-        course_status: isFinished ? 'COMPLETED' : 'ACTIVE'
-      }
+        course_status: progressResult.isCompleted ? 'COMPLETED' : 'ACTIVE',
+      },
     });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
