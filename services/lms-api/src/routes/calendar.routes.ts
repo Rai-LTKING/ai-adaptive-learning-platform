@@ -53,7 +53,10 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
       });
     } else {
       const enrollments = await prisma.enrollments.findMany({
-        where: { user_id: user.id, status: EnrollmentStatus.ACTIVE },
+        where: {
+          user_id: user.id,
+          status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] },
+        },
         include: {
           course: {
             select: { id: true, title: true, course_code: true },
@@ -66,6 +69,13 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
     let eligibleCourseIds: string[] = [];
     if (course_id) {
       eligibleCourseIds = [course_id as string];
+      if (!eligibleCourses.some((c) => c.id === course_id)) {
+        const cObj = await prisma.courses.findUnique({
+          where: { id: course_id as string },
+          select: { id: true, title: true, course_code: true },
+        });
+        if (cObj) eligibleCourses.unshift(cObj);
+      }
     } else {
       eligibleCourseIds = eligibleCourses.map((c) => c.id);
     }
@@ -95,15 +105,20 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
     const activeAssignmentMap = new Map(activeAssignments.map((a) => [a.id, a]));
 
     const activeQuizzes = await prisma.quizzes.findMany({
-      where: { course_id: { in: eligibleCourseIds } },
+      where: {
+        OR: [
+          { course_id: { in: eligibleCourseIds } },
+          { lesson: { course_id: { in: eligibleCourseIds } } },
+        ],
+      },
       select: {
         id: true,
         title: true,
         course_id: true,
+        lesson_id: true,
         time_limit: true,
         pass_percentage: true,
         created_at: true,
-        updated_at: true,
       },
     });
     const activeQuizMap = new Map(activeQuizzes.map((q) => [q.id, q]));
@@ -134,29 +149,20 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
     });
 
     // Clean up & filter out orphan calendar events whose quiz or assignment was deleted
-    const orphanEventIds: string[] = [];
     const validDbEvents = rawDbEvents.filter((e) => {
       const meta = (e.metadata as any) || {};
       if (e.event_type === 'QUIZ_DEADLINE') {
         if (meta.quiz_id && !activeQuizMap.has(meta.quiz_id)) {
-          orphanEventIds.push(e.id);
           return false;
         }
       }
       if (e.event_type === 'ASSIGNMENT_DEADLINE') {
         if (meta.assignment_id && !activeAssignmentMap.has(meta.assignment_id)) {
-          orphanEventIds.push(e.id);
           return false;
         }
       }
       return true;
     });
-
-    if (orphanEventIds.length > 0) {
-      prisma.calendar_Events
-        .deleteMany({ where: { id: { in: orphanEventIds } } })
-        .catch(() => {});
-    }
 
     // Set of existing assignment and quiz IDs from valid db events
     const existingAssignmentIds = new Set<string>();
