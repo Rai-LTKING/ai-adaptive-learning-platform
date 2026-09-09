@@ -284,6 +284,23 @@ export default function CourseDetailPage() {
     }
   };
 
+  // Delete Assignment (Instructor)
+  const handleDeleteAssignment = async (assignmentId: string, title: string) => {
+    if (!confirm(`Bạn có chắc chắn muốn xóa bài tập "${title}"? Hạn nộp trên lịch và cột điểm tương ứng trong sổ điểm cũng sẽ tự động được xóa.`)) {
+      return;
+    }
+    try {
+      const res = await fetchApi(`/assignments/${assignmentId}`, { method: 'DELETE' });
+      if (res.success) {
+        loadAssignments();
+      } else {
+        alert(res.message || 'Không thể xóa bài tập.');
+      }
+    } catch (err: any) {
+      alert(err.message || 'Lỗi khi xóa bài tập.');
+    }
+  };
+
   // Delete Material
   const handleDeleteMaterial = async (materialId: string, name: string) => {
     if (!confirm(`Bạn có chắc muốn xóa tài liệu "${name}"?`)) return;
@@ -818,14 +835,24 @@ export default function CourseDetailPage() {
 
                         {/* Actions */}
                         {canManage ? (
-                          <button
-                            type="button"
-                            onClick={() => setGradingAssignment(a)}
-                            className="px-3.5 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold rounded-xl border border-brand-200 transition-colors flex items-center gap-1.5 text-xs shadow-2xs"
-                          >
-                            <FileCheck className="w-3.5 h-3.5" />
-                            Xem Bài Nộp & Chấm Điểm
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setGradingAssignment(a)}
+                              className="px-3.5 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold rounded-xl border border-brand-200 transition-colors flex items-center gap-1.5 text-xs shadow-2xs"
+                            >
+                              <FileCheck className="w-3.5 h-3.5" />
+                              Xem Bài Nộp & Chấm Điểm
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteAssignment(a.id, a.title)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors border border-transparent hover:border-rose-200"
+                              title="Xóa bài tập"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         ) : (
                           <button
                             onClick={() => {

@@ -433,9 +433,53 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
 
 router.delete('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { quizId } = req.params;
+    const { id, quizId } = req.params;
+
+    const quiz = await prisma.quizzes.findUnique({
+      where: { id: quizId },
+      include: { course: true },
+    });
+
+    if (!quiz) {
+      return res.status(404).json({ success: false, message: 'Bài kiểm tra không tồn tại.' });
+    }
+
+    // 1. Xóa các sự kiện lịch học tương ứng
+    const calEvents = await prisma.calendar_Events.findMany({
+      where: { course_id: id },
+    });
+    const matchedCalEventIds = calEvents
+      .filter((e) => {
+        const meta = (e.metadata as any) || {};
+        return meta.quiz_id === quizId || (e.title && e.title.includes(quiz.title));
+      })
+      .map((e) => e.id);
+
+    if (matchedCalEventIds.length > 0) {
+      await prisma.calendar_Events.deleteMany({
+        where: { id: { in: matchedCalEventIds } },
+      });
+    }
+
+    // 2. Xóa cột điểm tương ứng trong Sổ Điểm
+    await prisma.assessments.deleteMany({
+      where: {
+        course_id: id,
+        OR: [
+          { quiz_id: quizId },
+          { title: quiz.title, type: 'QUIZ' },
+        ],
+      },
+    });
+
+    // 3. Xóa các lần thi và câu hỏi
+    await prisma.quiz_Attempts.deleteMany({ where: { quiz_id: quizId } });
+    await prisma.questions.deleteMany({ where: { quiz_id: quizId } });
+
+    // 4. Xóa Quiz
     await prisma.quizzes.delete({ where: { id: quizId } });
-    return res.json({ success: true, message: 'Đã xóa Quiz thành công.' });
+
+    return res.json({ success: true, message: 'Đã xóa Quiz và đồng bộ xóa khỏi Lịch học & Sổ điểm thành công.' });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }
