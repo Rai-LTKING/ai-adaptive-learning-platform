@@ -16,7 +16,8 @@ import {
   FileText,
   AlertCircle,
   FileCheck,
-  ArrowRight
+  ArrowRight,
+  Shuffle
 } from 'lucide-react';
 import { fetchApi } from '../lib/api';
 
@@ -48,6 +49,7 @@ export default function CreateQuizModal({
   const [timeLimit, setTimeLimit] = useState(15);
   const [passPercentage, setPassPercentage] = useState(60);
   const [weight, setWeight] = useState(0);
+  const [shuffleOptions, setShuffleOptions] = useState(false);
   const [dueDate, setDueDate] = useState('');
 
   // Manual Form States
@@ -367,6 +369,7 @@ export default function CreateQuizModal({
           pass_percentage: Number(passPercentage),
           due_date: dueDate ? new Date(dueDate).toISOString() : undefined,
           weight: Number(weight),
+          shuffle_options: shuffleOptions,
           is_ai_generated: false,
           questions: questions.map(q => ({
             content: q.content.trim(),
@@ -530,6 +533,36 @@ export default function CreateQuizModal({
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                   />
                 </div>
+              </div>
+
+              {/* Shuffle Options Toggle */}
+              <div className="pt-3 border-t border-slate-200/70 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-200/60 shrink-0">
+                    <Shuffle className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="font-bold text-slate-800 text-xs block flex items-center gap-1.5">
+                      Tráo đổi đáp án (Shuffle Answers)
+                      {shuffleOptions && (
+                        <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700">BẬT</span>
+                      )}
+                    </span>
+                    <span className="text-[11px] text-slate-500 block">
+                      Tự động đảo ngẫu nhiên thứ tự các phương án A, B, C, D khi học viên vào làm bài để chống nhìn bài
+                    </span>
+                  </div>
+                </div>
+
+                <label className="relative inline-flex items-center cursor-pointer shrink-0 ml-3">
+                  <input
+                    type="checkbox"
+                    checked={shuffleOptions}
+                    onChange={e => setShuffleOptions(e.target.checked)}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600 shadow-inner"></div>
+                </label>
               </div>
             </div>
 

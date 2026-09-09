@@ -11,7 +11,8 @@ const createQuizSchema = z.object({
   lesson_id: z.string().uuid(),
   title: z.string().min(3),
   time_limit: z.number().int().min(1).default(15),
-  pass_percentage: z.number().min(0).max(100).default(60.0)
+  pass_percentage: z.number().min(0).max(100).default(60.0),
+  shuffle_options: z.boolean().default(false)
 });
 
 const createQuestionSchema = z.object({

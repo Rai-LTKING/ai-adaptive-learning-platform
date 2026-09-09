@@ -5,13 +5,36 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../../../lib/auth-context';
 import { fetchApi } from '../../../../../lib/api';
-import { HelpCircle, Clock, CheckCircle2, XCircle, ArrowLeft, RotateCcw, Award, CheckCheck, AlertTriangle } from 'lucide-react';
+import { HelpCircle, Clock, CheckCircle2, XCircle, ArrowLeft, RotateCcw, Award, CheckCheck, AlertTriangle, Shuffle } from 'lucide-react';
 
-interface Question {
+interface PreparedOption {
+  originalIndex: number;
+  originalLetter: string;
+  displayLetter: string;
+  rawText: string;
+  cleanedText: string;
+}
+
+interface PreparedQuestion {
   id: string;
   content: string;
   type: string;
-  options: string[];
+  options: PreparedOption[];
+  explanation?: string;
+}
+
+function cleanOptionText(text: string): string {
+  if (!text) return '';
+  return text.replace(/^[A-Da-d][.)\-:\s]\s*/, '').trim();
+}
+
+function shuffleArray<T>(array: T[]): T[] {
+  const arr = [...array];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
 }
 
 export default function QuizTakePage() {
@@ -22,11 +45,54 @@ export default function QuizTakePage() {
   const quizId = params?.quizId as string;
 
   const [quiz, setQuiz] = useState<any>(null);
+  const [questionsList, setQuestionsList] = useState<PreparedQuestion[]>([]);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
   const [timeLeft, setTimeLeft] = useState<number>(600); // 10 minutes default
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+
+  // Helper to build prepared questions with optional shuffle
+  const prepareQuestions = (rawQuestions: any[], shouldShuffle: boolean): PreparedQuestion[] => {
+    const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+    return (rawQuestions || []).map((q: any) => {
+      let rawOpts: string[] = [];
+      if (Array.isArray(q.options)) {
+        rawOpts = q.options;
+      } else if (typeof q.options === 'string') {
+        try {
+          rawOpts = JSON.parse(q.options);
+        } catch {
+          rawOpts = [];
+        }
+      }
+
+      const baseOptions = rawOpts.map((optText: string, idx: number) => {
+        const origLetter = LETTERS[idx] || String(idx);
+        return {
+          originalIndex: idx,
+          originalLetter: origLetter,
+          rawText: optText,
+          cleanedText: cleanOptionText(optText) || optText,
+        };
+      });
+
+      const orderedOptions = shouldShuffle ? shuffleArray(baseOptions) : baseOptions;
+
+      const finalOptions: PreparedOption[] = orderedOptions.map((item, displayIdx) => ({
+        ...item,
+        displayLetter: LETTERS[displayIdx] || String(displayIdx),
+      }));
+
+      return {
+        id: q.id || q.questionId,
+        content: q.content,
+        type: q.type,
+        options: finalOptions,
+        explanation: q.explanation,
+      };
+    });
+  };
 
   // 1. Fetch Quiz
   useEffect(() => {
@@ -38,9 +104,11 @@ export default function QuizTakePage() {
 
       try {
         const res = await fetchApi(`/quizzes/${quizId}`);
-        if (res.success) {
-          setQuiz(res.data.quiz);
-          setTimeLeft((res.data.quiz.time_limit || 10) * 60);
+        if (res.success && res.data?.quiz) {
+          const qz = res.data.quiz;
+          setQuiz(qz);
+          setTimeLeft((qz.time_limit || 10) * 60);
+          setQuestionsList(prepareQuestions(qz.questions, Boolean(qz.shuffle_options)));
         }
       } catch (err) {
         console.error(err);
@@ -77,11 +145,11 @@ export default function QuizTakePage() {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const handleSelectOption = (questionId: string, letter: string) => {
+  const handleSelectOption = (questionId: string, originalLetter: string) => {
     if (result) return; // Prevent change after submit
     setSelectedAnswers((prev) => ({
       ...prev,
-      [questionId]: letter
+      [questionId]: originalLetter
     }));
   };
 
@@ -113,6 +181,15 @@ export default function QuizTakePage() {
     }
   };
 
+  const handleRetake = () => {
+    setResult(null);
+    setSelectedAnswers({});
+    if (quiz) {
+      setTimeLeft((quiz.time_limit || 10) * 60);
+      setQuestionsList(prepareQuestions(quiz.questions, Boolean(quiz.shuffle_options)));
+    }
+  };
+
   if (loading) {
     return <div className="text-center py-20 text-slate-400">Đang chuẩn bị đề thi...</div>;
   }
@@ -132,9 +209,16 @@ export default function QuizTakePage() {
           >
             <ArrowLeft className="w-4 h-4" /> Quay lại bài học
           </Link>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900">{quiz.title}</h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900">{quiz.title}</h1>
+            {quiz.shuffle_options && (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 inline-flex items-center gap-1">
+                <Shuffle className="w-3 h-3 text-indigo-600" /> Tráo đáp án
+              </span>
+            )}
+          </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Điểm đạt yêu cầu: {quiz.pass_percentage}% • Tổng số câu: {quiz.questions?.length || 0}
+            Điểm đạt yêu cầu: {quiz.pass_percentage}% • Tổng số câu: {questionsList.length || quiz.questions?.length || 0}
           </p>
         </div>
 
@@ -208,7 +292,7 @@ export default function QuizTakePage() {
 
           <div className="flex items-center justify-between gap-3 px-2">
             <Link
-              href={`/courses/${courseId}?tab=gradebook`}
+              href={`/courses/${courseId}?tab=grades`}
               className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600 hover:text-brand-700 hover:underline"
             >
               <Award className="w-3.5 h-3.5" /> Xem sổ điểm môn học
@@ -226,36 +310,49 @@ export default function QuizTakePage() {
 
       {/* Questions List */}
       <div className="mt-8 space-y-6">
-        {(result ? result.reviewDetails : quiz.questions)?.map((q: any, qIndex: number) => {
-          const selected = result ? q.selectedAnswer : selectedAnswers[q.id];
+        {questionsList.map((q, qIndex) => {
+          const rev = result?.reviewDetails?.find((r: any) => r.questionId === q.id);
+          const selected = rev ? rev.selectedAnswer : selectedAnswers[q.id];
+          const isCorrect = rev ? rev.isCorrect : null;
 
           return (
             <div
-              key={q.id || q.questionId}
-              className={`bg-white border rounded-2xl p-6 transition-shadow shadow-sm ${
+              key={q.id}
+              className={`bg-white border rounded-3xl p-6 sm:p-7 transition-all shadow-sm ${
                 result
-                  ? q.isCorrect
-                    ? 'border-emerald-300 ring-1 ring-emerald-200'
-                    : 'border-rose-300 ring-1 ring-rose-200'
-                  : 'border-slate-200'
+                  ? isCorrect
+                    ? 'border-emerald-300 ring-2 ring-emerald-200/60'
+                    : 'border-rose-300 ring-2 ring-rose-200/60'
+                  : 'border-slate-200/90'
               }`}
             >
               {/* Question content */}
-              <div className="flex items-start justify-between gap-4 mb-4">
-                <h3 className="font-bold text-sm sm:text-base text-slate-900 leading-snug">
-                  <span className="text-brand-600 mr-2 font-black">Câu {qIndex + 1}:</span>
-                  {q.content}
-                </h3>
+              <div className="flex items-start justify-between gap-4 mb-5">
+                <div className="space-y-1.5 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-brand-600 font-black text-xs sm:text-sm uppercase tracking-wider">
+                      Câu hỏi {qIndex + 1}
+                    </span>
+                    {quiz.shuffle_options && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center gap-1">
+                        <Shuffle className="w-2.5 h-2.5" /> Đã xáo trộn
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="font-bold text-sm sm:text-base text-slate-900 leading-snug">
+                    {q.content}
+                  </h3>
+                </div>
 
                 {result && (
-                  <div>
-                    {q.isCorrect ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-1 rounded-md">
-                        <CheckCircle2 className="w-4 h-4" /> Đúng
+                  <div className="shrink-0">
+                    {isCorrect ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Đúng
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-600 bg-rose-50 px-2 py-1 rounded-md">
-                        <XCircle className="w-4 h-4" /> Sai
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-700 bg-rose-50 px-3 py-1.5 rounded-xl border border-rose-200">
+                        <XCircle className="w-4 h-4 text-rose-600" /> Sai
                       </span>
                     )}
                   </div>
@@ -263,68 +360,98 @@ export default function QuizTakePage() {
               </div>
 
               {/* Options */}
-              <div className="space-y-2.5">
-                {q.options?.map((opt: string, optIndex: number) => {
-                  const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
-                  const letter = LETTERS[optIndex] || '';
-                  const isChecked = selected === letter;
+              <div className="space-y-3">
+                {q.options.map((opt) => {
+                  const isChecked = selected === opt.originalLetter;
 
-                  const isCorrectAnswer = Boolean(
+                  const isCorrectOption = Boolean(
                     result && (
-                      q.correctAnswer?.toUpperCase() === letter ||
-                      (q.correctAnswer && LETTERS.indexOf(q.correctAnswer.toUpperCase()) === optIndex) ||
-                      q.correctAnswer?.toLowerCase() === opt.toLowerCase() ||
-                      opt.toLowerCase().startsWith(q.correctAnswer?.toLowerCase() + '.') ||
-                      opt.toLowerCase().startsWith(q.correctAnswer?.toLowerCase() + ':') ||
-                      opt.toLowerCase().startsWith(q.correctAnswer?.toLowerCase() + ' ')
+                      rev?.correctAnswer?.toUpperCase() === opt.originalLetter ||
+                      rev?.correctAnswer?.toLowerCase() === opt.rawText.toLowerCase() ||
+                      opt.rawText.toLowerCase().startsWith(rev?.correctAnswer?.toLowerCase() + '.') ||
+                      opt.rawText.toLowerCase().startsWith(rev?.correctAnswer?.toLowerCase() + ':') ||
+                      opt.rawText.toLowerCase().startsWith(rev?.correctAnswer?.toLowerCase() + ' ')
                     )
                   );
 
-                  let optionStyle = 'border-slate-200 hover:bg-slate-50 text-slate-700';
+                  let optionStyle = 'border-slate-200/90 bg-white hover:border-slate-300 hover:bg-slate-50 text-slate-700 shadow-2xs';
 
                   if (result) {
-                    if (isCorrectAnswer) {
-                      optionStyle = 'bg-emerald-100/70 border-emerald-500 text-emerald-900 font-bold';
-                    } else if (isChecked && !q.isCorrect) {
-                      optionStyle = 'bg-rose-100/70 border-rose-500 text-rose-900 font-bold line-through';
+                    if (isCorrectOption) {
+                      optionStyle = 'bg-emerald-50/90 border-emerald-500 text-emerald-950 font-bold ring-2 ring-emerald-500/20 shadow-xs';
+                    } else if (isChecked && !isCorrect) {
+                      optionStyle = 'bg-rose-50/90 border-rose-500 text-rose-950 font-bold line-through ring-2 ring-rose-500/20 shadow-xs';
                     } else {
-                      optionStyle = 'border-slate-200 text-slate-400 opacity-60';
+                      optionStyle = 'border-slate-200 text-slate-400 opacity-50 bg-slate-50/40';
                     }
                   } else if (isChecked) {
-                    optionStyle = 'bg-brand-50 border-brand-600 text-brand-900 font-semibold ring-1 ring-brand-600';
+                    optionStyle = 'bg-brand-50/80 border-brand-600 text-brand-950 font-bold ring-2 ring-brand-600/20 shadow-xs';
                   }
 
                   return (
                     <button
-                      key={optIndex}
+                      key={opt.originalLetter}
                       type="button"
                       disabled={!!result}
-                      onClick={() => handleSelectOption(q.id || q.questionId, letter)}
-                      className={`w-full text-left p-3.5 rounded-xl border text-xs sm:text-sm transition-all flex items-center justify-between ${optionStyle}`}
+                      onClick={() => handleSelectOption(q.id, opt.originalLetter)}
+                      className={`w-full text-left p-3.5 sm:p-4 rounded-2xl border transition-all flex items-center justify-between gap-3 group ${optionStyle}`}
                     >
-                      <div className="flex items-center gap-3">
-                        <span className={`w-6 h-6 rounded-lg font-bold text-xs flex items-center justify-center shrink-0 ${
-                          isChecked
-                            ? 'bg-brand-600 text-white'
-                            : 'bg-slate-100 text-slate-600'
-                        }`}>
-                          {letter}
+                      <div className="flex items-center gap-3.5 flex-1">
+                        <span
+                          className={`w-7 h-7 rounded-xl font-black text-xs flex items-center justify-center shrink-0 transition-all ${
+                            result
+                              ? isCorrectOption
+                                ? 'bg-emerald-600 text-white shadow-xs'
+                                : isChecked && !isCorrect
+                                ? 'bg-rose-600 text-white'
+                                : 'bg-slate-100 text-slate-500'
+                              : isChecked
+                              ? 'bg-brand-600 text-white shadow-xs'
+                              : 'bg-slate-100 text-slate-700 group-hover:bg-slate-200'
+                          }`}
+                        >
+                          {opt.displayLetter}
                         </span>
-                        <span>{opt}</span>
+                        <span className="text-xs sm:text-sm font-semibold leading-relaxed">
+                          {opt.cleanedText}
+                        </span>
                       </div>
-                      {isChecked && !result && (
-                        <span className="w-2 h-2 rounded-full bg-brand-600"></span>
-                      )}
+
+                      <div className="shrink-0 flex items-center">
+                        {result ? (
+                          isCorrectOption ? (
+                            <span className="px-2.5 py-1 rounded-lg bg-emerald-100/90 text-emerald-800 text-[11px] font-black flex items-center gap-1 shadow-2xs">
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Đáp án đúng
+                            </span>
+                          ) : isChecked && !isCorrect ? (
+                            <span className="px-2.5 py-1 rounded-lg bg-rose-100/90 text-rose-800 text-[11px] font-black flex items-center gap-1 shadow-2xs">
+                              <XCircle className="w-3.5 h-3.5" /> Bạn đã chọn
+                            </span>
+                          ) : null
+                        ) : (
+                          <div
+                            className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all ${
+                              isChecked
+                                ? 'border-brand-600 bg-brand-600 text-white shadow-2xs'
+                                : 'border-slate-300 bg-white group-hover:border-slate-400'
+                            }`}
+                          >
+                            {isChecked && <div className="w-2 h-2 rounded-full bg-white" />}
+                          </div>
+                        )}
+                      </div>
                     </button>
                   );
                 })}
               </div>
 
               {/* Explanation (After submission) */}
-              {result && q.explanation && (
-                <div className="mt-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
-                  <span className="font-bold text-slate-900">💡 Giải thích chi tiết: </span>
-                  {q.explanation}
+              {result && (q.explanation || rev?.explanation) && (
+                <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 space-y-1">
+                  <span className="font-black text-slate-900 flex items-center gap-1.5">
+                    💡 Giải thích chi tiết:
+                  </span>
+                  <p className="leading-relaxed text-slate-600">{q.explanation || rev?.explanation}</p>
                 </div>
               )}
             </div>
@@ -348,15 +475,11 @@ export default function QuizTakePage() {
             className="px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-brand-500/20 transition-all disabled:opacity-50 flex items-center gap-2"
           >
             <CheckCheck className="w-4 h-4" />
-            {isSubmitting ? 'Đang chấm điểm...' : `Nộp bài kiểm tra (${Object.keys(selectedAnswers).length}/${quiz.questions?.length})`}
+            {isSubmitting ? 'Đang chấm điểm...' : `Nộp bài kiểm tra (${Object.keys(selectedAnswers).length}/${questionsList.length})`}
           </button>
         ) : (
           <button
-            onClick={() => {
-              setResult(null);
-              setSelectedAnswers({});
-              setTimeLeft((quiz.time_limit || 10) * 60);
-            }}
+            onClick={handleRetake}
             className="px-5 py-2.5 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-2"
           >
             <RotateCcw className="w-4 h-4" /> Làm lại bài Quiz
