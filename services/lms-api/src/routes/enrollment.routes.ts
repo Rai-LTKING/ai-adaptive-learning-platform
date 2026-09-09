@@ -50,6 +50,25 @@ router.post('/:courseId', authenticateToken, async (req: AuthenticatedRequest, r
       return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
     }
 
+    // Giảng viên phụ trách không được tự đăng ký khóa học của chính mình
+    if (course.instructor_id === userId) {
+      await prisma.enrollments.deleteMany({
+        where: { user_id: userId, course_id: courseId },
+      });
+      return res.status(400).json({
+        success: false,
+        message: 'Bạn là giảng viên phụ trách khóa học này nên không thể tự đăng ký làm học viên.',
+      });
+    }
+
+    // Quản trị viên hệ thống có toàn quyền, không cần ghi danh
+    if (req.user!.role === Role.ADMIN) {
+      return res.status(400).json({
+        success: false,
+        message: 'Tài khoản Quản trị viên quản trị toàn hệ thống, không cần ghi danh vào khóa học.',
+      });
+    }
+
     const enrollment = await prisma.enrollments.upsert({
       where: {
         user_id_course_id: {
@@ -102,7 +121,12 @@ router.get('/my-courses', authenticateToken, async (req: AuthenticatedRequest, r
     const userId = req.user!.id;
 
     const enrollments = await prisma.enrollments.findMany({
-      where: { user_id: userId },
+      where: {
+        user_id: userId,
+        course: {
+          instructor_id: { not: userId },
+        },
+      },
       include: {
         course: {
           include: {
@@ -133,6 +157,34 @@ router.get('/:courseId/status', authenticateToken, async (req: AuthenticatedRequ
     const { courseId } = req.params;
     const userId = req.user!.id;
 
+    const course = await prisma.courses.findUnique({
+      where: { id: courseId },
+      select: { id: true, instructor_id: true },
+    });
+
+    const isOwnerInstructor = course?.instructor_id === userId;
+    const isAdmin = req.user!.role === Role.ADMIN;
+    const canManage = isOwnerInstructor || isAdmin;
+
+    // Giảng viên sở hữu khóa học không phải là học viên
+    if (isOwnerInstructor) {
+      // Dọn dẹp bản ghi ghi danh cũ nếu từng bị lưu nhầm
+      await prisma.enrollments.deleteMany({
+        where: { user_id: userId, course_id: courseId },
+      });
+
+      return res.json({
+        success: true,
+        data: {
+          isEnrolled: false,
+          isOwnerInstructor: true,
+          canManage: true,
+          enrollment: null,
+          progressInfo: null,
+        },
+      });
+    }
+
     const enrollment = await prisma.enrollments.findUnique({
       where: {
         user_id_course_id: {
@@ -157,6 +209,8 @@ router.get('/:courseId/status', authenticateToken, async (req: AuthenticatedRequ
       success: true,
       data: {
         isEnrolled: !!enrollment,
+        isOwnerInstructor: false,
+        canManage,
         enrollment: currentEnrollment,
         progressInfo,
       },
@@ -282,6 +336,14 @@ router.post(
         });
       }
 
+      if (studentUser.id === check.course!.instructor_id) {
+        return res.status(400).json({
+          success: false,
+          code: 'CANNOT_ENROLL_INSTRUCTOR',
+          message: 'Không thể thêm giảng viên phụ trách khóa học vào danh sách học viên.',
+        });
+      }
+
       // Kiểm tra xem đã ghi danh chưa
       const existingEnrollment = await prisma.enrollments.findUnique({
         where: {
@@ -388,6 +450,11 @@ router.post(
 
         if (!studentUser) {
           notFound.push(cleanCode);
+          continue;
+        }
+
+        if (studentUser.id === check.course!.instructor_id) {
+          invalid.push(`${cleanCode} (Giảng viên phụ trách khóa học)`);
           continue;
         }
 
