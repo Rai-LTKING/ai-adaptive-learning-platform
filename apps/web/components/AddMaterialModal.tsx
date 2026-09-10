@@ -24,16 +24,14 @@ export default function AddMaterialModal({
   const [fileUrl, setFileUrl] = useState('');
   const [fileType, setFileType] = useState('pdf');
   const [isUploading, setIsUploading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
 
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const processFile = async (file: File) => {
     if (!fileName.trim()) {
       setFileName(file.name.replace(/\.[^/.]+$/, ''));
     }
@@ -61,6 +59,33 @@ export default function AddMaterialModal({
     } finally {
       setIsUploading(false);
     }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) processFile(file);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsDragging(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) processFile(file);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -191,7 +216,15 @@ export default function AddMaterialModal({
               />
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-slate-200 hover:border-brand-500 rounded-2xl p-6 text-center cursor-pointer bg-slate-50/50 hover:bg-brand-50/20 transition-all"
+                onDragOver={handleDragOver}
+                onDragEnter={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
+                  isDragging
+                    ? 'border-brand-600 bg-brand-50/80 scale-[1.01] ring-4 ring-brand-500/10'
+                    : 'border-slate-200 hover:border-brand-500 bg-slate-50/50 hover:bg-brand-50/20'
+                }`}
               >
                 {isUploading ? (
                   <div className="flex flex-col items-center justify-center gap-2 text-brand-600">
@@ -203,14 +236,18 @@ export default function AddMaterialModal({
                     <CheckCircle2 className="w-7 h-7" />
                     <span className="font-bold text-xs">Đã tải tệp lên thành công!</span>
                     <span className="text-[11px] text-slate-500 font-mono truncate max-w-xs">{fileUrl}</span>
-                    <span className="text-[10px] text-brand-600 underline mt-1">Bấm để đổi tệp khác</span>
+                    <span className="text-[10px] text-brand-600 underline mt-1">Bấm hoặc kéo thả để đổi tệp khác</span>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center justify-center gap-1.5 text-slate-500">
-                    <div className="w-10 h-10 rounded-xl bg-white shadow-2xs border border-slate-200 flex items-center justify-center text-slate-600">
+                    <div className={`w-10 h-10 rounded-xl bg-white shadow-2xs border flex items-center justify-center transition-colors ${
+                      isDragging ? 'border-brand-500 text-brand-600' : 'border-slate-200 text-slate-600'
+                    }`}>
                       <FileText className="w-5 h-5" />
                     </div>
-                    <span className="font-bold text-slate-700 text-xs">Bấm để chọn tệp tài liệu</span>
+                    <span className="font-bold text-slate-700 text-xs">
+                      {isDragging ? 'Thả tệp vào đây ngay...' : 'Bấm để chọn tệp tài liệu hoặc kéo thả vào đây'}
+                    </span>
                     <span className="text-[10px] text-slate-400">PDF, Word (.docx), PowerPoint (.pptx), Zip</span>
                   </div>
                 )}

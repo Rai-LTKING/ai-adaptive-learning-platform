@@ -257,10 +257,15 @@ export default function InstructorDashboard() {
     setImportMode('csv');
   };
 
-  // Handle CSV file selection and parsing
-  const handleCsvFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const [csvIsDragging, setCsvIsDragging] = useState(false);
+  const csvFileInputRef = React.useRef<HTMLInputElement>(null);
+
+  // Handle CSV file processing
+  const processCsvFile = (file: File) => {
+    if (!file.name.toLowerCase().endsWith('.csv') && file.type !== 'text/csv') {
+      setCsvParseError('Tệp được chọn không phải là định dạng .csv. Vui lòng chọn đúng file CSV.');
+      return;
+    }
 
     setCsvFileName(file.name);
     setCsvParseError(null);
@@ -289,11 +294,41 @@ export default function InstructorDashboard() {
     reader.readAsText(file, 'UTF-8');
   };
 
+  const handleCsvFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) processCsvFile(file);
+  };
+
+  const handleCsvDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setCsvIsDragging(true);
+  };
+
+  const handleCsvDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setCsvIsDragging(false);
+    }
+  };
+
+  const handleCsvDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setCsvIsDragging(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) processCsvFile(file);
+  };
+
   const handleClearCsvFile = () => {
     setCsvFileName('');
     setParsedCsvCodes([]);
     setDetectedColumn(null);
     setCsvParseError(null);
+    if (csvFileInputRef.current) {
+      csvFileInputRef.current.value = '';
+    }
   };
 
   // Batch import student IDs (from CSV or Manual text)
@@ -847,21 +882,33 @@ export default function InstructorDashboard() {
                   </div>
 
                   {!csvFileName ? (
-                    <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-300 hover:border-emerald-500 hover:bg-emerald-50/20 rounded-2xl cursor-pointer transition-all">
-                      <UploadCloud className="w-8 h-8 text-slate-400 mb-2" />
+                    <div
+                      onDragOver={handleCsvDragOver}
+                      onDragEnter={handleCsvDragOver}
+                      onDragLeave={handleCsvDragLeave}
+                      onDrop={handleCsvDrop}
+                      onClick={() => csvFileInputRef.current?.click()}
+                      className={`flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-2xl cursor-pointer transition-all ${
+                        csvIsDragging
+                          ? 'border-emerald-600 bg-emerald-50 scale-[1.01] ring-4 ring-emerald-500/15'
+                          : 'border-slate-300 hover:border-emerald-500 hover:bg-emerald-50/20'
+                      }`}
+                    >
+                      <UploadCloud className={`w-8 h-8 mb-2 transition-colors ${csvIsDragging ? 'text-emerald-600' : 'text-slate-400'}`} />
                       <span className="text-xs font-bold text-slate-700">
-                        Nhấn để chọn file CSV hoặc kéo thả vào đây
+                        {csvIsDragging ? 'Thả file CSV vào đây ngay...' : 'Nhấn để chọn file CSV hoặc kéo thả vào đây'}
                       </span>
                       <span className="text-[11px] text-slate-400 mt-1">
                         Hỗ trợ file CSV chứa cột: MSSV, Mã SV, student_code, student_id... (hoa hay thường đều được)
                       </span>
                       <input
+                        ref={csvFileInputRef}
                         type="file"
                         accept=".csv,text/csv"
                         className="hidden"
                         onChange={handleCsvFileUpload}
                       />
-                    </label>
+                    </div>
                   ) : (
                     <div className="p-3.5 bg-emerald-50/60 border border-emerald-200 rounded-2xl space-y-2">
                       <div className="flex items-center justify-between">

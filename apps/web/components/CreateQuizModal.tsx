@@ -213,10 +213,9 @@ export default function CreateQuizModal({
     return result;
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const [isQuizFileDragging, setIsQuizFileDragging] = useState(false);
 
+  const processQuizFile = (file: File) => {
     setImportFileName(file.name);
     setImportError(null);
     setImportStatus(null);
@@ -325,6 +324,33 @@ export default function CreateQuizModal({
     };
 
     reader.readAsText(file, 'UTF-8');
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) processQuizFile(file);
+  };
+
+  const handleQuizFileDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsQuizFileDragging(true);
+  };
+
+  const handleQuizFileDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsQuizFileDragging(false);
+    }
+  };
+
+  const handleQuizFileDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsQuizFileDragging(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) processQuizFile(file);
   };
 
   // -------------------------------------------------------------
@@ -1105,17 +1131,27 @@ export default function CreateQuizModal({
 
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-2xl p-6 text-center cursor-pointer bg-slate-50/50 hover:bg-emerald-50/30 transition-all space-y-2"
+                onDragOver={handleQuizFileDragOver}
+                onDragEnter={handleQuizFileDragOver}
+                onDragLeave={handleQuizFileDragLeave}
+                onDrop={handleQuizFileDrop}
+                className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all space-y-2 ${
+                  isQuizFileDragging
+                    ? 'border-emerald-600 bg-emerald-50 scale-[1.01] ring-4 ring-emerald-500/15'
+                    : 'border-slate-300 hover:border-emerald-500 bg-slate-50/50 hover:bg-emerald-50/30'
+                }`}
               >
-                <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto border border-emerald-200">
+                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto border transition-colors ${
+                  isQuizFileDragging ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50 text-emerald-600 border-emerald-200'
+                }`}>
                   <UploadCloud className="w-6 h-6" />
                 </div>
                 <div>
                   <p className="font-bold text-slate-800 text-xs">
-                    Bấm để chọn tệp CSV, Excel (CSV) hoặc JSON từ máy tính
+                    {isQuizFileDragging ? 'Thả file câu hỏi vào đây ngay...' : 'Bấm để chọn tệp CSV, Excel (CSV) hoặc JSON từ máy tính'}
                   </p>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    Hỗ trợ định dạng .csv, .json, .txt (Tự động nhận diện cột và đáp án)
+                    Hỗ trợ kéo thả định dạng .csv, .json, .txt (Tự động nhận diện cột và đáp án)
                   </p>
                 </div>
               </div>

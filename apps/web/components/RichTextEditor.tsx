@@ -514,11 +514,39 @@ function viDuBaiHoc() {
     setShowInsertMenu(false);
   };
 
+  const [isImageDragging, setIsImageDragging] = useState(false);
+
   const handleSelectImageFile = (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      setImageUploadError('Vui lòng chọn tệp hình ảnh hợp lệ.');
+      return;
+    }
     setImageFile(file);
     setImageUploadError(null);
     const objectUrl = URL.createObjectURL(file);
     setImagePreview(objectUrl);
+  };
+
+  const handleImageDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsImageDragging(true);
+  };
+
+  const handleImageDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsImageDragging(false);
+    }
+  };
+
+  const handleImageDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsImageDragging(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleSelectImageFile(file);
   };
 
   const handleConfirmImage = async (e?: React.SyntheticEvent) => {
@@ -1391,7 +1419,15 @@ function viDuBaiHoc() {
                   />
                   <div
                     onClick={() => imageFileInputRef.current?.click()}
-                    className="border-2 border-dashed border-slate-200 hover:border-indigo-400 bg-slate-50/60 hover:bg-indigo-50/20 rounded-2xl p-6 text-center cursor-pointer transition-colors"
+                    onDragOver={handleImageDragOver}
+                    onDragEnter={handleImageDragOver}
+                    onDragLeave={handleImageDragLeave}
+                    onDrop={handleImageDrop}
+                    className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
+                      isImageDragging
+                        ? 'border-indigo-600 bg-indigo-50 scale-[1.01] ring-4 ring-indigo-500/10'
+                        : 'border-slate-200 hover:border-indigo-400 bg-slate-50/60 hover:bg-indigo-50/20'
+                    }`}
                   >
                     {imagePreview ? (
                       <div className="space-y-2">
@@ -1401,14 +1437,18 @@ function viDuBaiHoc() {
                           className="max-h-40 mx-auto rounded-xl object-contain border border-slate-200 shadow-xs"
                         />
                         <p className="text-xs font-bold text-slate-700">{imageFile?.name}</p>
-                        <p className="text-[11px] text-indigo-600 hover:underline">Bấm vào để chọn ảnh khác</p>
+                        <p className="text-[11px] text-indigo-600 hover:underline">Bấm hoặc kéo thả ảnh khác vào đây để thay đổi</p>
                       </div>
                     ) : (
                       <div className="flex flex-col items-center">
-                        <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 text-indigo-600 flex items-center justify-center mb-2.5 shadow-2xs">
+                        <div className={`w-12 h-12 rounded-2xl border flex items-center justify-center mb-2.5 shadow-2xs transition-colors ${
+                          isImageDragging ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white border-slate-200 text-indigo-600'
+                        }`}>
                           <UploadCloud className="w-6 h-6" />
                         </div>
-                        <p className="text-xs font-bold text-slate-800 mb-0.5">Bấm để chọn hoặc kéo thả ảnh vào đây</p>
+                        <p className="text-xs font-bold text-slate-800 mb-0.5">
+                          {isImageDragging ? 'Thả hình ảnh vào đây ngay...' : 'Bấm để chọn hoặc kéo thả ảnh vào đây'}
+                        </p>
                         <p className="text-[11px] text-slate-400">Hỗ trợ định dạng PNG, JPG, WEBP, GIF, SVG (tối đa 10MB)</p>
                       </div>
                     )}
