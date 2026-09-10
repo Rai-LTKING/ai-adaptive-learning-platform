@@ -153,7 +153,7 @@ function parseJsonQuiz(jsonContent: string, fileName: string): QuizParseResult {
         id: `json-q-${qIndex}`,
         index: qIndex,
         content: decodeHtmlEntities(content),
-        options: formattedOpts.map(opt => decodeHtmlEntities(opt)),
+        options: formattedOpts.map((opt: string) => decodeHtmlEntities(opt)),
         correct_answer: correct,
         explanation: decodeHtmlEntities(item.explanation || item.giaiThich || ''),
         detectionMethod: 'KEYWORD_SYNTAX',
