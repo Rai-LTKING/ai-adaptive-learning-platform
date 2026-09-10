@@ -1,6 +1,6 @@
 import AdmZip from 'adm-zip';
 import mammoth from 'mammoth';
-import { ParsedQuestionItem, QuizParseResult } from './types';
+import { ParsedQuestionItem, QuizParseResult, decodeHtmlEntities } from './types';
 
 // Helper to strip XML/HTML tags
 function stripXml(str: string): string {
@@ -452,10 +452,10 @@ export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<Q
     finalQuestions.push({
       id: `parsed-q-${qIndex}`,
       index: qIndex,
-      content: fullQuestionText,
-      options: optionsArray,
+      content: decodeHtmlEntities(fullQuestionText),
+      options: optionsArray.map(opt => decodeHtmlEntities(opt)),
       correct_answer: detectedAnswer,
-      explanation: qb.explanation || '',
+      explanation: decodeHtmlEntities(qb.explanation || ''),
       detectionMethod,
       status: isValid ? 'VALID' : 'WARNING',
       warnings: itemWarnings

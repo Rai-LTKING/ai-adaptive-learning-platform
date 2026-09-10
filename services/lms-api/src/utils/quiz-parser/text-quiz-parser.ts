@@ -1,4 +1,4 @@
-import { ParsedQuestionItem, QuizParseResult } from './types';
+import { ParsedQuestionItem, QuizParseResult, decodeHtmlEntities } from './types';
 
 // Extract Answer Key Table from the end of text
 function extractAnswerKeyMap(fullText: string): Map<number, string> {
@@ -266,10 +266,10 @@ export function parseTextQuiz(rawText: string, fileName: string, fileType = 'TXT
     finalQuestions.push({
       id: `parsed-q-${qIndex}`,
       index: qIndex,
-      content: fullQuestionText,
-      options: optionsArray,
+      content: decodeHtmlEntities(fullQuestionText),
+      options: optionsArray.map(opt => decodeHtmlEntities(opt)),
       correct_answer: detectedAnswer,
-      explanation: qb.explanation || '',
+      explanation: decodeHtmlEntities(qb.explanation || ''),
       detectionMethod,
       status: isValid ? 'VALID' : 'WARNING',
       warnings: itemWarnings

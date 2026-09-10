@@ -53,6 +53,20 @@ interface Props {
   onQuizCreated: () => void;
 }
 
+function decodeHtmlEntities(str: string): string {
+  if (!str) return '';
+  return str
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&apos;/gi, "'")
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/&amp;/gi, '&');
+}
+
 export default function CreateQuizModal({
   isOpen,
   onClose,
@@ -384,7 +398,14 @@ export default function CreateQuizModal({
         const warningCount = parsedData.warningCount ?? 0;
         const fileType = parsedData.fileType || 'DOCX';
 
-        setParsedItems(detectedQuestions);
+        const cleanDetectedQuestions = detectedQuestions.map((q: any) => ({
+          ...q,
+          content: decodeHtmlEntities(q.content),
+          options: (q.options || []).map((opt: string) => decodeHtmlEntities(opt)),
+          explanation: decodeHtmlEntities(q.explanation || '')
+        }));
+
+        setParsedItems(cleanDetectedQuestions);
         setParsedResultMeta({
           totalDetected,
           validCount,
@@ -393,7 +414,7 @@ export default function CreateQuizModal({
           fileName: file.name
         });
 
-        const mappedDrafts: QuestionDraft[] = detectedQuestions.map((q: any) => ({
+        const mappedDrafts: QuestionDraft[] = cleanDetectedQuestions.map((q: any) => ({
           content: q.content,
           options: q.options && q.options.length >= 4 ? q.options : [...(q.options || []), '', '', '', ''].slice(0, 4),
           correct_answer: q.correct_answer || 'A',
