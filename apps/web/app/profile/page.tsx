@@ -331,7 +331,7 @@ export default function ProfilePage() {
             }`}
           >
             <Award className="w-4 h-4" />
-            {user.role === 'STUDENT' ? 'Kết Quả Học Tập & Phân Tích AI' : 'Kết Quả Học Tập & Giảng Dạy'}
+            {user.role === 'STUDENT' ? 'Kết Quả Học Tập' : 'Kết Quả Giảng Dạy'}
           </button>
         </div>
 
@@ -982,38 +982,49 @@ export default function ProfilePage() {
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {academicsData?.courses && academicsData.courses.length > 0 ? (
-                          academicsData.courses.map((c: any) => (
-                            <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
-                              <td className="py-3.5 px-4">
-                                <Link
-                                  href={`/courses/${c.id}`}
-                                  className="font-bold text-slate-900 hover:text-brand-600 transition-colors"
-                                >
-                                  {c.title}
-                                </Link>
-                                <span className="block text-xs font-mono text-slate-400">{c.code || c.id.slice(0, 8)}</span>
-                              </td>
-                              <td className="py-3.5 px-3 text-center font-bold text-slate-700">{c.total_enrolled}</td>
-                              <td className="py-3.5 px-3 text-center font-bold text-emerald-600">{c.passed_count}</td>
-                              <td className="py-3.5 px-3 text-center font-bold text-red-500">{c.failed_count}</td>
-                              <td className="py-3.5 px-3 text-center">
-                                <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
-                                  {c.pass_rate}%
-                                </span>
-                              </td>
-                              <td className="py-3.5 px-3 text-center font-mono font-bold text-brand-600">
-                                {c.average_grade}
-                              </td>
-                              <td className="py-3.5 px-4 text-right">
-                                <Link
-                                  href={`/courses/${c.id}`}
-                                  className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-xl transition-all"
-                                >
-                                  Ma Trận Điểm <ChevronRight className="w-3.5 h-3.5" />
-                                </Link>
-                              </td>
-                            </tr>
-                          ))
+                          academicsData.courses.map((c: any) => {
+                            const courseId = c.id || c.course_id || '';
+                            const courseTitle = c.title || c.course_title || 'Khóa học';
+                            const courseCode = c.code || c.course_code || (courseId ? courseId.slice(0, 8) : '—');
+                            const totalEnrolled = c.total_enrolled ?? c._count?.enrollments ?? 0;
+                            const passedCount = c.passed_count ?? 0;
+                            const failedCount = c.failed_count ?? 0;
+                            const passRate = c.pass_rate ?? 0;
+                            const avgGrade = c.average_grade ?? c.average_score ?? '0.00';
+
+                            return (
+                              <tr key={courseId} className="hover:bg-slate-50/70 transition-colors">
+                                <td className="py-3.5 px-4">
+                                  <Link
+                                    href={`/courses/${courseId}`}
+                                    className="font-bold text-slate-900 hover:text-brand-600 transition-colors"
+                                  >
+                                    {courseTitle}
+                                  </Link>
+                                  <span className="block text-xs font-mono text-slate-400">{courseCode}</span>
+                                </td>
+                                <td className="py-3.5 px-3 text-center font-bold text-slate-700">{totalEnrolled}</td>
+                                <td className="py-3.5 px-3 text-center font-bold text-emerald-600">{passedCount}</td>
+                                <td className="py-3.5 px-3 text-center font-bold text-red-500">{failedCount}</td>
+                                <td className="py-3.5 px-3 text-center">
+                                  <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
+                                    {passRate}%
+                                  </span>
+                                </td>
+                                <td className="py-3.5 px-3 text-center font-mono font-bold text-brand-600">
+                                  {avgGrade}
+                                </td>
+                                <td className="py-3.5 px-4 text-right">
+                                  <Link
+                                    href={`/courses/${courseId}`}
+                                    className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-xl transition-all"
+                                  >
+                                    Ma Trận Điểm <ChevronRight className="w-3.5 h-3.5" />
+                                  </Link>
+                                </td>
+                              </tr>
+                            );
+                          })
                         ) : (
                           <tr>
                             <td colSpan={7} className="py-8 text-center text-slate-400">
@@ -1047,41 +1058,50 @@ export default function ProfilePage() {
 
                     <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
                       {academicsData?.atRiskStudents && academicsData.atRiskStudents.length > 0 ? (
-                        academicsData.atRiskStudents.map((st: any) => (
-                          <div
-                            key={`${st.course_id}-${st.student_id}`}
-                            className="p-3 bg-amber-50/50 hover:bg-amber-50 rounded-2xl border border-amber-100 flex items-center justify-between transition-colors"
-                          >
-                            <div>
-                              <Link
-                                href={`/profile/${st.student_id}`}
-                                className="text-sm font-bold text-slate-900 hover:text-brand-600 transition-colors block"
-                              >
-                                {st.full_name || 'Học viên'}
-                              </Link>
-                              <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
-                                <span>{st.student_code || 'Chưa cấp mã'}</span>
-                                <span>•</span>
-                                <span className="line-clamp-1">{st.course_title}</span>
-                              </div>
-                            </div>
-                            <div className="text-right flex items-center gap-3">
+                        academicsData.atRiskStudents.map((st: any) => {
+                          const studentId = st.student_id || st.student?.id || '';
+                          const studentName = st.full_name || st.student?.full_name || 'Học viên';
+                          const studentCode = st.student_code || st.student?.student_code || 'Chưa cấp mã';
+                          const courseTitle = st.course_title || st.course?.title || '';
+                          const studentScore = st.grade ?? st.final_score;
+                          const studentProgress = st.progress ?? st.progress_percentage ?? 0;
+
+                          return (
+                            <div
+                              key={`${st.course_id}-${studentId}`}
+                              className="p-3 bg-amber-50/50 hover:bg-amber-50 rounded-2xl border border-amber-100 flex items-center justify-between transition-colors"
+                            >
                               <div>
-                                <span className="text-xs font-bold text-red-600 block">
-                                  {st.grade !== null ? `${st.grade} đ` : 'Chưa có điểm'}
-                                </span>
-                                <span className="text-[11px] text-slate-500">Tiến độ: {st.progress}%</span>
+                                <Link
+                                  href={`/profile/${studentId}`}
+                                  className="text-sm font-bold text-slate-900 hover:text-brand-600 transition-colors block"
+                                >
+                                  {studentName}
+                                </Link>
+                                <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+                                  <span>{studentCode}</span>
+                                  <span>•</span>
+                                  <span className="line-clamp-1">{courseTitle}</span>
+                                </div>
                               </div>
-                              <Link
-                                href={`/profile/${st.student_id}`}
-                                className="p-1.5 bg-white border border-slate-200 rounded-lg text-slate-500 hover:text-brand-600 hover:border-brand-200 shadow-sm"
-                                title="Xem hồ sơ học viên"
-                              >
-                                <ChevronRight className="w-4 h-4" />
-                              </Link>
+                              <div className="text-right flex items-center gap-3">
+                                <div>
+                                  <span className="text-xs font-bold text-red-600 block">
+                                    {studentScore !== null && studentScore !== undefined ? `${studentScore} đ` : 'Chưa có điểm'}
+                                  </span>
+                                  <span className="text-[11px] text-slate-500">Tiến độ: {studentProgress}%</span>
+                                </div>
+                                <Link
+                                  href={`/profile/${studentId}`}
+                                  className="p-1.5 bg-white border border-slate-200 rounded-lg text-slate-500 hover:text-brand-600 hover:border-brand-200 shadow-sm"
+                                  title="Xem hồ sơ học viên"
+                                >
+                                  <ChevronRight className="w-4 h-4" />
+                                </Link>
+                              </div>
                             </div>
-                          </div>
-                        ))
+                          );
+                        })
                       ) : (
                         <div className="py-6 text-center text-xs text-slate-400">
                           Tuyệt vời! Không có học viên nào nằm trong danh sách cần cảnh báo sớm.
@@ -1109,38 +1129,46 @@ export default function ProfilePage() {
 
                     <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
                       {academicsData?.topStudents && academicsData.topStudents.length > 0 ? (
-                        academicsData.topStudents.map((st: any) => (
-                          <div
-                            key={`${st.course_id}-${st.student_id}`}
-                            className="p-3 bg-emerald-50/50 hover:bg-emerald-50 rounded-2xl border border-emerald-100 flex items-center justify-between transition-colors"
-                          >
-                            <div>
-                              <Link
-                                href={`/profile/${st.student_id}`}
-                                className="text-sm font-bold text-slate-900 hover:text-brand-600 transition-colors block"
-                              >
-                                {st.full_name || 'Học viên'}
-                              </Link>
-                              <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
-                                <span>{st.student_code || 'Chưa cấp mã'}</span>
-                                <span>•</span>
-                                <span className="line-clamp-1">{st.course_title}</span>
+                        academicsData.topStudents.map((st: any) => {
+                          const studentId = st.student_id || st.student?.id || '';
+                          const studentName = st.full_name || st.student?.full_name || 'Học viên';
+                          const studentCode = st.student_code || st.student?.student_code || 'Chưa cấp mã';
+                          const courseTitle = st.course_title || st.course?.title || '';
+                          const studentScore = st.grade ?? st.final_score;
+
+                          return (
+                            <div
+                              key={`${st.course_id}-${studentId}`}
+                              className="p-3 bg-emerald-50/50 hover:bg-emerald-50 rounded-2xl border border-emerald-100 flex items-center justify-between transition-colors"
+                            >
+                              <div>
+                                <Link
+                                  href={`/profile/${studentId}`}
+                                  className="text-sm font-bold text-slate-900 hover:text-brand-600 transition-colors block"
+                                >
+                                  {studentName}
+                                </Link>
+                                <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+                                  <span>{studentCode}</span>
+                                  <span>•</span>
+                                  <span className="line-clamp-1">{courseTitle}</span>
+                                </div>
+                              </div>
+                              <div className="text-right flex items-center gap-3">
+                                <span className="text-sm font-black text-emerald-600 bg-white px-2.5 py-1 rounded-xl border border-emerald-200 shadow-sm">
+                                  {studentScore !== null && studentScore !== undefined ? `${studentScore} đ` : '—'}
+                                </span>
+                                <Link
+                                  href={`/profile/${studentId}`}
+                                  className="p-1.5 bg-white border border-slate-200 rounded-lg text-slate-500 hover:text-brand-600 hover:border-brand-200 shadow-sm"
+                                  title="Xem hồ sơ học viên"
+                                >
+                                  <ChevronRight className="w-4 h-4" />
+                                </Link>
                               </div>
                             </div>
-                            <div className="text-right flex items-center gap-3">
-                              <span className="text-sm font-black text-emerald-600 bg-white px-2.5 py-1 rounded-xl border border-emerald-200 shadow-sm">
-                                {st.grade} đ
-                              </span>
-                              <Link
-                                href={`/profile/${st.student_id}`}
-                                className="p-1.5 bg-white border border-slate-200 rounded-lg text-slate-500 hover:text-brand-600 hover:border-brand-200 shadow-sm"
-                                title="Xem hồ sơ học viên"
-                              >
-                                <ChevronRight className="w-4 h-4" />
-                              </Link>
-                            </div>
-                          </div>
-                        ))
+                          );
+                        })
                       ) : (
                         <div className="py-6 text-center text-xs text-slate-400">
                           Chưa có học viên nào đạt mốc điểm xuất sắc (&ge; 8.5).

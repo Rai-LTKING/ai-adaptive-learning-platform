@@ -425,9 +425,14 @@ gradeRouter.get(
             if (calc.finalScore >= 8.5) {
               topStudents.push({
                 student: enr.user,
+                student_id: enr.user?.id,
+                full_name: enr.user?.full_name,
+                student_code: enr.user?.student_code,
+                avatar_url: enr.user?.avatar_url,
                 course_id: c.id,
                 course_title: c.title,
                 final_score: calc.finalScore,
+                grade: calc.finalScore,
                 letter: conversion.letter,
               });
             }
@@ -436,11 +441,17 @@ gradeRouter.get(
             if (calc.finalScore < 5.0) {
               atRiskStudents.push({
                 student: enr.user,
+                student_id: enr.user?.id,
+                full_name: enr.user?.full_name,
+                student_code: enr.user?.student_code,
+                avatar_url: enr.user?.avatar_url,
                 course_id: c.id,
                 course_title: c.title,
                 final_score: calc.finalScore,
+                grade: calc.finalScore,
                 letter: conversion.letter,
                 reason: 'Điểm tổng kết môn hiện tại dưới 5.0',
+                progress: enr.progress_percentage,
                 progress_percentage: enr.progress_percentage,
               });
             }
@@ -448,11 +459,17 @@ gradeRouter.get(
             // At risk because inactive / low progress
             atRiskStudents.push({
               student: enr.user,
+              student_id: enr.user?.id,
+              full_name: enr.user?.full_name,
+              student_code: enr.user?.student_code,
+              avatar_url: enr.user?.avatar_url,
               course_id: c.id,
               course_title: c.title,
               final_score: null,
+              grade: null,
               letter: 'I',
               reason: `Tiến độ học mới đạt ${enr.progress_percentage}%, chưa hoàn thành các bài thi`,
+              progress: enr.progress_percentage,
               progress_percentage: enr.progress_percentage,
             });
           }
@@ -476,19 +493,23 @@ gradeRouter.get(
         }
 
         courseAnalytics.push({
+          id: c.id,
           course_id: c.id,
+          title: c.title,
           course_title: c.title,
+          code: c.course_code || `COURSE_${c.id.slice(0, 6).toUpperCase()}`,
           course_code: c.course_code || `COURSE_${c.id.slice(0, 6).toUpperCase()}`,
           status: c.status,
           total_enrolled: enrollments.length,
           total_assessments: assessments.length,
           graded_students_count: studentFinalScores.length,
           average_score: avgScore,
+          average_grade: avgScore !== null ? avgScore : '0.00',
           highest_score: maxScore,
           lowest_score: minScore,
           passed_count: coursePassedCount,
           failed_count: courseFailedCount,
-          pass_rate: passRate,
+          pass_rate: passRate !== null ? passRate : 0,
         });
       }
 
@@ -509,8 +530,15 @@ gradeRouter.get(
             totalCourses: courses.length,
             totalStudents: totalEnrolledStudents,
             totalCompleted: totalCompletedStudents,
-            overallAverageGrade: overallAvg,
-            overallPassRate: overallPassRate,
+            overallAverageGrade: overallAvg !== null ? overallAvg : '0.00',
+            overallPassRate: overallPassRate !== null ? overallPassRate : 0,
+          },
+          overallStats: {
+            totalCourses: courses.length,
+            totalStudents: totalEnrolledStudents,
+            totalCompleted: totalCompletedStudents,
+            overallAverageGrade: overallAvg !== null ? overallAvg : '0.00',
+            overallPassRate: overallPassRate !== null ? overallPassRate : 0,
           },
           courses: courseAnalytics,
           topStudents: topStudents.slice(0, 10),
