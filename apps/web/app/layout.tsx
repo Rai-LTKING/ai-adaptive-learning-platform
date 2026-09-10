@@ -1,5 +1,6 @@
 import './globals.css';
 import Navbar from '../components/Navbar';
+import ActiveQuizResumePopup from '../components/ActiveQuizResumePopup';
 import { AuthProvider } from '../lib/auth-context';
 import { ModalProvider } from '../lib/modal-context';
 
@@ -19,6 +20,7 @@ export default function RootLayout({
         <AuthProvider>
           <ModalProvider>
             <Navbar />
+            <ActiveQuizResumePopup />
             <main className="flex-1">{children}</main>
             <footer className="border-t border-slate-200 bg-white py-8 text-center text-xs text-slate-500">
               <div className="max-w-7xl mx-auto px-4">

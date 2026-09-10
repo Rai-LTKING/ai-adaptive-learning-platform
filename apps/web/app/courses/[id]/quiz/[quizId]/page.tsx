@@ -57,6 +57,7 @@ export default function QuizTakePage() {
 
   const isTeacherMode = user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN';
   const sessionKey = user && !isTeacherMode ? `lms_quiz_session_${user.id}_${quizId}` : null;
+  const activeQuizKey = user && !isTeacherMode ? `lms_active_quiz_${user.id}` : null;
 
   // Helper to build prepared questions with optional shuffle
   const prepareQuestions = (rawQuestions: any[], shouldShuffle: boolean): PreparedQuestion[] => {
@@ -127,6 +128,7 @@ export default function QuizTakePage() {
             // Student: Restore or init quiz session from localStorage
             setQuestionsList(prepareQuestions(qz.questions, Boolean(qz.shuffle_options)));
             const sKey = user ? `lms_quiz_session_${user.id}_${quizId}` : `lms_quiz_session_${quizId}`;
+            const actKey = user ? `lms_active_quiz_${user.id}` : null;
             const savedRaw = typeof window !== 'undefined' ? localStorage.getItem(sKey) : null;
 
             if (savedRaw) {
@@ -138,6 +140,10 @@ export default function QuizTakePage() {
                 if (remaining <= 0) {
                   setTimeLeft(0);
                   if (session.answers) setSelectedAnswers(session.answers);
+                  if (actKey && typeof window !== 'undefined') {
+                    localStorage.removeItem(actKey);
+                    window.dispatchEvent(new Event('activeQuizUpdated'));
+                  }
                   // Auto-submit expired session
                   setTimeout(() => {
                     handleSubmit(session.answers || {});
@@ -145,27 +151,65 @@ export default function QuizTakePage() {
                 } else {
                   setTimeLeft(remaining);
                   if (session.answers) setSelectedAnswers(session.answers);
+                  if (actKey && typeof window !== 'undefined') {
+                    localStorage.setItem(actKey, JSON.stringify({
+                      quizId,
+                      courseId,
+                      quizTitle: qz.title,
+                      startTime: session.startTime,
+                      durationSeconds: session.durationSeconds,
+                      answers: session.answers || {},
+                      totalQuestions: qz.questions?.length || 0,
+                    }));
+                    window.dispatchEvent(new Event('activeQuizUpdated'));
+                  }
                 }
               } catch {
                 setTimeLeft(defaultDuration);
+                const now = Date.now();
                 if (typeof window !== 'undefined') {
                   localStorage.setItem(sKey, JSON.stringify({
                     quizId,
-                    startTime: Date.now(),
+                    startTime: now,
                     durationSeconds: defaultDuration,
                     answers: {}
                   }));
+                  if (actKey) {
+                    localStorage.setItem(actKey, JSON.stringify({
+                      quizId,
+                      courseId,
+                      quizTitle: qz.title,
+                      startTime: now,
+                      durationSeconds: defaultDuration,
+                      answers: {},
+                      totalQuestions: qz.questions?.length || 0,
+                    }));
+                    window.dispatchEvent(new Event('activeQuizUpdated'));
+                  }
                 }
               }
             } else {
               setTimeLeft(defaultDuration);
+              const now = Date.now();
               if (typeof window !== 'undefined') {
                 localStorage.setItem(sKey, JSON.stringify({
                   quizId,
-                  startTime: Date.now(),
+                  startTime: now,
                   durationSeconds: defaultDuration,
                   answers: {}
                 }));
+                if (actKey) {
+                  localStorage.setItem(actKey, JSON.stringify({
+                    quizId,
+                    courseId,
+                    quizTitle: qz.title,
+                    startTime: now,
+                    durationSeconds: defaultDuration,
+                    answers: {},
+                    totalQuestions: qz.questions?.length || 0,
+                  }));
+                  window.dispatchEvent(new Event('activeQuizUpdated'));
+                }
               }
             }
           }
@@ -178,7 +222,7 @@ export default function QuizTakePage() {
     }
 
     if (quizId) loadQuiz();
-  }, [quizId, user, authLoading, router]);
+  }, [quizId, user, authLoading, router, courseId]);
 
   // 2. Real-time Countdown Timer with Session Sync
   useEffect(() => {
@@ -252,6 +296,18 @@ export default function QuizTakePage() {
         } catch {}
       }
 
+      if (activeQuizKey && typeof window !== 'undefined') {
+        try {
+          const raw = localStorage.getItem(activeQuizKey);
+          if (raw) {
+            const act = JSON.parse(raw);
+            act.answers = next;
+            localStorage.setItem(activeQuizKey, JSON.stringify(act));
+            window.dispatchEvent(new Event('activeQuizUpdated'));
+          }
+        } catch {}
+      }
+
       return next;
     });
   };
@@ -279,6 +335,10 @@ export default function QuizTakePage() {
         if (sessionKey && typeof window !== 'undefined') {
           localStorage.removeItem(sessionKey);
         }
+        if (activeQuizKey && typeof window !== 'undefined') {
+          localStorage.removeItem(activeQuizKey);
+          window.dispatchEvent(new Event('activeQuizUpdated'));
+        }
         setResult(res.data);
       }
     } catch (err: any) {
@@ -293,14 +353,27 @@ export default function QuizTakePage() {
     setSelectedAnswers({});
     if (quiz) {
       const duration = (quiz.time_limit || 10) * 60;
+      const now = Date.now();
       setTimeLeft(duration);
       if (sessionKey && typeof window !== 'undefined') {
         localStorage.setItem(sessionKey, JSON.stringify({
           quizId,
-          startTime: Date.now(),
+          startTime: now,
           durationSeconds: duration,
           answers: {}
         }));
+      }
+      if (activeQuizKey && typeof window !== 'undefined') {
+        localStorage.setItem(activeQuizKey, JSON.stringify({
+          quizId,
+          courseId,
+          quizTitle: quiz.title,
+          startTime: now,
+          durationSeconds: duration,
+          answers: {},
+          totalQuestions: quiz.questions?.length || 0,
+        }));
+        window.dispatchEvent(new Event('activeQuizUpdated'));
       }
       setQuestionsList(prepareQuestions(quiz.questions, Boolean(quiz.shuffle_options)));
     }
