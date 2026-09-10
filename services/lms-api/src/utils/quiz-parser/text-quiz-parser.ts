@@ -130,7 +130,25 @@ export function parseTextQuiz(rawText: string, fileName: string, fileType = 'TXT
       continue;
     }
 
+    // If next line is a prompt (e.g. "Select one:"), current line is definitely a question!
+    if (i + 1 < lines.length && isPrompt(lines[i + 1])) {
+      commitQuestion();
+      pendingQuestion = line.replace(/^(?:câu|question|q)?\s*\d+[\.\:\)\/\s]\s*/i, '').trim() || line;
+      continue;
+    }
+
     if (isPrompt(line)) {
+      continue;
+    }
+
+    // Lookahead: If current line is followed by "b." or "B.", and currentOptions is empty, current line is Option A
+    const nextIsOptionB = i + 1 < lines.length && /^[B|b][\.\:\)]\s*/.test(lines[i + 1].trim());
+    if (nextIsOptionB && currentOptions.length === 0 && pendingQuestion && !/^[A-D][\.\:\)]/i.test(line)) {
+      currentOptions.push({
+        letter: 'A',
+        text: line.trim(),
+        hasStar: line.startsWith('*')
+      });
       continue;
     }
 
@@ -159,19 +177,30 @@ export function parseTextQuiz(rawText: string, fileName: string, fileType = 'TXT
         text: content,
         hasStar
       });
+
+      if (currentOptions.length === 4) {
+        commitQuestion();
+      }
       continue;
     }
 
-    // Check question start: "1. Text", "10.Which...", "Câu 1: Text", "Question 1:"
-    const questionMatch = line.match(/^(?:câu|question|q)?\s*(\d+)[\.\:\)\/]\s*(.*)$/i);
-    if (questionMatch) {
+    // Check question start: "1. Text", "10.Which...", "Câu 1: Text", "Question 1:", or "46 Which..."
+    const questionMatch = line.match(/^(?:câu|question|q)?\s*(\d+)[\.\:\)\/\s]\s*(.*)$/i);
+    if (questionMatch && (questionMatch[2] || '').trim().length > 0) {
       commitQuestion();
-      pendingQuestion = questionMatch[2] || line;
+      pendingQuestion = questionMatch[2].trim();
+      continue;
+    }
+
+    // If options >= 2 and a regular non-option line appears, start next question
+    if (currentOptions.length >= 2) {
+      commitQuestion();
+      pendingQuestion = line;
       continue;
     }
 
     // If options are being gathered, multiline text belongs to the current option!
-    if (currentOptions.length > 0) {
+    if (currentOptions.length > 0 && currentOptions.length < 4) {
       const lastOpt = currentOptions[currentOptions.length - 1];
       lastOpt.text += (lastOpt.text ? ' ' : '') + line;
       continue;
