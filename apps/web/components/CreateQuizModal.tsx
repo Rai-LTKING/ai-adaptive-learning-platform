@@ -1313,9 +1313,6 @@ export default function CreateQuizModal({
                           ? 'Thả tệp tài liệu câu hỏi vào đây...'
                           : 'Kéo thả hoặc bấm để chọn tệp tài liệu câu hỏi từ máy tính'}
                       </p>
-                      <p className="text-[11px] text-slate-500 mt-1">
-                        Hỗ trợ đa định dạng: <span className="font-semibold text-blue-700">.DOCX (Word)</span>, <span className="font-semibold text-rose-700">.PDF</span>, <span className="font-semibold text-slate-700">.TXT</span>, <span className="font-semibold text-emerald-700">.CSV</span>, <span className="font-semibold text-brand-700">.JSON</span>
-                      </p>
                     </div>
                   </>
                 )}
