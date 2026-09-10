@@ -153,6 +153,364 @@ function computeWeightedFinalScore(
   };
 }
 
+export function getGradeConversion(scoreOn10: number | null): {
+  letter: string;
+  gpa4: number | null;
+  classification: string;
+  isPassed: boolean;
+} {
+  if (scoreOn10 === null) {
+    return { letter: 'I', gpa4: null, classification: 'Chưa hoàn thành', isPassed: false };
+  }
+  if (scoreOn10 >= 8.5) return { letter: 'A', gpa4: 4.0, classification: 'Xuất sắc', isPassed: true };
+  if (scoreOn10 >= 8.0) return { letter: 'B+', gpa4: 3.5, classification: 'Giỏi', isPassed: true };
+  if (scoreOn10 >= 7.0) return { letter: 'B', gpa4: 3.0, classification: 'Khá', isPassed: true };
+  if (scoreOn10 >= 6.5) return { letter: 'C+', gpa4: 2.5, classification: 'Trung bình khá', isPassed: true };
+  if (scoreOn10 >= 5.5) return { letter: 'C', gpa4: 2.0, classification: 'Trung bình', isPassed: true };
+  if (scoreOn10 >= 5.0) return { letter: 'D+', gpa4: 1.5, classification: 'Trung bình yếu', isPassed: true };
+  if (scoreOn10 >= 4.0) return { letter: 'D', gpa4: 1.0, classification: 'Yếu (Đạt)', isPassed: true };
+  return { letter: 'F', gpa4: 0.0, classification: 'Kém (Không đạt)', isPassed: false };
+}
+
+/**
+ * GET /api/grades/student/academic-transcript
+ * Complete Academic Transcript for a student (Personal view or Instructor/Admin inspecting student)
+ */
+gradeRouter.get(
+  '/student/academic-transcript',
+  authenticateToken,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const user = req.user!;
+      const requestedStudentId = (req.query.student_id as string) || user.id;
+
+      // Privacy guard: A student can only view their own transcript
+      if (user.role === Role.STUDENT && requestedStudentId !== user.id) {
+        return res.status(403).json({
+          success: false,
+          message: 'Bạn không có quyền xem kết quả học tập của sinh viên khác.',
+        });
+      }
+
+      const studentUser = await prisma.users.findUnique({
+        where: { id: requestedStudentId },
+        include: {
+          student: true,
+        },
+      });
+
+      if (!studentUser) {
+        return res.status(404).json({ success: false, message: 'Không tìm thấy thông tin sinh viên.' });
+      }
+
+      // Fetch all enrollments
+      const enrollments = await prisma.enrollments.findMany({
+        where: { user_id: requestedStudentId },
+        include: {
+          course: {
+            include: {
+              instructor: {
+                select: { id: true, full_name: true, academic_title: true, email: true },
+              },
+              assessments: {
+                orderBy: [{ weight: 'asc' }, { created_at: 'asc' }],
+              },
+            },
+          },
+        },
+        orderBy: { enrolled_at: 'desc' },
+      });
+
+      const courseResults: any[] = [];
+      let totalScoreSum10 = 0;
+      let totalGpaSum4 = 0;
+      let gradedCoursesCount = 0;
+      let totalPassedCredits = 0;
+      const DEFAULT_CREDITS_PER_COURSE = 3; // Chuẩn 3 tín chỉ mỗi môn học
+
+      for (const enr of enrollments) {
+        const course = enr.course;
+        const assessments = course.assessments || [];
+
+        // Fetch grades of this student for this course
+        const grades = await prisma.grades.findMany({
+          where: {
+            assessment: { course_id: course.id },
+            user_id: requestedStudentId,
+          },
+        });
+
+        const gradesMap = new Map<string, number>();
+        for (const g of grades) {
+          gradesMap.set(g.assessment_id, g.score);
+        }
+
+        const calc = computeWeightedFinalScore(assessments, gradesMap);
+        const conversion = getGradeConversion(calc.finalScore);
+
+        if (conversion.isPassed) {
+          totalPassedCredits += DEFAULT_CREDITS_PER_COURSE;
+        }
+
+        if (calc.finalScore !== null) {
+          totalScoreSum10 += calc.finalScore;
+          if (conversion.gpa4 !== null) totalGpaSum4 += conversion.gpa4;
+          gradedCoursesCount++;
+        }
+
+        courseResults.push({
+          enrollment_id: enr.id,
+          course_id: course.id,
+          course_title: course.title,
+          course_code: course.course_code || `COURSE_${course.id.slice(0, 6).toUpperCase()}`,
+          thumbnail_url: course.thumbnail_url,
+          instructor: course.instructor,
+          credits: DEFAULT_CREDITS_PER_COURSE,
+          progress_percentage: enr.progress_percentage,
+          status: enr.status,
+          enrolled_at: enr.enrolled_at,
+          calculation: {
+            regularAvg: calc.regularAvg,
+            regularCount: calc.regularCount,
+            midtermScore: calc.midtermScore,
+            finalExamScore: calc.finalExamScore,
+            finalScore: calc.finalScore,
+            isPendingFinal: calc.isPendingFinal,
+            totalWeightWithGrades: calc.totalWeightWithGrades,
+          },
+          conversion,
+          assessments: assessments.map((a) => ({
+            id: a.id,
+            title: a.title,
+            type: a.type,
+            max_score: a.max_score,
+            weight: a.weight,
+            score: gradesMap.get(a.id) ?? null,
+          })),
+        });
+      }
+
+      const gpa10 = gradedCoursesCount > 0 ? Math.round((totalScoreSum10 / gradedCoursesCount) * 100) / 100 : null;
+      const gpa4 = gradedCoursesCount > 0 ? Math.round((totalGpaSum4 / gradedCoursesCount) * 100) / 100 : null;
+      const overallRanking = gpa10 !== null
+        ? (gpa10 >= 8.5 ? 'Xuất sắc' : gpa10 >= 8.0 ? 'Giỏi' : gpa10 >= 7.0 ? 'Khá' : gpa10 >= 5.5 ? 'Trung bình' : 'Yếu')
+        : 'Đang theo học';
+
+      return res.json({
+        success: true,
+        data: {
+          student: {
+            id: studentUser.id,
+            full_name: studentUser.full_name,
+            email: studentUser.email,
+            avatar_url: studentUser.avatar_url,
+            student_code: studentUser.student_code,
+            major: studentUser.student?.major,
+            class_name: studentUser.student?.class_name,
+          },
+          summary: {
+            totalCourses: enrollments.length,
+            gradedCoursesCount,
+            gpa10,
+            gpa4,
+            totalPassedCredits,
+            ranking: overallRanking,
+          },
+          courses: courseResults,
+        },
+      });
+    } catch (error: any) {
+      console.error('Error fetching academic transcript:', error);
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  }
+);
+
+/**
+ * GET /api/grades/instructor/teaching-analytics
+ * Overall Teaching & Student Learning Analytics for an Instructor across their courses
+ */
+gradeRouter.get(
+  '/instructor/teaching-analytics',
+  authenticateToken,
+  requireRole([Role.INSTRUCTOR, Role.ADMIN]),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const user = req.user!;
+      const whereCourse: any = user.role === Role.ADMIN ? {} : { instructor_id: user.id };
+
+      const courses = await prisma.courses.findMany({
+        where: whereCourse,
+        include: {
+          enrollments: {
+            include: {
+              user: {
+                select: { id: true, full_name: true, student_code: true, email: true, avatar_url: true },
+              },
+            },
+          },
+          assessments: true,
+        },
+        orderBy: { created_at: 'desc' },
+      });
+
+      let totalEnrolledStudents = 0;
+      let totalCompletedStudents = 0;
+      let totalClassScoresSum = 0;
+      let totalScoredClassesCount = 0;
+      let totalPassingStudents = 0;
+      let totalEvaluatedStudents = 0;
+
+      const courseAnalytics: any[] = [];
+      const atRiskStudents: any[] = [];
+      const topStudents: any[] = [];
+
+      for (const c of courses) {
+        const enrollments = c.enrollments || [];
+        const assessments = c.assessments || [];
+        totalEnrolledStudents += enrollments.length;
+
+        // Fetch all grades for this course
+        const allGrades = await prisma.grades.findMany({
+          where: { assessment: { course_id: c.id } },
+        });
+
+        // Group grades by student
+        const studentGradesMap = new Map<string, Map<string, number>>();
+        for (const g of allGrades) {
+          if (!studentGradesMap.has(g.user_id)) {
+            studentGradesMap.set(g.user_id, new Map());
+          }
+          studentGradesMap.get(g.user_id)!.set(g.assessment_id, g.score);
+        }
+
+        const studentFinalScores: number[] = [];
+        let coursePassedCount = 0;
+        let courseFailedCount = 0;
+
+        for (const enr of enrollments) {
+          if (enr.status === EnrollmentStatus.COMPLETED) {
+            totalCompletedStudents++;
+          }
+
+          const sMap = studentGradesMap.get(enr.user_id) || new Map();
+          const calc = computeWeightedFinalScore(assessments, sMap);
+          const conversion = getGradeConversion(calc.finalScore);
+
+          if (calc.finalScore !== null) {
+            studentFinalScores.push(calc.finalScore);
+            totalEvaluatedStudents++;
+
+            if (conversion.isPassed) {
+              coursePassedCount++;
+              totalPassingStudents++;
+            } else {
+              courseFailedCount++;
+            }
+
+            // Top performers (score >= 8.5)
+            if (calc.finalScore >= 8.5) {
+              topStudents.push({
+                student: enr.user,
+                course_id: c.id,
+                course_title: c.title,
+                final_score: calc.finalScore,
+                letter: conversion.letter,
+              });
+            }
+
+            // At risk (< 5.0)
+            if (calc.finalScore < 5.0) {
+              atRiskStudents.push({
+                student: enr.user,
+                course_id: c.id,
+                course_title: c.title,
+                final_score: calc.finalScore,
+                letter: conversion.letter,
+                reason: 'Điểm tổng kết môn hiện tại dưới 5.0',
+                progress_percentage: enr.progress_percentage,
+              });
+            }
+          } else if (enr.progress_percentage < 30) {
+            // At risk because inactive / low progress
+            atRiskStudents.push({
+              student: enr.user,
+              course_id: c.id,
+              course_title: c.title,
+              final_score: null,
+              letter: 'I',
+              reason: `Tiến độ học mới đạt ${enr.progress_percentage}%, chưa hoàn thành các bài thi`,
+              progress_percentage: enr.progress_percentage,
+            });
+          }
+        }
+
+        const avgScore =
+          studentFinalScores.length > 0
+            ? Math.round((studentFinalScores.reduce((a, b) => a + b, 0) / studentFinalScores.length) * 100) / 100
+            : null;
+
+        const maxScore = studentFinalScores.length > 0 ? Math.max(...studentFinalScores) : null;
+        const minScore = studentFinalScores.length > 0 ? Math.min(...studentFinalScores) : null;
+        const passRate =
+          studentFinalScores.length > 0
+            ? Math.round((coursePassedCount / studentFinalScores.length) * 100)
+            : null;
+
+        if (avgScore !== null) {
+          totalClassScoresSum += avgScore;
+          totalScoredClassesCount++;
+        }
+
+        courseAnalytics.push({
+          course_id: c.id,
+          course_title: c.title,
+          course_code: c.course_code || `COURSE_${c.id.slice(0, 6).toUpperCase()}`,
+          status: c.status,
+          total_enrolled: enrollments.length,
+          total_assessments: assessments.length,
+          graded_students_count: studentFinalScores.length,
+          average_score: avgScore,
+          highest_score: maxScore,
+          lowest_score: minScore,
+          passed_count: coursePassedCount,
+          failed_count: courseFailedCount,
+          pass_rate: passRate,
+        });
+      }
+
+      const overallAvg =
+        totalScoredClassesCount > 0
+          ? Math.round((totalClassScoresSum / totalScoredClassesCount) * 100) / 100
+          : null;
+
+      const overallPassRate =
+        totalEvaluatedStudents > 0
+          ? Math.round((totalPassingStudents / totalEvaluatedStudents) * 100)
+          : null;
+
+      return res.json({
+        success: true,
+        data: {
+          summary: {
+            totalCourses: courses.length,
+            totalStudents: totalEnrolledStudents,
+            totalCompleted: totalCompletedStudents,
+            overallAverageGrade: overallAvg,
+            overallPassRate: overallPassRate,
+          },
+          courses: courseAnalytics,
+          topStudents: topStudents.slice(0, 10),
+          atRiskStudents: atRiskStudents.slice(0, 15),
+        },
+      });
+    } catch (error: any) {
+      console.error('Error fetching teaching analytics:', error);
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  }
+);
+
 /**
  * GET /api/courses/:courseId/grades/gradebook
  * Course Gradebook (Instructor: full matrix; Student: personal grades only)

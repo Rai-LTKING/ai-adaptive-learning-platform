@@ -716,6 +716,125 @@ router.get('/profile', authenticateToken, async (req: AuthenticatedRequest, res)
   }
 });
 
+// View any user's profile by ID (Students & Instructors can view each other)
+router.get('/profile/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const targetUser = await prisma.users.findUnique({
+      where: { id },
+      include: {
+        student: true,
+        instructor: true,
+        instructed_courses: {
+          select: {
+            id: true,
+            title: true,
+            course_code: true,
+            thumbnail_url: true,
+            status: true,
+            level: true,
+            created_at: true,
+            _count: {
+              select: { enrollments: true, lessons: true },
+            },
+          },
+          orderBy: { created_at: 'desc' },
+        },
+        enrollments: {
+          include: {
+            course: {
+              select: {
+                id: true,
+                title: true,
+                course_code: true,
+                thumbnail_url: true,
+                instructor: {
+                  select: { id: true, full_name: true, academic_title: true },
+                },
+              },
+            },
+          },
+          orderBy: { enrolled_at: 'desc' },
+        },
+        _count: {
+          select: {
+            enrollments: true,
+            instructed_courses: true,
+          },
+        },
+      },
+    });
+
+    if (!targetUser) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng này.' });
+    }
+
+    const { password_hash, ...safeData } = targetUser;
+    return res.json({ success: true, data: { profile: safeData } });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.get('/users/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const targetUser = await prisma.users.findUnique({
+      where: { id },
+      include: {
+        student: true,
+        instructor: true,
+        instructed_courses: {
+          select: {
+            id: true,
+            title: true,
+            course_code: true,
+            thumbnail_url: true,
+            status: true,
+            level: true,
+            created_at: true,
+            _count: {
+              select: { enrollments: true, lessons: true },
+            },
+          },
+          orderBy: { created_at: 'desc' },
+        },
+        enrollments: {
+          include: {
+            course: {
+              select: {
+                id: true,
+                title: true,
+                course_code: true,
+                thumbnail_url: true,
+                instructor: {
+                  select: { id: true, full_name: true, academic_title: true },
+                },
+              },
+            },
+          },
+          orderBy: { enrolled_at: 'desc' },
+        },
+        _count: {
+          select: {
+            enrollments: true,
+            instructed_courses: true,
+          },
+        },
+      },
+    });
+
+    if (!targetUser) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng này.' });
+    }
+
+    const { password_hash, ...safeData } = targetUser;
+    return res.json({ success: true, data: { profile: safeData, user: safeData } });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 router.put('/profile', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
     const userId = req.user!.id;
