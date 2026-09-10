@@ -1,9 +1,10 @@
+import AdmZip from 'adm-zip';
 import mammoth from 'mammoth';
 import { ParsedQuestionItem, QuizParseResult } from './types';
 
-// Helper to strip HTML tags while keeping text
-function stripHtml(html: string): string {
-  return html
+// Helper to strip XML/HTML tags
+function stripXml(str: string): string {
+  return str
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
@@ -15,15 +16,9 @@ function stripHtml(html: string): string {
     .trim();
 }
 
-// Helper to check if a block of HTML contains bold or underline styling
-function hasBoldOrUnderline(html: string): boolean {
-  return /<(?:strong|b|u)[\s>]/i.test(html);
-}
-
-// Extract Answer Key Table from the end of document (e.g., "1.A  2.B  3.C" or "1-A, 2-B")
+// Extract Answer Key Table from the end of document
 function extractAnswerKeyMap(fullText: string): Map<number, string> {
   const answerMap = new Map<number, string>();
-  
   const keyHeaderMatch = fullText.search(/(?:bảng\s*đáp\s*án|đáp\s*án\s*tham\s*khảo|answer\s*key|bảng\s*kết\s*quả)/i);
   if (keyHeaderMatch === -1) return answerMap;
 
@@ -41,11 +36,21 @@ function extractAnswerKeyMap(fullText: string): Map<number, string> {
   return answerMap;
 }
 
+interface ParsedParagraph {
+  text: string;
+  isRed: boolean;
+  isHighlight: boolean;
+  isBold: boolean;
+  isUnderline: boolean;
+}
+
 interface RawOptionItem {
   letter: string;
-  html: string;
   text: string;
-  isStyled: boolean;
+  isRed: boolean;
+  isHighlight: boolean;
+  isBold: boolean;
+  isUnderline: boolean;
 }
 
 interface RawQuestionBlock {
@@ -57,20 +62,103 @@ interface RawQuestionBlock {
 }
 
 export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<QuizParseResult> {
-  const options = {
-    styleMap: [
-      "u => u",
-      "b => strong",
-      "i => em",
-      "strike => s"
-    ]
-  };
+  let paragraphs: ParsedParagraph[] = [];
+  let answerKeyMap = new Map<number, string>();
 
-  const mammothResult = await mammoth.convertToHtml({ buffer }, options);
-  const rawHtml = mammothResult.value || '';
-  const warnings: string[] = [];
+  // 1. Try direct OpenXML parsing via AdmZip to preserve Font Colors (Red) & Highlights
+  try {
+    const zip = new AdmZip(buffer);
+    const xml = zip.readAsText('word/document.xml');
 
-  if (!rawHtml.trim()) {
+    if (xml && xml.length > 0) {
+      answerKeyMap = extractAnswerKeyMap(stripXml(xml));
+
+      const pRegex = /<w:p(?:\s+[^>]*)?>([\s\S]*?)<\/w:p>/g;
+      let pMatch: RegExpExecArray | null;
+
+      while ((pMatch = pRegex.exec(xml)) !== null) {
+        const pContent = pMatch[1];
+        const rRegex = /<w:r(?:\s+[^>]*)?>([\s\S]*?)<\/w:r>/g;
+        let rMatch: RegExpExecArray | null;
+        let pText = '';
+        let isRed = false;
+        let isHighlight = false;
+        let isBold = false;
+        let isUnderline = false;
+
+        while ((rMatch = rRegex.exec(pContent)) !== null) {
+          const rContent = rMatch[1];
+          const tMatch = rContent.match(/<w:t(?:\s+[^>]*)?>([\s\S]*?)<\/w:t>/);
+          if (tMatch) {
+            pText += tMatch[1];
+
+            // Check non-default font colors (red, green, dark red, etc. used for answers)
+            const cMatch = rContent.match(/<w:color[^>]*w:val="([^"]+)"/i);
+            if (cMatch) {
+              const val = cMatch[1].toLowerCase();
+              if (
+                val === 'ff0000' ||
+                val === 'c00000' ||
+                val.startsWith('ff') ||
+                val === 'red' ||
+                val === '6aa84f' ||
+                val === '00b050' ||
+                (val !== '000000' && val !== 'auto' && !val.startsWith('3435') && !val.startsWith('001a') && !val.startsWith('2f64'))
+              ) {
+                isRed = true;
+              }
+            }
+
+            // Check text highlight (yellow, cyan, red, green, etc.)
+            const hMatch = rContent.match(/<w:highlight[^>]*w:val="([^"]+)"/i);
+            if (hMatch && hMatch[1].toLowerCase() !== 'none') {
+              isHighlight = true;
+            }
+
+            // Check bold & underline
+            if (/<w:b(?:\s+[^>]*)?\/>|<w:b[ >]/i.test(rContent)) isBold = true;
+            if (/<w:u[^>]*w:val="(?:single|words|thick|double)"/i.test(rContent)) isUnderline = true;
+          }
+        }
+
+        pText = pText.trim();
+        if (pText) {
+          paragraphs.push({ text: pText, isRed, isHighlight, isBold, isUnderline });
+        }
+      }
+    }
+  } catch (zipErr) {
+    console.warn('AdmZip parse failed, falling back to mammoth...', zipErr);
+  }
+
+  // 2. Fallback to mammoth if direct XML yielded no paragraphs
+  if (paragraphs.length === 0) {
+    const mammothRes = await mammoth.convertToHtml({ buffer }, {
+      styleMap: ["u => u", "b => strong", "i => em", "strike => s"]
+    });
+    const html = mammothRes.value || '';
+    const rawBlocks = html
+      .split(/<\/(?:p|div|li|tr)>/i)
+      .map(b => b.replace(/^<(?:p|div|li|tr)[^>]*>/i, '').trim())
+      .filter(Boolean);
+
+    answerKeyMap = extractAnswerKeyMap(stripXml(html));
+
+    for (const block of rawBlocks) {
+      const text = stripXml(block);
+      if (text) {
+        paragraphs.push({
+          text,
+          isRed: false,
+          isHighlight: false,
+          isBold: /<(?:strong|b)[\s>]/i.test(block),
+          isUnderline: /<u[\s>]/i.test(block)
+        });
+      }
+    }
+  }
+
+  if (paragraphs.length === 0) {
     return {
       fileName,
       fileType: 'DOCX',
@@ -78,202 +166,201 @@ export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<Q
       validCount: 0,
       warningCount: 0,
       questions: [],
-      generalWarnings: ['Tệp Word không chứa nội dung văn bản hoặc bị mã hóa.']
+      generalWarnings: ['Tệp Word không chứa nội dung văn bản.']
     };
   }
 
-  // Split into paragraph/block tokens
-  const rawBlocks = rawHtml
-    .split(/<\/(?:p|div|li|tr)>/i)
-    .map(b => b.replace(/^<(?:p|div|li|tr)[^>]*>/i, '').trim())
-    .filter(Boolean);
+  // Split paragraphs where "Select one:" is glued to the end of a question sentence
+  const cleanParas: ParsedParagraph[] = [];
+  for (const p of paragraphs) {
+    const splitMatch = p.text.match(/^(.*?)[\s\.\:]+\s*(select\s+one(?:\s+or\s+more)?[\:\.]?)$/i);
+    if (splitMatch && splitMatch[1].trim().length > 10) {
+      cleanParas.push({ ...p, text: splitMatch[1].trim() });
+      cleanParas.push({ ...p, text: splitMatch[2].trim(), isRed: false, isHighlight: false });
+    } else {
+      cleanParas.push(p);
+    }
+  }
 
-  const fullRawText = stripHtml(rawHtml);
-  const answerKeyMap = extractAnswerKeyMap(fullRawText);
-
-  // Filter prompt lines like "Select one:", "Select one or more:", "Chọn một đáp án:"
-  const isIgnoredPrompt = (t: string) =>
+  const isPrompt = (t: string) =>
     /^(?:select\s+one(?:\s+or\s+more)?|chọn\s+(?:một\s+)?đáp\s+án|choose\s+the\s+correct\s+answer)[\:\.]?$/i.test(t.trim());
 
-  // Filter top-level document title headers
   const isDocHeader = (t: string) =>
     /^(?:bộ\s*câu\s*hỏi|đề\s*thi|đề\s*kiểm\s*tra|trường\s*đại\s*học|khoa\s*cntt|môn\s*học|học\s*phần|thời\s*gian\s*làm\s*bài)\b/i.test(t.trim());
 
   const questionBlocks: RawQuestionBlock[] = [];
-  let pendingQuestionLines: string[] = [];
+  let pendingQuestion: string | null = null;
   let currentOptions: RawOptionItem[] = [];
-  let currentExplicitAns: string | undefined = undefined;
+  let explicitAns: string | undefined = undefined;
   let currentExplanation: string | undefined = undefined;
 
   function commitQuestion() {
-    if (pendingQuestionLines.length === 0 && currentOptions.length === 0) return;
+    if (!pendingQuestion && currentOptions.length === 0) return;
 
-    // Filter out top document headers from the very first question if present
-    if (questionBlocks.length === 0) {
-      pendingQuestionLines = pendingQuestionLines.filter(line => !isDocHeader(line));
+    let content = (pendingQuestion || '').trim();
+    if (questionBlocks.length === 0 && isDocHeader(content)) {
+      content = '';
     }
 
-    const content = pendingQuestionLines.join('\n').trim();
     if (content && currentOptions.length >= 2) {
       questionBlocks.push({
         index: questionBlocks.length + 1,
         questionLines: [content],
         rawOptions: [...currentOptions],
-        explicitAnswer: currentExplicitAns,
+        explicitAnswer: explicitAns,
         explanation: currentExplanation
       });
     }
 
-    pendingQuestionLines = [];
+    pendingQuestion = null;
     currentOptions = [];
-    currentExplicitAns = undefined;
+    explicitAns = undefined;
     currentExplanation = undefined;
   }
 
-  for (let i = 0; i < rawBlocks.length; i++) {
-    const blockHtml = rawBlocks[i];
-    const text = stripHtml(blockHtml);
-    if (!text) continue;
+  for (let i = 0; i < cleanParas.length; i++) {
+    const p = cleanParas[i];
+    const text = p.text;
 
-    // Check if we hit the end-of-file answer key header
+    // Check Answer Key section header at end of document
     if (/^(?:bảng\s*đáp\s*án|đáp\s*án\s*tham\s*khảo|answer\s*key)\b/i.test(text)) {
       commitQuestion();
       break;
     }
 
-    // Check for explicit answer indicator, e.g. "[Đáp án: A]" or "Đáp án: B"
-    const explicitAnsMatch = text.match(/(?:\[?\s*đáp\s*án\s*[\:\=]?\s*([A-D])\s*\]?|key\s*[\:\=]?\s*([A-D]))/i);
-    if (explicitAnsMatch) {
-      currentExplicitAns = (explicitAnsMatch[1] || explicitAnsMatch[2]).toUpperCase();
-      continue;
-    }
-
-    // Check for explanation, e.g. "Giải thích: ..."
-    const explanationMatch = text.match(/^(?:giải\s*thích|lời\s*giải|hướng\s*dẫn\s*giải)\s*[\:\-]\s*(.*)$/i);
-    if (explanationMatch) {
-      currentExplanation = explanationMatch[1];
-      continue;
-    }
-
-    // Ignore filler prompt lines
-    if (isIgnoredPrompt(text)) {
-      continue;
-    }
-
-    // Check if line contains inline multiple options (e.g. "A. Đúng  B. Sai  C. Không rõ  D. Khác")
-    const optionLetterCount = (text.match(/\b[A-D][\.\:\)]/gi) || []).length;
-    if (optionLetterCount >= 2) {
-      const inlineRegex = /(?:^|\s|<[^>]+>)([A-D])[\.\:\)]\s*([\s\S]*?)(?=(?:<[^>]+>)?\s*[A-D][\.\:\)]|$)/gi;
-      let tempMatch: RegExpExecArray | null;
-      const foundOpts: RawOptionItem[] = [];
-
-      while ((tempMatch = inlineRegex.exec(blockHtml)) !== null) {
-        const letter = tempMatch[1].toUpperCase();
-        const contentHtml = tempMatch[2].trim();
-        const cleanContent = stripHtml(contentHtml);
-        if (cleanContent) {
-          foundOpts.push({
-            letter,
-            html: contentHtml,
-            text: cleanContent,
-            isStyled: hasBoldOrUnderline(tempMatch[0])
-          });
+    // Check explicit answer line: e.g. "Answer: 20", "Answer: None of the above", "Đáp án: A"
+    const ansMatch = text.match(/^(?:answer|đáp\s*án|key)\s*[\:\=]\s*(.*)$/i);
+    if (ansMatch) {
+      const val = ansMatch[1].trim();
+      if (/^[A-D]$/i.test(val)) {
+        explicitAns = val.toUpperCase();
+      } else {
+        for (const opt of currentOptions) {
+          if (opt.text.toLowerCase().includes(val.toLowerCase()) || val.toLowerCase().includes(opt.text.toLowerCase())) {
+            explicitAns = opt.letter;
+            break;
+          }
         }
+        if (!explicitAns) explicitAns = 'A';
       }
-
-      if (foundOpts.length >= 2) {
-        // If we encountered 'A' and previous question already has options, commit previous question
-        if (foundOpts.some(o => o.letter === 'A') && currentOptions.length >= 2) {
-          commitQuestion();
-        }
-        for (const opt of foundOpts) {
-          currentOptions.push(opt);
-        }
-        continue;
-      }
+      continue;
     }
 
-    // Check single option pattern: "A. Text", "A: Text", "A) Text", or isolated "A."
-    const singleOptionMatch = text.match(/^([A-D])[\.\:\)]\s*(.*)$/i);
-    if (singleOptionMatch) {
-      const letter = singleOptionMatch[1].toUpperCase();
-      let optText = singleOptionMatch[2].trim();
-      let optHtml = blockHtml;
+    // Check explanation line
+    const expMatch = text.match(/^(?:giải\s*thích|lời\s*giải|hướng\s*dẫn\s*giải)\s*[\:\-]\s*(.*)$/i);
+    if (expMatch) {
+      currentExplanation = expMatch[1];
+      continue;
+    }
 
-      // If this option is 'A' and we already accumulated options for a previous question, commit previous question
+    // If next paragraph is "Select one:", current paragraph is definitely the question statement!
+    if (i + 1 < cleanParas.length && isPrompt(cleanParas[i + 1].text)) {
+      commitQuestion();
+      pendingQuestion = text;
+      continue;
+    }
+
+    // Ignore prompt lines
+    if (isPrompt(text)) {
+      continue;
+    }
+
+    // Check single lettered option: e.g. "A. Text", "a) Text", or isolated "a."
+    const letterOptMatch = text.match(/^([A-D])[\.\:\)]\s*(.*)$/i);
+    if (letterOptMatch) {
+      const letter = letterOptMatch[1].toUpperCase();
+      let optText = letterOptMatch[2].trim();
+      let isOptRed = p.isRed;
+      let isOptHl = p.isHighlight;
+      let isOptBold = p.isBold;
+      let isOptU = p.isUnderline;
+
+      // If this is option 'A' and we already accumulated options from previous question, commit!
       if (letter === 'A' && currentOptions.length >= 2) {
         commitQuestion();
       }
 
-      // If optText is empty (e.g., paragraph only contained "a."), look ahead to next paragraph for option content
-      if (!optText && i + 1 < rawBlocks.length) {
-        const nextText = stripHtml(rawBlocks[i + 1]);
-        if (!/^[A-D][\.\:\)]/i.test(nextText) && !isIgnoredPrompt(nextText)) {
-          optText = nextText;
-          optHtml = rawBlocks[i + 1];
-          i++; // skip next paragraph
+      // If isolated "a.", look ahead to next paragraph for option content
+      if (!optText && i + 1 < cleanParas.length) {
+        const nextP = cleanParas[i + 1];
+        if (!/^[A-D][\.\:\)]/i.test(nextP.text) && !isPrompt(nextP.text) && !/^answer[\:\=]/i.test(nextP.text)) {
+          optText = nextP.text;
+          if (nextP.isRed) isOptRed = true;
+          if (nextP.isHighlight) isOptHl = true;
+          if (nextP.isBold) isOptBold = true;
+          if (nextP.isUnderline) isOptU = true;
+          i++;
         }
       }
 
       currentOptions.push({
         letter,
-        html: optHtml,
         text: optText,
-        isStyled: hasBoldOrUnderline(blockHtml) || hasBoldOrUnderline(optHtml)
+        isRed: isOptRed,
+        isHighlight: isOptHl,
+        isBold: isOptBold,
+        isUnderline: isOptU
       });
-      continue;
-    }
 
-    // If we reach here, it is NOT an option.
-    // Check if it's an explicit question starter like 'Câu 1:', 'Question 1:', '1.'
-    const questionHeaderMatch = text.match(/^(?:câu|question|q)?\s*(\d+)[\.\:\)\/]\s*(.*)$/i);
-    const isExplicitQuestionStart = questionHeaderMatch && (
-      /câu|question|q/i.test(text) ||
-      currentOptions.length >= 2 ||
-      pendingQuestionLines.length === 0
-    );
-
-    if (isExplicitQuestionStart && questionHeaderMatch) {
-      if (currentOptions.length >= 2) {
+      // Once 4 options are reached, auto-commit if next line is not a 5th option
+      if (currentOptions.length === 4) {
         commitQuestion();
       }
-      const qContent = questionHeaderMatch[2] ? questionHeaderMatch[2].trim() : text;
-      pendingQuestionLines.push(qContent || text);
       continue;
     }
 
-    // If options are already gathered for the current question and a non-option line appears:
-    // That indicates the start of a NEW question!
+    // Check unlettered option (e.g. in test bank documents where options don't have A/B/C/D prefixes)
+    const prevWasPrompt = i > 0 && isPrompt(cleanParas[i - 1].text);
+    const prevWasOption = currentOptions.length > 0;
+    const isQuestionEnding = text.endsWith('?') || text.endsWith(':') || /^(?:câu|question|q)?\s*\d+[\.\:\)]/i.test(text);
+
+    if ((prevWasPrompt || prevWasOption) && currentOptions.length < 4 && !isQuestionEnding) {
+      const letters = ['A', 'B', 'C', 'D'];
+      const nextLetter = letters[currentOptions.length];
+      currentOptions.push({
+        letter: nextLetter,
+        text,
+        isRed: p.isRed,
+        isHighlight: p.isHighlight,
+        isBold: p.isBold,
+        isUnderline: p.isUnderline
+      });
+
+      if (currentOptions.length === 4) {
+        commitQuestion();
+      }
+      continue;
+    }
+
+    // Check numbered question starter: "1. Text", "Câu 1: Text", "Question 1:"
+    const qNumberMatch = text.match(/^(?:câu|question|q)?\s*(\d+)[\.\:\)\/]?\s*(.*)$/i);
+    const hasExplicitQWord = /^(?:câu|question|q)\b/i.test(text);
+    const hasDotAfterNumber = /^\d+[\.\:\)]/.test(text);
+
+    if (hasExplicitQWord || hasDotAfterNumber || (qNumberMatch && currentOptions.length >= 2)) {
+      commitQuestion();
+      pendingQuestion = qNumberMatch ? (qNumberMatch[2] || text) : text;
+      continue;
+    }
+
+    // If options >= 2 and another regular line appears, start next question
     if (currentOptions.length >= 2) {
       commitQuestion();
-      pendingQuestionLines.push(text);
+      pendingQuestion = text;
       continue;
     }
 
-    // Otherwise, it is part of the question text (or continuation of question text)
-    if (currentOptions.length === 0) {
-      // Strip bare leading number like "46 Which of the items..."
-      const bareNumberMatch = text.match(/^(\d{1,3})\s+([A-ZÀ-Ỹ].*)$/);
-      if (bareNumberMatch && pendingQuestionLines.length === 0) {
-        pendingQuestionLines.push(bareNumberMatch[2]);
-      } else {
-        pendingQuestionLines.push(text);
-      }
+    // Accumulate question statement
+    if (!pendingQuestion) {
+      pendingQuestion = text;
     } else {
-      // Continuation of last option
-      const lastOpt = currentOptions[currentOptions.length - 1];
-      lastOpt.text += ' ' + text;
-      lastOpt.html += ' ' + blockHtml;
-      if (hasBoldOrUnderline(blockHtml)) {
-        lastOpt.isStyled = true;
-      }
+      pendingQuestion += '\n' + text;
     }
   }
 
-  // Commit last remaining question
   commitQuestion();
 
-  // Convert raw question blocks into standardized ParsedQuestionItem format
+  // Convert raw blocks to final ParsedQuestionItem format
   const finalQuestions: ParsedQuestionItem[] = [];
   let validCount = 0;
   let warningCount = 0;
@@ -282,49 +369,57 @@ export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<Q
     const qb = questionBlocks[i];
     const qIndex = i + 1;
     const itemWarnings: string[] = [];
-
-    // Question content
     const fullQuestionText = qb.questionLines.join('\n').trim();
 
-    // Standardize options & answer detection
     let detectedAnswer: string | null = null;
     let detectionMethod: ParsedQuestionItem['detectionMethod'] = 'MANUAL_REQUIRED';
 
-    // 1. Explicit answer tag (e.g. [Đáp án: A])
+    // 1. Explicit answer tag (e.g. Answer: X or [Đáp án: A])
     if (qb.explicitAnswer) {
       detectedAnswer = qb.explicitAnswer;
       detectionMethod = 'KEYWORD_SYNTAX';
     }
 
-    // 2. Styled option (Bold or Underline)
+    // 2. Red color or Highlight (Highest confidence from Word markup)
     if (!detectedAnswer) {
-      const styledOpts = qb.rawOptions.filter(o => o.isStyled);
-      // Only treat as bold if strictly fewer than all options are styled!
-      // (Avoid false positive when the whole question & all options are bold)
-      if (styledOpts.length === 1) {
-        detectedAnswer = styledOpts[0].letter;
-        detectionMethod = /<u>/i.test(styledOpts[0].html) ? 'UNDERLINE_FORMAT' : 'BOLD_FORMAT';
-      } else if (styledOpts.length > 1 && styledOpts.length < qb.rawOptions.length) {
-        detectedAnswer = styledOpts[0].letter;
-        detectionMethod = 'BOLD_FORMAT';
-        itemWarnings.push(`Phát hiện nhiều đáp án được in đậm (${styledOpts.map(o => o.letter).join(', ')}), chọn tạm ${detectedAnswer}.`);
+      const redOpts = qb.rawOptions.filter(o => o.isRed || o.isHighlight);
+      if (redOpts.length >= 1) {
+        detectedAnswer = redOpts[0].letter;
+        detectionMethod = redOpts[0].isRed ? 'COLOR_FORMAT' as any : 'HIGHLIGHT_FORMAT' as any;
       }
     }
 
-    // 3. Answer key table map from document end
+    // 3. Bold format (only if not all options are bold)
+    if (!detectedAnswer) {
+      const boldOpts = qb.rawOptions.filter(o => o.isBold);
+      if (boldOpts.length === 1 && boldOpts.length < qb.rawOptions.length) {
+        detectedAnswer = boldOpts[0].letter;
+        detectionMethod = 'BOLD_FORMAT';
+      }
+    }
+
+    // 4. Underline format
+    if (!detectedAnswer) {
+      const uOpts = qb.rawOptions.filter(o => o.isUnderline);
+      if (uOpts.length === 1) {
+        detectedAnswer = uOpts[0].letter;
+        detectionMethod = 'UNDERLINE_FORMAT';
+      }
+    }
+
+    // 5. Answer key table from document end
     if (!detectedAnswer && answerKeyMap.has(qb.index)) {
       detectedAnswer = answerKeyMap.get(qb.index)!;
       detectionMethod = 'ANSWER_KEY_TABLE';
     }
 
-    // Build cleaned options array without duplicate "A." prefix
+    // Clean options array without duplicate "A." prefix
     const standardLetters = ['A', 'B', 'C', 'D'];
     const optionsArray: string[] = [];
 
     for (let optIdx = 0; optIdx < Math.max(qb.rawOptions.length, 4); optIdx++) {
       const existingOpt = qb.rawOptions[optIdx];
       if (existingOpt) {
-        // Strip duplicate "A." prefix from text so UI renders cleanly
         const cleanOptText = existingOpt.text.replace(/^[A-D][\.\:\)]\s*/i, '').trim();
         optionsArray.push(cleanOptText || `[Lựa chọn ${standardLetters[optIdx]}]`);
       } else {
@@ -334,7 +429,7 @@ export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<Q
 
     // Fallback if no answer could be detected
     if (!detectedAnswer) {
-      detectedAnswer = 'A'; // default fallback for radio buttons
+      detectedAnswer = 'A';
       detectionMethod = 'MANUAL_REQUIRED';
       itemWarnings.push('Chưa phát hiện đáp án được đánh dấu. Vui lòng bấm chọn đáp án đúng (A/B/C/D) bên dưới.');
     }
@@ -374,6 +469,6 @@ export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<Q
     validCount,
     warningCount,
     questions: finalQuestions,
-    generalWarnings: warnings
+    generalWarnings: []
   };
 }
