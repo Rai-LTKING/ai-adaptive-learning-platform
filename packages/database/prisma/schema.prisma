@@ -246,6 +246,7 @@ model Courses {
   thumbnail_url String?
   status        CourseStatus  @default(DRAFT)
   level         CourseLevel   @default(BEGINNER)
+  is_private    Boolean       @default(false)
   start_date    DateTime?
   end_date      DateTime?
   created_at    DateTime      @default(now())

@@ -73,3 +73,27 @@ export async function uploadFileApi(
   return data.data;
 }
 
+export async function parseQuizFileApi(file: File) {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${API_BASE_URL}/quizzes/parse-file`, {
+    method: 'POST',
+    headers,
+    body: formData,
+  });
+
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.message || 'Không thể phân tích tệp trắc nghiệm.');
+  }
+
+  return data;
+}
+

@@ -70,6 +70,14 @@ router.post('/:courseId', authenticateToken, async (req: AuthenticatedRequest, r
       });
     }
 
+    // Khóa học riêng tư không cho phép tự đăng ký, chỉ có thể tham gia khi được giảng viên thêm vào
+    if (course.is_private) {
+      return res.status(403).json({
+        success: false,
+        message: 'Khóa học này là khóa học riêng tư. Bạn chỉ có thể tham gia khi được giảng viên thêm vào danh sách lớp.',
+      });
+    }
+
     const enrollment = await prisma.enrollments.upsert({
       where: {
         user_id_course_id: {

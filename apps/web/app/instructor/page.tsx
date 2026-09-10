@@ -24,10 +24,17 @@ import {
   Search,
   IdCard,
   Calendar as CalendarIcon,
+  Lock,
+  Globe,
+  FileSpreadsheet,
+  Download,
+  UploadCloud,
+  CheckCheck,
 } from 'lucide-react';
 import MediaUploadInput from '../../components/MediaUploadInput';
 import CalendarView from '../../components/CalendarView';
 import LessonModal from '../../components/LessonModal';
+import { parseStudentCodesFromCsv } from '../../lib/csv-parser';
 
 interface EnrolledStudentItem {
   enrollmentId: string;
@@ -63,6 +70,7 @@ export default function InstructorDashboard() {
   const [newLevel, setNewLevel] = useState('BEGINNER');
   const [newDesc, setNewDesc] = useState('');
   const [newThumbnailUrl, setNewThumbnailUrl] = useState('');
+  const [newIsPrivate, setNewIsPrivate] = useState(false);
   const [creating, setCreating] = useState(false);
 
   // Add Lesson states
@@ -83,9 +91,14 @@ export default function InstructorDashboard() {
   const [addingSingleStudent, setAddingSingleStudent] = useState(false);
   const [studentActionMsg, setStudentActionMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Batch import students to course
+  // Batch import students to course (CSV & Manual)
   const [showImportModal, setShowImportModal] = useState(false);
+  const [importMode, setImportMode] = useState<'csv' | 'manual'>('csv');
   const [importStudentCodesText, setImportStudentCodesText] = useState('');
+  const [csvFileName, setCsvFileName] = useState('');
+  const [parsedCsvCodes, setParsedCsvCodes] = useState<string[]>([]);
+  const [detectedColumn, setDetectedColumn] = useState<string | null>(null);
+  const [csvParseError, setCsvParseError] = useState<string | null>(null);
   const [importingStudents, setImportingStudents] = useState(false);
   const [importResult, setImportResult] = useState<any>(null);
 
@@ -134,6 +147,7 @@ export default function InstructorDashboard() {
           description: newDesc,
           thumbnail_url: newThumbnailUrl || undefined,
           status: 'PUBLISHED',
+          is_private: newIsPrivate,
         }),
       });
 
@@ -142,6 +156,7 @@ export default function InstructorDashboard() {
         setNewTitle('');
         setNewDesc('');
         setNewThumbnailUrl('');
+        setNewIsPrivate(false);
         await loadData();
         showAlert('Tạo khóa học mới thành công!', 'success');
       }
@@ -230,18 +245,117 @@ export default function InstructorDashboard() {
     }
   };
 
-  // Batch import student IDs
+  // Open Import Modal with clean initial state
+  const openImportModal = () => {
+    setShowImportModal(true);
+    setImportResult(null);
+    setCsvParseError(null);
+    setCsvFileName('');
+    setParsedCsvCodes([]);
+    setDetectedColumn(null);
+    setImportStudentCodesText('');
+    setImportMode('csv');
+  };
+
+  const [csvIsDragging, setCsvIsDragging] = useState(false);
+  const csvFileInputRef = React.useRef<HTMLInputElement>(null);
+
+  // Handle CSV file processing
+  const processCsvFile = (file: File) => {
+    if (!file.name.toLowerCase().endsWith('.csv') && file.type !== 'text/csv') {
+      setCsvParseError('Tệp được chọn không phải là định dạng .csv. Vui lòng chọn đúng file CSV.');
+      return;
+    }
+
+    setCsvFileName(file.name);
+    setCsvParseError(null);
+    setImportResult(null);
+
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const text = (evt.target?.result as string) || '';
+      const parseRes = parseStudentCodesFromCsv(text);
+
+      if (parseRes.error && parseRes.validCodes.length === 0) {
+        setCsvParseError(parseRes.error);
+        setParsedCsvCodes([]);
+        setDetectedColumn(null);
+      } else {
+        setParsedCsvCodes(parseRes.validCodes);
+        setDetectedColumn(parseRes.detectedColumnName);
+        if (parseRes.error) {
+          setCsvParseError(parseRes.error);
+        }
+      }
+    };
+    reader.onerror = () => {
+      setCsvParseError('Không thể đọc nội dung file CSV. Vui lòng kiểm tra lại định dạng file.');
+    };
+    reader.readAsText(file, 'UTF-8');
+  };
+
+  const handleCsvFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) processCsvFile(file);
+  };
+
+  const handleCsvDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setCsvIsDragging(true);
+  };
+
+  const handleCsvDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setCsvIsDragging(false);
+    }
+  };
+
+  const handleCsvDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setCsvIsDragging(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) processCsvFile(file);
+  };
+
+  const handleClearCsvFile = () => {
+    setCsvFileName('');
+    setParsedCsvCodes([]);
+    setDetectedColumn(null);
+    setCsvParseError(null);
+    if (csvFileInputRef.current) {
+      csvFileInputRef.current.value = '';
+    }
+  };
+
+  // Batch import student IDs (from CSV or Manual text)
   const handleBatchImportStudents = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!importStudentCodesText.trim() || !managingCourse) return;
+    if (!managingCourse) return;
+
+    const codes =
+      importMode === 'csv'
+        ? parsedCsvCodes
+        : importStudentCodesText
+            .split('\n')
+            .map((line) => line.trim())
+            .filter(Boolean);
+
+    if (codes.length === 0) {
+      showAlert(
+        importMode === 'csv'
+          ? 'Chưa có mã số sinh viên hợp lệ nào được đọc từ file CSV để import.'
+          : 'Vui lòng nhập ít nhất một Mã số học viên.',
+        'warning'
+      );
+      return;
+    }
 
     setImportingStudents(true);
     setImportResult(null);
-
-    const codes = importStudentCodesText
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean);
 
     try {
       const res = await fetchApi(`/enrollments/courses/${managingCourse.id}/import-students`, {
@@ -250,11 +364,19 @@ export default function InstructorDashboard() {
       });
 
       if (res.success) {
-        setImportResult(res.data);
+        setImportResult({
+          ...res.data,
+          validCsvCodesCount: codes.length,
+          detectedColumnName: detectedColumn,
+          sourceFileName: csvFileName,
+        });
         const refresh = await fetchApi(`/enrollments/courses/${managingCourse.id}/students`);
         if (refresh.success) setCourseStudents(refresh.data.students);
         await loadData();
-        showAlert('Import danh sách học viên hoàn tất!', 'success');
+        showAlert(
+          `Import hoàn tất! Đã đọc được ${codes.length} MSSV hợp lệ, thêm thành công ${res.data.addedCount} sinh viên vào lớp.`,
+          'success'
+        );
       }
     } catch (err: any) {
       showAlert(err.message || 'Lỗi khi import danh sách học viên', 'error');
@@ -407,9 +529,20 @@ export default function InstructorDashboard() {
                       <span className="font-bold text-brand-600 bg-brand-50 px-2.5 py-1 rounded-md">
                         {c.category?.name}
                       </span>
-                      <span className="font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-600">
-                        {c.status}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {c.is_private ? (
+                          <span className="font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[10px] flex items-center gap-1">
+                            <Lock className="w-2.5 h-2.5" /> Riêng tư
+                          </span>
+                        ) : (
+                          <span className="font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10px] flex items-center gap-1">
+                            <Globe className="w-2.5 h-2.5" /> Công khai
+                          </span>
+                        )}
+                        <span className="font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-600">
+                          {c.status}
+                        </span>
+                      </div>
                     </div>
 
                     <h3 className="font-bold text-base text-slate-900 line-clamp-2">{c.title}</h3>
@@ -551,13 +684,10 @@ export default function InstructorDashboard() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowImportModal(true);
-                    setImportResult(null);
-                  }}
+                  onClick={openImportModal}
                   className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center justify-center gap-1.5"
                 >
-                  <Upload className="w-4 h-4" /> Mở Hộp Thoại Import Danh Sách
+                  <FileSpreadsheet className="w-4 h-4" /> Import Danh Sách (File CSV)
                 </button>
               </div>
             </div>
@@ -648,65 +778,216 @@ export default function InstructorDashboard() {
         </div>
       )}
 
-      {/* SUB-MODAL: BATCH IMPORT STUDENTS */}
+      {/* SUB-MODAL: BATCH IMPORT STUDENTS VIA CSV OR MANUAL LIST */}
       {showImportModal && managingCourse && (
         <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl space-y-4 relative animate-in zoom-in-95">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl space-y-4 relative animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setShowImportModal(false)}
-              className="absolute top-6 right-6 p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600"
+              className="absolute top-5 right-5 p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-lg font-black text-slate-900">
-              Import Danh Sách Mã Số Học Viên
-            </h3>
-            <p className="text-xs text-slate-500">
-              Dán danh sách mã số sinh viên (mỗi dòng 1 mã số) để ghi danh tự động vào khóa học{' '}
-              <strong>{managingCourse.title}</strong>
-            </p>
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <div className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg">
+                  <FileSpreadsheet className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-black text-slate-900">
+                  Import Danh Sách Học Viên
+                </h3>
+              </div>
+              <p className="text-xs text-slate-500">
+                Thêm danh sách học viên vào khóa học{' '}
+                <strong className="text-slate-800 font-semibold">{managingCourse.title}</strong>
+              </p>
+            </div>
 
+            {/* Mode Switcher */}
+            <div className="flex p-1 bg-slate-100 rounded-xl text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setImportMode('csv')}
+                className={`flex-1 py-1.5 px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                  importMode === 'csv'
+                    ? 'bg-white text-emerald-700 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" /> File CSV (Khuyên dùng)
+              </button>
+              <button
+                type="button"
+                onClick={() => setImportMode('manual')}
+                className={`flex-1 py-1.5 px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                  importMode === 'manual'
+                    ? 'bg-white text-emerald-700 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5" /> Dán Mã Thủ Công
+              </button>
+            </div>
+
+            {/* Result Report Box */}
             {importResult && (
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs space-y-2">
-                <h4 className="font-bold text-slate-900">Kết Quả Import:</h4>
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-extrabold text-slate-900 flex items-center gap-1.5">
+                    <CheckCheck className="w-4 h-4 text-emerald-600" /> Báo Cáo Kết Quả Import:
+                  </h4>
+                  {importResult.validCsvCodesCount !== undefined && (
+                    <span className="text-[11px] font-medium text-slate-500">
+                      MSSV đọc được: <strong className="text-slate-800">{importResult.validCsvCodesCount}</strong>
+                    </span>
+                  )}
+                </div>
+
                 <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="p-2 bg-emerald-50 text-emerald-800 rounded-xl border border-emerald-200">
-                    <span className="font-extrabold text-lg">{importResult.addedCount}</span>
-                    <p className="text-[10px]">Đã ghi danh</p>
+                  <div className="p-2.5 bg-emerald-50 text-emerald-800 rounded-xl border border-emerald-200">
+                    <span className="font-black text-xl leading-tight block">{importResult.addedCount}</span>
+                    <p className="text-[10px] font-bold uppercase mt-0.5 text-emerald-700">Đã Thêm Vào Lớp</p>
                   </div>
-                  <div className="p-2 bg-blue-50 text-blue-800 rounded-xl border border-blue-200">
-                    <span className="font-extrabold text-lg">{importResult.alreadyEnrolledCount}</span>
-                    <p className="text-[10px]">Đã có trong lớp</p>
+                  <div className="p-2.5 bg-blue-50 text-blue-800 rounded-xl border border-blue-200">
+                    <span className="font-black text-xl leading-tight block">{importResult.alreadyEnrolledCount}</span>
+                    <p className="text-[10px] font-bold uppercase mt-0.5 text-blue-700">Đã Có Sẵn</p>
                   </div>
-                  <div className="p-2 bg-amber-50 text-amber-800 rounded-xl border border-amber-200">
-                    <span className="font-extrabold text-lg">{importResult.notFoundCount}</span>
-                    <p className="text-[10px]">Không tìm thấy</p>
+                  <div className="p-2.5 bg-amber-50 text-amber-800 rounded-xl border border-amber-200">
+                    <span className="font-black text-xl leading-tight block">{importResult.notFoundCount}</span>
+                    <p className="text-[10px] font-bold uppercase mt-0.5 text-amber-700">Không Tìm Thấy</p>
                   </div>
                 </div>
+
+                <p className="text-[11px] text-slate-500 italic">
+                  * Tổng cộng: Đã xử lý {importResult.validCsvCodesCount ?? (importResult.addedCount + importResult.alreadyEnrolledCount + importResult.notFoundCount)} mã số học viên.
+                </p>
               </div>
             )}
 
             <form onSubmit={handleBatchImportStudents} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Danh Sách Mã Học Viên (Mỗi dòng 1 mã số)
-                </label>
-                <textarea
-                  rows={6}
-                  required
-                  value={importStudentCodesText}
-                  onChange={(e) => setImportStudentCodesText(e.target.value)}
-                  placeholder="22692271&#10;22692272&#10;22692273"
-                  className="w-full p-3 font-mono text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 text-slate-800"
-                />
-              </div>
+              {importMode === 'csv' ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-bold text-slate-700">
+                      Chọn file CSV danh sách sinh viên
+                    </label>
+                    <a
+                      href="/sample_students_import.csv"
+                      download="sample_students_import.csv"
+                      className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-800 font-bold hover:underline"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Tải file CSV mẫu (nhiều cột)
+                    </a>
+                  </div>
 
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-600">
-                ⚠️ Hệ thống sẽ kiểm tra và chỉ ghi danh những sinh viên đã có tài khoản trong hệ thống. Nếu mã số chưa tồn tại, vui lòng báo Quản trị viên khởi tạo tài khoản sinh viên trước.
-              </div>
+                  {!csvFileName ? (
+                    <div
+                      onDragOver={handleCsvDragOver}
+                      onDragEnter={handleCsvDragOver}
+                      onDragLeave={handleCsvDragLeave}
+                      onDrop={handleCsvDrop}
+                      onClick={() => csvFileInputRef.current?.click()}
+                      className={`flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-2xl cursor-pointer transition-all ${
+                        csvIsDragging
+                          ? 'border-emerald-600 bg-emerald-50 scale-[1.01] ring-4 ring-emerald-500/15'
+                          : 'border-slate-300 hover:border-emerald-500 hover:bg-emerald-50/20'
+                      }`}
+                    >
+                      <UploadCloud className={`w-8 h-8 mb-2 transition-colors ${csvIsDragging ? 'text-emerald-600' : 'text-slate-400'}`} />
+                      <span className="text-xs font-bold text-slate-700">
+                        {csvIsDragging ? 'Thả file CSV vào đây ngay...' : 'Nhấn để chọn file CSV hoặc kéo thả vào đây'}
+                      </span>
+                      <span className="text-[11px] text-slate-400 mt-1">
+                        Hỗ trợ file CSV chứa cột: MSSV, Mã SV, student_code, student_id... (hoa hay thường đều được)
+                      </span>
+                      <input
+                        ref={csvFileInputRef}
+                        type="file"
+                        accept=".csv,text/csv"
+                        className="hidden"
+                        onChange={handleCsvFileUpload}
+                      />
+                    </div>
+                  ) : (
+                    <div className="p-3.5 bg-emerald-50/60 border border-emerald-200 rounded-2xl space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 overflow-hidden">
+                          <FileSpreadsheet className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                          <span className="text-xs font-bold text-slate-800 truncate">{csvFileName}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleClearCsvFile}
+                          className="text-[11px] text-red-600 hover:underline font-semibold flex-shrink-0"
+                        >
+                          Chọn file khác
+                        </button>
+                      </div>
 
-              <div className="flex gap-2 pt-2">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] pt-1 border-t border-emerald-100">
+                        <span className="text-slate-600">
+                          Cột nhận diện: <strong className="text-emerald-800 font-mono">{detectedColumn || 'Tự động quét cột'}</strong>
+                        </span>
+                        <span className="text-slate-400">•</span>
+                        <span className="text-slate-600">
+                          Mã hợp lệ đọc được: <strong className="text-emerald-700 font-bold">{parsedCsvCodes.length}</strong>
+                        </span>
+                      </div>
+
+                      {parsedCsvCodes.length > 0 && (
+                        <div className="pt-1">
+                          <p className="text-[10px] text-slate-500 font-semibold mb-1">Xem trước các mã số:</p>
+                          <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto">
+                            {parsedCsvCodes.slice(0, 15).map((code) => (
+                              <span
+                                key={code}
+                                className="px-1.5 py-0.5 bg-white border border-emerald-200 rounded text-[10px] font-mono text-emerald-900 font-bold"
+                              >
+                                {code}
+                              </span>
+                            ))}
+                            {parsedCsvCodes.length > 15 && (
+                              <span className="text-[10px] text-slate-400 self-center">
+                                +{parsedCsvCodes.length - 15} mã khác
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {csvParseError && (
+                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800 flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                      <span>{csvParseError}</span>
+                    </div>
+                  )}
+
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-500">
+                    💡 <strong>Lưu ý:</strong> Bộ lọc tự động nhận diện cột MSSV kể cả viết hoa hay thường (ví dụ: <code>MSSV</code>, <code>mssv</code>, <code>Mã SV</code>, <code>student_code</code>). File mẫu bao gồm cả các cột STT, Họ tên, Email, Lớp, v.v.
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <label className="block text-xs font-bold text-slate-700">
+                    Danh Sách Mã Học Viên (Mỗi dòng 1 mã số)
+                  </label>
+                  <textarea
+                    rows={5}
+                    value={importStudentCodesText}
+                    onChange={(e) => setImportStudentCodesText(e.target.value)}
+                    placeholder="22692271&#10;22692272&#10;22692273"
+                    className="w-full p-3 font-mono text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 text-slate-800"
+                  />
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-500">
+                    ⚠️ Hệ thống sẽ kiểm tra và chỉ ghi danh những sinh viên đã có tài khoản trong hệ thống.
+                  </div>
+                </div>
+              )}
+
+              <div className="flex gap-2 pt-2 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setShowImportModal(false)}
@@ -716,10 +997,19 @@ export default function InstructorDashboard() {
                 </button>
                 <button
                   type="submit"
-                  disabled={importingStudents}
-                  className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-md shadow-emerald-500/20 transition-all disabled:opacity-60"
+                  disabled={importingStudents || (importMode === 'csv' && parsedCsvCodes.length === 0)}
+                  className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-md shadow-emerald-500/20 transition-all disabled:opacity-50 flex items-center justify-center gap-1.5"
                 >
-                  {importingStudents ? 'Đang ghi danh...' : 'Thực Hiện Import'}
+                  {importingStudents ? (
+                    'Đang xử lý import...'
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      {importMode === 'csv'
+                        ? `Import ${parsedCsvCodes.length > 0 ? `(${parsedCsvCodes.length} MSSV)` : ''}`
+                        : 'Thực Hiện Import'}
+                    </>
+                  )}
                 </button>
               </div>
             </form>
@@ -795,6 +1085,45 @@ export default function InstructorDashboard() {
                   placeholder="https://... hoặc tải ảnh bìa từ máy tính"
                   helperText="Tải ảnh bìa từ thiết bị hoặc dán liên kết ảnh từ mạng"
                 />
+              </div>
+
+              {/* Toggle Khóa học riêng tư */}
+              <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/80 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
+                        newIsPrivate ? 'bg-amber-100 text-amber-700' : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {newIsPrivate ? <Lock className="w-4 h-4" /> : <Globe className="w-4 h-4" />}
+                    </div>
+                    <div>
+                      <span className="font-bold text-slate-800 text-xs block">
+                        Khóa học riêng tư (Private Course)
+                      </span>
+                      <span className="text-[11px] text-slate-500 block">
+                        {newIsPrivate
+                          ? 'Chỉ học viên được giảng viên thêm vào danh sách lớp mới có thể xem và học.'
+                          : 'Công khai hiển thị trên trang chủ và danh mục khóa học.'}
+                      </span>
+                    </div>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={newIsPrivate}
+                      onChange={(e) => setNewIsPrivate(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                  </label>
+                </div>
+                {newIsPrivate && (
+                  <p className="text-[10px] text-amber-900 bg-amber-50/90 p-2.5 rounded-xl border border-amber-200/80 leading-relaxed">
+                    🔒 <strong>Khóa học riêng tư</strong>: Sẽ không xuất hiện tại trang chủ hoặc danh mục tìm kiếm. Sinh viên không thể tự đăng ký mà chỉ có thể tham gia khi được giảng viên thêm qua <strong>Quản lý học viên</strong> hoặc <strong>Import danh sách</strong>.
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-4">

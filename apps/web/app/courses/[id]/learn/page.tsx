@@ -211,29 +211,40 @@ export default function CourseLearnPage() {
     <div className="flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-slate-100">
       {/* Top Banner for Free Preview Mode */}
       {!hasFullAccess && (
-        <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white px-4 sm:px-6 py-2.5 shadow-md flex flex-wrap items-center justify-between gap-3 shrink-0 z-10 border-b border-emerald-500">
+        <div
+          className={`text-white px-4 sm:px-6 py-2.5 shadow-md flex flex-wrap items-center justify-between gap-3 shrink-0 z-10 border-b ${
+            course.is_private
+              ? 'bg-gradient-to-r from-amber-700 via-orange-700 to-amber-800 border-amber-600'
+              : 'bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 border-emerald-500'
+          }`}
+        >
           <div className="flex items-center gap-2.5">
-            <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[11px] font-black uppercase tracking-wider backdrop-blur-xs">
-              Học Thử Miễn Phí
+            <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[11px] font-black uppercase tracking-wider backdrop-blur-xs flex items-center gap-1">
+              {course.is_private ? <Lock className="w-3 h-3" /> : null}
+              {course.is_private ? 'Khóa Học Riêng Tư' : 'Học Thử Miễn Phí'}
             </span>
             <p className="text-xs sm:text-sm font-semibold">
-              Bạn đang học thử các bài học miễn phí. Hãy đăng ký khóa học để mở khóa toàn bộ {course.lessons?.length || 0} bài học, bài tập & thi trắc nghiệm!
+              {course.is_private
+                ? 'Đây là khóa học riêng tư. Bạn chỉ có thể truy cập toàn bộ nội dung khi được giảng viên thêm vào danh sách lớp.'
+                : `Bạn đang học thử các bài học miễn phí. Hãy đăng ký khóa học để mở khóa toàn bộ ${course.lessons?.length || 0} bài học, bài tập & thi trắc nghiệm!`}
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              onClick={handleEnroll}
-              disabled={enrolling}
-              className="px-4 py-1.5 bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-black rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-              {enrolling ? 'Đang ghi danh...' : 'Đăng Ký Khóa Học Ngay'}
-            </button>
+            {!course.is_private && (
+              <button
+                onClick={handleEnroll}
+                disabled={enrolling}
+                className="px-4 py-1.5 bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-black rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                {enrolling ? 'Đang ghi danh...' : 'Đăng Ký Khóa Học Ngay'}
+              </button>
+            )}
             <Link
               href={`/courses/${courseId}`}
-              className="px-3 py-1.5 bg-emerald-700/60 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-all"
+              className="px-3 py-1.5 bg-black/20 hover:bg-black/30 text-white text-xs font-bold rounded-xl transition-all"
             >
-              Xem giới thiệu
+              Xem thông tin khóa học
             </Link>
           </div>
         </div>
@@ -412,13 +423,15 @@ export default function CourseLearnPage() {
                 <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
                 <span>{previewAlertMsg}</span>
               </div>
-              <button
-                onClick={handleEnroll}
-                disabled={enrolling}
-                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shrink-0 transition-colors cursor-pointer"
-              >
-                {enrolling ? 'Đang đăng ký...' : 'Đăng Ký Khóa Học'}
-              </button>
+              {!course.is_private && (
+                <button
+                  onClick={handleEnroll}
+                  disabled={enrolling}
+                  className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shrink-0 transition-colors cursor-pointer"
+                >
+                  {enrolling ? 'Đang đăng ký...' : 'Đăng Ký Khóa Học'}
+                </button>
+              )}
             </div>
           )}
 
@@ -442,7 +455,7 @@ export default function CourseLearnPage() {
                   </h1>
                 </div>
 
-                {!hasFullAccess && (
+                {!hasFullAccess && !course.is_private && (
                   <button
                     onClick={handleEnroll}
                     disabled={enrolling}
@@ -537,7 +550,7 @@ export default function CourseLearnPage() {
                         </>
                       )}
                     </button>
-                  ) : (
+                  ) : !course.is_private ? (
                     <button
                       type="button"
                       onClick={handleEnroll}
@@ -547,7 +560,7 @@ export default function CourseLearnPage() {
                       <Sparkles className="w-4 h-4" />
                       {enrolling ? 'Đang ghi danh...' : 'Đăng ký khóa học để lưu tiến độ hoàn thành'}
                     </button>
-                  )}
+                  ) : null}
                 </div>
 
                 {/* Show current lesson quiz OR first available course quiz */}
