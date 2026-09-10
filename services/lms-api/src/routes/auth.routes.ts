@@ -7,6 +7,7 @@ import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { sendOtpEmail } from '../services/mail.service';
 import { createAndStoreOtp, verifyOtpCode } from '../services/otp.service';
+import { generateStudentCode } from '../utils/student-code.util';
 
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'khoaluanlms_jwt_secret_key_2026_tuantiep';
@@ -166,20 +167,38 @@ router.post('/verify-otp', async (req, res) => {
       });
     }
 
-    const isInstructor = meta.role === 'INSTRUCTOR';
+    const userRole = (meta.role as Role) || Role.STUDENT;
+    const isInstructor = userRole === 'INSTRUCTOR';
+    const isStudent = userRole === Role.STUDENT;
     const instructorStatus = isInstructor ? 'PENDING' : 'APPROVED';
+
+    // Tự động cấp mã sinh viên duy nhất 8 chữ số (2 số đầu là năm hiện tại, VD 26xxxxxx)
+    let studentCode: string | null = null;
+    if (isStudent) {
+      studentCode = await generateStudentCode(prisma);
+    }
 
     const newUser = await prisma.users.create({
       data: {
         email: normalizedEmail,
         password_hash: meta.password_hash,
         full_name: meta.full_name,
-        role: (meta.role as Role) || Role.STUDENT,
+        role: userRole,
+        student_code: studentCode,
         avatar_url: meta.avatar_url,
         is_verified: true,
         instructor_status: instructorStatus,
         must_change_password: false,
         first_login_completed: true,
+        ...(isStudent && studentCode
+          ? {
+              student: {
+                create: {
+                  student_code: studentCode,
+                },
+              },
+            }
+          : {}),
       },
       select: {
         id: true,
@@ -200,13 +219,23 @@ router.post('/verify-otp', async (req, res) => {
       success: true,
       message: isInstructor
         ? 'Xác thực email thành công! Hồ sơ Giảng viên của bạn đã được gửi tới Ban Quản Trị để phê duyệt.'
-        : 'Xác thực OTP thành công! Tài khoản của bạn đã được kích hoạt.',
+        : `Xác thực OTP thành công! Tài khoản sinh viên của bạn đã được kích hoạt với Mã số sinh viên: ${studentCode}.`,
       data: {
         user: newUser,
         accessToken,
         refreshToken,
       },
     });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Endpoint lấy trước mã sinh viên tự động
+router.get('/generate-student-code', async (req, res) => {
+  try {
+    const studentCode = await generateStudentCode(prisma);
+    return res.json({ success: true, data: { studentCode } });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }
@@ -851,34 +880,40 @@ router.get('/admin/students', authenticateToken, requireRole([Role.ADMIN]), asyn
   }
 });
 
-// Tạo 1 Student bằng Mã số học viên
+// Tạo 1 Student bằng Mã số học viên (nếu để trống mã số, hệ thống sẽ tự sinh mã 8 số)
 router.post('/admin/students', authenticateToken, requireRole([Role.ADMIN]), async (req, res) => {
   try {
     const { student_code, full_name, email, phone, gender, major, class_name } = req.body;
 
-    if (!student_code || !full_name) {
+    if (!full_name || !String(full_name).trim()) {
       return res.status(400).json({
         success: false,
-        message: 'Mã số học viên và Họ tên là thông tin bắt buộc.',
+        message: 'Họ và tên học viên là thông tin bắt buộc.',
       });
     }
 
-    const cleanCode = String(student_code).trim();
     const cleanName = String(full_name).trim();
     const normalizedEmail = email ? String(email).trim().toLowerCase() : null;
 
-    // Kiểm tra trùng student_code
-    const existingCode = await prisma.users.findFirst({
-      where: {
-        OR: [{ student_code: cleanCode }, { student: { student_code: cleanCode } }],
-      },
-    });
+    let cleanCode = student_code ? String(student_code).trim() : '';
 
-    if (existingCode) {
-      return res.status(400).json({
-        success: false,
-        message: `Mã số học viên "${cleanCode}" đã tồn tại trong hệ thống.`,
+    if (!cleanCode) {
+      // Tự động cấp mã sinh viên 8 chữ số với tiền tố 2 số cuối năm hiện tại (VD: 26xxxxxx)
+      cleanCode = await generateStudentCode(prisma);
+    } else {
+      // Kiểm tra trùng student_code khi admin nhập thủ công
+      const existingCode = await prisma.users.findFirst({
+        where: {
+          OR: [{ student_code: cleanCode }, { student: { student_code: cleanCode } }],
+        },
       });
+
+      if (existingCode) {
+        return res.status(400).json({
+          success: false,
+          message: `Mã số học viên "${cleanCode}" đã tồn tại trong hệ thống.`,
+        });
+      }
     }
 
     // Nếu có email, kiểm tra trùng email
@@ -1229,17 +1264,31 @@ router.post('/admin/create-user', authenticateToken, requireRole([Role.ADMIN]), 
     const salt = await bcrypt.genSalt(10);
     const password_hash = await bcrypt.hash(validatedData.password, salt);
 
+    let studentCode = validatedData.student_code ? validatedData.student_code.trim() : null;
+    if (validatedData.role === 'STUDENT' && !studentCode) {
+      studentCode = await generateStudentCode(prisma);
+    }
+
     const newUser = await prisma.users.create({
       data: {
         email: normalizedEmail,
         password_hash,
         full_name: validatedData.full_name,
         role: validatedData.role,
-        student_code: validatedData.student_code || null,
+        student_code: studentCode,
         instructor_code: validatedData.instructor_code || null,
         is_verified: true,
         instructor_status: validatedData.role === 'INSTRUCTOR' ? 'APPROVED' : 'APPROVED',
         avatar_url: `https://ui-avatars.com/api/?name=${encodeURIComponent(validatedData.full_name)}&background=random`,
+        ...(validatedData.role === 'STUDENT' && studentCode
+          ? {
+              student: {
+                create: {
+                  student_code: studentCode,
+                },
+              },
+            }
+          : {}),
       },
       select: {
         id: true,

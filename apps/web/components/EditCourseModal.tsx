@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, Save, Loader2, BookOpen, Sparkles } from 'lucide-react';
+import { X, Save, Loader2, BookOpen, Sparkles, Lock, Globe } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 import { fetchApi } from '../lib/api';
 import MediaUploadInput from './MediaUploadInput';
@@ -26,6 +26,7 @@ export default function EditCourseModal({
   const [level, setLevel] = useState<'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED'>('BEGINNER');
   const [status, setStatus] = useState<'DRAFT' | 'PUBLISHED' | 'ARCHIVED'>('PUBLISHED');
   const [thumbnailUrl, setThumbnailUrl] = useState('');
+  const [isPrivate, setIsPrivate] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [saving, setSaving] = useState(false);
@@ -39,6 +40,7 @@ export default function EditCourseModal({
       setLevel(course.level || 'BEGINNER');
       setStatus(course.status || 'PUBLISHED');
       setThumbnailUrl(course.thumbnail_url || '');
+      setIsPrivate(!!course.is_private);
       setStartDate(course.start_date ? course.start_date.slice(0, 10) : '');
       setEndDate(course.end_date ? course.end_date.slice(0, 10) : '');
     }
@@ -64,6 +66,7 @@ export default function EditCourseModal({
           description: description.trim() || undefined,
           level,
           status,
+          is_private: isPrivate,
           thumbnail_url: thumbnailUrl.trim() || undefined,
           start_date: startDate ? new Date(startDate).toISOString() : null,
           end_date: endDate ? new Date(endDate).toISOString() : null
@@ -192,6 +195,45 @@ export default function EditCourseModal({
               onChange={setThumbnailUrl}
               placeholder="Nhập đường dẫn ảnh hoặc bấm tải ảnh lên..."
             />
+          </div>
+
+          {/* Toggle Khóa học riêng tư */}
+          <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/80 space-y-2 text-xs">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
+                    isPrivate ? 'bg-amber-100 text-amber-700' : 'bg-slate-200 text-slate-600'
+                  }`}
+                >
+                  {isPrivate ? <Lock className="w-4 h-4" /> : <Globe className="w-4 h-4" />}
+                </div>
+                <div>
+                  <span className="font-bold text-slate-800 text-xs block">
+                    Khóa học riêng tư (Private Course)
+                  </span>
+                  <span className="text-[11px] text-slate-500 block">
+                    {isPrivate
+                      ? 'Chỉ học viên được giảng viên thêm vào danh sách lớp mới có thể xem và học.'
+                      : 'Công khai hiển thị trên trang chủ và danh mục khóa học.'}
+                  </span>
+                </div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                <input
+                  type="checkbox"
+                  checked={isPrivate}
+                  onChange={(e) => setIsPrivate(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+              </label>
+            </div>
+            {isPrivate && (
+              <p className="text-[10px] text-amber-900 bg-amber-50/90 p-2.5 rounded-xl border border-amber-200/80 leading-relaxed">
+                🔒 <strong>Khóa học riêng tư</strong>: Sẽ không xuất hiện tại trang chủ hoặc danh mục tìm kiếm. Sinh viên không thể tự đăng ký mà chỉ có thể tham gia khi được giảng viên thêm vào danh sách lớp.
+              </p>
+            )}
           </div>
 
           {/* Actions */}

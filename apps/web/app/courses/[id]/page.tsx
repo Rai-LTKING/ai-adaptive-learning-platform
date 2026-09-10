@@ -46,6 +46,7 @@ import {
   Link as LinkIcon,
   Video,
   Lock,
+  Globe,
 } from 'lucide-react';
 
 type TabKey = 'overview' | 'lessons' | 'materials' | 'assignments' | 'quizzes' | 'students' | 'grades' | 'calendar';
@@ -77,6 +78,8 @@ export default function CourseDetailPage() {
   const [uploadingSubmitFile, setUploadingSubmitFile] = useState(false);
   const [submitFileUploadError, setSubmitFileUploadError] = useState<string | null>(null);
   const [submitFileMode, setSubmitFileMode] = useState<'upload' | 'url'>('upload');
+  const [submitFileIsDragging, setSubmitFileIsDragging] = useState(false);
+  const submissionFileInputRef = React.useRef<HTMLInputElement>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const handleCloseSubmitModal = () => {
@@ -85,6 +88,7 @@ export default function CourseDetailPage() {
     setSubmitFileUrl('');
     setSubmitFileName('');
     setSubmitFileUploadError(null);
+    setSubmitFileIsDragging(false);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.delete('action');
@@ -112,6 +116,33 @@ export default function CourseDetailPage() {
       setSubmitFileUploadError(err.message || 'Không thể tải tệp lên.');
     } finally {
       setUploadingSubmitFile(false);
+    }
+  };
+
+  const handleSubmissionDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!uploadingSubmitFile) {
+      setSubmitFileIsDragging(true);
+    }
+  };
+
+  const handleSubmissionDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setSubmitFileIsDragging(false);
+    }
+  };
+
+  const handleSubmissionDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setSubmitFileIsDragging(false);
+    if (uploadingSubmitFile) return;
+    const file = e.dataTransfer?.files?.[0];
+    if (file) {
+      handleUploadSubmissionFile(file);
     }
   };
 
@@ -523,6 +554,17 @@ export default function CourseDetailPage() {
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
                 {course.level}
               </span>
+              {course.is_private ? (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1">
+                  <Lock className="w-3 h-3 text-amber-600" />
+                  Khóa học riêng tư
+                </span>
+              ) : (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
+                  <Globe className="w-3 h-3 text-blue-600" />
+                  Khóa học công khai
+                </span>
+              )}
               {course.course_code && (
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-slate-900 text-white">
                   Mã môn: {course.course_code}
@@ -605,6 +647,13 @@ export default function CourseDetailPage() {
                 <PlayCircle className="w-4 h-4" />
                 Vào Học Bài Ngay
               </Link>
+            </div>
+          ) : course.is_private ? (
+            <div className="flex items-center gap-2 px-4 py-3 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 max-w-sm">
+              <Lock className="w-4 h-4 text-amber-700 flex-shrink-0" />
+              <span>
+                <strong>Khóa học riêng tư:</strong> Chỉ học viên được giảng viên thêm vào danh sách lớp mới có thể tham gia học.
+              </span>
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
@@ -1404,12 +1453,22 @@ export default function CourseDetailPage() {
                         </button>
                       </div>
                     ) : (
-                      <label className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all ${
-                        uploadingSubmitFile
-                          ? 'border-brand-300 bg-brand-50/30 cursor-wait'
-                          : 'border-slate-200 hover:border-brand-400 hover:bg-slate-50/80'
-                      }`}>
+                      <div
+                        onClick={() => !uploadingSubmitFile && submissionFileInputRef.current?.click()}
+                        onDragOver={handleSubmissionDragOver}
+                        onDragEnter={handleSubmissionDragOver}
+                        onDragLeave={handleSubmissionDragLeave}
+                        onDrop={handleSubmissionDrop}
+                        className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all ${
+                          uploadingSubmitFile
+                            ? 'border-brand-300 bg-brand-50/30 cursor-wait'
+                            : submitFileIsDragging
+                            ? 'border-brand-600 bg-brand-50 scale-[1.01] ring-4 ring-brand-500/10'
+                            : 'border-slate-200 hover:border-brand-400 hover:bg-slate-50/80'
+                        }`}
+                      >
                         <input
+                          ref={submissionFileInputRef}
                           type="file"
                           className="hidden"
                           disabled={uploadingSubmitFile}
@@ -1425,14 +1484,18 @@ export default function CourseDetailPage() {
                           </>
                         ) : (
                           <>
-                            <div className="w-10 h-10 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center">
+                            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-colors ${
+                              submitFileIsDragging ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600'
+                            }`}>
                               <UploadCloud className="w-5 h-5" />
                             </div>
-                            <span className="font-bold text-slate-800 text-xs">Bấm để tải tệp lên hoặc kéo thả vào đây</span>
+                            <span className="font-bold text-slate-800 text-xs">
+                              {submitFileIsDragging ? 'Thả tệp bài làm vào đây ngay...' : 'Bấm để tải tệp lên hoặc kéo thả vào đây'}
+                            </span>
                             <span className="text-[11px] text-slate-400 font-medium">Hỗ trợ PDF, DOCX, ZIP, JPG, PNG... (Tối đa 50MB)</span>
                           </>
                         )}
-                      </label>
+                      </div>
                     )}
                   </div>
                 ) : (
