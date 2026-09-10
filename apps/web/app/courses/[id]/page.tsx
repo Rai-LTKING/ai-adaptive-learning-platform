@@ -47,6 +47,7 @@ import {
   Video,
   Lock,
   Globe,
+  Eye,
 } from 'lucide-react';
 
 type TabKey = 'overview' | 'lessons' | 'materials' | 'assignments' | 'quizzes' | 'students' | 'grades' | 'calendar';
@@ -871,10 +872,18 @@ export default function CourseDetailPage() {
                           <HelpCircle className="w-3 h-3" /> Quiz
                         </span>
                       )}
-                      {isEnrolled || canManage ? (
+                      {canManage ? (
                         <Link
                           href={`/courses/${courseId}/learn?lessonId=${lesson.id}`}
-                          className="px-3 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold hover:bg-brand-700 transition-colors flex items-center gap-1"
+                          className="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-bold hover:bg-slate-900 transition-colors flex items-center gap-1 shadow-xs"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          Xem bài giảng
+                        </Link>
+                      ) : isEnrolled ? (
+                        <Link
+                          href={`/courses/${courseId}/learn?lessonId=${lesson.id}`}
+                          className="px-3 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold hover:bg-brand-700 transition-colors flex items-center gap-1 shadow-sm"
                         >
                           <PlayCircle className="w-3.5 h-3.5" />
                           Học bài
@@ -1224,13 +1233,23 @@ export default function CourseDetailPage() {
                         </>
                       )}
 
-                      <button
-                        onClick={() => router.push(`/courses/${courseId}/quiz/${q.id}`)}
-                        className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-1.5"
-                      >
-                        <span>Bắt Đầu Làm Quiz</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
+                      {canManage ? (
+                        <button
+                          onClick={() => router.push(`/courses/${courseId}/quiz/${q.id}`)}
+                          className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Xem Trước Đề Thi</span>
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => router.push(`/courses/${courseId}/quiz/${q.id}`)}
+                          className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <span>Bắt Đầu Làm Quiz</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))
