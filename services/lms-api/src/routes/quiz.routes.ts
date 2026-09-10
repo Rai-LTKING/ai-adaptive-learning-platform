@@ -27,6 +27,14 @@ const createQuestionSchema = z.object({
   explanation: z.string().optional()
 });
 
+import multer from 'multer';
+import { parseQuizFile } from '../utils/quiz-parser';
+
+const uploadMemory = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 25 * 1024 * 1024 } // 25MB max
+});
+
 const submitQuizSchema = z.object({
   answers: z.array(
     z.object({
@@ -35,6 +43,38 @@ const submitQuizSchema = z.object({
     })
   )
 });
+
+// 0. Parse Quiz File (.docx, .pdf, .txt, .csv, .json)
+router.post(
+  '/parse-file',
+  authenticateToken,
+  requireRole([Role.INSTRUCTOR, Role.ADMIN]),
+  uploadMemory.single('file'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({
+          success: false,
+          message: 'Vui lòng tải lên một tệp tin hợp lệ (.docx, .pdf, .txt, .csv, .json).'
+        });
+      }
+
+      const parsedResult = await parseQuizFile(req.file.buffer, req.file.originalname, req.file.mimetype);
+
+      return res.json({
+        success: true,
+        message: `Phân tích tệp hoàn tất. Đã bóc tách ${parsedResult.totalDetected} câu hỏi (${parsedResult.validCount} hợp lệ, ${parsedResult.warningCount} cần kiểm tra).`,
+        data: parsedResult
+      });
+    } catch (err: any) {
+      console.error('[Quiz Parser Error]:', err);
+      return res.status(500).json({
+        success: false,
+        message: 'Lỗi trong quá trình phân tích tệp: ' + (err.message || 'Lỗi không xác định')
+      });
+    }
+  }
+);
 
 // 1. Get Quiz by ID
 router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
