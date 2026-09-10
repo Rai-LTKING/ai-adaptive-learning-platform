@@ -15,9 +15,12 @@ import {
   CheckCircle2, 
   Loader2, 
   Layers, 
-  SlidersHorizontal 
+  SlidersHorizontal,
+  Bookmark,
+  Sparkles
 } from 'lucide-react';
 import { fetchApi } from '../lib/api';
+import { useModal } from '../lib/modal-context';
 
 export interface QuestionDraft {
   content: string;
@@ -53,6 +56,10 @@ export default function EditQuizModal({
   quiz,
   onSuccess,
 }: EditQuizModalProps) {
+  const { showAlert, showConfirm } = useModal();
+  const draftKey = quiz ? `lms_draft_quiz_${courseId}_${quiz.id}` : '';
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+
   const [activeTab, setActiveTab] = useState<'config' | 'questions'>('config');
 
   // Common Quiz Info
@@ -87,17 +94,140 @@ export default function EditQuizModal({
     setError(null);
     setActiveTab('config');
 
-    // Fetch full quiz details with questions
-    const fetchFullQuiz = async () => {
-      setLoadingQuizDetails(true);
-      try {
+    // Check if there is a saved draft for this quiz
+    let loadedFromDraft = false;
+    try {
+      if (draftKey) {
+        const rawDraft = localStorage.getItem(draftKey);
+        if (rawDraft) {
+          const draft = JSON.parse(rawDraft);
+          if (draft && (draft.title || (Array.isArray(draft.questions) && draft.questions.length > 0))) {
+            if (draft.title !== undefined) setTitle(draft.title);
+            if (draft.timeLimit !== undefined) setTimeLimit(draft.timeLimit);
+            if (draft.passPercentage !== undefined) setPassPercentage(draft.passPercentage);
+            if (draft.quizType !== undefined) setQuizType(draft.quizType);
+            if (draft.shuffleOptions !== undefined) setShuffleOptions(Boolean(draft.shuffleOptions));
+            if (draft.allowRetake !== undefined) setAllowRetake(Boolean(draft.allowRetake));
+            if (draft.maxAttempts !== undefined) setMaxAttempts(draft.maxAttempts);
+            if (draft.startDate !== undefined) setStartDate(draft.startDate);
+            if (draft.dueDate !== undefined) setDueDate(draft.dueDate);
+            if (Array.isArray(draft.questions) && draft.questions.length > 0) {
+              setQuestions(draft.questions);
+            }
+            setDraftSavedAt(draft.savedAt || Date.now());
+            loadedFromDraft = true;
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Error reading edit quiz draft:', e);
+    }
+
+    if (!loadedFromDraft) {
+      setDraftSavedAt(null);
+      // Fetch full quiz details with questions
+      const fetchFullQuiz = async () => {
+        setLoadingQuizDetails(true);
+        try {
+          const res = await fetchApi(`/quizzes/${quiz.id}`);
+          if (res.success && res.data?.quiz) {
+            const qz = res.data.quiz;
+            setTitle(qz.title || '');
+            setTimeLimit(qz.time_limit || 15);
+            setPassPercentage(qz.pass_percentage || 60);
+            setQuizType(qz.quiz_type || quiz.quiz_type || 'REGULAR');
+            setShuffleOptions(Boolean(qz.shuffle_options));
+            setAllowRetake(qz.allow_retake !== undefined ? Boolean(qz.allow_retake) : true);
+            setMaxAttempts(qz.max_attempts || 0);
+            setStartDate(qz.start_date ? new Date(qz.start_date).toISOString().slice(0, 16) : '');
+            setDueDate(qz.due_date ? new Date(qz.due_date).toISOString().slice(0, 16) : '');
+
+            if (Array.isArray(qz.questions) && qz.questions.length > 0) {
+              setQuestions(
+                qz.questions.map((q: any) => {
+                  let parsedOpts: string[] = ['', '', '', ''];
+                  if (Array.isArray(q.options)) {
+                    parsedOpts = q.options;
+                  } else if (typeof q.options === 'string') {
+                    try {
+                      parsedOpts = JSON.parse(q.options);
+                    } catch {
+                      parsedOpts = ['', '', '', ''];
+                    }
+                  }
+                  while (parsedOpts.length < 4) parsedOpts.push('');
+
+                  return {
+                    content: q.content || '',
+                    options: parsedOpts,
+                    correct_answer: q.correct_answer || 'A',
+                    explanation: q.explanation || '',
+                  };
+                })
+              );
+            } else {
+              setQuestions([
+                { content: '', options: ['', '', '', ''], correct_answer: 'A', explanation: '' }
+              ]);
+            }
+          }
+        } catch (err: any) {
+          console.error('Lỗi khi tải chi tiết quiz:', err);
+        } finally {
+          setLoadingQuizDetails(false);
+        }
+      };
+
+      fetchFullQuiz();
+    }
+  }, [quiz, isOpen, draftKey]);
+
+  const handleSaveDraft = (silent = false) => {
+    if (!quiz || !draftKey) return;
+    const draftData = {
+      title,
+      timeLimit,
+      passPercentage,
+      quizType,
+      shuffleOptions,
+      startDate,
+      dueDate,
+      allowRetake,
+      maxAttempts,
+      questions,
+      savedAt: Date.now(),
+    };
+    try {
+      localStorage.setItem(draftKey, JSON.stringify(draftData));
+      setDraftSavedAt(draftData.savedAt);
+      if (!silent) {
+        showAlert('Đã lưu bản nháp đề thi thành công!', 'success');
+      }
+    } catch (err) {
+      console.warn('Lỗi khi lưu nháp edit quiz:', err);
+    }
+  };
+
+  const handleDiscardDraft = async () => {
+    const confirmed = await showConfirm('Bạn có chắc chắn muốn xóa bản nháp này và tải lại dữ liệu đề thi gốc?');
+    if (!confirmed) return;
+
+    try {
+      if (draftKey) {
+        localStorage.removeItem(draftKey);
+      }
+      setDraftSavedAt(null);
+
+      // Re-fetch quiz detail from server
+      if (quiz?.id) {
+        setLoadingQuizDetails(true);
         const res = await fetchApi(`/quizzes/${quiz.id}`);
         if (res.success && res.data?.quiz) {
           const qz = res.data.quiz;
           setTitle(qz.title || '');
           setTimeLimit(qz.time_limit || 15);
           setPassPercentage(qz.pass_percentage || 60);
-          setQuizType(qz.quiz_type || quiz.quiz_type || 'REGULAR');
+          setQuizType(qz.quiz_type || 'REGULAR');
           setShuffleOptions(Boolean(qz.shuffle_options));
           setAllowRetake(qz.allow_retake !== undefined ? Boolean(qz.allow_retake) : true);
           setMaxAttempts(qz.max_attempts || 0);
@@ -127,21 +257,44 @@ export default function EditQuizModal({
                 };
               })
             );
-          } else {
-            setQuestions([
-              { content: '', options: ['', '', '', ''], correct_answer: 'A', explanation: '' }
-            ]);
           }
         }
-      } catch (err: any) {
-        console.error('Lỗi khi tải chi tiết quiz:', err);
-      } finally {
         setLoadingQuizDetails(false);
       }
-    };
+      showAlert('Đã xóa bản nháp đề thi và khôi phục đề thi gốc.', 'info');
+    } catch (err) {
+      console.error(err);
+      setLoadingQuizDetails(false);
+    }
+  };
 
-    fetchFullQuiz();
-  }, [quiz, isOpen]);
+  const handleCloseModal = () => {
+    if (quiz && draftKey) {
+      const hasAnyContent = Boolean(title.trim() || questions.length > 0);
+      if (hasAnyContent) {
+        try {
+          const draftData = {
+            title,
+            timeLimit,
+            passPercentage,
+            quizType,
+            shuffleOptions,
+            startDate,
+            dueDate,
+            allowRetake,
+            maxAttempts,
+            questions,
+            savedAt: Date.now(),
+          };
+          localStorage.setItem(draftKey, JSON.stringify(draftData));
+          showAlert('Đã tự động lưu bản nháp đề thi của bạn.', 'info');
+        } catch (err) {
+          console.warn('Auto-save edit quiz draft error:', err);
+        }
+      }
+    }
+    onClose();
+  };
 
   if (!isOpen || !quiz) return null;
 
@@ -243,6 +396,12 @@ export default function EditQuizModal({
       });
 
       if (res.success) {
+        try {
+          if (draftKey) {
+            localStorage.removeItem(draftKey);
+          }
+          setDraftSavedAt(null);
+        } catch (e) {}
         onSuccess();
         onClose();
       } else {
@@ -256,7 +415,12 @@ export default function EditQuizModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div 
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleCloseModal();
+      }}
+    >
       <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in duration-150">
         
         {/* Modal Header */}
@@ -271,8 +435,10 @@ export default function EditQuizModal({
             </div>
           </div>
           <button
-            onClick={onClose}
+            type="button"
+            onClick={handleCloseModal}
             className="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-200/60 transition-colors"
+            title="Đóng (tự động lưu nháp)"
           >
             <X className="w-5 h-5" />
           </button>
@@ -306,6 +472,27 @@ export default function EditQuizModal({
             Quản Lý Câu Hỏi ({questions.length})
           </button>
         </div>
+
+        {/* Draft Notice Banner */}
+        {draftSavedAt && (
+          <div className="mx-6 mt-3 px-4 py-2 bg-amber-50 text-amber-900 text-xs rounded-2xl border border-amber-200 flex flex-wrap items-center justify-between gap-2 shadow-2xs animate-in fade-in">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                <strong>Bản nháp đang mở:</strong> Đã khôi phục thay đổi lưu lúc{' '}
+                {new Date(draftSavedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ngày ' + new Date(draftSavedAt).toLocaleDateString('vi-VN')}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleDiscardDraft}
+              className="px-2.5 py-1 text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-100/60 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Xóa bản nháp</span>
+            </button>
+          </div>
+        )}
 
         {error && (
           <div className="mx-6 mt-4 p-3 rounded-2xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold flex items-center gap-2">
@@ -708,13 +895,23 @@ export default function EditQuizModal({
                 {questions.length} câu hỏi • Thời gian: {timeLimit} phút • Điểm đạt: {passPercentage}%
               </span>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={handleCloseModal}
                   className="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold"
                 >
                   Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveDraft(false)}
+                  disabled={saving}
+                  className="px-4 py-2.5 rounded-xl border border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 font-bold text-xs transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50"
+                  title="Lưu tạm bản nháp đề thi vào trình duyệt"
+                >
+                  <Bookmark className="w-4 h-4 text-amber-600" />
+                  <span>Lưu Bản Nháp</span>
                 </button>
                 <button
                   type="submit"
