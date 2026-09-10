@@ -41,7 +41,7 @@ export interface ParsedQuestionItem {
   options: string[];
   correct_answer: string | null;
   explanation: string;
-  detectionMethod: 'BOLD_FORMAT' | 'UNDERLINE_FORMAT' | 'KEYWORD_SYNTAX' | 'ANSWER_KEY_TABLE' | 'DEFAULT_FALLBACK' | 'MANUAL_REQUIRED';
+  detectionMethod: 'BOLD_FORMAT' | 'UNDERLINE_FORMAT' | 'COLOR_FORMAT' | 'HIGHLIGHT_FORMAT' | 'KEYWORD_SYNTAX' | 'ANSWER_KEY_TABLE' | 'DEFAULT_FALLBACK' | 'MANUAL_REQUIRED' | 'MANUAL_CONFIRMED';
   status: 'VALID' | 'WARNING' | 'INVALID';
   warnings: string[];
 }
@@ -235,10 +235,15 @@ export default function CreateQuizModal({
     setParsedItems(prev => {
       const next = prev.map((item, i) => {
         if (i === qIdx) {
-          const newWarnings = item.warnings.filter(w => !w.toLowerCase().includes('đáp án đúng'));
+          const newWarnings = item.warnings.filter(w => 
+            !w.toLowerCase().includes('đáp án') && 
+            !w.toLowerCase().includes('chưa phát hiện') && 
+            !w.toLowerCase().includes('bấm chọn')
+          );
           return {
             ...item,
             correct_answer: letter,
+            detectionMethod: 'MANUAL_CONFIRMED' as const,
             status: (newWarnings.length > 0 ? 'WARNING' : 'VALID') as 'VALID' | 'WARNING',
             warnings: newWarnings
           };
@@ -469,8 +474,8 @@ export default function CreateQuizModal({
                 options: q.options,
                 correct_answer: q.correct_answer,
                 explanation: q.explanation,
-                detectionMethod: 'KEYWORD_SYNTAX',
-                status: 'VALID',
+                detectionMethod: 'KEYWORD_SYNTAX' as const,
+                status: 'VALID' as const,
                 warnings: []
               })));
               setParsedResultMeta({
@@ -1421,9 +1426,29 @@ export default function CreateQuizModal({
                               Câu {idx + 1}
                             </span>
 
-                            {parsedItem?.detectionMethod && (
-                              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-mono text-[10px] font-bold">
-                                {parsedItem.detectionMethod === 'BOLD_FORMAT'
+                            {parsedItem && (
+                              <span className={`px-2 py-0.5 rounded-md font-sans text-[10px] font-bold border ${
+                                parsedItem.detectionMethod === 'COLOR_FORMAT'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : parsedItem.detectionMethod === 'HIGHLIGHT_FORMAT'
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                  : parsedItem.detectionMethod === 'BOLD_FORMAT'
+                                  ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                  : parsedItem.detectionMethod === 'UNDERLINE_FORMAT'
+                                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                  : parsedItem.detectionMethod === 'ANSWER_KEY_TABLE'
+                                  ? 'bg-purple-50 text-purple-700 border-purple-200'
+                                  : parsedItem.detectionMethod === 'KEYWORD_SYNTAX'
+                                  ? 'bg-cyan-50 text-cyan-700 border-cyan-200'
+                                  : parsedItem.detectionMethod === 'MANUAL_CONFIRMED' || (!hasWarning && q.correct_answer)
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-amber-50 text-amber-700 border-amber-200'
+                              }`}>
+                                {parsedItem.detectionMethod === 'COLOR_FORMAT'
+                                  ? '🎨 Tô màu đáp án'
+                                  : parsedItem.detectionMethod === 'HIGHLIGHT_FORMAT'
+                                  ? '🖍️ Highlight đáp án'
+                                  : parsedItem.detectionMethod === 'BOLD_FORMAT'
                                   ? '🖋️ Nhận diện in đậm'
                                   : parsedItem.detectionMethod === 'UNDERLINE_FORMAT'
                                   ? '🖋️ Nhận diện gạch chân'
@@ -1431,6 +1456,8 @@ export default function CreateQuizModal({
                                   ? '📋 Bảng đáp án cuối bài'
                                   : parsedItem.detectionMethod === 'KEYWORD_SYNTAX'
                                   ? '🔍 Cú pháp [Đáp án]'
+                                  : parsedItem.detectionMethod === 'MANUAL_CONFIRMED' || (!hasWarning && q.correct_answer)
+                                  ? '✓ Đã xác nhận đáp án'
                                   : '⚠️ Chưa rõ đáp án'}
                               </span>
                             )}
