@@ -65,6 +65,7 @@ export default function LessonModal({
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [videoUploadError, setVideoUploadError] = useState<string | null>(null);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+  const [isVideoDragging, setIsVideoDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -118,10 +119,7 @@ export default function LessonModal({
 
   if (!isOpen) return null;
 
-  const handleVideoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const processVideoFile = async (file: File) => {
     if (!file.type.startsWith('video/')) {
       setVideoUploadError('Vui lòng chọn tệp video hợp lệ (.mp4, .mov, .webm, .mkv).');
       return;
@@ -147,10 +145,40 @@ export default function LessonModal({
         setVideoUploadError('Không lấy được URL video sau khi tải lên.');
       }
     } catch (err: any) {
-      setVideoUploadError(err.message || 'Lỗi khi tải video lên máy chủ.');
+      setVideoUploadError(err.message || 'Lỗi khi tải tệp video lên.');
     } finally {
       setUploadingVideo(false);
     }
+  };
+
+  const handleVideoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) processVideoFile(file);
+  };
+
+  const handleVideoDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!uploadingVideo) {
+      setIsVideoDragging(true);
+    }
+  };
+
+  const handleVideoDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsVideoDragging(false);
+    }
+  };
+
+  const handleVideoDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsVideoDragging(false);
+    if (uploadingVideo) return;
+    const file = e.dataTransfer?.files?.[0];
+    if (file) processVideoFile(file);
   };
 
   const handleRemoveUploadedVideo = async () => {
@@ -518,9 +546,15 @@ export default function LessonModal({
                     ) : (
                       <div
                         onClick={() => !uploadingVideo && fileInputRef.current?.click()}
+                        onDragOver={handleVideoDragOver}
+                        onDragEnter={handleVideoDragOver}
+                        onDragLeave={handleVideoDragLeave}
+                        onDrop={handleVideoDrop}
                         className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all ${
                           uploadingVideo
                             ? 'border-brand-300 bg-brand-50/50 cursor-not-allowed'
+                            : isVideoDragging
+                            ? 'border-brand-600 bg-brand-50 scale-[1.01] ring-4 ring-brand-500/10'
                             : 'border-slate-300 hover:border-brand-500 bg-white hover:bg-brand-50/30'
                         }`}
                       >
@@ -545,11 +579,13 @@ export default function LessonModal({
                           </div>
                         ) : (
                           <div className="flex flex-col items-center gap-2 py-2">
-                            <div className="w-12 h-12 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center border border-brand-200 mb-1">
+                            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center border transition-colors mb-1 ${
+                              isVideoDragging ? 'bg-brand-600 text-white border-brand-600' : 'bg-brand-50 text-brand-600 border-brand-200'
+                            }`}>
                               <UploadCloud className="w-6 h-6" />
                             </div>
                             <span className="font-bold text-slate-800 text-sm">
-                              Nhấp vào đây để chọn tệp Video từ máy tính
+                              {isVideoDragging ? 'Thả tệp video vào đây ngay...' : 'Nhấp vào đây hoặc kéo thả tệp Video từ máy tính'}
                             </span>
                             <span className="text-xs text-slate-400">
                               Hỗ trợ định dạng MP4, WebM, MOV (Tối đa 100MB)

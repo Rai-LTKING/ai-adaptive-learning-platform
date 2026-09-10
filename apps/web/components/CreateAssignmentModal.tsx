@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   X,
   FileText,
@@ -44,6 +44,8 @@ export default function CreateAssignmentModal({
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isDraggingAttachment, setIsDraggingAttachment] = useState(false);
+  const attachmentFileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
 
@@ -66,6 +68,33 @@ export default function CreateAssignmentModal({
       setUploadError(err.message || 'Không thể tải tệp đính kèm lên.');
     } finally {
       setUploadingAttachment(false);
+    }
+  };
+
+  const handleAttachmentDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!uploadingAttachment) {
+      setIsDraggingAttachment(true);
+    }
+  };
+
+  const handleAttachmentDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsDraggingAttachment(false);
+    }
+  };
+
+  const handleAttachmentDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingAttachment(false);
+    if (uploadingAttachment) return;
+    const file = e.dataTransfer?.files?.[0];
+    if (file) {
+      handleUploadAttachment(file);
     }
   };
 
@@ -378,11 +407,26 @@ export default function CreateAssignmentModal({
                 </button>
               </div>
             ) : (
-              <label className="border-2 border-dashed border-slate-200 hover:border-brand-400 hover:bg-brand-50/30 rounded-2xl p-4 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all">
+              <div
+                onClick={() => !uploadingAttachment && attachmentFileInputRef.current?.click()}
+                onDragOver={handleAttachmentDragOver}
+                onDragEnter={handleAttachmentDragOver}
+                onDragLeave={handleAttachmentDragLeave}
+                onDrop={handleAttachmentDrop}
+                className={`border-2 border-dashed rounded-2xl p-4 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                  uploadingAttachment
+                    ? 'border-brand-300 bg-brand-50/30 cursor-wait'
+                    : isDraggingAttachment
+                    ? 'border-brand-600 bg-brand-50 scale-[1.01] ring-4 ring-brand-500/10'
+                    : 'border-slate-200 hover:border-brand-400 hover:bg-brand-50/30'
+                }`}
+              >
                 <input
+                  ref={attachmentFileInputRef}
                   type="file"
                   className="hidden"
                   accept=".pdf,.docx,.doc,.zip,.rar,.png,.jpg,.jpeg,.pptx,.xlsx"
+                  disabled={uploadingAttachment}
                   onChange={(e) => {
                     const f = e.target.files?.[0];
                     if (f) handleUploadAttachment(f);
@@ -395,14 +439,18 @@ export default function CreateAssignmentModal({
                   </>
                 ) : (
                   <>
-                    <div className="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
+                      isDraggingAttachment ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600'
+                    }`}>
                       <UploadCloud className="w-4 h-4" />
                     </div>
-                    <span className="font-bold text-slate-700 text-xs">Đính kèm file đề bài (PDF, DOCX, ZIP...)</span>
-                    <span className="text-[10px] text-slate-400">Tối đa 50MB</span>
+                    <span className="font-bold text-slate-700 text-xs">
+                      {isDraggingAttachment ? 'Thả file đề bài vào đây ngay...' : 'Đính kèm file đề bài (PDF, DOCX, ZIP...)'}
+                    </span>
+                    <span className="text-[10px] text-slate-400">Bấm hoặc kéo thả tệp vào đây (Tối đa 50MB)</span>
                   </>
                 )}
-              </label>
+              </div>
             )}
           </div>
 

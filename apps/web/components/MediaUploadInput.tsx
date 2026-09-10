@@ -79,7 +79,9 @@ export default function MediaUploadInput({
     if (e.type === 'dragenter' || e.type === 'dragover') {
       setDragActive(true);
     } else if (e.type === 'dragleave') {
-      setDragActive(false);
+      if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+        setDragActive(false);
+      }
     }
   };
 
