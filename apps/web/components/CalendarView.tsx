@@ -1471,7 +1471,14 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
           if (quizToConfirm) {
             const q = quizToConfirm;
             setQuizToConfirm(null);
-            router.push(`/courses/${q.course_id}/quiz/${q.id}`);
+            if (typeof window !== 'undefined') {
+              try {
+                sessionStorage.setItem('pre_confirmed_quiz', q.id);
+              } catch {
+                // ignore
+              }
+            }
+            router.push(`/courses/${q.course_id}/quiz/${q.id}?confirmed=true`);
           }
         }}
         quiz={quizToConfirm}
