@@ -1,0 +1,40 @@
+BỘ ĐỀ KIỂM TRA MẪU - LẬP TRÌNH C++ & CƠ SỞ DỮ LIỆU
+
+Câu 1. Trong ngôn ngữ C++, con trỏ 'this' là gì?
+A. Con trỏ hằng trỏ đến đối tượng hiện tại đang gọi hàm thành viên
+B. Một biến tĩnh lưu số lượng đối tượng
+C. Con trỏ trỏ đến lớp cơ sở trong kế thừa
+D. Hàm dựng mặc định của lớp đối tượng
+[Đáp án: A]
+Giải thích: Con trỏ this trỏ trực tiếp đến vùng nhớ của đối tượng đang thực thi phương thức.
+
+Câu 2. Toán tử nào sau đây KHÔNG THỂ nạp chồng (overload) trong C++?
+A. Toán tử gán (=)
+*B. Toán tử phân giải phạm vi (::)
+C. Toán tử chỉ mục mảng ([])
+D. Toán tử gọi hàm (())
+Giải thích: Toán tử phân giải phạm vi ::, toán tử dấu chấm ., toán tử kích thước sizeof không thể nạp chồng.
+
+Câu 3. Trong hệ quản trị cơ sở dữ liệu quan hệ, Khóa chính (Primary Key) có đặc điểm gì?
+A. Cho phép chứa giá trị rỗng (NULL)
+B. Có thể có nhiều hơn một khóa chính trong một bảng
+C. Dùng để định danh duy nhất cho mỗi bản ghi và không được chứa NULL
+D. Chỉ chứa các ký tự chữ cái, không chứa số
+Đáp án: C
+
+Câu 4. Mô hình ACID trong hệ quản trị cơ sở dữ liệu bao gồm những tính chất nào?
+A. Atomicity, Consistency, Isolation, Durability
+B. Accuracy, Control, Integrity, Data
+C. Access, Consistency, Isolation, Distribution
+D. Action, Check, Index, Delete
+[Đáp án: A]
+
+Câu 5. Giao thức nào là nền tảng hoạt động chính của kiến trúc RESTful API trên Web?
+A. FTP
+B. SMTP
+*C. HTTP / HTTPS
+D. Telnet
+Giải thích: RESTful API tận dụng triệt để các phương thức HTTP như GET, POST, PUT, DELETE.
+
+BẢNG ĐÁP ÁN THAM KHẢO
+1.A  2.B  3.C  4.A  5.C
