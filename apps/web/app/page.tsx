@@ -209,13 +209,24 @@ export default function HomePage() {
                 </div>
 
                 <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-xs text-slate-500 flex items-center gap-1">
-                    <PlayCircle className="w-4 h-4 text-slate-400" />
-                    {item.course._count?.lessons || 0} bài học
-                  </span>
+                  {item.course.instructor?.id ? (
+                    <Link
+                      href={`/profile/${item.course.instructor.id}`}
+                      className="text-xs text-slate-500 hover:text-brand-600 transition-colors flex items-center gap-1 font-semibold group/inst truncate max-w-[55%]"
+                      title={`Xem hồ sơ giảng viên ${item.course.instructor.full_name}`}
+                    >
+                      <span className="truncate">GV: {item.course.instructor.full_name}</span>
+                      <ChevronRight className="w-3 h-3 text-slate-400 group-hover/inst:text-brand-600 group-hover/inst:translate-x-0.5 transition-all shrink-0" />
+                    </Link>
+                  ) : (
+                    <span className="text-xs text-slate-500 flex items-center gap-1">
+                      <PlayCircle className="w-4 h-4 text-slate-400" />
+                      {item.course._count?.lessons || 0} bài học
+                    </span>
+                  )}
                   <Link
                     href={`/courses/${item.course.id}/learn`}
-                    className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700"
+                    className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700 shrink-0"
                   >
                     Vào học ngay <ChevronRight className="w-4 h-4" />
                   </Link>
@@ -305,17 +316,48 @@ export default function HomePage() {
                     </p>
 
                     {/* Instructor */}
-                    <div className="flex items-center gap-3 mt-5 pt-4 border-t border-slate-100">
-                      <img
-                        src={course.instructor?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(course.instructor?.full_name || 'GV')}`}
-                        alt={course.instructor?.full_name}
-                        className="w-8 h-8 rounded-full ring-2 ring-slate-100 object-cover"
-                      />
-                      <div className="text-xs">
-                        <p className="font-semibold text-slate-800">{course.instructor?.full_name}</p>
-                        <p className="text-slate-400">Giảng viên phụ trách</p>
+                    {course.instructor?.id ? (
+                      <Link
+                        href={`/profile/${course.instructor.id}`}
+                        className="flex items-center gap-3 mt-5 pt-4 border-t border-slate-100 hover:bg-slate-50 p-2 -mx-2 rounded-xl transition-all group/inst"
+                        title={`Xem hồ sơ giảng viên ${course.instructor.full_name}`}
+                      >
+                        <img
+                          src={
+                            course.instructor.avatar_url ||
+                            `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                              course.instructor.full_name || 'GV'
+                            )}&background=random`
+                          }
+                          alt={course.instructor.full_name}
+                          className="w-8 h-8 rounded-full ring-2 ring-slate-100 group-hover/inst:ring-brand-500 object-cover transition-all"
+                        />
+                        <div className="text-xs min-w-0">
+                          <p className="font-bold text-slate-800 group-hover/inst:text-brand-600 transition-colors flex items-center gap-1 truncate">
+                            {course.instructor.full_name}
+                            <ChevronRight className="w-3 h-3 text-slate-400 group-hover/inst:text-brand-600 group-hover/inst:translate-x-0.5 transition-all shrink-0" />
+                          </p>
+                          <p className="text-slate-400 text-[11px]">Giảng viên phụ trách</p>
+                        </div>
+                      </Link>
+                    ) : (
+                      <div className="flex items-center gap-3 mt-5 pt-4 border-t border-slate-100">
+                        <img
+                          src={
+                            course.instructor?.avatar_url ||
+                            `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                              course.instructor?.full_name || 'GV'
+                            )}&background=random`
+                          }
+                          alt={course.instructor?.full_name}
+                          className="w-8 h-8 rounded-full ring-2 ring-slate-100 object-cover"
+                        />
+                        <div className="text-xs">
+                          <p className="font-semibold text-slate-800">{course.instructor?.full_name || 'Chưa cập nhật'}</p>
+                          <p className="text-slate-400 text-[11px]">Giảng viên phụ trách</p>
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </div>
                 </div>
 

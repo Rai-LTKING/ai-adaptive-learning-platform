@@ -48,6 +48,7 @@ import {
   Lock,
   Globe,
   Eye,
+  ChevronRight,
 } from 'lucide-react';
 
 type TabKey = 'overview' | 'lessons' | 'materials' | 'assignments' | 'quizzes' | 'students' | 'grades' | 'calendar';
@@ -537,6 +538,9 @@ export default function CourseDetailPage() {
     { key: 'calendar' as TabKey, label: 'Lịch học', icon: CalendarIcon },
   ];
 
+  // Define instructor ID fallback
+  const instructorId = course.instructor?.id || course.instructor_id;
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Course Banner Header */}
@@ -592,12 +596,13 @@ export default function CourseDetailPage() {
             <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 font-medium">
               <span>
                 Giảng viên:{' '}
-                {course.instructor_id ? (
+                {instructorId ? (
                   <Link
-                    href={`/profile/${course.instructor_id}`}
-                    className="font-bold text-slate-800 hover:text-brand-600 underline decoration-slate-300 underline-offset-2 transition-colors"
+                    href={`/profile/${instructorId}`}
+                    className="font-bold text-slate-800 hover:text-brand-600 underline decoration-slate-300 underline-offset-2 transition-colors inline-flex items-center gap-1"
                   >
                     {course.instructor?.full_name || 'Chưa cập nhật'}
+                    <ExternalLink className="w-3 h-3 text-slate-400" />
                   </Link>
                 ) : (
                   <strong className="text-slate-800">{course.instructor?.full_name || 'Chưa cập nhật'}</strong>
@@ -779,18 +784,63 @@ export default function CourseDetailPage() {
             {/* Instructor Info & Stats */}
             <div className="space-y-6">
               <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm space-y-4">
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">Giảng viên hướng dẫn</h3>
-                <div className="flex items-center gap-4">
-                  <img
-                    src={course.instructor?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(course.instructor?.full_name || 'GV')}`}
-                    alt={course.instructor?.full_name}
-                    className="w-14 h-14 rounded-2xl object-cover ring-2 ring-brand-500/20"
-                  />
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-900">{course.instructor?.full_name}</h4>
-                    <p className="text-xs text-slate-500 mt-0.5">{course.instructor?.email}</p>
-                  </div>
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">Giảng viên hướng dẫn</h3>
+                  {instructorId && (
+                    <Link
+                      href={`/profile/${instructorId}`}
+                      className="text-xs font-bold text-brand-600 hover:text-brand-700 hover:underline flex items-center gap-1"
+                    >
+                      Xem hồ sơ &rarr;
+                    </Link>
+                  )}
                 </div>
+
+                {instructorId ? (
+                  <Link
+                    href={`/profile/${instructorId}`}
+                    className="flex items-center gap-4 p-3 -m-3 rounded-2xl hover:bg-slate-50 border border-transparent hover:border-slate-200 transition-all group cursor-pointer"
+                    title={`Xem hồ sơ của ${course.instructor?.full_name || 'giảng viên'}`}
+                  >
+                    <img
+                      src={
+                        course.instructor?.avatar_url ||
+                        `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                          course.instructor?.full_name || 'GV'
+                        )}&background=random`
+                      }
+                      alt={course.instructor?.full_name}
+                      className="w-14 h-14 rounded-2xl object-cover ring-2 ring-brand-500/20 group-hover:ring-brand-500 group-hover:scale-105 transition-all shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-sm font-bold text-slate-900 group-hover:text-brand-600 transition-colors flex items-center gap-1">
+                        <span className="truncate">{course.instructor?.full_name}</span>
+                        <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-brand-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+                      </h4>
+                      <p className="text-xs text-slate-500 mt-0.5 truncate">{course.instructor?.email}</p>
+                      <span className="inline-block mt-2 text-[11px] font-semibold text-brand-600 group-hover:underline">
+                        Bấm để xem hồ sơ và các môn giảng dạy &rarr;
+                      </span>
+                    </div>
+                  </Link>
+                ) : (
+                  <div className="flex items-center gap-4">
+                    <img
+                      src={
+                        course.instructor?.avatar_url ||
+                        `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                          course.instructor?.full_name || 'GV'
+                        )}&background=random`
+                      }
+                      alt={course.instructor?.full_name}
+                      className="w-14 h-14 rounded-2xl object-cover ring-2 ring-brand-500/20 shrink-0"
+                    />
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-900">{course.instructor?.full_name}</h4>
+                      <p className="text-xs text-slate-500 mt-0.5">{course.instructor?.email}</p>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
