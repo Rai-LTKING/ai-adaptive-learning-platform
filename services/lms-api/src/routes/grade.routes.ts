@@ -8,12 +8,20 @@ export const gradeRouter = Router({ mergeParams: true });
 
 const createAssessmentSchema = z.object({
   title: z.string().min(2, 'Tên đầu điểm tối thiểu 2 ký tự'),
-  type: z.enum(['ASSIGNMENT', 'QUIZ', 'MIDTERM', 'FINAL', 'OTHER']).default('OTHER'),
+  type: z.enum(['ASSIGNMENT', 'QUIZ', 'MIDTERM', 'FINAL', 'OTHER', 'PRACTICE', 'REGULAR']).default('OTHER'),
   max_score: z.number().min(1).max(100).default(10.0),
   weight: z.number().min(0).max(100).default(10.0),
   due_date: z.string().datetime().optional().nullable(),
   assignment_id: z.string().uuid().optional().nullable(),
   quiz_id: z.string().uuid().optional().nullable(),
+});
+
+const updateAssessmentSchema = z.object({
+  title: z.string().min(2, 'Tên đầu điểm tối thiểu 2 ký tự').optional(),
+  type: z.enum(['ASSIGNMENT', 'QUIZ', 'MIDTERM', 'FINAL', 'OTHER', 'PRACTICE', 'REGULAR']).optional(),
+  max_score: z.number().min(1).max(100).optional(),
+  weight: z.number().min(0).max(100).optional(),
+  due_date: z.string().datetime().optional().nullable(),
 });
 
 const enterGradeSchema = z.object({
@@ -425,6 +433,140 @@ gradeRouter.post(
       if (error instanceof z.ZodError) {
         return res.status(400).json({ success: false, message: error.errors[0].message });
       }
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  }
+);
+
+/**
+ * PUT /api/courses/:courseId/grades/assessments/:assessmentId
+ * Update an assessment column
+ */
+gradeRouter.put(
+  '/:courseId/grades/assessments/:assessmentId',
+  authenticateToken,
+  requireRole([Role.INSTRUCTOR, Role.ADMIN]),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const user = req.user!;
+      const { courseId, assessmentId } = req.params;
+      const validated = updateAssessmentSchema.parse(req.body);
+
+      const course = await prisma.courses.findUnique({
+        where: { id: courseId },
+        select: { instructor_id: true },
+      });
+
+      if (!course) {
+        return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
+      }
+
+      if (user.role === Role.INSTRUCTOR && course.instructor_id !== user.id) {
+        return res.status(403).json({
+          success: false,
+          message: 'Bạn không có quyền chỉnh sửa cột điểm của khóa học này.',
+        });
+      }
+
+      const assessment = await prisma.assessments.findUnique({
+        where: { id: assessmentId },
+      });
+
+      if (!assessment || assessment.course_id !== courseId) {
+        return res.status(404).json({
+          success: false,
+          message: 'Cột điểm đánh giá không tồn tại trong khóa học này.',
+        });
+      }
+
+      if (validated.weight !== undefined) {
+        const otherAssessments = await prisma.assessments.findMany({
+          where: { course_id: courseId, id: { not: assessmentId } },
+          select: { weight: true },
+        });
+        const currentTotalWeight = otherAssessments.reduce((sum, a) => sum + (a.weight || 0), 0);
+        if (currentTotalWeight + validated.weight > 100) {
+          return res.status(400).json({
+            success: false,
+            message: `Tổng trọng số các cột điểm không được vượt quá 100%. Các cột khác đã là ${currentTotalWeight}%, bạn chỉ có thể đặt tối đa ${Math.max(0, 100 - currentTotalWeight)}%.`,
+          });
+        }
+      }
+
+      const updated = await prisma.assessments.update({
+        where: { id: assessmentId },
+        data: {
+          title: validated.title ?? assessment.title,
+          type: (validated.type as AssessmentType) ?? assessment.type,
+          max_score: validated.max_score ?? assessment.max_score,
+          weight: validated.weight ?? assessment.weight,
+          due_date: validated.due_date !== undefined ? (validated.due_date ? new Date(validated.due_date) : null) : assessment.due_date,
+        },
+      });
+
+      return res.json({
+        success: true,
+        message: 'Cập nhật cột điểm thành công!',
+        data: { assessment: updated },
+      });
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ success: false, message: error.errors[0].message });
+      }
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  }
+);
+
+/**
+ * DELETE /api/courses/:courseId/grades/assessments/:assessmentId
+ * Delete an assessment column and its grades
+ */
+gradeRouter.delete(
+  '/:courseId/grades/assessments/:assessmentId',
+  authenticateToken,
+  requireRole([Role.INSTRUCTOR, Role.ADMIN]),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const user = req.user!;
+      const { courseId, assessmentId } = req.params;
+
+      const course = await prisma.courses.findUnique({
+        where: { id: courseId },
+        select: { instructor_id: true },
+      });
+
+      if (!course) {
+        return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
+      }
+
+      if (user.role === Role.INSTRUCTOR && course.instructor_id !== user.id) {
+        return res.status(403).json({
+          success: false,
+          message: 'Bạn không có quyền xóa cột điểm của khóa học này.',
+        });
+      }
+
+      const assessment = await prisma.assessments.findUnique({
+        where: { id: assessmentId },
+      });
+
+      if (!assessment || assessment.course_id !== courseId) {
+        return res.status(404).json({
+          success: false,
+          message: 'Cột điểm đánh giá không tồn tại trong khóa học này.',
+        });
+      }
+
+      await prisma.assessments.delete({
+        where: { id: assessmentId },
+      });
+
+      return res.json({
+        success: true,
+        message: `Đã xóa cột điểm "${assessment.title}" thành công!`,
+      });
+    } catch (error: any) {
       return res.status(500).json({ success: false, message: error.message });
     }
   }
