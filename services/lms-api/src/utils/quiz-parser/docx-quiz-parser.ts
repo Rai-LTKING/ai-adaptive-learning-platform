@@ -265,6 +265,21 @@ export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<Q
       continue;
     }
 
+    // Lookahead: If current paragraph is followed by "B." or "b.", then current paragraph IS Option A
+    // (even if Word list numbering omitted the "A." prefix from text)
+    const nextIsOptionB = i + 1 < cleanParas.length && /^[B|b][\.\:\)]\s*/.test(cleanParas[i + 1].text.trim());
+    if (nextIsOptionB && currentOptions.length === 0 && pendingQuestion && !/^([A-D])[\.\:\)]/i.test(text)) {
+      currentOptions.push({
+        letter: 'A',
+        text: text.trim(),
+        isRed: p.isRed,
+        isHighlight: p.isHighlight,
+        isBold: p.isBold,
+        isUnderline: p.isUnderline
+      });
+      continue;
+    }
+
     // Check single lettered option: e.g. "A. Text", "a) Text", or isolated "a."
     const letterOptMatch = text.match(/^([A-D])[\.\:\)]\s*(.*)$/i);
     if (letterOptMatch) {
