@@ -14,6 +14,7 @@ const courseSchema = z.object({
   thumbnail_url: z.string().url().optional().or(z.literal('')),
   level: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']).default('BEGINNER'),
   status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).default('DRAFT'),
+  is_private: z.boolean().default(false),
   start_date: z.string().datetime().optional().nullable().or(z.literal('')),
   end_date: z.string().datetime().optional().nullable().or(z.literal(''))
 });
@@ -23,7 +24,9 @@ router.get('/', async (req, res) => {
   try {
     const { category_id, level, search, status } = req.query;
 
-    const whereClause: any = {};
+    const whereClause: any = {
+      is_private: false, // Ẩn các khóa học riêng tư khỏi trang chủ và danh mục công khai
+    };
 
     // Default to PUBLISHED unless requested by admin/instructor
     if (status) {
@@ -159,6 +162,7 @@ router.post('/', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), 
         thumbnail_url: validated.thumbnail_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80',
         level: validated.level,
         status: validated.status,
+        is_private: validated.is_private ?? false,
         start_date: validated.start_date ? new Date(validated.start_date) : null,
         end_date: validated.end_date ? new Date(validated.end_date) : null,
         instructor_id: req.user!.id
