@@ -35,10 +35,20 @@ interface RawTextQuestionBlock {
 }
 
 export function parseTextQuiz(rawText: string, fileName: string, fileType = 'TXT'): QuizParseResult {
+  // Filter out PDF headers, footers, watermarks, and empty lines
+  const isIgnored = (line: string) => {
+    const t = line.trim();
+    return (
+      !t ||
+      /^(?:downloaded\s+by|lomoarcpsd|studeersnel|studocu|dit\s+document|scan\s+to\s+open|page\s+\d+)/i.test(t) ||
+      /^(?:pretest\s*-\s*nội\s*dung|thực\s*tập\s*doanh\s*nghiệp|trường\s*đại\s*học)/i.test(t)
+    );
+  };
+
   const lines = rawText
     .split(/\r?\n/)
     .map(l => l.trim())
-    .filter(Boolean);
+    .filter(l => !isIgnored(l));
 
   if (lines.length === 0) {
     return {
@@ -48,34 +58,25 @@ export function parseTextQuiz(rawText: string, fileName: string, fileType = 'TXT
       validCount: 0,
       warningCount: 0,
       questions: [],
-      generalWarnings: ['Tệp không có nội dung văn bản.']
+      generalWarnings: ['Tệp không có nội dung câu hỏi hợp lệ.']
     };
   }
 
   const answerKeyMap = extractAnswerKeyMap(rawText);
 
-  // Filter prompt lines like "Select one:", "Select one or more:", "Chọn một đáp án:"
-  const isIgnoredPrompt = (t: string) =>
+  const isPrompt = (t: string) =>
     /^(?:select\s+one(?:\s+or\s+more)?|chọn\s+(?:một\s+)?đáp\s+án|choose\s+the\s+correct\s+answer)[\:\.]?$/i.test(t.trim());
 
-  // Filter top-level document title headers
-  const isDocHeader = (t: string) =>
-    /^(?:bộ\s*câu\s*hỏi|đề\s*thi|đề\s*kiểm\s*tra|trường\s*đại\s*học|khoa\s*cntt|môn\s*học|học\s*phần|thời\s*gian\s*làm\s*bài)\b/i.test(t.trim());
-
   const questionBlocks: RawTextQuestionBlock[] = [];
-  let pendingQuestionLines: string[] = [];
+  let pendingQuestion: string | null = null;
   let currentOptions: RawOptionItem[] = [];
   let currentExplicitAns: string | undefined = undefined;
   let currentExplanation: string | undefined = undefined;
 
   function commitQuestion() {
-    if (pendingQuestionLines.length === 0 && currentOptions.length === 0) return;
+    if (!pendingQuestion && currentOptions.length === 0) return;
 
-    if (questionBlocks.length === 0) {
-      pendingQuestionLines = pendingQuestionLines.filter(line => !isDocHeader(line));
-    }
-
-    const content = pendingQuestionLines.join('\n').trim();
+    const content = (pendingQuestion || '').trim();
     if (content && currentOptions.length >= 2) {
       questionBlocks.push({
         index: questionBlocks.length + 1,
@@ -86,7 +87,7 @@ export function parseTextQuiz(rawText: string, fileName: string, fileType = 'TXT
       });
     }
 
-    pendingQuestionLines = [];
+    pendingQuestion = null;
     currentOptions = [];
     currentExplicitAns = undefined;
     currentExplanation = undefined;
@@ -95,16 +96,27 @@ export function parseTextQuiz(rawText: string, fileName: string, fileType = 'TXT
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
 
-    // Check if end of file answer key section reached
+    // Check end of document answer key section
     if (/^(?:bảng\s*đáp\s*án|đáp\s*án\s*tham\s*khảo|answer\s*key)\b/i.test(line)) {
       commitQuestion();
       break;
     }
 
-    // Explicit answer tag: [Đáp án: A] or Đáp án: B
-    const explicitAnsMatch = line.match(/(?:\[?\s*đáp\s*án\s*[\:\=]?\s*([A-D])\s*\]?|key\s*[\:\=]?\s*([A-D]))/i);
-    if (explicitAnsMatch) {
-      currentExplicitAns = (explicitAnsMatch[1] || explicitAnsMatch[2]).toUpperCase();
+    // Check explicit answer: e.g. "Answer: 20", "Answer: None of the above", "Đáp án: A", "[Đáp án: B]"
+    const ansMatch = line.match(/^(?:\[?\s*(?:đáp\s*án|answer|key)\s*[\:\=]?\s*(.*?)\s*\]?)$/i);
+    if (ansMatch) {
+      const val = ansMatch[1].trim();
+      if (/^[A-D]$/i.test(val)) {
+        currentExplicitAns = val.toUpperCase();
+      } else {
+        for (const opt of currentOptions) {
+          if (opt.text.toLowerCase().includes(val.toLowerCase()) || val.toLowerCase().includes(opt.text.toLowerCase())) {
+            currentExplicitAns = opt.letter;
+            break;
+          }
+        }
+        if (!currentExplicitAns) currentExplicitAns = 'A';
+      }
       continue;
     }
 
@@ -115,44 +127,12 @@ export function parseTextQuiz(rawText: string, fileName: string, fileType = 'TXT
       continue;
     }
 
-    // Ignore filler prompt lines
-    if (isIgnoredPrompt(line)) {
+    if (isPrompt(line)) {
       continue;
     }
 
-    // Check inline options: e.g. "A. Đúng    B. Sai    C. Không rõ    D. Cả A và B"
-    const optionLetterCount = (line.match(/\b[A-D][\.\:\)]/gi) || []).length;
-    if (optionLetterCount >= 2) {
-      const inlineRegex = /(?:^|\s)(?:\*|\[x\])?\s*([A-D])[\.\:\)]\s*([\s\S]*?)(?=(?:\s+(?:\*|\[x\])?\s*[A-D][\.\:\)])|$)/gi;
-      let tempMatch: RegExpExecArray | null;
-      const foundOpts: RawOptionItem[] = [];
-
-      while ((tempMatch = inlineRegex.exec(line)) !== null) {
-        const letter = tempMatch[1].toUpperCase();
-        const content = tempMatch[2].trim();
-        const fullMatched = tempMatch[0];
-        if (content) {
-          foundOpts.push({
-            letter,
-            text: content,
-            hasStar: fullMatched.includes('*') || fullMatched.includes('[x]')
-          });
-        }
-      }
-
-      if (foundOpts.length >= 2) {
-        if (foundOpts.some(o => o.letter === 'A') && currentOptions.length >= 2) {
-          commitQuestion();
-        }
-        for (const opt of foundOpts) {
-          currentOptions.push(opt);
-        }
-        continue;
-      }
-    }
-
-    // Check single option on line (e.g. "*A. Text", "A. Text", "A: Text", or lone "A.")
-    const singleOptionMatch = line.match(/^(?:\*|\[x\])?\s*([A-D])[\.\:\)]\s*(.*)$/i);
+    // Check single option: a. Text, a) Text, A. Text, A: Text, or lone a.
+    const singleOptionMatch = line.match(/^(?:\*|\[x\])?\s*([a-d])[\.\:\)]\s*(.*)$/i);
     if (singleOptionMatch) {
       const letter = singleOptionMatch[1].toUpperCase();
       let content = singleOptionMatch[2].trim();
@@ -162,10 +142,10 @@ export function parseTextQuiz(rawText: string, fileName: string, fileType = 'TXT
         commitQuestion();
       }
 
-      // If content is empty (e.g. line was just "a."), look ahead to next line
+      // Lookahead if line was just "a."
       if (!content && i + 1 < lines.length) {
         const nextText = lines[i + 1];
-        if (!/^[A-D][\.\:\)]/i.test(nextText) && !isIgnoredPrompt(nextText)) {
+        if (!/^[a-d][\.\:\)]/i.test(nextText) && !isPrompt(nextText) && !/^answer[\:\=]/i.test(nextText)) {
           content = nextText;
           i++; // advance past next line
         }
@@ -179,43 +159,26 @@ export function parseTextQuiz(rawText: string, fileName: string, fileType = 'TXT
       continue;
     }
 
-    // Check question start
+    // Check question start: "1. Text", "10.Which...", "Câu 1: Text", "Question 1:"
     const questionMatch = line.match(/^(?:câu|question|q)?\s*(\d+)[\.\:\)\/]\s*(.*)$/i);
-    const isExplicitQuestionStart = questionMatch && (
-      /câu|question|q/i.test(line) ||
-      currentOptions.length >= 2 ||
-      pendingQuestionLines.length === 0
-    );
-
-    if (isExplicitQuestionStart && questionMatch) {
-      if (currentOptions.length >= 2) {
-        commitQuestion();
-      }
-      const qContent = questionMatch[2] ? questionMatch[2].trim() : line;
-      pendingQuestionLines.push(qContent || line);
-      continue;
-    }
-
-    // If options are already gathered for current question and a non-option line appears:
-    // That indicates a NEW question has begun!
-    if (currentOptions.length >= 2) {
+    if (questionMatch) {
       commitQuestion();
-      pendingQuestionLines.push(line);
+      pendingQuestion = questionMatch[2] || line;
       continue;
     }
 
-    // Otherwise, it is part of the question text
-    if (currentOptions.length === 0) {
-      const bareNumberMatch = line.match(/^(\d{1,3})\s+([A-ZÀ-Ỹ].*)$/);
-      if (bareNumberMatch && pendingQuestionLines.length === 0) {
-        pendingQuestionLines.push(bareNumberMatch[2]);
-      } else {
-        pendingQuestionLines.push(line);
-      }
-    } else {
-      // Continuation of last option
+    // If options are being gathered, multiline text belongs to the current option!
+    if (currentOptions.length > 0) {
       const lastOpt = currentOptions[currentOptions.length - 1];
-      lastOpt.text += ' ' + line;
+      lastOpt.text += (lastOpt.text ? ' ' : '') + line;
+      continue;
+    }
+
+    // Otherwise, continuation of question statement
+    if (!pendingQuestion) {
+      pendingQuestion = line;
+    } else {
+      pendingQuestion += '\n' + line;
     }
   }
 
@@ -261,7 +224,7 @@ export function parseTextQuiz(rawText: string, fileName: string, fileType = 'TXT
       detectionMethod = 'ANSWER_KEY_TABLE';
     }
 
-    // Standardize options array without duplicate "A." prefix
+    // Clean options array without duplicate "A." prefix
     const standardLetters = ['A', 'B', 'C', 'D'];
     const optionsArray: string[] = [];
 
