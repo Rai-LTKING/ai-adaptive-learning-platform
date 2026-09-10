@@ -128,6 +128,13 @@ router.post('/:id/complete', authenticateToken, async (req: AuthenticatedRequest
     const { id } = req.params;
     const userId = req.user!.id;
 
+    if (req.user!.role === Role.INSTRUCTOR || req.user!.role === Role.ADMIN) {
+      return res.status(403).json({
+        success: false,
+        message: 'Giảng viên và Quản trị viên chỉ có quyền xem trước bài giảng, không cần ghi nhận tiến độ hoàn thành của học viên.'
+      });
+    }
+
     const lesson = await prisma.lessons.findUnique({
       where: { id },
       include: { course: true }

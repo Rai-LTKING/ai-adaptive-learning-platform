@@ -21,6 +21,8 @@ import {
   Sparkles,
   AlertCircle,
   ExternalLink,
+  Shield,
+  Eye,
 } from 'lucide-react';
 
 export default function CourseLearnPage() {
@@ -530,7 +532,12 @@ export default function CourseLearnPage() {
               {/* Bottom Actions Bar */}
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-white border border-slate-200">
                 <div>
-                  {hasFullAccess ? (
+                  {canManage ? (
+                    <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">
+                      <Shield className="w-4 h-4 text-amber-600" />
+                      <span>Chế độ xem trước bài giảng (Giảng viên)</span>
+                    </div>
+                  ) : hasFullAccess ? (
                     <button
                       onClick={handleMarkComplete}
                       disabled={completing || isCurrentCompleted}
@@ -569,7 +576,15 @@ export default function CourseLearnPage() {
                     currentQuiz || (course?.quizzes && course.quizzes.length > 0 ? course.quizzes[0] : null);
                   if (!targetQuiz) return null;
 
-                  return hasFullAccess ? (
+                  return canManage ? (
+                    <Link
+                      href={`/courses/${courseId}/quiz/${targetQuiz.id}`}
+                      className="px-5 py-2.5 rounded-xl font-bold text-xs bg-slate-800 hover:bg-slate-900 text-white shadow-md transition-all flex items-center gap-2"
+                    >
+                      <Eye className="w-4 h-4 text-slate-300" />
+                      Xem trước đề thi: {targetQuiz.title} ({targetQuiz.time_limit || 15} phút)
+                    </Link>
+                  ) : hasFullAccess ? (
                     <Link
                       href={`/courses/${courseId}/quiz/${targetQuiz.id}`}
                       className="px-5 py-2.5 rounded-xl font-bold text-xs bg-amber-500 hover:bg-amber-600 text-white shadow-md shadow-amber-500/20 flex items-center gap-2 transition-all"

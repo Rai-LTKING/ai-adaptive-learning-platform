@@ -88,6 +88,9 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
         questions: true,
         lesson: {
           select: { id: true, title: true, course_id: true }
+        },
+        course: {
+          select: { id: true, title: true, instructor_id: true }
         }
       }
     });
@@ -243,6 +246,14 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
   try {
     const { id } = req.params;
     const userId = req.user!.id;
+
+    if (req.user!.role === Role.INSTRUCTOR || req.user!.role === Role.ADMIN) {
+      return res.status(403).json({
+        success: false,
+        message: 'Giảng viên và Quản trị viên chỉ có quyền xem trước đề thi, không tham gia làm bài nộp quiz của học viên.'
+      });
+    }
+
     const validated = submitQuizSchema.parse(req.body);
 
     const quiz = await prisma.quizzes.findUnique({
