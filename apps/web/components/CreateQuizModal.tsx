@@ -366,19 +366,25 @@ export default function CreateQuizModal({
       // 1. Call Backend Auto-Quiz Parser Engine (Word, PDF, TXT, CSV, JSON)
       const res = await parseQuizFileApi(file);
       if (res.success && res.data) {
-        const { questions: detectedQuestions, metadata } = res.data;
+        const parsedData = res.data;
+        const detectedQuestions: ParsedQuestionItem[] = parsedData.questions || [];
         if (!detectedQuestions || detectedQuestions.length === 0) {
           setImportError('Không tìm thấy câu hỏi trắc nghiệm hợp lệ trong tài liệu. Vui lòng kiểm tra định dạng hoặc cú pháp câu hỏi.');
           setIsParsingFile(false);
           return;
         }
 
+        const totalDetected = parsedData.totalDetected ?? detectedQuestions.length;
+        const validCount = parsedData.validCount ?? detectedQuestions.length;
+        const warningCount = parsedData.warningCount ?? 0;
+        const fileType = parsedData.fileType || 'DOCX';
+
         setParsedItems(detectedQuestions);
         setParsedResultMeta({
-          totalDetected: metadata.total_detected,
-          validCount: metadata.valid_count,
-          warningCount: metadata.warning_count,
-          fileType: metadata.file_type,
+          totalDetected,
+          validCount,
+          warningCount,
+          fileType,
           fileName: file.name
         });
 
@@ -392,7 +398,7 @@ export default function CreateQuizModal({
         setQuestions(mappedDrafts);
         setParsedPreviewQuestions(mappedDrafts);
         setImportStatus(
-          `Nhận diện thành công ${metadata.total_detected} câu hỏi (${metadata.valid_count} câu hoàn chỉnh, ${metadata.warning_count} câu cần rà soát) từ tệp "${file.name}".`
+          `Nhận diện thành công ${totalDetected} câu hỏi (${validCount} câu hoàn chỉnh, ${warningCount} câu cần rà soát) từ tệp "${file.name}".`
         );
         setIsParsingFile(false);
         return;
