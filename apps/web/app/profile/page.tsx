@@ -654,10 +654,12 @@ export default function ProfilePage() {
                       <Award className="w-5 h-5" />
                     </div>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-3xl font-black">{academicsData?.summary?.cumulativeGpa10 ?? '0.00'}</span>
+                      <span className="text-3xl font-black">
+                        {academicsData?.summary?.gpa10 ?? academicsData?.summary?.cumulativeGpa10 ?? '0.00'}
+                      </span>
                       <span className="text-xs opacity-70">/ 10</span>
                       <span className="ml-auto text-lg font-bold bg-white/20 px-2 py-0.5 rounded-lg">
-                        {academicsData?.summary?.cumulativeGpa4 ?? '0.00'} / 4.0
+                        {academicsData?.summary?.gpa4 ?? academicsData?.summary?.cumulativeGpa4 ?? '0.00'} / 4.0
                       </span>
                     </div>
                     <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-xs">
@@ -674,7 +676,7 @@ export default function ProfilePage() {
                       <BookCheck className="w-5 h-5 text-emerald-600" />
                     </div>
                     <div className="text-3xl font-black text-slate-800">
-                      {academicsData?.summary?.totalCreditsPassed ?? 0}
+                      {academicsData?.summary?.totalPassedCredits ?? 0}
                     </div>
                     <p className="text-xs text-slate-500 mt-2">Tổng số tín chỉ hoàn thành</p>
                   </div>
@@ -688,7 +690,9 @@ export default function ProfilePage() {
                       {academicsData?.summary?.totalCourses ?? 0}
                     </div>
                     <p className="text-xs text-slate-500 mt-2">
-                      Đã qua môn: <span className="font-bold text-emerald-600">{academicsData?.summary?.completedCourses ?? 0}</span>
+                      Đã qua môn: <span className="font-bold text-emerald-600">
+                        {academicsData?.summary?.gradedCoursesCount ?? academicsData?.summary?.completedCourses ?? 0}
+                      </span>
                     </p>
                   </div>
 
@@ -699,7 +703,11 @@ export default function ProfilePage() {
                     </div>
                     <div className="text-3xl font-black text-slate-800">
                       {academicsData?.summary?.totalCourses > 0
-                        ? Math.round((academicsData.summary.completedCourses / academicsData.summary.totalCourses) * 100)
+                        ? Math.round(
+                            ((academicsData.summary.gradedCoursesCount ?? academicsData.summary.completedCourses ?? 0) /
+                              academicsData.summary.totalCourses) *
+                              100
+                          )
                         : 0}%
                     </div>
                     <div className="w-full bg-slate-100 h-2 rounded-full mt-3 overflow-hidden">
@@ -708,7 +716,11 @@ export default function ProfilePage() {
                         style={{
                           width: `${
                             academicsData?.summary?.totalCourses > 0
-                              ? Math.round((academicsData.summary.completedCourses / academicsData.summary.totalCourses) * 100)
+                              ? Math.round(
+                                  ((academicsData.summary.gradedCoursesCount ?? academicsData.summary.completedCourses ?? 0) /
+                                    academicsData.summary.totalCourses) *
+                                    100
+                                )
                               : 0
                           }%`,
                         }}
@@ -749,74 +761,94 @@ export default function ProfilePage() {
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {academicsData?.courses && academicsData.courses.length > 0 ? (
-                          academicsData.courses.map((c: any) => (
-                            <tr key={c.course_id} className="hover:bg-slate-50/70 transition-colors">
-                              <td className="py-3.5 px-4 font-mono text-xs font-bold text-slate-500">
-                                {c.code || `CRS-${c.course_id.slice(0, 5)}`}
-                              </td>
-                              <td className="py-3.5 px-4">
-                                <Link
-                                  href={`/courses/${c.course_id}`}
-                                  className="font-bold text-slate-900 hover:text-brand-600 transition-colors line-clamp-1"
-                                >
-                                  {c.title}
-                                </Link>
-                                <span className="text-xs text-slate-400">GV: {c.instructor_name || 'Giảng viên'}</span>
-                              </td>
-                              <td className="py-3.5 px-3 text-center font-semibold text-slate-700">{c.credits || 3}</td>
-                              <td className="py-3.5 px-3 text-center font-mono">
-                                {c.regular_score !== null && c.regular_score !== undefined ? c.regular_score : '—'}
-                              </td>
-                              <td className="py-3.5 px-3 text-center font-mono">
-                                {c.midterm_score !== null && c.midterm_score !== undefined ? c.midterm_score : '—'}
-                              </td>
-                              <td className="py-3.5 px-3 text-center font-mono">
-                                {c.final_score !== null && c.final_score !== undefined ? c.final_score : '—'}
-                              </td>
-                              <td className="py-3.5 px-3 text-center font-mono font-bold text-brand-600">
-                                {c.weighted_final !== null ? c.weighted_final : '—'}
-                              </td>
-                              <td className="py-3.5 px-3 text-center font-bold">
-                                <span
-                                  className={`inline-block px-2 py-0.5 rounded text-xs ${
-                                    c.letter_grade === 'A'
-                                      ? 'bg-emerald-100 text-emerald-700'
-                                      : c.letter_grade?.startsWith('B')
-                                      ? 'bg-blue-100 text-blue-700'
-                                      : c.letter_grade?.startsWith('C')
-                                      ? 'bg-amber-100 text-amber-700'
-                                      : c.letter_grade === 'F'
-                                      ? 'bg-red-100 text-red-700'
-                                      : 'bg-slate-100 text-slate-700'
-                                  }`}
-                                >
-                                  {c.letter_grade || '—'}
-                                </span>
-                              </td>
-                              <td className="py-3.5 px-3 text-center font-mono font-bold text-slate-700">
-                                {c.gpa4 !== null ? c.gpa4.toFixed(1) : '—'}
-                              </td>
-                              <td className="py-3.5 px-4 text-center">
-                                <span
-                                  className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full ${
-                                    c.is_passed
-                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                      : 'bg-red-50 text-red-700 border border-red-200'
-                                  }`}
-                                >
-                                  {c.is_passed ? (
-                                    <>
-                                      <CheckCircle2 className="w-3.5 h-3.5" /> Đạt
-                                    </>
+                          academicsData.courses.map((c: any) => {
+                            const courseCode = c.course_code || c.code || (c.course_id ? `CRS-${c.course_id.slice(0, 5)}` : '—');
+                            const courseTitle = c.course_title || c.title || 'Khóa học';
+                            const instructorName = c.instructor?.full_name || c.instructor_name || 'Giảng viên';
+                            const regScore = c.calculation?.regularAvg ?? c.regular_score;
+                            const midScore = c.calculation?.midtermScore ?? c.midterm_score;
+                            const finScore = c.calculation?.finalExamScore ?? c.final_score;
+                            const finalWeighted = c.calculation?.finalScore ?? c.weighted_final;
+                            const letterGrade = c.conversion?.letter ?? c.letter_grade;
+                            const gpaValue = c.conversion?.gpa4 ?? c.gpa4;
+                            const isPassed = c.conversion?.isPassed ?? c.is_passed ?? false;
+                            const isPending = c.calculation?.isPendingFinal ?? false;
+
+                            return (
+                              <tr key={c.course_id} className="hover:bg-slate-50/70 transition-colors">
+                                <td className="py-3.5 px-4 font-mono text-xs font-bold text-slate-500">
+                                  {courseCode}
+                                </td>
+                                <td className="py-3.5 px-4">
+                                  <Link
+                                    href={`/courses/${c.course_id}`}
+                                    className="font-bold text-slate-900 hover:text-brand-600 transition-colors line-clamp-1"
+                                  >
+                                    {courseTitle}
+                                  </Link>
+                                  <span className="text-xs text-slate-400">GV: {instructorName}</span>
+                                </td>
+                                <td className="py-3.5 px-3 text-center font-semibold text-slate-700">{c.credits || 3}</td>
+                                <td className="py-3.5 px-3 text-center font-mono">
+                                  {regScore !== null && regScore !== undefined ? regScore : '—'}
+                                </td>
+                                <td className="py-3.5 px-3 text-center font-mono">
+                                  {midScore !== null && midScore !== undefined ? midScore : '—'}
+                                </td>
+                                <td className="py-3.5 px-3 text-center font-mono">
+                                  {finScore !== null && finScore !== undefined ? finScore : '—'}
+                                </td>
+                                <td className="py-3.5 px-3 text-center font-mono font-bold text-brand-600">
+                                  {finalWeighted !== null && finalWeighted !== undefined ? (
+                                    finalWeighted
+                                  ) : isPending ? (
+                                    <span className="text-amber-600 text-xs font-bold">Chờ thi CK</span>
                                   ) : (
-                                    <>
-                                      <AlertCircle className="w-3.5 h-3.5" /> Chưa đạt
-                                    </>
+                                    '—'
                                   )}
-                                </span>
-                              </td>
-                            </tr>
-                          ))
+                                </td>
+                                <td className="py-3.5 px-3 text-center font-bold">
+                                  <span
+                                    className={`inline-block px-2 py-0.5 rounded text-xs ${
+                                      letterGrade === 'A'
+                                        ? 'bg-emerald-100 text-emerald-700'
+                                        : letterGrade?.startsWith('B')
+                                        ? 'bg-blue-100 text-blue-700'
+                                        : letterGrade?.startsWith('C')
+                                        ? 'bg-amber-100 text-amber-700'
+                                        : letterGrade === 'F'
+                                        ? 'bg-red-100 text-red-700'
+                                        : 'bg-slate-100 text-slate-700'
+                                    }`}
+                                  >
+                                    {letterGrade || '—'}
+                                  </span>
+                                </td>
+                                <td className="py-3.5 px-3 text-center font-mono font-bold text-slate-700">
+                                  {gpaValue != null && !isNaN(Number(gpaValue)) ? Number(gpaValue).toFixed(1) : '—'}
+                                </td>
+                                <td className="py-3.5 px-4 text-center">
+                                  <span
+                                    className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full ${
+                                      isPassed
+                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                        : 'bg-red-50 text-red-700 border border-red-200'
+                                    }`}
+                                  >
+                                    {isPassed ? (
+                                      <>
+                                        <CheckCircle2 className="w-3.5 h-3.5" /> Đạt
+                                      </>
+                                    ) : (
+                                      <>
+                                        <AlertCircle className="w-3.5 h-3.5" /> Chưa đạt
+                                      </>
+                                    )}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })
                         ) : (
                           <tr>
                             <td colSpan={10} className="py-8 text-center text-slate-400">
