@@ -249,23 +249,18 @@ export default function CreateQuizModal({
     setParsedItems(prev => {
       const next = prev.map((item, i) => {
         if (i === qIdx) {
-          const newWarnings = item.warnings.filter(w => 
-            !w.toLowerCase().includes('đáp án') && 
-            !w.toLowerCase().includes('chưa phát hiện') && 
-            !w.toLowerCase().includes('bấm chọn')
-          );
           return {
             ...item,
             correct_answer: letter,
             detectionMethod: 'MANUAL_CONFIRMED' as const,
-            status: (newWarnings.length > 0 ? 'WARNING' : 'VALID') as 'VALID' | 'WARNING',
-            warnings: newWarnings
+            status: 'VALID' as const,
+            warnings: []
           };
         }
         return item;
       });
       if (parsedResultMeta) {
-        const warningCount = next.filter(q => q.status === 'WARNING' || q.warnings.length > 0).length;
+        const warningCount = next.filter(q => q.status === 'WARNING' || !q.correct_answer).length;
         setParsedResultMeta({
           ...parsedResultMeta,
           warningCount,
@@ -398,18 +393,25 @@ export default function CreateQuizModal({
         const warningCount = parsedData.warningCount ?? 0;
         const fileType = parsedData.fileType || 'DOCX';
 
-        const cleanDetectedQuestions = detectedQuestions.map((q: any) => ({
-          ...q,
-          content: decodeHtmlEntities(q.content),
-          options: (q.options || []).map((opt: string) => decodeHtmlEntities(opt)),
-          explanation: decodeHtmlEntities(q.explanation || '')
-        }));
+        const cleanDetectedQuestions = detectedQuestions.map((q: any) => {
+          const hasMissingAnswer = !q.correct_answer || q.detectionMethod === 'MANUAL_REQUIRED';
+          return {
+            ...q,
+            content: decodeHtmlEntities(q.content),
+            options: (q.options || []).map((opt: string) => decodeHtmlEntities(opt)),
+            explanation: decodeHtmlEntities(q.explanation || ''),
+            status: (hasMissingAnswer ? 'WARNING' : 'VALID') as 'WARNING' | 'VALID',
+            warnings: hasMissingAnswer ? (q.warnings || ['Chưa phát hiện đáp án được đánh dấu. Vui lòng bấm chọn đáp án đúng (A/B/C/D) bên dưới.']) : []
+          };
+        });
+
+        const realWarningCount = cleanDetectedQuestions.filter(q => q.status === 'WARNING').length;
 
         setParsedItems(cleanDetectedQuestions);
         setParsedResultMeta({
           totalDetected,
-          validCount,
-          warningCount,
+          validCount: totalDetected - realWarningCount,
+          warningCount: realWarningCount,
           fileType,
           fileName: file.name
         });
@@ -1419,7 +1421,7 @@ export default function CreateQuizModal({
                 <div className="max-h-[420px] overflow-y-auto space-y-3 pr-1">
                   {questions.map((q, idx) => {
                     const parsedItem = parsedItems[idx];
-                    const hasWarning = (parsedItem?.warnings && parsedItem.warnings.length > 0) || !q.correct_answer;
+                    const hasWarning = !q.correct_answer || (parsedItem?.status === 'WARNING' && !q.correct_answer);
                     
                     if (filterOnlyWarning && !hasWarning) {
                       return null;
@@ -1447,7 +1449,7 @@ export default function CreateQuizModal({
                             {hasWarning ? (
                               <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold flex items-center gap-1">
                                 <AlertTriangle className="w-3 h-3 text-amber-600" />
-                                Cần xác nhận đáp án đúng
+                                Cần chọn đáp án đúng
                               </span>
                             ) : (
                               <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold flex items-center gap-1">
@@ -1468,7 +1470,7 @@ export default function CreateQuizModal({
                         </div>
 
                         {/* Warning Details if any */}
-                        {parsedItem?.warnings && parsedItem.warnings.length > 0 && (
+                        {hasWarning && parsedItem?.warnings && parsedItem.warnings.length > 0 && (
                           <div className="p-2.5 rounded-xl bg-amber-100/70 border border-amber-300 text-amber-900 text-[11px] font-medium space-y-1">
                             {parsedItem.warnings.map((w, wIdx) => (
                               <div key={wIdx} className="flex items-center gap-1.5">

@@ -277,8 +277,8 @@ export function parseTextQuiz(rawText: string, fileName: string, fileType = 'TXT
       itemWarnings.push('Chưa phát hiện đáp án được đánh dấu. Vui lòng bấm chọn đáp án đúng (A/B/C/D) bên dưới.');
     }
 
-    if (qb.rawOptions.length < 4) {
-      itemWarnings.push(`Câu hỏi chỉ có ${qb.rawOptions.length}/4 phương án lựa chọn.`);
+    if (qb.rawOptions.length < 2) {
+      itemWarnings.push(`Câu hỏi có ít hơn 2 phương án lựa chọn.`);
     }
 
     if (!fullQuestionText) {
