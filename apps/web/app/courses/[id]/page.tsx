@@ -46,6 +46,7 @@ import {
   Link as LinkIcon,
   Video,
   Lock,
+  Globe,
 } from 'lucide-react';
 
 type TabKey = 'overview' | 'lessons' | 'materials' | 'assignments' | 'quizzes' | 'students' | 'grades' | 'calendar';
@@ -523,6 +524,17 @@ export default function CourseDetailPage() {
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
                 {course.level}
               </span>
+              {course.is_private ? (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1">
+                  <Lock className="w-3 h-3 text-amber-600" />
+                  Khóa học riêng tư
+                </span>
+              ) : (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
+                  <Globe className="w-3 h-3 text-blue-600" />
+                  Khóa học công khai
+                </span>
+              )}
               {course.course_code && (
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-slate-900 text-white">
                   Mã môn: {course.course_code}
@@ -605,6 +617,13 @@ export default function CourseDetailPage() {
                 <PlayCircle className="w-4 h-4" />
                 Vào Học Bài Ngay
               </Link>
+            </div>
+          ) : course.is_private ? (
+            <div className="flex items-center gap-2 px-4 py-3 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 max-w-sm">
+              <Lock className="w-4 h-4 text-amber-700 flex-shrink-0" />
+              <span>
+                <strong>Khóa học riêng tư:</strong> Chỉ học viên được giảng viên thêm vào danh sách lớp mới có thể tham gia học.
+              </span>
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2">

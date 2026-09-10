@@ -24,6 +24,8 @@ import {
   Search,
   IdCard,
   Calendar as CalendarIcon,
+  Lock,
+  Globe,
 } from 'lucide-react';
 import MediaUploadInput from '../../components/MediaUploadInput';
 import CalendarView from '../../components/CalendarView';
@@ -63,6 +65,7 @@ export default function InstructorDashboard() {
   const [newLevel, setNewLevel] = useState('BEGINNER');
   const [newDesc, setNewDesc] = useState('');
   const [newThumbnailUrl, setNewThumbnailUrl] = useState('');
+  const [newIsPrivate, setNewIsPrivate] = useState(false);
   const [creating, setCreating] = useState(false);
 
   // Add Lesson states
@@ -134,6 +137,7 @@ export default function InstructorDashboard() {
           description: newDesc,
           thumbnail_url: newThumbnailUrl || undefined,
           status: 'PUBLISHED',
+          is_private: newIsPrivate,
         }),
       });
 
@@ -142,6 +146,7 @@ export default function InstructorDashboard() {
         setNewTitle('');
         setNewDesc('');
         setNewThumbnailUrl('');
+        setNewIsPrivate(false);
         await loadData();
         showAlert('Tạo khóa học mới thành công!', 'success');
       }
@@ -407,9 +412,20 @@ export default function InstructorDashboard() {
                       <span className="font-bold text-brand-600 bg-brand-50 px-2.5 py-1 rounded-md">
                         {c.category?.name}
                       </span>
-                      <span className="font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-600">
-                        {c.status}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {c.is_private ? (
+                          <span className="font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[10px] flex items-center gap-1">
+                            <Lock className="w-2.5 h-2.5" /> Riêng tư
+                          </span>
+                        ) : (
+                          <span className="font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10px] flex items-center gap-1">
+                            <Globe className="w-2.5 h-2.5" /> Công khai
+                          </span>
+                        )}
+                        <span className="font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-600">
+                          {c.status}
+                        </span>
+                      </div>
                     </div>
 
                     <h3 className="font-bold text-base text-slate-900 line-clamp-2">{c.title}</h3>
@@ -795,6 +811,45 @@ export default function InstructorDashboard() {
                   placeholder="https://... hoặc tải ảnh bìa từ máy tính"
                   helperText="Tải ảnh bìa từ thiết bị hoặc dán liên kết ảnh từ mạng"
                 />
+              </div>
+
+              {/* Toggle Khóa học riêng tư */}
+              <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/80 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
+                        newIsPrivate ? 'bg-amber-100 text-amber-700' : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {newIsPrivate ? <Lock className="w-4 h-4" /> : <Globe className="w-4 h-4" />}
+                    </div>
+                    <div>
+                      <span className="font-bold text-slate-800 text-xs block">
+                        Khóa học riêng tư (Private Course)
+                      </span>
+                      <span className="text-[11px] text-slate-500 block">
+                        {newIsPrivate
+                          ? 'Chỉ học viên được giảng viên thêm vào danh sách lớp mới có thể xem và học.'
+                          : 'Công khai hiển thị trên trang chủ và danh mục khóa học.'}
+                      </span>
+                    </div>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={newIsPrivate}
+                      onChange={(e) => setNewIsPrivate(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                  </label>
+                </div>
+                {newIsPrivate && (
+                  <p className="text-[10px] text-amber-900 bg-amber-50/90 p-2.5 rounded-xl border border-amber-200/80 leading-relaxed">
+                    🔒 <strong>Khóa học riêng tư</strong>: Sẽ không xuất hiện tại trang chủ hoặc danh mục tìm kiếm. Sinh viên không thể tự đăng ký mà chỉ có thể tham gia khi được giảng viên thêm qua <strong>Quản lý học viên</strong> hoặc <strong>Import danh sách</strong>.
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-4">
