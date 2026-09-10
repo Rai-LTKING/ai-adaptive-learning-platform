@@ -53,6 +53,7 @@ app.get('/api/health', (req: Request, res: Response) => {
 // Register routes
 app.use('/api/auth', authRoutes);
 app.use('/api/categories', categoryRoutes);
+app.use('/api/grades', gradeRouter);
 app.use('/api/courses', gradeRouter);
 app.use('/api/courses', courseRoutes);
 app.use('/api/lessons', lessonRoutes);
