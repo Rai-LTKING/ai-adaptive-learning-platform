@@ -1,6 +1,6 @@
 import { parseDocxQuiz } from './docx-quiz-parser';
 import { parseTextQuiz } from './text-quiz-parser';
-import { QuizParseResult, ParsedQuestionItem } from './types';
+import { QuizParseResult, ParsedQuestionItem, decodeHtmlEntities } from './types';
 
 export * from './types';
 
@@ -84,15 +84,15 @@ function parseCsvQuiz(csvContent: string, fileName: string): QuizParseResult {
       const item: ParsedQuestionItem = {
         id: `csv-q-${qIndex}`,
         index: qIndex,
-        content,
+        content: decodeHtmlEntities(content),
         options: [
-          `A. ${optA}`,
-          `B. ${optB}`,
-          `C. ${optC}`,
-          `D. ${optD}`
+          decodeHtmlEntities(optA),
+          decodeHtmlEntities(optB),
+          decodeHtmlEntities(optC),
+          decodeHtmlEntities(optD)
         ],
         correct_answer: correct,
-        explanation,
+        explanation: decodeHtmlEntities(explanation),
         detectionMethod: 'KEYWORD_SYNTAX',
         status: warnings.length === 0 ? 'VALID' : 'WARNING',
         warnings
@@ -152,10 +152,10 @@ function parseJsonQuiz(jsonContent: string, fileName: string): QuizParseResult {
       const q: ParsedQuestionItem = {
         id: `json-q-${qIndex}`,
         index: qIndex,
-        content,
-        options: formattedOpts,
+        content: decodeHtmlEntities(content),
+        options: formattedOpts.map(opt => decodeHtmlEntities(opt)),
         correct_answer: correct,
-        explanation: item.explanation || item.giaiThich || '',
+        explanation: decodeHtmlEntities(item.explanation || item.giaiThich || ''),
         detectionMethod: 'KEYWORD_SYNTAX',
         status: warnings.length === 0 ? 'VALID' : 'WARNING',
         warnings
