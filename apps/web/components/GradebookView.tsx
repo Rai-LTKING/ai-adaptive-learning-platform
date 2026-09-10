@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
+import Link from 'next/link';
 import { fetchApi } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
 import { useModal } from '../lib/modal-context';
@@ -716,20 +717,26 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                       {/* Frozen Student Info Column */}
                       <td className="sticky left-0 z-20 py-3 px-4 min-w-[230px] max-w-[270px] bg-white group-hover:bg-slate-50 border-b border-r border-slate-200 shadow-[4px_0_12px_-2px_rgba(0,0,0,0.08)] whitespace-nowrap transition-colors">
                         <div className="flex items-center gap-2.5">
-                          <img
-                            src={
-                              st.avatar_url ||
-                              `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                                st.full_name || 'SV'
-                              )}&background=random`
-                            }
-                            alt={st.full_name}
-                            className="w-8 h-8 rounded-xl object-cover ring-2 ring-slate-100 shrink-0"
-                          />
+                          <Link href={`/profile/${st.student_id}`} className="shrink-0">
+                            <img
+                              src={
+                                st.avatar_url ||
+                                `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                                  st.full_name || 'SV'
+                                )}&background=random`
+                              }
+                              alt={st.full_name}
+                              className="w-8 h-8 rounded-xl object-cover ring-2 ring-slate-100 hover:ring-brand-500 transition-all"
+                            />
+                          </Link>
                           <div className="min-w-0">
-                            <div className="font-bold text-slate-900 text-xs truncate" title={st.full_name}>
+                            <Link
+                              href={`/profile/${st.student_id}`}
+                              className="font-bold text-slate-900 text-xs truncate hover:text-brand-600 transition-colors block"
+                              title={`Xem hồ sơ của ${st.full_name}`}
+                            >
                               {st.full_name}
-                            </div>
+                            </Link>
                             <div className="text-[10px] text-slate-500 font-mono truncate">
                               {st.student_code ? `MSSV: ${st.student_code}` : st.email}
                             </div>
