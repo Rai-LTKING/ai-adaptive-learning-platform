@@ -15,13 +15,16 @@ import {
   UploadCloud,
   FileText,
   AlertCircle,
+  AlertTriangle,
   FileCheck,
   ArrowRight,
   Shuffle,
   RotateCcw,
-  Calendar
+  Calendar,
+  Check,
+  Filter
 } from 'lucide-react';
-import { fetchApi } from '../lib/api';
+import { fetchApi, parseQuizFileApi } from '../lib/api';
 import { useModal } from '../lib/modal-context';
 
 export interface QuestionDraft {
@@ -29,6 +32,18 @@ export interface QuestionDraft {
   options: string[];
   correct_answer: string;
   explanation: string;
+}
+
+export interface ParsedQuestionItem {
+  id: string;
+  index: number;
+  content: string;
+  options: string[];
+  correct_answer: string | null;
+  explanation: string;
+  detectionMethod: 'BOLD_FORMAT' | 'UNDERLINE_FORMAT' | 'KEYWORD_SYNTAX' | 'ANSWER_KEY_TABLE' | 'DEFAULT_FALLBACK' | 'MANUAL_REQUIRED';
+  status: 'VALID' | 'WARNING' | 'INVALID';
+  warnings: string[];
 }
 
 interface Props {
@@ -75,6 +90,16 @@ export default function CreateQuizModal({
   const [importFileName, setImportFileName] = useState<string | null>(null);
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [isParsingFile, setIsParsingFile] = useState(false);
+  const [parsedResultMeta, setParsedResultMeta] = useState<{
+    totalDetected: number;
+    validCount: number;
+    warningCount: number;
+    fileType: string;
+    fileName: string;
+  } | null>(null);
+  const [filterOnlyWarning, setFilterOnlyWarning] = useState(false);
+  const [parsedItems, setParsedItems] = useState<ParsedQuestionItem[]>([]);
   const [parsedPreviewQuestions, setParsedPreviewQuestions] = useState<QuestionDraft[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -183,8 +208,124 @@ export default function CreateQuizModal({
     URL.revokeObjectURL(url);
   };
 
+  const handleDownloadDocxTemplate = () => {
+    const link = document.createElement('a');
+    link.href = '/sample_quiz_template.docx';
+    link.download = 'sample_quiz_template.docx';
+    link.click();
+  };
+
+  const handleDownloadTxtTemplate = () => {
+    const link = document.createElement('a');
+    link.href = '/sample_quiz_template.txt';
+    link.download = 'sample_quiz_template.txt';
+    link.click();
+  };
+
   // -------------------------------------------------------------
-  // FILE PARSING LOGIC (CSV, JSON, TXT)
+  // QUICK EDIT HANDLERS FOR PARSED QUIZ ITEMS
+  // -------------------------------------------------------------
+  const handleQuickChangeCorrectAnswer = (qIdx: number, letter: string) => {
+    setQuestions(prev =>
+      prev.map((q, i) => (i === qIdx ? { ...q, correct_answer: letter } : q))
+    );
+    setParsedPreviewQuestions(prev =>
+      prev.map((q, i) => (i === qIdx ? { ...q, correct_answer: letter } : q))
+    );
+    setParsedItems(prev => {
+      const next = prev.map((item, i) => {
+        if (i === qIdx) {
+          const newWarnings = item.warnings.filter(w => !w.toLowerCase().includes('đáp án đúng'));
+          return {
+            ...item,
+            correct_answer: letter,
+            status: (newWarnings.length > 0 ? 'WARNING' : 'VALID') as 'VALID' | 'WARNING',
+            warnings: newWarnings
+          };
+        }
+        return item;
+      });
+      if (parsedResultMeta) {
+        const warningCount = next.filter(q => q.status === 'WARNING' || q.warnings.length > 0).length;
+        setParsedResultMeta({
+          ...parsedResultMeta,
+          warningCount,
+          validCount: next.length - warningCount
+        });
+      }
+      return next;
+    });
+  };
+
+  const handleQuickChangeContent = (qIdx: number, val: string) => {
+    setQuestions(prev =>
+      prev.map((q, i) => (i === qIdx ? { ...q, content: val } : q))
+    );
+    setParsedPreviewQuestions(prev =>
+      prev.map((q, i) => (i === qIdx ? { ...q, content: val } : q))
+    );
+    setParsedItems(prev =>
+      prev.map((item, i) => (i === qIdx ? { ...item, content: val } : item))
+    );
+  };
+
+  const handleQuickChangeOption = (qIdx: number, optIdx: number, val: string) => {
+    setQuestions(prev =>
+      prev.map((q, i) => {
+        if (i === qIdx) {
+          const newOpts = [...q.options];
+          newOpts[optIdx] = val;
+          return { ...q, options: newOpts };
+        }
+        return q;
+      })
+    );
+    setParsedPreviewQuestions(prev =>
+      prev.map((q, i) => {
+        if (i === qIdx) {
+          const newOpts = [...q.options];
+          newOpts[optIdx] = val;
+          return { ...q, options: newOpts };
+        }
+        return q;
+      })
+    );
+    setParsedItems(prev =>
+      prev.map((item, i) => {
+        if (i === qIdx) {
+          const newOpts = [...item.options];
+          newOpts[optIdx] = val;
+          return { ...item, options: newOpts };
+        }
+        return item;
+      })
+    );
+  };
+
+  const handleQuickRemoveQuestion = (qIdx: number) => {
+    if (questions.length <= 1) {
+      setError('Đề thi phải có ít nhất 1 câu hỏi.');
+      return;
+    }
+    setQuestions(prev => prev.filter((_, i) => i !== qIdx));
+    setParsedPreviewQuestions(prev => prev.filter((_, i) => i !== qIdx));
+    setParsedItems(prev => {
+      const next = prev.filter((_, i) => i !== qIdx);
+      if (parsedResultMeta) {
+        const warningCount = next.filter(q => q.status === 'WARNING' || q.warnings.length > 0).length;
+        setParsedResultMeta({
+          ...parsedResultMeta,
+          totalDetected: next.length,
+          validCount: next.length - warningCount,
+          warningCount
+        });
+      }
+      return next;
+    });
+  };
+
+  // -------------------------------------------------------------
+  // FILE PARSING LOGIC (CSV, JSON, TXT, DOCX, PDF)
   // -------------------------------------------------------------
   const parseCsvLine = (text: string, delimiter: string = ','): string[] => {
     const result: string[] = [];
@@ -215,115 +356,140 @@ export default function CreateQuizModal({
 
   const [isQuizFileDragging, setIsQuizFileDragging] = useState(false);
 
-  const processQuizFile = (file: File) => {
+  const processQuizFile = async (file: File) => {
     setImportFileName(file.name);
     setImportError(null);
     setImportStatus(null);
+    setIsParsingFile(true);
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const text = event.target?.result as string;
-        if (!text || !text.trim()) {
-          setImportError('Tệp tải lên rỗng, vui lòng kiểm tra lại.');
+    try {
+      // 1. Call Backend Auto-Quiz Parser Engine (Word, PDF, TXT, CSV, JSON)
+      const res = await parseQuizFileApi(file);
+      if (res.success && res.data) {
+        const { questions: detectedQuestions, metadata } = res.data;
+        if (!detectedQuestions || detectedQuestions.length === 0) {
+          setImportError('Không tìm thấy câu hỏi trắc nghiệm hợp lệ trong tài liệu. Vui lòng kiểm tra định dạng hoặc cú pháp câu hỏi.');
+          setIsParsingFile(false);
           return;
         }
 
-        let parsedQuestions: QuestionDraft[] = [];
+        setParsedItems(detectedQuestions);
+        setParsedResultMeta({
+          totalDetected: metadata.total_detected,
+          validCount: metadata.valid_count,
+          warningCount: metadata.warning_count,
+          fileType: metadata.file_type,
+          fileName: file.name
+        });
 
-        // 1. Check if JSON
-        if (file.name.endsWith('.json') || text.trim().startsWith('[') || text.trim().startsWith('{')) {
+        const mappedDrafts: QuestionDraft[] = detectedQuestions.map((q: any) => ({
+          content: q.content,
+          options: q.options && q.options.length >= 4 ? q.options : [...(q.options || []), '', '', '', ''].slice(0, 4),
+          correct_answer: q.correct_answer || 'A',
+          explanation: q.explanation || ''
+        }));
+
+        setQuestions(mappedDrafts);
+        setParsedPreviewQuestions(mappedDrafts);
+        setImportStatus(
+          `Nhận diện thành công ${metadata.total_detected} câu hỏi (${metadata.valid_count} câu hoàn chỉnh, ${metadata.warning_count} câu cần rà soát) từ tệp "${file.name}".`
+        );
+        setIsParsingFile(false);
+        return;
+      } else {
+        throw new Error(res.message || 'Lỗi khi phân tích tệp từ máy chủ.');
+      }
+    } catch (apiErr: any) {
+      console.warn('Backend parse error, fallback to client-side reader...', apiErr);
+
+      // Fallback client-side reader for .csv / .json if network or server error
+      const ext = file.name.toLowerCase();
+      if (ext.endsWith('.json') || ext.endsWith('.csv') || ext.endsWith('.txt')) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
           try {
-            const rawJson = JSON.parse(text);
-            const list = Array.isArray(rawJson) ? rawJson : rawJson.questions || [];
-            parsedQuestions = list.map((item: any) => ({
-              content: item.content || item.question || item.CauHoi || '',
-              options: Array.isArray(item.options)
-                ? item.options.map(String)
-                : [
-                    item.optionA || item.PhuongAnA || item.a || '',
-                    item.optionB || item.PhuongAnB || item.b || '',
-                    item.optionC || item.PhuongAnC || item.c || '',
-                    item.optionD || item.PhuongAnD || item.d || '',
-                  ],
-              correct_answer: (item.correct_answer || item.correctAnswer || item.DapAnDung || item.answer || 'A').toUpperCase().trim(),
-              explanation: item.explanation || item.GiaiThich || ''
-            }));
-          } catch (jsonErr: any) {
-            setImportError('Định dạng JSON không hợp lệ: ' + jsonErr.message);
-            return;
-          }
-        } else {
-          // 2. CSV / TSV / TXT parsing
-          const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-          if (lines.length === 0) {
-            setImportError('Tệp không chứa dữ liệu câu hỏi.');
-            return;
-          }
+            const text = event.target?.result as string;
+            if (!text || !text.trim()) {
+              setImportError('Tệp tải lên rỗng, vui lòng kiểm tra lại.');
+              setIsParsingFile(false);
+              return;
+            }
 
-          // Detect delimiter: comma, semicolon, or tab
-          const firstLine = lines[0];
-          const delimiter = firstLine.includes(';') ? ';' : firstLine.includes('\t') ? '\t' : ',';
+            let parsedQuestions: QuestionDraft[] = [];
 
-          // Check if first line is a header
-          const firstCols = parseCsvLine(firstLine, delimiter);
-          const hasHeader = firstCols.some(c => 
-            /cauhoi|question|noidung|tiêu đề|đáp án/i.test(c.normalize("NFD").replace(/[\u0300-\u036f]/g, ""))
-          );
-
-          const dataLines = hasHeader ? lines.slice(1) : lines;
-
-          for (let i = 0; i < dataLines.length; i++) {
-            const cols = parseCsvLine(dataLines[i], delimiter);
-            if (cols.length >= 5) {
-              const content = cols[0];
-              const optA = cols[1] || '';
-              const optB = cols[2] || '';
-              const optC = cols[3] || '';
-              const optD = cols[4] || '';
-              let correct = (cols[5] || 'A').toUpperCase().trim();
-              if (!['A', 'B', 'C', 'D'].includes(correct)) {
-                // If it contains the text or letter
-                if (correct.startsWith('A')) correct = 'A';
-                else if (correct.startsWith('B')) correct = 'B';
-                else if (correct.startsWith('C')) correct = 'C';
-                else if (correct.startsWith('D')) correct = 'D';
-                else correct = 'A';
-              }
-              const explanation = cols[6] || '';
-
-              if (content.trim()) {
-                parsedQuestions.push({
-                  content: content.replace(/^"|"$/g, ''),
-                  options: [
-                    optA.replace(/^"|"$/g, ''),
-                    optB.replace(/^"|"$/g, ''),
-                    optC.replace(/^"|"$/g, ''),
-                    optD.replace(/^"|"$/g, '')
-                  ],
-                  correct_answer: correct,
-                  explanation: explanation.replace(/^"|"$/g, '')
-                });
+            if (ext.endsWith('.json') || text.trim().startsWith('[') || text.trim().startsWith('{')) {
+              const rawJson = JSON.parse(text);
+              const list = Array.isArray(rawJson) ? rawJson : rawJson.questions || [];
+              parsedQuestions = list.map((item: any) => ({
+                content: item.content || item.question || item.CauHoi || '',
+                options: Array.isArray(item.options)
+                  ? item.options.map(String)
+                  : [
+                      item.optionA || item.PhuongAnA || item.a || '',
+                      item.optionB || item.PhuongAnB || item.b || '',
+                      item.optionC || item.PhuongAnC || item.c || '',
+                      item.optionD || item.PhuongAnD || item.d || '',
+                    ],
+                correct_answer: (item.correct_answer || item.correctAnswer || item.DapAnDung || item.answer || 'A').toUpperCase().trim(),
+                explanation: item.explanation || item.GiaiThich || ''
+              }));
+            } else {
+              const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+              for (const line of lines) {
+                const cols = parseCsvLine(line);
+                if (cols.length >= 5) {
+                  parsedQuestions.push({
+                    content: cols[0].replace(/^"|"$/g, ''),
+                    options: [
+                      (cols[1] || '').replace(/^"|"$/g, ''),
+                      (cols[2] || '').replace(/^"|"$/g, ''),
+                      (cols[3] || '').replace(/^"|"$/g, ''),
+                      (cols[4] || '').replace(/^"|"$/g, '')
+                    ],
+                    correct_answer: ['A', 'B', 'C', 'D'].includes((cols[5] || '').toUpperCase()) ? cols[5].toUpperCase() : 'A',
+                    explanation: (cols[6] || '').replace(/^"|"$/g, '')
+                  });
+                }
               }
             }
+
+            if (parsedQuestions.length > 0) {
+              setQuestions(parsedQuestions);
+              setParsedPreviewQuestions(parsedQuestions);
+              setParsedItems(parsedQuestions.map((q, idx) => ({
+                id: `fallback-${idx}`,
+                index: idx + 1,
+                content: q.content,
+                options: q.options,
+                correct_answer: q.correct_answer,
+                explanation: q.explanation,
+                detectionMethod: 'KEYWORD_SYNTAX',
+                status: 'VALID',
+                warnings: []
+              })));
+              setParsedResultMeta({
+                totalDetected: parsedQuestions.length,
+                validCount: parsedQuestions.length,
+                warningCount: 0,
+                fileType: ext.replace('.', '').toUpperCase(),
+                fileName: file.name
+              });
+              setImportStatus(`Đã đọc thành công ${parsedQuestions.length} câu hỏi từ tệp "${file.name}".`);
+            } else {
+              setImportError('Không tìm thấy câu hỏi hợp lệ trong tệp.');
+            }
+          } catch (fallbackErr: any) {
+            setImportError('Lỗi khi phân tích tệp: ' + fallbackErr.message);
+          } finally {
+            setIsParsingFile(false);
           }
-        }
-
-        if (parsedQuestions.length === 0) {
-          setImportError('Không tìm thấy câu hỏi hợp lệ trong tệp. Hãy kiểm tra lại định dạng tệp mẫu.');
-          return;
-        }
-
-        // Success: update preview and questions
-        setParsedPreviewQuestions(parsedQuestions);
-        setQuestions(parsedQuestions);
-        setImportStatus(`Đã đọc và nhận diện thành công ${parsedQuestions.length} câu hỏi từ tệp "${file.name}".`);
-      } catch (err: any) {
-        setImportError('Lỗi khi đọc tệp: ' + err.message);
+        };
+        reader.readAsText(file, 'UTF-8');
+      } else {
+        setImportError(apiErr.message || 'Lỗi khi phân tích tệp từ máy chủ.');
+        setIsParsingFile(false);
       }
-    };
-
-    reader.readAsText(file, 'UTF-8');
+    }
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -484,7 +650,7 @@ export default function CreateQuizModal({
             }`}
           >
             <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-            2. Import Từ File (Excel/CSV/JSON)
+            2. Tự Động Tạo Từ File (Word, PDF, CSV, JSON)
           </button>
 
           <button
@@ -1089,71 +1255,112 @@ export default function CreateQuizModal({
               </div>
             </div>
 
-            {/* Template Download Banner */}
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-brand-500/10 border border-emerald-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <div>
-                <h4 className="font-bold text-emerald-900 text-xs flex items-center gap-1.5">
-                  <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-                  Mẫu định dạng chuẩn (CSV & JSON)
-                </h4>
-                <p className="text-[11px] text-slate-600 mt-0.5">
-                  Tải mẫu đề về máy, điền câu hỏi và 4 đáp án (A, B, C, D) rồi tải lên hệ thống.
-                </p>
+            {/* Multi-format Template Download Banner */}
+            <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-brand-500/10 border border-emerald-200 space-y-3">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                <div>
+                  <h4 className="font-bold text-emerald-900 text-xs flex items-center gap-1.5">
+                    <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                    Tải Tệp Mẫu Định Dạng Chuẩn (Word, Text, CSV, JSON)
+                  </h4>
+                  <p className="text-[11px] text-slate-600 mt-0.5">
+                    Hệ thống tự động bóc tách câu hỏi, nhận diện đáp án đúng qua định dạng <strong>in đậm</strong>, <u>gạch chân</u>, hoặc cú pháp <code>[Đáp án: X]</code>.
+                  </p>
+                </div>
               </div>
 
-              <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleDownloadDocxTemplate}
+                  className="px-3 py-2 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 hover:border-blue-400 font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition-colors"
+                >
+                  <FileText className="w-3.5 h-3.5 text-blue-600" />
+                  Mẫu Word (.docx)
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadTxtTemplate}
+                  className="px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 hover:border-slate-400 font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition-colors"
+                >
+                  <FileText className="w-3.5 h-3.5 text-slate-600" />
+                  Mẫu Text (.txt)
+                </button>
+
                 <button
                   type="button"
                   onClick={handleDownloadCsvTemplate}
-                  className="flex-1 sm:flex-initial px-3 py-1.5 bg-white text-emerald-700 border border-emerald-300 hover:bg-emerald-50 font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-xs"
+                  className="px-3 py-2 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 hover:border-emerald-400 font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition-colors"
                 >
-                  <Download className="w-3.5 h-3.5" /> Tải mẫu CSV (Excel)
+                  <Download className="w-3.5 h-3.5 text-emerald-600" />
+                  Mẫu CSV / Excel
                 </button>
+
                 <button
                   type="button"
                   onClick={handleDownloadJsonTemplate}
-                  className="flex-1 sm:flex-initial px-3 py-1.5 bg-white text-brand-700 border border-brand-300 hover:bg-brand-50 font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-xs"
+                  className="px-3 py-2 bg-white hover:bg-brand-50 text-brand-700 border border-brand-300 hover:border-brand-400 font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition-colors"
                 >
-                  <Download className="w-3.5 h-3.5" /> Tải mẫu JSON
+                  <Download className="w-3.5 h-3.5 text-brand-600" />
+                  Mẫu JSON
                 </button>
               </div>
             </div>
 
-            {/* Upload Area */}
+            {/* Upload Drag & Drop Area */}
             <div>
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".csv,.json,.txt"
+                accept=".docx,.pdf,.txt,.csv,.json"
                 onChange={handleFileUpload}
                 className="hidden"
               />
 
               <div
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => !isParsingFile && fileInputRef.current?.click()}
                 onDragOver={handleQuizFileDragOver}
                 onDragEnter={handleQuizFileDragOver}
                 onDragLeave={handleQuizFileDragLeave}
                 onDrop={handleQuizFileDrop}
-                className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all space-y-2 ${
-                  isQuizFileDragging
+                className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all space-y-2.5 ${
+                  isParsingFile
+                    ? 'border-brand-400 bg-brand-50/50 cursor-wait'
+                    : isQuizFileDragging
                     ? 'border-emerald-600 bg-emerald-50 scale-[1.01] ring-4 ring-emerald-500/15'
                     : 'border-slate-300 hover:border-emerald-500 bg-slate-50/50 hover:bg-emerald-50/30'
                 }`}
               >
-                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto border transition-colors ${
-                  isQuizFileDragging ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50 text-emerald-600 border-emerald-200'
-                }`}>
-                  <UploadCloud className="w-6 h-6" />
-                </div>
-                <div>
-                  <p className="font-bold text-slate-800 text-xs">
-                    {isQuizFileDragging ? 'Thả file câu hỏi vào đây ngay...' : 'Bấm để chọn tệp CSV, Excel (CSV) hoặc JSON từ máy tính'}
-                  </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Hỗ trợ kéo thả định dạng .csv, .json, .txt (Tự động nhận diện cột và đáp án)
-                  </p>
-                </div>
+                {isParsingFile ? (
+                  <div className="py-3 space-y-2">
+                    <Loader2 className="w-8 h-8 text-brand-600 animate-spin mx-auto" />
+                    <p className="font-extrabold text-brand-900 text-xs">
+                      Đang phân tích cú pháp câu hỏi & bóc tách phương án từ tệp...
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Tự động quét font chữ, in đậm, gạch chân và bảng đáp án...
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto border transition-colors ${
+                      isQuizFileDragging ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50 text-emerald-600 border-emerald-200'
+                    }`}>
+                      <UploadCloud className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-slate-800 text-xs">
+                        {isQuizFileDragging
+                          ? 'Thả tệp tài liệu câu hỏi vào đây...'
+                          : 'Kéo thả hoặc bấm để chọn tệp tài liệu câu hỏi từ máy tính'}
+                      </p>
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        Hỗ trợ đa định dạng: <span className="font-semibold text-blue-700">.DOCX (Word)</span>, <span className="font-semibold text-rose-700">.PDF</span>, <span className="font-semibold text-slate-700">.TXT</span>, <span className="font-semibold text-emerald-700">.CSV</span>, <span className="font-semibold text-brand-700">.JSON</span>
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -1175,65 +1382,224 @@ export default function CreateQuizModal({
                 <button
                   type="button"
                   onClick={() => setActiveTab('manual')}
-                  className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[11px] font-bold hover:bg-emerald-700 flex items-center gap-1 transition-colors"
+                  className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[11px] font-bold hover:bg-emerald-700 flex items-center gap-1 transition-colors shrink-0"
                 >
-                  Xem & Chỉnh sửa <ArrowRight className="w-3 h-3" />
+                  Mở form thủ công <ArrowRight className="w-3 h-3" />
                 </button>
               </div>
             )}
 
-            {/* Parsed Preview Table / Cards */}
-            {parsedPreviewQuestions.length > 0 && (
+            {/* Parsed Interactive Review & Quick Edit */}
+            {questions.length > 0 && parsedResultMeta && (
               <div className="space-y-3 pt-2">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-black text-slate-900 text-sm">
-                    Xem Trước Danh Sách Câu Hỏi Đã Import ({parsedPreviewQuestions.length})
-                  </h4>
-                  <span className="text-[11px] text-slate-500">
-                    Bạn có thể chỉnh sửa chi tiết ở tab "Soạn Đề Thủ Công"
-                  </span>
+                {/* Summary Header & Filter Bar */}
+                <div className="p-3.5 bg-white border border-slate-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="font-black text-slate-900 text-xs">
+                      Tổng nhận diện: {parsedResultMeta.totalDetected} câu
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                      {parsedResultMeta.validCount} Hợp lệ
+                    </span>
+                    {parsedResultMeta.warningCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold flex items-center gap-1 animate-pulse">
+                        <AlertTriangle className="w-3 h-3 text-amber-600" />
+                        {parsedResultMeta.warningCount} Cần chọn đáp án
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFilterOnlyWarning(false)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                        !filterOnlyWarning
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      Tất cả ({questions.length})
+                    </button>
+                    {parsedResultMeta.warningCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setFilterOnlyWarning(true)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 ${
+                          filterOnlyWarning
+                            ? 'bg-amber-600 text-white shadow-xs'
+                            : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200'
+                        }`}
+                      >
+                        <Filter className="w-3 h-3" />
+                        Chỉ câu cần xem lại ({parsedResultMeta.warningCount})
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                <div className="max-h-60 overflow-y-auto space-y-2.5 pr-1">
-                  {parsedPreviewQuestions.map((q, idx) => (
-                    <div key={idx} className="p-3 rounded-xl border border-slate-200 bg-white space-y-1.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="font-bold text-slate-800 text-xs">
-                          {idx + 1}. {q.content}
-                        </p>
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-mono font-bold text-[10px] shrink-0">
-                          Đáp án đúng: {q.correct_answer}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600">
-                        {['A', 'B', 'C', 'D'].map((letter, optIdx) => (
-                          <div
-                            key={letter}
-                            className={`p-1.5 rounded-lg border ${
-                              q.correct_answer === letter
-                                ? 'bg-emerald-50 border-emerald-300 font-bold text-emerald-800'
-                                : 'bg-slate-50 border-slate-200'
-                            }`}
-                          >
-                            <span className="font-black mr-1">{letter}.</span>
-                            {q.options[optIdx] || '(Trống)'}
+                {/* Question Cards List */}
+                <div className="max-h-[420px] overflow-y-auto space-y-3 pr-1">
+                  {questions.map((q, idx) => {
+                    const parsedItem = parsedItems[idx];
+                    const hasWarning = (parsedItem?.warnings && parsedItem.warnings.length > 0) || !q.correct_answer;
+                    
+                    if (filterOnlyWarning && !hasWarning) {
+                      return null;
+                    }
+
+                    return (
+                      <div
+                        key={idx}
+                        className={`p-4 rounded-2xl border transition-all space-y-3 ${
+                          hasWarning
+                            ? 'bg-amber-50/40 border-amber-300 ring-2 ring-amber-500/10'
+                            : 'bg-white border-slate-200 shadow-xs'
+                        }`}
+                      >
+                        {/* Card Top: Number, Detection Method, Warnings, Delete */}
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="w-6 h-6 rounded-full bg-brand-600 text-white flex items-center justify-center text-[11px] font-black">
+                              {idx + 1}
+                            </span>
+                            <span className="font-extrabold text-slate-800 text-xs">
+                              Câu {idx + 1}
+                            </span>
+
+                            {parsedItem?.detectionMethod && (
+                              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-mono text-[10px] font-bold">
+                                {parsedItem.detectionMethod === 'BOLD_FORMAT'
+                                  ? '🖋️ Nhận diện in đậm'
+                                  : parsedItem.detectionMethod === 'UNDERLINE_FORMAT'
+                                  ? '🖋️ Nhận diện gạch chân'
+                                  : parsedItem.detectionMethod === 'ANSWER_KEY_TABLE'
+                                  ? '📋 Bảng đáp án cuối bài'
+                                  : parsedItem.detectionMethod === 'KEYWORD_SYNTAX'
+                                  ? '🔍 Cú pháp [Đáp án]'
+                                  : '⚠️ Chưa rõ đáp án'}
+                              </span>
+                            )}
+
+                            {hasWarning ? (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold flex items-center gap-1">
+                                <AlertTriangle className="w-3 h-3 text-amber-600" />
+                                Cần xác nhận đáp án đúng
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold flex items-center gap-1">
+                                <Check className="w-3 h-3 text-emerald-600" />
+                                Hợp lệ
+                              </span>
+                            )}
                           </div>
-                        ))}
+
+                          <button
+                            type="button"
+                            onClick={() => handleQuickRemoveQuestion(idx)}
+                            className="text-rose-500 hover:text-rose-700 p-1.5 rounded-lg hover:bg-rose-50 transition-colors"
+                            title="Xóa câu hỏi này"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        {/* Warning Details if any */}
+                        {parsedItem?.warnings && parsedItem.warnings.length > 0 && (
+                          <div className="p-2.5 rounded-xl bg-amber-100/70 border border-amber-300 text-amber-900 text-[11px] font-medium space-y-1">
+                            {parsedItem.warnings.map((w, wIdx) => (
+                              <div key={wIdx} className="flex items-center gap-1.5">
+                                <AlertCircle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                                <span>{w} (Bấm 1 chạm vào nút <strong>A, B, C hoặc D</strong> bên dưới để chọn ngay)</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Content Textarea */}
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                            Nội dung câu hỏi:
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={q.content}
+                            onChange={e => handleQuickChangeContent(idx, e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                            placeholder="Nhập nội dung câu hỏi..."
+                          />
+                        </div>
+
+                        {/* Options with 1-Click Pill Correct Answer Selector */}
+                        <div className="space-y-2">
+                          <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                            Các phương án & Bấm chọn đáp án đúng:
+                          </label>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {['A', 'B', 'C', 'D'].map((letter, optIdx) => {
+                              const isSelected = q.correct_answer === letter;
+                              return (
+                                <div
+                                  key={letter}
+                                  className={`flex items-center gap-2 p-1.5 rounded-xl border transition-all ${
+                                    isSelected
+                                      ? 'bg-emerald-50/80 border-emerald-400 ring-2 ring-emerald-500/20'
+                                      : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+                                  }`}
+                                >
+                                  {/* 1-Touch Correct Answer Button */}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleQuickChangeCorrectAnswer(idx, letter)}
+                                    className={`w-7 h-7 rounded-lg font-black text-xs shrink-0 flex items-center justify-center transition-all ${
+                                      isSelected
+                                        ? 'bg-emerald-600 text-white shadow-xs scale-105'
+                                        : 'bg-white hover:bg-emerald-100 text-slate-700 border border-slate-200'
+                                    }`}
+                                    title={`Đặt ${letter} làm đáp án đúng`}
+                                  >
+                                    {isSelected ? <Check className="w-4 h-4" /> : letter}
+                                  </button>
+
+                                  <input
+                                    type="text"
+                                    value={q.options[optIdx] || ''}
+                                    onChange={e => handleQuickChangeOption(idx, optIdx, e.target.value)}
+                                    placeholder={`Phương án ${letter}...`}
+                                    className="flex-1 px-2 py-1 rounded-lg border-0 bg-transparent text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-brand-500/30 text-slate-800"
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Explanation Note */}
+                        <div>
+                          <input
+                            type="text"
+                            value={q.explanation || ''}
+                            onChange={e => handleQuestionChange(idx, 'explanation', e.target.value)}
+                            placeholder="Lời giải thích chi tiết cho đáp án đúng (tùy chọn)..."
+                            className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                          />
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
 
-            {/* Submit Action */}
+            {/* Direct Submit Action */}
             <div className="flex items-center justify-between pt-4 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setActiveTab('manual')}
                 className="text-brand-600 hover:text-brand-700 font-bold text-xs flex items-center gap-1"
               >
-                Chuyển sang chế độ chỉnh sửa thủ công
+                Chuyển sang chế độ soạn đề thủ công đầy đủ
               </button>
 
               <div className="flex items-center gap-3">
