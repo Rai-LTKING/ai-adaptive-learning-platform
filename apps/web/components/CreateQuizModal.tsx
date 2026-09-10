@@ -1261,59 +1261,6 @@ export default function CreateQuizModal({
               </div>
             </div>
 
-            {/* Multi-format Template Download Banner */}
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-brand-500/10 border border-emerald-200 space-y-3">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                <div>
-                  <h4 className="font-bold text-emerald-900 text-xs flex items-center gap-1.5">
-                    <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-                    Tải Tệp Mẫu Định Dạng Chuẩn (Word, Text, CSV, JSON)
-                  </h4>
-                  <p className="text-[11px] text-slate-600 mt-0.5">
-                    Hệ thống tự động bóc tách câu hỏi, nhận diện đáp án đúng qua định dạng <strong>in đậm</strong>, <u>gạch chân</u>, hoặc cú pháp <code>[Đáp án: X]</code>.
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={handleDownloadDocxTemplate}
-                  className="px-3 py-2 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 hover:border-blue-400 font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition-colors"
-                >
-                  <FileText className="w-3.5 h-3.5 text-blue-600" />
-                  Mẫu Word (.docx)
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleDownloadTxtTemplate}
-                  className="px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 hover:border-slate-400 font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition-colors"
-                >
-                  <FileText className="w-3.5 h-3.5 text-slate-600" />
-                  Mẫu Text (.txt)
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleDownloadCsvTemplate}
-                  className="px-3 py-2 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 hover:border-emerald-400 font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition-colors"
-                >
-                  <Download className="w-3.5 h-3.5 text-emerald-600" />
-                  Mẫu CSV / Excel
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleDownloadJsonTemplate}
-                  className="px-3 py-2 bg-white hover:bg-brand-50 text-brand-700 border border-brand-300 hover:border-brand-400 font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition-colors"
-                >
-                  <Download className="w-3.5 h-3.5 text-brand-600" />
-                  Mẫu JSON
-                </button>
-              </div>
-            </div>
-
             {/* Upload Drag & Drop Area */}
             <div>
               <input
