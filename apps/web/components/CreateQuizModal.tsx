@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   X, 
   HelpCircle, 
@@ -22,7 +22,8 @@ import {
   RotateCcw,
   Calendar,
   Check,
-  Filter
+  Filter,
+  Bookmark
 } from 'lucide-react';
 import { fetchApi, parseQuizFileApi } from '../lib/api';
 import { useModal } from '../lib/modal-context';
@@ -73,7 +74,10 @@ export default function CreateQuizModal({
   courseId,
   onQuizCreated
 }: Props) {
-  const { showAlert } = useModal();
+  const { showAlert, showConfirm } = useModal();
+  const draftKey = `lms_draft_quiz_${courseId}_new`;
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+
   // Modes: 'manual' (Soạn thủ công), 'import' (Import từ file CSV/JSON/TXT), 'ai' (AI Studio Preview)
   const [activeTab, setActiveTab] = useState<'manual' | 'import' | 'ai'>('manual');
 
@@ -121,6 +125,137 @@ export default function CreateQuizModal({
   const [aiSelectedDoc, setAiSelectedDoc] = useState('all');
   const [aiQuestionCount, setAiQuestionCount] = useState(10);
   const [aiDifficulty, setAiDifficulty] = useState('MEDIUM');
+
+  // Restore draft when modal opens
+  useEffect(() => {
+    if (!isOpen) return;
+
+    try {
+      const rawDraft = localStorage.getItem(draftKey);
+      if (rawDraft) {
+        const draft = JSON.parse(rawDraft);
+        if (draft && (draft.title || (Array.isArray(draft.questions) && draft.questions.some((q: any) => q.content || q.options?.some((o: string) => o))))) {
+          if (draft.title !== undefined) setTitle(draft.title);
+          if (draft.timeLimit !== undefined) setTimeLimit(draft.timeLimit);
+          if (draft.passPercentage !== undefined) setPassPercentage(draft.passPercentage);
+          if (draft.quizType !== undefined) setQuizType(draft.quizType);
+          if (draft.shuffleOptions !== undefined) setShuffleOptions(Boolean(draft.shuffleOptions));
+          if (draft.startDate !== undefined) setStartDate(draft.startDate);
+          if (draft.dueDate !== undefined) setDueDate(draft.dueDate);
+          if (draft.allowRetake !== undefined) setAllowRetake(Boolean(draft.allowRetake));
+          if (draft.maxAttempts !== undefined) setMaxAttempts(draft.maxAttempts);
+          if (Array.isArray(draft.questions) && draft.questions.length > 0) {
+            setQuestions(draft.questions);
+          }
+          if (draft.activeTab) setActiveTab(draft.activeTab);
+          setDraftSavedAt(draft.savedAt || Date.now());
+        }
+      }
+    } catch (e) {
+      console.warn('Error reading quiz draft:', e);
+    }
+  }, [isOpen, draftKey]);
+
+  const handleSaveDraft = (silent = false) => {
+    const hasAnyContent = Boolean(
+      title.trim() || 
+      questions.some(q => q.content.trim() || q.options.some(o => o.trim())) ||
+      questions.length > 1
+    );
+
+    if (!hasAnyContent) {
+      if (!silent) showAlert('Chưa có nội dung để lưu bản nháp đề thi.', 'warning');
+      return;
+    }
+
+    const draftData = {
+      title,
+      timeLimit,
+      passPercentage,
+      quizType,
+      shuffleOptions,
+      startDate,
+      dueDate,
+      allowRetake,
+      maxAttempts,
+      questions,
+      activeTab,
+      savedAt: Date.now()
+    };
+
+    try {
+      localStorage.setItem(draftKey, JSON.stringify(draftData));
+      setDraftSavedAt(draftData.savedAt);
+      if (!silent) {
+        showAlert('Đã lưu bản nháp đề thi thành công!', 'success');
+      }
+    } catch (err) {
+      console.warn('Lỗi khi lưu nháp quiz:', err);
+    }
+  };
+
+  const handleDiscardDraft = async () => {
+    const confirmed = await showConfirm('Bạn có chắc chắn muốn xóa bản nháp này và soạn đề thi mới từ đầu?');
+    if (!confirmed) return;
+
+    try {
+      localStorage.removeItem(draftKey);
+      setDraftSavedAt(null);
+      setTitle('');
+      setTimeLimit(15);
+      setPassPercentage(60);
+      setQuizType('REGULAR');
+      setShuffleOptions(false);
+      setStartDate('');
+      setDueDate('');
+      setAllowRetake(true);
+      setMaxAttempts(0);
+      setQuestions([
+        {
+          content: '',
+          options: ['', '', '', ''],
+          correct_answer: 'A',
+          explanation: ''
+        }
+      ]);
+      setError(null);
+      showAlert('Đã xóa bản nháp đề thi.', 'info');
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleCloseModal = () => {
+    const hasAnyContent = Boolean(
+      title.trim() || 
+      questions.some(q => q.content.trim() || q.options.some(o => o.trim())) ||
+      questions.length > 1
+    );
+
+    if (hasAnyContent) {
+      try {
+        const draftData = {
+          title,
+          timeLimit,
+          passPercentage,
+          quizType,
+          shuffleOptions,
+          startDate,
+          dueDate,
+          allowRetake,
+          maxAttempts,
+          questions,
+          activeTab,
+          savedAt: Date.now()
+        };
+        localStorage.setItem(draftKey, JSON.stringify(draftData));
+        showAlert('Đã tự động lưu bản nháp đề thi của bạn.', 'info');
+      } catch (err) {
+        console.warn('Auto-save quiz draft error:', err);
+      }
+    }
+    onClose();
+  };
 
   if (!isOpen) return null;
 
@@ -626,6 +761,10 @@ export default function CreateQuizModal({
       });
 
       if (data.success) {
+        try {
+          localStorage.removeItem(draftKey);
+          setDraftSavedAt(null);
+        } catch (e) {}
         onQuizCreated();
         onClose();
       } else {
@@ -639,7 +778,12 @@ export default function CreateQuizModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div 
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleCloseModal();
+      }}
+    >
       <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header */}
@@ -654,8 +798,10 @@ export default function CreateQuizModal({
             </div>
           </div>
           <button
-            onClick={onClose}
+            type="button"
+            onClick={handleCloseModal}
             className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-200/60 transition-colors"
+            title="Đóng (tự động lưu nháp)"
           >
             <X className="w-5 h-5" />
           </button>
@@ -685,23 +831,44 @@ export default function CreateQuizModal({
                 : 'text-slate-500 hover:text-slate-800'
             }`}
           >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-            2. Tự Động Tạo Từ File (Word, PDF, CSV, JSON)
+            <UploadCloud className="w-4 h-4 text-emerald-600" />
+            2. Nhập Từ File Word / PDF / CSV
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('ai')}
-            className={`flex-1 py-2.5 rounded-xl font-bold transition-all flex items-center justify-center gap-1.5 ${
+            className={`flex-1 py-2.5 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
               activeTab === 'ai'
-                ? 'bg-purple-600 text-white shadow-xs'
-                : 'text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200'
+                ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-xs'
+                : 'text-slate-500 hover:text-slate-800'
             }`}
           >
             <Sparkles className="w-4 h-4" />
             3. AI Tự Động Tạo (Tuần 9-11)
           </button>
         </div>
+
+        {/* Draft Notice Banner */}
+        {draftSavedAt && (
+          <div className="mx-6 mt-3 px-4 py-2 bg-amber-50 text-amber-900 text-xs rounded-2xl border border-amber-200 flex flex-wrap items-center justify-between gap-2 shadow-2xs animate-in fade-in">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                <strong>Bản nháp đang mở:</strong> Đã khôi phục nội dung đề thi lưu lúc{' '}
+                {new Date(draftSavedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ngày ' + new Date(draftSavedAt).toLocaleDateString('vi-VN')}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleDiscardDraft}
+              className="px-2.5 py-1 text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-100/60 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Xóa bản nháp</span>
+            </button>
+          </div>
+        )}
 
         {/* Global Error Banner */}
         {error && (
@@ -1085,13 +1252,23 @@ export default function CreateQuizModal({
             </div>
 
             {/* Actions */}
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+            <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleCloseModal}
                 className="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold"
               >
                 Hủy
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSaveDraft(false)}
+                disabled={saving}
+                className="px-4 py-2.5 rounded-xl border border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 font-bold text-xs transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50"
+                title="Lưu tạm bản nháp đề thi vào trình duyệt"
+              >
+                <Bookmark className="w-4 h-4 text-amber-600" />
+                <span>Lưu Bản Nháp</span>
               </button>
               <button
                 type="submit"
@@ -1582,13 +1759,23 @@ export default function CreateQuizModal({
                 Chuyển sang chế độ soạn đề thủ công đầy đủ
               </button>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={handleCloseModal}
                   className="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold"
                 >
                   Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveDraft(false)}
+                  disabled={saving}
+                  className="px-4 py-2.5 rounded-xl border border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 font-bold text-xs transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50"
+                  title="Lưu tạm bản nháp đề thi vào trình duyệt"
+                >
+                  <Bookmark className="w-4 h-4 text-amber-600" />
+                  <span>Lưu Bản Nháp</span>
                 </button>
                 <button
                   type="button"

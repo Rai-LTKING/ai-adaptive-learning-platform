@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   X,
   FileText,
@@ -12,8 +12,11 @@ import {
   Loader2,
   Trash2,
   ExternalLink,
+  Bookmark,
+  Sparkles,
 } from 'lucide-react';
 import { fetchApi, uploadFileApi } from '../lib/api';
+import { useModal } from '../lib/modal-context';
 
 interface Props {
   isOpen: boolean;
@@ -30,6 +33,10 @@ export default function CreateAssignmentModal({
   courseId,
   onAssignmentCreated,
 }: Props) {
+  const { showAlert, showConfirm } = useModal();
+  const draftKey = `lms_draft_assignment_${courseId}_new`;
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [assignmentType, setAssignmentType] = useState<AssignmentType>('REGULAR');
@@ -46,6 +53,102 @@ export default function CreateAssignmentModal({
   const [error, setError] = useState<string | null>(null);
   const [isDraggingAttachment, setIsDraggingAttachment] = useState(false);
   const attachmentFileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    try {
+      const rawDraft = localStorage.getItem(draftKey);
+      if (rawDraft) {
+        const draft = JSON.parse(rawDraft);
+        if (draft && (draft.title || draft.description || draft.attachmentUrl)) {
+          if (draft.title !== undefined) setTitle(draft.title);
+          if (draft.description !== undefined) setDescription(draft.description);
+          if (draft.assignmentType !== undefined) setAssignmentType(draft.assignmentType);
+          if (draft.maxScore !== undefined) setMaxScore(draft.maxScore);
+          if (draft.dueDate !== undefined) setDueDate(draft.dueDate);
+          if (draft.attachmentUrl !== undefined) setAttachmentUrl(draft.attachmentUrl);
+          if (draft.attachmentName !== undefined) setAttachmentName(draft.attachmentName);
+          setDraftSavedAt(draft.savedAt || Date.now());
+        }
+      }
+    } catch (e) {
+      console.warn('Error reading assignment draft:', e);
+    }
+  }, [isOpen, draftKey]);
+
+  const handleSaveDraft = (silent = false) => {
+    const hasAnyContent = Boolean(title.trim() || description.trim() || attachmentUrl);
+    if (!hasAnyContent) {
+      if (!silent) showAlert('Chưa có nội dung để lưu bản nháp bài tập.', 'warning');
+      return;
+    }
+
+    const draftData = {
+      title,
+      description,
+      assignmentType,
+      maxScore,
+      dueDate,
+      attachmentUrl,
+      attachmentName,
+      savedAt: Date.now(),
+    };
+
+    try {
+      localStorage.setItem(draftKey, JSON.stringify(draftData));
+      setDraftSavedAt(draftData.savedAt);
+      if (!silent) {
+        showAlert('Đã lưu bản nháp bài tập thành công!', 'success');
+      }
+    } catch (err) {
+      console.warn('Lỗi khi lưu nháp assignment:', err);
+    }
+  };
+
+  const handleDiscardDraft = async () => {
+    const confirmed = await showConfirm('Bạn có chắc chắn muốn xóa bản nháp bài tập này?');
+    if (!confirmed) return;
+
+    try {
+      localStorage.removeItem(draftKey);
+      setDraftSavedAt(null);
+      setTitle('');
+      setDescription('');
+      setAssignmentType('REGULAR');
+      setMaxScore(10);
+      setDueDate('');
+      setAttachmentUrl('');
+      setAttachmentName('');
+      setError(null);
+      showAlert('Đã xóa bản nháp bài tập.', 'info');
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleCloseModal = () => {
+    const hasAnyContent = Boolean(title.trim() || description.trim() || attachmentUrl);
+    if (hasAnyContent) {
+      try {
+        const draftData = {
+          title,
+          description,
+          assignmentType,
+          maxScore,
+          dueDate,
+          attachmentUrl,
+          attachmentName,
+          savedAt: Date.now(),
+        };
+        localStorage.setItem(draftKey, JSON.stringify(draftData));
+        showAlert('Đã tự động lưu bản nháp bài tập của bạn.', 'info');
+      } catch (err) {
+        console.warn('Auto-save assignment draft error:', err);
+      }
+    }
+    onClose();
+  };
 
   if (!isOpen) return null;
 
@@ -144,6 +247,10 @@ export default function CreateAssignmentModal({
       });
 
       if (res.success) {
+        try {
+          localStorage.removeItem(draftKey);
+          setDraftSavedAt(null);
+        } catch (e) {}
         onAssignmentCreated();
         onClose();
       } else {
@@ -157,7 +264,12 @@ export default function CreateAssignmentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div 
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleCloseModal();
+      }}
+    >
       <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="p-5 bg-gradient-to-r from-slate-50 to-slate-100/70 border-b border-slate-200 flex items-center justify-between">
@@ -171,12 +283,35 @@ export default function CreateAssignmentModal({
             </div>
           </div>
           <button
-            onClick={onClose}
+            type="button"
+            onClick={handleCloseModal}
             className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-200/60 transition-colors"
+            title="Đóng (tự động lưu nháp)"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Draft Notice Banner */}
+        {draftSavedAt && (
+          <div className="mx-6 mt-3 px-4 py-2 bg-amber-50 text-amber-900 text-xs rounded-2xl border border-amber-200 flex flex-wrap items-center justify-between gap-2 shadow-2xs animate-in fade-in">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                <strong>Bản nháp đang mở:</strong> Đã khôi phục nội dung bài tập lưu lúc{' '}
+                {new Date(draftSavedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ngày ' + new Date(draftSavedAt).toLocaleDateString('vi-VN')}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleDiscardDraft}
+              className="px-2.5 py-1 text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-100/60 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Xóa bản nháp</span>
+            </button>
+          </div>
+        )}
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
@@ -455,13 +590,23 @@ export default function CreateAssignmentModal({
           </div>
 
           {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCloseModal}
               className="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs"
             >
               Hủy
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSaveDraft(false)}
+              disabled={saving || uploadingAttachment}
+              className="px-4 py-2.5 rounded-xl border border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 font-bold text-xs transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50"
+              title="Lưu tạm bản nháp bài tập vào trình duyệt"
+            >
+              <Bookmark className="w-4 h-4 text-amber-600" />
+              <span>Lưu Bản Nháp</span>
             </button>
             <button
               type="submit"

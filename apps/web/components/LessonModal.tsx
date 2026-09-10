@@ -18,7 +18,8 @@ import {
   Settings,
   BookOpen,
   ArrowRight,
-  HelpCircle
+  HelpCircle,
+  Bookmark
 } from 'lucide-react';
 import { fetchApi, uploadFileApi } from '../lib/api';
 import RichTextEditor from './RichTextEditor';
@@ -50,6 +51,9 @@ export default function LessonModal({
   const { showAlert, showConfirm } = useModal();
   const isEditing = Boolean(lesson);
 
+  const draftKey = `lms_draft_lesson_${courseId}_${lesson?.id || 'new'}`;
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+
   const [activeTab, setActiveTab] = useState<'content' | 'video' | 'preview'>('content');
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
@@ -68,24 +72,67 @@ export default function LessonModal({
   const [isVideoDragging, setIsVideoDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Initialize data and check draft
   useEffect(() => {
-    if (lesson) {
-      setTitle(lesson.title || '');
-      setSummary(lesson.summary || '');
-      setVideoUrl(lesson.video_url || '');
-      setContent(lesson.content || '');
-      setOrderIndex(lesson.order_index || 1);
-      setIsPreview(Boolean(lesson.is_preview));
-      // Auto-detect upload mode if it's Cloudinary or direct video file
-      if (lesson.video_url && (lesson.video_url.includes('res.cloudinary.com') || lesson.video_url.endsWith('.mp4'))) {
-        setVideoMode('upload');
-        setUploadedFileName('Video bài giảng đã tải lên');
-      } else {
-        setVideoMode('link');
-      }
+    if (!isOpen) return;
 
-      // Fetch fresh lesson detail in case parent object only had partial fields
-      if (lesson.id) {
+    let initialTitle = '';
+    let initialSummary = '';
+    let initialVideoUrl = '';
+    let initialContent = '';
+    let initialOrderIndex = 1;
+    let initialIsPreview = false;
+    let initialVideoMode: 'link' | 'upload' = 'link';
+    let initialUploadedFileName: string | null = null;
+
+    if (lesson) {
+      initialTitle = lesson.title || '';
+      initialSummary = lesson.summary || '';
+      initialVideoUrl = lesson.video_url || '';
+      initialContent = lesson.content || '';
+      initialOrderIndex = lesson.order_index || 1;
+      initialIsPreview = Boolean(lesson.is_preview);
+      if (lesson.video_url && (lesson.video_url.includes('res.cloudinary.com') || lesson.video_url.endsWith('.mp4'))) {
+        initialVideoMode = 'upload';
+        initialUploadedFileName = 'Video bài giảng đã tải lên';
+      }
+    }
+
+    // Check if there is a saved draft in localStorage
+    let loadedFromDraft = false;
+    try {
+      const rawDraft = localStorage.getItem(draftKey);
+      if (rawDraft) {
+        const draft = JSON.parse(rawDraft);
+        if (draft && (draft.title || draft.content || draft.summary || draft.videoUrl)) {
+          setTitle(draft.title || '');
+          setSummary(draft.summary || '');
+          setVideoUrl(draft.videoUrl || '');
+          setContent(draft.content || '');
+          setOrderIndex(draft.orderIndex || 1);
+          setIsPreview(Boolean(draft.isPreview));
+          setVideoMode(draft.videoMode || 'link');
+          setUploadedFileName(draft.uploadedFileName || null);
+          setDraftSavedAt(draft.savedAt || Date.now());
+          loadedFromDraft = true;
+        }
+      }
+    } catch (e) {
+      console.warn('Could not read lesson draft from localStorage:', e);
+    }
+
+    if (!loadedFromDraft) {
+      setTitle(initialTitle);
+      setSummary(initialSummary);
+      setVideoUrl(initialVideoUrl);
+      setContent(initialContent);
+      setOrderIndex(initialOrderIndex);
+      setIsPreview(initialIsPreview);
+      setVideoMode(initialVideoMode);
+      setUploadedFileName(initialUploadedFileName);
+      setDraftSavedAt(null);
+
+      if (lesson && lesson.id) {
         fetchApi(`/lessons/${lesson.id}`).then((res) => {
           if (res.success && res.data?.lesson) {
             const l = res.data.lesson;
@@ -102,20 +149,108 @@ export default function LessonModal({
           }
         }).catch(console.error);
       }
-    } else {
-      setTitle('');
-      setSummary('');
-      setVideoUrl('');
-      setContent('');
-      setOrderIndex(1);
-      setIsPreview(false);
-      setVideoMode('link');
-      setUploadedFileName(null);
     }
+
     setActiveTab('content');
     setError(null);
     setVideoUploadError(null);
-  }, [lesson, isOpen]);
+  }, [lesson, isOpen, draftKey]);
+
+  // Handle explicit save draft
+  const handleSaveDraft = (silent = false) => {
+    const hasAnyContent = Boolean(title.trim() || content.trim() || summary.trim() || videoUrl.trim());
+    if (!hasAnyContent) {
+      if (!silent) {
+        showAlert('Chưa có nội dung để lưu bản nháp.', 'warning');
+      }
+      return;
+    }
+
+    const draftData = {
+      title,
+      summary,
+      videoUrl,
+      content,
+      orderIndex,
+      isPreview,
+      videoMode,
+      uploadedFileName,
+      savedAt: Date.now()
+    };
+
+    try {
+      localStorage.setItem(draftKey, JSON.stringify(draftData));
+      setDraftSavedAt(draftData.savedAt);
+      if (!silent) {
+        showAlert('Đã lưu bản nháp bài học thành công!', 'success');
+      }
+    } catch (err) {
+      console.warn('Lỗi khi lưu draft:', err);
+    }
+  };
+
+  // Handle discard / delete draft
+  const handleDiscardDraft = async () => {
+    const confirmed = await showConfirm('Bạn có chắc chắn muốn xóa bản nháp này và tải lại nội dung mặc định?');
+    if (!confirmed) return;
+
+    try {
+      localStorage.removeItem(draftKey);
+      setDraftSavedAt(null);
+      if (lesson) {
+        setTitle(lesson.title || '');
+        setSummary(lesson.summary || '');
+        setVideoUrl(lesson.video_url || '');
+        setContent(lesson.content || '');
+        setOrderIndex(lesson.order_index || 1);
+        setIsPreview(Boolean(lesson.is_preview));
+        if (lesson.video_url && (lesson.video_url.includes('res.cloudinary.com') || lesson.video_url.endsWith('.mp4'))) {
+          setVideoMode('upload');
+          setUploadedFileName('Video bài giảng đã tải lên');
+        } else {
+          setVideoMode('link');
+          setUploadedFileName(null);
+        }
+      } else {
+        setTitle('');
+        setSummary('');
+        setVideoUrl('');
+        setContent('');
+        setOrderIndex(1);
+        setIsPreview(false);
+        setVideoMode('link');
+        setUploadedFileName(null);
+      }
+      showAlert('Đã xóa bản nháp bài học.', 'info');
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // Handle auto-save draft when closing
+  const handleCloseModal = () => {
+    const hasAnyContent = Boolean(title.trim() || content.trim() || summary.trim() || videoUrl.trim());
+    if (hasAnyContent) {
+      try {
+        const draftData = {
+          title,
+          summary,
+          videoUrl,
+          content,
+          orderIndex,
+          isPreview,
+          videoMode,
+          uploadedFileName,
+          savedAt: Date.now()
+        };
+        localStorage.setItem(draftKey, JSON.stringify(draftData));
+        showAlert('Đã tự động lưu bản nháp bài học của bạn.', 'info');
+      } catch (err) {
+        console.warn('Auto-save error:', err);
+      }
+    }
+    onClose();
+  };
 
   if (!isOpen) return null;
 
@@ -221,6 +356,10 @@ export default function LessonModal({
         });
 
         if (res.success) {
+          try {
+            localStorage.removeItem(draftKey);
+            setDraftSavedAt(null);
+          } catch (e) {}
           showAlert('Cập nhật bài học thành công!', 'success');
           onSuccess();
           onClose();
@@ -243,6 +382,10 @@ export default function LessonModal({
         });
 
         if (res.success) {
+          try {
+            localStorage.removeItem(draftKey);
+            setDraftSavedAt(null);
+          } catch (e) {}
           showAlert('Tạo bài học mới thành công!', 'success');
           onSuccess();
           onClose();
@@ -262,7 +405,12 @@ export default function LessonModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+    <div 
+      className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleCloseModal();
+      }}
+    >
       <div className="bg-white rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         
         {/* MODAL HEADER */}
@@ -332,14 +480,35 @@ export default function LessonModal({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCloseModal}
               className="p-1.5 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-200/70 transition-colors ml-1"
-              title="Đóng"
+              title="Đóng (tự động lưu nháp)"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
+
+        {/* DRAFT NOTIFICATION BANNER */}
+        {draftSavedAt && (
+          <div className="mx-6 mt-3 px-4 py-2 bg-amber-50 text-amber-900 text-xs rounded-2xl border border-amber-200 flex flex-wrap items-center justify-between gap-2 shadow-2xs animate-in fade-in">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                <strong>Bản nháp đang mở:</strong> Đã khôi phục nội dung lưu lúc{' '}
+                {new Date(draftSavedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ngày ' + new Date(draftSavedAt).toLocaleDateString('vi-VN')}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleDiscardDraft}
+              className="px-2.5 py-1 text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-100/60 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Xóa bản nháp</span>
+            </button>
+          </div>
+        )}
 
         {/* ERROR NOTIFICATION */}
         {error && (
@@ -695,13 +864,24 @@ export default function LessonModal({
               <span className="truncate max-w-[280px]">Mã ID: {courseId}</span>
             </div>
 
-            <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+            <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
               <button
                 type="button"
-                onClick={onClose}
-                className="px-5 py-2.5 rounded-xl text-slate-600 hover:bg-slate-200/80 font-bold text-xs transition-colors"
+                onClick={handleCloseModal}
+                className="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-200/80 font-bold text-xs transition-colors"
               >
                 Hủy bỏ
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSaveDraft(false)}
+                disabled={loading || uploadingVideo}
+                className="px-4 py-2.5 rounded-xl border border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 font-bold text-xs transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50"
+                title="Lưu tạm bản nháp vào trình duyệt để tiếp tục sau"
+              >
+                <Bookmark className="w-4 h-4 text-amber-600" />
+                <span>Lưu Bản Nháp</span>
               </button>
 
               <button
