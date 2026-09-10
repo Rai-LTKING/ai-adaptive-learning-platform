@@ -119,7 +119,15 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
         lesson_id: true,
         time_limit: true,
         pass_percentage: true,
+        start_date: true,
+        due_date: true,
         created_at: true,
+        lesson: {
+          select: { course_id: true, title: true },
+        },
+        course: {
+          select: { id: true, title: true, course_code: true },
+        },
       },
     });
     const activeQuizMap = new Map(activeQuizzes.map((q) => [q.id, q]));
@@ -203,7 +211,23 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
           submitted_at: studentSub?.submitted_at ?? null,
         };
       }
-      if (meta.quiz_id) existingQuizIds.add(meta.quiz_id);
+      if (meta.quiz_id) {
+        existingQuizIds.add(meta.quiz_id);
+        const userAttempts = await prisma.quiz_Attempts.findMany({
+          where: { quiz_id: meta.quiz_id, user_id: user.id },
+          orderBy: { started_at: 'desc' },
+          select: { id: true, score: true, is_passed: true, started_at: true, finished_at: true },
+        });
+        const hasPassed = userAttempts.some((a) => a.is_passed);
+        const bestScore = userAttempts.length > 0 ? Math.max(...userAttempts.map((a) => a.score)) : null;
+        e.metadata = {
+          ...meta,
+          attempts_count: userAttempts.length,
+          is_submitted: userAttempts.length > 0,
+          is_passed: hasPassed,
+          score: bestScore,
+        };
+      }
     }
 
     // 2. Query Assignments due in this window (only active ones not already explicitly in Calendar_Events)
@@ -248,10 +272,9 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
       });
     }
 
-    // 3. Query Quizzes due in this window (only active quizzes from assessments not already in Calendar_Events)
+    // 3. Query Quizzes due in this window (from assessments or quizzes table)
     const whereQuizAssess: any = {
       course_id: { in: eligibleCourseIds },
-      type: 'QUIZ',
       quiz_id: { not: null },
     };
     if (!isAll) {
@@ -279,11 +302,19 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
       existingQuizIds.add(qa.quiz_id);
       const activeQ = activeQuizMap.get(qa.quiz_id)!;
 
+      const userAttempts = await prisma.quiz_Attempts.findMany({
+        where: { quiz_id: qa.quiz_id, user_id: user.id },
+        orderBy: { started_at: 'desc' },
+        select: { id: true, score: true, is_passed: true },
+      });
+      const hasPassed = userAttempts.some((a) => a.is_passed);
+      const bestScore = userAttempts.length > 0 ? Math.max(...userAttempts.map((a) => a.score)) : null;
+
       quizEvents.push({
         id: `quiz_${qa.quiz_id}`,
         course_id: qa.course_id,
         created_by: '',
-        title: `Hạn làm Quiz: ${qa.title}`,
+        title: `Hạn làm Quiz: ${qa.title.replace(/^Quiz:\s*/i, '')}`,
         description: `Bài kiểm tra trắc nghiệm (${activeQ.time_limit || 15} phút)`,
         event_type: 'QUIZ_DEADLINE' as CalendarEventType,
         start_time: qa.due_date,
@@ -295,11 +326,68 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
           quiz_id: qa.quiz_id,
           assessment_id: qa.id,
           time_limit: activeQ.time_limit || 15,
+          pass_percentage: activeQ.pass_percentage,
+          attempts_count: userAttempts.length,
+          is_submitted: userAttempts.length > 0,
+          is_passed: hasPassed,
+          score: bestScore,
+          due_date: qa.due_date,
         },
         course: qa.course,
         creator: null,
         created_at: qa.created_at,
         updated_at: qa.updated_at,
+      });
+    }
+
+    // Also include any active quizzes that have due_date or start_date directly on Quizzes table
+    for (const q of activeQuizzes) {
+      if (existingQuizIds.has(q.id)) continue;
+      const targetDate = q.due_date || q.start_date;
+      if (!targetDate) continue;
+
+      const dt = new Date(targetDate).getTime();
+      if (!isAll && (dt < startDate.getTime() || dt > endDate.getTime())) continue;
+
+      existingQuizIds.add(q.id);
+      const userAttempts = await prisma.quiz_Attempts.findMany({
+        where: { quiz_id: q.id, user_id: user.id },
+        orderBy: { started_at: 'desc' },
+        select: { id: true, score: true, is_passed: true },
+      });
+      const hasPassed = userAttempts.some((a) => a.is_passed);
+      const bestScore = userAttempts.length > 0 ? Math.max(...userAttempts.map((a) => a.score)) : null;
+
+      const cId = q.course_id || q.lesson?.course_id || eligibleCourseIds[0];
+      const courseObj = q.course || eligibleCourses.find((c) => c.id === cId) || null;
+
+      quizEvents.push({
+        id: `quiz_${q.id}`,
+        course_id: cId,
+        created_by: '',
+        title: `Hạn làm Quiz: ${q.title}`,
+        description: `Bài kiểm tra trắc nghiệm (${q.time_limit || 15} phút)`,
+        event_type: 'QUIZ_DEADLINE' as CalendarEventType,
+        start_time: targetDate,
+        end_time: targetDate,
+        location_or_url: null,
+        meeting_url: null,
+        is_mandatory: true,
+        metadata: {
+          quiz_id: q.id,
+          time_limit: q.time_limit || 15,
+          pass_percentage: q.pass_percentage,
+          attempts_count: userAttempts.length,
+          is_submitted: userAttempts.length > 0,
+          is_passed: hasPassed,
+          score: bestScore,
+          due_date: q.due_date,
+          start_date: q.start_date,
+        },
+        course: courseObj,
+        creator: null,
+        created_at: q.created_at,
+        updated_at: q.created_at,
       });
     }
 

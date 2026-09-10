@@ -418,13 +418,36 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
     const evCourseId = ev.course_id;
 
     if (isQuiz) {
+      const isSubmitted = !!(
+        ev.metadata?.is_submitted ||
+        (ev.metadata?.attempts_count && ev.metadata.attempts_count > 0)
+      );
+      const hasScore = ev.metadata?.score !== null && ev.metadata?.score !== undefined;
+      const isPassed = ev.metadata?.is_passed;
+
       return (
         <a
           href={quizId ? `/courses/${evCourseId}/quiz/${quizId}` : `/courses/${evCourseId}?tab=quizzes`}
-          className={`px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 ${isMini ? 'text-[11px]' : 'text-xs'}`}
+          className={`px-3 py-1.5 ${
+            isInstructorOrAdmin
+              ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/10'
+              : hasScore
+              ? isPassed
+                ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/10'
+                : 'bg-rose-600 hover:bg-rose-700 text-white shadow-rose-500/10'
+              : isSubmitted
+              ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-500/10'
+              : 'bg-rose-600 hover:bg-rose-700 text-white shadow-rose-500/10'
+          } font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 ${isMini ? 'text-[11px]' : 'text-xs'}`}
         >
           <HelpCircle className="w-3.5 h-3.5" />
-          {isInstructorOrAdmin ? 'Xem Bài Kiểm Tra' : 'Làm Bài Kiểm Tra'}
+          {isInstructorOrAdmin
+            ? 'Xem Trước Đề Thi'
+            : hasScore
+            ? `Đã Làm: ${ev.metadata.score}đ`
+            : isSubmitted
+            ? 'Đã Nộp'
+            : 'Làm Bài Kiểm Tra'}
         </a>
       );
     }
