@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useAuth } from '../../../../../lib/auth-context';
 import { fetchApi } from '../../../../../lib/api';
 import { useModal } from '../../../../../lib/modal-context';
-import { HelpCircle, Clock, CheckCircle2, XCircle, ArrowLeft, RotateCcw, Award, CheckCheck, AlertTriangle, Shuffle, AlertCircle } from 'lucide-react';
+import { HelpCircle, Clock, CheckCircle2, XCircle, ArrowLeft, RotateCcw, Award, CheckCheck, AlertTriangle, Shuffle, AlertCircle, Eye, Shield } from 'lucide-react';
 
 interface PreparedOption {
   originalIndex: number;
@@ -22,6 +22,7 @@ interface PreparedQuestion {
   type: string;
   options: PreparedOption[];
   explanation?: string;
+  correctAnswer?: string;
 }
 
 function cleanOptionText(text: string): string {
@@ -53,6 +54,9 @@ export default function QuizTakePage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+
+  const isTeacherMode = user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN';
+  const sessionKey = user && !isTeacherMode ? `lms_quiz_session_${user.id}_${quizId}` : null;
 
   // Helper to build prepared questions with optional shuffle
   const prepareQuestions = (rawQuestions: any[], shouldShuffle: boolean): PreparedQuestion[] => {
@@ -92,11 +96,12 @@ export default function QuizTakePage() {
         type: q.type,
         options: finalOptions,
         explanation: q.explanation,
+        correctAnswer: q.correct_answer || q.correctAnswer,
       };
     });
   };
 
-  // 1. Fetch Quiz
+  // 1. Fetch Quiz & Restore/Start Session
   useEffect(() => {
     if (authLoading) return;
 
@@ -111,8 +116,59 @@ export default function QuizTakePage() {
         if (res.success && res.data?.quiz) {
           const qz = res.data.quiz;
           setQuiz(qz);
-          setTimeLeft((qz.time_limit || 10) * 60);
-          setQuestionsList(prepareQuestions(qz.questions, Boolean(qz.shuffle_options)));
+
+          const teacher = user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN';
+          const defaultDuration = (qz.time_limit || 10) * 60;
+
+          if (teacher) {
+            setTimeLeft(defaultDuration);
+            setQuestionsList(prepareQuestions(qz.questions, false));
+          } else {
+            // Student: Restore or init quiz session from localStorage
+            setQuestionsList(prepareQuestions(qz.questions, Boolean(qz.shuffle_options)));
+            const sKey = user ? `lms_quiz_session_${user.id}_${quizId}` : `lms_quiz_session_${quizId}`;
+            const savedRaw = typeof window !== 'undefined' ? localStorage.getItem(sKey) : null;
+
+            if (savedRaw) {
+              try {
+                const session = JSON.parse(savedRaw);
+                const elapsed = Math.floor((Date.now() - session.startTime) / 1000);
+                const remaining = session.durationSeconds - elapsed;
+
+                if (remaining <= 0) {
+                  setTimeLeft(0);
+                  if (session.answers) setSelectedAnswers(session.answers);
+                  // Auto-submit expired session
+                  setTimeout(() => {
+                    handleSubmit(session.answers || {});
+                  }, 300);
+                } else {
+                  setTimeLeft(remaining);
+                  if (session.answers) setSelectedAnswers(session.answers);
+                }
+              } catch {
+                setTimeLeft(defaultDuration);
+                if (typeof window !== 'undefined') {
+                  localStorage.setItem(sKey, JSON.stringify({
+                    quizId,
+                    startTime: Date.now(),
+                    durationSeconds: defaultDuration,
+                    answers: {}
+                  }));
+                }
+              }
+            } else {
+              setTimeLeft(defaultDuration);
+              if (typeof window !== 'undefined') {
+                localStorage.setItem(sKey, JSON.stringify({
+                  quizId,
+                  startTime: Date.now(),
+                  durationSeconds: defaultDuration,
+                  answers: {}
+                }));
+              }
+            }
+          }
         }
       } catch (err) {
         console.error(err);
@@ -124,23 +180,50 @@ export default function QuizTakePage() {
     if (quizId) loadQuiz();
   }, [quizId, user, authLoading, router]);
 
-  // 2. Countdown Timer
+  // 2. Real-time Countdown Timer with Session Sync
   useEffect(() => {
-    if (!quiz || result || timeLeft <= 0) return;
+    if (isTeacherMode || !quiz || result || timeLeft <= 0) return;
+    if (!sessionKey) return;
 
     const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          handleSubmit();
-          return 0;
+      try {
+        const raw = typeof window !== 'undefined' ? localStorage.getItem(sessionKey) : null;
+        if (raw) {
+          const session = JSON.parse(raw);
+          const elapsed = Math.floor((Date.now() - session.startTime) / 1000);
+          const remaining = session.durationSeconds - elapsed;
+
+          if (remaining <= 0) {
+            clearInterval(timer);
+            setTimeLeft(0);
+            handleSubmit();
+          } else {
+            setTimeLeft(remaining);
+          }
+        } else {
+          setTimeLeft((prev) => {
+            if (prev <= 1) {
+              clearInterval(timer);
+              handleSubmit();
+              return 0;
+            }
+            return prev - 1;
+          });
         }
-        return prev - 1;
-      });
+      } catch {
+        setTimeLeft((prev) => {
+          if (prev <= 1) {
+            clearInterval(timer);
+            handleSubmit();
+            return 0;
+          }
+          return prev - 1;
+        });
+      }
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [quiz, result, timeLeft]);
+  }, [quiz, result, timeLeft, isTeacherMode, sessionKey]);
 
   // Format time MM:SS
   const formatTime = (seconds: number) => {
@@ -150,21 +233,38 @@ export default function QuizTakePage() {
   };
 
   const handleSelectOption = (questionId: string, originalLetter: string) => {
-    if (result) return; // Prevent change after submit
-    setSelectedAnswers((prev) => ({
-      ...prev,
-      [questionId]: originalLetter
-    }));
+    if (result || isTeacherMode) return; // Prevent change after submit or in teacher mode
+    setSelectedAnswers((prev) => {
+      const next = {
+        ...prev,
+        [questionId]: originalLetter
+      };
+
+      // Persist to session storage
+      if (sessionKey && typeof window !== 'undefined') {
+        try {
+          const raw = localStorage.getItem(sessionKey);
+          if (raw) {
+            const session = JSON.parse(raw);
+            session.answers = next;
+            localStorage.setItem(sessionKey, JSON.stringify(session));
+          }
+        } catch {}
+      }
+
+      return next;
+    });
   };
 
   // 3. Submit Quiz
-  const handleSubmit = async () => {
-    if (!quiz || isSubmitting) return;
+  const handleSubmit = async (overrideAnswers?: Record<string, string>) => {
+    if (!quiz || isSubmitting || isTeacherMode) return;
 
     setIsSubmitting(true);
     try {
+      const activeAnswers = overrideAnswers || selectedAnswers;
       const payload = {
-        answers: Object.entries(selectedAnswers).map(([questionId, selectedAnswer]) => ({
+        answers: Object.entries(activeAnswers).map(([questionId, selectedAnswer]) => ({
           questionId,
           selectedAnswer
         }))
@@ -176,6 +276,9 @@ export default function QuizTakePage() {
       });
 
       if (res.success) {
+        if (sessionKey && typeof window !== 'undefined') {
+          localStorage.removeItem(sessionKey);
+        }
         setResult(res.data);
       }
     } catch (err: any) {
@@ -189,7 +292,16 @@ export default function QuizTakePage() {
     setResult(null);
     setSelectedAnswers({});
     if (quiz) {
-      setTimeLeft((quiz.time_limit || 10) * 60);
+      const duration = (quiz.time_limit || 10) * 60;
+      setTimeLeft(duration);
+      if (sessionKey && typeof window !== 'undefined') {
+        localStorage.setItem(sessionKey, JSON.stringify({
+          quizId,
+          startTime: Date.now(),
+          durationSeconds: duration,
+          answers: {}
+        }));
+      }
       setQuestionsList(prepareQuestions(quiz.questions, Boolean(quiz.shuffle_options)));
     }
   };
@@ -210,8 +322,8 @@ export default function QuizTakePage() {
   const maxAttempts = quiz.max_attempts || 0;
   const isMaxAttemptsReached = !allowRetake ? myAttemptsCount >= 1 : (maxAttempts > 0 && myAttemptsCount >= maxAttempts);
 
-  // Locked: Before start date
-  if (isBeforeStart && !result) {
+  // Locked: Before start date (Student only)
+  if (!isTeacherMode && isBeforeStart && !result) {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5 animate-in fade-in zoom-in-95">
         <div className="w-16 h-16 rounded-3xl bg-amber-50 text-amber-600 border border-amber-200 mx-auto flex items-center justify-center">
@@ -241,8 +353,8 @@ export default function QuizTakePage() {
     );
   }
 
-  // Locked: Past due date and no current session
-  if (isPastDue && !result) {
+  // Locked: Past due date and no current session (Student only)
+  if (!isTeacherMode && isPastDue && !result) {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5 animate-in fade-in zoom-in-95">
         <div className="w-16 h-16 rounded-3xl bg-rose-50 text-rose-600 border border-rose-200 mx-auto flex items-center justify-center">
@@ -273,8 +385,8 @@ export default function QuizTakePage() {
     );
   }
 
-  // Locked: Max attempts reached and user hasn't just submitted in this session
-  if (isMaxAttemptsReached && !result && myAttemptsCount > 0) {
+  // Locked: Max attempts reached and user hasn't just submitted in this session (Student only)
+  if (!isTeacherMode && isMaxAttemptsReached && !result && myAttemptsCount > 0) {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5 animate-in fade-in zoom-in-95">
         <div className="w-16 h-16 rounded-3xl bg-indigo-50 text-indigo-600 border border-indigo-200 mx-auto flex items-center justify-center">
@@ -308,6 +420,36 @@ export default function QuizTakePage() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+      {/* Instructor Mode Banner */}
+      {isTeacherMode && (
+        <div className="mb-6 p-4 rounded-2xl bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 border border-indigo-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <Eye className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-black text-indigo-950">Chế Độ Xem Trước Đề Thi (Giảng Viên / Quản Trị Viên)</h2>
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                  Preview Mode
+                </span>
+              </div>
+              <p className="text-xs text-indigo-700 mt-0.5">
+                Bạn đang xem trước bộ câu hỏi, đáp án chính xác và phần giải thích bài thi. Chế độ này không tính giờ và không chấm nộp bài.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href={`/courses/${courseId}?tab=quizzes`}
+              className="px-3.5 py-1.5 rounded-xl bg-white border border-indigo-200 text-indigo-700 font-bold text-xs hover:bg-indigo-50 shadow-2xs transition-colors"
+            >
+              Quản lý Quiz
+            </Link>
+          </div>
+        </div>
+      )}
+
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
         <div>
@@ -324,10 +466,12 @@ export default function QuizTakePage() {
                 <Shuffle className="w-3 h-3 text-indigo-600" /> Tráo đáp án
               </span>
             )}
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
-              <RotateCcw className="w-3 h-3 text-emerald-600" />
-              Lần làm: {result ? myAttemptsCount : myAttemptsCount + 1} / {allowRetake ? (maxAttempts > 0 ? maxAttempts : 'Không giới hạn') : '1 lần'}
-            </span>
+            {!isTeacherMode && (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
+                <RotateCcw className="w-3 h-3 text-emerald-600" />
+                Lần làm: {result ? myAttemptsCount : myAttemptsCount + 1} / {allowRetake ? (maxAttempts > 0 ? maxAttempts : 'Không giới hạn') : '1 lần'}
+              </span>
+            )}
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
             Điểm đạt yêu cầu: {quiz.pass_percentage}% • Tổng số câu: {questionsList.length || quiz.questions?.length || 0}
@@ -335,16 +479,21 @@ export default function QuizTakePage() {
           </p>
         </div>
 
-        {/* Countdown Timer */}
-        {!result && (
+        {/* Countdown Timer or Teacher Indicator */}
+        {isTeacherMode ? (
+          <div className="flex items-center gap-2 px-4 py-2 bg-indigo-50 text-indigo-800 border border-indigo-200 rounded-xl text-xs font-bold shadow-2xs">
+            <Eye className="w-4 h-4 text-indigo-600" />
+            <span>Thời lượng thi: {quiz.time_limit || 10} phút</span>
+          </div>
+        ) : !result ? (
           <div className="flex items-center gap-2 px-4 py-2 bg-amber-50 text-amber-800 border border-amber-200 rounded-xl font-mono text-sm font-bold shadow-sm">
             <Clock className="w-4 h-4 text-amber-600 animate-pulse" />
             <span>Thời gian còn lại: {formatTime(timeLeft)}</span>
           </div>
-        )}
+        ) : null}
       </div>
 
-      {/* 4. Results Card (If Submitted) */}
+      {/* 4. Results Card (If Submitted by Student) */}
       {result && (
         <div className="mt-6 space-y-4">
           <div
@@ -436,6 +585,8 @@ export default function QuizTakePage() {
                   ? isCorrect
                     ? 'border-emerald-300 ring-2 ring-emerald-200/60'
                     : 'border-rose-300 ring-2 ring-rose-200/60'
+                  : isTeacherMode
+                  ? 'border-indigo-200/80 ring-1 ring-indigo-100'
                   : 'border-slate-200/90'
               }`}
             >
@@ -449,6 +600,11 @@ export default function QuizTakePage() {
                     {quiz.shuffle_options && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center gap-1">
                         <Shuffle className="w-2.5 h-2.5" /> Đã xáo trộn
+                      </span>
+                    )}
+                    {isTeacherMode && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
+                        <Shield className="w-2.5 h-2.5 text-amber-600" /> Xem trước
                       </span>
                     )}
                   </div>
@@ -477,7 +633,19 @@ export default function QuizTakePage() {
                 {q.options.map((opt) => {
                   const isChecked = selected === opt.originalLetter;
 
-                  const isCorrectOption = Boolean(
+                  // Teacher mode correct option detection
+                  const isCorrectTeacherOption = Boolean(
+                    isTeacherMode && q.correctAnswer && (
+                      q.correctAnswer.toUpperCase() === opt.originalLetter ||
+                      q.correctAnswer.toLowerCase() === opt.rawText.toLowerCase() ||
+                      opt.rawText.toLowerCase().startsWith(q.correctAnswer.toLowerCase() + '.') ||
+                      opt.rawText.toLowerCase().startsWith(q.correctAnswer.toLowerCase() + ':') ||
+                      opt.rawText.toLowerCase().startsWith(q.correctAnswer.toLowerCase() + ' ')
+                    )
+                  );
+
+                  // Student submit result correct option detection
+                  const isCorrectResultOption = Boolean(
                     result && (
                       rev?.correctAnswer?.toUpperCase() === opt.originalLetter ||
                       rev?.correctAnswer?.toLowerCase() === opt.rawText.toLowerCase() ||
@@ -489,8 +657,14 @@ export default function QuizTakePage() {
 
                   let optionStyle = 'border-slate-200/90 bg-white hover:border-slate-300 hover:bg-slate-50 text-slate-700 shadow-2xs';
 
-                  if (result) {
-                    if (isCorrectOption) {
+                  if (isTeacherMode) {
+                    if (isCorrectTeacherOption) {
+                      optionStyle = 'bg-emerald-50/90 border-emerald-500 text-emerald-950 font-bold ring-2 ring-emerald-500/20 shadow-xs';
+                    } else {
+                      optionStyle = 'border-slate-200 bg-white text-slate-700';
+                    }
+                  } else if (result) {
+                    if (isCorrectResultOption) {
                       optionStyle = 'bg-emerald-50/90 border-emerald-500 text-emerald-950 font-bold ring-2 ring-emerald-500/20 shadow-xs';
                     } else if (isChecked && !isCorrect) {
                       optionStyle = 'bg-rose-50/90 border-rose-500 text-rose-950 font-bold line-through ring-2 ring-rose-500/20 shadow-xs';
@@ -505,15 +679,19 @@ export default function QuizTakePage() {
                     <button
                       key={opt.originalLetter}
                       type="button"
-                      disabled={!!result}
+                      disabled={!!result || isTeacherMode}
                       onClick={() => handleSelectOption(q.id, opt.originalLetter)}
-                      className={`w-full text-left p-3.5 sm:p-4 rounded-2xl border transition-all flex items-center justify-between gap-3 group ${optionStyle}`}
+                      className={`w-full text-left p-3.5 sm:p-4 rounded-2xl border transition-all flex items-center justify-between gap-3 group ${optionStyle} ${isTeacherMode ? 'cursor-default' : ''}`}
                     >
                       <div className="flex items-center gap-3.5 flex-1">
                         <span
                           className={`w-7 h-7 rounded-xl font-black text-xs flex items-center justify-center shrink-0 transition-all ${
-                            result
-                              ? isCorrectOption
+                            isTeacherMode
+                              ? isCorrectTeacherOption
+                                ? 'bg-emerald-600 text-white shadow-xs'
+                                : 'bg-slate-100 text-slate-700'
+                              : result
+                              ? isCorrectResultOption
                                 ? 'bg-emerald-600 text-white shadow-xs'
                                 : isChecked && !isCorrect
                                 ? 'bg-rose-600 text-white'
@@ -531,8 +709,14 @@ export default function QuizTakePage() {
                       </div>
 
                       <div className="shrink-0 flex items-center">
-                        {result ? (
-                          isCorrectOption ? (
+                        {isTeacherMode ? (
+                          isCorrectTeacherOption ? (
+                            <span className="px-2.5 py-1 rounded-lg bg-emerald-100/90 text-emerald-800 text-[11px] font-black flex items-center gap-1 shadow-2xs">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" /> Đáp án đúng
+                            </span>
+                          ) : null
+                        ) : result ? (
+                          isCorrectResultOption ? (
                             <span className="px-2.5 py-1 rounded-lg bg-emerald-100/90 text-emerald-800 text-[11px] font-black flex items-center gap-1 shadow-2xs">
                               <CheckCircle2 className="w-3.5 h-3.5" /> Đáp án đúng
                             </span>
@@ -558,15 +742,22 @@ export default function QuizTakePage() {
                 })}
               </div>
 
-              {/* Explanation (After submission) */}
-              {result && (q.explanation || rev?.explanation) && (
+              {/* Explanation (For Teacher Mode or After Student submission) */}
+              {isTeacherMode && q.explanation ? (
+                <div className="mt-4 p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 text-xs text-indigo-950 space-y-1">
+                  <span className="font-black text-indigo-900 flex items-center gap-1.5">
+                    💡 Hướng dẫn & Giải thích đáp án (Dành cho Giảng viên):
+                  </span>
+                  <p className="leading-relaxed text-indigo-800">{q.explanation}</p>
+                </div>
+              ) : result && (q.explanation || rev?.explanation) ? (
                 <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 space-y-1">
                   <span className="font-black text-slate-900 flex items-center gap-1.5">
                     💡 Giải thích chi tiết:
                   </span>
                   <p className="leading-relaxed text-slate-600">{q.explanation || rev?.explanation}</p>
                 </div>
-              )}
+              ) : null}
             </div>
           );
         })}
@@ -576,16 +767,28 @@ export default function QuizTakePage() {
       <div className="mt-8 pt-6 border-t border-slate-200 flex items-center justify-between">
         <Link
           href={`/courses/${courseId}/learn`}
-          className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors"
+          className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors flex items-center gap-1.5"
         >
-          Quay lại bài học
+          <ArrowLeft className="w-4 h-4" /> Quay lại bài học
         </Link>
 
-        {!result ? (
+        {isTeacherMode ? (
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-slate-500 italic hidden sm:inline">
+              * Chế độ xem trước đề thi dành cho giảng viên
+            </span>
+            <Link
+              href={`/courses/${courseId}?tab=quizzes`}
+              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-indigo-500/20 transition-all flex items-center gap-2"
+            >
+              <Eye className="w-4 h-4" /> Danh sách Quiz môn học
+            </Link>
+          </div>
+        ) : !result ? (
           <button
-            onClick={handleSubmit}
+            onClick={() => handleSubmit()}
             disabled={isSubmitting || Object.keys(selectedAnswers).length === 0}
-            className="px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-brand-500/20 transition-all disabled:opacity-50 flex items-center gap-2"
+            className="px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-brand-500/20 transition-all disabled:opacity-50 flex items-center gap-2 cursor-pointer"
           >
             <CheckCheck className="w-4 h-4" />
             {isSubmitting ? 'Đang chấm điểm...' : `Nộp bài kiểm tra (${Object.keys(selectedAnswers).length}/${questionsList.length})`}
