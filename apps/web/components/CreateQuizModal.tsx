@@ -1423,42 +1423,6 @@ export default function CreateQuizModal({
                               Câu {idx + 1}
                             </span>
 
-                            {parsedItem && (
-                              <span className={`px-2 py-0.5 rounded-md font-sans text-[10px] font-bold border ${
-                                parsedItem.detectionMethod === 'COLOR_FORMAT'
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                  : parsedItem.detectionMethod === 'HIGHLIGHT_FORMAT'
-                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                  : parsedItem.detectionMethod === 'BOLD_FORMAT'
-                                  ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                  : parsedItem.detectionMethod === 'UNDERLINE_FORMAT'
-                                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                                  : parsedItem.detectionMethod === 'ANSWER_KEY_TABLE'
-                                  ? 'bg-purple-50 text-purple-700 border-purple-200'
-                                  : parsedItem.detectionMethod === 'KEYWORD_SYNTAX'
-                                  ? 'bg-cyan-50 text-cyan-700 border-cyan-200'
-                                  : parsedItem.detectionMethod === 'MANUAL_CONFIRMED' || (!hasWarning && q.correct_answer)
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                  : 'bg-amber-50 text-amber-700 border-amber-200'
-                              }`}>
-                                {parsedItem.detectionMethod === 'COLOR_FORMAT'
-                                  ? '🎨 Tô màu đáp án'
-                                  : parsedItem.detectionMethod === 'HIGHLIGHT_FORMAT'
-                                  ? '🖍️ Highlight đáp án'
-                                  : parsedItem.detectionMethod === 'BOLD_FORMAT'
-                                  ? '🖋️ Nhận diện in đậm'
-                                  : parsedItem.detectionMethod === 'UNDERLINE_FORMAT'
-                                  ? '🖋️ Nhận diện gạch chân'
-                                  : parsedItem.detectionMethod === 'ANSWER_KEY_TABLE'
-                                  ? '📋 Bảng đáp án cuối bài'
-                                  : parsedItem.detectionMethod === 'KEYWORD_SYNTAX'
-                                  ? '🔍 Cú pháp [Đáp án]'
-                                  : parsedItem.detectionMethod === 'MANUAL_CONFIRMED' || (!hasWarning && q.correct_answer)
-                                  ? '✓ Đã xác nhận đáp án'
-                                  : '⚠️ Chưa rõ đáp án'}
-                              </span>
-                            )}
-
                             {hasWarning ? (
                               <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold flex items-center gap-1">
                                 <AlertTriangle className="w-3 h-3 text-amber-600" />
