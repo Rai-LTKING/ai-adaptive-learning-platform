@@ -397,6 +397,7 @@ export default function CreateQuizModal({
           const hasMissingAnswer = !q.correct_answer || q.detectionMethod === 'MANUAL_REQUIRED';
           return {
             ...q,
+            correct_answer: hasMissingAnswer ? '' : q.correct_answer,
             content: decodeHtmlEntities(q.content),
             options: (q.options || []).map((opt: string) => decodeHtmlEntities(opt)),
             explanation: decodeHtmlEntities(q.explanation || ''),
@@ -405,12 +406,13 @@ export default function CreateQuizModal({
           };
         });
 
-        const realWarningCount = cleanDetectedQuestions.filter(q => q.status === 'WARNING').length;
+        const realWarningCount = cleanDetectedQuestions.filter(q => q.status === 'WARNING' || !q.correct_answer).length;
+        const realValidCount = totalDetected - realWarningCount;
 
         setParsedItems(cleanDetectedQuestions);
         setParsedResultMeta({
           totalDetected,
-          validCount: totalDetected - realWarningCount,
+          validCount: realValidCount,
           warningCount: realWarningCount,
           fileType,
           fileName: file.name
@@ -419,14 +421,14 @@ export default function CreateQuizModal({
         const mappedDrafts: QuestionDraft[] = cleanDetectedQuestions.map((q: any) => ({
           content: q.content,
           options: q.options && q.options.length >= 4 ? q.options : [...(q.options || []), '', '', '', ''].slice(0, 4),
-          correct_answer: q.correct_answer || 'A',
+          correct_answer: q.correct_answer || '',
           explanation: q.explanation || ''
         }));
 
         setQuestions(mappedDrafts);
         setParsedPreviewQuestions(mappedDrafts);
         setImportStatus(
-          `Nhận diện thành công ${totalDetected} câu hỏi (${validCount} câu hoàn chỉnh, ${warningCount} câu cần rà soát) từ tệp "${file.name}".`
+          `Nhận diện thành công ${totalDetected} câu hỏi (${realValidCount} câu hoàn chỉnh, ${realWarningCount} câu cần rà soát) từ tệp "${file.name}".`
         );
         setIsParsingFile(false);
         return;
@@ -1419,9 +1421,23 @@ export default function CreateQuizModal({
 
                 {/* Question Cards List */}
                 <div className="max-h-[420px] overflow-y-auto space-y-3 pr-1">
+                  {filterOnlyWarning && parsedResultMeta.warningCount === 0 && (
+                    <div className="p-8 text-center bg-emerald-50 rounded-2xl border border-emerald-200 text-emerald-800 space-y-3">
+                      <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-600" />
+                      <p className="font-extrabold text-sm">Tất cả câu hỏi đều đã có đáp án hợp lệ!</p>
+                      <p className="text-xs text-emerald-700 font-medium">Bạn đã hoàn thành rà soát các câu hỏi cần chú ý.</p>
+                      <button
+                        type="button"
+                        onClick={() => setFilterOnlyWarning(false)}
+                        className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-xs transition-colors"
+                      >
+                        Xem tất cả ({questions.length} câu)
+                      </button>
+                    </div>
+                  )}
                   {questions.map((q, idx) => {
                     const parsedItem = parsedItems[idx];
-                    const hasWarning = !q.correct_answer || (parsedItem?.status === 'WARNING' && !q.correct_answer);
+                    const hasWarning = parsedItem ? (parsedItem.status === 'WARNING' || !q.correct_answer) : !q.correct_answer;
                     
                     if (filterOnlyWarning && !hasWarning) {
                       return null;
