@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../../../lib/auth-context';
 import { fetchApi } from '../../../../../lib/api';
@@ -43,10 +43,14 @@ function shuffleArray<T>(array: T[]): T[] {
 export default function QuizTakePage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, isLoading: authLoading } = useAuth();
   const { showAlert } = useModal();
   const courseId = params?.id as string;
   const quizId = params?.quizId as string;
+
+  const isPreConfirmed = searchParams?.get('confirmed') === 'true' ||
+    (typeof window !== 'undefined' && sessionStorage.getItem('pre_confirmed_quiz') === quizId);
 
   const [quiz, setQuiz] = useState<any>(null);
   const [questionsList, setQuestionsList] = useState<PreparedQuestion[]>([]);
@@ -177,8 +181,45 @@ export default function QuizTakePage() {
                 setHasStarted(false);
                 setShowConfirmModal(true);
               }
+            } else if (isPreConfirmed) {
+              // User already confirmed on previous page (Course page or Calendar)
+              const now = Date.now();
+              setTimeLeft(defaultDuration);
+              setHasStarted(true);
+              setShowConfirmModal(false);
+
+              if (typeof window !== 'undefined') {
+                try {
+                  sessionStorage.removeItem('pre_confirmed_quiz');
+                } catch {
+                  // ignore
+                }
+                localStorage.setItem(sKey, JSON.stringify({
+                  quizId,
+                  startTime: now,
+                  durationSeconds: defaultDuration,
+                  answers: {}
+                }));
+                if (actKey) {
+                  localStorage.setItem(actKey, JSON.stringify({
+                    quizId,
+                    courseId,
+                    quizTitle: qz.title,
+                    startTime: now,
+                    durationSeconds: defaultDuration,
+                    answers: {},
+                    totalQuestions: qz.questions?.length || 0,
+                  }));
+                  window.dispatchEvent(new Event('activeQuizUpdated'));
+                }
+                try {
+                  window.history.replaceState({}, '', window.location.pathname);
+                } catch {
+                  // ignore
+                }
+              }
             } else {
-              // NO active ongoing session -> Require confirmation before starting timer
+              // NO active ongoing session and NOT pre-confirmed -> Require confirmation before starting timer
               setTimeLeft(defaultDuration);
               setHasStarted(false);
               setShowConfirmModal(true);

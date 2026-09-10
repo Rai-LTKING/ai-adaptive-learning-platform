@@ -1748,7 +1748,14 @@ export default function CourseDetailPage() {
           if (quizToStart) {
             const qId = quizToStart.id;
             setQuizToStart(null);
-            router.push(`/courses/${courseId}/quiz/${qId}`);
+            if (typeof window !== 'undefined') {
+              try {
+                sessionStorage.setItem('pre_confirmed_quiz', qId);
+              } catch {
+                // ignore
+              }
+            }
+            router.push(`/courses/${courseId}/quiz/${qId}?confirmed=true`);
           }
         }}
         quiz={quizToStart}
