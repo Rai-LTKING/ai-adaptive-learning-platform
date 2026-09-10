@@ -227,13 +227,16 @@ export default function RegisterPage() {
           'Đăng ký tài khoản Giảng viên thành công! Thông báo đã được gửi tới Quản trị viên để phê duyệt quyền giảng dạy.'
         );
       } else {
-        setSuccessMessage('Đăng ký và kích hoạt tài khoản thành công! Đang chuyển hướng...');
+        const studentMsg = user.student_code
+          ? `Đăng ký thành công! Mã số sinh viên của bạn là: ${user.student_code}. Đang chuyển hướng...`
+          : 'Đăng ký và kích hoạt tài khoản thành công! Đang chuyển hướng...';
+        setSuccessMessage(studentMsg);
       }
 
       setTimeout(() => {
         if (user.role === 'INSTRUCTOR') router.push('/instructor');
         else router.push('/');
-      }, 1000);
+      }, 1500);
     } catch (err: any) {
       setError(err.message || 'Mã OTP không đúng hoặc đã hết hạn.');
     } finally {
