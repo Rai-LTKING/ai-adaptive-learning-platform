@@ -19,6 +19,8 @@ import {
   HelpCircle,
   FileText,
   Percent,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 
 interface AssessmentItem {
@@ -63,7 +65,7 @@ interface GradebookViewProps {
 
 export default function GradebookView({ courseId, courseTitle }: GradebookViewProps) {
   const { user } = useAuth();
-  const { showAlert } = useModal();
+  const { showAlert, showConfirm } = useModal();
   const isInstructorOrAdmin = user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN';
 
   const [loading, setLoading] = useState(true);
@@ -79,6 +81,16 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
   const [newDueDate, setNewDueDate] = useState('');
   const [addingAssessment, setAddingAssessment] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+
+  // Edit Assessment Modal
+  const [editingAssessment, setEditingAssessment] = useState<AssessmentItem | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editType, setEditType] = useState('ASSIGNMENT');
+  const [editWeight, setEditWeight] = useState(10);
+  const [editMaxScore, setEditMaxScore] = useState(10);
+  const [editDueDate, setEditDueDate] = useState('');
+  const [savingAssessment, setSavingAssessment] = useState(false);
+  const [editModalError, setEditModalError] = useState<string | null>(null);
 
   // Grade Entry Modal
   const [showGradeModal, setShowGradeModal] = useState(false);
@@ -135,12 +147,90 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
         setNewWeight(10);
         setNewMaxScore(10);
         setNewDueDate('');
+        showAlert('Tạo cột điểm mới thành công!', 'success');
         loadGradebook();
+      } else {
+        setModalError(res.message || 'Lỗi khi thêm cột điểm.');
       }
     } catch (err: any) {
-      setModalError(err.message || 'Không thể tạo cột điểm.');
+      setModalError(err.message || 'Lỗi khi thêm cột điểm.');
     } finally {
       setAddingAssessment(false);
+    }
+  };
+
+  // Handle Edit Assessment
+  const handleOpenEditAssessment = (a: AssessmentItem) => {
+    setEditingAssessment(a);
+    setEditTitle(a.title);
+    setEditType(a.type || 'ASSIGNMENT');
+    setEditWeight(a.weight ?? 10);
+    setEditMaxScore(a.max_score ?? 10);
+    setEditDueDate(a.due_date ? a.due_date.slice(0, 10) : '');
+    setEditModalError(null);
+  };
+
+  const handleSaveEditAssessment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingAssessment) return;
+    setEditModalError(null);
+
+    if (!editTitle.trim()) {
+      setEditModalError('Vui lòng nhập tên cột điểm.');
+      return;
+    }
+
+    setSavingAssessment(true);
+    try {
+      const res = await fetchApi(`/courses/${courseId}/grades/assessments/${editingAssessment.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          title: editTitle.trim(),
+          type: editType,
+          weight: Number(editWeight),
+          max_score: Number(editMaxScore),
+          due_date: editDueDate ? new Date(editDueDate).toISOString() : null,
+        }),
+      });
+
+      if (res.success) {
+        setEditingAssessment(null);
+        showAlert('Cập nhật thông tin cột điểm thành công!', 'success');
+        loadGradebook();
+      } else {
+        setEditModalError(res.message || 'Lỗi khi cập nhật cột điểm.');
+      }
+    } catch (err: any) {
+      setEditModalError(err.message || 'Lỗi khi cập nhật cột điểm.');
+    } finally {
+      setSavingAssessment(false);
+    }
+  };
+
+  // Handle Delete Assessment
+  const handleDeleteAssessment = async (a: AssessmentItem) => {
+    const confirmed = await showConfirm({
+      title: 'Xác nhận xóa cột điểm',
+      message: `Bạn có chắc chắn muốn xóa cột điểm "${a.title}"? Toàn bộ điểm số đã chấm của học viên ở cột này sẽ bị xóa theo và không thể phục hồi!`,
+      type: 'danger',
+      confirmText: 'Xóa Cột Điểm',
+    });
+
+    if (!confirmed) return;
+
+    try {
+      const res = await fetchApi(`/courses/${courseId}/grades/assessments/${a.id}`, {
+        method: 'DELETE',
+      });
+
+      if (res.success) {
+        showAlert(`Đã xóa cột điểm "${a.title}" thành công!`, 'success');
+        loadGradebook();
+      } else {
+        showAlert(res.message || 'Lỗi khi xóa cột điểm.', 'error');
+      }
+    } catch (err: any) {
+      showAlert(err.message || 'Lỗi khi xóa cột điểm.', 'error');
     }
   };
 
@@ -546,18 +636,46 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
           </div>
         </div>
 
-        {/* Matrix Table - Horizontal scrollable to see all grade columns clearly */}
-        <div className="w-full overflow-x-auto">
-          <table className="w-full text-left text-xs min-w-[1000px]">
-            <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 text-[11px] uppercase tracking-wider">
+        {/* Matrix Table - Horizontal scrollable with Frozen Student Column (Excel style) */}
+        <div className="w-full overflow-x-auto relative">
+          <table className="w-full text-left text-xs min-w-[1000px] border-separate border-spacing-0">
+            <thead className="bg-slate-50 text-slate-700 font-bold text-[11px] uppercase tracking-wider">
               <tr>
-                <th className="py-3.5 px-4 min-w-[220px] whitespace-nowrap">
-                  Học Viên
+                {/* Frozen Student Info Header */}
+                <th className="sticky left-0 z-30 py-3.5 px-4 min-w-[230px] max-w-[270px] bg-slate-100 text-slate-800 font-black border-b border-r border-slate-200 shadow-[4px_0_12px_-2px_rgba(0,0,0,0.08)] whitespace-nowrap">
+                  <div className="flex items-center gap-1.5">
+                    <span>Học Viên</span>
+                    <span className="text-[10px] font-normal text-slate-400 normal-case tracking-normal">
+                      ({filteredStudents.length})
+                    </span>
+                  </div>
                 </th>
                 {assessments.map((a) => (
-                  <th key={a.id} className="py-3.5 px-3 text-center min-w-[170px] max-w-[220px]">
-                    <div className="font-bold text-slate-900 text-xs line-clamp-2 leading-tight" title={a.title}>
-                      {a.title}
+                  <th key={a.id} className="py-3.5 px-3 text-center min-w-[185px] max-w-[240px] border-b border-slate-200 group/col relative">
+                    <div className="flex items-start justify-between gap-1 mb-1">
+                      <div className="font-bold text-slate-900 text-xs line-clamp-2 leading-tight flex-1 text-center" title={a.title}>
+                        {a.title}
+                      </div>
+                      {isInstructorOrAdmin && (
+                        <div className="flex items-center gap-0.5 shrink-0 opacity-70 group-hover/col:opacity-100 transition-opacity">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditAssessment(a)}
+                            className="p-1 rounded-md text-slate-400 hover:text-brand-600 hover:bg-brand-50 transition-colors"
+                            title={`Chỉnh sửa cột "${a.title}"`}
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAssessment(a)}
+                            className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                            title={`Xóa cột "${a.title}"`}
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      )}
                     </div>
                     <div className="text-[10px] font-bold mt-1 whitespace-nowrap inline-flex items-center justify-center gap-1 px-2.5 py-0.5 rounded-full bg-white border border-slate-200 shadow-2xs">
                       {a.type === 'PRACTICE' ? (
@@ -573,18 +691,18 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                     </div>
                   </th>
                 ))}
-                <th className="py-3.5 px-4 text-center min-w-[140px] bg-slate-100/70 whitespace-nowrap">
+                <th className="py-3.5 px-4 text-center min-w-[140px] bg-slate-100/80 border-b border-slate-200 whitespace-nowrap">
                   <div className="font-black text-brand-700 text-xs">Tổng Kết</div>
                   <div className="text-[10px] text-slate-500 font-medium">Hệ 10.0</div>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {filteredStudents.length === 0 ? (
                 <tr>
                   <td
                     colSpan={assessments.length + 2}
-                    className="py-16 text-center text-slate-400 font-medium"
+                    className="py-16 text-center text-slate-400 font-medium border-b border-slate-100"
                   >
                     Chưa có học viên nào trong danh sách.
                   </td>
@@ -594,9 +712,9 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                   const finalInfo = getLetterGrade(st.final_score);
 
                   return (
-                    <tr key={st.student_id} className="hover:bg-slate-50/70 transition-colors">
-                      {/* Student Info Col */}
-                      <td className="py-3 px-4 min-w-[220px] whitespace-nowrap">
+                    <tr key={st.student_id} className="hover:bg-slate-50/80 transition-colors group">
+                      {/* Frozen Student Info Column */}
+                      <td className="sticky left-0 z-20 py-3 px-4 min-w-[230px] max-w-[270px] bg-white group-hover:bg-slate-50 border-b border-r border-slate-200 shadow-[4px_0_12px_-2px_rgba(0,0,0,0.08)] whitespace-nowrap transition-colors">
                         <div className="flex items-center gap-2.5">
                           <img
                             src={
@@ -625,7 +743,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                         const hasScore = g && g.score !== null;
 
                         return (
-                          <td key={a.id} className="py-3 px-3 text-center min-w-[170px] max-w-[220px]">
+                          <td key={a.id} className="py-3 px-3 text-center min-w-[185px] max-w-[240px] border-b border-slate-100">
                             <button
                               onClick={() => {
                                 setGradeTargetStudent({ id: st.student_id, name: st.full_name, code: st.student_code });
@@ -649,7 +767,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                       })}
 
                       {/* Final Score Col */}
-                      <td className="py-3 px-4 text-center min-w-[140px] bg-slate-50/70 whitespace-nowrap">
+                      <td className="py-3 px-4 text-center min-w-[140px] bg-slate-50/70 border-b border-slate-100 whitespace-nowrap">
                         {st.final_score !== null ? (
                           <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 shadow-2xs">
                             <span className="text-xs font-black text-slate-900">
@@ -799,7 +917,127 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
       )}
 
       {/* ========================================================================= */}
-      {/* 2. GRADE ENTRY MODAL */}
+      {/* 2. EDIT ASSESSMENT MODAL */}
+      {/* ========================================================================= */}
+      {editingAssessment && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-in fade-in zoom-in duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center border border-brand-200">
+                  <Pencil className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-slate-900">Chỉnh Sửa Cột Điểm</h3>
+                  <p className="text-xs text-slate-500">Cập nhật thông tin và trọng số đánh giá</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setEditingAssessment(null)}
+                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {editModalError && (
+              <div className="p-3 bg-rose-50 text-rose-700 text-xs font-semibold rounded-2xl border border-rose-200 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                {editModalError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveEditAssessment} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1.5">Tên cột điểm *</label>
+                <input
+                  type="text"
+                  required
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs font-semibold"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Phân loại</label>
+                  <select
+                    value={editType}
+                    onChange={(e) => setEditType(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs font-semibold"
+                  >
+                    <option value="ASSIGNMENT">Bài tập thường kỳ</option>
+                    <option value="QUIZ">Quiz trắc nghiệm</option>
+                    <option value="MIDTERM">Giữa kỳ</option>
+                    <option value="FINAL">Cuối kỳ</option>
+                    <option value="PRACTICE">Ôn tập (0%)</option>
+                    <option value="OTHER">Khác (Chuyên cần...)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Trọng số (%) *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    required
+                    value={editWeight}
+                    onChange={(e) => setEditWeight(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs font-bold"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Thang điểm tối đa</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="100"
+                    required
+                    value={editMaxScore}
+                    onChange={(e) => setEditMaxScore(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Hạn nộp / Ngày kiểm tra</label>
+                  <input
+                    type="date"
+                    value={editDueDate}
+                    onChange={(e) => setEditDueDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingAssessment(null)}
+                  className="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingAssessment}
+                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-all disabled:opacity-50"
+                >
+                  {savingAssessment ? 'Đang lưu...' : 'Lưu Thay Đổi'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 3. GRADE ENTRY MODAL */}
       {/* ========================================================================= */}
       {showGradeModal && gradeTargetStudent && gradeTargetAssessment && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
