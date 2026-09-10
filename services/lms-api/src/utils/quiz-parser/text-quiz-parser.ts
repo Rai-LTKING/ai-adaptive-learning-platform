@@ -40,8 +40,11 @@ export function parseTextQuiz(rawText: string, fileName: string, fileType = 'TXT
     const t = line.trim();
     return (
       !t ||
-      /^(?:downloaded\s+by|lomoarcpsd|studeersnel|studocu|dit\s+document|scan\s+to\s+open|page\s+\d+)/i.test(t) ||
-      /^(?:pretest\s*-\s*nội\s*dung|thực\s*tập\s*doanh\s*nghiệp|trường\s*đại\s*học)/i.test(t)
+      /^(?:downloaded\s+by|lomoarcpsd|studeersnel|studocu|dit\s+document|scan\s+to\s+open)/i.test(t) ||
+      /^(?:pretest\s*-\s*nội\s*dung|thực\s*tập\s*doanh\s*nghiệp|trường\s*đại\s*học)/i.test(t) ||
+      /^--\s*\d+\s+of\s+\d+\s*--$/i.test(t) ||
+      /^(?:page|trang)\s*\d+(?:\s*\/\s*\d+)?$/i.test(t) ||
+      /^-\s*\d+\s*-$/i.test(t)
     );
   };
 

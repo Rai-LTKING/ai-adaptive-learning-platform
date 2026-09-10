@@ -1,10 +1,27 @@
-// @ts-ignore
-const pdfParse = require('pdf-parse');
 import { parseDocxQuiz } from './docx-quiz-parser';
 import { parseTextQuiz } from './text-quiz-parser';
 import { QuizParseResult, ParsedQuestionItem } from './types';
 
 export * from './types';
+
+async function extractPdfText(buffer: Buffer): Promise<string> {
+  // @ts-ignore
+  const pdfModule = require('pdf-parse');
+  if (typeof pdfModule === 'function') {
+    const data = await pdfModule(buffer);
+    return data?.text || '';
+  }
+  if (pdfModule && typeof pdfModule.default === 'function') {
+    const data = await pdfModule.default(buffer);
+    return data?.text || '';
+  }
+  if (pdfModule && pdfModule.PDFParse) {
+    const parser = new pdfModule.PDFParse({ data: buffer });
+    const textResult = await parser.getText();
+    return (textResult && textResult.text) ? textResult.text : '';
+  }
+  throw new Error('Thư viện pdf-parse không tương thích với tệp PDF.');
+}
 
 // CSV parser helper
 function parseCsvQuiz(csvContent: string, fileName: string): QuizParseResult {
@@ -186,8 +203,10 @@ export async function parseQuizFile(buffer: Buffer, originalname: string, mimety
   // 2. PDF
   if (lowerName.endsWith('.pdf') || mimetype === 'application/pdf') {
     try {
-      const pdfData = await pdfParse(buffer);
-      const text = pdfData.text || '';
+      const text = await extractPdfText(buffer);
+      if (!text || !text.trim()) {
+        throw new Error('Tệp PDF không chứa văn bản có thể đọc được (có thể là ảnh scan).');
+      }
       return parseTextQuiz(text, originalname, 'PDF');
     } catch (pdfErr: any) {
       return {
@@ -197,7 +216,7 @@ export async function parseQuizFile(buffer: Buffer, originalname: string, mimety
         validCount: 0,
         warningCount: 0,
         questions: [],
-        generalWarnings: ['Không thể trích xuất văn bản từ tệp PDF. Tệp có thể là ảnh scan hoặc có mật khẩu.']
+        generalWarnings: ['Không thể trích xuất văn bản từ tệp PDF: ' + (pdfErr?.message || 'Tệp có thể là ảnh scan hoặc có mật khẩu.')]
       };
     }
   }
