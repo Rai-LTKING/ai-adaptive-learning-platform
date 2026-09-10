@@ -30,10 +30,12 @@ import {
   Download,
   UploadCloud,
   CheckCheck,
+  Pencil,
 } from 'lucide-react';
 import MediaUploadInput from '../../components/MediaUploadInput';
 import CalendarView from '../../components/CalendarView';
 import LessonModal from '../../components/LessonModal';
+import EditCourseModal from '../../components/EditCourseModal';
 import { parseStudentCodesFromCsv } from '../../lib/csv-parser';
 
 interface EnrolledStudentItem {
@@ -82,6 +84,7 @@ export default function InstructorDashboard() {
 
   // Course Student Management states
   const [managingCourse, setManagingCourse] = useState<any | null>(null);
+  const [editingCourse, setEditingCourse] = useState<any | null>(null);
   const [courseStudents, setCourseStudents] = useState<EnrolledStudentItem[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [studentSearch, setStudentSearch] = useState('');
@@ -525,23 +528,44 @@ export default function InstructorDashboard() {
                   className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
                 >
                   <div>
-                    <div className="flex items-center justify-between text-xs mb-3">
-                      <span className="font-bold text-brand-600 bg-brand-50 px-2.5 py-1 rounded-md">
-                        {c.category?.name}
-                      </span>
-                      <div className="flex items-center gap-1.5">
+                    <div className="flex items-center justify-between gap-2 mb-3.5">
+                      <div>
                         {c.is_private ? (
-                          <span className="font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[10px] flex items-center gap-1">
-                            <Lock className="w-2.5 h-2.5" /> Riêng tư
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200/80 text-xs font-bold whitespace-nowrap shadow-2xs">
+                            <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            <span>Chế độ: Riêng tư</span>
                           </span>
                         ) : (
-                          <span className="font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10px] flex items-center gap-1">
-                            <Globe className="w-2.5 h-2.5" /> Công khai
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 text-xs font-bold whitespace-nowrap shadow-2xs">
+                            <Globe className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                            <span>Chế độ: Công khai</span>
                           </span>
                         )}
-                        <span className="font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-600">
-                          {c.status}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {c.course_code && (
+                          <span className="font-mono text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                            {c.course_code}
+                          </span>
+                        )}
+                        <span
+                          className={`font-bold px-2.5 py-0.5 rounded-full text-[10px] tracking-wide uppercase whitespace-nowrap ${
+                            c.status === 'PUBLISHED'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-slate-100 text-slate-600 border border-slate-200'
+                          }`}
+                        >
+                          {c.status === 'PUBLISHED' ? 'Đã xuất bản' : c.status}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => setEditingCourse(c)}
+                          title="Chỉnh sửa thông tin và chế độ khóa học"
+                          className="p-1 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-brand-50 transition-colors"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
 
@@ -1157,6 +1181,21 @@ export default function InstructorDashboard() {
             setSelectedCourseId(null);
             loadData();
             showAlert('Thêm bài học mới thành công!', 'success');
+          }}
+        />
+      )}
+
+      {/* Modal: Edit Course */}
+      {editingCourse && (
+        <EditCourseModal
+          isOpen={!!editingCourse}
+          course={editingCourse}
+          onClose={() => setEditingCourse(null)}
+          onCourseUpdated={(updated) => {
+            setCourses((prev) =>
+              prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item))
+            );
+            showAlert('Đã cập nhật thông tin khóa học thành công!', 'success');
           }}
         />
       )}
