@@ -15,6 +15,7 @@ import CreateQuizModal from '../../../components/CreateQuizModal';
 import LessonModal from '../../../components/LessonModal';
 import EditQuizModal from '../../../components/EditQuizModal';
 import CreateAssignmentModal from '../../../components/CreateAssignmentModal';
+import QuizStartConfirmModal from '../../../components/QuizStartConfirmModal';
 import {
   BookOpen,
   Users,
@@ -170,6 +171,9 @@ export default function CourseDetailPage() {
   // Instructor Edit Quiz Modal
   const [showEditQuizModal, setShowEditQuizModal] = useState(false);
   const [editingQuiz, setEditingQuiz] = useState<any | null>(null);
+
+  // Student Quiz Start Confirmation Modal
+  const [quizToStart, setQuizToStart] = useState<any | null>(null);
 
   // Students tab states (Instructor/Admin)
   const [studentsList, setStudentsList] = useState<any[]>([]);
@@ -1305,7 +1309,7 @@ export default function CourseDetailPage() {
                         </button>
                       ) : (
                         <button
-                          onClick={() => router.push(`/courses/${courseId}/quiz/${q.id}`)}
+                          onClick={() => setQuizToStart(q)}
                           className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
                         >
                           <span>Bắt Đầu Làm Quiz</span>
@@ -1733,6 +1737,23 @@ export default function CourseDetailPage() {
           }}
         />
       )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: QUIZ START CONFIRMATION */}
+      {/* ========================================================================= */}
+      <QuizStartConfirmModal
+        isOpen={Boolean(quizToStart)}
+        onClose={() => setQuizToStart(null)}
+        onConfirm={() => {
+          if (quizToStart) {
+            const qId = quizToStart.id;
+            setQuizToStart(null);
+            router.push(`/courses/${courseId}/quiz/${qId}`);
+          }
+        }}
+        quiz={quizToStart}
+        courseTitle={course?.title}
+      />
     </div>
   );
 }

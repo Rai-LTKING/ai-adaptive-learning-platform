@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { useAuth } from '../../../../../lib/auth-context';
 import { fetchApi } from '../../../../../lib/api';
 import { useModal } from '../../../../../lib/modal-context';
-import { HelpCircle, Clock, CheckCircle2, XCircle, ArrowLeft, RotateCcw, Award, CheckCheck, AlertTriangle, Shuffle, AlertCircle, Eye, Shield } from 'lucide-react';
+import { HelpCircle, Clock, CheckCircle2, XCircle, ArrowLeft, RotateCcw, Award, CheckCheck, AlertTriangle, Shuffle, AlertCircle, Eye, Shield, Play } from 'lucide-react';
+import QuizStartConfirmModal from '../../../../../components/QuizStartConfirmModal';
 
 interface PreparedOption {
   originalIndex: number;
@@ -54,6 +55,8 @@ export default function QuizTakePage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [hasStarted, setHasStarted] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
 
   const isTeacherMode = user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN';
   const sessionKey = user && !isTeacherMode ? `lms_quiz_session_${user.id}_${quizId}` : null;
@@ -124,6 +127,8 @@ export default function QuizTakePage() {
           if (teacher) {
             setTimeLeft(defaultDuration);
             setQuestionsList(prepareQuestions(qz.questions, false));
+            setHasStarted(true);
+            setShowConfirmModal(false);
           } else {
             // Student: Restore or init quiz session from localStorage
             setQuestionsList(prepareQuestions(qz.questions, Boolean(qz.shuffle_options)));
@@ -139,6 +144,7 @@ export default function QuizTakePage() {
 
                 if (remaining <= 0) {
                   setTimeLeft(0);
+                  setHasStarted(true);
                   if (session.answers) setSelectedAnswers(session.answers);
                   if (actKey && typeof window !== 'undefined') {
                     localStorage.removeItem(actKey);
@@ -150,6 +156,8 @@ export default function QuizTakePage() {
                   }, 300);
                 } else {
                   setTimeLeft(remaining);
+                  setHasStarted(true);
+                  setShowConfirmModal(false);
                   if (session.answers) setSelectedAnswers(session.answers);
                   if (actKey && typeof window !== 'undefined') {
                     localStorage.setItem(actKey, JSON.stringify({
@@ -166,51 +174,14 @@ export default function QuizTakePage() {
                 }
               } catch {
                 setTimeLeft(defaultDuration);
-                const now = Date.now();
-                if (typeof window !== 'undefined') {
-                  localStorage.setItem(sKey, JSON.stringify({
-                    quizId,
-                    startTime: now,
-                    durationSeconds: defaultDuration,
-                    answers: {}
-                  }));
-                  if (actKey) {
-                    localStorage.setItem(actKey, JSON.stringify({
-                      quizId,
-                      courseId,
-                      quizTitle: qz.title,
-                      startTime: now,
-                      durationSeconds: defaultDuration,
-                      answers: {},
-                      totalQuestions: qz.questions?.length || 0,
-                    }));
-                    window.dispatchEvent(new Event('activeQuizUpdated'));
-                  }
-                }
+                setHasStarted(false);
+                setShowConfirmModal(true);
               }
             } else {
+              // NO active ongoing session -> Require confirmation before starting timer
               setTimeLeft(defaultDuration);
-              const now = Date.now();
-              if (typeof window !== 'undefined') {
-                localStorage.setItem(sKey, JSON.stringify({
-                  quizId,
-                  startTime: now,
-                  durationSeconds: defaultDuration,
-                  answers: {}
-                }));
-                if (actKey) {
-                  localStorage.setItem(actKey, JSON.stringify({
-                    quizId,
-                    courseId,
-                    quizTitle: qz.title,
-                    startTime: now,
-                    durationSeconds: defaultDuration,
-                    answers: {},
-                    totalQuestions: qz.questions?.length || 0,
-                  }));
-                  window.dispatchEvent(new Event('activeQuizUpdated'));
-                }
-              }
+              setHasStarted(false);
+              setShowConfirmModal(true);
             }
           }
         }
@@ -224,9 +195,47 @@ export default function QuizTakePage() {
     if (quizId) loadQuiz();
   }, [quizId, user, authLoading, router, courseId]);
 
+  const handleStartConfirmed = () => {
+    if (!quiz) return;
+    const defaultDuration = (quiz.time_limit || 10) * 60;
+    const sKey = user ? `lms_quiz_session_${user.id}_${quizId}` : `lms_quiz_session_${quizId}`;
+    const actKey = user ? `lms_active_quiz_${user.id}` : null;
+    const now = Date.now();
+
+    setTimeLeft(defaultDuration);
+    setHasStarted(true);
+    setShowConfirmModal(false);
+
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(sKey, JSON.stringify({
+        quizId,
+        startTime: now,
+        durationSeconds: defaultDuration,
+        answers: {}
+      }));
+      if (actKey) {
+        localStorage.setItem(actKey, JSON.stringify({
+          quizId,
+          courseId,
+          quizTitle: quiz.title,
+          startTime: now,
+          durationSeconds: defaultDuration,
+          answers: {},
+          totalQuestions: quiz.questions?.length || 0,
+        }));
+        window.dispatchEvent(new Event('activeQuizUpdated'));
+      }
+    }
+  };
+
+  const handleCancelQuizStart = () => {
+    setShowConfirmModal(false);
+    router.push(`/courses/${courseId}`);
+  };
+
   // 2. Real-time Countdown Timer with Session Sync
   useEffect(() => {
-    if (isTeacherMode || !quiz || result || timeLeft <= 0) return;
+    if (isTeacherMode || !quiz || result || timeLeft <= 0 || !hasStarted) return;
     if (!sessionKey) return;
 
     const timer = setInterval(() => {
@@ -493,6 +502,14 @@ export default function QuizTakePage() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+      {/* Start Confirmation Modal Gate */}
+      <QuizStartConfirmModal
+        isOpen={showConfirmModal}
+        onClose={handleCancelQuizStart}
+        onConfirm={handleStartConfirmed}
+        quiz={quiz}
+      />
+
       {/* Instructor Mode Banner */}
       {isTeacherMode && (
         <div className="mb-6 p-4 rounded-2xl bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 border border-indigo-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
@@ -523,16 +540,49 @@ export default function QuizTakePage() {
         </div>
       )}
 
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
-        <div>
-          <Link
-            href={`/courses/${courseId}/learn`}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-brand-600 mb-1"
-          >
-            <ArrowLeft className="w-4 h-4" /> Quay lại bài học
-          </Link>
-          <div className="flex flex-wrap items-center gap-2.5">
+      {!hasStarted && !isTeacherMode ? (
+        <div className="bg-white rounded-3xl border border-slate-200 p-8 sm:p-12 text-center max-w-xl mx-auto my-8 shadow-sm space-y-4 animate-in fade-in">
+          <div className="w-16 h-16 rounded-3xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-200 shadow-xs">
+            <Clock className="w-8 h-8 animate-pulse" />
+          </div>
+          <div>
+            <h2 className="text-lg sm:text-xl font-black text-slate-900">{quiz.title}</h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Thời gian làm bài: <strong>{quiz.time_limit || 10} phút</strong> • Điểm đạt: <strong>{quiz.pass_percentage}%</strong> • {questionsList.length} câu hỏi
+            </p>
+          </div>
+          <p className="text-xs text-slate-600 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 leading-relaxed max-w-md mx-auto">
+            Hệ thống đã chuẩn bị xong đề thi. Vui lòng bấm <strong>"Bắt Đầu Làm Bài Ngay"</strong> để mở đề thi và bắt đầu tính giờ làm bài.
+          </p>
+          <div className="pt-2 flex items-center justify-center gap-3">
+            <Link
+              href={`/courses/${courseId}`}
+              className="px-5 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition-colors"
+            >
+              Quay lại khóa học
+            </Link>
+            <button
+              type="button"
+              onClick={() => setShowConfirmModal(true)}
+              className="px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>Bắt Đầu Làm Bài Ngay</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Top Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
+            <div>
+              <Link
+                href={`/courses/${courseId}/learn`}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-brand-600 mb-1"
+              >
+                <ArrowLeft className="w-4 h-4" /> Quay lại bài học
+              </Link>
+              <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-xl sm:text-2xl font-black text-slate-900">{quiz.title}</h1>
             {quiz.shuffle_options && (
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 inline-flex items-center gap-1">
@@ -889,6 +939,8 @@ export default function QuizTakePage() {
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }

@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { fetchApi } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
 import { useModal } from '../lib/modal-context';
+import QuizStartConfirmModal from './QuizStartConfirmModal';
 import {
   ChevronLeft,
   ChevronRight,
@@ -97,9 +99,12 @@ const formatLocalDateKey = (d: Date): string => {
 };
 
 export default function CalendarView({ courseId, canManage, isMini = false }: CalendarViewProps) {
+  const router = useRouter();
   const { user } = useAuth();
   const { showAlert, showConfirm } = useModal();
   const isInstructorOrAdmin = user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN' || canManage;
+
+  const [quizToConfirm, setQuizToConfirm] = useState<any | null>(null);
 
   const today = new Date();
   const todayStr = formatLocalDateKey(today);
@@ -425,9 +430,26 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
       const hasScore = ev.metadata?.score !== null && ev.metadata?.score !== undefined;
       const isPassed = ev.metadata?.is_passed;
 
+      const handleQuizClick = (e: React.MouseEvent) => {
+        if (!isInstructorOrAdmin && !hasScore && quizId) {
+          e.preventDefault();
+          e.stopPropagation();
+          setQuizToConfirm({
+            id: quizId,
+            title: ev.title,
+            course_id: evCourseId,
+            courseTitle: ev.course_title,
+            time_limit: ev.metadata?.time_limit || 15,
+            pass_percentage: ev.metadata?.pass_percentage || 60,
+            due_date: ev.end_time,
+          });
+        }
+      };
+
       return (
         <a
           href={quizId ? `/courses/${evCourseId}/quiz/${quizId}` : `/courses/${evCourseId}?tab=quizzes`}
+          onClick={handleQuizClick}
           className={`px-3 py-1.5 ${
             isInstructorOrAdmin
               ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/10'
@@ -1438,6 +1460,23 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
           </div>
         </div>
       )}
+
+      {/* ========================================================================= */}
+      {/* 3. QUIZ START CONFIRMATION MODAL */}
+      {/* ========================================================================= */}
+      <QuizStartConfirmModal
+        isOpen={Boolean(quizToConfirm)}
+        onClose={() => setQuizToConfirm(null)}
+        onConfirm={() => {
+          if (quizToConfirm) {
+            const q = quizToConfirm;
+            setQuizToConfirm(null);
+            router.push(`/courses/${q.course_id}/quiz/${q.id}`);
+          }
+        }}
+        quiz={quizToConfirm}
+        courseTitle={quizToConfirm?.courseTitle}
+      />
     </div>
   );
 }
