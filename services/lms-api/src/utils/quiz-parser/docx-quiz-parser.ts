@@ -42,6 +42,7 @@ interface ParsedParagraph {
   isHighlight: boolean;
   isBold: boolean;
   isUnderline: boolean;
+  isNumberedList?: boolean;
 }
 
 interface RawOptionItem {
@@ -78,6 +79,8 @@ export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<Q
 
       while ((pMatch = pRegex.exec(xml)) !== null) {
         const pContent = pMatch[1];
+        const numMatch = pContent.match(/<w:numPr>[\s\S]*?<w:numId\s+w:val="(\d+)"/i);
+        const isNumberedList = !!(numMatch && numMatch[1] !== '0');
         const rRegex = /<w:r(?:\s+[^>]*)?>([\s\S]*?)<\/w:r>/g;
         let rMatch: RegExpExecArray | null;
         let pText = '';
@@ -123,7 +126,7 @@ export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<Q
 
         pText = pText.trim();
         if (pText) {
-          paragraphs.push({ text: pText, isRed, isHighlight, isBold, isUnderline });
+          paragraphs.push({ text: pText, isRed, isHighlight, isBold, isUnderline, isNumberedList });
         }
       }
     }
@@ -324,17 +327,17 @@ export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<Q
       continue;
     }
 
-    // Check unlettered option (e.g. in test bank documents where options don't have A/B/C/D prefixes)
+    // Check unlettered or numbered-list option (e.g. Word lists where bullets A/B/C/D are in XML numbering)
     const prevWasPrompt = i > 0 && isPrompt(cleanParas[i - 1].text);
     const prevWasOption = currentOptions.length > 0;
     const isQuestionEnding = text.endsWith('?') || text.endsWith(':') || /^(?:câu|question|q)?\s*\d+[\.\:\)]/i.test(text);
 
-    if ((prevWasPrompt || prevWasOption) && currentOptions.length < 4 && !isQuestionEnding) {
+    if ((p.isNumberedList || prevWasPrompt || prevWasOption) && currentOptions.length < 4 && !isQuestionEnding) {
       const letters = ['A', 'B', 'C', 'D'];
       const nextLetter = letters[currentOptions.length];
       currentOptions.push({
         letter: nextLetter,
-        text,
+        text: text.replace(/^[A-D][\.\:\)]\s*/i, '').trim(),
         isRed: p.isRed,
         isHighlight: p.isHighlight,
         isBold: p.isBold,
@@ -449,8 +452,8 @@ export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<Q
       itemWarnings.push('Chưa phát hiện đáp án được đánh dấu. Vui lòng bấm chọn đáp án đúng (A/B/C/D) bên dưới.');
     }
 
-    if (qb.rawOptions.length < 4) {
-      itemWarnings.push(`Câu hỏi chỉ có ${qb.rawOptions.length}/4 phương án lựa chọn.`);
+    if (qb.rawOptions.length < 2) {
+      itemWarnings.push(`Câu hỏi có ít hơn 2 phương án lựa chọn.`);
     }
 
     if (!fullQuestionText) {
