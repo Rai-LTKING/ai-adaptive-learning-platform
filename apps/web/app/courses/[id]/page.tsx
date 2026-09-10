@@ -590,7 +590,19 @@ export default function CourseDetailPage() {
             </h1>
 
             <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 font-medium">
-              <span>Giảng viên: <strong className="text-slate-800">{course.instructor?.full_name}</strong></span>
+              <span>
+                Giảng viên:{' '}
+                {course.instructor_id ? (
+                  <Link
+                    href={`/profile/${course.instructor_id}`}
+                    className="font-bold text-slate-800 hover:text-brand-600 underline decoration-slate-300 underline-offset-2 transition-colors"
+                  >
+                    {course.instructor?.full_name || 'Chưa cập nhật'}
+                  </Link>
+                ) : (
+                  <strong className="text-slate-800">{course.instructor?.full_name || 'Chưa cập nhật'}</strong>
+                )}
+              </span>
               <span>•</span>
               <span>{course.lessons?.length || 0} bài học</span>
               <span>•</span>
@@ -1315,13 +1327,20 @@ export default function CourseDetailPage() {
                       <tr key={item.enrollmentId} className="hover:bg-slate-50/60">
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3">
-                            <img
-                              src={item.student?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(item.student?.full_name || 'SV')}`}
-                              alt={item.student?.full_name}
-                              className="w-8 h-8 rounded-lg object-cover"
-                            />
+                            <Link href={`/profile/${item.student?.id}`} className="shrink-0">
+                              <img
+                                src={item.student?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(item.student?.full_name || 'SV')}`}
+                                alt={item.student?.full_name}
+                                className="w-8 h-8 rounded-lg object-cover hover:ring-2 hover:ring-brand-500 transition-all"
+                              />
+                            </Link>
                             <div>
-                              <span className="font-bold text-slate-900 block">{item.student?.full_name}</span>
+                              <Link
+                                href={`/profile/${item.student?.id}`}
+                                className="font-bold text-slate-900 hover:text-brand-600 transition-colors block"
+                              >
+                                {item.student?.full_name}
+                              </Link>
                               <span className="text-[10px] text-slate-500">{item.student?.email}</span>
                             </div>
                           </div>
