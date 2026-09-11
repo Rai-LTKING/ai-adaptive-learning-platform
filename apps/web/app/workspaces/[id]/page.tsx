@@ -50,6 +50,7 @@ import {
   CornerUpLeft,
   Forward,
   EyeOff,
+  Pencil,
 } from 'lucide-react';
 import ForwardMessageModal from '../../../components/ForwardMessageModal';
 
@@ -76,6 +77,8 @@ export default function WorkspaceDetailPage() {
     saveWhiteboardSnapshot,
     sendTaskStatusChange,
     sendCreateTask,
+    sendUpdateTask,
+    deleteTask,
     sendMeetingInitiate,
     castVote,
   } = useSocket();
@@ -149,6 +152,10 @@ export default function WorkspaceDetailPage() {
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState('MEDIUM');
   const [newTaskAssignee, setNewTaskAssignee] = useState('');
+  const [editingTask, setEditingTask] = useState<any | null>(null);
+  const [editTaskTitle, setEditTaskTitle] = useState('');
+  const [editTaskPriority, setEditTaskPriority] = useState('MEDIUM');
+  const [editTaskAssignee, setEditTaskAssignee] = useState('');
 
   // Polls states
   const [polls, setPolls] = useState<any[]>([]);
@@ -601,6 +608,14 @@ export default function WorkspaceDetailPage() {
       setTasks((prev) => [...prev, task]);
     };
 
+    const handleTaskUpdated = (task: any) => {
+      setTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)));
+    };
+
+    const handleTaskDeleted = (data: { taskId: string }) => {
+      setTasks((prev) => prev.filter((t) => t.id !== data.taskId));
+    };
+
     const handlePresence = (data: any) => {
       if (data.status === 'ONLINE') {
         setOnlineMembers((prev) => {
@@ -667,6 +682,8 @@ export default function WorkspaceDetailPage() {
     socket.on('wb_stroke_broadcast', handleStrokeBroadcast);
     socket.on('task_moved_column', handleTaskMoved);
     socket.on('task_created_sync', handleTaskCreated);
+    socket.on('task_updated', handleTaskUpdated);
+    socket.on('task_deleted', handleTaskDeleted);
     socket.on('member_presence_update', handlePresence);
     socket.on('user_typing_status', handleTypingStatus);
     socket.on('member_added', handleMemberAdded);
@@ -683,6 +700,8 @@ export default function WorkspaceDetailPage() {
       socket.off('wb_stroke_broadcast', handleStrokeBroadcast);
       socket.off('task_moved_column', handleTaskMoved);
       socket.off('task_created_sync', handleTaskCreated);
+      socket.off('task_updated', handleTaskUpdated);
+      socket.off('task_deleted', handleTaskDeleted);
       socket.off('member_presence_update', handlePresence);
       socket.off('user_typing_status', handleTypingStatus);
       socket.off('member_added', handleMemberAdded);
@@ -913,6 +932,33 @@ export default function WorkspaceDetailPage() {
 
     setNewTaskTitle('');
     setShowAddTaskModal(false);
+  };
+
+  const openEditTask = (task: any) => {
+    setEditingTask(task);
+    setEditTaskTitle(task.title);
+    setEditTaskPriority(task.priority);
+    setEditTaskAssignee(task.assignee_id || '');
+  };
+
+  const handleUpdateTask = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTask || !editTaskTitle.trim()) return;
+
+    sendUpdateTask({
+      workspaceId,
+      taskId: editingTask.id,
+      title: editTaskTitle.trim(),
+      priority: editTaskPriority,
+      assigneeId: editTaskAssignee || null,
+    }).catch(console.error);
+
+    setEditingTask(null);
+  };
+
+  const handleDeleteTask = async (taskId: string) => {
+    if (!(await showConfirm({ message: 'Xóa công việc này khỏi bảng Kanban?', type: 'danger' }))) return;
+    deleteTask({ workspaceId, taskId }).catch(console.error);
   };
 
   // 7. AI Co-Pilot Demo Simulation
@@ -1915,7 +1961,39 @@ export default function WorkspaceDetailPage() {
                             key={t.id}
                             className="p-3 bg-slate-800 border border-slate-700 rounded-xl shadow-sm text-xs hover:border-indigo-500 transition group"
                           >
-                            <h4 className="font-semibold text-slate-100">{t.title}</h4>
+                            <div className="flex items-start justify-between gap-2">
+                              <h4 className="font-semibold text-slate-100 flex-1">{t.title}</h4>
+                              <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition flex-shrink-0">
+                                <button
+                                  onClick={() => openEditTask(t)}
+                                  className="p-1 text-slate-400 hover:text-indigo-400 hover:bg-slate-700 rounded transition"
+                                  title="Sửa công việc"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteTask(t.id)}
+                                  className="p-1 text-slate-400 hover:text-rose-400 hover:bg-slate-700 rounded transition"
+                                  title="Xóa công việc"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            </div>
+
+                            {t.assignee && (
+                              <div className="mt-2 flex items-center gap-1.5">
+                                <div className="w-4 h-4 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[8px] font-bold overflow-hidden flex-shrink-0">
+                                  {t.assignee.avatar_url ? (
+                                    <img src={t.assignee.avatar_url} alt="" className="w-full h-full object-cover" />
+                                  ) : (
+                                    t.assignee.full_name?.charAt(0) || 'U'
+                                  )}
+                                </div>
+                                <span className="text-[10px] text-slate-400 truncate">{t.assignee.full_name}</span>
+                              </div>
+                            )}
+
                             <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
                               <span className="px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 font-bold">
                                 {t.priority}
@@ -2292,6 +2370,22 @@ export default function WorkspaceDetailPage() {
                 </select>
               </div>
 
+              <div>
+                <label className="block text-slate-400 mb-1">Giao cho</label>
+                <select
+                  value={newTaskAssignee}
+                  onChange={(e) => setNewTaskAssignee(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none"
+                >
+                  <option value="">-- Chưa giao --</option>
+                  {workspace.members?.map((m: any) => (
+                    <option key={m.user_id} value={m.user_id}>
+                      {m.user?.full_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -2305,6 +2399,73 @@ export default function WorkspaceDetailPage() {
                   className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-500"
                 >
                   Tạo thẻ việc
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT TASK MODAL */}
+      {editingTask && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-800 rounded-2xl max-w-md w-full p-5 border border-slate-700 text-white shadow-2xl">
+            <h3 className="font-bold text-sm mb-3">Sửa công việc</h3>
+            <form onSubmit={handleUpdateTask} className="space-y-3 text-xs">
+              <div>
+                <label className="block text-slate-400 mb-1">Tên nhiệm vụ</label>
+                <input
+                  type="text"
+                  required
+                  value={editTaskTitle}
+                  onChange={(e) => setEditTaskTitle(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-400 mb-1">Mức độ ưu tiên</label>
+                <select
+                  value={editTaskPriority}
+                  onChange={(e) => setEditTaskPriority(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none"
+                >
+                  <option value="LOW">Thấp (Low)</option>
+                  <option value="MEDIUM">Trung bình (Medium)</option>
+                  <option value="HIGH">Cao (High)</option>
+                  <option value="URGENT">Khẩn cấp (Urgent)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-slate-400 mb-1">Giao cho</label>
+                <select
+                  value={editTaskAssignee}
+                  onChange={(e) => setEditTaskAssignee(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none"
+                >
+                  <option value="">-- Chưa giao --</option>
+                  {workspace.members?.map((m: any) => (
+                    <option key={m.user_id} value={m.user_id}>
+                      {m.user?.full_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingTask(null)}
+                  className="px-3 py-1.5 rounded-lg bg-slate-700 text-slate-300 hover:bg-slate-600"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-500"
+                >
+                  Lưu thay đổi
                 </button>
               </div>
             </form>
