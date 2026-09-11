@@ -47,6 +47,7 @@ import {
   Link as LinkIcon,
   Forward,
   EyeOff,
+  Pencil,
 } from 'lucide-react';
 import ForwardMessageModal from '../../components/ForwardMessageModal';
 
@@ -359,6 +360,15 @@ export default function MessagesPage() {
       setConversations((prev) => prev.filter((c) => c.id !== data.conversationId));
     };
 
+    // Group title/avatar/approval-required changed (by a manager, possibly in another tab) —
+    // sync it live for every other member currently viewing this conversation.
+    const handleConversationUpdated = (updated: any) => {
+      setConversations((prev) => prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)));
+      if (selectedConv?.id === updated.id) {
+        setSelectedConv((prev: any) => (prev ? { ...prev, ...updated } : prev));
+      }
+    };
+
     // Pin/mute/hide are per-user settings — this syncs them live across this user's other
     // open tabs/devices (the tab that made the change already updates itself optimistically).
     const handleConversationSettingUpdated = (data: {
@@ -450,6 +460,7 @@ export default function MessagesPage() {
     socket.on('conversation_member_role_changed', handleMemberRoleChanged);
     socket.on('conversation_deleted', handleConversationDeleted);
     socket.on('conversation_created', handleConversationCreated);
+    socket.on('conversation_updated', handleConversationUpdated);
     socket.on('conversation_setting_updated', handleConversationSettingUpdated);
 
     return () => {
@@ -464,6 +475,7 @@ export default function MessagesPage() {
       socket.off('conversation_member_role_changed', handleMemberRoleChanged);
       socket.off('conversation_deleted', handleConversationDeleted);
       socket.off('conversation_created', handleConversationCreated);
+      socket.off('conversation_updated', handleConversationUpdated);
       socket.off('conversation_setting_updated', handleConversationSettingUpdated);
     };
   }, [socket, selectedConv, user]);
@@ -998,6 +1010,53 @@ export default function MessagesPage() {
       alert(err.message || 'Không thể từ chối thành viên.');
     } finally {
       setMemberActionBusy(null);
+    }
+  };
+
+  // Group rename (#4) — manager-only, matches the backend's PUT /api/conversations/:id check.
+  const [isEditingGroupName, setIsEditingGroupName] = useState(false);
+  const [groupNameInput, setGroupNameInput] = useState('');
+  const [uploadingGroupAvatar, setUploadingGroupAvatar] = useState(false);
+  const groupAvatarInputRef = useRef<HTMLInputElement>(null);
+
+  const handleSaveGroupTitle = async () => {
+    if (!selectedConv || !groupNameInput.trim()) return;
+    try {
+      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ title: groupNameInput.trim() }),
+      });
+      if (res.success) {
+        setSelectedConv((prev: any) => (prev ? { ...prev, title: groupNameInput.trim() } : prev));
+        setConversations((prev) => prev.map((c) => (c.id === selectedConv.id ? { ...c, title: groupNameInput.trim() } : c)));
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể đổi tên nhóm.');
+    } finally {
+      setIsEditingGroupName(false);
+    }
+  };
+
+  const handleGroupAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !selectedConv) return;
+    setUploadingGroupAvatar(true);
+    try {
+      const uploadRes = await uploadFileApi(file);
+      const avatarUrl = uploadRes.secure_url || uploadRes.url;
+      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ avatar_url: avatarUrl }),
+      });
+      if (res.success) {
+        setSelectedConv((prev: any) => (prev ? { ...prev, avatar_url: avatarUrl } : prev));
+        setConversations((prev) => prev.map((c) => (c.id === selectedConv.id ? { ...c, avatar_url: avatarUrl } : c)));
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể đổi ảnh đại diện nhóm.');
+    } finally {
+      setUploadingGroupAvatar(false);
+      if (groupAvatarInputRef.current) groupAvatarInputRef.current.value = '';
     }
   };
 
@@ -2013,7 +2072,22 @@ export default function MessagesPage() {
               </Link>
             ) : (
               <>
-                <div className="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-2xl shadow-md mb-3 overflow-hidden">
+                <input
+                  type="file"
+                  ref={groupAvatarInputRef}
+                  onChange={handleGroupAvatarUpload}
+                  accept="image/*"
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={!(selectedConv.type === 'GROUP' && isConvManager(selectedConv)) || uploadingGroupAvatar}
+                  onClick={() => groupAvatarInputRef.current?.click()}
+                  className={`relative w-20 h-20 mx-auto rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-2xl shadow-md mb-3 overflow-hidden group/avatar ${
+                    selectedConv.type === 'GROUP' && isConvManager(selectedConv) ? 'cursor-pointer' : 'cursor-default'
+                  }`}
+                  title={selectedConv.type === 'GROUP' && isConvManager(selectedConv) ? 'Đổi ảnh đại diện nhóm' : undefined}
+                >
                   {selectedConv.avatar_url ? (
                     <img src={selectedConv.avatar_url} alt="" className="w-full h-full object-cover" />
                   ) : selectedConv.type === 'GROUP' ? (
@@ -2021,8 +2095,47 @@ export default function MessagesPage() {
                   ) : (
                     selectedConv.title?.charAt(0) || 'U'
                   )}
-                </div>
-                <h3 className="font-bold text-sm text-slate-800">{selectedConv.title}</h3>
+                  {selectedConv.type === 'GROUP' && isConvManager(selectedConv) && (
+                    <span className="absolute inset-0 bg-black/50 opacity-0 group-hover/avatar:opacity-100 transition flex items-center justify-center">
+                      <Pencil className="w-5 h-5 text-white" />
+                    </span>
+                  )}
+                </button>
+
+                {selectedConv.type === 'GROUP' && isConvManager(selectedConv) ? (
+                  isEditingGroupName ? (
+                    <div className="flex items-center gap-1.5 justify-center">
+                      <input
+                        type="text"
+                        value={groupNameInput}
+                        onChange={(e) => setGroupNameInput(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && handleSaveGroupTitle()}
+                        autoFocus
+                        className="text-sm font-bold text-slate-800 border-b border-indigo-400 focus:outline-none text-center max-w-[180px]"
+                      />
+                      <button onClick={handleSaveGroupTitle} className="text-emerald-600 hover:text-emerald-700">
+                        <Check className="w-4 h-4" />
+                      </button>
+                      <button onClick={() => setIsEditingGroupName(false)} className="text-slate-400 hover:text-slate-600">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        setGroupNameInput(selectedConv.title || '');
+                        setIsEditingGroupName(true);
+                      }}
+                      className="flex items-center gap-1.5 justify-center mx-auto hover:text-indigo-600 transition"
+                      title="Đổi tên nhóm"
+                    >
+                      <h3 className="font-bold text-sm text-slate-800">{selectedConv.title}</h3>
+                      <Pencil className="w-3 h-3 text-slate-400" />
+                    </button>
+                  )
+                ) : (
+                  <h3 className="font-bold text-sm text-slate-800">{selectedConv.title}</h3>
+                )}
               </>
             )}
             {selectedConv.type === 'GROUP' ? (
