@@ -1,7 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
 import * as jwt from 'jsonwebtoken';
+import dotenv from 'dotenv';
 import { Role } from '@prisma/client';
 import { prisma } from '../prisma';
+
+dotenv.config();
 
 export interface AuthUser {
   id: string;
@@ -19,7 +22,11 @@ export interface AuthenticatedRequest extends Request {
   user?: AuthUser;
 }
 
-export const JWT_SECRET = process.env.JWT_SECRET || 'khoaluanlms_jwt_secret_key_2026_tuantiep';
+export const JWT_SECRET = process.env.JWT_SECRET as string;
+
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET is not set — copy .env.example to .env and fill it in.');
+}
 
 export const verifyJwtToken = (token: string): { id: string; email?: string; role?: Role } | null => {
   try {
