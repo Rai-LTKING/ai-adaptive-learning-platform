@@ -2317,7 +2317,7 @@ async function main() {
       created_by: student1.id,
       members: {
         create: [
-          { user_id: student1.id, role: WorkspaceRole.MEMBER, is_pinned: true },
+          { user_id: student1.id, role: WorkspaceRole.MEMBER },
           { user_id: instructorUser.id, role: WorkspaceRole.MEMBER },
         ],
       },
@@ -2329,7 +2329,7 @@ async function main() {
       conversation_id: conv1.id,
       user_id: student1.id,
       message: 'Thưa Thầy, em vừa hoàn thành cấu trúc vi dịch vụ cho đồ án tốt nghiệp, Thầy xem qua giúp nhóm em với ạ!',
-      sent_at: new Date('2026-09-24T08:00:00Z'),
+      sent_at: new Date('2026-09-10T08:00:00Z'),
     },
   });
   const c1m2 = await prisma.chat_Messages.create({
@@ -2337,7 +2337,7 @@ async function main() {
       conversation_id: conv1.id,
       user_id: instructorUser.id,
       message: 'Chào An, Thầy đã xem qua bản thiết kế kiến trúc. Mô hình Event-Driven kết hợp RabbitMQ và Socket.IO rất chuẩn chỉ. Nhóm tiếp tục hoàn thiện giao diện Whiteboard nhé.',
-      sent_at: new Date('2026-09-24T08:05:00Z'),
+      sent_at: new Date('2026-09-10T08:05:00Z'),
     },
   });
   const c1m3 = await prisma.chat_Messages.create({
@@ -2345,7 +2345,7 @@ async function main() {
       conversation_id: conv1.id,
       user_id: student1.id,
       message: 'Dạ vâng Thầy, tụi em đang kết nối Canvas Whiteboard realtime trên Socket.IO port 5002 rồi ạ.',
-      sent_at: new Date('2026-09-24T08:08:00Z'),
+      sent_at: new Date('2026-09-10T08:08:00Z'),
     },
   });
   const c1m4 = await prisma.chat_Messages.create({
@@ -2353,7 +2353,7 @@ async function main() {
       conversation_id: conv1.id,
       user_id: instructorUser.id,
       message: 'Tốt lắm, buổi sinh hoạt học thuật tuần tới nhóm nhớ demo cho cả lớp tham khảo.',
-      sent_at: new Date('2026-09-24T08:12:00Z'),
+      sent_at: new Date('2026-09-10T08:12:00Z'),
     },
   });
   await prisma.direct_Conversations.update({
@@ -2368,7 +2368,7 @@ async function main() {
       created_by: student1.id,
       members: {
         create: [
-          { user_id: student1.id, role: WorkspaceRole.MEMBER, is_pinned: true },
+          { user_id: student1.id, role: WorkspaceRole.MEMBER },
           { user_id: student6.id, role: WorkspaceRole.MEMBER },
         ],
       },
@@ -2380,7 +2380,7 @@ async function main() {
       conversation_id: conv2.id,
       user_id: student1.id,
       message: 'Tiếp ơi, chiều nay 14h họp trực tuyến qua Jitsi Meet trong Workspace nhóm mình nhé!',
-      sent_at: new Date('2026-09-24T09:00:00Z'),
+      sent_at: new Date('2026-09-10T09:00:00Z'),
     },
   });
   const c2m2 = await prisma.chat_Messages.create({
@@ -2388,7 +2388,7 @@ async function main() {
       conversation_id: conv2.id,
       user_id: student6.id,
       message: 'Ok An, mình đang chuẩn bị slide báo cáo tiến độ tuần 7 rồi nha.',
-      sent_at: new Date('2026-09-24T09:02:00Z'),
+      sent_at: new Date('2026-09-10T09:02:00Z'),
     },
   });
   const c2m3 = await prisma.chat_Messages.create({
@@ -2396,7 +2396,7 @@ async function main() {
       conversation_id: conv2.id,
       user_id: student1.id,
       message: 'Nhớ check lại phần phân công task trên bảng Kanban luôn nghen.',
-      sent_at: new Date('2026-09-24T09:05:00Z'),
+      sent_at: new Date('2026-09-10T09:05:00Z'),
     },
   });
   const c2m4 = await prisma.chat_Messages.create({
@@ -2404,7 +2404,7 @@ async function main() {
       conversation_id: conv2.id,
       user_id: student6.id,
       message: 'Yên tâm, mình vừa kéo task Socket.IO Redis sang cột IN_PROGRESS rồi đó!',
-      sent_at: new Date('2026-09-24T09:07:00Z'),
+      sent_at: new Date('2026-09-10T09:07:00Z'),
     },
   });
   await prisma.direct_Conversations.update({
@@ -2431,7 +2431,7 @@ async function main() {
       conversation_id: conv3.id,
       user_id: student7.id,
       message: 'An ơi, tính năng tìm kiếm người dùng mới cập nhật trên Messenger xịn ghê, gõ tên hay MSSV là hiện gợi ý ra ngay dưới ô tìm kiếm luôn!',
-      sent_at: new Date('2026-09-24T10:00:00Z'),
+      sent_at: new Date('2026-09-10T10:00:00Z'),
     },
   });
   const c3m2 = await prisma.chat_Messages.create({
@@ -2439,7 +2439,7 @@ async function main() {
       conversation_id: conv3.id,
       user_id: student1.id,
       message: 'Đúng rồi Tuấn, bấm vào người dùng là mở ngay phòng chat 1-1 cực nhanh và tiện lợi.',
-      sent_at: new Date('2026-09-24T10:03:00Z'),
+      sent_at: new Date('2026-09-10T10:03:00Z'),
     },
   });
   const c3m3 = await prisma.chat_Messages.create({
@@ -2447,7 +2447,7 @@ async function main() {
       conversation_id: conv3.id,
       user_id: student7.id,
       message: 'Tuyệt vời, tí nữa mình test gửi file báo cáo đính kèm luôn!',
-      sent_at: new Date('2026-09-24T10:05:00Z'),
+      sent_at: new Date('2026-09-10T10:05:00Z'),
     },
   });
   await prisma.direct_Conversations.update({
@@ -2473,7 +2473,7 @@ async function main() {
       conversation_id: conv4.id,
       user_id: student2.id,
       message: 'An xem lại phần tài liệu kiến trúc trong mục Ghi Chú Chung (Shared Notes) giúp mình nhé.',
-      sent_at: new Date('2026-09-24T10:30:00Z'),
+      sent_at: new Date('2026-09-10T10:30:00Z'),
     },
   });
   const c4m2 = await prisma.chat_Messages.create({
@@ -2481,7 +2481,7 @@ async function main() {
       conversation_id: conv4.id,
       user_id: student1.id,
       message: 'Mình vừa đọc qua rồi Bình, phần sơ đồ luồng dữ liệu viết rất chi tiết và dễ hiểu!',
-      sent_at: new Date('2026-09-24T10:35:00Z'),
+      sent_at: new Date('2026-09-10T10:35:00Z'),
     },
   });
   await prisma.direct_Conversations.update({
@@ -2507,7 +2507,7 @@ async function main() {
       conversation_id: conv5.id,
       user_id: student1.id,
       message: 'Thưa Thầy Triết, em có câu hỏi về việc tối ưu hóa hiệu năng cho Socket.IO cluster bằng Redis Pub/Sub ạ.',
-      sent_at: new Date('2026-09-24T11:00:00Z'),
+      sent_at: new Date('2026-09-10T11:00:00Z'),
     },
   });
   const c5m2 = await prisma.chat_Messages.create({
@@ -2515,7 +2515,7 @@ async function main() {
       conversation_id: conv5.id,
       user_id: instructor2.id,
       message: 'Chào An, em sử dụng @socket.io/redis-adapter để đồng bộ các node worker là chuẩn xác nhất nhé.',
-      sent_at: new Date('2026-09-24T11:05:00Z'),
+      sent_at: new Date('2026-09-10T11:05:00Z'),
     },
   });
   await prisma.direct_Conversations.update({
@@ -2541,7 +2541,7 @@ async function main() {
       conversation_id: conv6.id,
       user_id: student5.id,
       message: 'An ơi, bên nhóm AI tụi mình đang test pipeline chunking tài liệu với Qdrant nè.',
-      sent_at: new Date('2026-09-24T11:30:00Z'),
+      sent_at: new Date('2026-09-10T11:30:00Z'),
     },
   });
   const c6m2 = await prisma.chat_Messages.create({
@@ -2549,7 +2549,7 @@ async function main() {
       conversation_id: conv6.id,
       user_id: student1.id,
       message: 'Hay quá Mai! Khi nào xong thì tích hợp thử với chatbot trợ giảng nhé.',
-      sent_at: new Date('2026-09-24T11:32:00Z'),
+      sent_at: new Date('2026-09-10T11:32:00Z'),
     },
   });
   await prisma.direct_Conversations.update({
@@ -2598,35 +2598,35 @@ async function main() {
         channel_id: ws1GeneralChannel.id,
         user_id: student1.id,
         message: 'Chào cả nhóm! Hôm nay chúng ta bắt đầu triển khai tuần 7: Collaborative Workspace & Realtime Communication nhé.',
-        sent_at: new Date('2026-09-24T13:00:00Z'),
+        sent_at: new Date('2026-09-10T13:00:00Z'),
       },
       {
         workspace_id: ws1.id,
         channel_id: ws1GeneralChannel.id,
         user_id: student6.id,
         message: 'Chào nhóm trưởng! Mình đã tạo xong nhánh collab-services và cấu hình Socket.IO port 5002 rồi.',
-        sent_at: new Date('2026-09-24T13:02:00Z'),
+        sent_at: new Date('2026-09-10T13:02:00Z'),
       },
       {
         workspace_id: ws1.id,
         channel_id: ws1GeneralChannel.id,
         user_id: student7.id,
         message: 'Giao diện Whiteboard và Live Docs mình đã test trên trình duyệt, vẽ realtime trơn tru và chia tab rất tiện lợi.',
-        sent_at: new Date('2026-09-24T13:05:00Z'),
+        sent_at: new Date('2026-09-10T13:05:00Z'),
       },
       {
         workspace_id: ws1.id,
         channel_id: ws1GeneralChannel.id,
         user_id: student2.id,
         message: 'Mình đã cập nhật các mục tài liệu trong tab Ghi Chú Chung, các bạn vào xem và bổ sung thêm nhé.',
-        sent_at: new Date('2026-09-24T13:07:00Z'),
+        sent_at: new Date('2026-09-10T13:07:00Z'),
       },
       {
         workspace_id: ws1.id,
         channel_id: ws1GeneralChannel.id,
         user_id: instructorUser.id,
         message: 'Thầy vừa vào xem workspace của nhóm, các kênh và bảng Kanban bố trí rất khoa học. Tiếp tục phát huy nhé các em!',
-        sent_at: new Date('2026-09-24T13:10:00Z'),
+        sent_at: new Date('2026-09-10T13:10:00Z'),
       },
     ],
   });

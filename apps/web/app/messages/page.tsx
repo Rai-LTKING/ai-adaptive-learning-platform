@@ -213,12 +213,24 @@ export default function MessagesPage() {
     };
   }, [socket, selectedConv, user]);
 
-  // Scroll to bottom when messages change
-  useEffect(() => {
+  // Robust scroll to bottom on message updates or conversation switch
+  const scrollToBottom = () => {
     if (messagesContainerRef.current) {
       messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
     }
-  }, [messages]);
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+    const raf = requestAnimationFrame(scrollToBottom);
+    const timer1 = setTimeout(scrollToBottom, 60);
+    const timer2 = setTimeout(scrollToBottom, 200);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer1);
+      clearTimeout(timer2);
+    };
+  }, [messages, selectedConv?.id]);
 
   // Handle Send text message (with optional replyToId)
   const handleSend = async (e?: React.FormEvent) => {
