@@ -74,6 +74,13 @@ export default function MessagesPage() {
   // Group management (roles, approval, danger zone)
   const [pendingMembers, setPendingMembers] = useState<any[]>([]);
   const [memberActionBusy, setMemberActionBusy] = useState<string | null>(null);
+  const [pinnedMessagesList, setPinnedMessagesList] = useState<any[]>([]);
+
+  // Media/Files/Links tab in the info drawer
+  const [mediaTab, setMediaTab] = useState<'images' | 'videos' | 'files' | 'links' | null>(null);
+  const [mediaItems, setMediaItems] = useState<any[]>([]);
+  const [mediaCursor, setMediaCursor] = useState<string | null>(null);
+  const [loadingMedia, setLoadingMedia] = useState(false);
 
   // Search user live
   const [liveUserResults, setLiveUserResults] = useState<any[]>([]);
@@ -86,6 +93,30 @@ export default function MessagesPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const conversationsRef = useRef<any[]>([]);
+  useEffect(() => {
+    conversationsRef.current = conversations;
+  }, [conversations]);
+
+  // Short notification beep via the Web Audio API — no external asset needed.
+  const playNotificationSound = () => {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const ctx = new AudioCtx();
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.value = 880;
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start();
+      oscillator.stop(ctx.currentTime + 0.25);
+    } catch {
+      // Audio not available (e.g. autoplay policy) — silently skip.
+    }
+  };
   const typingTimeoutRef = useRef<any>(null);
 
   // Modals & Sub-features
@@ -156,6 +187,9 @@ export default function MessagesPage() {
     setReplyingToMessage(null);
     setActiveActionMenuMsgId(null);
     setPendingMembers([]);
+    setPinnedMessagesList([]);
+    setMediaTab(null);
+    setMediaItems([]);
     socket?.emit('join_conversation', { conversationId: conv.id });
     try {
       const res = await fetchCollabApi(`/api/conversations/${conv.id}/messages`);
@@ -165,9 +199,36 @@ export default function MessagesPage() {
     } catch (err) {
       console.error(err);
     }
+    fetchCollabApi(`/api/conversations/${conv.id}/pinned-messages`)
+      .then((res) => res.success && setPinnedMessagesList(res.data || []))
+      .catch(() => {});
     if (conv.type === 'GROUP' && isConvManager(conv)) {
       loadPendingConvMembers(conv.id);
     }
+  };
+
+  const loadConversationMedia = async (category: 'images' | 'videos' | 'files' | 'links', reset = true) => {
+    if (!selectedConv) return;
+    setLoadingMedia(true);
+    try {
+      const cursor = reset ? '' : mediaCursor ? `&before=${encodeURIComponent(mediaCursor)}` : '';
+      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}/media?category=${category}${cursor}`);
+      if (res.success) {
+        setMediaItems((prev) => (reset ? res.data : [...prev, ...res.data]));
+        setMediaCursor(res.nextCursor);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoadingMedia(false);
+    }
+  };
+
+  const handleOpenMediaTab = (category: 'images' | 'videos' | 'files' | 'links') => {
+    setMediaTab(category);
+    setMediaItems([]);
+    setMediaCursor(null);
+    loadConversationMedia(category, true);
   };
 
   // Socket event listeners
@@ -181,6 +242,15 @@ export default function MessagesPage() {
           return [...prev, msg];
         });
       }
+
+      // Notification sound — skip our own messages and muted conversations.
+      if (msg.user_id !== user?.id) {
+        const conv = conversationsRef.current.find((c) => c.id === msg.conversation_id);
+        if (!conv?.is_muted) {
+          playNotificationSound();
+        }
+      }
+
       // Refresh sidebar to update last message preview
       loadConversations();
     };
@@ -269,6 +339,13 @@ export default function MessagesPage() {
               : m
           )
         );
+        setPinnedMessagesList((prev) => {
+          if (data.is_pinned) {
+            if (prev.some((p) => p.id === data.id)) return prev.map((p) => (p.id === data.id ? data : p));
+            return [data, ...prev];
+          }
+          return prev.filter((p) => p.id !== data.id);
+        });
       }
     };
 
@@ -921,8 +998,9 @@ export default function MessagesPage() {
     return true;
   });
 
-  // Pinned message for top banner
-  const pinnedMessage = messages.slice().reverse().find((m) => m.is_pinned && !m.is_deleted);
+  // Pinned message for top banner — always the most recently pinned (pinned_at desc),
+  // fetched from the dedicated endpoint so it's accurate even if older pins scrolled out of view.
+  const pinnedMessage = pinnedMessagesList.find((m) => !m.is_deleted) || null;
 
   return (
     <div className="flex-1 flex h-[calc(100vh-4rem)] max-h-[calc(100vh-4rem)] overflow-hidden bg-slate-100 font-sans">
@@ -1724,6 +1802,102 @@ export default function MessagesPage() {
               <p className="text-xs text-slate-400 italic">
                 Chỉ áp dụng cho nhóm học tập để làm đồ án chung.
               </p>
+            )}
+          </div>
+
+          {/* Pinned Messages Section */}
+          {pinnedMessagesList.length > 0 && (
+            <div className="py-4 border-b border-slate-100">
+              <h4 className="font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-2 flex items-center gap-1.5">
+                <Pin className="w-3.5 h-3.5 text-indigo-600" />
+                <span>Tin nhắn đã ghim ({pinnedMessagesList.length})</span>
+              </h4>
+              <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                {pinnedMessagesList.map((pm) => (
+                  <div key={pm.id} className="p-2 bg-slate-50 rounded-lg text-[11px] text-slate-600">
+                    <span className="font-semibold text-slate-700">{pm.user?.full_name}: </span>
+                    {pm.message}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Media / Files / Links Section */}
+          <div className="py-4 border-b border-slate-100">
+            <h4 className="font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-2">
+              File phương tiện, ảnh, liên kết
+            </h4>
+            <div className="grid grid-cols-4 gap-1.5">
+              <button
+                onClick={() => handleOpenMediaTab('images')}
+                className="flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-slate-50 text-slate-500 transition"
+              >
+                <ImageIcon className="w-4 h-4" />
+                <span className="text-[9px] font-semibold">Ảnh</span>
+              </button>
+              <button
+                onClick={() => handleOpenMediaTab('videos')}
+                className="flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-slate-50 text-slate-500 transition"
+              >
+                <Film className="w-4 h-4" />
+                <span className="text-[9px] font-semibold">Video</span>
+              </button>
+              <button
+                onClick={() => handleOpenMediaTab('files')}
+                className="flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-slate-50 text-slate-500 transition"
+              >
+                <FileText className="w-4 h-4" />
+                <span className="text-[9px] font-semibold">Tệp</span>
+              </button>
+              <button
+                onClick={() => handleOpenMediaTab('links')}
+                className="flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-slate-50 text-slate-500 transition"
+              >
+                <LinkIcon className="w-4 h-4" />
+                <span className="text-[9px] font-semibold">Liên kết</span>
+              </button>
+            </div>
+
+            {mediaTab && (
+              <div className="mt-3">
+                {mediaTab === 'images' ? (
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {mediaItems.map((m) => (
+                      <a key={m.id} href={m.file_url} target="_blank" rel="noreferrer" className="aspect-square rounded-lg overflow-hidden bg-slate-100">
+                        <img src={m.file_url} alt="" className="w-full h-full object-cover hover:scale-105 transition" />
+                      </a>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                    {mediaItems.length === 0 && !loadingMedia && (
+                      <p className="text-[11px] text-slate-400 text-center py-4">Chưa có nội dung.</p>
+                    )}
+                    {mediaItems.map((m) => (
+                      <a
+                        key={m.id}
+                        href={mediaTab === 'links' ? undefined : m.file_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-2 p-2 rounded-lg hover:bg-slate-50 text-[11px] text-slate-600 truncate"
+                      >
+                        {mediaTab === 'videos' ? <Film className="w-3.5 h-3.5 flex-shrink-0 text-slate-400" /> : mediaTab === 'files' ? <FileText className="w-3.5 h-3.5 flex-shrink-0 text-slate-400" /> : <LinkIcon className="w-3.5 h-3.5 flex-shrink-0 text-slate-400" />}
+                        <span className="truncate">{mediaTab === 'links' ? m.message : m.file_name || m.message}</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
+                {mediaCursor && (
+                  <button
+                    onClick={() => loadConversationMedia(mediaTab, false)}
+                    disabled={loadingMedia}
+                    className="mt-2 w-full py-1.5 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 rounded-lg transition disabled:opacity-50"
+                  >
+                    {loadingMedia ? 'Đang tải...' : 'Xem thêm'}
+                  </button>
+                )}
+              </div>
             )}
           </div>
 

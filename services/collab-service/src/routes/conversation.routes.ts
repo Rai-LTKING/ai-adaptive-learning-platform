@@ -1162,6 +1162,50 @@ router.get('/:id/pinned-messages', async (req: AuthenticatedRequest, res: Respon
   }
 });
 
+// 7.1. GET /api/conversations/:id/media - Paginated shared media (images/videos/files/links)
+router.get('/:id/media', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const category = String(req.query.category || 'images');
+    const limit = Math.min(parseInt(req.query.limit as string, 10) || 30, 60);
+    const before = req.query.before as string;
+
+    const where: any = { conversation_id: id, is_deleted: false };
+    if (before) where.sent_at = { lt: new Date(before) };
+
+    if (category === 'images') {
+      where.type = 'IMAGE';
+    } else if (category === 'videos') {
+      where.type = 'FILE';
+      where.mime_type = { startsWith: 'video/' };
+    } else if (category === 'files') {
+      where.type = 'FILE';
+      where.NOT = { mime_type: { startsWith: 'video/' } };
+    } else if (category === 'links') {
+      where.type = 'TEXT';
+      where.message = { contains: 'http' };
+    } else {
+      return res.status(400).json({ success: false, message: 'Danh mục không hợp lệ.' });
+    }
+
+    const items = await prisma.chat_Messages.findMany({
+      where,
+      take: limit,
+      orderBy: { sent_at: 'desc' },
+      include: { user: { select: { id: true, full_name: true, avatar_url: true } } },
+    });
+
+    res.json({
+      success: true,
+      data: items,
+      nextCursor: items.length === limit ? items[items.length - 1].sent_at : null,
+    });
+  } catch (err: any) {
+    console.error('Error fetching conversation media:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // 8. POST /api/conversations/:id/polls - Create poll
 router.post('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
   try {
