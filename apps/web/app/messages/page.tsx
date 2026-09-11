@@ -79,6 +79,17 @@ export default function MessagesPage() {
   const [pendingMembers, setPendingMembers] = useState<any[]>([]);
   const [memberActionBusy, setMemberActionBusy] = useState<string | null>(null);
   const [pinnedMessagesList, setPinnedMessagesList] = useState<any[]>([]);
+  const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
+
+  // Scroll a message into view (from the pinned banner/list) and briefly highlight it so the
+  // user can actually find it in a long feed, instead of just landing on the right spot blind.
+  const scrollToMessage = (msgId: string) => {
+    const el = document.getElementById(`msg-${msgId}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightedMsgId(msgId);
+    setTimeout(() => setHighlightedMsgId((prev) => (prev === msgId ? null : prev)), 2000);
+  };
 
   // In-app lightbox for image/video/file attachments (instead of navigating to the raw URL)
   const [viewerMedia, setViewerMedia] = useState<LightboxMedia | null>(null);
@@ -1430,13 +1441,17 @@ export default function MessagesPage() {
           {/* Pinned Message Banner */}
           {pinnedMessage && (
             <div className="bg-amber-50/90 border-b border-amber-200 px-4 py-2 flex items-center justify-between text-xs text-amber-900 z-10 flex-shrink-0">
-              <div className="flex items-center gap-2 overflow-hidden mr-2">
+              <button
+                onClick={() => scrollToMessage(pinnedMessage.id)}
+                className="flex items-center gap-2 overflow-hidden mr-2 min-w-0 hover:underline text-left"
+                title="Nhảy đến tin nhắn đã ghim"
+              >
                 <Pin className="w-3.5 h-3.5 text-amber-600 fill-amber-600 flex-shrink-0" />
                 <span className="font-semibold text-amber-800 flex-shrink-0">Tin nhắn đã ghim:</span>
                 <span className="truncate text-amber-900 font-medium">
                   {pinnedMessage.user?.full_name}: {pinnedMessage.message}
                 </span>
-              </div>
+              </button>
               <button
                 onClick={() => handlePinMessage(pinnedMessage.id)}
                 className="text-[11px] text-amber-700 hover:text-amber-900 underline font-semibold flex-shrink-0 ml-2"
@@ -1470,7 +1485,10 @@ export default function MessagesPage() {
                 return (
                   <div
                     key={m.id}
-                    className={`group flex gap-2.5 relative min-w-0 ${isMe ? 'justify-end' : 'justify-start'}`}
+                    id={`msg-${m.id}`}
+                    className={`group flex gap-2.5 relative min-w-0 rounded-xl transition-colors duration-500 ${
+                      isMe ? 'justify-end' : 'justify-start'
+                    } ${highlightedMsgId === m.id ? 'bg-amber-100/80 ring-2 ring-amber-300' : ''}`}
                   >
                     {!isMe && (
                       <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 shadow-xs overflow-hidden">
@@ -1953,10 +1971,15 @@ export default function MessagesPage() {
               </h4>
               <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
                 {pinnedMessagesList.map((pm) => (
-                  <div key={pm.id} className="p-2 bg-slate-50 rounded-lg text-[11px] text-slate-600">
+                  <button
+                    key={pm.id}
+                    type="button"
+                    onClick={() => scrollToMessage(pm.id)}
+                    className="w-full text-left p-2 bg-slate-50 hover:bg-slate-100 rounded-lg text-[11px] text-slate-600 transition"
+                  >
                     <span className="font-semibold text-slate-700">{pm.user?.full_name}: </span>
                     {pm.message}
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
