@@ -52,6 +52,16 @@ import ForwardMessageModal from '../../components/ForwardMessageModal';
 
 const EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 
+// Vietnamese names/searches are usually typed without tone marks ("Bui" for "Bùi") — strip
+// diacritics on both sides before comparing so search doesn't require exact accents.
+const normalizeSearchText = (s: string) =>
+  (s || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+
 export default function MessagesPage() {
   const { user } = useAuth();
   const { showConfirm } = useModal();
@@ -887,6 +897,7 @@ export default function MessagesPage() {
   // Hidden chats drawer
   const [showHiddenChats, setShowHiddenChats] = useState(false);
   const [hiddenChats, setHiddenChats] = useState<any[]>([]);
+  const [hiddenChatSearch, setHiddenChatSearch] = useState('');
   const loadHiddenChats = async () => {
     try {
       const res = await fetchCollabApi('/api/conversations/hidden/list');
@@ -1078,7 +1089,7 @@ export default function MessagesPage() {
 
   // Filtering conversations
   const filteredConversations = conversations.filter((c) => {
-    const matchesSearch = c.title?.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = normalizeSearchText(c.title).includes(normalizeSearchText(searchQuery));
     if (!matchesSearch) return false;
     if (filterTab === 'DIRECT') return c.type === 'DIRECT';
     if (filterTab === 'GROUP') return c.type === 'GROUP';
@@ -1105,6 +1116,7 @@ export default function MessagesPage() {
           <button
             onClick={() => {
               setShowHiddenChats(true);
+              setHiddenChatSearch('');
               loadHiddenChats();
             }}
             className="w-9 h-9 rounded-xl bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center transition shadow-xs"
@@ -2847,22 +2859,45 @@ export default function MessagesPage() {
               </button>
             </div>
 
+            {hiddenChats.length > 0 && (
+              <div className="relative mt-3">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={hiddenChatSearch}
+                  onChange={(e) => setHiddenChatSearch(e.target.value)}
+                  placeholder="Tìm theo tên người dùng hoặc tên chat..."
+                  className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  autoFocus
+                />
+              </div>
+            )}
+
             <div className="mt-3 max-h-80 overflow-y-auto space-y-1.5">
               {hiddenChats.length === 0 ? (
                 <p className="text-xs text-slate-400 text-center py-8">Không có đoạn chat nào đã ẩn.</p>
               ) : (
-                hiddenChats.map((c) => (
-                  <button
-                    key={c.id}
-                    onClick={() => handleReopenHiddenChat(c)}
-                    className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-indigo-50 transition text-left"
-                  >
-                    <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-bold flex-shrink-0 overflow-hidden">
-                      {c.avatar_url ? <img src={c.avatar_url} alt="" className="w-full h-full object-cover" /> : c.title?.charAt(0) || 'U'}
-                    </div>
-                    <span className="text-xs font-semibold text-slate-700 truncate">{c.title}</span>
-                  </button>
-                ))
+                (() => {
+                  const filtered = hiddenChats.filter((c) =>
+                    normalizeSearchText(c.title).includes(normalizeSearchText(hiddenChatSearch.trim()))
+                  );
+                  return filtered.length === 0 ? (
+                    <p className="text-xs text-slate-400 text-center py-8">Không tìm thấy đoạn chat phù hợp.</p>
+                  ) : (
+                    filtered.map((c) => (
+                      <button
+                        key={c.id}
+                        onClick={() => handleReopenHiddenChat(c)}
+                        className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-indigo-50 transition text-left"
+                      >
+                        <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-bold flex-shrink-0 overflow-hidden">
+                          {c.avatar_url ? <img src={c.avatar_url} alt="" className="w-full h-full object-cover" /> : c.title?.charAt(0) || 'U'}
+                        </div>
+                        <span className="text-xs font-semibold text-slate-700 truncate">{c.title}</span>
+                      </button>
+                    ))
+                  );
+                })()
               )}
             </div>
           </div>
