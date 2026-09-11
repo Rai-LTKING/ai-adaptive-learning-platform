@@ -2139,21 +2139,21 @@ export default function MessagesPage() {
           <div className="py-4 space-y-1.5 text-xs">
             <h4 className="font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-2">Cài đặt</h4>
             <button
-              onClick={handleTogglePinConversation}
+              onClick={() => handleTogglePinConversation()}
               className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 text-slate-700 transition"
             >
               <Pin className="w-4 h-4 text-slate-400" />
               <span>{selectedConv.is_pinned ? 'Bỏ ghim cuộc trò chuyện' : 'Ghim cuộc trò chuyện'}</span>
             </button>
             <button
-              onClick={handleToggleMuteConversation}
+              onClick={() => handleToggleMuteConversation()}
               className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 text-slate-700 transition"
             >
               {selectedConv.is_muted ? <Bell className="w-4 h-4 text-slate-400" /> : <BellOff className="w-4 h-4 text-slate-400" />}
               <span>{selectedConv.is_muted ? 'Bật lại thông báo' : 'Tắt thông báo'}</span>
             </button>
             <button
-              onClick={handleHideConversation}
+              onClick={() => handleHideConversation()}
               className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 text-slate-700 transition"
             >
               <Trash2 className="w-4 h-4 text-slate-400" />
@@ -2164,7 +2164,7 @@ export default function MessagesPage() {
               <>
                 <div className="pt-2 mt-2 border-t border-slate-100" />
                 <button
-                  onClick={handleLeaveGroup}
+                  onClick={() => handleLeaveGroup()}
                   className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-rose-50 text-rose-600 transition"
                 >
                   <LogOut className="w-4 h-4 text-rose-500" />
@@ -2172,7 +2172,7 @@ export default function MessagesPage() {
                 </button>
                 {isConvOwner(selectedConv) && (
                   <button
-                    onClick={handleDeleteGroup}
+                    onClick={() => handleDeleteGroup()}
                     className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-rose-50 text-rose-600 transition"
                   >
                     <Trash2 className="w-4 h-4 text-rose-500" />
