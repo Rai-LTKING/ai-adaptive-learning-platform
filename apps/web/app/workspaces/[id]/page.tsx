@@ -99,6 +99,17 @@ export default function WorkspaceDetailPage() {
   const [pinnedMessagesList, setPinnedMessagesList] = useState<any[]>([]);
   const [showPinnedPanel, setShowPinnedPanel] = useState(false);
   const [viewerMedia, setViewerMedia] = useState<LightboxMedia | null>(null);
+  const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
+
+  // Scroll a message into view (from the pinned banner/panel) and briefly highlight it so the
+  // user can actually find it in a long feed, instead of just landing on the right spot blind.
+  const scrollToMessage = (msgId: string) => {
+    const el = document.getElementById(`msg-${msgId}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightedMsgId(msgId);
+    setTimeout(() => setHighlightedMsgId((prev) => (prev === msgId ? null : prev)), 2000);
+  };
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -1159,13 +1170,17 @@ export default function WorkspaceDetailPage() {
               {/* Pinned Message Banner (most recently pinned) */}
               {pinnedMessage && (
                 <div className="bg-amber-500/10 border-b border-amber-500/30 px-4 py-2 flex items-center justify-between text-xs z-10 flex-shrink-0">
-                  <div className="flex items-center gap-2 overflow-hidden mr-2">
+                  <button
+                    onClick={() => scrollToMessage(pinnedMessage.id)}
+                    className="flex items-center gap-2 overflow-hidden mr-2 min-w-0 hover:underline text-left"
+                    title="Nhảy đến tin nhắn đã ghim"
+                  >
                     <Pin className="w-3.5 h-3.5 text-amber-400 fill-amber-400 flex-shrink-0" />
                     <span className="font-semibold text-amber-300 flex-shrink-0">Tin nhắn đã ghim:</span>
                     <span className="truncate text-amber-100 font-medium">
                       {pinnedMessage.user?.full_name}: {pinnedMessage.message}
                     </span>
-                  </div>
+                  </button>
                   <button
                     onClick={() => setShowPinnedPanel(true)}
                     className="text-[11px] text-amber-300 hover:text-amber-100 underline font-semibold flex-shrink-0 ml-2"
@@ -1187,7 +1202,13 @@ export default function WorkspaceDetailPage() {
                   const reactions = m.reactions || {};
                   const reactionKeys = Object.keys(reactions);
                   return (
-                    <div key={m.id} className={`group flex gap-2.5 relative min-w-0 ${isMe ? 'justify-end' : 'justify-start'}`}>
+                    <div
+                      key={m.id}
+                      id={`msg-${m.id}`}
+                      className={`group flex gap-2.5 relative min-w-0 rounded-xl transition-colors duration-500 ${
+                        isMe ? 'justify-end' : 'justify-start'
+                      } ${highlightedMsgId === m.id ? 'bg-amber-500/20 ring-2 ring-amber-400/60' : ''}`}
+                    >
                       {!isMe && (
                         <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 overflow-hidden">
                           {m.user?.avatar_url ? (
@@ -1504,15 +1525,24 @@ export default function WorkspaceDetailPage() {
                   ) : (
                     pinnedMessagesList.map((pm) => (
                       <div key={pm.id} className="bg-slate-800 border border-slate-700/60 rounded-xl p-3">
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-xs font-semibold text-slate-200">{pm.user?.full_name || 'Người dùng'}</span>
-                          <span className="text-[10px] text-slate-500">
-                            {new Date(pm.pinned_at || pm.sent_at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-300 break-words">
-                          {pm.type === 'IMAGE' ? '🖼️ Hình ảnh' : pm.type === 'AUDIO' ? '🎤 Tin nhắn thoại' : pm.type === 'FILE' ? `📎 ${pm.file_name || 'Tệp đính kèm'}` : pm.message}
-                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowPinnedPanel(false);
+                            scrollToMessage(pm.id);
+                          }}
+                          className="w-full text-left"
+                        >
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-xs font-semibold text-slate-200">{pm.user?.full_name || 'Người dùng'}</span>
+                            <span className="text-[10px] text-slate-500">
+                              {new Date(pm.pinned_at || pm.sent_at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-300 break-words">
+                            {pm.type === 'IMAGE' ? '🖼️ Hình ảnh' : pm.type === 'AUDIO' ? '🎤 Tin nhắn thoại' : pm.type === 'FILE' ? `📎 ${pm.file_name || 'Tệp đính kèm'}` : pm.message}
+                          </p>
+                        </button>
                         <button
                           onClick={() => handlePinMessage(pm.id)}
                           className="mt-2 text-[11px] text-amber-400 hover:text-amber-300 underline font-semibold"
