@@ -934,6 +934,7 @@ router.get('/:id/messages', async (req: AuthenticatedRequest, res: Response) => 
 
     const where: any = {
       conversation_id: id,
+      NOT: { deleted_for_ids: { has: req.user!.id } },
     };
 
     if (before) {

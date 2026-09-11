@@ -40,6 +40,7 @@ interface SocketContextValue {
   // Message actions
   pinMessage: (params: { messageId: string; isPinned: boolean; workspaceId?: string; conversationId?: string }) => void;
   deleteMessage: (params: { messageId: string; workspaceId?: string; conversationId?: string }) => void;
+  deleteMessageForMe: (params: { messageId: string }) => void;
   reactMessage: (params: { messageId: string; emoji: string; workspaceId?: string; conversationId?: string }) => void;
 
   // Whiteboard
@@ -220,6 +221,10 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const deleteMessageForMe = useCallback((params: { messageId: string }) => {
+    socketRef.current?.emit('delete_message_for_me', params);
+  }, []);
+
   const reactMessage = useCallback(
     (params: { messageId: string; emoji: string; workspaceId?: string; conversationId?: string }) => {
       socketRef.current?.emit('react_message', params);
@@ -338,6 +343,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
         sendTyping,
         pinMessage,
         deleteMessage,
+        deleteMessageForMe,
         reactMessage,
         sendCursor,
         sendWhiteboardStroke,

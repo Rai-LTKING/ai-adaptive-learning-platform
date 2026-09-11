@@ -48,7 +48,10 @@ import {
   Copy,
   Check,
   CornerUpLeft,
+  Forward,
+  EyeOff,
 } from 'lucide-react';
+import ForwardMessageModal from '../../../components/ForwardMessageModal';
 
 const CHAT_EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 
@@ -67,6 +70,7 @@ export default function WorkspaceDetailPage() {
     sendTyping,
     pinMessage,
     deleteMessage,
+    deleteMessageForMe,
     reactMessage,
     sendWhiteboardStroke,
     saveWhiteboardSnapshot,
@@ -398,6 +402,35 @@ export default function WorkspaceDetailPage() {
     setActiveActionMenuMsgId(null);
     if (!(await showConfirm({ message: 'Bạn có chắc chắn muốn thu hồi tin nhắn này không?', type: 'danger' }))) return;
     deleteMessage({ messageId: msgId, workspaceId });
+  };
+
+  // Delete for me only — unlike recall above, this never touches other members' view, so it's
+  // available on any message (not just my own) and applies instantly since there's no broadcast
+  // to wait on.
+  const handleDeleteMessageForMe = async (msgId: string) => {
+    setActiveActionMenuMsgId(null);
+    if (!(await showConfirm({ message: 'Xóa tin nhắn này chỉ ở phía bạn? Người khác vẫn thấy bình thường.', type: 'warning' }))) return;
+    deleteMessageForMe({ messageId: msgId });
+    setMessages((prev) => prev.filter((m) => m.id !== msgId));
+  };
+
+  // Forward message
+  const [forwardingMessage, setForwardingMessage] = useState<any | null>(null);
+  const handleForwardToConversation = async (targetConversationId: string) => {
+    if (!forwardingMessage) return;
+    try {
+      await sendMessage({
+        conversationId: targetConversationId,
+        message: forwardingMessage.message,
+        type: forwardingMessage.type,
+        fileUrl: forwardingMessage.file_url,
+        fileName: forwardingMessage.file_name,
+        fileSize: forwardingMessage.file_size,
+        mimeType: forwardingMessage.mime_type,
+      });
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   const handleReactMessage = (msgId: string, emoji: string) => {
@@ -1399,6 +1432,23 @@ export default function WorkspaceDetailPage() {
                                     </>
                                   )}
                                 </button>
+                                <button
+                                  onClick={() => {
+                                    setActiveActionMenuMsgId(null);
+                                    setForwardingMessage(m);
+                                  }}
+                                  className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-700 text-slate-200 transition"
+                                >
+                                  <Forward className="w-3.5 h-3.5 text-slate-400" />
+                                  <span>Chuyển tiếp</span>
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteMessageForMe(m.id)}
+                                  className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-700 text-slate-200 transition"
+                                >
+                                  <EyeOff className="w-3.5 h-3.5 text-slate-400" />
+                                  <span>Xóa (chỉ phía tôi)</span>
+                                </button>
                                 {isMe && (
                                   <button
                                     onClick={() => handleDeleteMessage(m.id)}
@@ -1502,6 +1552,12 @@ export default function WorkspaceDetailPage() {
           )}
 
           <MediaLightbox media={viewerMedia} onClose={() => setViewerMedia(null)} />
+
+          <ForwardMessageModal
+            open={!!forwardingMessage}
+            onClose={() => setForwardingMessage(null)}
+            onForward={handleForwardToConversation}
+          />
 
           {/* Dedicated Pinned Messages Panel */}
           {showPinnedPanel && (
