@@ -388,6 +388,26 @@ router.get('/:id/channels/:channelId/messages', async (req: AuthenticatedRequest
 });
 
 // ─────────────────────────────────────────────────────────
+// 4.1. GET /api/workspaces/:id/channels/:channelId/pinned-messages
+// ─────────────────────────────────────────────────────────
+router.get('/:id/channels/:channelId/pinned-messages', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { channelId } = req.params;
+
+    const pinnedMessages = await prisma.chat_Messages.findMany({
+      where: { channel_id: channelId, is_pinned: true, is_deleted: false },
+      orderBy: { pinned_at: 'desc' },
+      include: { user: { select: { id: true, full_name: true, avatar_url: true } } },
+    });
+
+    res.json({ success: true, data: pinnedMessages });
+  } catch (err: any) {
+    console.error('Error fetching pinned channel messages:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
 // 5. POST /api/workspaces/:id/members — Add member
 // ─────────────────────────────────────────────────────────
 router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => {
