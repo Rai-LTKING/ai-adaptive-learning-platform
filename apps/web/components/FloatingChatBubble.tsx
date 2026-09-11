@@ -370,7 +370,7 @@ export default function FloatingChatBubble() {
                   }`}
                 >
                   <Users className="w-3.5 h-3.5" />
-                  <span>Nhóm Học Tập</span>
+                  <span>Không Gian Học Tập</span>
                 </button>
               </div>
 
