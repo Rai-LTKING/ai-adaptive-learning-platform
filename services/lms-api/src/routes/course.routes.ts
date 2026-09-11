@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Role, CourseStatus, CourseLevel, AssessmentType, QuizType } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
+import { provisionCourseWorkspace } from '../services/collab-provision.service';
 
 const router = Router();
 
@@ -174,6 +175,13 @@ router.post('/', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), 
         category: true
       }
     });
+
+    // Auto-provision the course's Collaborative Workspace + synced class group chat.
+    provisionCourseWorkspace({
+      courseId: course.id,
+      courseTitle: course.title,
+      instructorId: course.instructor_id,
+    }).catch((err) => console.error('Failed to provision course workspace:', err));
 
     return res.status(201).json({ success: true, data: { course } });
   } catch (error: any) {

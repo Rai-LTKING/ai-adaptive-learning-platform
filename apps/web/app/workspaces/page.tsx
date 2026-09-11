@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../lib/auth-context';
+import { useSocket } from '../../lib/socket-context';
 import { fetchCollabApi, fetchApi } from '../../lib/api';
 import Link from 'next/link';
 import {
@@ -19,6 +20,7 @@ import {
 
 export default function WorkspacesDirectoryPage() {
   const { user } = useAuth();
+  const { socket } = useSocket();
   const [workspaces, setWorkspaces] = useState<any[]>([]);
   const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,6 +39,25 @@ export default function WorkspacesDirectoryPage() {
     if (!user) return;
     loadData();
   }, [user]);
+
+  // Realtime: a course/enrollment change elsewhere (lms-api) can auto-provision or
+  // add us to a workspace — refresh the list live instead of waiting for a reload.
+  useEffect(() => {
+    if (!socket) return;
+    const handleWorkspaceAdded = () => loadData();
+    const handleMemberAdded = () => loadData();
+    const handleWorkspaceRemoved = (data: { workspaceId: string }) => {
+      setWorkspaces((prev) => prev.filter((w) => w.id !== data.workspaceId));
+    };
+    socket.on('workspace_added', handleWorkspaceAdded);
+    socket.on('member_added', handleMemberAdded);
+    socket.on('workspace_removed', handleWorkspaceRemoved);
+    return () => {
+      socket.off('workspace_added', handleWorkspaceAdded);
+      socket.off('member_added', handleMemberAdded);
+      socket.off('workspace_removed', handleWorkspaceRemoved);
+    };
+  }, [socket]);
 
   const loadData = async () => {
     setLoading(true);
