@@ -154,7 +154,7 @@ export default function WorkspacesDirectoryPage() {
             className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 bg-white text-indigo-900 rounded-xl text-xs font-bold shadow hover:bg-indigo-50 hover:scale-105 active:scale-95 transition"
           >
             <Plus className="w-4 h-4" />
-            <span>Tạo Nhóm Học Tập Mới</span>
+            <span>Tạo Không Gian Học Tập Mới</span>
           </button>
         </div>
 

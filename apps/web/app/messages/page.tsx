@@ -2352,7 +2352,7 @@ export default function MessagesPage() {
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
-                <span>Nhóm học tập</span>
+                <span>Không gian học tập</span>
               </button>
             </div>
 
