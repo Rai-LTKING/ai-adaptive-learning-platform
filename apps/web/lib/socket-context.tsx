@@ -5,35 +5,71 @@ import { io, Socket } from 'socket.io-client';
 import { COLLAB_BASE_URL } from './api';
 import { useAuth } from './auth-context';
 
+// ─────────────────────────────────────────────────────────
+// Types
+// ─────────────────────────────────────────────────────────
+interface SendMessagePayload {
+  workspaceId?: string;
+  channelId?: string;
+  conversationId?: string;
+  message: string;
+  type?: string;
+  fileUrl?: string;
+  fileName?: string;
+  fileSize?: number;
+  mimeType?: string;
+  replyToId?: string;
+}
+
 interface SocketContextValue {
   socket: Socket | null;
   isConnected: boolean;
   activeWorkspaceId: string | null;
   activeConversationId: string | null;
+
+  // Room management
   joinWorkspace: (workspaceId: string) => void;
   leaveWorkspace: (workspaceId: string) => void;
   joinConversation: (conversationId: string) => void;
   leaveConversation: (conversationId: string) => void;
-  sendMessage: (payload: {
-    workspaceId?: string;
-    channelId?: string;
-    conversationId?: string;
-    message: string;
-    type?: string;
-    fileUrl?: string;
-    fileName?: string;
-    fileSize?: number;
-    mimeType?: string;
-    replyToId?: string;
-  }) => Promise<any>;
+
+  // Messaging
+  sendMessage: (payload: SendMessagePayload) => Promise<any>;
   sendTyping: (params: { workspaceId?: string; conversationId?: string; isTyping: boolean }) => void;
+
+  // Message actions
+  pinMessage: (params: { messageId: string; isPinned: boolean; workspaceId?: string; conversationId?: string }) => void;
+  deleteMessage: (params: { messageId: string; workspaceId?: string; conversationId?: string }) => void;
+  reactMessage: (params: { messageId: string; emoji: string; workspaceId?: string; conversationId?: string }) => void;
+
+  // Whiteboard
   sendCursor: (workspaceId: string, x: number, y: number) => void;
   sendWhiteboardStroke: (workspaceId: string, stroke: any) => void;
+  sendWhiteboardObjectChange: (workspaceId: string, object: any, action: 'add' | 'update' | 'delete') => void;
   saveWhiteboardSnapshot: (workspaceId: string, canvasData: any) => Promise<any>;
+
+  // Live Docs
+  sendDocDelta: (workspaceId: string, noteId: string, delta: any, content: string) => void;
+  sendDocSelectionChange: (workspaceId: string, noteId: string, selectionStart: number, selectionEnd: number) => void;
+  sendDocSave: (params: { noteId: string; workspaceId?: string; title: string; content: string; contentState?: any }) => Promise<any>;
+
+  // Kanban
+  sendTaskStatusChange: (workspaceId: string, taskId: string, newStatus: string) => Promise<any>;
+  sendCreateTask: (params: { workspaceId: string; title: string; description?: string; status?: string; priority?: string; assigneeId?: string; dueDate?: string }) => Promise<any>;
+  sendUpdateTask: (params: { workspaceId: string; taskId: string; title?: string; description?: string; priority?: string; assigneeId?: string | null; dueDate?: string | null }) => Promise<any>;
+
+  // Polls
+  castVote: (params: { pollId: string; optionId: string; workspaceId?: string; conversationId?: string }) => void;
+
+  // Jitsi
+  sendMeetingInitiate: (workspaceId: string, roomCode: string) => void;
 }
 
 const SocketContext = createContext<SocketContextValue | null>(null);
 
+// ─────────────────────────────────────────────────────────
+// Provider
+// ─────────────────────────────────────────────────────────
 export function SocketProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const [socket, setSocket] = useState<Socket | null>(null);
@@ -42,6 +78,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const socketRef = useRef<Socket | null>(null);
 
+  // ── Connect / Disconnect on auth state change ──────────
   useEffect(() => {
     if (!user) {
       if (socketRef.current) {
@@ -56,20 +93,24 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
     if (!token) return;
 
+    // Avoid duplicate connections
+    if (socketRef.current?.connected) return;
+
     const newSocket = io(COLLAB_BASE_URL, {
       auth: { token },
       transports: ['websocket', 'polling'],
-      reconnectionAttempts: 5,
-      reconnectionDelay: 2000,
+      reconnectionAttempts: 10,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
     });
 
     newSocket.on('connect', () => {
-      console.log('⚡ [Collab Realtime] Connected to Socket.IO Server');
+      console.log('⚡ [Collab Realtime] Connected:', newSocket.id);
       setIsConnected(true);
     });
 
-    newSocket.on('disconnect', () => {
-      console.log('🔌 [Collab Realtime] Disconnected from Socket.IO Server');
+    newSocket.on('disconnect', (reason) => {
+      console.log('🔌 [Collab Realtime] Disconnected:', reason);
       setIsConnected(false);
     });
 
@@ -78,15 +119,22 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       setIsConnected(false);
     });
 
+    newSocket.on('workspace_error', (data: { message: string }) => {
+      console.warn('⚠️ [Workspace] Error:', data.message);
+    });
+
     socketRef.current = newSocket;
     setSocket(newSocket);
 
     return () => {
       newSocket.disconnect();
       socketRef.current = null;
+      setSocket(null);
+      setIsConnected(false);
     };
   }, [user]);
 
+  // ── Room Management ────────────────────────────────────
   const joinWorkspace = useCallback((workspaceId: string) => {
     if (socketRef.current && workspaceId) {
       socketRef.current.emit('join_workspace', { workspaceId });
@@ -97,11 +145,9 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
   const leaveWorkspace = useCallback((workspaceId: string) => {
     if (socketRef.current && workspaceId) {
       socketRef.current.emit('leave_workspace', { workspaceId });
-      if (activeWorkspaceId === workspaceId) {
-        setActiveWorkspaceId(null);
-      }
+      setActiveWorkspaceId((prev) => (prev === workspaceId ? null : prev));
     }
-  }, [activeWorkspaceId]);
+  }, []);
 
   const joinConversation = useCallback((conversationId: string) => {
     if (socketRef.current && conversationId) {
@@ -113,58 +159,72 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
   const leaveConversation = useCallback((conversationId: string) => {
     if (socketRef.current && conversationId) {
       socketRef.current.emit('leave_conversation', { conversationId });
-      if (activeConversationId === conversationId) {
-        setActiveConversationId(null);
-      }
+      setActiveConversationId((prev) => (prev === conversationId ? null : prev));
     }
-  }, [activeConversationId]);
+  }, []);
 
-  const sendMessage = useCallback((payload: {
-    workspaceId?: string;
-    channelId?: string;
-    conversationId?: string;
-    message: string;
-    type?: string;
-    fileUrl?: string;
-    fileName?: string;
-    fileSize?: number;
-    mimeType?: string;
-    replyToId?: string;
-  }) => {
+  // ── Messaging ──────────────────────────────────────────
+  const sendMessage = useCallback((payload: SendMessagePayload): Promise<any> => {
     return new Promise((resolve, reject) => {
-      if (!socketRef.current) {
-        return reject(new Error('Socket chưa kết nối'));
-      }
+      if (!socketRef.current) return reject(new Error('Socket chưa kết nối'));
       socketRef.current.emit('send_message', payload, (response: any) => {
-        if (response?.success) {
-          resolve(response.data);
-        } else {
-          reject(new Error(response?.error || 'Lỗi gửi tin nhắn'));
-        }
+        if (response?.success) resolve(response.data);
+        else reject(new Error(response?.error || 'Lỗi gửi tin nhắn'));
       });
     });
   }, []);
 
-  const sendTyping = useCallback((params: { workspaceId?: string; conversationId?: string; isTyping: boolean }) => {
-    if (!socketRef.current) return;
-    if (params.isTyping) {
-      socketRef.current.emit('typing_start', { workspaceId: params.workspaceId, conversationId: params.conversationId });
-    } else {
-      socketRef.current.emit('typing_stop', { workspaceId: params.workspaceId, conversationId: params.conversationId });
-    }
-  }, []);
+  const sendTyping = useCallback(
+    (params: { workspaceId?: string; conversationId?: string; isTyping: boolean }) => {
+      if (!socketRef.current) return;
+      const event = params.isTyping ? 'typing_start' : 'typing_stop';
+      socketRef.current.emit(event, {
+        workspaceId: params.workspaceId,
+        conversationId: params.conversationId,
+      });
+    },
+    []
+  );
 
+  // ── Message Actions ────────────────────────────────────
+  const pinMessage = useCallback(
+    (params: { messageId: string; isPinned: boolean; workspaceId?: string; conversationId?: string }) => {
+      socketRef.current?.emit('pin_message', params);
+    },
+    []
+  );
+
+  const deleteMessage = useCallback(
+    (params: { messageId: string; workspaceId?: string; conversationId?: string }) => {
+      socketRef.current?.emit('delete_message', params);
+    },
+    []
+  );
+
+  const reactMessage = useCallback(
+    (params: { messageId: string; emoji: string; workspaceId?: string; conversationId?: string }) => {
+      socketRef.current?.emit('react_message', params);
+    },
+    []
+  );
+
+  // ── Whiteboard ─────────────────────────────────────────
   const sendCursor = useCallback((workspaceId: string, x: number, y: number) => {
-    if (!socketRef.current || !workspaceId) return;
-    socketRef.current.emit('cursor_move', { workspaceId, x, y });
+    socketRef.current?.emit('cursor_move', { workspaceId, x, y });
   }, []);
 
   const sendWhiteboardStroke = useCallback((workspaceId: string, stroke: any) => {
-    if (!socketRef.current || !workspaceId) return;
-    socketRef.current.emit('wb_draw_stroke', { workspaceId, stroke });
+    socketRef.current?.emit('wb_draw_stroke', { workspaceId, stroke });
   }, []);
 
-  const saveWhiteboardSnapshot = useCallback((workspaceId: string, canvasData: any) => {
+  const sendWhiteboardObjectChange = useCallback(
+    (workspaceId: string, object: any, action: 'add' | 'update' | 'delete') => {
+      socketRef.current?.emit('wb_object_change', { workspaceId, object, action });
+    },
+    []
+  );
+
+  const saveWhiteboardSnapshot = useCallback((workspaceId: string, canvasData: any): Promise<any> => {
     return new Promise((resolve, reject) => {
       if (!socketRef.current || !workspaceId) return reject(new Error('Socket chưa kết nối'));
       socketRef.current.emit('wb_save_snapshot', { workspaceId, canvasData }, (res: any) => {
@@ -174,6 +234,104 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  // ── Live Docs ──────────────────────────────────────────
+  const sendDocDelta = useCallback(
+    (workspaceId: string, noteId: string, delta: any, content: string) => {
+      socketRef.current?.emit('doc_delta_update', { workspaceId, noteId, delta, content });
+    },
+    []
+  );
+
+  const sendDocSelectionChange = useCallback(
+    (workspaceId: string, noteId: string, selectionStart: number, selectionEnd: number) => {
+      socketRef.current?.emit('doc_selection_change', { workspaceId, noteId, selectionStart, selectionEnd });
+    },
+    []
+  );
+
+  const sendDocSave = useCallback(
+    (params: { noteId: string; workspaceId?: string; title: string; content: string; contentState?: any }): Promise<any> => {
+      return new Promise((resolve, reject) => {
+        if (!socketRef.current) return reject(new Error('Socket chưa kết nối'));
+        socketRef.current.emit('doc_save', params, (res: any) => {
+          if (res?.success) resolve(res.data);
+          else reject(new Error(res?.error || 'Lỗi lưu tài liệu'));
+        });
+      });
+    },
+    []
+  );
+
+  // ── Kanban ─────────────────────────────────────────────
+  const sendTaskStatusChange = useCallback(
+    (workspaceId: string, taskId: string, newStatus: string): Promise<any> => {
+      return new Promise((resolve, reject) => {
+        if (!socketRef.current) return reject(new Error('Socket chưa kết nối'));
+        socketRef.current.emit('task_status_change', { workspaceId, taskId, newStatus }, (res: any) => {
+          if (res?.success) resolve(res.data);
+          else reject(new Error(res?.error || 'Lỗi cập nhật trạng thái công việc'));
+        });
+      });
+    },
+    []
+  );
+
+  const sendCreateTask = useCallback(
+    (params: {
+      workspaceId: string;
+      title: string;
+      description?: string;
+      status?: string;
+      priority?: string;
+      assigneeId?: string;
+      dueDate?: string;
+    }): Promise<any> => {
+      return new Promise((resolve, reject) => {
+        if (!socketRef.current) return reject(new Error('Socket chưa kết nối'));
+        socketRef.current.emit('create_task', params, (res: any) => {
+          if (res?.success) resolve(res.data);
+          else reject(new Error(res?.error || 'Lỗi tạo công việc'));
+        });
+      });
+    },
+    []
+  );
+
+  const sendUpdateTask = useCallback(
+    (params: {
+      workspaceId: string;
+      taskId: string;
+      title?: string;
+      description?: string;
+      priority?: string;
+      assigneeId?: string | null;
+      dueDate?: string | null;
+    }): Promise<any> => {
+      return new Promise((resolve, reject) => {
+        if (!socketRef.current) return reject(new Error('Socket chưa kết nối'));
+        socketRef.current.emit('update_task', params, (res: any) => {
+          if (res?.success) resolve(res.data);
+          else reject(new Error(res?.error || 'Lỗi cập nhật công việc'));
+        });
+      });
+    },
+    []
+  );
+
+  // ── Polls ──────────────────────────────────────────────
+  const castVote = useCallback(
+    (params: { pollId: string; optionId: string; workspaceId?: string; conversationId?: string }) => {
+      socketRef.current?.emit('cast_vote', params);
+    },
+    []
+  );
+
+  // ── Jitsi ──────────────────────────────────────────────
+  const sendMeetingInitiate = useCallback((workspaceId: string, roomCode: string) => {
+    socketRef.current?.emit('meeting_call_initiate', { workspaceId, roomCode });
+  }, []);
+
+  // ─────────────────────────────────────────────────────────
   return (
     <SocketContext.Provider
       value={{
@@ -187,9 +345,21 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
         leaveConversation,
         sendMessage,
         sendTyping,
+        pinMessage,
+        deleteMessage,
+        reactMessage,
         sendCursor,
         sendWhiteboardStroke,
+        sendWhiteboardObjectChange,
         saveWhiteboardSnapshot,
+        sendDocDelta,
+        sendDocSelectionChange,
+        sendDocSave,
+        sendTaskStatusChange,
+        sendCreateTask,
+        sendUpdateTask,
+        castVote,
+        sendMeetingInitiate,
       }}
     >
       {children}

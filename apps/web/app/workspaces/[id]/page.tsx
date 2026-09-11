@@ -49,8 +49,15 @@ export default function WorkspaceDetailPage() {
     joinWorkspace,
     leaveWorkspace,
     sendMessage,
+    sendTyping,
     sendWhiteboardStroke,
     saveWhiteboardSnapshot,
+    sendTaskStatusChange,
+    sendCreateTask,
+    sendDocSave,
+    sendDocDelta,
+    sendDocSelectionChange,
+    sendMeetingInitiate,
   } = useSocket();
 
   const [workspace, setWorkspace] = useState<any | null>(null);
@@ -101,6 +108,10 @@ export default function WorkspaceDetailPage() {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
+
+  // Typing indicator state for chat
+  const [typingUser, setTypingUser] = useState<string | null>(null);
+  const typingTimeoutRef = useRef<any>(null);
 
   // Prevent window scroll on workspace page
   useEffect(() => {
@@ -192,6 +203,21 @@ export default function WorkspaceDetailPage() {
           if (!prev.some((m) => m.id === data.user.id)) return [...prev, data.user];
           return prev;
         });
+      } else {
+        setOnlineMembers((prev) => prev.filter((m) => m.id !== data.userId));
+      }
+    };
+
+    // FIX: conversationId now included in typing payload
+    const handleTypingStatus = (data: any) => {
+      if (data.workspaceId === workspaceId) {
+        if (data.isTyping && data.userId !== user?.id) {
+          setTypingUser(data.userName);
+          if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+          typingTimeoutRef.current = setTimeout(() => setTypingUser(null), 3000);
+        } else if (!data.isTyping && data.userId !== user?.id) {
+          setTypingUser(null);
+        }
       }
     };
 
@@ -200,6 +226,7 @@ export default function WorkspaceDetailPage() {
     socket.on('task_moved_column', handleTaskMoved);
     socket.on('task_created_sync', handleTaskCreated);
     socket.on('member_presence_update', handlePresence);
+    socket.on('user_typing_status', handleTypingStatus);
 
     return () => {
       socket.off('new_message', handleNewMessage);
@@ -207,6 +234,8 @@ export default function WorkspaceDetailPage() {
       socket.off('task_moved_column', handleTaskMoved);
       socket.off('task_created_sync', handleTaskCreated);
       socket.off('member_presence_update', handlePresence);
+      socket.off('user_typing_status', handleTypingStatus);
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     };
   }, [socket, workspaceId, user]);
 
@@ -221,6 +250,7 @@ export default function WorkspaceDetailPage() {
 
     const text = inputText.trim();
     setInputText('');
+    sendTyping({ workspaceId, isTyping: false });
 
     try {
       await sendMessage({
@@ -231,6 +261,15 @@ export default function WorkspaceDetailPage() {
     } catch (err) {
       console.error(err);
     }
+  };
+
+  const handleChatInputChange = (val: string) => {
+    setInputText(val);
+    sendTyping({ workspaceId, isTyping: true });
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    typingTimeoutRef.current = setTimeout(() => {
+      sendTyping({ workspaceId, isTyping: false });
+    }, 2000);
   };
 
   // 4. Whiteboard Canvas Drawing Logic
@@ -324,14 +363,33 @@ export default function WorkspaceDetailPage() {
     if (!activeNote) return;
     setIsSavingDoc(true);
     try {
-      socket?.emit('doc_save', {
+      await sendDocSave({
         noteId: activeNote.id,
+        workspaceId,
         title: noteTitle,
         content: noteContent,
       });
-      setTimeout(() => setIsSavingDoc(false), 800);
+      // Also update note delta for co-editors
+      sendDocDelta(workspaceId, activeNote.id, null, noteContent);
     } catch (err) {
-      setIsSavingDoc(false);
+      console.error(err);
+    } finally {
+      setTimeout(() => setIsSavingDoc(false), 600);
+    }
+  };
+
+  const handleDocContentChange = (val: string) => {
+    setNoteContent(val);
+    if (activeNote) {
+      // Broadcast text delta to co-editors in real-time (transient)
+      sendDocDelta(workspaceId, activeNote.id, null, val);
+    }
+  };
+
+  const handleDocSelectionChange = (e: React.SyntheticEvent<HTMLTextAreaElement>) => {
+    const textarea = e.currentTarget;
+    if (activeNote) {
+      sendDocSelectionChange(workspaceId, activeNote.id, textarea.selectionStart, textarea.selectionEnd);
     }
   };
 
@@ -342,25 +400,21 @@ export default function WorkspaceDetailPage() {
     }, 400);
   };
 
-  // 6. Kanban Tasks Logic
+  // 6. Kanban Tasks Logic — use socket-context helpers
   const handleMoveTask = (taskId: string, newStatus: string) => {
-    socket?.emit('task_status_change', {
-      workspaceId,
-      taskId,
-      newStatus,
-    });
+    sendTaskStatusChange(workspaceId, taskId, newStatus);
   };
 
   const handleCreateTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTaskTitle.trim()) return;
 
-    socket?.emit('create_task', {
+    sendCreateTask({
       workspaceId,
       title: newTaskTitle.trim(),
       priority: newTaskPriority,
       assigneeId: newTaskAssignee || undefined,
-    });
+    }).catch(console.error);
 
     setNewTaskTitle('');
     setShowAddTaskModal(false);
@@ -482,7 +536,12 @@ export default function WorkspaceDetailPage() {
 
           {/* Jitsi Meet Button */}
           <button
-            onClick={() => setShowJitsiModal(true)}
+            onClick={() => {
+              setShowJitsiModal(true);
+              if (workspace?.jitsi_room_code) {
+                sendMeetingInitiate(workspaceId, workspace.jitsi_room_code);
+              }
+            }}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold shadow transition"
           >
             <Video className="w-4 h-4" />
@@ -619,21 +678,34 @@ export default function WorkspaceDetailPage() {
               </div>
 
               {/* Chat Input */}
-              <form onSubmit={handleSendMessage} className="p-3 bg-slate-800/80 border-t border-slate-700/60 flex items-center gap-2">
-                <input
-                  type="text"
-                  placeholder="Trao đổi ý kiến với nhóm... (Enter để gửi)"
-                  value={inputText}
-                  onChange={(e) => setInputText(e.target.value)}
-                  className="flex-1 px-4 py-2 bg-slate-700/70 border border-slate-600/50 rounded-full text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-                <button
-                  type="submit"
-                  disabled={!inputText.trim()}
-                  className="w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center hover:bg-indigo-500 disabled:opacity-40 transition"
-                >
-                  <Send className="w-4 h-4" />
-                </button>
+            <form onSubmit={handleSendMessage} className="p-3 bg-slate-800/80 border-t border-slate-700/60 flex flex-col gap-2">
+                {/* Typing indicator */}
+                {typingUser && (
+                  <div className="flex items-center gap-1.5 px-2 text-[11px] text-slate-400 italic">
+                    <span className="flex gap-0.5">
+                      <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                      <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                      <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                    </span>
+                    <span>{typingUser} đang soạn thảo...</span>
+                  </div>
+                )}
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    placeholder="Trao đổi ý kiến với nhóm... (Enter để gửi)"
+                    value={inputText}
+                    onChange={(e) => handleChatInputChange(e.target.value)}
+                    className="flex-1 px-4 py-2 bg-slate-700/70 border border-slate-600/50 rounded-full text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!inputText.trim()}
+                    className="w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center hover:bg-indigo-500 disabled:opacity-40 transition"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                </div>
               </form>
             </div>
           )}
@@ -744,7 +816,8 @@ export default function WorkspaceDetailPage() {
 
                 <textarea
                   value={noteContent}
-                  onChange={(e) => setNoteContent(e.target.value)}
+                  onChange={(e) => handleDocContentChange(e.target.value)}
+                  onSelect={handleDocSelectionChange}
                   placeholder="Cùng nhau soạn thảo nội dung báo cáo hoặc biên bản họp tại đây..."
                   rows={16}
                   className="w-full bg-slate-900/60 border border-slate-700/60 rounded-xl p-4 text-xs font-mono text-slate-200 leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -887,23 +960,45 @@ export default function WorkspaceDetailPage() {
               <span>Đo lường đóng góp (Chống Free-rider)</span>
             </h4>
             <div className="space-y-2 text-[11px]">
-              {workspace.members?.map((m: any, idx: number) => {
-                const percent = idx === 0 ? 42 : idx === 1 ? 35 : 23;
-                return (
-                  <div key={m.id}>
-                    <div className="flex items-center justify-between text-slate-300 mb-1">
-                      <span className="truncate max-w-[120px]">{m.user?.full_name}</span>
-                      <span className="font-bold text-indigo-400">{percent}%</span>
-                    </div>
-                    <div className="h-1.5 w-full bg-slate-700 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full"
-                        style={{ width: `${percent}%` }}
-                      />
-                    </div>
-                  </div>
+              {workspace.members?.length > 0 ? (() => {
+                // Compute real contribution percentages from DB data
+                const totalPts = workspace.members.reduce(
+                  (sum: number, m: any) => sum + (m.contribution_points || 0),
+                  0
                 );
-              })}
+                return workspace.members.map((m: any) => {
+                  const pts = m.contribution_points || 0;
+                  const percent = totalPts > 0 ? Math.round((pts / totalPts) * 100) : 0;
+                  const roleColor =
+                    m.role === 'OWNER'
+                      ? 'from-amber-500 to-orange-500'
+                      : m.role === 'DEPUTY'
+                      ? 'from-sky-500 to-blue-500'
+                      : 'from-indigo-500 to-purple-500';
+                  return (
+                    <div key={m.id}>
+                      <div className="flex items-center justify-between text-slate-300 mb-1">
+                        <span className="truncate max-w-[120px] flex items-center gap-1">
+                          {m.role === 'OWNER' && <span className="text-amber-400" title="Nhóm trưởng">👑</span>}
+                          {m.user?.full_name}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] text-slate-500">{pts}pt</span>
+                          <span className="font-bold text-indigo-400">{percent}%</span>
+                        </div>
+                      </div>
+                      <div className="h-1.5 w-full bg-slate-700 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full bg-gradient-to-r ${roleColor} rounded-full transition-all duration-500`}
+                          style={{ width: `${percent}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                });
+              })() : (
+                <p className="text-slate-500 text-[11px]">Chưa có dữ liệu đóng góp.</p>
+              )}
             </div>
           </div>
         </aside>
