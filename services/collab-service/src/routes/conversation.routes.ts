@@ -277,14 +277,23 @@ router.post('/group', async (req: AuthenticatedRequest, res: Response) => {
 
     // Optional: Synchronize with Collaborative Workspace
     if (createWorkspace) {
-      const newWs = await createWorkspaceBundle({
-        name: title.trim(),
-        description: description || `Không gian cộng tác nhóm "${title.trim()}"`,
-        courseId,
-        createdBy: userId,
-        memberIds: otherMembers,
-      });
-      workspaceId = newWs.id;
+      // Reuse the course's existing workspace instead of creating a duplicate.
+      const existingCourseWs = courseId
+        ? await prisma.workspaces.findFirst({ where: { course_id: courseId, workspace_type: 'COURSE_GROUP' } })
+        : null;
+
+      if (existingCourseWs) {
+        workspaceId = existingCourseWs.id;
+      } else {
+        const newWs = await createWorkspaceBundle({
+          name: title.trim(),
+          description: description || `Không gian cộng tác nhóm "${title.trim()}"`,
+          courseId,
+          createdBy: userId,
+          memberIds: otherMembers,
+        });
+        workspaceId = newWs.id;
+      }
     }
 
     // Create Group Conversation
@@ -490,27 +499,36 @@ router.post('/:id/link-workspace', async (req: AuthenticatedRequest, res: Respon
     let targetWsId = workspaceId;
 
     if (createNew) {
-      const newWs = await createWorkspaceBundle({
-        name: conv.title || 'Không Gian Cộng Tác Nhóm',
-        description: 'Không gian cộng tác tự động đồng bộ từ nhóm chat',
-        courseId,
-        createdBy: userId,
-        memberIds: conv.members.map((m) => m.user_id),
-      });
+      // Reuse the course's existing workspace instead of creating a duplicate.
+      const existingCourseWs = courseId
+        ? await prisma.workspaces.findFirst({ where: { course_id: courseId, workspace_type: 'COURSE_GROUP' } })
+        : null;
 
-      // Preserve each member's existing group-chat role (DEPUTY/MENTOR) in the new workspace.
-      await Promise.all(
-        conv.members
-          .filter((m) => m.user_id !== userId && m.role && m.role !== 'MEMBER')
-          .map((m) =>
-            prisma.workspace_Members.update({
-              where: { workspace_id_user_id: { workspace_id: newWs.id, user_id: m.user_id } },
-              data: { role: m.role },
-            }).catch(() => {})
-          )
-      );
+      if (existingCourseWs) {
+        targetWsId = existingCourseWs.id;
+      } else {
+        const newWs = await createWorkspaceBundle({
+          name: conv.title || 'Không Gian Cộng Tác Nhóm',
+          description: 'Không gian cộng tác tự động đồng bộ từ nhóm chat',
+          courseId,
+          createdBy: userId,
+          memberIds: conv.members.map((m) => m.user_id),
+        });
 
-      targetWsId = newWs.id;
+        // Preserve each member's existing group-chat role (DEPUTY/MENTOR) in the new workspace.
+        await Promise.all(
+          conv.members
+            .filter((m) => m.user_id !== userId && m.role && m.role !== 'MEMBER')
+            .map((m) =>
+              prisma.workspace_Members.update({
+                where: { workspace_id_user_id: { workspace_id: newWs.id, user_id: m.user_id } },
+                data: { role: m.role },
+              }).catch(() => {})
+            )
+        );
+
+        targetWsId = newWs.id;
+      }
     }
 
     const updated = await prisma.direct_Conversations.update({
