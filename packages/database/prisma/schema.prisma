@@ -645,6 +645,7 @@ model Workspaces {
   tasks                 Workspace_Tasks[]
   polls                 Polls[]
   messages              Chat_Messages[]
+  conversations         Direct_Conversations[]
 
   @@index([course_id])
   @@index([created_by])
@@ -744,6 +745,7 @@ model Workspace_Tasks {
 
 model Direct_Conversations {
   id               String                        @id @default(uuid())
+  workspace_id     String?
   type             ConversationType              @default(DIRECT)
   title            String?
   avatar_url       String?
@@ -753,6 +755,7 @@ model Direct_Conversations {
   created_at       DateTime                      @default(now())
   updated_at       DateTime                      @updatedAt
 
+  workspace        Workspaces?                   @relation(fields: [workspace_id], references: [id], onDelete: SetNull)
   creator          Users                         @relation("CreatedDirectConversations", fields: [created_by], references: [id], onDelete: Cascade)
   members          Direct_Conversation_Members[]
   messages         Chat_Messages[]

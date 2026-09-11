@@ -5,7 +5,7 @@ import { prisma } from '../prisma';
 const router = Router();
 router.use(authenticateToken);
 
-// 1. GET /api/conversations - List direct conversations
+// 1. GET /api/conversations - List conversations (Direct & Group)
 router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user!.id;
@@ -18,6 +18,15 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
       include: {
         conversation: {
           include: {
+            workspace: {
+              select: {
+                id: true,
+                name: true,
+                workspace_type: true,
+                jitsi_room_code: true,
+                avatar_url: true,
+              },
+            },
             members: {
               include: {
                 user: {
@@ -29,6 +38,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
                     student_code: true,
                     instructor_code: true,
                     email: true,
+                    department: true,
                   },
                 },
               },
@@ -54,12 +64,34 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
       const otherMember = conv.members.find((other) => other.user_id !== userId);
       const lastMsg = conv.messages[0] || null;
 
+      let title = conv.title;
+      let avatarUrl = conv.avatar_url;
+
+      if (conv.type === 'DIRECT') {
+        title = otherMember?.user.full_name || 'Cuộc trò chuyện';
+        avatarUrl = otherMember?.user.avatar_url || null;
+      } else {
+        if (!title) {
+          title = conv.workspace?.name || 'Nhóm học tập';
+        }
+        if (!avatarUrl && conv.workspace?.avatar_url) {
+          avatarUrl = conv.workspace.avatar_url;
+        }
+      }
+
       return {
         id: conv.id,
         type: conv.type,
-        title: conv.type === 'DIRECT' ? otherMember?.user.full_name || 'Cuộc trò chuyện' : conv.title,
-        avatar_url: conv.type === 'DIRECT' ? otherMember?.user.avatar_url : conv.avatar_url,
+        workspace_id: conv.workspace_id,
+        workspace: conv.workspace || null,
+        title,
+        avatar_url: avatarUrl,
         otherUser: otherMember?.user || null,
+        membersCount: conv.members.length,
+        members: conv.members.map((mem) => ({
+          role: mem.role,
+          user: mem.user,
+        })),
         is_pinned: m.is_pinned,
         is_muted: m.is_muted,
         lastMessage: lastMsg,
@@ -69,7 +101,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
 
     res.json({ success: true, data: formatted });
   } catch (err: any) {
-    console.error('Error fetching direct conversations:', err);
+    console.error('Error fetching conversations:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 });
@@ -86,7 +118,7 @@ router.get('/users/search', async (req: AuthenticatedRequest, res: Response) => 
           id: { not: userId },
           is_locked: false,
         },
-        take: 10,
+        take: 15,
         select: {
           id: true,
           full_name: true,
@@ -113,7 +145,7 @@ router.get('/users/search', async (req: AuthenticatedRequest, res: Response) => 
           { instructor_code: { contains: q, mode: 'insensitive' } },
         ],
       },
-      take: 15,
+      take: 20,
       select: {
         id: true,
         full_name: true,
@@ -166,7 +198,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       return res.status(400).json({ success: false, message: 'Không thể tạo cuộc trò chuyện với chính mình.' });
     }
 
-    // Check if 1-1 conversation already exists between these 2 users
+    // Check if 1-1 conversation already exists
     const existingConv = await prisma.direct_Conversations.findFirst({
       where: {
         type: 'DIRECT',
@@ -215,7 +247,327 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
 
     res.status(201).json({ success: true, data: newConv });
   } catch (err: any) {
-    console.error('Error creating conversation:', err);
+    console.error('Error creating 1-1 conversation:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 2.1. POST /api/conversations/group - Create new Group Chat (with optional Workspace sync)
+router.post('/group', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const { title, avatar_url, memberIds, createWorkspace, courseId, description } = req.body;
+
+    if (!title || !title.trim()) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập tên nhóm chat.' });
+    }
+
+    const uniqueMemberIds: string[] = Array.from(new Set(Array.isArray(memberIds) ? memberIds : []));
+    // Filter out current user from array if included
+    const otherMembers = uniqueMemberIds.filter((id) => id !== userId);
+
+    let workspaceId: string | null = null;
+
+    // Optional: Synchronize with Collaborative Workspace
+    if (createWorkspace) {
+      const newWs = await prisma.workspaces.create({
+        data: {
+          name: title.trim(),
+          description: description || `Không gian cộng tác nhóm "${title.trim()}"`,
+          course_id: courseId || null,
+          created_by: userId,
+          workspace_type: 'COURSE_GROUP',
+          jitsi_room_code: `LMS_Group_${Date.now()}`,
+          members: {
+            create: [
+              { user_id: userId, role: 'OWNER' },
+              ...otherMembers.map((id) => ({
+                user_id: id,
+                role: 'MEMBER' as const,
+              })),
+            ],
+          },
+          channels: {
+            create: [
+              { name: 'chung', is_default: true, description: 'Kênh trao đổi chung của nhóm' },
+            ],
+          },
+          notes: {
+            create: [
+              {
+                author_id: userId,
+                title: 'Tài liệu nhóm ban đầu',
+                content: `# ${title.trim()}\n\nKhông gian ghi chú và tài liệu làm việc chung của nhóm.`,
+              },
+            ],
+          },
+          canvas: {
+            create: {
+              title: 'Bảng trắng sơ đồ nhóm',
+              last_modified_by: userId,
+            },
+          },
+        },
+      });
+      workspaceId = newWs.id;
+    }
+
+    // Create Group Conversation
+    const newConv = await prisma.direct_Conversations.create({
+      data: {
+        type: 'GROUP',
+        title: title.trim(),
+        avatar_url: avatar_url || null,
+        created_by: userId,
+        workspace_id: workspaceId,
+        members: {
+          create: [
+            { user_id: userId, role: 'OWNER' },
+            ...otherMembers.map((id) => ({
+              user_id: id,
+              role: 'MEMBER' as const,
+            })),
+          ],
+        },
+      },
+      include: {
+        workspace: true,
+        members: {
+          include: {
+            user: {
+              select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true, instructor_code: true },
+            },
+          },
+        },
+      },
+    });
+
+    // Create system message welcoming group
+    await prisma.chat_Messages.create({
+      data: {
+        conversation_id: newConv.id,
+        user_id: userId,
+        type: 'SYSTEM',
+        message: `${req.user!.full_name || 'Người dùng'} đã tạo nhóm chat "${title.trim()}".`,
+      },
+    });
+
+    res.status(201).json({ success: true, data: newConv });
+  } catch (err: any) {
+    console.error('Error creating group conversation:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 2.2. PUT /api/conversations/:id - Update group details
+router.put('/:id', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { title, avatar_url } = req.body;
+
+    const updated = await prisma.direct_Conversations.update({
+      where: { id },
+      data: {
+        title: title ? title.trim() : undefined,
+        avatar_url: avatar_url !== undefined ? avatar_url : undefined,
+      },
+      include: {
+        workspace: true,
+        members: {
+          include: {
+            user: {
+              select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true, instructor_code: true },
+            },
+          },
+        },
+      },
+    });
+
+    res.json({ success: true, data: updated });
+  } catch (err: any) {
+    console.error('Error updating conversation:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 2.3. POST /api/conversations/:id/members - Add members to group
+router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { userIds } = req.body;
+
+    if (!Array.isArray(userIds) || userIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'Danh sách thành viên không hợp lệ.' });
+    }
+
+    const conv = await prisma.direct_Conversations.findUnique({
+      where: { id },
+      select: { id: true, workspace_id: true, type: true },
+    });
+
+    if (!conv) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy cuộc trò chuyện.' });
+    }
+
+    for (const uId of userIds) {
+      await prisma.direct_Conversation_Members.upsert({
+        where: {
+          conversation_id_user_id: { conversation_id: id, user_id: uId },
+        },
+        create: {
+          conversation_id: id,
+          user_id: uId,
+          role: 'MEMBER',
+        },
+        update: { is_hidden: false },
+      });
+
+      // If synced with workspace, add member to workspace as well
+      if (conv.workspace_id) {
+        await prisma.workspace_Members.upsert({
+          where: {
+            workspace_id_user_id: { workspace_id: conv.workspace_id, user_id: uId },
+          },
+          create: {
+            workspace_id: conv.workspace_id,
+            user_id: uId,
+            role: 'MEMBER',
+          },
+          update: {},
+        }).catch(() => {});
+      }
+    }
+
+    res.json({ success: true, message: 'Thêm thành viên thành công.' });
+  } catch (err: any) {
+    console.error('Error adding members to conversation:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 2.4. DELETE /api/conversations/:id/members/:targetUserId - Remove member / Leave group
+router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, targetUserId } = req.params;
+    const userId = req.user!.id;
+
+    // Check permission: user leaving themselves OR owner removing someone
+    const myMembership = await prisma.direct_Conversation_Members.findUnique({
+      where: { conversation_id_user_id: { conversation_id: id, user_id: userId } },
+    });
+
+    if (!myMembership) {
+      return res.status(403).json({ success: false, message: 'Bạn không phải là thành viên.' });
+    }
+
+    if (userId !== targetUserId && myMembership.role !== 'OWNER' && myMembership.role !== 'DEPUTY') {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền xóa thành viên này.' });
+    }
+
+    await prisma.direct_Conversation_Members.delete({
+      where: {
+        conversation_id_user_id: { conversation_id: id, user_id: targetUserId },
+      },
+    });
+
+    res.json({ success: true, message: 'Đã xóa thành viên khỏi nhóm.' });
+  } catch (err: any) {
+    console.error('Error removing member:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 2.5. POST /api/conversations/:id/link-workspace - Link or create workspace for group
+router.post('/:id/link-workspace', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const { id } = req.params;
+    const { workspaceId, createNew, courseId } = req.body;
+
+    const conv = await prisma.direct_Conversations.findUnique({
+      where: { id },
+      include: { members: true },
+    });
+
+    if (!conv) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy cuộc trò chuyện.' });
+    }
+
+    let targetWsId = workspaceId;
+
+    if (createNew) {
+      const newWs = await prisma.workspaces.create({
+        data: {
+          name: conv.title || 'Không Gian Cộng Tác Nhóm',
+          description: `Không gian cộng tác tự động đồng bộ từ nhóm chat`,
+          course_id: courseId || null,
+          created_by: userId,
+          workspace_type: 'COURSE_GROUP',
+          jitsi_room_code: `LMS_Group_${Date.now()}`,
+          members: {
+            create: conv.members.map((m) => ({
+              user_id: m.user_id,
+              role: m.role || 'MEMBER',
+            })),
+          },
+          channels: {
+            create: [{ name: 'chung', is_default: true, description: 'Kênh trao đổi chung' }],
+          },
+          notes: {
+            create: [
+              {
+                author_id: userId,
+                title: 'Tài liệu cộng tác nhóm',
+                content: `# ${conv.title || 'Tài liệu nhóm'}\n\nGhi chú và phân công làm việc.`,
+              },
+            ],
+          },
+          canvas: {
+            create: {
+              title: 'Bảng trắng sơ đồ nhóm',
+              last_modified_by: userId,
+            },
+          },
+        },
+      });
+      targetWsId = newWs.id;
+    }
+
+    const updated = await prisma.direct_Conversations.update({
+      where: { id },
+      data: { workspace_id: targetWsId },
+      include: { workspace: true },
+    });
+
+    res.json({ success: true, data: updated });
+  } catch (err: any) {
+    console.error('Error linking workspace to conversation:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 2.6. POST /api/conversations/:id/pin - Toggle pin conversation
+router.post('/:id/pin', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const { id } = req.params;
+
+    const member = await prisma.direct_Conversation_Members.findUnique({
+      where: { conversation_id_user_id: { conversation_id: id, user_id: userId } },
+    });
+
+    if (!member) {
+      return res.status(404).json({ success: false, message: 'Thành viên không tìm thấy.' });
+    }
+
+    const updated = await prisma.direct_Conversation_Members.update({
+      where: { id: member.id },
+      data: { is_pinned: !member.is_pinned },
+    });
+
+    res.json({ success: true, is_pinned: updated.is_pinned });
+  } catch (err: any) {
+    console.error('Error toggling pin:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 });
@@ -224,12 +576,11 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
 router.get('/:id/messages', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const limit = parseInt(req.query.limit as string) || 50;
+    const limit = parseInt(req.query.limit as string) || 60;
     const before = req.query.before as string;
 
     const where: any = {
       conversation_id: id,
-      is_deleted: false,
     };
 
     if (before) {
@@ -262,6 +613,248 @@ router.get('/:id/messages', async (req: AuthenticatedRequest, res: Response) => 
     res.json({ success: true, data: messages.reverse() });
   } catch (err: any) {
     console.error('Error fetching conversation messages:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 4. POST /api/conversations/:id/messages/:msgId/pin - Toggle pin message
+router.post('/:id/messages/:msgId/pin', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const { msgId } = req.params;
+
+    const msg = await prisma.chat_Messages.findUnique({ where: { id: msgId } });
+    if (!msg) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy tin nhắn.' });
+    }
+
+    const newPinned = !msg.is_pinned;
+    const updated = await prisma.chat_Messages.update({
+      where: { id: msgId },
+      data: {
+        is_pinned: newPinned,
+        pinned_at: newPinned ? new Date() : null,
+        pinned_by: newPinned ? userId : null,
+      },
+      include: {
+        user: { select: { id: true, full_name: true, avatar_url: true } },
+      },
+    });
+
+    res.json({ success: true, data: updated });
+  } catch (err: any) {
+    console.error('Error pinning message:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 5. DELETE /api/conversations/:id/messages/:msgId - Delete message (Soft delete)
+router.delete('/:id/messages/:msgId', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const { msgId } = req.params;
+
+    const msg = await prisma.chat_Messages.findUnique({ where: { id: msgId } });
+    if (!msg) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy tin nhắn.' });
+    }
+
+    if (msg.user_id !== userId && req.user!.role !== 'ADMIN') {
+      return res.status(403).json({ success: false, message: 'Bạn chỉ có thể thu hồi tin nhắn của chính mình.' });
+    }
+
+    const updated = await prisma.chat_Messages.update({
+      where: { id: msgId },
+      data: { is_deleted: true },
+    });
+
+    res.json({ success: true, data: updated });
+  } catch (err: any) {
+    console.error('Error deleting message:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 6. POST /api/conversations/:id/messages/:msgId/react - Toggle emoji reaction
+router.post('/:id/messages/:msgId/react', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const { msgId } = req.params;
+    const { emoji } = req.body;
+
+    if (!emoji) {
+      return res.status(400).json({ success: false, message: 'Vui lòng cung cấp emoji.' });
+    }
+
+    const msg = await prisma.chat_Messages.findUnique({ where: { id: msgId } });
+    if (!msg) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy tin nhắn.' });
+    }
+
+    let reactions = (msg.reactions as Record<string, string[]>) || {};
+    if (typeof reactions !== 'object' || Array.isArray(reactions)) reactions = {};
+
+    const userList = reactions[emoji] || [];
+    const index = userList.indexOf(userId);
+    if (index > -1) {
+      userList.splice(index, 1);
+    } else {
+      userList.push(userId);
+    }
+    reactions[emoji] = userList;
+
+    const updated = await prisma.chat_Messages.update({
+      where: { id: msgId },
+      data: { reactions },
+    });
+
+    res.json({ success: true, data: { messageId: msgId, reactions: updated.reactions } });
+  } catch (err: any) {
+    console.error('Error reacting to message:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 7. GET /api/conversations/:id/pinned-messages - List pinned messages
+router.get('/:id/pinned-messages', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    const pinnedMessages = await prisma.chat_Messages.findMany({
+      where: {
+        conversation_id: id,
+        is_pinned: true,
+        is_deleted: false,
+      },
+      orderBy: { pinned_at: 'desc' },
+      include: {
+        user: { select: { id: true, full_name: true, avatar_url: true } },
+      },
+    });
+
+    res.json({ success: true, data: pinnedMessages });
+  } catch (err: any) {
+    console.error('Error fetching pinned messages:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 8. POST /api/conversations/:id/polls - Create poll
+router.post('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const { id } = req.params;
+    const { question, options, is_multiple_choice } = req.body;
+
+    if (!question || !Array.isArray(options) || options.length < 2) {
+      return res.status(400).json({ success: false, message: 'Khảo sát cần có ít nhất 2 phương án lựa chọn.' });
+    }
+
+    const poll = await prisma.polls.create({
+      data: {
+        conversation_id: id,
+        created_by: userId,
+        question: question.trim(),
+        is_multiple_choice: !!is_multiple_choice,
+        options: {
+          create: options.map((opt: string) => ({
+            option_text: opt.trim(),
+          })),
+        },
+      },
+      include: {
+        options: {
+          include: { votes: true },
+        },
+        creator: { select: { id: true, full_name: true, avatar_url: true } },
+      },
+    });
+
+    // Create a special message in chat referencing the poll
+    const pollMsg = await prisma.chat_Messages.create({
+      data: {
+        conversation_id: id,
+        user_id: userId,
+        type: 'POLL',
+        message: `📊 Bình chọn: ${question.trim()}`,
+      },
+      include: {
+        user: { select: { id: true, full_name: true, avatar_url: true, role: true } },
+      },
+    });
+
+    res.status(201).json({ success: true, data: { poll, message: pollMsg } });
+  } catch (err: any) {
+    console.error('Error creating poll:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 9. POST /api/conversations/polls/:pollId/vote - Cast/toggle vote on poll
+router.post('/polls/:pollId/vote', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const { pollId } = req.params;
+    const { optionId } = req.body;
+
+    if (!optionId) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn phương án.' });
+    }
+
+    const existingVote = await prisma.poll_Votes.findUnique({
+      where: {
+        option_id_user_id: { option_id: optionId, user_id: userId },
+      },
+    });
+
+    if (existingVote) {
+      await prisma.poll_Votes.delete({ where: { id: existingVote.id } });
+    } else {
+      await prisma.poll_Votes.create({
+        data: { option_id: optionId, user_id: userId },
+      });
+    }
+
+    const updatedPoll = await prisma.polls.findUnique({
+      where: { id: pollId },
+      include: {
+        options: {
+          include: {
+            votes: { select: { user_id: true } },
+          },
+        },
+        creator: { select: { id: true, full_name: true } },
+      },
+    });
+
+    res.json({ success: true, data: updatedPoll });
+  } catch (err: any) {
+    console.error('Error voting on poll:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 10. GET /api/conversations/:id/polls - List polls in conversation
+router.get('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    const polls = await prisma.polls.findMany({
+      where: { conversation_id: id },
+      orderBy: { created_at: 'desc' },
+      include: {
+        options: {
+          include: {
+            votes: { select: { user_id: true } },
+          },
+        },
+        creator: { select: { id: true, full_name: true, avatar_url: true } },
+      },
+    });
+
+    res.json({ success: true, data: polls });
+  } catch (err: any) {
+    console.error('Error fetching polls:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 });
