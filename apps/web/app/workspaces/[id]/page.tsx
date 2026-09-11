@@ -100,6 +100,16 @@ export default function WorkspaceDetailPage() {
   const [isAiThinking, setIsAiThinking] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+
+  // Prevent window scroll on workspace page
+  useEffect(() => {
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = originalOverflow;
+    };
+  }, []);
 
   // 1. Fetch Workspace data
   useEffect(() => {
@@ -421,7 +431,7 @@ export default function WorkspaceDetailPage() {
   }
 
   return (
-    <div className="flex-1 flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-slate-900 text-slate-100">
+    <div className="flex-1 flex flex-col h-[calc(100vh-4rem)] max-h-[calc(100vh-4rem)] overflow-hidden bg-slate-900 text-slate-100">
       {/* 1. TOP NAVIGATION BAR */}
       <header className="h-14 bg-slate-800/90 backdrop-blur border-b border-slate-700/60 px-4 flex items-center justify-between flex-shrink-0">
         <div className="flex items-center gap-3">

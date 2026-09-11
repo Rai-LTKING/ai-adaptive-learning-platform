@@ -6,6 +6,8 @@ import { AuthProvider } from '../lib/auth-context';
 import { ModalProvider } from '../lib/modal-context';
 import { SocketProvider } from '../lib/socket-context';
 
+import Footer from '../components/Footer';
+
 export const metadata = {
   title: 'Smart LMS - AI-Driven Adaptive Learning Platform',
   description: 'Nền tảng học tập thông minh Microservices với Learning Analytics và AI Tutor',
@@ -24,14 +26,9 @@ export default function RootLayout({
             <ModalProvider>
               <Navbar />
               <ActiveQuizResumePopup />
-              <main className="flex-1">{children}</main>
+              <main className="flex-1 flex flex-col">{children}</main>
               <FloatingChatBubble />
-              <footer className="border-t border-slate-200 bg-white py-8 text-center text-xs text-slate-500">
-                <div className="max-w-7xl mx-auto px-4">
-                  <p className="font-semibold text-slate-700">Smart LMS • AI-Driven Adaptive Learning Platform</p>
-                  <p className="mt-1">Nền tảng học tập thích ứng thông minh ứng dụng Trí tuệ Nhân tạo & Learning Analytics. Bản quyền © 2026.</p>
-                </div>
-              </footer>
+              <Footer />
             </ModalProvider>
           </SocketProvider>
         </AuthProvider>

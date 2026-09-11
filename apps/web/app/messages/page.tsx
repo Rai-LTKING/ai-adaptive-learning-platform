@@ -45,10 +45,20 @@ export default function MessagesPage() {
   const [uploadingFile, setUploadingFile] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const typingTimeoutRef = useRef<any>(null);
+
+  // Prevent outer window scrolling on messages page to keep navbar and layout stable
+  useEffect(() => {
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = originalOverflow;
+    };
+  }, []);
 
   // Load conversations
   useEffect(() => {
@@ -115,7 +125,9 @@ export default function MessagesPage() {
   }, [socket, selectedConv, user]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (messagesContainerRef.current) {
+      messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+    }
   }, [messages]);
 
   const handleSend = async (e?: React.FormEvent) => {
@@ -301,11 +313,11 @@ export default function MessagesPage() {
   );
 
   return (
-    <div className="flex-1 flex h-[calc(100vh-4rem)] overflow-hidden bg-slate-100">
+    <div className="flex-1 flex h-[calc(100vh-4rem)] max-h-[calc(100vh-4rem)] overflow-hidden bg-slate-100">
       {/* 1. LEFT SIDEBAR: Conversation list */}
-      <div className="w-80 md:w-96 bg-white border-r border-slate-200 flex flex-col flex-shrink-0">
+      <div className="w-80 md:w-96 bg-white border-r border-slate-200 flex flex-col flex-shrink-0 overflow-hidden">
         {/* Header */}
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="p-4 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-bold text-slate-800">Đoạn chat</h1>
             <span className={`w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
@@ -320,7 +332,7 @@ export default function MessagesPage() {
         </div>
 
         {/* Search */}
-        <div className="px-4 py-2 border-b border-slate-100">
+        <div className="px-4 py-2 border-b border-slate-100 flex-shrink-0">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
@@ -458,7 +470,7 @@ export default function MessagesPage() {
       {selectedConv ? (
         <div className="flex-1 flex flex-col bg-white overflow-hidden">
           {/* Header */}
-          <div className="p-3.5 border-b border-slate-200 flex items-center justify-between bg-white shadow-sm">
+          <div className="p-3.5 border-b border-slate-200 flex items-center justify-between bg-white shadow-xs flex-shrink-0">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-sm flex-shrink-0">
                 {selectedConv.avatar_url ? (
@@ -494,7 +506,7 @@ export default function MessagesPage() {
           </div>
 
           {/* Messages Feed */}
-          <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50/50">
+          <div ref={messagesContainerRef} className="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50/50">
             {messages.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-slate-400">
                 <div className="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2">
@@ -570,14 +582,14 @@ export default function MessagesPage() {
 
           {/* Typing Indicator */}
           {typingUser && (
-            <div className="px-4 py-1.5 text-xs text-slate-500 italic bg-white border-t border-slate-100 flex items-center gap-2">
+            <div className="px-4 py-1.5 text-xs text-slate-500 italic bg-white border-t border-slate-100 flex items-center gap-2 flex-shrink-0">
               <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse" />
               <span>{typingUser} đang soạn tin nhắn...</span>
             </div>
           )}
 
           {/* Input Bar */}
-          <div className="p-3 bg-white border-t border-slate-200">
+          <div className="p-3 bg-white border-t border-slate-200 flex-shrink-0">
             <form onSubmit={handleSend} className="flex items-center gap-2">
               <input
                 type="file"
