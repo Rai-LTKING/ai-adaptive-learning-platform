@@ -1,7 +1,7 @@
 import { Server as HttpServer } from 'http';
 import { Server, Socket } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
-import { pubClient, subClient, redisAvailable } from '../redis';
+import { pubClient, subClient, redisAvailable, subscribeToCollabSync } from '../redis';
 import { verifyJwtToken } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
 import { createNotification } from '../services/notification.service';
@@ -76,6 +76,12 @@ export function initSocketIO(httpServer: HttpServer): Server {
       console.warn('⚠️ [Socket.IO] Redis adapter error, using memory adapter:', err.message);
     }
   }
+
+  // Cross-service bridge: re-broadcast events published by other services (e.g. lms-api
+  // auto-provisioning a course workspace or syncing an enrollment) to the right room.
+  subscribeToCollabSync(({ room, event, data }) => {
+    io.to(room).emit(event, data);
+  });
 
   // ─────────────────────────────────────────────
   // JWT Auth Middleware
