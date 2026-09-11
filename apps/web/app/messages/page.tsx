@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '../../lib/auth-context';
 import { useSocket } from '../../lib/socket-context';
 import { useModal } from '../../lib/modal-context';
@@ -54,6 +55,7 @@ const EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 export default function MessagesPage() {
   const { user } = useAuth();
   const { showConfirm } = useModal();
+  const searchParams = useSearchParams();
   const {
     socket,
     isConnected,
@@ -182,19 +184,21 @@ export default function MessagesPage() {
     };
   }, []);
 
-  // Load conversations
+  // Load conversations — prefer the ?conversation= id (deep link from a notification or the
+  // profile page's "Nhắn tin" button) over defaulting to the first one in the list.
   useEffect(() => {
     if (!user) return;
-    loadConversations();
+    loadConversations(searchParams.get('conversation') || undefined);
   }, [user]);
 
-  const loadConversations = async () => {
+  const loadConversations = async (preferredConvId?: string) => {
     try {
       const res = await fetchCollabApi('/api/conversations');
       if (res.success) {
         setConversations(res.data);
         if (!selectedConv && res.data.length > 0) {
-          selectConversation(res.data[0]);
+          const preferred = preferredConvId ? res.data.find((c: any) => c.id === preferredConvId) : null;
+          selectConversation(preferred || res.data[0]);
         }
       }
     } catch (err) {
@@ -1524,19 +1528,25 @@ export default function MessagesPage() {
                     } ${highlightedMsgId === m.id ? 'bg-amber-100/80 ring-2 ring-amber-300' : ''}`}
                   >
                     {!isMe && (
-                      <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 shadow-xs overflow-hidden">
+                      <Link
+                        href={`/profile/${m.user_id}`}
+                        className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 shadow-xs overflow-hidden hover:ring-2 hover:ring-indigo-300 transition"
+                        title={`Xem hồ sơ ${m.user?.full_name || ''}`}
+                      >
                         {m.user?.avatar_url ? (
                           <img src={m.user.avatar_url} alt="" className="w-full h-full object-cover" />
                         ) : (
                           m.user?.full_name?.charAt(0) || 'U'
                         )}
-                      </div>
+                      </Link>
                     )}
 
                     <div className={`min-w-0 max-w-[75%] sm:max-w-[65%] flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                       {!isMe && (
                         <span className="flex items-center gap-1 mb-1 ml-1">
-                          <span className="text-[11px] font-semibold text-slate-600">{m.user?.full_name}</span>
+                          <Link href={`/profile/${m.user_id}`} className="text-[11px] font-semibold text-slate-600 hover:text-indigo-600 hover:underline">
+                            {m.user?.full_name}
+                          </Link>
                           {selectedConv.type === 'GROUP' &&
                             (() => {
                               const role = selectedConv.members?.find((mem: any) => mem.user_id === m.user_id)?.role;

@@ -1263,8 +1263,12 @@ export default function WorkspaceDetailPage() {
             </div>
             <div className="space-y-1.5 max-h-36 overflow-y-auto">
               {workspace.members?.map((m: any) => (
-                <div key={m.id} className="flex items-center gap-2 text-xs text-slate-300">
-                  <div className="w-5 h-5 rounded-full bg-slate-700 text-white flex items-center justify-center text-[10px] font-bold">
+                <Link
+                  key={m.id}
+                  href={`/profile/${m.user_id}`}
+                  className="flex items-center gap-2 text-xs text-slate-300 hover:text-indigo-400 transition"
+                >
+                  <div className="w-5 h-5 rounded-full bg-slate-700 text-white flex items-center justify-center text-[10px] font-bold overflow-hidden">
                     {m.user?.avatar_url ? (
                       <img src={m.user.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
                     ) : (
@@ -1273,7 +1277,7 @@ export default function WorkspaceDetailPage() {
                   </div>
                   <span className="truncate">{m.user?.full_name}</span>
                   {m.role === 'OWNER' && <span className="text-[10px] text-amber-400 font-bold">👑</span>}
-                </div>
+                </Link>
               ))}
             </div>
           </div>
@@ -1327,18 +1331,24 @@ export default function WorkspaceDetailPage() {
                       } ${highlightedMsgId === m.id ? 'bg-amber-500/20 ring-2 ring-amber-400/60' : ''}`}
                     >
                       {!isMe && (
-                        <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 overflow-hidden">
+                        <Link
+                          href={`/profile/${m.user_id}`}
+                          className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 overflow-hidden hover:ring-2 hover:ring-indigo-400 transition"
+                          title={`Xem hồ sơ ${m.user?.full_name || ''}`}
+                        >
                           {m.user?.avatar_url ? (
                             <img src={m.user.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
                           ) : (
                             m.user?.full_name?.charAt(0) || 'U'
                           )}
-                        </div>
+                        </Link>
                       )}
                       <div className={`min-w-0 max-w-[75%] flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                         {!isMe && (
                           <div className="flex items-center gap-1.5 mb-1 ml-1">
-                            <span className="text-xs font-semibold text-slate-300">{m.user?.full_name}</span>
+                            <Link href={`/profile/${m.user_id}`} className="text-xs font-semibold text-slate-300 hover:text-indigo-400 hover:underline">
+                              {m.user?.full_name}
+                            </Link>
                             {m.user?.role === 'INSTRUCTOR' && (
                               <span className="px-1 py-0.2 text-[9px] bg-purple-500/20 text-purple-300 rounded font-bold">
                                 Giảng Viên
