@@ -3,11 +3,11 @@ import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.mid
 import { prisma } from '../prisma';
 
 const router = Router();
-
-// Middleware: all routes in this file require authentication
 router.use(authenticateToken);
 
-// 1. GET /api/workspaces - List workspaces user belongs to
+// ─────────────────────────────────────────────────────────
+// 1. GET /api/workspaces — List workspaces user belongs to
+// ─────────────────────────────────────────────────────────
 router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user!.id;
@@ -28,25 +28,15 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     const workspaces = await prisma.workspaces.findMany({
       where: whereCondition,
       include: {
-        course: {
-          select: { id: true, title: true, course_code: true },
-        },
-        assignment: {
-          select: { id: true, title: true, due_date: true },
-        },
-        creator: {
-          select: { id: true, full_name: true, avatar_url: true },
-        },
+        course: { select: { id: true, title: true, course_code: true } },
+        assignment: { select: { id: true, title: true, due_date: true } },
+        creator: { select: { id: true, full_name: true, avatar_url: true } },
         members: {
           include: {
-            user: {
-              select: { id: true, full_name: true, avatar_url: true, role: true },
-            },
+            user: { select: { id: true, full_name: true, avatar_url: true, role: true } },
           },
         },
-        _count: {
-          select: { members: true, tasks: true, notes: true },
-        },
+        _count: { select: { members: true, tasks: true, notes: true } },
       },
       orderBy: { updated_at: 'desc' },
     });
@@ -58,7 +48,9 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
-// 2. POST /api/workspaces - Create a new workspace
+// ─────────────────────────────────────────────────────────
+// 2. POST /api/workspaces — Create a new workspace
+// ─────────────────────────────────────────────────────────
 router.post('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user!.id;
@@ -79,14 +71,9 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
         workspace_type: workspaceType || 'COURSE_GROUP',
         created_by: userId,
         jitsi_room_code: randomRoomCode,
-        // Auto add creator as OWNER
         members: {
-          create: {
-            user_id: userId,
-            role: 'OWNER',
-          },
+          create: { user_id: userId, role: 'OWNER' },
         },
-        // Auto create default channel "#chung"
         channels: {
           create: {
             name: 'chung',
@@ -95,14 +82,13 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
             is_default: true,
           },
         },
-        // Auto create initial whiteboard canvas
         canvas: {
           create: {
             title: `Bảng trắng - ${name.trim()}`,
-            canvas_data: { objects: [] },
+            canvas_data: { objects: [], version: '1.0' },
+            last_modified_by: userId,
           },
         },
-        // Auto create initial shared note
         notes: {
           create: {
             author_id: userId,
@@ -118,10 +104,12 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
           },
         },
         channels: true,
+        canvas: true,
+        notes: true,
       },
     });
 
-    // If initial members were provided, add them as MEMBER
+    // Add initial members if provided
     if (Array.isArray(memberIds) && memberIds.length > 0) {
       const extraMembers = memberIds
         .filter((id: string) => id !== userId)
@@ -146,7 +134,9 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
-// 3. GET /api/workspaces/:id - Get full workspace details
+// ─────────────────────────────────────────────────────────
+// 3. GET /api/workspaces/:id — Full workspace detail
+// ─────────────────────────────────────────────────────────
 router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
@@ -155,15 +145,9 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
     const workspace = await prisma.workspaces.findUnique({
       where: { id },
       include: {
-        course: {
-          select: { id: true, title: true, course_code: true, instructor_id: true },
-        },
-        assignment: {
-          select: { id: true, title: true, due_date: true, max_score: true },
-        },
-        creator: {
-          select: { id: true, full_name: true, avatar_url: true },
-        },
+        course: { select: { id: true, title: true, course_code: true, instructor_id: true } },
+        assignment: { select: { id: true, title: true, due_date: true, max_score: true } },
+        creator: { select: { id: true, full_name: true, avatar_url: true } },
         members: {
           include: {
             user: {
@@ -180,9 +164,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
           },
           orderBy: { role: 'asc' },
         },
-        channels: {
-          orderBy: { created_at: 'asc' },
-        },
+        channels: { orderBy: { created_at: 'asc' } },
         notes: {
           orderBy: { updated_at: 'desc' },
           include: {
@@ -197,6 +179,15 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
             creator: { select: { id: true, full_name: true } },
           },
         },
+        polls: {
+          where: { is_closed: false },
+          orderBy: { created_at: 'desc' },
+          include: {
+            options: { include: { votes: { select: { user_id: true } } } },
+            creator: { select: { id: true, full_name: true } },
+          },
+          take: 5,
+        },
       },
     });
 
@@ -204,7 +195,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
       return res.status(404).json({ success: false, message: 'Không tìm thấy không gian làm việc này.' });
     }
 
-    // Check access permission: member, creator, or course instructor
+    // Access control
     const isMember = workspace.members.some((m) => m.user_id === userId);
     const isCreator = workspace.created_by === userId;
     const isCourseInstructor = workspace.course?.instructor_id === userId;
@@ -224,7 +215,9 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
-// 4. GET /api/workspaces/:id/channels/:channelId/messages - Messages in a channel
+// ─────────────────────────────────────────────────────────
+// 4. GET /api/workspaces/:id/channels/:channelId/messages
+// ─────────────────────────────────────────────────────────
 router.get('/:id/channels/:channelId/messages', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id, channelId } = req.params;
@@ -271,11 +264,13 @@ router.get('/:id/channels/:channelId/messages', async (req: AuthenticatedRequest
   }
 });
 
-// 5. POST /api/workspaces/:id/members - Add member by student_code or email
+// ─────────────────────────────────────────────────────────
+// 5. POST /api/workspaces/:id/members — Add member
+// ─────────────────────────────────────────────────────────
 router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const { identifier } = req.body; // email or student_code
+    const { identifier } = req.body;
 
     if (!identifier || !identifier.trim()) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập Email hoặc MSSV cần thêm.' });
@@ -297,10 +292,7 @@ router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => 
 
     const existing = await prisma.workspace_Members.findUnique({
       where: {
-        workspace_id_user_id: {
-          workspace_id: id,
-          user_id: targetUser.id,
-        },
+        workspace_id_user_id: { workspace_id: id, user_id: targetUser.id },
       },
     });
 
@@ -315,9 +307,7 @@ router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => 
         role: 'MEMBER',
       },
       include: {
-        user: {
-          select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true },
-        },
+        user: { select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true } },
       },
     });
 
@@ -328,19 +318,17 @@ router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => 
   }
 });
 
-// 6. DELETE /api/workspaces/:id/members/:userId - Remove member
+// ─────────────────────────────────────────────────────────
+// 6. DELETE /api/workspaces/:id/members/:targetUserId
+// ─────────────────────────────────────────────────────────
 router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id, targetUserId } = req.params;
     const requesterId = req.user!.id;
 
-    // Check requester role
     const requester = await prisma.workspace_Members.findUnique({
       where: {
-        workspace_id_user_id: {
-          workspace_id: id,
-          user_id: requesterId,
-        },
+        workspace_id_user_id: { workspace_id: id, user_id: requesterId },
       },
     });
 
@@ -348,23 +336,255 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
       return res.status(403).json({ success: false, message: 'Bạn không có quyền thực hiện thao tác này.' });
     }
 
-    // Owner can remove anyone; members can only leave themselves
     if (requesterId !== targetUserId && requester?.role !== 'OWNER' && requester?.role !== 'DEPUTY') {
       return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng hoặc Nhóm phó mới có quyền mời thành viên rời nhóm.' });
     }
 
     await prisma.workspace_Members.delete({
       where: {
-        workspace_id_user_id: {
-          workspace_id: id,
-          user_id: targetUserId,
-        },
+        workspace_id_user_id: { workspace_id: id, user_id: targetUserId },
       },
     });
 
     res.json({ success: true, message: 'Đã xóa thành viên khỏi không gian học tập.' });
   } catch (err: any) {
     console.error('Error removing member:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 7. POST /api/workspaces/:id/notes — Create a new shared note
+// ─────────────────────────────────────────────────────────
+router.post('/:id/notes', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user!.id;
+    const { title, content } = req.body;
+
+    const note = await prisma.shared_Notes.create({
+      data: {
+        workspace_id: id,
+        author_id: userId,
+        title: title?.trim() || 'Tài liệu mới',
+        content: content || '',
+        last_edited_by: userId,
+      },
+      include: {
+        author: { select: { id: true, full_name: true } },
+      },
+    });
+
+    res.status(201).json({ success: true, data: note });
+  } catch (err: any) {
+    console.error('Error creating note:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 8. PUT /api/workspaces/:id/notes/:noteId — Update shared note
+// ─────────────────────────────────────────────────────────
+router.put('/:id/notes/:noteId', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { noteId } = req.params;
+    const userId = req.user!.id;
+    const { title, content, contentState, is_locked } = req.body;
+
+    const updateData: any = { last_edited_by: userId };
+    if (title !== undefined) updateData.title = title.trim();
+    if (content !== undefined) updateData.content = content;
+    if (contentState !== undefined) updateData.content_state = contentState;
+    if (is_locked !== undefined) updateData.is_locked = is_locked;
+
+    const updated = await prisma.shared_Notes.update({
+      where: { id: noteId },
+      data: updateData,
+    });
+
+    res.json({ success: true, data: updated });
+  } catch (err: any) {
+    console.error('Error updating note:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 9. PUT /api/workspaces/:id/tasks/:taskId — Update task
+// ─────────────────────────────────────────────────────────
+router.put('/:id/tasks/:taskId', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { taskId } = req.params;
+    const { title, description, status, priority, assigneeId, dueDate, orderIndex } = req.body;
+
+    const updateData: any = {};
+    if (title !== undefined) updateData.title = title.trim();
+    if (description !== undefined) updateData.description = description;
+    if (status !== undefined) {
+      updateData.status = status;
+      updateData.completed_at = status === 'DONE' ? new Date() : null;
+    }
+    if (priority !== undefined) updateData.priority = priority;
+    if (assigneeId !== undefined) updateData.assignee_id = assigneeId || null;
+    if (dueDate !== undefined) updateData.due_date = dueDate ? new Date(dueDate) : null;
+    if (orderIndex !== undefined) updateData.order_index = orderIndex;
+
+    const updated = await prisma.workspace_Tasks.update({
+      where: { id: taskId },
+      data: updateData,
+      include: {
+        assignee: { select: { id: true, full_name: true, avatar_url: true } },
+        creator: { select: { id: true, full_name: true } },
+      },
+    });
+
+    res.json({ success: true, data: updated });
+  } catch (err: any) {
+    console.error('Error updating task:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 10. DELETE /api/workspaces/:id/tasks/:taskId
+// ─────────────────────────────────────────────────────────
+router.delete('/:id/tasks/:taskId', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { taskId } = req.params;
+    await prisma.workspace_Tasks.delete({ where: { id: taskId } });
+    res.json({ success: true, message: 'Đã xóa công việc.' });
+  } catch (err: any) {
+    console.error('Error deleting task:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 11. GET /api/workspaces/:id/polls — List polls in workspace
+// ─────────────────────────────────────────────────────────
+router.get('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    const polls = await prisma.polls.findMany({
+      where: { workspace_id: id },
+      orderBy: { created_at: 'desc' },
+      include: {
+        options: { include: { votes: { select: { user_id: true } } } },
+        creator: { select: { id: true, full_name: true, avatar_url: true } },
+      },
+    });
+
+    res.json({ success: true, data: polls });
+  } catch (err: any) {
+    console.error('Error fetching workspace polls:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 12. POST /api/workspaces/:id/polls — Create poll in workspace
+// ─────────────────────────────────────────────────────────
+router.post('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user!.id;
+    const { question, options, is_multiple_choice, is_anonymous, expires_at } = req.body;
+
+    if (!question || !Array.isArray(options) || options.length < 2) {
+      return res.status(400).json({ success: false, message: 'Cần có câu hỏi và ít nhất 2 phương án.' });
+    }
+
+    const poll = await prisma.polls.create({
+      data: {
+        workspace_id: id,
+        created_by: userId,
+        question: question.trim(),
+        is_multiple_choice: !!is_multiple_choice,
+        is_anonymous: !!is_anonymous,
+        expires_at: expires_at ? new Date(expires_at) : null,
+        options: {
+          create: options.map((opt: string) => ({ option_text: opt.trim() })),
+        },
+      },
+      include: {
+        options: { include: { votes: true } },
+        creator: { select: { id: true, full_name: true, avatar_url: true } },
+      },
+    });
+
+    res.status(201).json({ success: true, data: poll });
+  } catch (err: any) {
+    console.error('Error creating workspace poll:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 13. GET /api/workspaces/:id/contribution — Contribution scores
+// ─────────────────────────────────────────────────────────
+router.get('/:id/contribution', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    const members = await prisma.workspace_Members.findMany({
+      where: { workspace_id: id },
+      select: {
+        id: true,
+        user_id: true,
+        role: true,
+        contribution_points: true,
+        contribution_percentage: true,
+        last_active_at: true,
+        user: { select: { id: true, full_name: true, avatar_url: true, email: true } },
+      },
+      orderBy: { contribution_points: 'desc' },
+    });
+
+    const total = members.reduce((sum, m) => sum + m.contribution_points, 0);
+
+    const result = members.map((m) => ({
+      ...m,
+      contribution_percentage:
+        total > 0 ? parseFloat(((m.contribution_points / total) * 100).toFixed(2)) : 0,
+    }));
+
+    res.json({ success: true, data: result, totalPoints: total });
+  } catch (err: any) {
+    console.error('Error fetching contribution scores:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 14. PUT /api/workspaces/:id/members/:targetUserId/role — Change role
+// ─────────────────────────────────────────────────────────
+router.put('/:id/members/:targetUserId/role', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, targetUserId } = req.params;
+    const requesterId = req.user!.id;
+    const { role } = req.body;
+
+    // Only OWNER or ADMIN can change roles
+    const requester = await prisma.workspace_Members.findUnique({
+      where: { workspace_id_user_id: { workspace_id: id, user_id: requesterId } },
+    });
+
+    if (!requester || (requester.role !== 'OWNER' && req.user!.role !== 'ADMIN')) {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng mới có thể thay đổi vai trò.' });
+    }
+
+    const updated = await prisma.workspace_Members.update({
+      where: { workspace_id_user_id: { workspace_id: id, user_id: targetUserId } },
+      data: { role },
+      include: {
+        user: { select: { id: true, full_name: true, avatar_url: true } },
+      },
+    });
+
+    res.json({ success: true, data: updated });
+  } catch (err: any) {
+    console.error('Error changing member role:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 });

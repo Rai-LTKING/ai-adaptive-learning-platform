@@ -6,38 +6,58 @@ let pubClient: Redis | null = null;
 let subClient: Redis | null = null;
 let redisAvailable = false;
 
-try {
-  pubClient = new Redis(REDIS_URL, {
-    maxRetriesPerRequest: 1,
-    retryStrategy(times) {
-      if (times > 3) {
-        console.warn('⚠️ [Collab Service] Redis connection timed out. Falling back to in-memory mode.');
-        return null;
+const REDIS_OPTIONS = {
+  maxRetriesPerRequest: 1,
+  enableReadyCheck: false,
+  lazyConnect: true,
+  retryStrategy(times: number): number | null {
+    if (times > 3) {
+      if (redisAvailable) {
+        console.warn('⚠️ [Collab Service] Redis connection failed after retries. Running in single-instance mode.');
+        redisAvailable = false;
       }
-      return Math.min(times * 100, 2000);
-    },
-    lazyConnect: true,
-  });
-
-  pubClient.on('connect', () => {
-    redisAvailable = true;
-    console.log('✅ [Collab Service] Connected to Redis Pub/Sub successfully.');
-  });
-
-  pubClient.on('error', (err) => {
-    if (redisAvailable) {
-      console.warn('⚠️ [Collab Service] Redis error:', err.message);
+      return null; // Stop retrying
     }
-  });
+    return Math.min(times * 200, 2000);
+  },
+};
 
-  // Connect non-blocking
-  pubClient.connect().then(() => {
-    subClient = pubClient!.duplicate();
-  }).catch(() => {
-    console.warn('⚠️ [Collab Service] Could not connect to Redis at startup. Running in single-instance in-memory mode.');
-  });
-} catch (err: any) {
-  console.warn('⚠️ [Collab Service] Redis init skipped:', err.message);
+async function initRedis(): Promise<void> {
+  try {
+    // Create both clients BEFORE connecting to avoid race condition
+    pubClient = new Redis(REDIS_URL, REDIS_OPTIONS);
+    subClient = new Redis(REDIS_URL, REDIS_OPTIONS);
+
+    pubClient.on('connect', () => {
+      redisAvailable = true;
+      console.log('✅ [Collab Service] Redis pub client connected.');
+    });
+
+    pubClient.on('error', (err) => {
+      console.warn('⚠️ [Collab Service] Redis pub error:', err.message);
+    });
+
+    subClient.on('connect', () => {
+      console.log('✅ [Collab Service] Redis sub client connected.');
+    });
+
+    subClient.on('error', (err) => {
+      console.warn('⚠️ [Collab Service] Redis sub error:', err.message);
+    });
+
+    // Connect both concurrently
+    await Promise.all([pubClient.connect(), subClient.connect()]);
+    redisAvailable = true;
+    console.log('✅ [Collab Service] Redis Pub/Sub ready for @socket.io/redis-adapter.');
+  } catch (err: any) {
+    console.warn('⚠️ [Collab Service] Redis unavailable at startup — using in-memory mode:', err.message);
+    pubClient = null;
+    subClient = null;
+    redisAvailable = false;
+  }
 }
+
+// Initialize Redis non-blocking (don't await here to avoid delaying server start)
+initRedis().catch(() => {});
 
 export { pubClient, subClient, redisAvailable };

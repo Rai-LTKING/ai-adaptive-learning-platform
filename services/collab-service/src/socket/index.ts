@@ -15,6 +15,44 @@ export interface SocketUser {
   instructor_code?: string | null;
 }
 
+/**
+ * Increment contribution_points for a workspace member atomically.
+ * Silently ignores if user is not a member.
+ */
+async function addContributionPoints(workspaceId: string, userId: string, points: number): Promise<void> {
+  try {
+    await prisma.workspace_Members.updateMany({
+      where: { workspace_id: workspaceId, user_id: userId },
+      data: {
+        contribution_points: { increment: points },
+        last_active_at: new Date(),
+      },
+    });
+
+    // Recalculate contribution_percentage for all members in the workspace
+    const members = await prisma.workspace_Members.findMany({
+      where: { workspace_id: workspaceId },
+      select: { id: true, contribution_points: true },
+    });
+
+    const total = members.reduce((sum, m) => sum + m.contribution_points, 0);
+    if (total > 0) {
+      await Promise.all(
+        members.map((m) =>
+          prisma.workspace_Members.update({
+            where: { id: m.id },
+            data: {
+              contribution_percentage: parseFloat(((m.contribution_points / total) * 100).toFixed(2)),
+            },
+          })
+        )
+      );
+    }
+  } catch {
+    // Non-critical: contribution tracking should never block real-time flow
+  }
+}
+
 export function initSocketIO(httpServer: HttpServer): Server {
   const io = new Server(httpServer, {
     cors: {
@@ -23,6 +61,9 @@ export function initSocketIO(httpServer: HttpServer): Server {
       credentials: true,
     },
     transports: ['websocket', 'polling'],
+    // Increase ping timeout for stable connections
+    pingTimeout: 60000,
+    pingInterval: 25000,
   });
 
   // Attach Redis adapter if Redis is available
@@ -35,7 +76,9 @@ export function initSocketIO(httpServer: HttpServer): Server {
     }
   }
 
-  // Socket Auth Middleware
+  // ─────────────────────────────────────────────
+  // JWT Auth Middleware
+  // ─────────────────────────────────────────────
   io.use(async (socket: Socket, next: (err?: any) => void) => {
     try {
       const token =
@@ -78,28 +121,89 @@ export function initSocketIO(httpServer: HttpServer): Server {
     }
   });
 
-  io.on('connection', (socket: Socket) => {
+  // ─────────────────────────────────────────────
+  // Connection Handler
+  // ─────────────────────────────────────────────
+  io.on('connection', async (socket: Socket) => {
     const user = socket.data.user as SocketUser;
     console.log(`🔌 [Socket Connected] ${user.full_name} (${user.id}) - Socket: ${socket.id}`);
 
-    // Join personal room for 1-1 notifications and invites
+    // Join personal room for 1-1 notifications
     socket.join(`user:${user.id}`);
 
-    // -------------------------------------------------------------
+    // Auto-join all conversation rooms the user belongs to (so they receive
+    // messages even if they haven't manually called join_conversation)
+    try {
+      const memberships = await prisma.direct_Conversation_Members.findMany({
+        where: { user_id: user.id, is_hidden: false },
+        select: { conversation_id: true },
+      });
+      for (const m of memberships) {
+        socket.join(`conv:${m.conversation_id}`);
+      }
+    } catch {
+      // Non-critical: best-effort
+    }
+
+    // ─────────────────────────────────────────────
     // ROOM JOIN & LEAVE
-    // -------------------------------------------------------------
+    // ─────────────────────────────────────────────
+
     socket.on('join_workspace', async (data: { workspaceId: string }) => {
       const { workspaceId } = data;
       if (!workspaceId) return;
 
-      socket.join(`workspace:${workspaceId}`);
-      socket.to(`workspace:${workspaceId}`).emit('member_presence_update', {
-        userId: user.id,
-        user,
-        status: 'ONLINE',
-        joinedAt: new Date(),
-      });
-      console.log(`👥 User ${user.full_name} joined workspace:${workspaceId}`);
+      try {
+        // Security: Verify user is a member of this workspace OR is the course instructor OR is admin
+        const workspace = await prisma.workspaces.findUnique({
+          where: { id: workspaceId },
+          select: {
+            id: true,
+            created_by: true,
+            course: { select: { instructor_id: true } },
+          },
+        });
+
+        if (!workspace) {
+          socket.emit('workspace_error', { message: 'Workspace not found.' });
+          return;
+        }
+
+        const isMember = await prisma.workspace_Members.findUnique({
+          where: {
+            workspace_id_user_id: { workspace_id: workspaceId, user_id: user.id },
+          },
+        });
+
+        const isCourseInstructor = workspace.course?.instructor_id === user.id;
+        const isCreator = workspace.created_by === user.id;
+        const isAdmin = user.role === 'ADMIN';
+
+        if (!isMember && !isCourseInstructor && !isCreator && !isAdmin) {
+          socket.emit('workspace_error', { message: 'Access denied: You are not a member of this workspace.' });
+          return;
+        }
+
+        socket.join(`workspace:${workspaceId}`);
+
+        // Update last_active_at for member
+        if (isMember) {
+          await prisma.workspace_Members.update({
+            where: { id: isMember.id },
+            data: { last_active_at: new Date() },
+          }).catch(() => {});
+        }
+
+        socket.to(`workspace:${workspaceId}`).emit('member_presence_update', {
+          userId: user.id,
+          user,
+          status: 'ONLINE',
+          joinedAt: new Date(),
+        });
+        console.log(`👥 User ${user.full_name} joined workspace:${workspaceId}`);
+      } catch (err: any) {
+        console.error('Error in join_workspace:', err);
+      }
     });
 
     socket.on('leave_workspace', (data: { workspaceId: string }) => {
@@ -126,248 +230,343 @@ export function initSocketIO(httpServer: HttpServer): Server {
       socket.leave(`conv:${conversationId}`);
     });
 
-    // -------------------------------------------------------------
+    // ─────────────────────────────────────────────
     // CHAT & MESSAGING
-    // -------------------------------------------------------------
-    socket.on('send_message', async (data: {
-      workspaceId?: string;
-      channelId?: string;
-      conversationId?: string;
-      message: string;
-      type?: any;
-      fileUrl?: string;
-      fileName?: string;
-      fileSize?: number;
-      mimeType?: string;
-      replyToId?: string;
-    }, ack?: (response: any) => void) => {
-      try {
-        const { workspaceId, channelId, conversationId, message, type, fileUrl, fileName, fileSize, mimeType, replyToId } = data;
+    // ─────────────────────────────────────────────
+    socket.on(
+      'send_message',
+      async (
+        data: {
+          workspaceId?: string;
+          channelId?: string;
+          conversationId?: string;
+          message: string;
+          type?: any;
+          fileUrl?: string;
+          fileName?: string;
+          fileSize?: number;
+          mimeType?: string;
+          replyToId?: string;
+        },
+        ack?: (response: any) => void
+      ) => {
+        try {
+          const { workspaceId, channelId, conversationId, message, type, fileUrl, fileName, fileSize, mimeType, replyToId } = data;
 
-        if (!message && !fileUrl) {
-          if (ack) ack({ success: false, error: 'Message content or file required' });
-          return;
-        }
+          if (!message && !fileUrl) {
+            if (ack) ack({ success: false, error: 'Message content or file required' });
+            return;
+          }
 
-        const newMsg = await prisma.chat_Messages.create({
-          data: {
-            workspace_id: workspaceId || null,
-            channel_id: channelId || null,
-            conversation_id: conversationId || null,
-            user_id: user.id,
-            message: message || '',
-            type: type || (fileUrl ? 'FILE' : 'TEXT'),
-            file_url: fileUrl || null,
-            file_name: fileName || null,
-            file_size: fileSize || null,
-            mime_type: mimeType || null,
-            reply_to_id: replyToId || null,
-          },
-          include: {
-            user: {
-              select: {
-                id: true,
-                full_name: true,
-                avatar_url: true,
-                role: true,
-                student_code: true,
-                instructor_code: true,
-              },
+          const newMsg = await prisma.chat_Messages.create({
+            data: {
+              workspace_id: workspaceId || null,
+              channel_id: channelId || null,
+              conversation_id: conversationId || null,
+              user_id: user.id,
+              message: message || '',
+              type: type || (fileUrl ? 'FILE' : 'TEXT'),
+              file_url: fileUrl || null,
+              file_name: fileName || null,
+              file_size: fileSize || null,
+              mime_type: mimeType || null,
+              reply_to_id: replyToId || null,
             },
-            reply_to: {
-              include: {
-                user: {
-                  select: {
-                    id: true,
-                    full_name: true,
-                  },
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  full_name: true,
+                  avatar_url: true,
+                  role: true,
+                  student_code: true,
+                  instructor_code: true,
+                },
+              },
+              reply_to: {
+                include: {
+                  user: { select: { id: true, full_name: true } },
                 },
               },
             },
-          },
-        });
+          });
 
-        // Determine destination room
-        const room = workspaceId
-          ? `workspace:${workspaceId}`
-          : conversationId
-          ? `conv:${conversationId}`
-          : null;
+          // Broadcast to the correct room
+          // Workspace channel messages → broadcast to workspace room so all channel members see them
+          const room = workspaceId
+            ? `workspace:${workspaceId}`
+            : conversationId
+            ? `conv:${conversationId}`
+            : null;
 
-        if (room) {
-          io.to(room).emit('new_message', newMsg);
+          if (room) {
+            io.to(room).emit('new_message', newMsg);
+          }
+
+          // Update conversation last_activity_at
+          if (conversationId) {
+            await prisma.direct_Conversations.update({
+              where: { id: conversationId },
+              data: {
+                last_message_id: newMsg.id,
+                last_activity_at: new Date(),
+              },
+            }).catch(() => {});
+          }
+
+          // Contribution tracking: +1 point per meaningful message (> 10 chars) in workspace
+          if (workspaceId && message && message.trim().length > 10) {
+            await addContributionPoints(workspaceId, user.id, 1);
+          }
+
+          if (ack) ack({ success: true, data: newMsg });
+        } catch (err: any) {
+          console.error('Error sending message:', err);
+          if (ack) ack({ success: false, error: err.message });
         }
-
-        // If direct conversation, update last_activity_at
-        if (conversationId) {
-          await prisma.direct_Conversations.update({
-            where: { id: conversationId },
-            data: {
-              last_message_id: newMsg.id,
-              last_activity_at: new Date(),
-            },
-          }).catch(() => {});
-        }
-
-        if (ack) ack({ success: true, data: newMsg });
-      } catch (err: any) {
-        console.error('Error sending message:', err);
-        if (ack) ack({ success: false, error: err.message });
       }
-    });
+    );
 
+    // ─── TYPING INDICATORS ─────────────────────────────
+    // FIX: Include conversationId/workspaceId in emitted payload so frontend can match
     socket.on('typing_start', (data: { workspaceId?: string; conversationId?: string }) => {
-      const room = data.workspaceId ? `workspace:${data.workspaceId}` : data.conversationId ? `conv:${data.conversationId}` : null;
+      const room = data.workspaceId
+        ? `workspace:${data.workspaceId}`
+        : data.conversationId
+        ? `conv:${data.conversationId}`
+        : null;
+
       if (room) {
         socket.to(room).emit('user_typing_status', {
           userId: user.id,
           userName: user.full_name,
           avatarUrl: user.avatar_url,
           isTyping: true,
+          workspaceId: data.workspaceId || null,
+          conversationId: data.conversationId || null,
         });
       }
     });
 
     socket.on('typing_stop', (data: { workspaceId?: string; conversationId?: string }) => {
-      const room = data.workspaceId ? `workspace:${data.workspaceId}` : data.conversationId ? `conv:${data.conversationId}` : null;
+      const room = data.workspaceId
+        ? `workspace:${data.workspaceId}`
+        : data.conversationId
+        ? `conv:${data.conversationId}`
+        : null;
+
       if (room) {
         socket.to(room).emit('user_typing_status', {
           userId: user.id,
           userName: user.full_name,
           isTyping: false,
+          workspaceId: data.workspaceId || null,
+          conversationId: data.conversationId || null,
         });
       }
     });
 
-    socket.on('pin_message', async (data: { messageId: string; workspaceId?: string; conversationId?: string; isPinned: boolean }) => {
-      try {
-        const updated = await prisma.chat_Messages.update({
-          where: { id: data.messageId },
-          data: {
-            is_pinned: data.isPinned,
-            pinned_at: data.isPinned ? new Date() : null,
-            pinned_by: data.isPinned ? user.id : null,
-          },
-          include: {
-            user: {
-              select: { id: true, full_name: true, avatar_url: true, role: true },
-            },
-          },
-        });
-
-        const room = data.workspaceId ? `workspace:${data.workspaceId}` : data.conversationId ? `conv:${data.conversationId}` : null;
-        if (room) {
-          io.to(room).emit('message_pinned_banner', updated);
-        }
-      } catch (err: any) {
-        console.error('Error pinning message:', err);
-      }
-    });
-
-    socket.on('delete_message', async (data: { messageId: string; workspaceId?: string; conversationId?: string }) => {
-      try {
-        await prisma.chat_Messages.update({
-          where: { id: data.messageId },
-          data: { is_deleted: true },
-        });
-
-        const room = data.workspaceId ? `workspace:${data.workspaceId}` : data.conversationId ? `conv:${data.conversationId}` : null;
-        if (room) {
-          io.to(room).emit('message_deleted', { messageId: data.messageId });
-        }
-      } catch (err: any) {
-        console.error('Error deleting message:', err);
-      }
-    });
-
-    socket.on('react_message', async (data: { messageId: string; emoji: string; workspaceId?: string; conversationId?: string }) => {
-      try {
-        const msg = await prisma.chat_Messages.findUnique({
-          where: { id: data.messageId },
-        });
-        if (!msg) return;
-
-        let reactions = (msg.reactions as Record<string, string[]>) || {};
-        if (typeof reactions !== 'object' || Array.isArray(reactions)) reactions = {};
-
-        const userList = reactions[data.emoji] || [];
-        const index = userList.indexOf(user.id);
-        if (index > -1) {
-          userList.splice(index, 1);
-        } else {
-          userList.push(user.id);
-        }
-        reactions[data.emoji] = userList;
-
-        const updated = await prisma.chat_Messages.update({
-          where: { id: data.messageId },
-          data: { reactions },
-        });
-
-        const room = data.workspaceId ? `workspace:${data.workspaceId}` : data.conversationId ? `conv:${data.conversationId}` : null;
-        if (room) {
-          io.to(room).emit('message_reaction_updated', {
-            messageId: data.messageId,
-            reactions: updated.reactions,
-          });
-        }
-      } catch (err: any) {
-        console.error('Error reacting to message:', err);
-      }
-    });
-
-    socket.on('cast_vote', async (data: { pollId: string; optionId: string; workspaceId?: string; conversationId?: string }) => {
-      try {
-        const existingVote = await prisma.poll_Votes.findUnique({
-          where: {
-            option_id_user_id: {
-              option_id: data.optionId,
-              user_id: user.id,
-            },
-          },
-        });
-
-        if (existingVote) {
-          await prisma.poll_Votes.delete({
-            where: { id: existingVote.id },
-          });
-        } else {
-          await prisma.poll_Votes.create({
+    // ─── PIN MESSAGE ─────────────────────────────────
+    // FIX: Include conversationId/workspaceId in emitted payload
+    socket.on(
+      'pin_message',
+      async (data: {
+        messageId: string;
+        workspaceId?: string;
+        conversationId?: string;
+        isPinned: boolean;
+      }) => {
+        try {
+          const updated = await prisma.chat_Messages.update({
+            where: { id: data.messageId },
             data: {
-              option_id: data.optionId,
-              user_id: user.id,
+              is_pinned: data.isPinned,
+              pinned_at: data.isPinned ? new Date() : null,
+              pinned_by: data.isPinned ? user.id : null,
+            },
+            include: {
+              user: { select: { id: true, full_name: true, avatar_url: true, role: true } },
             },
           });
-        }
 
-        const poll = await prisma.polls.findUnique({
-          where: { id: data.pollId },
-          include: {
-            options: {
-              include: {
-                votes: { select: { user_id: true } },
+          const room = data.workspaceId
+            ? `workspace:${data.workspaceId}`
+            : data.conversationId
+            ? `conv:${data.conversationId}`
+            : null;
+
+          if (room) {
+            io.to(room).emit('message_pinned_banner', {
+              ...updated,
+              conversationId: data.conversationId || null,
+              workspaceId: data.workspaceId || null,
+            });
+          }
+        } catch (err: any) {
+          console.error('Error pinning message:', err);
+        }
+      }
+    );
+
+    // ─── DELETE MESSAGE ───────────────────────────────
+    // FIX: Include conversationId in emitted payload
+    socket.on(
+      'delete_message',
+      async (data: { messageId: string; workspaceId?: string; conversationId?: string }) => {
+        try {
+          const msg = await prisma.chat_Messages.findUnique({
+            where: { id: data.messageId },
+            select: { user_id: true },
+          });
+
+          // Permission check: only message author or admin
+          if (msg && msg.user_id !== user.id && user.role !== 'ADMIN') {
+            socket.emit('error_event', { message: 'Permission denied: cannot delete another user\'s message' });
+            return;
+          }
+
+          await prisma.chat_Messages.update({
+            where: { id: data.messageId },
+            data: { is_deleted: true },
+          });
+
+          const room = data.workspaceId
+            ? `workspace:${data.workspaceId}`
+            : data.conversationId
+            ? `conv:${data.conversationId}`
+            : null;
+
+          if (room) {
+            io.to(room).emit('message_deleted', {
+              messageId: data.messageId,
+              conversationId: data.conversationId || null,
+              workspaceId: data.workspaceId || null,
+            });
+          }
+        } catch (err: any) {
+          console.error('Error deleting message:', err);
+        }
+      }
+    );
+
+    // ─── REACT TO MESSAGE ─────────────────────────────
+    // FIX: Include conversationId in emitted payload
+    socket.on(
+      'react_message',
+      async (data: {
+        messageId: string;
+        emoji: string;
+        workspaceId?: string;
+        conversationId?: string;
+      }) => {
+        try {
+          const msg = await prisma.chat_Messages.findUnique({
+            where: { id: data.messageId },
+          });
+          if (!msg) return;
+
+          let reactions = (msg.reactions as Record<string, string[]>) || {};
+          if (typeof reactions !== 'object' || Array.isArray(reactions)) reactions = {};
+
+          const userList = reactions[data.emoji] || [];
+          const index = userList.indexOf(user.id);
+          if (index > -1) {
+            userList.splice(index, 1);
+          } else {
+            userList.push(user.id);
+          }
+          reactions[data.emoji] = userList;
+
+          const updated = await prisma.chat_Messages.update({
+            where: { id: data.messageId },
+            data: { reactions },
+          });
+
+          const room = data.workspaceId
+            ? `workspace:${data.workspaceId}`
+            : data.conversationId
+            ? `conv:${data.conversationId}`
+            : null;
+
+          if (room) {
+            io.to(room).emit('message_reaction_updated', {
+              messageId: data.messageId,
+              reactions: updated.reactions,
+              conversationId: data.conversationId || null,
+              workspaceId: data.workspaceId || null,
+            });
+          }
+        } catch (err: any) {
+          console.error('Error reacting to message:', err);
+        }
+      }
+    );
+
+    // ─── CAST VOTE ────────────────────────────────────
+    // FIX: Wrap result as { poll } matching frontend handler
+    socket.on(
+      'cast_vote',
+      async (data: {
+        pollId: string;
+        optionId: string;
+        workspaceId?: string;
+        conversationId?: string;
+      }) => {
+        try {
+          const existingVote = await prisma.poll_Votes.findUnique({
+            where: {
+              option_id_user_id: {
+                option_id: data.optionId,
+                user_id: user.id,
               },
             },
-            creator: {
-              select: { id: true, full_name: true },
+          });
+
+          if (existingVote) {
+            await prisma.poll_Votes.delete({ where: { id: existingVote.id } });
+          } else {
+            await prisma.poll_Votes.create({
+              data: {
+                option_id: data.optionId,
+                user_id: user.id,
+              },
+            });
+          }
+
+          const poll = await prisma.polls.findUnique({
+            where: { id: data.pollId },
+            include: {
+              options: {
+                include: {
+                  votes: { select: { user_id: true } },
+                },
+              },
+              creator: { select: { id: true, full_name: true } },
             },
-          },
-        });
+          });
 
-        const room = data.workspaceId ? `workspace:${data.workspaceId}` : data.conversationId ? `conv:${data.conversationId}` : null;
-        if (room && poll) {
-          io.to(room).emit('poll_results_updated', poll);
+          const room = data.workspaceId
+            ? `workspace:${data.workspaceId}`
+            : data.conversationId
+            ? `conv:${data.conversationId}`
+            : null;
+
+          if (room && poll) {
+            // FIX: wrap in { poll } object so frontend can destructure `data.poll`
+            io.to(room).emit('poll_results_updated', { poll });
+          }
+        } catch (err: any) {
+          console.error('Error casting vote:', err);
         }
-      } catch (err: any) {
-        console.error('Error casting vote:', err);
       }
-    });
+    );
 
-    // -------------------------------------------------------------
-    // PRESENCE & LIVE CURSORS (Transient - In-Memory only)
-    // -------------------------------------------------------------
+    // ─────────────────────────────────────────────
+    // PRESENCE & LIVE CURSORS (Transient)
+    // ─────────────────────────────────────────────
     socket.on('cursor_move', (data: { workspaceId: string; x: number; y: number }) => {
       if (!data.workspaceId) return;
+      // Throttle is handled on client; relay directly (no DB write)
       socket.to(`workspace:${data.workspaceId}`).emit('remote_cursors', {
         userId: user.id,
         userName: user.full_name,
@@ -377,10 +576,11 @@ export function initSocketIO(httpServer: HttpServer): Server {
       });
     });
 
-    // -------------------------------------------------------------
+    // ─────────────────────────────────────────────
     // INTERACTIVE WHITEBOARD (Performance Optimized)
-    // -------------------------------------------------------------
-    // Live strokes: transient broadcast directly to room without touching DB
+    // ─────────────────────────────────────────────
+
+    // Live freehand strokes: transient, never written to DB
     socket.on('wb_draw_stroke', (data: { workspaceId: string; stroke: any }) => {
       if (!data.workspaceId) return;
       socket.to(`workspace:${data.workspaceId}`).emit('wb_stroke_broadcast', {
@@ -389,152 +589,271 @@ export function initSocketIO(httpServer: HttpServer): Server {
       });
     });
 
-    socket.on('wb_object_change', (data: { workspaceId: string; object: any; action: 'add' | 'update' | 'delete' }) => {
-      if (!data.workspaceId) return;
-      socket.to(`workspace:${data.workspaceId}`).emit('wb_object_updated', {
-        userId: user.id,
-        object: data.object,
-        action: data.action,
-      });
-    });
-
-    // Debounced or on-demand snapshot save to PostgreSQL
-    socket.on('wb_save_snapshot', async (data: { workspaceId: string; canvasData: any }, ack?: (res: any) => void) => {
-      try {
+    // Object mutations (shapes, sticky notes, etc.): transient broadcast
+    socket.on(
+      'wb_object_change',
+      (data: { workspaceId: string; object: any; action: 'add' | 'update' | 'delete' }) => {
         if (!data.workspaceId) return;
-        const updatedCanvas = await prisma.workspace_Canvas.upsert({
-          where: { workspace_id: data.workspaceId },
-          update: {
-            canvas_data: data.canvasData,
-            last_modified_by: user.id,
-          },
-          create: {
-            workspace_id: data.workspaceId,
-            canvas_data: data.canvasData,
-            last_modified_by: user.id,
-          },
+        socket.to(`workspace:${data.workspaceId}`).emit('wb_object_updated', {
+          userId: user.id,
+          object: data.object,
+          action: data.action,
         });
-
-        socket.to(`workspace:${data.workspaceId}`).emit('wb_snapshot_persisted', updatedCanvas);
-        if (ack) ack({ success: true, data: updatedCanvas });
-      } catch (err: any) {
-        console.error('Error saving whiteboard snapshot:', err);
-        if (ack) ack({ success: false, error: err.message });
       }
-    });
+    );
 
-    // -------------------------------------------------------------
+    // Debounced/on-demand snapshot save to PostgreSQL
+    socket.on(
+      'wb_save_snapshot',
+      async (data: { workspaceId: string; canvasData: any }, ack?: (res: any) => void) => {
+        try {
+          if (!data.workspaceId) return;
+          const updatedCanvas = await prisma.workspace_Canvas.upsert({
+            where: { workspace_id: data.workspaceId },
+            update: {
+              canvas_data: data.canvasData,
+              last_modified_by: user.id,
+            },
+            create: {
+              workspace_id: data.workspaceId,
+              canvas_data: data.canvasData,
+              last_modified_by: user.id,
+            },
+          });
+
+          // Notify other clients that snapshot was saved
+          socket.to(`workspace:${data.workspaceId}`).emit('wb_snapshot_persisted', updatedCanvas);
+
+          // Contribution: +5 for whiteboard contribution
+          await addContributionPoints(data.workspaceId, user.id, 5);
+
+          if (ack) ack({ success: true, data: updatedCanvas });
+        } catch (err: any) {
+          console.error('Error saving whiteboard snapshot:', err);
+          if (ack) ack({ success: false, error: err.message });
+        }
+      }
+    );
+
+    // ─────────────────────────────────────────────
     // COLLABORATIVE LIVE DOCS
-    // -------------------------------------------------------------
-    socket.on('doc_delta_update', (data: { workspaceId: string; noteId: string; delta: any; content: string }) => {
-      if (!data.workspaceId) return;
-      socket.to(`workspace:${data.workspaceId}`).emit('doc_remote_delta', {
-        userId: user.id,
-        userName: user.full_name,
-        noteId: data.noteId,
-        delta: data.delta,
-        content: data.content,
-      });
-    });
+    // ─────────────────────────────────────────────
 
-    socket.on('doc_save', async (data: { noteId: string; title: string; content: string; contentState?: any }, ack?: (res: any) => void) => {
-      try {
-        const updated = await prisma.shared_Notes.update({
-          where: { id: data.noteId },
-          data: {
-            title: data.title,
-            content: data.content,
-            content_state: data.contentState || null,
-            last_edited_by: user.id,
-          },
+    // Broadcast text delta to co-editors (transient, no DB write)
+    socket.on(
+      'doc_delta_update',
+      (data: { workspaceId: string; noteId: string; delta: any; content: string }) => {
+        if (!data.workspaceId) return;
+        socket.to(`workspace:${data.workspaceId}`).emit('doc_remote_delta', {
+          userId: user.id,
+          userName: user.full_name,
+          noteId: data.noteId,
+          delta: data.delta,
+          content: data.content,
         });
-        if (ack) ack({ success: true, data: updated });
-      } catch (err: any) {
-        console.error('Error saving doc:', err);
-        if (ack) ack({ success: false, error: err.message });
       }
-    });
+    );
 
-    // -------------------------------------------------------------
+    // Broadcast cursor/selection position in document (transient)
+    socket.on(
+      'doc_selection_change',
+      (data: { workspaceId: string; noteId: string; selectionStart: number; selectionEnd: number }) => {
+        if (!data.workspaceId) return;
+        socket.to(`workspace:${data.workspaceId}`).emit('doc_remote_selection', {
+          userId: user.id,
+          userName: user.full_name,
+          noteId: data.noteId,
+          selectionStart: data.selectionStart,
+          selectionEnd: data.selectionEnd,
+        });
+      }
+    );
+
+    // Persist document snapshot to DB
+    socket.on(
+      'doc_save',
+      async (
+        data: { noteId: string; workspaceId?: string; title: string; content: string; contentState?: any },
+        ack?: (res: any) => void
+      ) => {
+        try {
+          const updated = await prisma.shared_Notes.update({
+            where: { id: data.noteId },
+            data: {
+              title: data.title,
+              content: data.content,
+              content_state: data.contentState || null,
+              last_edited_by: user.id,
+            },
+          });
+
+          // Contribution: +10 for document editing
+          if (data.workspaceId) {
+            await addContributionPoints(data.workspaceId, user.id, 10);
+          }
+
+          if (ack) ack({ success: true, data: updated });
+        } catch (err: any) {
+          console.error('Error saving doc:', err);
+          if (ack) ack({ success: false, error: err.message });
+        }
+      }
+    );
+
+    // ─────────────────────────────────────────────
     // KANBAN TASKS
-    // -------------------------------------------------------------
-    socket.on('create_task', async (data: {
-      workspaceId: string;
-      title: string;
-      description?: string;
-      status?: any;
-      priority?: any;
-      assigneeId?: string;
-      dueDate?: string;
-    }, ack?: (res: any) => void) => {
-      try {
-        const newTask = await prisma.workspace_Tasks.create({
-          data: {
-            workspace_id: data.workspaceId,
-            title: data.title,
-            description: data.description || null,
-            status: data.status || 'TODO',
-            priority: data.priority || 'MEDIUM',
-            assignee_id: data.assigneeId || null,
-            due_date: data.dueDate ? new Date(data.dueDate) : null,
-            created_by: user.id,
-          },
-          include: {
-            assignee: {
-              select: { id: true, full_name: true, avatar_url: true },
+    // ─────────────────────────────────────────────
+    socket.on(
+      'create_task',
+      async (
+        data: {
+          workspaceId: string;
+          title: string;
+          description?: string;
+          status?: any;
+          priority?: any;
+          assigneeId?: string;
+          dueDate?: string;
+        },
+        ack?: (res: any) => void
+      ) => {
+        try {
+          const newTask = await prisma.workspace_Tasks.create({
+            data: {
+              workspace_id: data.workspaceId,
+              title: data.title,
+              description: data.description || null,
+              status: data.status || 'TODO',
+              priority: data.priority || 'MEDIUM',
+              assignee_id: data.assigneeId || null,
+              due_date: data.dueDate ? new Date(data.dueDate) : null,
+              created_by: user.id,
             },
-            creator: {
-              select: { id: true, full_name: true },
+            include: {
+              assignee: { select: { id: true, full_name: true, avatar_url: true } },
+              creator: { select: { id: true, full_name: true } },
             },
-          },
-        });
+          });
 
-        io.to(`workspace:${data.workspaceId}`).emit('task_created_sync', newTask);
-        if (ack) ack({ success: true, data: newTask });
-      } catch (err: any) {
-        console.error('Error creating task:', err);
-        if (ack) ack({ success: false, error: err.message });
+          io.to(`workspace:${data.workspaceId}`).emit('task_created_sync', newTask);
+
+          // Notify the assigned user personally
+          if (data.assigneeId && data.assigneeId !== user.id) {
+            io.to(`user:${data.assigneeId}`).emit('task_assigned_to_me', {
+              task: newTask,
+              assignedBy: { id: user.id, full_name: user.full_name },
+            });
+          }
+
+          if (ack) ack({ success: true, data: newTask });
+        } catch (err: any) {
+          console.error('Error creating task:', err);
+          if (ack) ack({ success: false, error: err.message });
+        }
       }
-    });
+    );
 
-    socket.on('task_status_change', async (data: { workspaceId: string; taskId: string; newStatus: any }, ack?: (res: any) => void) => {
-      try {
-        const updatedTask = await prisma.workspace_Tasks.update({
-          where: { id: data.taskId },
-          data: {
-            status: data.newStatus,
-            completed_at: data.newStatus === 'DONE' ? new Date() : null,
-          },
-          include: {
-            assignee: {
-              select: { id: true, full_name: true, avatar_url: true },
+    socket.on(
+      'task_status_change',
+      async (
+        data: { workspaceId: string; taskId: string; newStatus: any },
+        ack?: (res: any) => void
+      ) => {
+        try {
+          const updatedTask = await prisma.workspace_Tasks.update({
+            where: { id: data.taskId },
+            data: {
+              status: data.newStatus,
+              completed_at: data.newStatus === 'DONE' ? new Date() : null,
             },
-          },
-        });
+            include: {
+              assignee: { select: { id: true, full_name: true, avatar_url: true } },
+              creator: { select: { id: true, full_name: true } },
+            },
+          });
 
-        io.to(`workspace:${data.workspaceId}`).emit('task_moved_column', updatedTask);
-        if (ack) ack({ success: true, data: updatedTask });
-      } catch (err: any) {
-        console.error('Error moving task:', err);
-        if (ack) ack({ success: false, error: err.message });
+          io.to(`workspace:${data.workspaceId}`).emit('task_moved_column', updatedTask);
+
+          // Contribution: +15 for completing a task on time
+          if (data.newStatus === 'DONE') {
+            const assigneeId = updatedTask.assignee?.id || user.id;
+            await addContributionPoints(data.workspaceId, assigneeId, 15);
+          }
+
+          if (ack) ack({ success: true, data: updatedTask });
+        } catch (err: any) {
+          console.error('Error moving task:', err);
+          if (ack) ack({ success: false, error: err.message });
+        }
       }
-    });
+    );
 
-    // -------------------------------------------------------------
+    // Update task fields (title, description, priority, assignee, dueDate)
+    socket.on(
+      'update_task',
+      async (
+        data: {
+          workspaceId: string;
+          taskId: string;
+          title?: string;
+          description?: string;
+          priority?: any;
+          assigneeId?: string | null;
+          dueDate?: string | null;
+        },
+        ack?: (res: any) => void
+      ) => {
+        try {
+          const updatedTask = await prisma.workspace_Tasks.update({
+            where: { id: data.taskId },
+            data: {
+              ...(data.title !== undefined && { title: data.title }),
+              ...(data.description !== undefined && { description: data.description }),
+              ...(data.priority !== undefined && { priority: data.priority }),
+              ...(data.assigneeId !== undefined && { assignee_id: data.assigneeId }),
+              ...(data.dueDate !== undefined && {
+                due_date: data.dueDate ? new Date(data.dueDate) : null,
+              }),
+            },
+            include: {
+              assignee: { select: { id: true, full_name: true, avatar_url: true } },
+              creator: { select: { id: true, full_name: true } },
+            },
+          });
+
+          io.to(`workspace:${data.workspaceId}`).emit('task_updated', updatedTask);
+          if (ack) ack({ success: true, data: updatedTask });
+        } catch (err: any) {
+          console.error('Error updating task:', err);
+          if (ack) ack({ success: false, error: err.message });
+        }
+      }
+    );
+
+    // ─────────────────────────────────────────────
     // JITSI MEET IN-APP NOTIFICATION
-    // -------------------------------------------------------------
+    // ─────────────────────────────────────────────
     socket.on('meeting_call_initiate', (data: { workspaceId: string; roomCode: string }) => {
       if (!data.workspaceId) return;
-      socket.to(`workspace:${data.workspaceId}`).emit('meeting_incoming_banner', {
-        caller: user,
+
+      const payload = {
+        caller: {
+          id: user.id,
+          full_name: user.full_name,
+          avatar_url: user.avatar_url,
+        },
         roomCode: data.roomCode,
+        workspaceId: data.workspaceId,
         startedAt: new Date(),
-      });
+      };
+
+      // Notify all members in the workspace room
+      socket.to(`workspace:${data.workspaceId}`).emit('meeting_incoming_banner', payload);
     });
 
-    // -------------------------------------------------------------
+    // ─────────────────────────────────────────────
     // DISCONNECT
-    // -------------------------------------------------------------
+    // ─────────────────────────────────────────────
     socket.on('disconnect', () => {
       console.log(`🔌 [Socket Disconnected] ${user.full_name} (${user.id})`);
     });
