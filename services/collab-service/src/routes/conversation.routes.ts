@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { Server } from 'socket.io';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
+import { createWorkspaceBundle } from '../services/workspace-sync.service';
 
 const router = Router();
 router.use(authenticateToken);
@@ -276,44 +277,12 @@ router.post('/group', async (req: AuthenticatedRequest, res: Response) => {
 
     // Optional: Synchronize with Collaborative Workspace
     if (createWorkspace) {
-      const newWs = await prisma.workspaces.create({
-        data: {
-          name: title.trim(),
-          description: description || `Không gian cộng tác nhóm "${title.trim()}"`,
-          course_id: courseId || null,
-          created_by: userId,
-          workspace_type: 'COURSE_GROUP',
-          jitsi_room_code: `LMS_Group_${Date.now()}`,
-          members: {
-            create: [
-              { user_id: userId, role: 'OWNER' },
-              ...otherMembers.map((id) => ({
-                user_id: id,
-                role: 'MEMBER' as const,
-              })),
-            ],
-          },
-          channels: {
-            create: [
-              { name: 'chung', is_default: true, description: 'Kênh trao đổi chung của nhóm' },
-            ],
-          },
-          notes: {
-            create: [
-              {
-                author_id: userId,
-                title: 'Tài liệu nhóm ban đầu',
-                content: `# ${title.trim()}\n\nKhông gian ghi chú và tài liệu làm việc chung của nhóm.`,
-              },
-            ],
-          },
-          canvas: {
-            create: {
-              title: 'Bảng trắng sơ đồ nhóm',
-              last_modified_by: userId,
-            },
-          },
-        },
+      const newWs = await createWorkspaceBundle({
+        name: title.trim(),
+        description: description || `Không gian cộng tác nhóm "${title.trim()}"`,
+        courseId,
+        createdBy: userId,
+        memberIds: otherMembers,
       });
       workspaceId = newWs.id;
     }
@@ -474,11 +443,24 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
       return res.status(403).json({ success: false, message: 'Bạn không có quyền xóa thành viên này.' });
     }
 
+    const conv = await prisma.direct_Conversations.findUnique({
+      where: { id },
+      select: { workspace_id: true },
+    });
+
     await prisma.direct_Conversation_Members.delete({
       where: {
         conversation_id_user_id: { conversation_id: id, user_id: targetUserId },
       },
     });
+
+    // If synced with a workspace, remove them from there too.
+    if (conv?.workspace_id) {
+      await prisma.workspace_Members.delete({
+        where: { workspace_id_user_id: { workspace_id: conv.workspace_id, user_id: targetUserId } },
+      }).catch(() => {});
+      getIO(req)?.to(`workspace:${conv.workspace_id}`).emit('member_removed', { workspaceId: conv.workspace_id, userId: targetUserId });
+    }
 
     getIO(req)?.to(`conv:${id}`).emit('conversation_member_removed', { conversationId: id, userId: targetUserId });
 
@@ -508,40 +490,26 @@ router.post('/:id/link-workspace', async (req: AuthenticatedRequest, res: Respon
     let targetWsId = workspaceId;
 
     if (createNew) {
-      const newWs = await prisma.workspaces.create({
-        data: {
-          name: conv.title || 'Không Gian Cộng Tác Nhóm',
-          description: `Không gian cộng tác tự động đồng bộ từ nhóm chat`,
-          course_id: courseId || null,
-          created_by: userId,
-          workspace_type: 'COURSE_GROUP',
-          jitsi_room_code: `LMS_Group_${Date.now()}`,
-          members: {
-            create: conv.members.map((m) => ({
-              user_id: m.user_id,
-              role: m.role || 'MEMBER',
-            })),
-          },
-          channels: {
-            create: [{ name: 'chung', is_default: true, description: 'Kênh trao đổi chung' }],
-          },
-          notes: {
-            create: [
-              {
-                author_id: userId,
-                title: 'Tài liệu cộng tác nhóm',
-                content: `# ${conv.title || 'Tài liệu nhóm'}\n\nGhi chú và phân công làm việc.`,
-              },
-            ],
-          },
-          canvas: {
-            create: {
-              title: 'Bảng trắng sơ đồ nhóm',
-              last_modified_by: userId,
-            },
-          },
-        },
+      const newWs = await createWorkspaceBundle({
+        name: conv.title || 'Không Gian Cộng Tác Nhóm',
+        description: 'Không gian cộng tác tự động đồng bộ từ nhóm chat',
+        courseId,
+        createdBy: userId,
+        memberIds: conv.members.map((m) => m.user_id),
       });
+
+      // Preserve each member's existing group-chat role (DEPUTY/MENTOR) in the new workspace.
+      await Promise.all(
+        conv.members
+          .filter((m) => m.user_id !== userId && m.role && m.role !== 'MEMBER')
+          .map((m) =>
+            prisma.workspace_Members.update({
+              where: { workspace_id_user_id: { workspace_id: newWs.id, user_id: m.user_id } },
+              data: { role: m.role },
+            }).catch(() => {})
+          )
+      );
+
       targetWsId = newWs.id;
     }
 
