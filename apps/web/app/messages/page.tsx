@@ -1417,18 +1417,38 @@ export default function MessagesPage() {
           {/* Header */}
           <div className="p-3.5 border-b border-slate-200 flex items-center justify-between bg-white shadow-xs flex-shrink-0 z-10">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden shadow-xs">
-                {selectedConv.avatar_url ? (
-                  <img src={selectedConv.avatar_url} alt="" className="w-full h-full object-cover" />
-                ) : selectedConv.type === 'GROUP' ? (
-                  <Users className="w-5 h-5 text-white" />
-                ) : (
-                  selectedConv.title?.charAt(0) || 'U'
-                )}
-              </div>
+              {selectedConv.type !== 'GROUP' && selectedConv.otherUser?.id ? (
+                <Link
+                  href={`/profile/${selectedConv.otherUser.id}`}
+                  className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden shadow-xs hover:ring-2 hover:ring-indigo-300 transition"
+                  title={`Xem hồ sơ ${selectedConv.title || ''}`}
+                >
+                  {selectedConv.avatar_url ? (
+                    <img src={selectedConv.avatar_url} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    selectedConv.title?.charAt(0) || 'U'
+                  )}
+                </Link>
+              ) : (
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden shadow-xs">
+                  {selectedConv.avatar_url ? (
+                    <img src={selectedConv.avatar_url} alt="" className="w-full h-full object-cover" />
+                  ) : selectedConv.type === 'GROUP' ? (
+                    <Users className="w-5 h-5 text-white" />
+                  ) : (
+                    selectedConv.title?.charAt(0) || 'U'
+                  )}
+                </div>
+              )}
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="font-bold text-sm text-slate-900">{selectedConv.title}</h2>
+                  {selectedConv.type !== 'GROUP' && selectedConv.otherUser?.id ? (
+                    <Link href={`/profile/${selectedConv.otherUser.id}`} className="font-bold text-sm text-slate-900 hover:text-indigo-600 hover:underline">
+                      {selectedConv.title}
+                    </Link>
+                  ) : (
+                    <h2 className="font-bold text-sm text-slate-900">{selectedConv.title}</h2>
+                  )}
                   {selectedConv.type === 'GROUP' ? (
                     <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-indigo-50 text-indigo-700">
                       {selectedConv.membersCount || selectedConv.members?.length || 2} thành viên
@@ -1953,16 +1973,33 @@ export default function MessagesPage() {
       {showRightDrawer && selectedConv && (
         <div className="w-80 md:w-88 bg-white border-l border-slate-200 p-5 flex flex-col overflow-y-auto animate-in slide-in-from-right-10 duration-200">
           <div className="text-center pb-5 border-b border-slate-100">
-            <div className="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-2xl shadow-md mb-3 overflow-hidden">
-              {selectedConv.avatar_url ? (
-                <img src={selectedConv.avatar_url} alt="" className="w-full h-full object-cover" />
-              ) : selectedConv.type === 'GROUP' ? (
-                <Users className="w-8 h-8 text-white" />
-              ) : (
-                selectedConv.title?.charAt(0) || 'U'
-              )}
-            </div>
-            <h3 className="font-bold text-sm text-slate-800">{selectedConv.title}</h3>
+            {selectedConv.type !== 'GROUP' && selectedConv.otherUser?.id ? (
+              <Link href={`/profile/${selectedConv.otherUser.id}`} className="group/profile block">
+                <div className="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-2xl shadow-md mb-3 overflow-hidden group-hover/profile:ring-4 group-hover/profile:ring-indigo-200 transition">
+                  {selectedConv.avatar_url ? (
+                    <img src={selectedConv.avatar_url} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    selectedConv.title?.charAt(0) || 'U'
+                  )}
+                </div>
+                <h3 className="font-bold text-sm text-slate-800 group-hover/profile:text-indigo-600 group-hover/profile:underline">
+                  {selectedConv.title}
+                </h3>
+              </Link>
+            ) : (
+              <>
+                <div className="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-2xl shadow-md mb-3 overflow-hidden">
+                  {selectedConv.avatar_url ? (
+                    <img src={selectedConv.avatar_url} alt="" className="w-full h-full object-cover" />
+                  ) : selectedConv.type === 'GROUP' ? (
+                    <Users className="w-8 h-8 text-white" />
+                  ) : (
+                    selectedConv.title?.charAt(0) || 'U'
+                  )}
+                </div>
+                <h3 className="font-bold text-sm text-slate-800">{selectedConv.title}</h3>
+              </>
+            )}
             {selectedConv.type === 'GROUP' ? (
               <p className="text-xs text-slate-500 mt-1">
                 Nhóm chat • {selectedConv.members?.length || 2} thành viên
@@ -2203,7 +2240,7 @@ export default function MessagesPage() {
                   const canRemoveThis = isConvManager(selectedConv) && m.user_id !== user?.id && m.role !== 'OWNER';
                   return (
                     <div key={m.id} className="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-50 group">
-                      <div className="flex items-center gap-2 min-w-0">
+                      <Link href={`/profile/${m.user_id}`} className="flex items-center gap-2 min-w-0 hover:opacity-80">
                         <div className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold flex-shrink-0">
                           {m.user?.avatar_url ? (
                             <img src={m.user.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
@@ -2212,10 +2249,10 @@ export default function MessagesPage() {
                           )}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-semibold text-slate-800 truncate">{m.user?.full_name}</p>
+                          <p className="text-xs font-semibold text-slate-800 truncate hover:text-indigo-600 hover:underline">{m.user?.full_name}</p>
                           <p className="text-[10px] text-slate-400 truncate">{m.user?.email}</p>
                         </div>
-                      </div>
+                      </Link>
 
                       <div className="flex items-center gap-1.5 flex-shrink-0">
                         {m.role === 'OWNER' && (
