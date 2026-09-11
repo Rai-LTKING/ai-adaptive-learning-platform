@@ -6,6 +6,7 @@ import { useAuth } from '../../../lib/auth-context';
 import { useSocket } from '../../../lib/socket-context';
 import { useModal } from '../../../lib/modal-context';
 import { fetchCollabApi, uploadFileApi } from '../../../lib/api';
+import MediaLightbox, { LightboxMedia } from '../../../components/MediaLightbox';
 import Link from 'next/link';
 import {
   MessageSquare,
@@ -97,6 +98,7 @@ export default function WorkspaceDetailPage() {
   const [isRecording, setIsRecording] = useState(false);
   const [pinnedMessagesList, setPinnedMessagesList] = useState<any[]>([]);
   const [showPinnedPanel, setShowPinnedPanel] = useState(false);
+  const [viewerMedia, setViewerMedia] = useState<LightboxMedia | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -1237,26 +1239,42 @@ export default function WorkspaceDetailPage() {
                             // the attachment as if nothing happened.
                             <p className="whitespace-pre-wrap">Tin nhắn đã bị thu hồi</p>
                           ) : m.type === 'IMAGE' && m.file_url ? (
-                            <div className="mb-1 rounded-xl overflow-hidden max-w-sm">
+                            <button
+                              type="button"
+                              onClick={() => setViewerMedia({ url: m.file_url, type: 'image', name: m.file_name })}
+                              className="mb-1 rounded-xl overflow-hidden max-w-sm block cursor-zoom-in"
+                            >
                               <img src={m.file_url} alt="Attachment" className="w-full object-cover rounded-xl" />
-                            </div>
+                            </button>
                           ) : m.type === 'AUDIO' && m.file_url ? (
                             <div className="py-1">
                               <audio controls src={m.file_url} className="h-8 max-w-[240px]" />
                             </div>
+                          ) : m.type === 'FILE' && m.file_url && m.mime_type?.startsWith('video/') ? (
+                            <button
+                              type="button"
+                              onClick={() => setViewerMedia({ url: m.file_url, type: 'video', name: m.file_name })}
+                              className="mb-1 rounded-xl overflow-hidden max-w-sm block relative cursor-pointer group/video"
+                            >
+                              <video src={m.file_url} className="w-full rounded-xl pointer-events-none" />
+                              <span className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover/video:bg-black/30 transition">
+                                <span className="w-10 h-10 rounded-full bg-white/90 flex items-center justify-center">
+                                  <Film className="w-5 h-5 text-slate-800" />
+                                </span>
+                              </span>
+                            </button>
                           ) : m.type === 'FILE' && m.file_url ? (
-                            <a
-                              href={m.file_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex items-center gap-2 p-2 bg-black/20 rounded-xl hover:underline"
+                            <button
+                              type="button"
+                              onClick={() => setViewerMedia({ url: m.file_url, type: 'file', name: m.file_name })}
+                              className="flex items-center gap-2 p-2 bg-black/20 rounded-xl hover:underline text-left w-full"
                             >
                               <FileText className="w-5 h-5" />
                               <div className="text-left">
                                 <p className="font-semibold text-xs truncate max-w-[200px]">{m.file_name || 'Tệp đính kèm'}</p>
                                 {m.file_size && <p className="text-[10px] opacity-75">{(m.file_size / 1024).toFixed(1)} KB</p>}
                               </div>
-                            </a>
+                            </button>
                           ) : (
                             <p className="whitespace-pre-wrap">{m.message}</p>
                           )}
@@ -1461,6 +1479,8 @@ export default function WorkspaceDetailPage() {
               </form>
             </div>
           )}
+
+          <MediaLightbox media={viewerMedia} onClose={() => setViewerMedia(null)} />
 
           {/* Dedicated Pinned Messages Panel */}
           {showPinnedPanel && (
@@ -1877,40 +1897,58 @@ export default function WorkspaceDetailPage() {
               ) : mediaTab === 'images' ? (
                 <div className="grid grid-cols-4 md:grid-cols-6 gap-2">
                   {mediaItems.map((m) => (
-                    <a
+                    <button
                       key={m.id}
-                      href={m.file_url}
-                      target="_blank"
-                      rel="noreferrer"
+                      type="button"
+                      onClick={() => setViewerMedia({ url: m.file_url, type: 'image', name: m.file_name })}
                       className="aspect-square rounded-xl overflow-hidden bg-slate-800 border border-slate-700/60"
                     >
                       <img src={m.file_url} alt="" className="w-full h-full object-cover hover:scale-105 transition" />
-                    </a>
+                    </button>
                   ))}
                 </div>
               ) : (
                 <div className="space-y-1.5 max-w-2xl">
-                  {mediaItems.map((m) => (
-                    <a
-                      key={m.id}
-                      href={mediaTab === 'links' ? undefined : m.file_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center gap-3 p-3 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/50 text-xs text-slate-300 transition"
-                    >
-                      {mediaTab === 'videos' ? (
-                        <Film className="w-4 h-4 flex-shrink-0 text-slate-400" />
-                      ) : mediaTab === 'files' ? (
-                        <FileText className="w-4 h-4 flex-shrink-0 text-slate-400" />
-                      ) : (
+                  {mediaItems.map((m) =>
+                    mediaTab === 'links' ? (
+                      <a
+                        key={m.id}
+                        href={m.message}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-3 p-3 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/50 text-xs text-slate-300 transition"
+                      >
                         <LinkIcon className="w-4 h-4 flex-shrink-0 text-slate-400" />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate">{mediaTab === 'links' ? m.message : m.file_name || m.message}</p>
-                        <p className="text-[10px] text-slate-500">{m.user?.full_name}</p>
-                      </div>
-                    </a>
-                  ))}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate">{m.message}</p>
+                          <p className="text-[10px] text-slate-500">{m.user?.full_name}</p>
+                        </div>
+                      </a>
+                    ) : (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() =>
+                          setViewerMedia({
+                            url: m.file_url,
+                            type: mediaTab === 'videos' ? 'video' : 'file',
+                            name: m.file_name,
+                          })
+                        }
+                        className="flex items-center gap-3 p-3 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/50 text-xs text-slate-300 transition w-full text-left"
+                      >
+                        {mediaTab === 'videos' ? (
+                          <Film className="w-4 h-4 flex-shrink-0 text-slate-400" />
+                        ) : (
+                          <FileText className="w-4 h-4 flex-shrink-0 text-slate-400" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate">{m.file_name || m.message}</p>
+                          <p className="text-[10px] text-slate-500">{m.user?.full_name}</p>
+                        </div>
+                      </button>
+                    )
+                  )}
                 </div>
               )}
 
