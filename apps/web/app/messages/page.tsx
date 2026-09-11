@@ -315,6 +315,14 @@ export default function MessagesPage() {
       );
     };
 
+    // A new 1-1 or group conversation was just created with me as a member (someone searched
+    // me and sent a first message, or added me to a new group). The server already joined my
+    // live sockets to its room server-side, but my sidebar still needs to learn it exists —
+    // without this, it only shows up after a manual refresh.
+    const handleConversationCreated = () => {
+      loadConversations();
+    };
+
     const handleConversationDeleted = (data: { conversationId: string }) => {
       if (selectedConv?.id === data.conversationId) {
         setSelectedConv(null);
@@ -412,6 +420,7 @@ export default function MessagesPage() {
     socket.on('conversation_member_removed', handleMemberRemoved);
     socket.on('conversation_member_role_changed', handleMemberRoleChanged);
     socket.on('conversation_deleted', handleConversationDeleted);
+    socket.on('conversation_created', handleConversationCreated);
     socket.on('conversation_setting_updated', handleConversationSettingUpdated);
 
     return () => {
@@ -425,6 +434,7 @@ export default function MessagesPage() {
       socket.off('conversation_member_removed', handleMemberRemoved);
       socket.off('conversation_member_role_changed', handleMemberRoleChanged);
       socket.off('conversation_deleted', handleConversationDeleted);
+      socket.off('conversation_created', handleConversationCreated);
       socket.off('conversation_setting_updated', handleConversationSettingUpdated);
     };
   }, [socket, selectedConv, user]);
