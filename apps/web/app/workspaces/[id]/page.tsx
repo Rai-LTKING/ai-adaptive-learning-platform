@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '../../../lib/auth-context';
 import { useSocket } from '../../../lib/socket-context';
-import { fetchCollabApi } from '../../../lib/api';
+import { fetchCollabApi, uploadFileApi } from '../../../lib/api';
 import Link from 'next/link';
 import {
   MessageSquare,
@@ -42,7 +42,13 @@ import {
   Link as LinkIcon,
   ExternalLink,
   FolderOpen,
+  MoreVertical,
+  Copy,
+  Check,
+  CornerUpLeft,
 } from 'lucide-react';
+
+const CHAT_EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 
 export default function WorkspaceDetailPage() {
   const params = useParams();
@@ -56,6 +62,9 @@ export default function WorkspaceDetailPage() {
     leaveWorkspace,
     sendMessage,
     sendTyping,
+    pinMessage,
+    deleteMessage,
+    reactMessage,
     sendWhiteboardStroke,
     saveWhiteboardSnapshot,
     sendTaskStatusChange,
@@ -79,6 +88,16 @@ export default function WorkspaceDetailPage() {
   const [messages, setMessages] = useState<any[]>([]);
   const [inputText, setInputText] = useState('');
   const [onlineMembers, setOnlineMembers] = useState<any[]>([]);
+  const [replyingToMessage, setReplyingToMessage] = useState<any | null>(null);
+  const [activeActionMenuMsgId, setActiveActionMenuMsgId] = useState<string | null>(null);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [pinnedMessagesList, setPinnedMessagesList] = useState<any[]>([]);
+  const [showPinnedPanel, setShowPinnedPanel] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
   // Whiteboard states
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -345,6 +364,115 @@ export default function WorkspaceDetailPage() {
     } catch (err) {
       console.error(err);
     }
+    fetchCollabApi(`/api/workspaces/${workspaceId}/channels/${channelId}/pinned-messages`)
+      .then((res) => res.success && setPinnedMessagesList(res.data || []))
+      .catch(() => {});
+  };
+
+  // Pinned message for the top banner — always the most recently pinned (pinned_at desc).
+  const pinnedMessage = pinnedMessagesList.find((m) => !m.is_deleted) || null;
+
+  // Chat message actions (mirrors apps/web/app/messages/page.tsx)
+  const handlePinMessage = (msgId: string) => {
+    setActiveActionMenuMsgId(null);
+    const msg = messages.find((m) => m.id === msgId);
+    pinMessage({ messageId: msgId, isPinned: !msg?.is_pinned, workspaceId });
+  };
+
+  const handleDeleteMessage = (msgId: string) => {
+    setActiveActionMenuMsgId(null);
+    if (!confirm('Bạn có chắc chắn muốn thu hồi tin nhắn này không?')) return;
+    deleteMessage({ messageId: msgId, workspaceId });
+  };
+
+  const handleReactMessage = (msgId: string, emoji: string) => {
+    reactMessage({ messageId: msgId, emoji, workspaceId });
+  };
+
+  const handleCopyMessage = (msgId: string, text: string) => {
+    navigator.clipboard.writeText(text).then(() => {
+      setCopiedMsgId(msgId);
+      setTimeout(() => setCopiedMsgId(null), 1500);
+    });
+  };
+
+  // Upload attachment (image/file)
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !activeChannelId) return;
+
+    setUploadingFile(true);
+    try {
+      const uploadRes = await uploadFileApi(file);
+      await sendMessage({
+        workspaceId,
+        channelId: activeChannelId,
+        message: file.name,
+        type: file.type.startsWith('image/') ? 'IMAGE' : 'FILE',
+        fileUrl: uploadRes.secure_url || uploadRes.url,
+        fileName: file.name,
+        fileSize: file.size,
+        mimeType: file.type,
+        replyToId: replyingToMessage?.id,
+      });
+      setReplyingToMessage(null);
+    } catch (err) {
+      console.error(err);
+      alert('Không thể tải tệp tin lên. Vui lòng thử lại.');
+    } finally {
+      setUploadingFile(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  // Voice recording
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) audioChunksRef.current.push(event.data);
+      };
+
+      mediaRecorder.onstop = async () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const audioFile = new File([audioBlob], `voice-note-${Date.now()}.webm`, { type: 'audio/webm' });
+
+        setUploadingFile(true);
+        try {
+          const uploadRes = await uploadFileApi(audioFile);
+          await sendMessage({
+            workspaceId,
+            channelId: activeChannelId!,
+            message: 'Tin nhắn thoại (Voice Note)',
+            type: 'AUDIO',
+            fileUrl: uploadRes.secure_url || uploadRes.url,
+            fileName: audioFile.name,
+            mimeType: 'audio/webm',
+          });
+        } catch (err) {
+          console.error(err);
+        } finally {
+          setUploadingFile(false);
+        }
+      };
+
+      mediaRecorder.start();
+      setIsRecording(true);
+    } catch (err) {
+      alert('Không thể truy cập microphone của bạn.');
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+      mediaRecorderRef.current.stream.getTracks().forEach((t) => t.stop());
+    }
   };
 
   // 2. Realtime Socket listeners
@@ -355,6 +483,33 @@ export default function WorkspaceDetailPage() {
       if (msg.workspace_id === workspaceId) {
         setMessages((prev) => [...prev, msg]);
       }
+    };
+
+    const handleMessagePinnedBanner = (data: any) => {
+      if (data.workspaceId !== workspaceId) return;
+      setMessages((prev) =>
+        prev.map((m) => (m.id === data.id ? { ...m, is_pinned: data.is_pinned, pinned_at: data.pinned_at, pinned_by: data.pinned_by } : m))
+      );
+      setPinnedMessagesList((prev) => {
+        if (data.is_pinned) {
+          if (prev.some((p) => p.id === data.id)) return prev.map((p) => (p.id === data.id ? data : p));
+          return [data, ...prev];
+        }
+        return prev.filter((p) => p.id !== data.id);
+      });
+    };
+
+    const handleMessageDeleted = (data: { messageId: string; workspaceId: string | null }) => {
+      if (data.workspaceId !== workspaceId) return;
+      setMessages((prev) =>
+        prev.map((m) => (m.id === data.messageId ? { ...m, is_deleted: true, message: 'Tin nhắn đã bị thu hồi' } : m))
+      );
+      setPinnedMessagesList((prev) => prev.filter((p) => p.id !== data.messageId));
+    };
+
+    const handleReactionUpdated = (data: { messageId: string; reactions: any; workspaceId: string | null }) => {
+      if (data.workspaceId !== workspaceId) return;
+      setMessages((prev) => prev.map((m) => (m.id === data.messageId ? { ...m, reactions: data.reactions } : m)));
     };
 
     const handleStrokeBroadcast = (data: any) => {
@@ -431,6 +586,9 @@ export default function WorkspaceDetailPage() {
     };
 
     socket.on('new_message', handleNewMessage);
+    socket.on('message_pinned_banner', handleMessagePinnedBanner);
+    socket.on('message_deleted', handleMessageDeleted);
+    socket.on('message_reaction_updated', handleReactionUpdated);
     socket.on('wb_stroke_broadcast', handleStrokeBroadcast);
     socket.on('task_moved_column', handleTaskMoved);
     socket.on('task_created_sync', handleTaskCreated);
@@ -444,6 +602,9 @@ export default function WorkspaceDetailPage() {
 
     return () => {
       socket.off('new_message', handleNewMessage);
+      socket.off('message_pinned_banner', handleMessagePinnedBanner);
+      socket.off('message_deleted', handleMessageDeleted);
+      socket.off('message_reaction_updated', handleReactionUpdated);
       socket.off('wb_stroke_broadcast', handleStrokeBroadcast);
       socket.off('task_moved_column', handleTaskMoved);
       socket.off('task_created_sync', handleTaskCreated);
@@ -476,7 +637,9 @@ export default function WorkspaceDetailPage() {
         workspaceId,
         channelId: activeChannelId,
         message: text,
+        replyToId: replyingToMessage?.id,
       });
+      setReplyingToMessage(null);
     } catch (err) {
       console.error(err);
     }
@@ -989,14 +1152,36 @@ export default function WorkspaceDetailPage() {
           {/* TAB 1: CHAT */}
           {activeTab === 'chat' && (
             <div className="flex-1 flex flex-col overflow-hidden bg-slate-900">
+              {/* Pinned Message Banner (most recently pinned) */}
+              {pinnedMessage && (
+                <div className="bg-amber-500/10 border-b border-amber-500/30 px-4 py-2 flex items-center justify-between text-xs z-10 flex-shrink-0">
+                  <div className="flex items-center gap-2 overflow-hidden mr-2">
+                    <Pin className="w-3.5 h-3.5 text-amber-400 fill-amber-400 flex-shrink-0" />
+                    <span className="font-semibold text-amber-300 flex-shrink-0">Tin nhắn đã ghim:</span>
+                    <span className="truncate text-amber-100 font-medium">
+                      {pinnedMessage.user?.full_name}: {pinnedMessage.message}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setShowPinnedPanel(true)}
+                    className="text-[11px] text-amber-300 hover:text-amber-100 underline font-semibold flex-shrink-0 ml-2"
+                  >
+                    Xem tất cả ({pinnedMessagesList.length})
+                  </button>
+                </div>
+              )}
+
               {/* Messages Feed */}
-              <div className="flex-1 p-4 overflow-y-auto space-y-3">
+              <div className="flex-1 p-4 overflow-y-auto overflow-x-hidden space-y-3">
                 {messages.map((m) => {
                   const isMe = m.user_id === user?.id;
+                  const isDeleted = m.is_deleted;
+                  const reactions = m.reactions || {};
+                  const reactionKeys = Object.keys(reactions);
                   return (
-                    <div key={m.id} className={`flex gap-2.5 ${isMe ? 'justify-end' : 'justify-start'}`}>
+                    <div key={m.id} className={`group flex gap-2.5 relative min-w-0 ${isMe ? 'justify-end' : 'justify-start'}`}>
                       {!isMe && (
-                        <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0">
+                        <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 overflow-hidden">
                           {m.user?.avatar_url ? (
                             <img src={m.user.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
                           ) : (
@@ -1004,7 +1189,7 @@ export default function WorkspaceDetailPage() {
                           )}
                         </div>
                       )}
-                      <div className={`max-w-[75%] ${isMe ? 'items-end' : 'items-start'}`}>
+                      <div className={`min-w-0 max-w-[75%] flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                         {!isMe && (
                           <div className="flex items-center gap-1.5 mb-1 ml-1">
                             <span className="text-xs font-semibold text-slate-300">{m.user?.full_name}</span>
@@ -1015,27 +1200,192 @@ export default function WorkspaceDetailPage() {
                             )}
                           </div>
                         )}
+
+                        {/* Reply quote block */}
+                        {m.reply_to && !isDeleted && (
+                          <div
+                            className={`mb-1 px-3 py-1.5 rounded-lg border-l-4 text-[11px] max-w-full ${
+                              isMe
+                                ? 'bg-indigo-500/20 border-indigo-500 text-indigo-100'
+                                : 'bg-slate-700/60 border-slate-500 text-slate-200'
+                            }`}
+                          >
+                            <p className="font-semibold text-[10px]">{m.reply_to.user?.full_name || 'Người dùng'}</p>
+                            <p className="truncate opacity-85">{m.reply_to.message}</p>
+                          </div>
+                        )}
+
                         <div
                           className={`px-4 py-2.5 rounded-2xl text-xs leading-relaxed break-words ${
-                            isMe
+                            isDeleted
+                              ? 'bg-slate-800/60 text-slate-500 italic border border-slate-700/60'
+                              : isMe
                               ? 'bg-indigo-600 text-white rounded-tr-none'
                               : 'bg-slate-800 text-slate-100 border border-slate-700/60 rounded-tl-none'
                           }`}
                         >
-                          {m.message}
+                          {m.type === 'IMAGE' && m.file_url ? (
+                            <div className="mb-1 rounded-xl overflow-hidden max-w-sm">
+                              <img src={m.file_url} alt="Attachment" className="w-full object-cover rounded-xl" />
+                            </div>
+                          ) : m.type === 'AUDIO' && m.file_url ? (
+                            <div className="py-1">
+                              <audio controls src={m.file_url} className="h-8 max-w-[240px]" />
+                            </div>
+                          ) : m.type === 'FILE' && m.file_url ? (
+                            <a
+                              href={m.file_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center gap-2 p-2 bg-black/20 rounded-xl hover:underline"
+                            >
+                              <FileText className="w-5 h-5" />
+                              <div className="text-left">
+                                <p className="font-semibold text-xs truncate max-w-[200px]">{m.file_name || 'Tệp đính kèm'}</p>
+                                {m.file_size && <p className="text-[10px] opacity-75">{(m.file_size / 1024).toFixed(1)} KB</p>}
+                              </div>
+                            </a>
+                          ) : (
+                            <p className="whitespace-pre-wrap">{m.message}</p>
+                          )}
                         </div>
-                        <span className="text-[10px] text-slate-500 mt-1 block px-1">
-                          {new Date(m.sent_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
+
+                        {/* Reactions display badges */}
+                        {reactionKeys.length > 0 && !isDeleted && (
+                          <div className="flex flex-wrap gap-1 mt-1 px-1">
+                            {reactionKeys.map((emoji) => {
+                              const count = reactions[emoji]?.length || 0;
+                              const didReact = reactions[emoji]?.includes(user?.id);
+                              return (
+                                <button
+                                  key={emoji}
+                                  onClick={() => handleReactMessage(m.id, emoji)}
+                                  className={`text-[11px] px-2 py-0.5 rounded-full border flex items-center gap-1 transition ${
+                                    didReact
+                                      ? 'bg-indigo-500/20 border-indigo-400 text-indigo-300 font-bold'
+                                      : 'bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700'
+                                  }`}
+                                >
+                                  <span>{emoji}</span>
+                                  <span>{count}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <div className="flex items-center gap-1 text-[10px] text-slate-500 mt-1 px-1">
+                          {m.is_pinned && <Pin className="w-3 h-3 text-amber-400 fill-amber-400" />}
+                          <span>{new Date(m.sent_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        </div>
                       </div>
+
+                      {/* Hover action toolbar */}
+                      {!isDeleted && (
+                        <div
+                          className={`absolute top-0 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-full px-1.5 py-0.5 shadow-md z-20 ${
+                            isMe ? 'right-full mr-2' : 'left-full ml-2'
+                          }`}
+                        >
+                          <div className="flex items-center gap-0.5">
+                            {CHAT_EMOJI_LIST.map((emoji) => (
+                              <button
+                                key={emoji}
+                                onClick={() => handleReactMessage(m.id, emoji)}
+                                className="p-1 hover:scale-125 transition text-xs"
+                                title={`Thả cảm xúc ${emoji}`}
+                              >
+                                {emoji}
+                              </button>
+                            ))}
+                          </div>
+
+                          <div className="w-[1px] h-3.5 bg-slate-700 mx-0.5" />
+
+                          <button
+                            onClick={() => setReplyingToMessage(m)}
+                            className="p-1 text-slate-400 hover:text-indigo-400 hover:bg-slate-700 rounded-full transition"
+                            title="Trả lời tin nhắn"
+                          >
+                            <CornerUpLeft className="w-3.5 h-3.5" />
+                          </button>
+
+                          <div className="relative">
+                            <button
+                              onClick={() => setActiveActionMenuMsgId(activeActionMenuMsgId === m.id ? null : m.id)}
+                              className="p-1 text-slate-400 hover:text-slate-200 hover:bg-slate-700 rounded-full transition"
+                              title="Tùy chọn khác"
+                            >
+                              <MoreVertical className="w-3.5 h-3.5" />
+                            </button>
+
+                            {activeActionMenuMsgId === m.id && (
+                              <div className="absolute right-0 top-full mt-1 w-44 bg-slate-800 rounded-xl shadow-xl border border-slate-700 py-1.5 text-xs z-30">
+                                <button
+                                  onClick={() => handlePinMessage(m.id)}
+                                  className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-700 text-slate-200 transition"
+                                >
+                                  <Pin className="w-3.5 h-3.5 text-amber-400" />
+                                  <span>{m.is_pinned ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn'}</span>
+                                </button>
+                                <button
+                                  onClick={() => handleCopyMessage(m.id, m.message)}
+                                  className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-700 text-slate-200 transition"
+                                >
+                                  {copiedMsgId === m.id ? (
+                                    <>
+                                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                      <span className="text-emerald-400">Đã sao chép</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="w-3.5 h-3.5 text-slate-400" />
+                                      <span>Sao chép nội dung</span>
+                                    </>
+                                  )}
+                                </button>
+                                {isMe && (
+                                  <button
+                                    onClick={() => handleDeleteMessage(m.id)}
+                                    className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-rose-500/10 text-rose-400 transition"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5 text-rose-400" />
+                                    <span>Thu hồi tin nhắn</span>
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
                 <div ref={messagesEndRef} />
               </div>
 
+              {/* Reply Quote Preview Bar */}
+              {replyingToMessage && (
+                <div className="px-4 py-2 bg-indigo-500/10 border-t border-indigo-500/20 flex items-center justify-between text-xs flex-shrink-0">
+                  <div className="flex items-center gap-2 overflow-hidden mr-2">
+                    <CornerUpLeft className="w-3.5 h-3.5 text-indigo-400 flex-shrink-0" />
+                    <span className="font-semibold text-indigo-300 flex-shrink-0">
+                      Đang trả lời {replyingToMessage.user?.full_name}:
+                    </span>
+                    <span className="truncate text-slate-400">{replyingToMessage.message}</span>
+                  </div>
+                  <button
+                    onClick={() => setReplyingToMessage(null)}
+                    className="text-slate-500 hover:text-slate-300 p-1"
+                    title="Hủy trả lời"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
               {/* Chat Input */}
-            <form onSubmit={handleSendMessage} className="p-3 bg-slate-800/80 border-t border-slate-700/60 flex flex-col gap-2">
+              <form onSubmit={handleSendMessage} className="p-3 bg-slate-800/80 border-t border-slate-700/60 flex flex-col gap-2">
                 {/* Typing indicator */}
                 {typingUser && (
                   <div className="flex items-center gap-1.5 px-2 text-[11px] text-slate-400 italic">
@@ -1049,10 +1399,39 @@ export default function WorkspaceDetailPage() {
                 )}
                 <div className="flex items-center gap-2">
                   <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingFile}
+                    className="p-2 text-slate-400 hover:text-indigo-400 hover:bg-slate-700 rounded-xl transition disabled:opacity-40"
+                    title="Đính kèm tệp / hình ảnh"
+                  >
+                    <Paperclip className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={startRecording}
+                    onMouseUp={stopRecording}
+                    onTouchStart={startRecording}
+                    onTouchEnd={stopRecording}
+                    className={`p-2 rounded-xl transition ${
+                      isRecording ? 'bg-rose-500 text-white animate-pulse' : 'text-slate-400 hover:text-indigo-400 hover:bg-slate-700'
+                    }`}
+                    title="Nhấn và giữ để ghi âm voice note"
+                  >
+                    <Mic className="w-5 h-5" />
+                  </button>
+                  <input
                     type="text"
-                    placeholder="Trao đổi ý kiến với nhóm... (Enter để gửi)"
+                    placeholder={isRecording ? 'Đang ghi âm giọng nói...' : 'Trao đổi ý kiến với nhóm... (Enter để gửi)'}
                     value={inputText}
                     onChange={(e) => handleChatInputChange(e.target.value)}
+                    disabled={isRecording}
                     className="flex-1 px-4 py-2 bg-slate-700/70 border border-slate-600/50 rounded-full text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                   <button
@@ -1064,6 +1443,51 @@ export default function WorkspaceDetailPage() {
                   </button>
                 </div>
               </form>
+            </div>
+          )}
+
+          {/* Dedicated Pinned Messages Panel */}
+          {showPinnedPanel && (
+            <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setShowPinnedPanel(false)}>
+              <div
+                className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md max-h-[70vh] flex flex-col shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between px-4 py-3 border-b border-slate-700 flex-shrink-0">
+                  <div className="flex items-center gap-2">
+                    <Pin className="w-4 h-4 text-amber-400 fill-amber-400" />
+                    <h3 className="text-sm font-bold text-white">Tin nhắn đã ghim ({pinnedMessagesList.length})</h3>
+                  </div>
+                  <button onClick={() => setShowPinnedPanel(false)} className="p-1 text-slate-400 hover:text-white rounded-lg transition">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                  {pinnedMessagesList.length === 0 ? (
+                    <p className="text-xs text-slate-500 text-center py-6">Chưa có tin nhắn nào được ghim.</p>
+                  ) : (
+                    pinnedMessagesList.map((pm) => (
+                      <div key={pm.id} className="bg-slate-800 border border-slate-700/60 rounded-xl p-3">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs font-semibold text-slate-200">{pm.user?.full_name || 'Người dùng'}</span>
+                          <span className="text-[10px] text-slate-500">
+                            {new Date(pm.pinned_at || pm.sent_at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-300 break-words">
+                          {pm.type === 'IMAGE' ? '🖼️ Hình ảnh' : pm.type === 'AUDIO' ? '🎤 Tin nhắn thoại' : pm.type === 'FILE' ? `📎 ${pm.file_name || 'Tệp đính kèm'}` : pm.message}
+                        </p>
+                        <button
+                          onClick={() => handlePinMessage(pm.id)}
+                          className="mt-2 text-[11px] text-amber-400 hover:text-amber-300 underline font-semibold"
+                        >
+                          Bỏ ghim
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
             </div>
           )}
 
