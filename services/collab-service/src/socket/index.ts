@@ -539,6 +539,22 @@ export function initSocketIO(httpServer: HttpServer): Server {
       }
     );
 
+    // ─── DELETE MESSAGE FOR ME ONLY ───────────────────
+    // Unlike delete_message (recall for everyone, author/admin only), this hides the message
+    // from just the caller's own view — anyone can do this to any message, including ones
+    // they didn't send, since it never touches what other members see. No broadcast: it's not
+    // a shared-state change, so the caller applies it to their own local state directly.
+    socket.on('delete_message_for_me', async (data: { messageId: string }) => {
+      try {
+        await prisma.chat_Messages.update({
+          where: { id: data.messageId },
+          data: { deleted_for_ids: { push: user.id } },
+        });
+      } catch (err: any) {
+        console.error('Error deleting message for me:', err);
+      }
+    });
+
     // ─── REACT TO MESSAGE ─────────────────────────────
     // FIX: Include conversationId in emitted payload
     socket.on(

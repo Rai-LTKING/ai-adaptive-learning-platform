@@ -351,6 +351,7 @@ router.get('/:id/channels/:channelId/messages', async (req: AuthenticatedRequest
       workspace_id: id,
       channel_id: channelId,
       is_deleted: false,
+      NOT: { deleted_for_ids: { has: req.user!.id } },
     };
 
     if (before) {
