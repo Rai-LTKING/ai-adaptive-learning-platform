@@ -4,6 +4,7 @@ import { createAdapter } from '@socket.io/redis-adapter';
 import { pubClient, subClient, redisAvailable } from '../redis';
 import { verifyJwtToken } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
+import { createNotification } from '../services/notification.service';
 
 export interface SocketUser {
   id: string;
@@ -359,6 +360,46 @@ export function initSocketIO(httpServer: HttpServer): Server {
           // Contribution tracking: +1 point per meaningful message (> 10 chars) in workspace
           if (workspaceId && message && message.trim().length > 10) {
             await addContributionPoints(workspaceId, user.id, 1);
+          }
+
+          // @mention detection: notify members whose full name is mentioned in the message text
+          if (message && message.includes('@')) {
+            try {
+              const roomMembers = workspaceId
+                ? (
+                    await prisma.workspace_Members.findMany({
+                      where: { workspace_id: workspaceId, status: 'ACTIVE', user_id: { not: user.id } },
+                      include: { user: { select: { id: true, full_name: true } } },
+                    })
+                  ).map((m) => m.user)
+                : conversationId
+                ? (
+                    await prisma.direct_Conversation_Members.findMany({
+                      where: { conversation_id: conversationId, user_id: { not: user.id } },
+                      include: { user: { select: { id: true, full_name: true } } },
+                    })
+                  ).map((m) => m.user)
+                : [];
+
+              const lowerMessage = message.toLowerCase();
+              const mentioned = roomMembers.filter(
+                (m) => m.full_name && lowerMessage.includes(`@${m.full_name.toLowerCase()}`)
+              );
+
+              await Promise.all(
+                mentioned.map((m) =>
+                  createNotification(io, {
+                    userId: m.id,
+                    title: `${user.full_name} đã nhắc đến bạn`,
+                    message: message.length > 140 ? `${message.slice(0, 140)}...` : message,
+                    type: 'MESSAGE_MENTION',
+                    linkUrl: workspaceId ? `/workspaces/${workspaceId}` : `/messages?conversation=${conversationId}`,
+                  })
+                )
+              );
+            } catch (err: any) {
+              console.error('Error processing @mentions:', err);
+            }
           }
 
           if (ack) ack({ success: true, data: newMsg });
@@ -779,11 +820,18 @@ export function initSocketIO(httpServer: HttpServer): Server {
 
           io.to(`workspace:${data.workspaceId}`).emit('task_created_sync', newTask);
 
-          // Notify the assigned user personally
+          // Notify the assigned user personally (ephemeral banner + persisted notification)
           if (data.assigneeId && data.assigneeId !== user.id) {
             io.to(`user:${data.assigneeId}`).emit('task_assigned_to_me', {
               task: newTask,
               assignedBy: { id: user.id, full_name: user.full_name },
+            });
+            await createNotification(io, {
+              userId: data.assigneeId,
+              title: 'Bạn được giao một công việc mới',
+              message: `${user.full_name} đã giao cho bạn công việc "${data.title}".`,
+              type: 'TASK_ASSIGNED',
+              linkUrl: `/workspaces/${data.workspaceId}`,
             });
           }
 
@@ -875,7 +923,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
     // ─────────────────────────────────────────────
     // JITSI MEET IN-APP NOTIFICATION
     // ─────────────────────────────────────────────
-    socket.on('meeting_call_initiate', (data: { workspaceId: string; roomCode: string }) => {
+    socket.on('meeting_call_initiate', async (data: { workspaceId: string; roomCode: string }) => {
       if (!data.workspaceId) return;
 
       const payload = {
@@ -889,8 +937,33 @@ export function initSocketIO(httpServer: HttpServer): Server {
         startedAt: new Date(),
       };
 
-      // Notify all members in the workspace room
+      // Notify all members in the workspace room (in-app banner for connected sockets)
       socket.to(`workspace:${data.workspaceId}`).emit('meeting_incoming_banner', payload);
+
+      // Persist a notification for every member so offline/inactive members see it on reconnect too
+      try {
+        const members = await prisma.workspace_Members.findMany({
+          where: { workspace_id: data.workspaceId, status: 'ACTIVE', user_id: { not: user.id } },
+          select: { user_id: true },
+        });
+        const workspace = await prisma.workspaces.findUnique({
+          where: { id: data.workspaceId },
+          select: { name: true },
+        });
+        await Promise.all(
+          members.map((m) =>
+            createNotification(io, {
+              userId: m.user_id,
+              title: 'Cuộc họp nhóm đang diễn ra',
+              message: `${user.full_name} vừa bắt đầu cuộc họp trong nhóm "${workspace?.name || ''}".`,
+              type: 'MEETING_STARTED',
+              linkUrl: `/workspaces/${data.workspaceId}`,
+            })
+          )
+        );
+      } catch (err: any) {
+        console.error('Error persisting meeting notifications:', err);
+      }
     });
 
     // ─────────────────────────────────────────────

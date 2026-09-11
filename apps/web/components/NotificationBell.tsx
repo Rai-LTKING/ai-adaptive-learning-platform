@@ -2,20 +2,25 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { 
-  Bell, 
-  Check, 
-  CheckCheck, 
-  BookOpen, 
-  FileCheck2, 
-  Award, 
-  Calendar, 
-  HelpCircle, 
-  Clock, 
+import {
+  Bell,
+  Check,
+  CheckCheck,
+  BookOpen,
+  FileCheck2,
+  Award,
+  Calendar,
+  HelpCircle,
+  Clock,
   ExternalLink,
-  Loader2 
+  Loader2,
+  Users,
+  ClipboardList,
+  AtSign,
+  Video,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
+import { useSocket } from '../lib/socket-context';
 import { fetchApi } from '../lib/api';
 
 interface NotificationItem {
@@ -30,6 +35,7 @@ interface NotificationItem {
 
 export default function NotificationBell() {
   const { user, token } = useAuth();
+  const { socket } = useSocket();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -69,6 +75,26 @@ export default function NotificationBell() {
       };
     }
   }, [user, token]);
+
+  // Realtime: prepend newly created notifications pushed by collab-service over the socket
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleNewNotification = (notification: NotificationItem) => {
+      setNotifications((prev) => {
+        if (prev.some((n) => n.id === notification.id)) return prev;
+        return [notification, ...prev];
+      });
+      if (!notification.is_read) {
+        setUnreadCount((prev) => prev + 1);
+      }
+    };
+
+    socket.on('notification:new', handleNewNotification);
+    return () => {
+      socket.off('notification:new', handleNewNotification);
+    };
+  }, [socket]);
 
   // Handle outside click to close dropdown
   useEffect(() => {
@@ -147,6 +173,16 @@ export default function NotificationBell() {
         return <Calendar className="w-4 h-4 text-amber-600" />;
       case 'QUIZ_AVAILABLE':
         return <HelpCircle className="w-4 h-4 text-purple-600" />;
+      case 'WORKSPACE_INVITE':
+      case 'WORKSPACE_JOIN_REQUEST':
+      case 'WORKSPACE_MEMBER_APPROVED':
+        return <Users className="w-4 h-4 text-indigo-600" />;
+      case 'TASK_ASSIGNED':
+        return <ClipboardList className="w-4 h-4 text-orange-600" />;
+      case 'MESSAGE_MENTION':
+        return <AtSign className="w-4 h-4 text-sky-600" />;
+      case 'MEETING_STARTED':
+        return <Video className="w-4 h-4 text-rose-600" />;
       default:
         return <Bell className="w-4 h-4 text-slate-600" />;
     }
