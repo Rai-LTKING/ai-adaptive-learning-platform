@@ -895,6 +895,21 @@ export function initSocketIO(httpServer: HttpServer): Server {
       }
     );
 
+    // Delete a Kanban task
+    socket.on(
+      'delete_task',
+      async (data: { workspaceId: string; taskId: string }, ack?: (res: any) => void) => {
+        try {
+          await prisma.workspace_Tasks.delete({ where: { id: data.taskId } });
+          io.to(`workspace:${data.workspaceId}`).emit('task_deleted', { taskId: data.taskId, workspaceId: data.workspaceId });
+          if (ack) ack({ success: true });
+        } catch (err: any) {
+          console.error('Error deleting task:', err);
+          if (ack) ack({ success: false, error: err.message });
+        }
+      }
+    );
+
     // ─────────────────────────────────────────────
     // JITSI MEET IN-APP NOTIFICATION
     // ─────────────────────────────────────────────

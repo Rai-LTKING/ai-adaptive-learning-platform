@@ -53,6 +53,7 @@ interface SocketContextValue {
   sendTaskStatusChange: (workspaceId: string, taskId: string, newStatus: string) => Promise<any>;
   sendCreateTask: (params: { workspaceId: string; title: string; description?: string; status?: string; priority?: string; assigneeId?: string; dueDate?: string }) => Promise<any>;
   sendUpdateTask: (params: { workspaceId: string; taskId: string; title?: string; description?: string; priority?: string; assigneeId?: string | null; dueDate?: string | null }) => Promise<any>;
+  deleteTask: (params: { workspaceId: string; taskId: string }) => Promise<any>;
 
   // Polls
   castVote: (params: { pollId: string; optionId: string; workspaceId?: string; conversationId?: string }) => void;
@@ -314,6 +315,16 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const deleteTask = useCallback((params: { workspaceId: string; taskId: string }): Promise<any> => {
+    return new Promise((resolve, reject) => {
+      if (!socketRef.current) return reject(new Error('Socket chưa kết nối'));
+      socketRef.current.emit('delete_task', params, (res: any) => {
+        if (res?.success) resolve(res);
+        else reject(new Error(res?.error || 'Lỗi xóa công việc'));
+      });
+    });
+  }, []);
+
   // ── Polls ──────────────────────────────────────────────
   const castVote = useCallback(
     (params: { pollId: string; optionId: string; workspaceId?: string; conversationId?: string }) => {
@@ -352,6 +363,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
         sendTaskStatusChange,
         sendCreateTask,
         sendUpdateTask,
+        deleteTask,
         castVote,
         sendMeetingInitiate,
       }}
