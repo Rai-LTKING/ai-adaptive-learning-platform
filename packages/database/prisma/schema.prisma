@@ -813,6 +813,7 @@ model Chat_Messages {
   pinned_by       String?
   reactions       Json?
   is_deleted      Boolean               @default(false)
+  deleted_for_ids String[]              @default([])
   sent_at         DateTime              @default(now())
   updated_at      DateTime              @updatedAt
 
