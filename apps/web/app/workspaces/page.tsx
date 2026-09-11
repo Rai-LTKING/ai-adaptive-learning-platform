@@ -42,7 +42,7 @@ export default function WorkspacesDirectoryPage() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [courseId, setCourseId] = useState('');
-  const [workspaceType, setWorkspaceType] = useState('COURSE_GROUP');
+  const [workspaceType, setWorkspaceType] = useState('STUDY_POD');
   const [syncChat, setSyncChat] = useState(true);
   const [isApprovalRequired, setIsApprovalRequired] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -51,6 +51,17 @@ export default function WorkspacesDirectoryPage() {
     if (!user) return;
     loadData();
   }, [user]);
+
+  // "Nhóm học tập môn học" (COURSE_GROUP) is reserved for the one workspace auto-provisioned
+  // per course — never something a student/instructor can freely self-declare without picking
+  // a real course, or it would escape both the rename/delete protection and the self-created cap.
+  useEffect(() => {
+    if (courseId) {
+      setWorkspaceType('COURSE_GROUP');
+    } else {
+      setWorkspaceType((prev) => (prev === 'COURSE_GROUP' ? 'STUDY_POD' : prev));
+    }
+  }, [courseId]);
 
   // Realtime: a course/enrollment change elsewhere (lms-api) can auto-provision or
   // add us to a workspace — refresh the list live instead of waiting for a reload.
@@ -174,10 +185,9 @@ export default function WorkspacesDirectoryPage() {
 
   // A course only ever has one COURSE_GROUP workspace (auto-provisioned when the course is
   // created). Detect it so the modal can point to it instead of offering to create a duplicate.
-  const existingCourseWorkspace =
-    workspaceType === 'COURSE_GROUP' && courseId
-      ? workspaces.find((w) => (w.course_id || w.course?.id) === courseId && w.workspace_type === 'COURSE_GROUP')
-      : null;
+  const existingCourseWorkspace = courseId
+    ? workspaces.find((w) => (w.course_id || w.course?.id) === courseId && w.workspace_type === 'COURSE_GROUP')
+    : null;
 
   const filteredWorkspaces = workspaces.filter(
     (w) =>
@@ -361,18 +371,23 @@ export default function WorkspacesDirectoryPage() {
                 </select>
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Mục đích nhóm</label>
-                <select
-                  value={workspaceType}
-                  onChange={(e) => setWorkspaceType(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                >
-                  <option value="COURSE_GROUP">Nhóm học tập môn học</option>
-                  <option value="ASSIGNMENT_TEAM">Nhóm làm bài tập lớn / Đồ án (Project Team)</option>
-                  <option value="STUDY_POD">Nhóm ôn thi / Tự học tự do</option>
-                </select>
-              </div>
+              {courseId ? (
+                <div className="p-3 bg-indigo-50/60 border border-indigo-100 rounded-xl text-[11px] text-indigo-700">
+                  Đây sẽ là Không gian cộng tác chính thức của môn học đã chọn — dùng chung cho cả lớp, không thể đổi tên/xóa và không tính vào giới hạn nhóm tự tạo.
+                </div>
+              ) : (
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Mục đích nhóm</label>
+                  <select
+                    value={workspaceType}
+                    onChange={(e) => setWorkspaceType(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  >
+                    <option value="ASSIGNMENT_TEAM">Nhóm làm bài tập lớn / Đồ án (Project Team)</option>
+                    <option value="STUDY_POD">Nhóm ôn thi / Tự học tự do</option>
+                  </select>
+                </div>
+              )}
 
               {existingCourseWorkspace && (
                 <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800">
