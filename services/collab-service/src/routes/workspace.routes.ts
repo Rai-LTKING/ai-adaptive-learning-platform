@@ -180,6 +180,15 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
     // "course" workspace with no course behind it (bypassing both the rename/delete lock and
     // the self-created cap below).
     const effectiveWorkspaceType = workspaceType || (isCourseLinked ? 'COURSE_GROUP' : 'STUDY_POD');
+    // Only instructors/admins can create-or-reuse a course's COURSE_GROUP this way — students
+    // never see the course picker for this in the UI, and this stops one from fetching a course
+    // workspace's full member list by just guessing/knowing its courseId.
+    if (effectiveWorkspaceType === 'COURSE_GROUP' && req.user!.role === 'STUDENT') {
+      return res.status(403).json({
+        success: false,
+        message: 'Chỉ Giảng viên mới có thể tạo Không gian cộng tác cho môn học.',
+      });
+    }
     if (effectiveWorkspaceType === 'COURSE_GROUP' && !isCourseLinked) {
       return res.status(400).json({
         success: false,
