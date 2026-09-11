@@ -1318,6 +1318,19 @@ export default function WorkspaceDetailPage() {
                   pinned banner above. */}
               <div className="flex-1 px-4 pb-4 pt-10 overflow-y-auto overflow-x-hidden space-y-3">
                 {messages.map((m) => {
+                  // System events (member added/removed, group created, etc.) are not chat
+                  // messages from a person — render them as a centered notice line instead of
+                  // a normal bubble attributed to whoever triggered the event.
+                  if (m.type === 'SYSTEM') {
+                    return (
+                      <div key={m.id} id={`msg-${m.id}`} className="flex justify-center py-1">
+                        <span className="text-[11px] text-slate-500 bg-slate-800/60 px-3 py-1 rounded-full text-center">
+                          {m.message}
+                        </span>
+                      </div>
+                    );
+                  }
+
                   const isMe = m.user_id === user?.id;
                   const isDeleted = m.is_deleted;
                   const reactions = m.reactions || {};

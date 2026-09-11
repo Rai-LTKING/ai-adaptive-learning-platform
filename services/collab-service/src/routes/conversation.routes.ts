@@ -414,6 +414,13 @@ router.post('/group', async (req: AuthenticatedRequest, res: Response) => {
     for (const memberId of otherMembers) {
       io?.in(`user:${memberId}`).socketsJoin(`conv:${newConv.id}`);
       io?.to(`user:${memberId}`).emit('conversation_created', newConv);
+      await createNotification(io, {
+        userId: memberId,
+        title: 'Bạn được thêm vào nhóm chat mới',
+        message: `${req.user!.full_name || 'Người dùng'} đã thêm bạn vào nhóm "${title.trim()}".`,
+        type: 'WORKSPACE_INVITE',
+        linkUrl: `/messages?conversation=${newConv.id}`,
+      });
     }
 
     res.status(201).json({ success: true, data: newConv });
