@@ -1230,7 +1230,13 @@ export default function WorkspaceDetailPage() {
                               : 'bg-slate-800 text-slate-100 border border-slate-700/60 rounded-tl-none'
                           }`}
                         >
-                          {m.type === 'IMAGE' && m.file_url ? (
+                          {isDeleted ? (
+                            // A recalled message must never still render its image/audio/file —
+                            // is_deleted only flips a flag, file_url stays populated, so the
+                            // type-specific branches below would otherwise keep showing/playing
+                            // the attachment as if nothing happened.
+                            <p className="whitespace-pre-wrap">Tin nhắn đã bị thu hồi</p>
+                          ) : m.type === 'IMAGE' && m.file_url ? (
                             <div className="mb-1 rounded-xl overflow-hidden max-w-sm">
                               <img src={m.file_url} alt="Attachment" className="w-full object-cover rounded-xl" />
                             </div>
