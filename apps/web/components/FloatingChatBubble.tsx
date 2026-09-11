@@ -15,6 +15,8 @@ import {
   ChevronLeft,
   Circle,
   Paperclip,
+  Search,
+  User,
 } from 'lucide-react';
 
 export default function FloatingChatBubble() {
@@ -50,6 +52,58 @@ export default function FloatingChatBubble() {
       }
     } catch (err) {
       // Graceful fallback
+    }
+  };
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [liveUsers, setLiveUsers] = useState<any[]>([]);
+  const [isSearchingUsers, setIsSearchingUsers] = useState(false);
+
+  // Search users live when user types in search input
+  useEffect(() => {
+    if (!searchQuery.trim()) {
+      setLiveUsers([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setIsSearchingUsers(true);
+      try {
+        const res = await fetchCollabApi(`/api/conversations/users/search?q=${encodeURIComponent(searchQuery.trim())}`);
+        if (res.success && res.data) {
+          setLiveUsers(res.data);
+        }
+      } catch (err) {
+        setLiveUsers([]);
+      } finally {
+        setIsSearchingUsers(false);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const startChatWithUser = async (targetUser: any) => {
+    try {
+      const res = await fetchCollabApi('/api/conversations', {
+        method: 'POST',
+        body: JSON.stringify({ targetUserId: targetUser.id }),
+      });
+      if (res.success) {
+        setSearchQuery('');
+        setLiveUsers([]);
+        await loadConversations();
+        openChat(
+          {
+            id: res.data.id,
+            type: 'DIRECT',
+            title: targetUser.full_name,
+            avatar_url: targetUser.avatar_url,
+            otherUser: targetUser,
+          },
+          'direct'
+        );
+      }
+    } catch (err) {
+      console.error(err);
     }
   };
 
@@ -310,10 +364,73 @@ export default function FloatingChatBubble() {
                 </button>
               </div>
 
+              {/* Direct Tab Search Bar */}
+              {activeTab === 'direct' && (
+                <div className="p-2 border-b border-slate-100 bg-slate-50/60">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+                    <input
+                      type="text"
+                      placeholder="Tìm người hoặc cuộc trò chuyện..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 rounded-lg text-xs focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                    />
+                    {searchQuery && (
+                      <button
+                        onClick={() => setSearchQuery('')}
+                        className="absolute right-2 top-2 text-slate-400 hover:text-slate-600"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Live Users Search Result dropdown */}
+                  {searchQuery.trim() && (
+                    <div className="mt-1.5 max-h-48 overflow-y-auto bg-white rounded-lg border border-indigo-100 shadow-sm p-1.5 space-y-1">
+                      <div className="flex items-center justify-between px-1 py-0.5 text-[10px] font-bold text-indigo-700 uppercase tracking-wider">
+                        <span className="flex items-center gap-1">
+                          <User className="w-3 h-3" />
+                          <span>Mọi người ({liveUsers.length})</span>
+                        </span>
+                        {isSearchingUsers && <span className="animate-pulse">Đang tìm...</span>}
+                      </div>
+
+                      {liveUsers.length === 0 && !isSearchingUsers ? (
+                        <p className="text-[11px] text-slate-400 italic px-1 py-0.5">Không tìm thấy người dùng phù hợp</p>
+                      ) : (
+                        liveUsers.map((u) => (
+                          <button
+                            key={u.id}
+                            onClick={() => startChatWithUser(u)}
+                            className="w-full p-1.5 hover:bg-indigo-50 rounded-md flex items-center gap-2 text-left transition"
+                          >
+                            <div className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-[10px] flex-shrink-0">
+                              {u.avatar_url ? (
+                                <img src={u.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
+                              ) : (
+                                u.full_name?.charAt(0) || 'U'
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-semibold text-slate-800 truncate">{u.full_name}</p>
+                              <span className="text-[9px] px-1 py-0.2 rounded bg-indigo-100/70 text-indigo-700">
+                                {u.role === 'INSTRUCTOR' ? 'Giảng viên' : u.student_code ? `MSSV: ${u.student_code}` : 'Sinh viên'}
+                              </span>
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Content */}
               <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
                 {activeTab === 'direct' ? (
-                  conversations.length === 0 ? (
+                  conversations.filter((c) => !searchQuery.trim() || c.title?.toLowerCase().includes(searchQuery.toLowerCase())).length === 0 && !searchQuery.trim() ? (
                     <div className="p-6 text-center text-slate-400">
                       <p className="text-xs">Chưa có cuộc trò chuyện nào.</p>
                       <Link href="/messages" className="mt-2 inline-block text-xs font-semibold text-indigo-600 hover:underline">
@@ -321,7 +438,9 @@ export default function FloatingChatBubble() {
                       </Link>
                     </div>
                   ) : (
-                    conversations.map((conv) => (
+                    conversations
+                      .filter((c) => !searchQuery.trim() || c.title?.toLowerCase().includes(searchQuery.toLowerCase()))
+                      .map((conv) => (
                       <button
                         key={conv.id}
                         onClick={() => openChat(conv, 'direct')}

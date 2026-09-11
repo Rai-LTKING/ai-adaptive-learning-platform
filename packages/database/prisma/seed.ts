@@ -1,4 +1,19 @@
-import { PrismaClient, Role, CourseStatus, CourseLevel, QuestionType, EnrollmentStatus, QuizType, AssessmentType } from '@prisma/client';
+import {
+  PrismaClient,
+  Role,
+  CourseStatus,
+  CourseLevel,
+  QuestionType,
+  EnrollmentStatus,
+  QuizType,
+  AssessmentType,
+  WorkspaceRole,
+  WorkspaceType,
+  TaskStatus,
+  TaskPriority,
+  ConversationType,
+  MessageType,
+} from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
@@ -7,6 +22,19 @@ async function main() {
   console.log('🌱 [SEED] Bắt đầu dọn dẹp cơ sở dữ liệu cũ và khởi tạo dữ liệu mẫu chuẩn chỉ...');
 
   // 1. Dọn dẹp toàn bộ cơ sở dữ liệu theo thứ tự quan hệ khóa ngoại
+  await prisma.poll_Votes.deleteMany({});
+  await prisma.poll_Options.deleteMany({});
+  await prisma.polls.deleteMany({});
+  await prisma.chat_Messages.deleteMany({});
+  await prisma.direct_Conversation_Members.deleteMany({});
+  await prisma.direct_Conversations.deleteMany({});
+  await prisma.workspace_Tasks.deleteMany({});
+  await prisma.shared_Notes.deleteMany({});
+  await prisma.workspace_Canvas.deleteMany({});
+  await prisma.workspace_Channels.deleteMany({});
+  await prisma.workspace_Members.deleteMany({});
+  await prisma.workspaces.deleteMany({});
+
   await prisma.otp_Codes.deleteMany({});
   await prisma.notifications.deleteMany({});
   await prisma.activity_Logs.deleteMany({});
@@ -79,6 +107,91 @@ async function main() {
           academic_title: 'Tiến sĩ',
           specialization: 'Kiến trúc Phần mềm & AI',
           bio: 'Giảng viên chuyên ngành CNTT.',
+        },
+      },
+    },
+  });
+
+  // 2.2b Thêm các Giảng viên khác
+  const instructor2 = await prisma.users.create({
+    data: {
+      email: 'triettran@lms.edu.vn',
+      instructor_code: 'GV202602',
+      password_hash: instructorPasswordHash,
+      full_name: 'TS. Trần Minh Triết',
+      role: Role.INSTRUCTOR,
+      is_verified: true,
+      instructor_status: 'APPROVED',
+      department: 'Khoa Kỹ Thuật Phần Mềm',
+      academic_title: 'Tiến sĩ',
+      specialization: 'Kỹ nghệ Phần mềm & Kiến trúc Hệ thống Phân tán',
+      bio: 'Tiến sĩ Kỹ thuật Phần mềm, phụ trách môn SE305 và nghiên cứu phương pháp Agile/DevOps.',
+      avatar_url: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80',
+      must_change_password: false,
+      first_login_completed: true,
+      instructor: {
+        create: {
+          instructor_code: 'GV202602',
+          department: 'Khoa Kỹ Thuật Phần Mềm',
+          academic_title: 'Tiến sĩ',
+          specialization: 'Kỹ nghệ Phần mềm',
+          bio: 'Giảng viên KTPM',
+        },
+      },
+    },
+  });
+
+  const instructor3 = await prisma.users.create({
+    data: {
+      email: 'nganle@lms.edu.vn',
+      instructor_code: 'GV202603',
+      password_hash: instructorPasswordHash,
+      full_name: 'ThS. Lê Huỳnh Kim Ngân',
+      role: Role.INSTRUCTOR,
+      is_verified: true,
+      instructor_status: 'APPROVED',
+      department: 'Khoa Trí Tuệ Nhân Tạo',
+      academic_title: 'Thạc sĩ',
+      specialization: 'NLP, Vector Database & Adaptive Learning',
+      bio: 'Thạc sĩ Khoa học Máy tính, giảng viên môn AI4012 và nghiên cứu mô hình ngôn ngữ lớn.',
+      avatar_url: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
+      must_change_password: false,
+      first_login_completed: true,
+      instructor: {
+        create: {
+          instructor_code: 'GV202603',
+          department: 'Khoa Trí Tuệ Nhân Tạo',
+          academic_title: 'Thạc sĩ',
+          specialization: 'AI & NLP',
+          bio: 'Giảng viên Khoa AI',
+        },
+      },
+    },
+  });
+
+  const instructor4 = await prisma.users.create({
+    data: {
+      email: 'thanghoang@lms.edu.vn',
+      instructor_code: 'GV202604',
+      password_hash: instructorPasswordHash,
+      full_name: 'PGS. TS. Hoàng Văn Thắng',
+      role: Role.INSTRUCTOR,
+      is_verified: true,
+      instructor_status: 'APPROVED',
+      department: 'Khoa Hệ Thống Thông Tin',
+      academic_title: 'Phó Giáo Sư - Tiến Sĩ',
+      specialization: 'Hạ Tầng Điện Toán Đám Mây & Cơ Sở Dữ Liệu Lớn',
+      bio: 'Phó Giáo Sư đầu ngành về kiến trúc dữ liệu và hệ thống thông tin quy mô lớn.',
+      avatar_url: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=150&auto=format&fit=crop&q=80',
+      must_change_password: false,
+      first_login_completed: true,
+      instructor: {
+        create: {
+          instructor_code: 'GV202604',
+          department: 'Khoa Hệ Thống Thông Tin',
+          academic_title: 'PGS. TS.',
+          specialization: 'Cloud & Big Data',
+          bio: 'Giảng viên cao cấp HTTT',
         },
       },
     },
@@ -197,7 +310,389 @@ async function main() {
     },
   });
 
-  console.log('👤 Đã khởi tạo người dùng: 1 Admin, 1 Giảng viên, 5 Sinh viên.');
+  // Sinh viên 6: Lê Huỳnh Công Tiếp
+  const student6 = await prisma.users.create({
+    data: {
+      email: 'tieple@lms.edu.vn',
+      student_code: '22692276',
+      password_hash: studentPasswordHash,
+      full_name: 'Lê Huỳnh Công Tiếp',
+      role: Role.STUDENT,
+      is_verified: true,
+      phone: '0912345678',
+      gender: 'Nam',
+      must_change_password: false,
+      first_login_completed: true,
+      avatar_url: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+      student: {
+        create: {
+          student_code: '22692276',
+          major: 'Kỹ thuật Phần mềm',
+          class_name: 'DHKTPM18A',
+        },
+      },
+    },
+  });
+
+  // Sinh viên 7: Lê Minh Tuấn
+  const student7 = await prisma.users.create({
+    data: {
+      email: 'tuanle@lms.edu.vn',
+      student_code: '22692277',
+      password_hash: studentPasswordHash,
+      full_name: 'Lê Minh Tuấn',
+      role: Role.STUDENT,
+      is_verified: true,
+      phone: '0923456789',
+      gender: 'Nam',
+      must_change_password: false,
+      first_login_completed: true,
+      avatar_url: 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=150&auto=format&fit=crop&q=80',
+      student: {
+        create: {
+          student_code: '22692277',
+          major: 'Kỹ thuật Phần mềm',
+          class_name: 'DHKTPM18A',
+        },
+      },
+    },
+  });
+
+  // Sinh viên 8: Đỗ Minh Quân
+  const student8 = await prisma.users.create({
+    data: {
+      email: 'minhquan@lms.edu.vn',
+      student_code: '22692278',
+      password_hash: studentPasswordHash,
+      full_name: 'Đỗ Minh Quân',
+      role: Role.STUDENT,
+      is_verified: true,
+      phone: '0934567890',
+      gender: 'Nam',
+      must_change_password: false,
+      first_login_completed: true,
+      avatar_url: 'https://images.unsplash.com/photo-1527980965255-d3b416303d12?w=150&auto=format&fit=crop&q=80',
+      student: {
+        create: {
+          student_code: '22692278',
+          major: 'Khoa học Dữ liệu',
+          class_name: 'DHKHDL18B',
+        },
+      },
+    },
+  });
+
+  // Sinh viên 9: Bùi Thị Ngọc Ánh
+  const student9 = await prisma.users.create({
+    data: {
+      email: 'ngocanh@lms.edu.vn',
+      student_code: '22692279',
+      password_hash: studentPasswordHash,
+      full_name: 'Bùi Thị Ngọc Ánh',
+      role: Role.STUDENT,
+      is_verified: true,
+      phone: '0945678901',
+      gender: 'Nữ',
+      must_change_password: false,
+      first_login_completed: true,
+      avatar_url: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80',
+      student: {
+        create: {
+          student_code: '22692279',
+          major: 'An toàn Thông tin',
+          class_name: 'DHATTT18A',
+        },
+      },
+    },
+  });
+
+  // Sinh viên 10: Nguyễn Đức Phú
+  const student10 = await prisma.users.create({
+    data: {
+      email: 'ducphu@lms.edu.vn',
+      student_code: '22692280',
+      password_hash: studentPasswordHash,
+      full_name: 'Nguyễn Đức Phú',
+      role: Role.STUDENT,
+      is_verified: true,
+      must_change_password: false,
+      first_login_completed: true,
+      avatar_url: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&auto=format&fit=crop&q=80',
+      student: {
+        create: {
+          student_code: '22692280',
+          major: 'Trí tuệ Nhân tạo',
+          class_name: 'DHTTNT18A',
+        },
+      },
+    },
+  });
+
+  // Sinh viên 11: Đặng Phương Thảo
+  const student11 = await prisma.users.create({
+    data: {
+      email: 'phuongthao@lms.edu.vn',
+      student_code: '22692281',
+      password_hash: studentPasswordHash,
+      full_name: 'Đặng Phương Thảo',
+      role: Role.STUDENT,
+      is_verified: true,
+      must_change_password: false,
+      first_login_completed: true,
+      avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+      student: {
+        create: {
+          student_code: '22692281',
+          major: 'Kỹ thuật Phần mềm',
+          class_name: 'DHKTPM18B',
+        },
+      },
+    },
+  });
+
+  // Sinh viên 12: Vũ Quang Huy
+  const student12 = await prisma.users.create({
+    data: {
+      email: 'quanghuy@lms.edu.vn',
+      student_code: '22692282',
+      password_hash: studentPasswordHash,
+      full_name: 'Vũ Quang Huy',
+      role: Role.STUDENT,
+      is_verified: true,
+      must_change_password: false,
+      first_login_completed: true,
+      avatar_url: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=150&auto=format&fit=crop&q=80',
+      student: {
+        create: {
+          student_code: '22692282',
+          major: 'Mạng Máy tính',
+          class_name: 'DHMMT18A',
+        },
+      },
+    },
+  });
+
+  // Sinh viên 13: Nguyễn Khánh Ly
+  const student13 = await prisma.users.create({
+    data: {
+      email: 'khanhly@lms.edu.vn',
+      student_code: '22692283',
+      password_hash: studentPasswordHash,
+      full_name: 'Nguyễn Khánh Ly',
+      role: Role.STUDENT,
+      is_verified: true,
+      must_change_password: false,
+      first_login_completed: true,
+      avatar_url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&auto=format&fit=crop&q=80',
+      student: {
+        create: {
+          student_code: '22692283',
+          major: 'Thương mại Điện tử',
+          class_name: 'DHTMDT18A',
+        },
+      },
+    },
+  });
+
+  // Sinh viên 14: Hồ Thành Nam
+  const student14 = await prisma.users.create({
+    data: {
+      email: 'thanhnam@lms.edu.vn',
+      student_code: '22692284',
+      password_hash: studentPasswordHash,
+      full_name: 'Hồ Thành Nam',
+      role: Role.STUDENT,
+      is_verified: true,
+      must_change_password: false,
+      first_login_completed: true,
+      avatar_url: 'https://images.unsplash.com/photo-1463453091185-61582044d556?w=150&auto=format&fit=crop&q=80',
+      student: {
+        create: {
+          student_code: '22692284',
+          major: 'Khoa học Máy tính',
+          class_name: 'DHKHMT18C',
+        },
+      },
+    },
+  });
+
+  // Sinh viên 15: Trịnh Thủy Tiên
+  const student15 = await prisma.users.create({
+    data: {
+      email: 'thuytien@lms.edu.vn',
+      student_code: '22692285',
+      password_hash: studentPasswordHash,
+      full_name: 'Trịnh Thủy Tiên',
+      role: Role.STUDENT,
+      is_verified: true,
+      must_change_password: false,
+      first_login_completed: true,
+      avatar_url: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=150&auto=format&fit=crop&q=80',
+      student: {
+        create: {
+          student_code: '22692285',
+          major: 'Hệ thống Thông tin',
+          class_name: 'DHHTTT18B',
+        },
+      },
+    },
+  });
+
+  // Sinh viên 16: Trương Quốc Bảo
+  const student16 = await prisma.users.create({
+    data: {
+      email: 'quocbao@lms.edu.vn',
+      student_code: '22692286',
+      password_hash: studentPasswordHash,
+      full_name: 'Trương Quốc Bảo',
+      role: Role.STUDENT,
+      is_verified: true,
+      must_change_password: false,
+      first_login_completed: true,
+      avatar_url: 'https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?w=150&auto=format&fit=crop&q=80',
+      student: {
+        create: {
+          student_code: '22692286',
+          major: 'Kỹ thuật Phần mềm',
+          class_name: 'DHKTPM18A',
+        },
+      },
+    },
+  });
+
+  // Sinh viên 17: Phan Mỹ Duyên
+  const student17 = await prisma.users.create({
+    data: {
+      email: 'myduyen@lms.edu.vn',
+      student_code: '22692287',
+      password_hash: studentPasswordHash,
+      full_name: 'Phan Mỹ Duyên',
+      role: Role.STUDENT,
+      is_verified: true,
+      must_change_password: false,
+      first_login_completed: true,
+      avatar_url: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&auto=format&fit=crop&q=80',
+      student: {
+        create: {
+          student_code: '22692287',
+          major: 'Trí tuệ Nhân tạo',
+          class_name: 'DHTTNT18B',
+        },
+      },
+    },
+  });
+
+  // Sinh viên 18: Lý Tiến Đạt
+  const student18 = await prisma.users.create({
+    data: {
+      email: 'tiendat@lms.edu.vn',
+      student_code: '22692288',
+      password_hash: studentPasswordHash,
+      full_name: 'Lý Tiến Đạt',
+      role: Role.STUDENT,
+      is_verified: true,
+      must_change_password: false,
+      first_login_completed: true,
+      avatar_url: 'https://images.unsplash.com/photo-1519764622345-23439dd774f7?w=150&auto=format&fit=crop&q=80',
+      student: {
+        create: {
+          student_code: '22692288',
+          major: 'Kỹ thuật Phần mềm',
+          class_name: 'DHKTPM18C',
+        },
+      },
+    },
+  });
+
+  // Sinh viên 19: Dương Hoàng Yến
+  const student19 = await prisma.users.create({
+    data: {
+      email: 'hoangyen@lms.edu.vn',
+      student_code: '22692289',
+      password_hash: studentPasswordHash,
+      full_name: 'Dương Hoàng Yến',
+      role: Role.STUDENT,
+      is_verified: true,
+      must_change_password: false,
+      first_login_completed: true,
+      avatar_url: 'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=150&auto=format&fit=crop&q=80',
+      student: {
+        create: {
+          student_code: '22692289',
+          major: 'Khoa học Dữ liệu',
+          class_name: 'DHKHDL18A',
+        },
+      },
+    },
+  });
+
+  // Sinh viên 20: Tạ Vinh Quang
+  const student20 = await prisma.users.create({
+    data: {
+      email: 'vinhquang@lms.edu.vn',
+      student_code: '22692290',
+      password_hash: studentPasswordHash,
+      full_name: 'Tạ Vinh Quang',
+      role: Role.STUDENT,
+      is_verified: true,
+      must_change_password: false,
+      first_login_completed: true,
+      avatar_url: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
+      student: {
+        create: {
+          student_code: '22692290',
+          major: 'An toàn Thông tin',
+          class_name: 'DHATTT18B',
+        },
+      },
+    },
+  });
+
+  // Sinh viên 21: Nguyễn Thanh Hằng
+  const student21 = await prisma.users.create({
+    data: {
+      email: 'thanhhang@lms.edu.vn',
+      student_code: '22692291',
+      password_hash: studentPasswordHash,
+      full_name: 'Nguyễn Thanh Hằng',
+      role: Role.STUDENT,
+      is_verified: true,
+      must_change_password: false,
+      first_login_completed: true,
+      avatar_url: 'https://images.unsplash.com/photo-1548142813-c348350df52b?w=150&auto=format&fit=crop&q=80',
+      student: {
+        create: {
+          student_code: '22692291',
+          major: 'Kỹ thuật Phần mềm',
+          class_name: 'DHKTPM18A',
+        },
+      },
+    },
+  });
+
+  // Sinh viên 22: Trần Hữu Tâm
+  const student22 = await prisma.users.create({
+    data: {
+      email: 'huutam@lms.edu.vn',
+      student_code: '22692292',
+      password_hash: studentPasswordHash,
+      full_name: 'Trần Hữu Tâm',
+      role: Role.STUDENT,
+      is_verified: true,
+      must_change_password: false,
+      first_login_completed: true,
+      avatar_url: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&auto=format&fit=crop&q=80',
+      student: {
+        create: {
+          student_code: '22692292',
+          major: 'Khoa học Máy tính',
+          class_name: 'DHKHMT18B',
+        },
+      },
+    },
+  });
+
+  console.log('👤 Đã khởi tạo người dùng: 1 Admin, 4 Giảng viên, 22 Sinh viên đa dạng chuyên ngành.');
 
   // ---------------------------------------------------------------------------
   // 3. KHỞI TẠO DANH MỤC KHÓA HỌC
@@ -236,7 +731,30 @@ async function main() {
 
   console.log('📂 Đã khởi tạo 4 danh mục đào tạo chuẩn.');
 
-  const allStudents = [student1, student2, student3, student4, student5];
+  const allStudents = [
+    student1,
+    student2,
+    student3,
+    student4,
+    student5,
+    student6,
+    student7,
+    student8,
+    student9,
+    student10,
+    student11,
+    student12,
+    student13,
+    student14,
+    student15,
+    student16,
+    student17,
+    student18,
+    student19,
+    student20,
+    student21,
+    student22,
+  ];
 
   // ---------------------------------------------------------------------------
   // 4. KHÓA HỌC 1: KIẾN TRÚC MICROSERVICES & CLOUD-NATIVE SYSTEMS (INT3306)
@@ -1786,10 +2304,535 @@ async function main() {
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // 10. KHỞI TẠO KHÔNG GIAN CỘNG TÁC (WORKSPACES) & TIN NHẮN TRỰC TIẾP (DIRECT CHATS)
+  // ---------------------------------------------------------------------------
+  console.log('💬 Đang khởi tạo dữ liệu Không Gian Cộng Tác & Tin Nhắn Mẫu...');
+
+  // 10.1 TIN NHẮN TRỰC TIẾP (DIRECT CONVERSATIONS)
+  // Cuộc trò chuyện 1: Nguyễn Văn An <-> TS. Nguyễn Văn Giảng (Giảng viên)
+  const conv1 = await prisma.direct_Conversations.create({
+    data: {
+      type: ConversationType.DIRECT,
+      created_by: student1.id,
+      members: {
+        create: [
+          { user_id: student1.id, role: WorkspaceRole.MEMBER, is_pinned: true },
+          { user_id: instructorUser.id, role: WorkspaceRole.MEMBER },
+        ],
+      },
+    },
+  });
+
+  const c1m1 = await prisma.chat_Messages.create({
+    data: {
+      conversation_id: conv1.id,
+      user_id: student1.id,
+      message: 'Thưa Thầy, em vừa hoàn thành cấu trúc vi dịch vụ cho đồ án tốt nghiệp, Thầy xem qua giúp nhóm em với ạ!',
+      sent_at: new Date('2026-09-24T08:00:00Z'),
+    },
+  });
+  const c1m2 = await prisma.chat_Messages.create({
+    data: {
+      conversation_id: conv1.id,
+      user_id: instructorUser.id,
+      message: 'Chào An, Thầy đã xem qua bản thiết kế kiến trúc. Mô hình Event-Driven kết hợp RabbitMQ và Socket.IO rất chuẩn chỉ. Nhóm tiếp tục hoàn thiện giao diện Whiteboard nhé.',
+      sent_at: new Date('2026-09-24T08:05:00Z'),
+    },
+  });
+  const c1m3 = await prisma.chat_Messages.create({
+    data: {
+      conversation_id: conv1.id,
+      user_id: student1.id,
+      message: 'Dạ vâng Thầy, tụi em đang kết nối Canvas Whiteboard realtime trên Socket.IO port 5002 rồi ạ.',
+      sent_at: new Date('2026-09-24T08:08:00Z'),
+    },
+  });
+  const c1m4 = await prisma.chat_Messages.create({
+    data: {
+      conversation_id: conv1.id,
+      user_id: instructorUser.id,
+      message: 'Tốt lắm, buổi sinh hoạt học thuật tuần tới nhóm nhớ demo cho cả lớp tham khảo.',
+      sent_at: new Date('2026-09-24T08:12:00Z'),
+    },
+  });
+  await prisma.direct_Conversations.update({
+    where: { id: conv1.id },
+    data: { last_message_id: c1m4.id, last_activity_at: c1m4.sent_at },
+  });
+
+  // Cuộc trò chuyện 2: Nguyễn Văn An <-> Lê Huỳnh Công Tiếp (Bạn thân / Đội dự án)
+  const conv2 = await prisma.direct_Conversations.create({
+    data: {
+      type: ConversationType.DIRECT,
+      created_by: student1.id,
+      members: {
+        create: [
+          { user_id: student1.id, role: WorkspaceRole.MEMBER, is_pinned: true },
+          { user_id: student6.id, role: WorkspaceRole.MEMBER },
+        ],
+      },
+    },
+  });
+
+  const c2m1 = await prisma.chat_Messages.create({
+    data: {
+      conversation_id: conv2.id,
+      user_id: student1.id,
+      message: 'Tiếp ơi, chiều nay 14h họp trực tuyến qua Jitsi Meet trong Workspace nhóm mình nhé!',
+      sent_at: new Date('2026-09-24T09:00:00Z'),
+    },
+  });
+  const c2m2 = await prisma.chat_Messages.create({
+    data: {
+      conversation_id: conv2.id,
+      user_id: student6.id,
+      message: 'Ok An, mình đang chuẩn bị slide báo cáo tiến độ tuần 7 rồi nha.',
+      sent_at: new Date('2026-09-24T09:02:00Z'),
+    },
+  });
+  const c2m3 = await prisma.chat_Messages.create({
+    data: {
+      conversation_id: conv2.id,
+      user_id: student1.id,
+      message: 'Nhớ check lại phần phân công task trên bảng Kanban luôn nghen.',
+      sent_at: new Date('2026-09-24T09:05:00Z'),
+    },
+  });
+  const c2m4 = await prisma.chat_Messages.create({
+    data: {
+      conversation_id: conv2.id,
+      user_id: student6.id,
+      message: 'Yên tâm, mình vừa kéo task Socket.IO Redis sang cột IN_PROGRESS rồi đó!',
+      sent_at: new Date('2026-09-24T09:07:00Z'),
+    },
+  });
+  await prisma.direct_Conversations.update({
+    where: { id: conv2.id },
+    data: { last_message_id: c2m4.id, last_activity_at: c2m4.sent_at },
+  });
+
+  // Cuộc trò chuyện 3: Nguyễn Văn An <-> Lê Minh Tuấn
+  const conv3 = await prisma.direct_Conversations.create({
+    data: {
+      type: ConversationType.DIRECT,
+      created_by: student7.id,
+      members: {
+        create: [
+          { user_id: student1.id, role: WorkspaceRole.MEMBER },
+          { user_id: student7.id, role: WorkspaceRole.MEMBER },
+        ],
+      },
+    },
+  });
+
+  const c3m1 = await prisma.chat_Messages.create({
+    data: {
+      conversation_id: conv3.id,
+      user_id: student7.id,
+      message: 'An ơi, tính năng tìm kiếm người dùng mới cập nhật trên Messenger xịn ghê, gõ tên hay MSSV là hiện gợi ý ra ngay dưới ô tìm kiếm luôn!',
+      sent_at: new Date('2026-09-24T10:00:00Z'),
+    },
+  });
+  const c3m2 = await prisma.chat_Messages.create({
+    data: {
+      conversation_id: conv3.id,
+      user_id: student1.id,
+      message: 'Đúng rồi Tuấn, bấm vào người dùng là mở ngay phòng chat 1-1 cực nhanh và tiện lợi.',
+      sent_at: new Date('2026-09-24T10:03:00Z'),
+    },
+  });
+  const c3m3 = await prisma.chat_Messages.create({
+    data: {
+      conversation_id: conv3.id,
+      user_id: student7.id,
+      message: 'Tuyệt vời, tí nữa mình test gửi file báo cáo đính kèm luôn!',
+      sent_at: new Date('2026-09-24T10:05:00Z'),
+    },
+  });
+  await prisma.direct_Conversations.update({
+    where: { id: conv3.id },
+    data: { last_message_id: c3m3.id, last_activity_at: c3m3.sent_at },
+  });
+
+  // Cuộc trò chuyện 4: Nguyễn Văn An <-> Trần Thị Bình
+  const conv4 = await prisma.direct_Conversations.create({
+    data: {
+      type: ConversationType.DIRECT,
+      created_by: student2.id,
+      members: {
+        create: [
+          { user_id: student1.id, role: WorkspaceRole.MEMBER },
+          { user_id: student2.id, role: WorkspaceRole.MEMBER },
+        ],
+      },
+    },
+  });
+  const c4m1 = await prisma.chat_Messages.create({
+    data: {
+      conversation_id: conv4.id,
+      user_id: student2.id,
+      message: 'An xem lại phần tài liệu kiến trúc trong mục Ghi Chú Chung (Shared Notes) giúp mình nhé.',
+      sent_at: new Date('2026-09-24T10:30:00Z'),
+    },
+  });
+  const c4m2 = await prisma.chat_Messages.create({
+    data: {
+      conversation_id: conv4.id,
+      user_id: student1.id,
+      message: 'Mình vừa đọc qua rồi Bình, phần sơ đồ luồng dữ liệu viết rất chi tiết và dễ hiểu!',
+      sent_at: new Date('2026-09-24T10:35:00Z'),
+    },
+  });
+  await prisma.direct_Conversations.update({
+    where: { id: conv4.id },
+    data: { last_message_id: c4m2.id, last_activity_at: c4m2.sent_at },
+  });
+
+  // Cuộc trò chuyện 5: Nguyễn Văn An <-> TS. Trần Minh Triết
+  const conv5 = await prisma.direct_Conversations.create({
+    data: {
+      type: ConversationType.DIRECT,
+      created_by: student1.id,
+      members: {
+        create: [
+          { user_id: student1.id, role: WorkspaceRole.MEMBER },
+          { user_id: instructor2.id, role: WorkspaceRole.MEMBER },
+        ],
+      },
+    },
+  });
+  const c5m1 = await prisma.chat_Messages.create({
+    data: {
+      conversation_id: conv5.id,
+      user_id: student1.id,
+      message: 'Thưa Thầy Triết, em có câu hỏi về việc tối ưu hóa hiệu năng cho Socket.IO cluster bằng Redis Pub/Sub ạ.',
+      sent_at: new Date('2026-09-24T11:00:00Z'),
+    },
+  });
+  const c5m2 = await prisma.chat_Messages.create({
+    data: {
+      conversation_id: conv5.id,
+      user_id: instructor2.id,
+      message: 'Chào An, em sử dụng @socket.io/redis-adapter để đồng bộ các node worker là chuẩn xác nhất nhé.',
+      sent_at: new Date('2026-09-24T11:05:00Z'),
+    },
+  });
+  await prisma.direct_Conversations.update({
+    where: { id: conv5.id },
+    data: { last_message_id: c5m2.id, last_activity_at: c5m2.sent_at },
+  });
+
+  // Cuộc trò chuyện 6: Nguyễn Văn An <-> Võ Thị Mai (AI Adaptive Group)
+  const conv6 = await prisma.direct_Conversations.create({
+    data: {
+      type: ConversationType.DIRECT,
+      created_by: student5.id,
+      members: {
+        create: [
+          { user_id: student1.id, role: WorkspaceRole.MEMBER },
+          { user_id: student5.id, role: WorkspaceRole.MEMBER },
+        ],
+      },
+    },
+  });
+  const c6m1 = await prisma.chat_Messages.create({
+    data: {
+      conversation_id: conv6.id,
+      user_id: student5.id,
+      message: 'An ơi, bên nhóm AI tụi mình đang test pipeline chunking tài liệu với Qdrant nè.',
+      sent_at: new Date('2026-09-24T11:30:00Z'),
+    },
+  });
+  const c6m2 = await prisma.chat_Messages.create({
+    data: {
+      conversation_id: conv6.id,
+      user_id: student1.id,
+      message: 'Hay quá Mai! Khi nào xong thì tích hợp thử với chatbot trợ giảng nhé.',
+      sent_at: new Date('2026-09-24T11:32:00Z'),
+    },
+  });
+  await prisma.direct_Conversations.update({
+    where: { id: conv6.id },
+    data: { last_message_id: c6m2.id, last_activity_at: c6m2.sent_at },
+  });
+
+  // 10.2 KHÔNG GIAN CỘNG TÁC (WORKSPACES)
+  // Workspace 1: Nhóm 04 - Đồ Án Tốt Nghiệp Microservices & Adaptive LMS
+  const ws1 = await prisma.workspaces.create({
+    data: {
+      name: 'Nhóm 04 - Đồ Án Tốt Nghiệp Microservices & Adaptive LMS',
+      course_id: course1.id,
+      assignment_id: c1Assign1.id,
+      created_by: student1.id,
+      workspace_type: WorkspaceType.COURSE_GROUP,
+      jitsi_room_code: 'LMS_Collab_Nhom04_KTPM18A',
+      description: 'Không gian cộng tác học tập trực tuyến: thảo luận thời gian thực, bảng vẽ kiến trúc Whiteboard, tài liệu nhóm và quản lý tiến độ Kanban.',
+      members: {
+        create: [
+          { user_id: student1.id, role: WorkspaceRole.OWNER, contribution_points: 140, contribution_percentage: 35 },
+          { user_id: student6.id, role: WorkspaceRole.ADMIN, contribution_points: 120, contribution_percentage: 30 },
+          { user_id: student7.id, role: WorkspaceRole.MEMBER, contribution_points: 80, contribution_percentage: 20 },
+          { user_id: student2.id, role: WorkspaceRole.MEMBER, contribution_points: 60, contribution_percentage: 15 },
+          { user_id: instructorUser.id, role: WorkspaceRole.MENTOR, contribution_points: 0, contribution_percentage: 0 },
+        ],
+      },
+      channels: {
+        create: [
+          { name: 'chung', is_default: true, description: 'Kênh trao đổi chung của nhóm' },
+          { name: 'kien-truc-backend', is_default: false, description: 'Thảo luận API Gateway, RabbitMQ, Microservices' },
+          { name: 'giao-dien-nextjs', is_default: false, description: 'Giao diện Next.js 14, Tailwind CSS & Realtime' },
+          { name: 'bao-cao-tien-do', is_default: false, description: 'Cập nhật tiến độ định kỳ mỗi tuần' },
+        ],
+      },
+    },
+    include: { channels: true },
+  });
+
+  // Messages in Workspace 1 Channel #chung
+  const ws1GeneralChannel = ws1.channels.find((ch) => ch.name === 'chung') || ws1.channels[0];
+  await prisma.chat_Messages.createMany({
+    data: [
+      {
+        workspace_id: ws1.id,
+        channel_id: ws1GeneralChannel.id,
+        user_id: student1.id,
+        message: 'Chào cả nhóm! Hôm nay chúng ta bắt đầu triển khai tuần 7: Collaborative Workspace & Realtime Communication nhé.',
+        sent_at: new Date('2026-09-24T13:00:00Z'),
+      },
+      {
+        workspace_id: ws1.id,
+        channel_id: ws1GeneralChannel.id,
+        user_id: student6.id,
+        message: 'Chào nhóm trưởng! Mình đã tạo xong nhánh collab-services và cấu hình Socket.IO port 5002 rồi.',
+        sent_at: new Date('2026-09-24T13:02:00Z'),
+      },
+      {
+        workspace_id: ws1.id,
+        channel_id: ws1GeneralChannel.id,
+        user_id: student7.id,
+        message: 'Giao diện Whiteboard và Live Docs mình đã test trên trình duyệt, vẽ realtime trơn tru và chia tab rất tiện lợi.',
+        sent_at: new Date('2026-09-24T13:05:00Z'),
+      },
+      {
+        workspace_id: ws1.id,
+        channel_id: ws1GeneralChannel.id,
+        user_id: student2.id,
+        message: 'Mình đã cập nhật các mục tài liệu trong tab Ghi Chú Chung, các bạn vào xem và bổ sung thêm nhé.',
+        sent_at: new Date('2026-09-24T13:07:00Z'),
+      },
+      {
+        workspace_id: ws1.id,
+        channel_id: ws1GeneralChannel.id,
+        user_id: instructorUser.id,
+        message: 'Thầy vừa vào xem workspace của nhóm, các kênh và bảng Kanban bố trí rất khoa học. Tiếp tục phát huy nhé các em!',
+        sent_at: new Date('2026-09-24T13:10:00Z'),
+      },
+    ],
+  });
+
+  // Workspace 1 Canvas Whiteboard
+  await prisma.workspace_Canvas.create({
+    data: {
+      workspace_id: ws1.id,
+      title: 'Sơ đồ Kiến Trúc Microservices & Event-Driven Realtime',
+      last_modified_by: student1.id,
+      canvas_data: {
+        shapes: [
+          { id: '1', type: 'rect', x: 80, y: 100, width: 180, height: 80, fill: '#4f46e5', text: 'API Gateway (Port 4000)' },
+          { id: '2', type: 'rect', x: 320, y: 100, width: 190, height: 80, fill: '#059669', text: 'Collab Service (Port 5002)' },
+          { id: '3', type: 'circle', x: 600, y: 140, radius: 45, fill: '#dc2626', text: 'Redis Pub/Sub' },
+          { id: '4', type: 'rect', x: 200, y: 260, width: 200, height: 75, fill: '#0284c7', text: 'PostgreSQL Database' },
+        ],
+      },
+    },
+  });
+
+  // Workspace 1 Shared Note
+  await prisma.shared_Notes.create({
+    data: {
+      workspace_id: ws1.id,
+      author_id: student1.id,
+      title: 'Tài liệu Đặc tả Kỹ thuật Hệ thống & Quy chuẩn Git Flow',
+      content: `# HƯỚNG DẪN CỘNG TÁC ĐỒ ÁN NHÓM 04\n\n## 1. Quy chuẩn phân nhánh Git\n- Nhánh chính: \`main\` (chỉ merge khi đã test toàn diện).\n- Nhánh tính năng tuần 7: \`collab-services\`.\n- Commit message viết bằng tiếng Anh chuẩn Conventional Commits.\n\n## 2. Kiến trúc dịch vụ Realtime (Collab Service)\n- Collab Service chạy Node.js / Express / Socket.IO trên cổng 5002.\n- Tích hợp Redis Adapter hỗ trợ mở rộng ngang nhiều worker.\n- Xác thực Socket qua JWT token lấy từ Authorization header hoặc auth.token.\n\n## 3. Các tính năng Workspace\n- **Chat Kênh (Channel Chat)**: Thảo luận nhanh theo từng chủ đề.\n- **Bảng Trắng (Whiteboard Canvas)**: Vẽ sơ đồ tương tác đa người dùng.\n- **Tài Liệu Chung (Live Docs)**: Soạn thảo văn bản và nộp bài trực tiếp vào bài tập.\n- **Bảng Kanban (Tasks)**: Phân công nhiệm vụ, kéo thả trực quan theo tiến độ.`,
+    },
+  });
+
+  // Workspace 1 Tasks (Kanban)
+  await prisma.workspace_Tasks.createMany({
+    data: [
+      {
+        workspace_id: ws1.id,
+        title: 'Thiết kế Prisma Schema cho Section 10 Realtime Workspace',
+        description: 'Tạo các model Workspaces, Channels, Canvas, Shared_Notes, Tasks, Chat_Messages và quan hệ khóa ngoại.',
+        status: TaskStatus.DONE,
+        priority: TaskPriority.HIGH,
+        assignee_id: student1.id,
+        created_by: student1.id,
+        completed_at: new Date('2026-09-23T16:00:00Z'),
+      },
+      {
+        workspace_id: ws1.id,
+        title: 'Xây dựng Collab-Service với Socket.IO & Redis Adapter',
+        description: 'Lập trình server realtime cổng 5002, cấu hình CORS, JWT Authentication và room management.',
+        status: TaskStatus.DONE,
+        priority: TaskPriority.HIGH,
+        assignee_id: student6.id,
+        created_by: student1.id,
+        completed_at: new Date('2026-09-24T09:00:00Z'),
+      },
+      {
+        workspace_id: ws1.id,
+        title: 'Tích hợp ô tìm kiếm người dùng thông minh hiển thị danh sách bên dưới',
+        description: 'Thêm thanh search trực quan, gõ tên/MSSV là gợi ý người dùng và click mở phòng chat nhanh.',
+        status: TaskStatus.DONE,
+        priority: TaskPriority.HIGH,
+        assignee_id: student1.id,
+        created_by: student1.id,
+        completed_at: new Date('2026-09-24T11:00:00Z'),
+      },
+      {
+        workspace_id: ws1.id,
+        title: 'Kiểm thử Realtime Whiteboard Canvas trên nhiều trình duyệt',
+        description: 'Mở song song 2 trình duyệt, test đồng bộ nét vẽ qua socket broadcast.',
+        status: TaskStatus.IN_PROGRESS,
+        priority: TaskPriority.HIGH,
+        assignee_id: student7.id,
+        created_by: student1.id,
+      },
+      {
+        workspace_id: ws1.id,
+        title: 'Hoàn thiện tài liệu báo cáo đồ án tuần 7 & Slide thuyết trình',
+        description: 'Tổng hợp kết quả kiểm thử, hình ảnh giao diện và số liệu đóng góp thành viên.',
+        status: TaskStatus.TODO,
+        priority: TaskPriority.MEDIUM,
+        assignee_id: student2.id,
+        created_by: student1.id,
+      },
+    ],
+  });
+
+  // Workspace 2: Nhóm Nghiên Cứu Trí Tuệ Nhân Tạo & RAG Adaptive Learning
+  const ws2 = await prisma.workspaces.create({
+    data: {
+      name: 'Nhóm Nghiên Cứu Trí Tuệ Nhân Tạo & RAG Adaptive Learning',
+      course_id: course2.id,
+      created_by: student5.id,
+      workspace_type: WorkspaceType.STUDY_GROUP,
+      jitsi_room_code: 'LMS_Collab_AI_RAG_2026',
+      description: 'Nhóm học tập và nghiên cứu các mô hình Vector Database (Qdrant), LLM Embedding và Adaptive Learning Path.',
+      members: {
+        create: [
+          { user_id: student5.id, role: WorkspaceRole.OWNER, contribution_points: 90, contribution_percentage: 40 },
+          { user_id: student8.id, role: WorkspaceRole.ADMIN, contribution_points: 70, contribution_percentage: 30 },
+          { user_id: student10.id, role: WorkspaceRole.MEMBER, contribution_points: 40, contribution_percentage: 15 },
+          { user_id: student1.id, role: WorkspaceRole.MEMBER, contribution_points: 35, contribution_percentage: 15 },
+          { user_id: instructor3.id, role: WorkspaceRole.MENTOR, contribution_points: 0, contribution_percentage: 0 },
+        ],
+      },
+      channels: {
+        create: [
+          { name: 'chung', is_default: true, description: 'Thảo luận tổng quan' },
+          { name: 'vector-db-qdrant', is_default: false, description: 'Nghiên cứu cấu hình Qdrant Cloud/Local' },
+          { name: 'prompt-engineering', is_default: false, description: 'Thiết kế prompt định hướng học tập' },
+        ],
+      },
+      notes: {
+        create: [
+          {
+            author_id: student5.id,
+            title: 'Kế hoạch thử nghiệm mô hình Adaptive Learning RAG',
+            content: 'Nghiên cứu cơ chế gợi ý bài tập thích ứng dựa trên điểm số lịch sử quiz và thời gian hoàn thành bài giảng.',
+          },
+        ],
+      },
+    },
+  });
+
+  await prisma.workspace_Tasks.createMany({
+    data: [
+      {
+        workspace_id: ws2.id,
+        title: 'Thu thập và tiền xử lý dữ liệu giáo trình',
+        status: TaskStatus.DONE,
+        priority: TaskPriority.MEDIUM,
+        assignee_id: student5.id,
+        created_by: student5.id,
+      },
+      {
+        workspace_id: ws2.id,
+        title: 'Benchmark mô hình text-embedding-3-small với Qdrant',
+        status: TaskStatus.IN_PROGRESS,
+        priority: TaskPriority.HIGH,
+        assignee_id: student8.id,
+        created_by: student5.id,
+      },
+      {
+        workspace_id: ws2.id,
+        title: 'Tích hợp Prompt Template học tập tương thích sinh viên',
+        status: TaskStatus.TODO,
+        priority: TaskPriority.LOW,
+        assignee_id: student10.id,
+        created_by: student5.id,
+      },
+    ],
+  });
+
+  // Workspace 3: Đội Thi Hackathon Sinh Viên Đổi Mới Sáng Tạo 2026
+  const ws3 = await prisma.workspaces.create({
+    data: {
+      name: 'Đội Thi Hackathon Sinh Viên Đổi Mới Sáng Tạo 2026',
+      course_id: course4.id,
+      created_by: student9.id,
+      workspace_type: WorkspaceType.PROJECT,
+      jitsi_room_code: 'LMS_Collab_Hackathon_2026',
+      description: 'Phát triển dự án giải pháp công nghệ giáo dục thông minh EdTech Hackathon 2026.',
+      members: {
+        create: [
+          { user_id: student9.id, role: WorkspaceRole.OWNER, contribution_points: 80, contribution_percentage: 45 },
+          { user_id: student1.id, role: WorkspaceRole.ADMIN, contribution_points: 70, contribution_percentage: 35 },
+          { user_id: student14.id, role: WorkspaceRole.MEMBER, contribution_points: 20, contribution_percentage: 10 },
+          { user_id: student16.id, role: WorkspaceRole.MEMBER, contribution_points: 20, contribution_percentage: 10 },
+        ],
+      },
+      channels: {
+        create: [
+          { name: 'chung', is_default: true, description: 'Trao đổi ý tưởng cuộc thi' },
+          { name: 'pitch-deck', is_default: false, description: 'Thiết kế slide thuyết trình' },
+        ],
+      },
+    },
+  });
+
+  await prisma.workspace_Tasks.createMany({
+    data: [
+      {
+        workspace_id: ws3.id,
+        title: 'Xây dựng bản Pitch Deck 10 slides',
+        status: TaskStatus.DONE,
+        priority: TaskPriority.HIGH,
+        assignee_id: student9.id,
+        created_by: student9.id,
+      },
+      {
+        workspace_id: ws3.id,
+        title: 'Dựng video demo sản phẩm LMS Realtime 3 phút',
+        status: TaskStatus.IN_PROGRESS,
+        priority: TaskPriority.HIGH,
+        assignee_id: student1.id,
+        created_by: student9.id,
+      },
+    ],
+  });
+
+  console.log('✨ Đã tạo 3 Không Gian Cộng Tác mẫu (Workspaces), 6 Cuộc trò chuyện mẫu (Direct Chats) và dữ liệu Kanban/Canvas chuẩn!');
+
   console.log('\n🎉 [SEED THÀNH CÔNG RỰC RỠ] Dữ liệu mẫu đã được nạp chuẩn 100%:');
   console.log('   👑 Quản trị viên: admin@lms.edu.vn / Admin@123456');
-  console.log('   👨‍🏫 Giảng viên: giangvien@lms.edu.vn / Giangvien@123456');
-  console.log('   🎓 Học viên: sinhvien@lms.edu.vn (Mã: 22692271) / Sinhvien@123456');
+  console.log('   👨‍🏫 Giảng viên: giangvien@lms.edu.vn / Giangvien@123456 (và 3 Giảng viên khác: triettran, nganle, thanghoang)');
+  console.log('   🎓 Học viên chính: sinhvien@lms.edu.vn (Mã: 22692271) / Sinhvien@123456');
+  console.log('   👥 22 Sinh viên đa dạng chuyên ngành & MSSV chuẩn.');
+  console.log('   💬 3 Workspaces cộng tác, 6 Direct Conversations kèm tin nhắn mẫu.');
   console.log('   📘 4 Khóa học đầy đủ Bài học, Bài tập, Quiz, Cột điểm & Lịch học tháng 9, 10, 11/2026:');
   console.log('      1. INT3306 - Kiến Trúc Microservices & Cloud-Native Systems (Tiến độ An: 50%)');
   console.log('      2. AI4012 - Trí Tuệ Nhân Tạo, RAG & Học Tập Thích Ứng (Tiến độ An: 50%)');

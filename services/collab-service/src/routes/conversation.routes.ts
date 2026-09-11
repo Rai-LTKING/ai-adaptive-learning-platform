@@ -74,6 +74,66 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// 1.1. GET /api/conversations/users/search - Live search users
+router.get('/users/search', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const q = ((req.query.q as string) || '').trim();
+
+    if (!q) {
+      const topUsers = await prisma.users.findMany({
+        where: {
+          id: { not: userId },
+          is_locked: false,
+        },
+        take: 10,
+        select: {
+          id: true,
+          full_name: true,
+          email: true,
+          role: true,
+          avatar_url: true,
+          student_code: true,
+          instructor_code: true,
+          department: true,
+        },
+        orderBy: { full_name: 'asc' },
+      });
+      return res.json({ success: true, data: topUsers });
+    }
+
+    const matchedUsers = await prisma.users.findMany({
+      where: {
+        id: { not: userId },
+        is_locked: false,
+        OR: [
+          { full_name: { contains: q, mode: 'insensitive' } },
+          { email: { contains: q, mode: 'insensitive' } },
+          { student_code: { contains: q, mode: 'insensitive' } },
+          { instructor_code: { contains: q, mode: 'insensitive' } },
+        ],
+      },
+      take: 15,
+      select: {
+        id: true,
+        full_name: true,
+        email: true,
+        role: true,
+        avatar_url: true,
+        student_code: true,
+        instructor_code: true,
+        department: true,
+      },
+      orderBy: { full_name: 'asc' },
+    });
+
+    res.json({ success: true, data: matchedUsers });
+  } catch (err: any) {
+    console.error('Error searching users for conversation:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // 2. POST /api/conversations - Get or create 1-1 direct conversation
 router.post('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
