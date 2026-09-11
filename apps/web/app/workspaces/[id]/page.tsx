@@ -1280,11 +1280,15 @@ export default function WorkspaceDetailPage() {
                         </div>
                       </div>
 
-                      {/* Hover action toolbar */}
+                      {/* Hover action toolbar (positioned above the bubble, not beside it, so it
+                          never gets clipped by this narrow column's horizontal scroll clip —
+                          unlike /messages, this page's chat column is squeezed by the AI
+                          co-pilot / contribution sidebars, so left-full/right-full pushed it
+                          off-screen) */}
                       {!isDeleted && (
                         <div
-                          className={`absolute top-0 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-full px-1.5 py-0.5 shadow-md z-20 ${
-                            isMe ? 'right-full mr-2' : 'left-full ml-2'
+                          className={`absolute -top-9 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-full px-1.5 py-0.5 shadow-md z-20 ${
+                            isMe ? 'right-0' : 'left-10'
                           }`}
                         >
                           <div className="flex items-center gap-0.5">
