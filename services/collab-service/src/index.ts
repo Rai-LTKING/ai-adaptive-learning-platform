@@ -32,13 +32,14 @@ app.get('/health', (req, res) => {
   });
 });
 
+// Initialize Socket.IO before mounting REST routes so routes can emit realtime events
+const io = initSocketIO(server);
+app.set('io', io);
+
 // REST Routes
 app.use('/api/workspaces', workspaceRoutes);
 app.use('/api/conversations', conversationRoutes);
 app.use('/api/upload', uploadRoutes);
-
-// Initialize Socket.IO
-const io = initSocketIO(server);
 
 const PORT = parseInt(process.env.COLLAB_PORT || '5002', 10);
 

@@ -1,9 +1,15 @@
 import { Router, Response } from 'express';
+import { Server } from 'socket.io';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
 
 const router = Router();
 router.use(authenticateToken);
+
+// Retrieve the shared Socket.IO instance so REST-triggered mutations can broadcast realtime too.
+function getIO(req: AuthenticatedRequest): Server | undefined {
+  return req.app.get('io');
+}
 
 // 1. GET /api/conversations - List conversations (Direct & Group)
 router.get('/', async (req: AuthenticatedRequest, res: Response) => {
@@ -383,6 +389,8 @@ router.put('/:id', async (req: AuthenticatedRequest, res: Response) => {
       },
     });
 
+    getIO(req)?.to(`conv:${id}`).emit('conversation_updated', updated);
+
     res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Error updating conversation:', err);
@@ -438,6 +446,8 @@ router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => 
       }
     }
 
+    getIO(req)?.to(`conv:${id}`).emit('conversation_members_added', { conversationId: id, userIds });
+
     res.json({ success: true, message: 'Thêm thành viên thành công.' });
   } catch (err: any) {
     console.error('Error adding members to conversation:', err);
@@ -469,6 +479,8 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
         conversation_id_user_id: { conversation_id: id, user_id: targetUserId },
       },
     });
+
+    getIO(req)?.to(`conv:${id}`).emit('conversation_member_removed', { conversationId: id, userId: targetUserId });
 
     res.json({ success: true, message: 'Đã xóa thành viên khỏi nhóm.' });
   } catch (err: any) {
@@ -641,6 +653,12 @@ router.post('/:id/messages/:msgId/pin', async (req: AuthenticatedRequest, res: R
       },
     });
 
+    getIO(req)?.to(`conv:${req.params.id}`).emit('message_pinned_banner', {
+      ...updated,
+      conversationId: req.params.id,
+      workspaceId: null,
+    });
+
     res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Error pinning message:', err);
@@ -666,6 +684,12 @@ router.delete('/:id/messages/:msgId', async (req: AuthenticatedRequest, res: Res
     const updated = await prisma.chat_Messages.update({
       where: { id: msgId },
       data: { is_deleted: true },
+    });
+
+    getIO(req)?.to(`conv:${req.params.id}`).emit('message_deleted', {
+      messageId: msgId,
+      conversationId: req.params.id,
+      workspaceId: null,
     });
 
     res.json({ success: true, data: updated });
@@ -706,6 +730,13 @@ router.post('/:id/messages/:msgId/react', async (req: AuthenticatedRequest, res:
     const updated = await prisma.chat_Messages.update({
       where: { id: msgId },
       data: { reactions },
+    });
+
+    getIO(req)?.to(`conv:${req.params.id}`).emit('message_reaction_updated', {
+      messageId: msgId,
+      reactions: updated.reactions,
+      conversationId: req.params.id,
+      workspaceId: null,
     });
 
     res.json({ success: true, data: { messageId: msgId, reactions: updated.reactions } });
@@ -783,6 +814,9 @@ router.post('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
       },
     });
 
+    getIO(req)?.to(`conv:${id}`).emit('new_message', pollMsg);
+    getIO(req)?.to(`conv:${id}`).emit('poll_created', { poll, conversationId: id });
+
     res.status(201).json({ success: true, data: { poll, message: pollMsg } });
   } catch (err: any) {
     console.error('Error creating poll:', err);
@@ -826,6 +860,17 @@ router.post('/polls/:pollId/vote', async (req: AuthenticatedRequest, res: Respon
         creator: { select: { id: true, full_name: true } },
       },
     });
+
+    if (updatedPoll) {
+      const room = updatedPoll.workspace_id
+        ? `workspace:${updatedPoll.workspace_id}`
+        : updatedPoll.conversation_id
+        ? `conv:${updatedPoll.conversation_id}`
+        : null;
+      if (room) {
+        getIO(req)?.to(room).emit('poll_results_updated', { poll: updatedPoll });
+      }
+    }
 
     res.json({ success: true, data: updatedPoll });
   } catch (err: any) {
