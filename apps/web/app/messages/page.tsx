@@ -1626,11 +1626,15 @@ export default function MessagesPage() {
                       </div>
                     </div>
 
-                    {/* Hover action toolbar ("..." & reactions) */}
+                    {/* Hover action toolbar ("..." & reactions) — positioned above the bubble
+                        rather than beside it, since positioning outside the row's own
+                        horizontal bounds gets clipped by this feed's overflow-x-hidden
+                        whenever the chat column isn't wide enough (narrow window, right
+                        drawer open, etc). */}
                     {!isDeleted && (
                       <div
-                        className={`absolute top-0 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 bg-white border border-slate-200 rounded-full px-1.5 py-0.5 shadow-md z-20 ${
-                          isMe ? 'right-full mr-2' : 'left-full ml-2'
+                        className={`absolute -top-9 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 bg-white border border-slate-200 rounded-full px-1.5 py-0.5 shadow-md z-20 ${
+                          isMe ? 'right-0' : 'left-10'
                         }`}
                       >
                         {/* Quick reaction emojis */}
