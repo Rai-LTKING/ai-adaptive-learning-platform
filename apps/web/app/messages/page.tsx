@@ -39,7 +39,17 @@ const EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 
 export default function MessagesPage() {
   const { user } = useAuth();
-  const { socket, isConnected, sendMessage, sendTyping } = useSocket();
+  const {
+    socket,
+    isConnected,
+    sendMessage,
+    sendTyping,
+    pinMessage,
+    deleteMessage,
+    reactMessage,
+    castVote,
+    joinConversation,
+  } = useSocket();
 
   // Conversation states
   const [conversations, setConversations] = useState<any[]>([]);
@@ -153,10 +163,17 @@ export default function MessagesPage() {
           return [...prev, msg];
         });
       }
+      // Refresh sidebar to update last message preview
       loadConversations();
     };
 
-    const handleTyping = (data: any) => {
+    // FIX: Server now sends conversationId in payload (was missing before)
+    const handleTyping = (data: {
+      userId: string;
+      userName: string;
+      isTyping: boolean;
+      conversationId: string | null;
+    }) => {
       if (selectedConv && data.conversationId === selectedConv.id) {
         if (data.isTyping && data.userId !== user?.id) {
           setTypingUser(data.userName);
@@ -166,33 +183,54 @@ export default function MessagesPage() {
       }
     };
 
-    const handleMessageDeleted = (data: { messageId: string; conversationId: string }) => {
+    // FIX: Server now sends { messageId, conversationId } (conversationId was missing)
+    const handleMessageDeleted = (data: { messageId: string; conversationId: string | null }) => {
       if (selectedConv && data.conversationId === selectedConv.id) {
         setMessages((prev) =>
-          prev.map((m) => (m.id === data.messageId ? { ...m, is_deleted: true, message: 'Tin nhắn đã bị thu hồi' } : m))
+          prev.map((m) =>
+            m.id === data.messageId
+              ? { ...m, is_deleted: true, message: 'Tin nhắn đã bị thu hồi' }
+              : m
+          )
         );
       }
     };
 
-    const handleMessagePinnedBanner = (data: { messageId: string; isPinned: boolean; conversationId: string }) => {
+    // FIX: Server now sends full message + conversationId spread into payload
+    const handleMessagePinnedBanner = (data: any) => {
       if (selectedConv && data.conversationId === selectedConv.id) {
         setMessages((prev) =>
-          prev.map((m) => (m.id === data.messageId ? { ...m, is_pinned: data.isPinned } : m))
+          prev.map((m) =>
+            m.id === data.id
+              ? { ...m, is_pinned: data.is_pinned, pinned_at: data.pinned_at, pinned_by: data.pinned_by }
+              : m
+          )
         );
       }
     };
 
-    const handleReactionUpdated = (data: { messageId: string; reactions: any; conversationId: string }) => {
+    // FIX: Server now sends { messageId, reactions, conversationId }
+    const handleReactionUpdated = (data: {
+      messageId: string;
+      reactions: any;
+      conversationId: string | null;
+    }) => {
       if (selectedConv && data.conversationId === selectedConv.id) {
         setMessages((prev) =>
-          prev.map((m) => (m.id === data.messageId ? { ...m, reactions: data.reactions } : m))
+          prev.map((m) =>
+            m.id === data.messageId ? { ...m, reactions: data.reactions } : m
+          )
         );
       }
     };
 
-    const handlePollUpdated = (data: { pollId: string; poll: any }) => {
+    // FIX: Server now emits { poll } wrapper correctly
+    const handlePollUpdated = (data: { poll: any }) => {
+      if (!data.poll) return;
       setMessages((prev) =>
-        prev.map((m) => (m.poll && m.poll.id === data.pollId ? { ...m, poll: data.poll } : m))
+        prev.map((m) =>
+          m.poll && m.poll.id === data.poll.id ? { ...m, poll: data.poll } : m
+        )
       );
     };
 
@@ -453,63 +491,31 @@ export default function MessagesPage() {
     }
   };
 
-  // Message Actions: React Emoji
+  // Message Actions: React Emoji — use socket-context helper
   const handleReactMessage = async (msgId: string, emoji: string) => {
     try {
-      if (socket) {
-        socket.emit('react_message', {
-          conversationId: selectedConv.id,
-          messageId: msgId,
-          emoji,
-        });
-      } else {
-        await fetchCollabApi(`/api/conversations/${selectedConv.id}/messages/${msgId}/react`, {
-          method: 'POST',
-          body: JSON.stringify({ emoji }),
-        });
-      }
+      reactMessage({ messageId: msgId, emoji, conversationId: selectedConv?.id });
     } catch (err) {
       console.error(err);
     }
   };
 
-  // Message Actions: Pin / Unpin
+  // Message Actions: Pin / Unpin — use socket-context helper
   const handlePinMessage = async (msgId: string) => {
-    try {
-      setActiveActionMenuMsgId(null);
-      if (socket) {
-        socket.emit('pin_message', {
-          conversationId: selectedConv.id,
-          messageId: msgId,
-        });
-      } else {
-        await fetchCollabApi(`/api/conversations/${selectedConv.id}/messages/${msgId}/pin`, {
-          method: 'POST',
-        });
-      }
-    } catch (err) {
-      console.error(err);
-    }
+    setActiveActionMenuMsgId(null);
+    const msg = messages.find((m) => m.id === msgId);
+    pinMessage({
+      messageId: msgId,
+      isPinned: !msg?.is_pinned,
+      conversationId: selectedConv?.id,
+    });
   };
 
-  // Message Actions: Delete / Revoke
+  // Message Actions: Delete / Revoke — use socket-context helper
   const handleDeleteMessage = async (msgId: string) => {
     if (!confirm('Bạn có chắc chắn muốn thu hồi tin nhắn này không?')) return;
-    try {
-      setActiveActionMenuMsgId(null);
-      if (socket) {
-        socket.emit('delete_message', {
-          conversationId: selectedConv.id,
-          messageId: msgId,
-        });
-      } else {
-        await fetchCollabApi(`/api/conversations/${selectedConv.id}/messages/${msgId}`, {
-          method: 'DELETE',
-        });
-      }
-    } catch (err) {
-      console.error(err);
-    }
+    setActiveActionMenuMsgId(null);
+    deleteMessage({ messageId: msgId, conversationId: selectedConv?.id });
   };
 
   // Message Actions: Copy Text
@@ -578,24 +584,9 @@ export default function MessagesPage() {
     }
   };
 
-  // Vote on Poll Option
-  const handleVotePoll = async (pollId: string, optionIndex: number) => {
-    try {
-      if (socket) {
-        socket.emit('cast_vote', {
-          conversationId: selectedConv.id,
-          pollId,
-          optionIndex,
-        });
-      } else {
-        await fetchCollabApi(`/api/conversations/polls/${pollId}/vote`, {
-          method: 'POST',
-          body: JSON.stringify({ optionIndex }),
-        });
-      }
-    } catch (err) {
-      console.error(err);
-    }
+  // Vote on Poll Option — pass optionId (not optionIndex) to match server schema
+  const handleVotePoll = async (pollId: string, optionId: string) => {
+    castVote({ pollId, optionId, conversationId: selectedConv?.id });
   };
 
   // Link or Auto-Create Workspace for current group
@@ -1088,7 +1079,7 @@ export default function MessagesPage() {
                                 return (
                                   <button
                                     key={idx}
-                                    onClick={() => handleVotePoll(m.poll.id, idx)}
+                                    onClick={() => handleVotePoll(m.poll.id, opt.id)}
                                     className={`w-full text-left p-2.5 rounded-xl border transition relative overflow-hidden group/opt ${
                                       hasVoted
                                         ? 'border-indigo-500 bg-indigo-50/50'
