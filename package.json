@@ -11,11 +11,12 @@
   "scripts": {
     "dev": "npm run dev --workspaces",
     "dev:api": "npm run dev --workspace=services/lms-api",
+    "dev:collab": "npm run dev --workspace=services/collab-service",
     "dev:web": "npm run dev --workspace=apps/web",
     "build": "npm run build --workspaces",
     "db:generate": "prisma generate --schema=./packages/database/prisma/schema.prisma",
     "db:push": "prisma db push --schema=./packages/database/prisma/schema.prisma",
-    "db:seed": "ts-node ./packages/database/prisma/seed.ts",
+    "db:seed": "tsx ./packages/database/prisma/seed.ts",
     "db:studio": "prisma studio --schema=./packages/database/prisma/schema.prisma"
   },
   "keywords": [
@@ -27,5 +28,10 @@
     "rag"
   ],
   "author": "Le Minh Tuan & Le Huynh Cong Tiep",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "@socket.io/redis-adapter": "^8.3.0",
+    "socket.io": "^4.8.3",
+    "socket.io-client": "^4.8.3"
+  }
 }

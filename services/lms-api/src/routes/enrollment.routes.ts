@@ -4,6 +4,7 @@ import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { recalculateCourseProgress } from '../services/course-progress.service';
 import { createNotification } from '../services/notification.service';
+import { syncCourseMembership } from '../services/collab-provision.service';
 
 const router = Router();
 
@@ -131,6 +132,9 @@ router.post('/:courseId', authenticateToken, async (req: AuthenticatedRequest, r
         linkUrl: `/courses/${courseId}?tab=students`,
       });
     }
+
+    // Auto-join the course's Collaborative Workspace + class group chat, if any.
+    syncCourseMembership({ courseId, userId, action: 'add' }).catch((err) => console.error('Collab sync failed:', err));
 
     return res.status(201).json({
       success: true,
@@ -413,6 +417,9 @@ router.post(
         },
       });
 
+      // Auto-join the course's Collaborative Workspace + class group chat, if any.
+      syncCourseMembership({ courseId, userId: studentUser.id, action: 'add' }).catch((err) => console.error('Collab sync failed:', err));
+
       return res.status(201).json({
         success: true,
         message: `Đã thêm học viên "${studentUser.full_name}" (${cleanCode}) vào khóa học thành công!`,
@@ -517,6 +524,9 @@ router.post(
           },
         });
 
+        // Auto-join the course's Collaborative Workspace + class group chat, if any.
+        syncCourseMembership({ courseId, userId: studentUser.id, action: 'add' }).catch((err) => console.error('Collab sync failed:', err));
+
         added.push({
           student_code: cleanCode,
           full_name: studentUser.full_name,
@@ -575,6 +585,9 @@ router.delete(
       }
 
       await prisma.enrollments.delete({ where: { id: enrollment.id } });
+
+      // Remove them from the course's Collaborative Workspace + class group chat, if any.
+      syncCourseMembership({ courseId, userId: enrollment.user_id, action: 'remove' }).catch((err) => console.error('Collab sync failed:', err));
 
       return res.json({
         success: true,

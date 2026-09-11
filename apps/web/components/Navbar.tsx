@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '../lib/auth-context';
-import { BookOpen, User, LogOut, ShieldCheck, GraduationCap, LayoutDashboard } from 'lucide-react';
+import { BookOpen, User, LogOut, ShieldCheck, GraduationCap, LayoutDashboard, Users, MessageSquare } from 'lucide-react';
 import NotificationBell from './NotificationBell';
 
 export default function Navbar() {
@@ -25,7 +25,7 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Logo */}
         <Link href="/" className="flex items-center gap-3 group">
@@ -43,43 +43,44 @@ export default function Navbar() {
         </Link>
 
         {/* Navigation Links */}
-        <nav className="hidden md:flex items-center gap-2 text-sm font-medium">
+        <nav className="hidden md:flex items-center gap-1.5 text-sm font-medium">
           <Link
             href="/"
-            className={`px-3 py-1.5 rounded-xl transition-all ${
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all ${
               pathname === '/'
                 ? 'text-brand-700 bg-brand-50 font-bold shadow-sm border border-brand-200/70'
                 : 'text-slate-600 hover:text-brand-600 hover:bg-slate-50'
             }`}
           >
-            Khám phá Khóa học
+            <BookOpen className={`w-4 h-4 ${pathname === '/' ? 'text-brand-600' : 'text-slate-400'}`} />
+            <span>Khám phá</span>
           </Link>
 
           {user?.role === 'STUDENT' && (
             <Link
               href="/student"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all ${
                 isActive('/student')
                   ? 'text-blue-700 bg-blue-50 font-bold shadow-sm border border-blue-200/70'
                   : 'text-slate-600 hover:text-blue-600 hover:bg-slate-50'
               }`}
             >
               <GraduationCap className={`w-4 h-4 ${isActive('/student') ? 'text-blue-600' : 'text-slate-400'}`} />
-              Bảng Học Tập
+              <span>Bảng Học Tập</span>
             </Link>
           )}
 
           {user?.role === 'INSTRUCTOR' && (
             <Link
               href="/instructor"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all ${
                 isActive('/instructor')
                   ? 'text-emerald-700 bg-emerald-50 font-bold shadow-sm border border-emerald-200/70'
                   : 'text-slate-600 hover:text-emerald-600 hover:bg-slate-50'
               }`}
             >
               <LayoutDashboard className={`w-4 h-4 ${isActive('/instructor') ? 'text-emerald-600' : 'text-slate-400'}`} />
-              Không gian Giảng viên
+              <span>Không gian Giảng viên</span>
             </Link>
           )}
 
@@ -87,39 +88,40 @@ export default function Navbar() {
             <>
               <Link
                 href="/admin"
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all ${
                   isActive('/admin')
                     ? 'text-purple-700 bg-purple-50 font-bold shadow-sm border border-purple-200/70'
                     : 'text-slate-600 hover:text-purple-600 hover:bg-slate-50'
                 }`}
               >
                 <ShieldCheck className={`w-4 h-4 ${isActive('/admin') ? 'text-purple-600' : 'text-slate-400'}`} />
-                Quản Trị Hệ Thống
+                <span>Quản Trị Hệ Thống</span>
               </Link>
               <Link
                 href="/instructor"
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all ${
                   isActive('/instructor')
                     ? 'text-emerald-700 bg-emerald-50 font-bold shadow-sm border border-emerald-200/70'
                     : 'text-slate-600 hover:text-emerald-600 hover:bg-slate-50'
                 }`}
               >
                 <LayoutDashboard className={`w-4 h-4 ${isActive('/instructor') ? 'text-emerald-600' : 'text-slate-400'}`} />
-                Quản lý Đào tạo
+                <span>Quản lý Đào tạo</span>
               </Link>
             </>
           )}
 
           {user && (
             <Link
-              href="/profile"
-              className={`px-3 py-1.5 rounded-xl transition-all ${
-                isActive('/profile')
-                  ? 'text-slate-900 bg-slate-100 font-bold shadow-sm border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              href="/workspaces"
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all ${
+                isActive('/workspaces')
+                  ? 'text-indigo-700 bg-indigo-50 font-bold shadow-sm border border-indigo-200/70'
+                  : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-50'
               }`}
             >
-              Hồ sơ
+              <Users className={`w-4 h-4 ${isActive('/workspaces') ? 'text-indigo-600' : 'text-slate-400'}`} />
+              <span>Nhóm Học Tập</span>
             </Link>
           )}
         </nav>
@@ -127,15 +129,37 @@ export default function Navbar() {
         {/* User Auth Section */}
         <div className="flex items-center gap-2 sm:gap-3">
           {!isLoading && user ? (
-            <div className="flex items-center gap-2 sm:gap-3 pl-2 border-l border-slate-200">
+            <div className="flex items-center gap-1 sm:gap-2 pl-2 border-l border-slate-200">
+              {/* Message Icon Button */}
+              <Link
+                href="/messages"
+                className={`relative p-2 rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-brand-500/30 flex items-center justify-center ${
+                  isActive('/messages')
+                    ? 'text-brand-600 bg-brand-50 shadow-sm'
+                    : 'text-slate-600 hover:text-brand-600 hover:bg-slate-100'
+                }`}
+                title="Đoạn chat & Tin nhắn"
+              >
+                <MessageSquare className="w-5 h-5" />
+              </Link>
+
+              {/* Notification Bell */}
               <NotificationBell />
-              <Link href="/profile" className="flex items-center gap-2 group">
+
+              {/* Profile Badge Link */}
+              <Link
+                href="/profile"
+                className={`flex items-center gap-2.5 p-1 rounded-2xl hover:bg-slate-100 transition-all group ${
+                  isActive('/profile') ? 'bg-slate-100 ring-1 ring-slate-200' : ''
+                }`}
+                title="Hồ sơ cá nhân"
+              >
                 <img
                   src={user.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.full_name)}`}
                   alt={user.full_name}
                   className="w-9 h-9 rounded-full ring-2 ring-brand-500/30 object-cover group-hover:scale-105 transition-transform"
                 />
-                <div className="hidden sm:block text-left">
+                <div className="hidden sm:block text-left pr-1.5">
                   <p className="text-xs font-semibold text-slate-800 leading-tight group-hover:text-brand-600 transition-colors">
                     {user.full_name}
                   </p>
@@ -163,7 +187,7 @@ export default function Navbar() {
               <button
                 onClick={() => setShowLogoutModal(true)}
                 title="Đăng xuất"
-                className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors"
               >
                 <LogOut className="w-4 h-4" />
               </button>

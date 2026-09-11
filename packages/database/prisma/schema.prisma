@@ -72,7 +72,54 @@ enum VirtualClassStatus {
 
 enum WorkspaceRole {
   OWNER
+  DEPUTY
   MEMBER
+  MENTOR
+}
+
+enum WorkspaceType {
+  COURSE_GROUP
+  ASSIGNMENT_TEAM
+  STUDY_POD
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  REVIEW
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ChannelType {
+  TEXT
+  ANNOUNCEMENT
+  VOICE
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  FILE
+  AUDIO
+  SYSTEM
+  POLL
+}
+
+enum ConversationType {
+  DIRECT
+  GROUP
+}
+
+enum MemberStatus {
+  ACTIVE
+  PENDING_APPROVAL
 }
 
 enum NotificationType {
@@ -86,6 +133,12 @@ enum NotificationType {
   ASSIGNMENT_GRADED
   CLASS_SESSION_REMINDER
   QUIZ_AVAILABLE
+  WORKSPACE_INVITE
+  WORKSPACE_JOIN_REQUEST
+  WORKSPACE_MEMBER_APPROVED
+  TASK_ASSIGNED
+  MESSAGE_MENTION
+  MEETING_STARTED
 }
 
 enum CalendarEventType {
@@ -172,6 +225,12 @@ model Users {
   workspace_memberships     Workspace_Members[]
   shared_notes              Shared_Notes[]
   chat_messages             Chat_Messages[]
+  assigned_tasks            Workspace_Tasks[]          @relation("AssignedTasks")
+  created_tasks             Workspace_Tasks[]          @relation("CreatedTasks")
+  created_polls             Polls[]                    @relation("CreatedPolls")
+  poll_votes                Poll_Votes[]
+  created_direct_conversations Direct_Conversations[]   @relation("CreatedDirectConversations")
+  direct_memberships        Direct_Conversation_Members[] @relation("DirectConversationMemberships")
 
   @@map("users")
 }
@@ -564,64 +623,254 @@ model Attendance_Logs {
 }
 
 // -------------------------------------------------------------
-// 10. COLLABORATIVE WORKSPACES, NOTES & CHAT
+// 10. COLLABORATIVE WORKSPACES, NOTES, WHITEBOARD, KANBAN & CHAT
 // -------------------------------------------------------------
 
 model Workspaces {
-  id          String              @id @default(uuid())
-  course_id   String
-  created_by  String
-  name        String              @db.VarChar(150)
-  created_at  DateTime            @default(now())
+  id                    String              @id @default(uuid())
+  course_id             String?
+  assignment_id         String?
+  created_by            String
+  name                  String              @db.VarChar(150)
+  description           String?             @db.Text
+  avatar_url            String?
+  workspace_type        WorkspaceType       @default(COURSE_GROUP)
+  jitsi_room_code       String?             @db.VarChar(100)
+  is_archived           Boolean             @default(false)
+  is_approval_required  Boolean             @default(false)
+  created_at            DateTime            @default(now())
+  updated_at            DateTime            @updatedAt
 
-  course      Courses             @relation(fields: [course_id], references: [id], onDelete: Cascade)
-  creator     Users               @relation("CreatedWorkspaces", fields: [created_by], references: [id], onDelete: Cascade)
-  members     Workspace_Members[]
-  notes       Shared_Notes[]
-  messages    Chat_Messages[]
+  course                Courses?            @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  assignment            Assignments?        @relation(fields: [assignment_id], references: [id], onDelete: SetNull)
+  creator               Users               @relation("CreatedWorkspaces", fields: [created_by], references: [id], onDelete: Cascade)
+  members               Workspace_Members[]
+  channels              Workspace_Channels[]
+  notes                 Shared_Notes[]
+  canvas                Workspace_Canvas?
+  tasks                 Workspace_Tasks[]
+  polls                 Polls[]
+  messages              Chat_Messages[]
+  conversations         Direct_Conversations[]
 
+  @@index([course_id])
+  @@index([created_by])
   @@map("workspaces")
 }
 
 model Workspace_Members {
-  id           String        @id @default(uuid())
-  workspace_id String
-  user_id      String
-  role         WorkspaceRole @default(MEMBER)
-  joined_at    DateTime      @default(now())
+  id                      String        @id @default(uuid())
+  workspace_id            String
+  user_id                 String
+  role                    WorkspaceRole @default(MEMBER)
+  nickname                String?
+  contribution_points     Float         @default(0)
+  contribution_percentage Float         @default(0)
+  is_pinned               Boolean       @default(false)
+  is_muted                Boolean       @default(false)
+  status                  MemberStatus  @default(ACTIVE)
+  joined_at               DateTime      @default(now())
+  last_active_at          DateTime      @default(now())
 
-  workspace    Workspaces    @relation(fields: [workspace_id], references: [id], onDelete: Cascade)
-  user         Users         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  workspace               Workspaces    @relation(fields: [workspace_id], references: [id], onDelete: Cascade)
+  user                    Users         @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@unique([workspace_id, user_id])
   @@map("workspace_members")
 }
 
-model Shared_Notes {
-  id           String     @id @default(uuid())
+model Workspace_Channels {
+  id           String          @id @default(uuid())
   workspace_id String
-  author_id    String
-  title        String     @db.VarChar(255)
-  content      String     @db.Text
-  updated_at   DateTime   @updatedAt
+  name         String          @db.VarChar(100)
+  description  String?
+  type         ChannelType     @default(TEXT)
+  is_default   Boolean         @default(false)
+  created_at   DateTime        @default(now())
 
-  workspace    Workspaces @relation(fields: [workspace_id], references: [id], onDelete: Cascade)
-  author       Users      @relation(fields: [author_id], references: [id], onDelete: Cascade)
+  workspace    Workspaces      @relation(fields: [workspace_id], references: [id], onDelete: Cascade)
+  messages     Chat_Messages[]
+
+  @@map("workspace_channels")
+}
+
+model Workspace_Canvas {
+  id               String      @id @default(uuid())
+  workspace_id     String      @unique
+  title            String      @default("Bảng trắng cộng tác") @db.VarChar(200)
+  canvas_data      Json?
+  thumbnail_url    String?
+  last_modified_by String?
+  updated_at       DateTime    @updatedAt
+
+  workspace        Workspaces  @relation(fields: [workspace_id], references: [id], onDelete: Cascade)
+
+  @@map("workspace_canvas")
+}
+
+model Shared_Notes {
+  id             String      @id @default(uuid())
+  workspace_id   String
+  author_id      String
+  title          String      @db.VarChar(255)
+  content        String      @db.Text
+  content_state  Json?
+  doc_url        String?     @db.Text
+  doc_type       String?     // "google_docs" | "google_sheets" | "google_slides" | "external"
+  is_locked      Boolean     @default(false)
+  last_edited_by String?
+  created_at     DateTime    @default(now())
+  updated_at     DateTime    @updatedAt
+
+  workspace      Workspaces  @relation(fields: [workspace_id], references: [id], onDelete: Cascade)
+  author         Users       @relation(fields: [author_id], references: [id], onDelete: Cascade)
 
   @@map("shared_notes")
 }
 
-model Chat_Messages {
-  id           String     @id @default(uuid())
+model Workspace_Tasks {
+  id           String        @id @default(uuid())
   workspace_id String
-  user_id      String
-  message      String     @db.Text
-  sent_at      DateTime   @default(now())
+  title        String        @db.VarChar(255)
+  description  String?       @db.Text
+  status       TaskStatus    @default(TODO)
+  priority     TaskPriority  @default(MEDIUM)
+  assignee_id  String?
+  due_date     DateTime?
+  order_index  Int           @default(0)
+  completed_at DateTime?
+  created_by   String
+  created_at   DateTime      @default(now())
+  updated_at   DateTime      @updatedAt
 
-  workspace    Workspaces @relation(fields: [workspace_id], references: [id], onDelete: Cascade)
-  user         Users      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  workspace    Workspaces    @relation(fields: [workspace_id], references: [id], onDelete: Cascade)
+  assignee     Users?        @relation("AssignedTasks", fields: [assignee_id], references: [id], onDelete: SetNull)
+  creator      Users         @relation("CreatedTasks", fields: [created_by], references: [id], onDelete: Cascade)
 
+  @@index([workspace_id, status])
+  @@map("workspace_tasks")
+}
+
+model Direct_Conversations {
+  id                   String                        @id @default(uuid())
+  workspace_id         String?
+  type                 ConversationType              @default(DIRECT)
+  title                String?
+  avatar_url           String?
+  created_by           String
+  is_approval_required Boolean                       @default(false)
+  last_message_id      String?
+  last_activity_at     DateTime                      @default(now())
+  created_at           DateTime                      @default(now())
+  updated_at           DateTime                      @updatedAt
+
+  workspace        Workspaces?                   @relation(fields: [workspace_id], references: [id], onDelete: SetNull)
+  creator          Users                         @relation("CreatedDirectConversations", fields: [created_by], references: [id], onDelete: Cascade)
+  members          Direct_Conversation_Members[]
+  messages         Chat_Messages[]
+  polls            Polls[]
+
+  @@map("direct_conversations")
+}
+
+model Direct_Conversation_Members {
+  id                String               @id @default(uuid())
+  conversation_id   String
+  user_id           String
+  role              WorkspaceRole        @default(MEMBER)
+  status            MemberStatus         @default(ACTIVE)
+  nickname          String?
+  is_pinned         Boolean              @default(false)
+  is_hidden         Boolean              @default(false)
+  deleted_before_at DateTime?
+  is_muted          Boolean              @default(false)
+  mute_until        DateTime?
+  last_read_at      DateTime             @default(now())
+  joined_at         DateTime             @default(now())
+
+  conversation      Direct_Conversations @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+  user              Users                @relation("DirectConversationMemberships", fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([conversation_id, user_id])
+  @@map("direct_conversation_members")
+}
+
+model Chat_Messages {
+  id              String                @id @default(uuid())
+  workspace_id    String?
+  channel_id      String?
+  conversation_id String?
+  user_id         String
+  message         String                @db.Text
+  type            MessageType           @default(TEXT)
+  file_url        String?
+  file_name       String?
+  file_size       Int?
+  mime_type       String?
+  reply_to_id     String?
+  is_pinned       Boolean               @default(false)
+  pinned_at       DateTime?
+  pinned_by       String?
+  reactions       Json?
+  is_deleted      Boolean               @default(false)
+  sent_at         DateTime              @default(now())
+  updated_at      DateTime              @updatedAt
+
+  workspace       Workspaces?           @relation(fields: [workspace_id], references: [id], onDelete: Cascade)
+  channel         Workspace_Channels?   @relation(fields: [channel_id], references: [id], onDelete: Cascade)
+  conversation    Direct_Conversations? @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+  user            Users                 @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  reply_to        Chat_Messages?        @relation("MessageReplies", fields: [reply_to_id], references: [id], onDelete: SetNull)
+  replies         Chat_Messages[]       @relation("MessageReplies")
+
+  @@index([workspace_id, sent_at])
+  @@index([conversation_id, sent_at])
+  @@index([channel_id, sent_at])
   @@map("chat_messages")
+}
+
+model Polls {
+  id                  String                @id @default(uuid())
+  workspace_id        String?
+  conversation_id     String?
+  created_by          String
+  question            String                @db.VarChar(255)
+  is_anonymous        Boolean               @default(false)
+  is_multiple_choice  Boolean               @default(false)
+  is_closed           Boolean               @default(false)
+  expires_at          DateTime?
+  created_at          DateTime              @default(now())
+
+  workspace           Workspaces?           @relation(fields: [workspace_id], references: [id], onDelete: Cascade)
+  conversation        Direct_Conversations? @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+  creator             Users                 @relation("CreatedPolls", fields: [created_by], references: [id], onDelete: Cascade)
+  options             Poll_Options[]
+
+  @@map("polls")
+}
+
+model Poll_Options {
+  id          String       @id @default(uuid())
+  poll_id     String
+  option_text String       @db.VarChar(255)
+
+  poll        Polls        @relation(fields: [poll_id], references: [id], onDelete: Cascade)
+  votes       Poll_Votes[]
+
+  @@map("poll_options")
+}
+
+model Poll_Votes {
+  id        String       @id @default(uuid())
+  option_id String
+  user_id   String
+  voted_at  DateTime     @default(now())
+
+  option    Poll_Options @relation(fields: [option_id], references: [id], onDelete: Cascade)
+  user      Users        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([option_id, user_id])
+  @@map("poll_votes")
 }
 
 // -------------------------------------------------------------
@@ -666,6 +915,7 @@ model Assignments {
   lesson      Lessons?                 @relation(fields: [lesson_id], references: [id], onDelete: SetNull)
   submissions Assignment_Submissions[]
   assessments Assessments[]
+  workspaces  Workspaces[]
 
   @@map("assignments")
 }
