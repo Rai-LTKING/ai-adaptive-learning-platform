@@ -47,6 +47,37 @@ async function getWorkspaceManagerContext(workspaceId: string, userId: string, u
   return { workspace, membership, isManager };
 }
 
+/**
+ * When the OWNER of a workspace leaves/is removed, promote a DEPUTY (earliest joined) to
+ * OWNER so the group is never left leaderless. Falls back to the earliest-joined MEMBER if
+ * there's no DEPUTY. No-ops if the departing member wasn't the OWNER, or nobody else is left.
+ */
+async function promoteReplacementLeaderIfNeeded(workspaceId: string, departingUserId: string) {
+  const departing = await prisma.workspace_Members.findUnique({
+    where: { workspace_id_user_id: { workspace_id: workspaceId, user_id: departingUserId } },
+  });
+  if (!departing || departing.role !== 'OWNER') return null;
+
+  const deputy = await prisma.workspace_Members.findFirst({
+    where: { workspace_id: workspaceId, role: 'DEPUTY', status: 'ACTIVE', user_id: { not: departingUserId } },
+    orderBy: { joined_at: 'asc' },
+  });
+  const successor =
+    deputy ||
+    (await prisma.workspace_Members.findFirst({
+      where: { workspace_id: workspaceId, status: 'ACTIVE', user_id: { not: departingUserId } },
+      orderBy: { joined_at: 'asc' },
+    }));
+
+  if (!successor) return null;
+
+  return prisma.workspace_Members.update({
+    where: { id: successor.id },
+    data: { role: 'OWNER' },
+    include: { user: { select: { id: true, full_name: true, avatar_url: true } } },
+  });
+}
+
 // ─────────────────────────────────────────────────────────
 // 1. GET /api/workspaces — List workspaces user belongs to
 // ─────────────────────────────────────────────────────────
@@ -564,6 +595,9 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
       return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng hoặc Nhóm phó mới có quyền mời thành viên rời nhóm.' });
     }
 
+    // If the OWNER is leaving/being removed, promote a DEPUTY (or earliest member) first.
+    const promoted = await promoteReplacementLeaderIfNeeded(id, targetUserId);
+
     await prisma.workspace_Members.delete({
       where: {
         workspace_id_user_id: { workspace_id: id, user_id: targetUserId },
@@ -572,6 +606,18 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
 
     await removeMemberFromLinkedConversation(id, targetUserId);
     getIO(req)?.to(`workspace:${id}`).emit('member_removed', { workspaceId: id, userId: targetUserId });
+
+    if (promoted) {
+      await updateMemberRoleInLinkedConversation(id, promoted.user_id, 'OWNER');
+      getIO(req)?.to(`workspace:${id}`).emit('member_role_changed', promoted);
+      await createNotification(getIO(req), {
+        userId: promoted.user_id,
+        title: 'Bạn đã trở thành Nhóm trưởng',
+        message: 'Nhóm trưởng cũ đã rời nhóm. Bạn được tự động chỉ định làm Nhóm trưởng mới.',
+        type: 'WORKSPACE_MEMBER_APPROVED',
+        linkUrl: `/workspaces/${id}`,
+      });
+    }
 
     res.json({ success: true, message: 'Đã xóa thành viên khỏi không gian học tập.' });
   } catch (err: any) {

@@ -143,7 +143,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
     // messages even if they haven't manually called join_conversation)
     try {
       const memberships = await prisma.direct_Conversation_Members.findMany({
-        where: { user_id: user.id, is_hidden: false },
+        where: { user_id: user.id, is_hidden: false, status: 'ACTIVE' },
         select: { conversation_id: true },
       });
       for (const m of memberships) {
@@ -177,11 +177,12 @@ export function initSocketIO(httpServer: HttpServer): Server {
           return;
         }
 
-        const isMember = await prisma.workspace_Members.findUnique({
+        const membership = await prisma.workspace_Members.findUnique({
           where: {
             workspace_id_user_id: { workspace_id: workspaceId, user_id: user.id },
           },
         });
+        const isMember = membership && membership.status === 'ACTIVE';
 
         const isCourseInstructor = workspace.course?.instructor_id === user.id;
         const isCreator = workspace.created_by === user.id;
@@ -195,9 +196,9 @@ export function initSocketIO(httpServer: HttpServer): Server {
         socket.join(`workspace:${workspaceId}`);
 
         // Update last_active_at for member
-        if (isMember) {
+        if (isMember && membership) {
           await prisma.workspace_Members.update({
-            where: { id: isMember.id },
+            where: { id: membership.id },
             data: { last_active_at: new Date() },
           }).catch(() => {});
         }
@@ -231,13 +232,13 @@ export function initSocketIO(httpServer: HttpServer): Server {
       if (!conversationId) return;
 
       try {
-        const isMember = await prisma.direct_Conversation_Members.findUnique({
+        const membership = await prisma.direct_Conversation_Members.findUnique({
           where: {
             conversation_id_user_id: { conversation_id: conversationId, user_id: user.id },
           },
         });
 
-        if (!isMember) {
+        if (!membership || membership.status !== 'ACTIVE') {
           socket.emit('conversation_error', { message: 'Access denied: You are not a member of this conversation.' });
           return;
         }

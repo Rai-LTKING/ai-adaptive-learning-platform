@@ -3,6 +3,7 @@ import { Server } from 'socket.io';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
 import { createWorkspaceBundle } from '../services/workspace-sync.service';
+import { createNotification } from '../services/notification.service';
 
 const router = Router();
 router.use(authenticateToken);
@@ -10,6 +11,66 @@ router.use(authenticateToken);
 // Retrieve the shared Socket.IO instance so REST-triggered mutations can broadcast realtime too.
 function getIO(req: AuthenticatedRequest): Server | undefined {
   return req.app.get('io');
+}
+
+// A user who can manage a group conversation's membership/settings: OWNER, DEPUTY, or admin.
+async function getConversationManagerContext(conversationId: string, userId: string, userRole: string) {
+  const conversation = await prisma.direct_Conversations.findUnique({ where: { id: conversationId } });
+  if (!conversation) return { conversation: null, membership: null, isManager: false };
+
+  const membership = await prisma.direct_Conversation_Members.findUnique({
+    where: { conversation_id_user_id: { conversation_id: conversationId, user_id: userId } },
+  });
+
+  const isManager = userRole === 'ADMIN' || membership?.role === 'OWNER' || membership?.role === 'DEPUTY';
+
+  return { conversation, membership, isManager };
+}
+
+// Notify every OWNER/DEPUTY of a group conversation about a pending join request.
+async function notifyConversationManagers(
+  req: AuthenticatedRequest,
+  conversationId: string,
+  params: { title: string; message: string; type: any; linkUrl?: string }
+) {
+  const managers = await prisma.direct_Conversation_Members.findMany({
+    where: { conversation_id: conversationId, role: { in: ['OWNER', 'DEPUTY'] }, status: 'ACTIVE' },
+    select: { user_id: true },
+  });
+
+  const io = getIO(req);
+  await Promise.all(managers.map((m) => createNotification(io, { userId: m.user_id, ...params })));
+}
+
+/**
+ * When the OWNER of a group leaves/is removed, promote a DEPUTY (earliest joined) to OWNER
+ * so the group is never left leaderless. Falls back to the earliest-joined MEMBER if there's
+ * no DEPUTY. No-ops if the departing member wasn't the OWNER, or nobody else is left.
+ */
+async function promoteReplacementLeaderIfNeeded(conversationId: string, departingUserId: string) {
+  const departing = await prisma.direct_Conversation_Members.findUnique({
+    where: { conversation_id_user_id: { conversation_id: conversationId, user_id: departingUserId } },
+  });
+  if (!departing || departing.role !== 'OWNER') return null;
+
+  const deputy = await prisma.direct_Conversation_Members.findFirst({
+    where: { conversation_id: conversationId, role: 'DEPUTY', status: 'ACTIVE', user_id: { not: departingUserId } },
+    orderBy: { joined_at: 'asc' },
+  });
+  const successor =
+    deputy ||
+    (await prisma.direct_Conversation_Members.findFirst({
+      where: { conversation_id: conversationId, status: 'ACTIVE', user_id: { not: departingUserId } },
+      orderBy: { joined_at: 'asc' },
+    }));
+
+  if (!successor) return null;
+
+  return prisma.direct_Conversation_Members.update({
+    where: { id: successor.id },
+    data: { role: 'OWNER' },
+    include: { user: { select: { id: true, full_name: true, avatar_url: true } } },
+  });
 }
 
 // 1. GET /api/conversations - List conversations (Direct & Group)
@@ -21,6 +82,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
       where: {
         user_id: userId,
         is_hidden: false,
+        status: 'ACTIVE',
       },
       include: {
         conversation: {
@@ -94,11 +156,17 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
         title,
         avatar_url: avatarUrl,
         otherUser: otherMember?.user || null,
-        membersCount: conv.members.length,
-        members: conv.members.map((mem) => ({
-          role: mem.role,
-          user: mem.user,
-        })),
+        membersCount: conv.members.filter((mem) => mem.status === 'ACTIVE').length,
+        members: conv.members
+          .filter((mem) => mem.status === 'ACTIVE')
+          .map((mem) => ({
+            id: mem.id,
+            user_id: mem.user_id,
+            role: mem.role,
+            status: mem.status,
+            user: mem.user,
+          })),
+        is_approval_required: conv.is_approval_required,
         is_pinned: m.is_pinned,
         is_muted: m.is_muted,
         lastMessage: lastMsg,
@@ -226,6 +294,16 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
     });
 
     if (existingConv) {
+      // Re-opening a chat you'd hidden ("delete conversation") or archived un-hides it,
+      // matching how Messenger/Zalo resurface a chat when you search the person and message again.
+      const myMembership = existingConv.members.find((m) => m.user_id === userId);
+      if (myMembership?.is_hidden) {
+        await prisma.direct_Conversation_Members.update({
+          where: { id: myMembership.id },
+          data: { is_hidden: false },
+        });
+        myMembership.is_hidden = false;
+      }
       return res.json({ success: true, data: existingConv });
     }
 
@@ -347,13 +425,22 @@ router.post('/group', async (req: AuthenticatedRequest, res: Response) => {
 router.put('/:id', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const { title, avatar_url } = req.body;
+    const { title, avatar_url, isApprovalRequired } = req.body;
+
+    const { conversation, isManager } = await getConversationManagerContext(id, req.user!.id, req.user!.role);
+    if (!conversation) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy cuộc trò chuyện.' });
+    }
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng hoặc Nhóm phó mới có thể thay đổi cài đặt nhóm.' });
+    }
 
     const updated = await prisma.direct_Conversations.update({
       where: { id },
       data: {
         title: title ? title.trim() : undefined,
         avatar_url: avatar_url !== undefined ? avatar_url : undefined,
+        is_approval_required: isApprovalRequired !== undefined ? !!isApprovalRequired : undefined,
       },
       include: {
         workspace: true,
@@ -380,6 +467,7 @@ router.put('/:id', async (req: AuthenticatedRequest, res: Response) => {
 router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
+    const requesterId = req.user!.id;
     const { userIds } = req.body;
 
     if (!Array.isArray(userIds) || userIds.length === 0) {
@@ -388,15 +476,26 @@ router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => 
 
     const conv = await prisma.direct_Conversations.findUnique({
       where: { id },
-      select: { id: true, workspace_id: true, type: true },
+      select: { id: true, workspace_id: true, type: true, title: true, is_approval_required: true },
     });
 
     if (!conv) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy cuộc trò chuyện.' });
     }
 
+    const { isManager } = await getConversationManagerContext(id, requesterId, req.user!.role);
+    const requesterMembership = await prisma.direct_Conversation_Members.findUnique({
+      where: { conversation_id_user_id: { conversation_id: id, user_id: requesterId } },
+    });
+    if (!requesterMembership && req.user!.role !== 'ADMIN') {
+      return res.status(403).json({ success: false, message: 'Bạn không phải là thành viên của nhóm này.' });
+    }
+
+    const requiresApproval = conv.is_approval_required && !isManager;
+    const addedMembers: any[] = [];
+
     for (const uId of userIds) {
-      await prisma.direct_Conversation_Members.upsert({
+      const member = await prisma.direct_Conversation_Members.upsert({
         where: {
           conversation_id_user_id: { conversation_id: id, user_id: uId },
         },
@@ -404,9 +503,14 @@ router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => 
           conversation_id: id,
           user_id: uId,
           role: 'MEMBER',
+          status: requiresApproval ? 'PENDING_APPROVAL' : 'ACTIVE',
         },
-        update: { is_hidden: false },
+        update: requiresApproval ? {} : { is_hidden: false, status: 'ACTIVE' },
+        include: { user: { select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true } } },
       });
+      addedMembers.push(member);
+
+      if (requiresApproval) continue;
 
       // If synced with workspace, add member to workspace as well
       if (conv.workspace_id) {
@@ -424,11 +528,136 @@ router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => 
       }
     }
 
-    getIO(req)?.to(`conv:${id}`).emit('conversation_members_added', { conversationId: id, userIds });
+    if (requiresApproval) {
+      const requesterName = req.user!.full_name || 'Một thành viên';
+      await notifyConversationManagers(req, id, {
+        title: 'Yêu cầu thêm thành viên mới',
+        message: `${requesterName} muốn thêm thành viên mới vào nhóm "${conv.title || ''}", đang chờ được duyệt.`,
+        type: 'WORKSPACE_JOIN_REQUEST',
+        linkUrl: `/messages?conversation=${id}`,
+      });
+    } else {
+      getIO(req)?.to(`conv:${id}`).emit('conversation_members_added', { conversationId: id, userIds });
+      await Promise.all(
+        addedMembers.map((m) =>
+          createNotification(getIO(req), {
+            userId: m.user_id,
+            title: 'Bạn đã được thêm vào nhóm chat',
+            message: `Bạn vừa được thêm vào nhóm "${conv.title || ''}".`,
+            type: 'WORKSPACE_INVITE',
+            linkUrl: `/messages?conversation=${id}`,
+          })
+        )
+      );
+    }
 
-    res.json({ success: true, message: 'Thêm thành viên thành công.' });
+    const updatedConv = await prisma.direct_Conversations.findUnique({
+      where: { id },
+      include: {
+        workspace: true,
+        members: {
+          include: {
+            user: { select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true, instructor_code: true } },
+          },
+        },
+      },
+    });
+
+    res.json({
+      success: true,
+      message: requiresApproval ? 'Yêu cầu đang chờ được duyệt.' : 'Thêm thành viên thành công.',
+      pendingApproval: requiresApproval,
+      data: updatedConv,
+    });
   } catch (err: any) {
     console.error('Error adding members to conversation:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 2.3.1. GET /api/conversations/:id/members/pending - List pending join requests (managers only)
+router.get('/:id/members/pending', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { isManager } = await getConversationManagerContext(id, req.user!.id, req.user!.role);
+
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền xem danh sách chờ duyệt.' });
+    }
+
+    const pending = await prisma.direct_Conversation_Members.findMany({
+      where: { conversation_id: id, status: 'PENDING_APPROVAL' },
+      include: {
+        user: { select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true, email: true } },
+      },
+      orderBy: { joined_at: 'asc' },
+    });
+
+    res.json({ success: true, data: pending });
+  } catch (err: any) {
+    console.error('Error fetching pending conversation members:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 2.3.2. POST /api/conversations/:id/members/:targetUserId/approve
+router.post('/:id/members/:targetUserId/approve', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, targetUserId } = req.params;
+    const { isManager, conversation } = await getConversationManagerContext(id, req.user!.id, req.user!.role);
+
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền duyệt thành viên.' });
+    }
+
+    const updated = await prisma.direct_Conversation_Members.update({
+      where: { conversation_id_user_id: { conversation_id: id, user_id: targetUserId } },
+      data: { status: 'ACTIVE', is_hidden: false },
+      include: { user: { select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true } } },
+    });
+
+    // Keep the linked workspace's membership in sync, if any.
+    if (conversation?.workspace_id) {
+      await prisma.workspace_Members.upsert({
+        where: { workspace_id_user_id: { workspace_id: conversation.workspace_id, user_id: targetUserId } },
+        create: { workspace_id: conversation.workspace_id, user_id: targetUserId, role: 'MEMBER' },
+        update: {},
+      }).catch(() => {});
+    }
+
+    getIO(req)?.to(`conv:${id}`).emit('conversation_members_added', { conversationId: id, userIds: [targetUserId] });
+    await createNotification(getIO(req), {
+      userId: targetUserId,
+      title: 'Yêu cầu tham gia nhóm đã được duyệt! 🎉',
+      message: `Bạn đã được chấp nhận vào nhóm "${conversation?.title || ''}".`,
+      type: 'WORKSPACE_MEMBER_APPROVED',
+      linkUrl: `/messages?conversation=${id}`,
+    });
+
+    res.json({ success: true, data: updated });
+  } catch (err: any) {
+    console.error('Error approving conversation member:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 2.3.3. POST /api/conversations/:id/members/:targetUserId/reject
+router.post('/:id/members/:targetUserId/reject', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, targetUserId } = req.params;
+    const { isManager } = await getConversationManagerContext(id, req.user!.id, req.user!.role);
+
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền từ chối thành viên.' });
+    }
+
+    await prisma.direct_Conversation_Members.delete({
+      where: { conversation_id_user_id: { conversation_id: id, user_id: targetUserId } },
+    });
+
+    res.json({ success: true, message: 'Đã từ chối yêu cầu tham gia nhóm.' });
+  } catch (err: any) {
+    console.error('Error rejecting conversation member:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 });
@@ -457,6 +686,10 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
       select: { workspace_id: true },
     });
 
+    // If the OWNER is leaving/being removed, promote a DEPUTY (or earliest member) first,
+    // so the group is never left without a leader.
+    const promoted = await promoteReplacementLeaderIfNeeded(id, targetUserId);
+
     await prisma.direct_Conversation_Members.delete({
       where: {
         conversation_id_user_id: { conversation_id: id, user_id: targetUserId },
@@ -469,6 +702,24 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
         where: { workspace_id_user_id: { workspace_id: conv.workspace_id, user_id: targetUserId } },
       }).catch(() => {});
       getIO(req)?.to(`workspace:${conv.workspace_id}`).emit('member_removed', { workspaceId: conv.workspace_id, userId: targetUserId });
+
+      if (promoted) {
+        await prisma.workspace_Members.update({
+          where: { workspace_id_user_id: { workspace_id: conv.workspace_id, user_id: promoted.user_id } },
+          data: { role: 'OWNER' },
+        }).catch(() => {});
+      }
+    }
+
+    if (promoted) {
+      getIO(req)?.to(`conv:${id}`).emit('conversation_member_role_changed', promoted);
+      await createNotification(getIO(req), {
+        userId: promoted.user_id,
+        title: 'Bạn đã trở thành Nhóm trưởng',
+        message: 'Nhóm trưởng cũ đã rời nhóm. Bạn được tự động chỉ định làm Nhóm trưởng mới.',
+        type: 'WORKSPACE_MEMBER_APPROVED',
+        linkUrl: `/messages?conversation=${id}`,
+      });
     }
 
     getIO(req)?.to(`conv:${id}`).emit('conversation_member_removed', { conversationId: id, userId: targetUserId });
@@ -476,6 +727,72 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
     res.json({ success: true, message: 'Đã xóa thành viên khỏi nhóm.' });
   } catch (err: any) {
     console.error('Error removing member:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 2.4.1. PUT /api/conversations/:id/members/:targetUserId/role - Change member role (cấp quyền)
+router.put('/:id/members/:targetUserId/role', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, targetUserId } = req.params;
+    const { role } = req.body;
+
+    const requesterMembership = await prisma.direct_Conversation_Members.findUnique({
+      where: { conversation_id_user_id: { conversation_id: id, user_id: req.user!.id } },
+    });
+
+    // Only OWNER (or admin) can change roles — DEPUTY cannot promote/demote others.
+    if (!requesterMembership || (requesterMembership.role !== 'OWNER' && req.user!.role !== 'ADMIN')) {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng mới có thể thay đổi vai trò thành viên.' });
+    }
+
+    if (!['DEPUTY', 'MEMBER', 'MENTOR'].includes(role)) {
+      return res.status(400).json({ success: false, message: 'Vai trò không hợp lệ.' });
+    }
+
+    const updated = await prisma.direct_Conversation_Members.update({
+      where: { conversation_id_user_id: { conversation_id: id, user_id: targetUserId } },
+      data: { role },
+      include: { user: { select: { id: true, full_name: true, avatar_url: true } } },
+    });
+
+    const conv = await prisma.direct_Conversations.findUnique({ where: { id }, select: { workspace_id: true } });
+    if (conv?.workspace_id) {
+      await prisma.workspace_Members.update({
+        where: { workspace_id_user_id: { workspace_id: conv.workspace_id, user_id: targetUserId } },
+        data: { role },
+      }).catch(() => {});
+    }
+
+    getIO(req)?.to(`conv:${id}`).emit('conversation_member_role_changed', updated);
+
+    res.json({ success: true, data: updated });
+  } catch (err: any) {
+    console.error('Error changing conversation member role:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 2.4.2. DELETE /api/conversations/:id - Delete entire group chat (OWNER only)
+router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const membership = await prisma.direct_Conversation_Members.findUnique({
+      where: { conversation_id_user_id: { conversation_id: id, user_id: req.user!.id } },
+    });
+
+    if (!membership || (membership.role !== 'OWNER' && req.user!.role !== 'ADMIN')) {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng mới có thể xóa nhóm chat.' });
+    }
+
+    getIO(req)?.to(`conv:${id}`).emit('conversation_deleted', { conversationId: id });
+
+    // Chat_Messages/Direct_Conversation_Members/Polls all cascade on Direct_Conversations delete.
+    await prisma.direct_Conversations.delete({ where: { id } });
+
+    res.json({ success: true, message: 'Đã xóa nhóm chat.' });
+  } catch (err: any) {
+    console.error('Error deleting conversation:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 });
@@ -566,6 +883,95 @@ router.post('/:id/pin', async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, is_pinned: updated.is_pinned });
   } catch (err: any) {
     console.error('Error toggling pin:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 2.6.1. POST /api/conversations/:id/mute - Toggle notification mute for self
+router.post('/:id/mute', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const { id } = req.params;
+    const { muteUntil } = req.body;
+
+    const member = await prisma.direct_Conversation_Members.findUnique({
+      where: { conversation_id_user_id: { conversation_id: id, user_id: userId } },
+    });
+
+    if (!member) {
+      return res.status(404).json({ success: false, message: 'Thành viên không tìm thấy.' });
+    }
+
+    const updated = await prisma.direct_Conversation_Members.update({
+      where: { id: member.id },
+      data: {
+        is_muted: !member.is_muted,
+        mute_until: !member.is_muted && muteUntil ? new Date(muteUntil) : null,
+      },
+    });
+
+    res.json({ success: true, is_muted: updated.is_muted, mute_until: updated.mute_until });
+  } catch (err: any) {
+    console.error('Error toggling mute:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 2.6.2. POST /api/conversations/:id/hide - Hide a conversation from my list (recoverable)
+// Reopening it (e.g. searching the person's name again for a 1-1 chat) un-hides it automatically.
+router.post('/:id/hide', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const { id } = req.params;
+
+    const member = await prisma.direct_Conversation_Members.findUnique({
+      where: { conversation_id_user_id: { conversation_id: id, user_id: userId } },
+    });
+
+    if (!member) {
+      return res.status(404).json({ success: false, message: 'Thành viên không tìm thấy.' });
+    }
+
+    const updated = await prisma.direct_Conversation_Members.update({
+      where: { id: member.id },
+      data: { is_hidden: !member.is_hidden, deleted_before_at: !member.is_hidden ? new Date() : member.deleted_before_at },
+    });
+
+    res.json({ success: true, is_hidden: updated.is_hidden });
+  } catch (err: any) {
+    console.error('Error toggling hide:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 2.6.3. GET /api/conversations/hidden/list - List conversations I've hidden (so they can be reopened)
+router.get('/hidden/list', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+
+    const memberships = await prisma.direct_Conversation_Members.findMany({
+      where: { user_id: userId, is_hidden: true, status: 'ACTIVE' },
+      include: {
+        conversation: {
+          include: {
+            members: { include: { user: { select: { id: true, full_name: true, avatar_url: true } } } },
+          },
+        },
+      },
+      orderBy: { conversation: { last_activity_at: 'desc' } },
+    });
+
+    const formatted = memberships.map((m) => {
+      const conv = m.conversation;
+      const otherMember = conv.members.find((other) => other.user_id !== userId);
+      const title = conv.type === 'DIRECT' ? otherMember?.user.full_name || 'Cuộc trò chuyện' : conv.title || 'Nhóm học tập';
+      const avatarUrl = conv.type === 'DIRECT' ? otherMember?.user.avatar_url : conv.avatar_url;
+      return { id: conv.id, type: conv.type, title, avatar_url: avatarUrl };
+    });
+
+    res.json({ success: true, data: formatted });
+  } catch (err: any) {
+    console.error('Error fetching hidden conversations:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 });
