@@ -237,6 +237,10 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
           orderBy: { updated_at: 'desc' },
           include: {
             author: { select: { id: true, full_name: true } },
+            links: {
+              orderBy: { created_at: 'asc' },
+              include: { author: { select: { id: true, full_name: true } } },
+            },
           },
         },
         canvas: true,
@@ -767,6 +771,9 @@ router.put('/:id/notes/:noteId', async (req: AuthenticatedRequest, res: Response
     const updated = await prisma.shared_Notes.update({
       where: { id: noteId },
       data: updateData,
+      include: {
+        links: { orderBy: { created_at: 'asc' }, include: { author: { select: { id: true, full_name: true } } } },
+      },
     });
 
     getIO(req)?.to(`workspace:${id}`).emit('note_updated', updated);
@@ -779,6 +786,70 @@ router.put('/:id/notes/:noteId', async (req: AuthenticatedRequest, res: Response
     res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Error updating note:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 8.1. POST /api/workspaces/:id/notes/:noteId/links — Add another doc link
+// (Live Docs supports multiple linked documents, not just the one on
+// Shared_Notes.doc_url — that field stays as the legacy/primary link.)
+// ─────────────────────────────────────────────────────────
+router.post('/:id/notes/:noteId/links', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, noteId } = req.params;
+    const userId = req.user!.id;
+    const { title, docUrl } = req.body;
+
+    const trimmedUrl = (docUrl || '').trim();
+    if (!trimmedUrl) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập liên kết tài liệu.' });
+    }
+
+    const link = await prisma.shared_Note_Links.create({
+      data: {
+        note_id: noteId,
+        title: (title || '').trim() || 'Tài liệu chưa đặt tên',
+        doc_url: trimmedUrl,
+        doc_type: detectDocType(trimmedUrl),
+        added_by: userId,
+      },
+      include: { author: { select: { id: true, full_name: true } } },
+    });
+
+    getIO(req)?.to(`workspace:${id}`).emit('note_link_added', { noteId, link });
+    await addContributionPoints(id, userId, 5);
+
+    res.status(201).json({ success: true, data: link });
+  } catch (err: any) {
+    console.error('Error adding note link:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 8.2. DELETE /api/workspaces/:id/notes/:noteId/links/:linkId
+// ─────────────────────────────────────────────────────────
+router.delete('/:id/notes/:noteId/links/:linkId', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, noteId, linkId } = req.params;
+
+    const link = await prisma.shared_Note_Links.findUnique({ where: { id: linkId } });
+    if (!link) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy liên kết.' });
+    }
+    const { isManager } = await getWorkspaceManagerContext(id, req.user!.id, req.user!.role);
+    if (!isManager && link.added_by !== req.user!.id) {
+      return res.status(403).json({ success: false, message: 'Chỉ người thêm liên kết hoặc Nhóm trưởng/Nhóm phó mới có thể xóa.' });
+    }
+
+    await prisma.shared_Note_Links.delete({ where: { id: linkId } });
+
+    getIO(req)?.to(`workspace:${id}`).emit('note_link_removed', { noteId, linkId });
+
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('Error removing note link:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 });

@@ -139,6 +139,12 @@ export default function WorkspaceDetailPage() {
   const [docUrlInput, setDocUrlInput] = useState('');
   const [isEditingDocUrl, setIsEditingDocUrl] = useState(false);
   const [isSavingDoc, setIsSavingDoc] = useState(false);
+  // Multiple linked documents (#9) — null selectedDocLinkId means "the primary doc_url".
+  const [selectedDocLinkId, setSelectedDocLinkId] = useState<string | null>(null);
+  const [showAddLinkForm, setShowAddLinkForm] = useState(false);
+  const [newLinkTitle, setNewLinkTitle] = useState('');
+  const [newLinkUrl, setNewLinkUrl] = useState('');
+  const [addingLink, setAddingLink] = useState(false);
 
   // Media / Files / Links tab
   const [mediaTab, setMediaTab] = useState<'images' | 'videos' | 'files' | 'links' | null>(null);
@@ -675,6 +681,19 @@ export default function WorkspaceDetailPage() {
       });
     };
 
+    const handleNoteLinkAdded = (data: { noteId: string; link: any }) => {
+      setActiveNote((prev: any) =>
+        prev && prev.id === data.noteId ? { ...prev, links: [...(prev.links || []), data.link] } : prev
+      );
+    };
+
+    const handleNoteLinkRemoved = (data: { noteId: string; linkId: string }) => {
+      setActiveNote((prev: any) =>
+        prev && prev.id === data.noteId ? { ...prev, links: (prev.links || []).filter((l: any) => l.id !== data.linkId) } : prev
+      );
+      setSelectedDocLinkId((prev) => (prev === data.linkId ? null : prev));
+    };
+
     socket.on('new_message', handleNewMessage);
     socket.on('message_pinned_banner', handleMessagePinnedBanner);
     socket.on('message_deleted', handleMessageDeleted);
@@ -691,6 +710,8 @@ export default function WorkspaceDetailPage() {
     socket.on('poll_created', handlePollCreated);
     socket.on('poll_results_updated', handlePollResultsUpdated);
     socket.on('note_updated', handleNoteUpdated);
+    socket.on('note_link_added', handleNoteLinkAdded);
+    socket.on('note_link_removed', handleNoteLinkRemoved);
 
     return () => {
       socket.off('new_message', handleNewMessage);
@@ -709,6 +730,8 @@ export default function WorkspaceDetailPage() {
       socket.off('poll_created', handlePollCreated);
       socket.off('poll_results_updated', handlePollResultsUpdated);
       socket.off('note_updated', handleNoteUpdated);
+      socket.off('note_link_added', handleNoteLinkAdded);
+      socket.off('note_link_removed', handleNoteLinkRemoved);
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     };
   }, [socket, workspaceId, user]);
@@ -866,6 +889,45 @@ export default function WorkspaceDetailPage() {
       alert(err.message || 'Không thể lưu liên kết tài liệu.');
     } finally {
       setIsSavingDoc(false);
+    }
+  };
+
+  const handleAddDocLink = async () => {
+    if (!activeNote || !newLinkUrl.trim()) return;
+    setAddingLink(true);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/notes/${activeNote.id}/links`, {
+        method: 'POST',
+        body: JSON.stringify({ title: newLinkTitle.trim(), docUrl: newLinkUrl.trim() }),
+      });
+      if (res.success) {
+        // Don't append res.data here — the server also broadcasts note_link_added to this
+        // same workspace room (handleNoteLinkAdded), which would double the entry since this
+        // client is in that room too. Just track the id so it gets auto-selected once the
+        // broadcast lands.
+        setSelectedDocLinkId(res.data.id);
+        setNewLinkTitle('');
+        setNewLinkUrl('');
+        setShowAddLinkForm(false);
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể thêm liên kết.', type: 'error' });
+    } finally {
+      setAddingLink(false);
+    }
+  };
+
+  const handleDeleteDocLink = async (linkId: string) => {
+    if (!activeNote) return;
+    if (!(await showConfirm({ message: 'Xóa liên kết tài liệu này?', type: 'danger' }))) return;
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/notes/${activeNote.id}/links/${linkId}`, { method: 'DELETE' });
+      if (res.success) {
+        setActiveNote((prev: any) => (prev ? { ...prev, links: (prev.links || []).filter((l: any) => l.id !== linkId) } : prev));
+        if (selectedDocLinkId === linkId) setSelectedDocLinkId(null);
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể xóa liên kết.', type: 'error' });
     }
   };
 
@@ -1829,116 +1891,222 @@ export default function WorkspaceDetailPage() {
             </div>
           )}
 
-          {/* TAB 3: LIVE DOCS */}
+          {/* TAB 3: LIVE DOCS (#9: supports multiple linked documents, not just one) */}
           {activeTab === 'docs' && (
-            <div className="flex-1 flex flex-col p-6 bg-slate-900 overflow-y-auto">
-              <div className="max-w-5xl mx-auto w-full flex flex-col flex-1">
-                <div className="flex items-center justify-between pb-4 border-b border-slate-700 mb-4">
-                  <input
-                    type="text"
-                    value={noteTitle}
-                    onChange={(e) => setNoteTitle(e.target.value)}
-                    onBlur={handleSaveDocTitle}
-                    placeholder="Tiêu đề tài liệu..."
-                    className="text-lg font-bold bg-transparent border-none text-white focus:outline-none w-2/3"
-                  />
-                  {activeNote?.doc_url && !isEditingDocUrl && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-slate-700 text-slate-300">
-                        {docTypeLabel(activeNote.doc_type)}
-                      </span>
-                      <a
-                        href={activeNote.doc_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-semibold transition"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Mở trong tab mới</span>
-                      </a>
-                      <button
-                        onClick={() => setIsEditingDocUrl(true)}
-                        className="px-3 py-1.5 bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition"
-                      >
-                        Đổi liên kết
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {!activeNote ? (
-                  <div className="flex-1 flex items-center justify-center text-slate-500 text-xs">
-                    Đang tải tài liệu...
+            <div className="flex-1 flex overflow-hidden bg-slate-900">
+              {/* Document list sidebar */}
+              <div className="w-60 border-r border-slate-700/60 flex flex-col overflow-y-auto p-3 flex-shrink-0 hidden md:flex">
+                <h3 className="text-[10px] font-bold uppercase text-slate-500 tracking-wider mb-2 px-1">
+                  Danh sách tài liệu
+                </h3>
+                {activeNote?.doc_url && (
+                  <button
+                    onClick={() => setSelectedDocLinkId(null)}
+                    className={`w-full text-left p-2 rounded-lg text-xs mb-1 flex items-center gap-2 transition ${
+                      selectedDocLinkId === null ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span className="truncate">{noteTitle || 'Tài liệu chính'}</span>
+                  </button>
+                )}
+                {(activeNote?.links || []).map((link: any) => (
+                  <div
+                    key={link.id}
+                    className={`group flex items-center gap-1 rounded-lg mb-1 transition ${
+                      selectedDocLinkId === link.id ? 'bg-indigo-600' : 'hover:bg-slate-800'
+                    }`}
+                  >
+                    <button
+                      onClick={() => setSelectedDocLinkId(link.id)}
+                      className={`flex-1 text-left p-2 text-xs flex items-center gap-2 min-w-0 ${
+                        selectedDocLinkId === link.id ? 'text-white' : 'text-slate-300'
+                      }`}
+                    >
+                      <LinkIcon className="w-3.5 h-3.5 flex-shrink-0" />
+                      <span className="truncate">{link.title}</span>
+                    </button>
+                    <button
+                      onClick={() => handleDeleteDocLink(link.id)}
+                      className="p-1.5 opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-400 transition flex-shrink-0 mr-1"
+                      title="Xóa liên kết"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
                   </div>
-                ) : !activeNote.doc_url || isEditingDocUrl ? (
-                  <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6">
-                    <FileText className="w-12 h-12 text-slate-600" />
-                    <div>
-                      <h3 className="font-bold text-sm text-white">Liên kết Tài liệu sống</h3>
-                      <p className="text-xs text-slate-400 mt-1 max-w-md">
-                        Dán liên kết Google Docs, Google Sheets hoặc Google Slides đã bật chia sẻ
-                        "Bất kỳ ai có liên kết" để cả nhóm cùng xem và chỉnh sửa trực tiếp trên Google —
-                        đồng bộ thời gian thực do Google xử lý.
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 w-full max-w-md">
-                      <input
-                        type="url"
-                        value={docUrlInput}
-                        onChange={(e) => setDocUrlInput(e.target.value)}
-                        placeholder="https://docs.google.com/document/d/..."
-                        className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      />
+                ))}
+
+                {showAddLinkForm ? (
+                  <div className="mt-2 p-2 bg-slate-800 rounded-lg space-y-1.5">
+                    <input
+                      type="text"
+                      value={newLinkTitle}
+                      onChange={(e) => setNewLinkTitle(e.target.value)}
+                      placeholder="Tên tài liệu..."
+                      className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white focus:outline-none"
+                    />
+                    <input
+                      type="url"
+                      value={newLinkUrl}
+                      onChange={(e) => setNewLinkUrl(e.target.value)}
+                      placeholder="https://..."
+                      className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white focus:outline-none"
+                    />
+                    <div className="flex gap-1.5">
                       <button
-                        onClick={handleSaveDocUrl}
-                        disabled={isSavingDoc || !docUrlInput.trim()}
-                        className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold transition flex-shrink-0"
+                        onClick={handleAddDocLink}
+                        disabled={addingLink || !newLinkUrl.trim()}
+                        className="flex-1 py-1 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded text-[11px] font-semibold transition"
                       >
-                        <Save className="w-3.5 h-3.5" />
-                        <span>{isSavingDoc ? 'Đang lưu...' : 'Lưu'}</span>
+                        {addingLink ? '...' : 'Thêm'}
                       </button>
-                    </div>
-                    {isEditingDocUrl && (
                       <button
-                        onClick={() => {
-                          setIsEditingDocUrl(false);
-                          setDocUrlInput(activeNote.doc_url || '');
-                        }}
-                        className="text-[11px] text-slate-500 hover:text-slate-300"
+                        onClick={() => setShowAddLinkForm(false)}
+                        className="flex-1 py-1 bg-slate-700 text-slate-300 rounded text-[11px] transition"
                       >
                         Hủy
                       </button>
-                    )}
+                    </div>
                   </div>
                 ) : (
-                  (() => {
-                    const embedUrl = getDocEmbedUrl(activeNote.doc_url, activeNote.doc_type);
-                    return embedUrl ? (
-                      <iframe
-                        src={embedUrl}
-                        className="flex-1 w-full rounded-2xl border border-slate-700/80 bg-white min-h-[500px]"
-                        title={activeNote.title}
-                      />
-                    ) : (
-                      <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center">
-                        <LinkIcon className="w-10 h-10 text-slate-600" />
-                        <p className="text-xs text-slate-400 max-w-sm">
-                          Đây là liên kết ngoài, không phải Google Docs/Sheets/Slides nên không thể
-                          nhúng trực tiếp tại đây.
-                        </p>
-                        <a
-                          href={activeNote.doc_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold transition"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          <span>Mở liên kết</span>
-                        </a>
-                      </div>
-                    );
-                  })()
+                  <button
+                    onClick={() => setShowAddLinkForm(true)}
+                    className="w-full flex items-center gap-1.5 p-2 mt-1 text-indigo-400 hover:bg-slate-800 rounded-lg text-xs font-semibold transition"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Thêm liên kết</span>
+                  </button>
                 )}
+              </div>
+
+              {/* Main viewer */}
+              <div className="flex-1 flex flex-col p-6 overflow-y-auto">
+                <div className="max-w-5xl mx-auto w-full flex flex-col flex-1">
+                  {(() => {
+                    const selectedLink = selectedDocLinkId
+                      ? (activeNote?.links || []).find((l: any) => l.id === selectedDocLinkId)
+                      : null;
+                    const currentUrl = selectedLink ? selectedLink.doc_url : activeNote?.doc_url;
+                    const currentType = selectedLink ? selectedLink.doc_type : activeNote?.doc_type;
+
+                    return (
+                      <>
+                        <div className="flex items-center justify-between pb-4 border-b border-slate-700 mb-4">
+                          {selectedLink ? (
+                            <h3 className="text-lg font-bold text-white truncate">{selectedLink.title}</h3>
+                          ) : (
+                            <input
+                              type="text"
+                              value={noteTitle}
+                              onChange={(e) => setNoteTitle(e.target.value)}
+                              onBlur={handleSaveDocTitle}
+                              placeholder="Tiêu đề tài liệu..."
+                              className="text-lg font-bold bg-transparent border-none text-white focus:outline-none w-2/3"
+                            />
+                          )}
+                          {currentUrl && !(isEditingDocUrl && !selectedLink) && (
+                            <div className="flex items-center gap-2 flex-shrink-0">
+                              <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-slate-700 text-slate-300">
+                                {docTypeLabel(currentType)}
+                              </span>
+                              <a
+                                href={currentUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-semibold transition"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                                <span>Mở trong tab mới</span>
+                              </a>
+                              {!selectedLink && (
+                                <button
+                                  onClick={() => setIsEditingDocUrl(true)}
+                                  className="px-3 py-1.5 bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition"
+                                >
+                                  Đổi liên kết
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {!activeNote ? (
+                          <div className="flex-1 flex items-center justify-center text-slate-500 text-xs">
+                            Đang tải tài liệu...
+                          </div>
+                        ) : !currentUrl || (isEditingDocUrl && !selectedLink) ? (
+                          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6">
+                            <FileText className="w-12 h-12 text-slate-600" />
+                            <div>
+                              <h3 className="font-bold text-sm text-white">Liên kết Tài liệu sống</h3>
+                              <p className="text-xs text-slate-400 mt-1 max-w-md">
+                                Dán liên kết Google Docs, Google Sheets hoặc Google Slides đã bật chia sẻ
+                                "Bất kỳ ai có liên kết" để cả nhóm cùng xem và chỉnh sửa trực tiếp trên Google —
+                                đồng bộ thời gian thực do Google xử lý.
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 w-full max-w-md">
+                              <input
+                                type="url"
+                                value={docUrlInput}
+                                onChange={(e) => setDocUrlInput(e.target.value)}
+                                placeholder="https://docs.google.com/document/d/..."
+                                className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                              />
+                              <button
+                                onClick={handleSaveDocUrl}
+                                disabled={isSavingDoc || !docUrlInput.trim()}
+                                className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold transition flex-shrink-0"
+                              >
+                                <Save className="w-3.5 h-3.5" />
+                                <span>{isSavingDoc ? 'Đang lưu...' : 'Lưu'}</span>
+                              </button>
+                            </div>
+                            {isEditingDocUrl && (
+                              <button
+                                onClick={() => {
+                                  setIsEditingDocUrl(false);
+                                  setDocUrlInput(activeNote.doc_url || '');
+                                }}
+                                className="text-[11px] text-slate-500 hover:text-slate-300"
+                              >
+                                Hủy
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          (() => {
+                            const embedUrl = getDocEmbedUrl(currentUrl, currentType);
+                            return embedUrl ? (
+                              <iframe
+                                src={embedUrl}
+                                className="flex-1 w-full rounded-2xl border border-slate-700/80 bg-white min-h-[500px]"
+                                title={selectedLink ? selectedLink.title : activeNote.title}
+                              />
+                            ) : (
+                              <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center">
+                                <LinkIcon className="w-10 h-10 text-slate-600" />
+                                <p className="text-xs text-slate-400 max-w-sm">
+                                  Đây là liên kết ngoài, không phải Google Docs/Sheets/Slides nên không thể
+                                  nhúng trực tiếp tại đây.
+                                </p>
+                                <a
+                                  href={currentUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold transition"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                  <span>Mở liên kết</span>
+                                </a>
+                              </div>
+                            );
+                          })()
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
               </div>
             </div>
           )}
