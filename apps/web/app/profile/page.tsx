@@ -35,12 +35,16 @@ import {
   Users,
   AlertTriangle,
   ChevronRight,
+  KeyRound,
+  X,
+  Pencil,
 } from 'lucide-react';
 import MediaUploadInput from '../../components/MediaUploadInput';
+import OtpInput from '../../components/OtpInput';
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { user, updateProfile, changePassword, isLoading: authLoading } = useAuth();
+  const { user, updateProfile, changePassword, refreshUser, isLoading: authLoading } = useAuth();
 
   const [activeTab, setActiveTab] = useState<'PERSONAL' | 'PROFESSIONAL' | 'SECURITY' | 'ACADEMICS'>('PERSONAL');
 
@@ -74,6 +78,86 @@ export default function ProfilePage() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // Change email (#23) — OTP-verified, mirrors the first-login email-verification flow
+  const [showChangeEmailModal, setShowChangeEmailModal] = useState(false);
+  const [emailOtpStep, setEmailOtpStep] = useState<'INPUT' | 'OTP'>('INPUT');
+  const [newEmailInput, setNewEmailInput] = useState('');
+  const [emailOtpDigits, setEmailOtpDigits] = useState<string[]>(Array(6).fill(''));
+  const [emailChangeError, setEmailChangeError] = useState('');
+  const [emailChangeLoading, setEmailChangeLoading] = useState(false);
+  const [emailOtpCountdown, setEmailOtpCountdown] = useState(300);
+  const [emailResendCooldown, setEmailResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (!showChangeEmailModal || emailOtpStep !== 'OTP') return;
+    const timer = setInterval(() => {
+      setEmailOtpCountdown((prev) => (prev > 0 ? prev - 1 : 0));
+      setEmailResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [showChangeEmailModal, emailOtpStep]);
+
+  const formatOtpTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+  const resetChangeEmailModal = () => {
+    setShowChangeEmailModal(false);
+    setEmailOtpStep('INPUT');
+    setNewEmailInput('');
+    setEmailOtpDigits(Array(6).fill(''));
+    setEmailChangeError('');
+  };
+
+  const handleSendEmailOtp = async () => {
+    setEmailChangeError('');
+    if (!newEmailInput.trim() || !newEmailInput.includes('@')) {
+      setEmailChangeError('Vui lòng nhập địa chỉ email hợp lệ.');
+      return;
+    }
+    setEmailChangeLoading(true);
+    try {
+      const res = await fetchApi('/auth/change-email/send-otp', {
+        method: 'POST',
+        body: JSON.stringify({ newEmail: newEmailInput.trim() }),
+      });
+      if (res.success) {
+        setEmailOtpStep('OTP');
+        setEmailOtpDigits(Array(6).fill(''));
+        setEmailOtpCountdown(300);
+        setEmailResendCooldown(60);
+      } else {
+        setEmailChangeError(res.message || 'Không thể gửi mã OTP.');
+      }
+    } catch (err: any) {
+      setEmailChangeError(err.message || 'Không thể gửi mã OTP.');
+    } finally {
+      setEmailChangeLoading(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async (code: string) => {
+    setEmailChangeError('');
+    setEmailChangeLoading(true);
+    try {
+      const res = await fetchApi('/auth/change-email/verify-otp', {
+        method: 'POST',
+        body: JSON.stringify({ newEmail: newEmailInput.trim(), otp: code }),
+      });
+      if (res.success && res.data?.tokens) {
+        localStorage.setItem('lms_token', res.data.tokens.accessToken);
+        localStorage.setItem('lms_refresh', res.data.tokens.refreshToken);
+        await refreshUser();
+        resetChangeEmailModal();
+        setSuccessMsg('Đổi email thành công!');
+      } else {
+        setEmailChangeError(res.message || 'Mã OTP không hợp lệ.');
+      }
+    } catch (err: any) {
+      setEmailChangeError(err.message || 'Mã OTP không hợp lệ.');
+    } finally {
+      setEmailChangeLoading(false);
+    }
+  };
 
   // Load real academics data
   useEffect(() => {
@@ -394,12 +478,22 @@ export default function ProfilePage() {
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-slate-700">Địa Chỉ Email</label>
-                <input
-                  type="email"
-                  disabled
-                  value={user.email || ''}
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-500 cursor-not-allowed"
-                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="email"
+                    disabled
+                    value={user.email || ''}
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-500 cursor-not-allowed"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowChangeEmailModal(true)}
+                    className="flex-shrink-0 px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    Đổi
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-1.5">
@@ -1182,6 +1276,81 @@ export default function ProfilePage() {
           </div>
         )}
       </div>
+
+      {/* CHANGE EMAIL MODAL (#23) */}
+      {showChangeEmailModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+                {emailOtpStep === 'OTP' ? <KeyRound className="w-4 h-4 text-brand-600" /> : <Mail className="w-4 h-4 text-brand-600" />}
+                {emailOtpStep === 'OTP' ? 'Xác thực OTP' : 'Đổi email'}
+              </h3>
+              <button onClick={resetChangeEmailModal} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {emailChangeError && (
+              <div className="mt-3 p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium">
+                {emailChangeError}
+              </div>
+            )}
+
+            {emailOtpStep === 'INPUT' ? (
+              <div className="mt-4 space-y-3">
+                <p className="text-xs text-slate-500">
+                  Nhập email mới — chúng tôi sẽ gửi mã xác thực gồm 6 chữ số đến địa chỉ này.
+                </p>
+                <input
+                  type="email"
+                  value={newEmailInput}
+                  onChange={(e) => setNewEmailInput(e.target.value)}
+                  placeholder="email-moi@example.com"
+                  autoFocus
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600"
+                />
+                <button
+                  onClick={handleSendEmailOtp}
+                  disabled={emailChangeLoading || !newEmailInput.trim()}
+                  className="w-full py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white rounded-xl text-sm font-bold transition-all"
+                >
+                  {emailChangeLoading ? 'Đang gửi...' : 'Gửi mã xác thực'}
+                </button>
+              </div>
+            ) : (
+              <div className="mt-4 space-y-4 text-center">
+                <p className="text-xs text-slate-500">
+                  Mã xác thực đã được gửi đến <span className="font-bold text-slate-700">{newEmailInput}</span>
+                </p>
+                <OtpInput
+                  value={emailOtpDigits}
+                  onChange={setEmailOtpDigits}
+                  onComplete={handleVerifyEmailOtp}
+                  disabled={emailChangeLoading || emailOtpCountdown <= 0}
+                />
+                <p className="text-xs text-slate-400">
+                  {emailOtpCountdown > 0 ? `Mã hết hạn sau ${formatOtpTime(emailOtpCountdown)}` : 'Mã đã hết hạn.'}
+                </p>
+                <button
+                  onClick={() => handleVerifyEmailOtp(emailOtpDigits.join(''))}
+                  disabled={emailChangeLoading || emailOtpDigits.some((d) => !d)}
+                  className="w-full py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white rounded-xl text-sm font-bold transition-all"
+                >
+                  {emailChangeLoading ? 'Đang xác thực...' : 'Xác nhận'}
+                </button>
+                <button
+                  onClick={handleSendEmailOtp}
+                  disabled={emailResendCooldown > 0 || emailChangeLoading}
+                  className="text-xs font-semibold text-brand-600 hover:text-brand-700 disabled:text-slate-400 disabled:cursor-not-allowed"
+                >
+                  {emailResendCooldown > 0 ? `Gửi lại mã (${emailResendCooldown}s)` : 'Gửi lại mã'}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

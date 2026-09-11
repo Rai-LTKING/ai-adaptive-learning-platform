@@ -945,6 +945,142 @@ router.put('/change-password', authenticateToken, async (req: AuthenticatedReque
 });
 
 // =============================================================
+// 8.1. PROFILE: ĐỔI EMAIL (XÁC THỰC QUA OTP) — mirrors first-login's
+// email-verification flow, but for an already-authenticated user
+// changing their existing address rather than setting one for the
+// first time.
+// =============================================================
+router.post('/change-email/send-otp', authenticateToken, async (req: AuthenticatedRequest, res) => {
+  try {
+    const userId = req.user!.id;
+    const { newEmail } = req.body;
+
+    if (!newEmail || !String(newEmail).includes('@')) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập địa chỉ email hợp lệ.' });
+    }
+
+    const normalizedEmail = String(newEmail).trim().toLowerCase();
+
+    if (normalizedEmail === (req.user!.email || '').toLowerCase()) {
+      return res.status(400).json({ success: false, message: 'Email mới phải khác email hiện tại.' });
+    }
+
+    const existing = await prisma.users.findUnique({ where: { email: normalizedEmail } });
+    if (existing && existing.id !== userId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email này đã được sử dụng bởi một tài khoản khác trong hệ thống.',
+      });
+    }
+
+    const user = await prisma.users.findUnique({ where: { id: userId } });
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản.' });
+    }
+
+    const { otp, cooldownRemaining } = await createAndStoreOtp({
+      email: normalizedEmail,
+      purpose: 'EMAIL_VERIFICATION',
+      metadata: { userId },
+    });
+
+    if (cooldownRemaining > 0) {
+      return res.status(429).json({
+        success: false,
+        message: `Vui lòng đợi ${cooldownRemaining} giây trước khi gửi lại mã OTP mới.`,
+        cooldownRemaining,
+      });
+    }
+
+    await sendOtpEmail({
+      to: normalizedEmail,
+      otp,
+      purpose: 'EMAIL_VERIFICATION',
+      fullName: user.full_name,
+      role: user.role,
+    });
+
+    return res.json({
+      success: true,
+      message: `Mã OTP xác thực đã được gửi đến email ${normalizedEmail}. Vui lòng kiểm tra hộp thư.`,
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.post('/change-email/verify-otp', authenticateToken, async (req: AuthenticatedRequest, res) => {
+  try {
+    const userId = req.user!.id;
+    const { newEmail, otp } = req.body;
+
+    if (!newEmail || !otp) {
+      return res.status(400).json({ success: false, message: 'Thiếu email hoặc mã OTP.' });
+    }
+
+    const normalizedEmail = String(newEmail).trim().toLowerCase();
+    const verification = await verifyOtpCode(normalizedEmail, 'EMAIL_VERIFICATION', String(otp));
+
+    if (!verification.valid) {
+      return res.status(400).json({
+        success: false,
+        message: verification.message || 'Mã OTP không hợp lệ hoặc đã hết hạn.',
+      });
+    }
+
+    // The OTP metadata pins which user requested this change — a code emailed for user A's
+    // change can't be replayed to change user B's email even if somehow guessed/leaked.
+    if (verification.metadata?.userId !== userId) {
+      return res.status(403).json({ success: false, message: 'Mã OTP không hợp lệ cho tài khoản này.' });
+    }
+
+    // Someone else may have claimed this email in the window between requesting the OTP and
+    // verifying it — re-check right before writing.
+    const existing = await prisma.users.findUnique({ where: { email: normalizedEmail } });
+    if (existing && existing.id !== userId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email này đã được sử dụng bởi một tài khoản khác trong hệ thống.',
+      });
+    }
+
+    const updatedUser = await prisma.users.update({
+      where: { id: userId },
+      data: { email: normalizedEmail },
+      select: {
+        id: true,
+        email: true,
+        student_code: true,
+        instructor_code: true,
+        full_name: true,
+        role: true,
+        avatar_url: true,
+        is_verified: true,
+        instructor_status: true,
+        must_change_password: true,
+        first_login_completed: true,
+      },
+    });
+
+    // The JWT embeds email — reissue so the client's stored token matches the new address.
+    const { accessToken, refreshToken } = generateTokens(updatedUser);
+
+    return res.json({
+      success: true,
+      message: 'Đổi email thành công!',
+      data: {
+        user: updatedUser,
+        tokens: { accessToken, refreshToken },
+        accessToken,
+        refreshToken,
+      },
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// =============================================================
 // 9. ADMIN: STUDENT MANAGEMENT (TẠO, IMPORT, RESET PASS)
 // =============================================================
 router.get('/admin/students', authenticateToken, requireRole([Role.ADMIN]), async (req, res) => {
