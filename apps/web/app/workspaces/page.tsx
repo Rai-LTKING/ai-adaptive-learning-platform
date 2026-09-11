@@ -33,6 +33,7 @@ export default function WorkspacesDirectoryPage() {
   const [courseId, setCourseId] = useState('');
   const [workspaceType, setWorkspaceType] = useState('COURSE_GROUP');
   const [syncChat, setSyncChat] = useState(true);
+  const [isApprovalRequired, setIsApprovalRequired] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -101,6 +102,7 @@ export default function WorkspacesDirectoryPage() {
           courseId: courseId || undefined,
           workspaceType,
           syncChat,
+          isApprovalRequired,
         }),
       });
 
@@ -328,6 +330,21 @@ export default function WorkspacesDirectoryPage() {
                   <span className="block font-semibold text-slate-700">Đồng bộ với Nhóm chat</span>
                   <span className="block text-[11px] text-slate-500 mt-0.5">
                     Tự động tạo một Nhóm chat liên kết — thêm/xóa thành viên ở Workspace sẽ tự động cập nhật ở Nhóm chat trong trang Tin nhắn và ngược lại.
+                  </span>
+                </span>
+              </label>
+
+              <label className="flex items-start gap-2.5 p-3 bg-amber-50/60 border border-amber-100 rounded-xl cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isApprovalRequired}
+                  onChange={(e) => setIsApprovalRequired(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-amber-600"
+                />
+                <span>
+                  <span className="block font-semibold text-slate-700">Yêu cầu duyệt thành viên mới</span>
+                  <span className="block text-[11px] text-slate-500 mt-0.5">
+                    Người ngoài phải gửi yêu cầu và được Nhóm trưởng/Giảng viên duyệt trước khi được tham gia nhóm.
                   </span>
                 </span>
               </label>

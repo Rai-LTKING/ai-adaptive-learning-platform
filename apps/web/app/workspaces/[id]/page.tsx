@@ -68,6 +68,8 @@ export default function WorkspaceDetailPage() {
   const [joinRequestSent, setJoinRequestSent] = useState(false);
   const [requestingJoin, setRequestingJoin] = useState(false);
   const [pendingMembers, setPendingMembers] = useState<any[]>([]);
+  const [isManager, setIsManager] = useState(false);
+  const [isSavingApprovalSetting, setIsSavingApprovalSetting] = useState(false);
   const [activeTab, setActiveTab] = useState<'chat' | 'whiteboard' | 'docs' | 'kanban' | 'polls'>('chat');
 
   // Chat states
@@ -170,12 +172,13 @@ export default function WorkspaceDetailPage() {
           setNoteContent(initialNote.content);
         }
 
-        const isManager =
+        const managerFlag =
           user?.role === 'ADMIN' ||
           res.data.created_by === user?.id ||
           res.data.course?.instructor_id === user?.id ||
           res.data.members?.some((m: any) => m.user_id === user?.id && (m.role === 'OWNER' || m.role === 'DEPUTY'));
-        if (isManager) {
+        setIsManager(!!managerFlag);
+        if (managerFlag) {
           loadPendingMembers();
         }
 
@@ -227,6 +230,23 @@ export default function WorkspaceDetailPage() {
       }
     } catch (err: any) {
       alert(err.message || 'Không thể duyệt thành viên.');
+    }
+  };
+
+  const handleToggleApprovalRequired = async (checked: boolean) => {
+    setIsSavingApprovalSetting(true);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/settings`, {
+        method: 'PUT',
+        body: JSON.stringify({ isApprovalRequired: checked }),
+      });
+      if (res.success) {
+        setWorkspace((prev: any) => (prev ? { ...prev, is_approval_required: checked } : prev));
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể cập nhật cài đặt nhóm.');
+    } finally {
+      setIsSavingApprovalSetting(false);
     }
   };
 
@@ -849,6 +869,24 @@ export default function WorkspaceDetailPage() {
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {/* Approval setting (managers only) */}
+          {isManager && (
+            <div className="p-3 border-t border-slate-700/50 hidden md:block">
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={!!workspace.is_approval_required}
+                  disabled={isSavingApprovalSetting}
+                  onChange={(e) => handleToggleApprovalRequired(e.target.checked)}
+                  className="mt-0.5 w-3.5 h-3.5 accent-amber-500"
+                />
+                <span className="text-[11px] text-slate-300 leading-snug">
+                  Yêu cầu duyệt thành viên mới
+                </span>
+              </label>
             </div>
           )}
 
