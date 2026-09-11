@@ -102,10 +102,14 @@ export default function WorkspaceDetailPage() {
   const [subgroups, setSubgroups] = useState<any[]>([]);
   const [loadingSubgroups, setLoadingSubgroups] = useState(false);
   const [showGenerateSubgroupsModal, setShowGenerateSubgroupsModal] = useState(false);
+  const [generateGroupCount, setGenerateGroupCount] = useState('2');
   const [generateMaxSize, setGenerateMaxSize] = useState('4');
   const [generateMode, setGenerateMode] = useState<'auto' | 'manual'>('auto');
   const [generatingSubgroups, setGeneratingSubgroups] = useState(false);
   const [joiningSubgroupId, setJoiningSubgroupId] = useState<string | null>(null);
+  const [showAddSubgroupModal, setShowAddSubgroupModal] = useState(false);
+  const [addSubgroupSize, setAddSubgroupSize] = useState('4');
+  const [addingSubgroup, setAddingSubgroup] = useState(false);
 
   // Chat states
   const [activeChannelId, setActiveChannelId] = useState<string | null>(null);
@@ -332,13 +336,14 @@ export default function WorkspaceDetailPage() {
   };
 
   const handleGenerateSubgroups = async () => {
+    const groupCount = parseInt(generateGroupCount, 10);
     const size = parseInt(generateMaxSize, 10);
-    if (!size || size < 1) return;
+    if (!groupCount || groupCount < 1 || !size || size < 1) return;
     setGeneratingSubgroups(true);
     try {
       const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/subgroups/generate`, {
         method: 'POST',
-        body: JSON.stringify({ maxMembersPerGroup: size, mode: generateMode }),
+        body: JSON.stringify({ groupCount, maxMembersPerGroup: size, mode: generateMode }),
       });
       if (res.success) {
         setSubgroups(res.data || []);
@@ -350,6 +355,28 @@ export default function WorkspaceDetailPage() {
       showAlert({ message: err.message || 'Không thể chia nhóm nhỏ.', type: 'error' });
     } finally {
       setGeneratingSubgroups(false);
+    }
+  };
+
+  const handleAddSubgroup = async () => {
+    const size = parseInt(addSubgroupSize, 10);
+    if (!size || size < 1) return;
+    setAddingSubgroup(true);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/subgroups`, {
+        method: 'POST',
+        body: JSON.stringify({ maxMembersPerGroup: size }),
+      });
+      if (res.success) {
+        setSubgroups(res.data || []);
+        setShowAddSubgroupModal(false);
+      } else {
+        showAlert({ message: res.message || 'Không thể thêm nhóm nhỏ.', type: 'error' });
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể thêm nhóm nhỏ.', type: 'error' });
+    } finally {
+      setAddingSubgroup(false);
     }
   };
 
@@ -1903,17 +1930,31 @@ export default function WorkspaceDetailPage() {
                   </button>
                 </div>
                 <div className="p-5 space-y-3 text-xs">
-                  <div>
-                    <label className="block text-slate-400 mb-1">Số thành viên tối đa mỗi nhóm</label>
-                    <input
-                      type="number"
-                      min={1}
-                      value={generateMaxSize}
-                      onChange={(e) => setGenerateMaxSize(e.target.value)}
-                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    />
-                    <p className="text-[10px] text-slate-500 mt-1">Hệ thống sẽ tự tính số lượng nhóm cần thiết dựa trên số thành viên hiện có.</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-slate-400 mb-1">Số nhóm cần tạo</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={generateGroupCount}
+                        onChange={(e) => setGenerateGroupCount(e.target.value)}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-400 mb-1">Tối đa mỗi nhóm</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={generateMaxSize}
+                        onChange={(e) => setGenerateMaxSize(e.target.value)}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
                   </div>
+                  <p className="text-[10px] text-slate-500">
+                    Sẽ tạo {parseInt(generateGroupCount, 10) || 0} nhóm, mỗi nhóm tối đa {parseInt(generateMaxSize, 10) || 0} thành viên (sức chứa {(parseInt(generateGroupCount, 10) || 0) * (parseInt(generateMaxSize, 10) || 0)} người).
+                  </p>
 
                   <div className="space-y-1.5">
                     <label className="flex items-start gap-2.5 p-2.5 bg-slate-800/60 border border-slate-700 rounded-xl cursor-pointer">
@@ -1944,10 +1985,50 @@ export default function WorkspaceDetailPage() {
 
                   <button
                     onClick={handleGenerateSubgroups}
-                    disabled={generatingSubgroups || !generateMaxSize}
+                    disabled={generatingSubgroups || !generateGroupCount || !generateMaxSize}
                     className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded-xl text-xs font-semibold transition"
                   >
                     {generatingSubgroups ? 'Đang chia nhóm...' : 'Chia nhóm ngay'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Add Subgroup Modal (#24 follow-up) — append one more group after the initial split */}
+          {showAddSubgroupModal && (
+            <div
+              className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+              onClick={() => setShowAddSubgroupModal(false)}
+            >
+              <div
+                className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-sm shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between px-5 py-4 border-b border-slate-700">
+                  <h3 className="text-sm font-bold text-white">Thêm nhóm nhỏ</h3>
+                  <button onClick={() => setShowAddSubgroupModal(false)} className="p-1 text-slate-400 hover:text-white rounded-lg transition">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="p-5 space-y-3 text-xs">
+                  <div>
+                    <label className="block text-slate-400 mb-1">Số thành viên tối đa của nhóm mới</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={addSubgroupSize}
+                      onChange={(e) => setAddSubgroupSize(e.target.value)}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <p className="text-[10px] text-slate-500 mt-1">Tạo thêm một nhóm trống — học viên có thể tự tham gia cho tới khi đủ số lượng này.</p>
+                  </div>
+                  <button
+                    onClick={handleAddSubgroup}
+                    disabled={addingSubgroup || !addSubgroupSize}
+                    className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded-xl text-xs font-semibold transition"
+                  >
+                    {addingSubgroup ? 'Đang thêm...' : 'Thêm nhóm'}
                   </button>
                 </div>
               </div>
@@ -2596,13 +2677,25 @@ export default function WorkspaceDetailPage() {
                   </p>
                 </div>
                 {isManager && subgroups.length > 0 && (
-                  <button
-                    onClick={handleDeleteAllSubgroups}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 rounded-lg text-xs font-semibold transition flex-shrink-0"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Xóa tất cả nhóm nhỏ</span>
-                  </button>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button
+                      onClick={() => {
+                        setAddSubgroupSize(String(subgroups[0]?.max_subgroup_size || workspace?.max_subgroup_size || 4));
+                        setShowAddSubgroupModal(true);
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 rounded-lg text-xs font-semibold transition"
+                    >
+                      <UserPlus2 className="w-3.5 h-3.5" />
+                      <span>Thêm nhóm</span>
+                    </button>
+                    <button
+                      onClick={handleDeleteAllSubgroups}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 rounded-lg text-xs font-semibold transition"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Xóa tất cả nhóm nhỏ</span>
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -2628,13 +2721,15 @@ export default function WorkspaceDetailPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {subgroups.map((sg) => {
                     const isMyGroup = sg.members?.some((m: any) => m.user_id === user?.id);
+                    const memberCount = sg.members?.length || 0;
+                    const isFull = !!sg.max_subgroup_size && memberCount >= sg.max_subgroup_size;
                     return (
                       <div key={sg.id} className="bg-slate-800 border border-slate-700 rounded-2xl p-4">
                         <div className="flex items-center justify-between mb-2">
                           <h3 className="font-bold text-sm text-white">{sg.name}</h3>
-                          <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                          <span className={`text-[11px] flex items-center gap-1 ${isFull ? 'text-amber-400' : 'text-slate-400'}`}>
                             <Users className="w-3.5 h-3.5" />
-                            {sg.members?.length || 0}
+                            {sg.max_subgroup_size ? `${memberCount}/${sg.max_subgroup_size}` : memberCount}
                           </span>
                         </div>
                         <div className="flex -space-x-2 mb-3">
@@ -2681,10 +2776,10 @@ export default function WorkspaceDetailPage() {
                           ) : (
                             <button
                               onClick={() => handleJoinSubgroup(sg.id)}
-                              disabled={joiningSubgroupId === sg.id}
-                              className="flex-1 px-3 py-1.5 bg-slate-700 hover:bg-indigo-600 text-slate-200 hover:text-white rounded-lg text-xs font-semibold transition disabled:opacity-50"
+                              disabled={joiningSubgroupId === sg.id || isFull}
+                              className="flex-1 px-3 py-1.5 bg-slate-700 hover:bg-indigo-600 text-slate-200 hover:text-white rounded-lg text-xs font-semibold transition disabled:opacity-50 disabled:hover:bg-slate-700"
                             >
-                              {joiningSubgroupId === sg.id ? 'Đang tham gia...' : 'Tham gia'}
+                              {joiningSubgroupId === sg.id ? 'Đang tham gia...' : isFull ? 'Đã đầy' : 'Tham gia'}
                             </button>
                           )}
                         </div>
