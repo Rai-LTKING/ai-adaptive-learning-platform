@@ -2,7 +2,6 @@ import { Router, Response } from 'express';
 import { Server } from 'socket.io';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
-import { createWorkspaceBundle } from '../services/workspace-sync.service';
 import { createNotification } from '../services/notification.service';
 
 const router = Router();
@@ -337,11 +336,16 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
-// 2.1. POST /api/conversations/group - Create new Group Chat (with optional Workspace sync)
+// 2.1. POST /api/conversations/group - Create new Group Chat (always a plain chat-only group)
+//
+// Business rule: a group chat created from /messages is NEVER linked to a Collaborative
+// Workspace — that link only ever gets created in the other direction, when a Workspace is
+// created (see workspace.routes.ts POST / and its `syncChat` flag). This keeps "plain group
+// chat" and "workspace-synced group chat" unambiguous: the workspace is always the source.
 router.post('/group', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user!.id;
-    const { title, avatar_url, memberIds, createWorkspace, courseId, description } = req.body;
+    const { title, avatar_url, memberIds } = req.body;
 
     if (!title || !title.trim()) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập tên nhóm chat.' });
@@ -351,37 +355,13 @@ router.post('/group', async (req: AuthenticatedRequest, res: Response) => {
     // Filter out current user from array if included
     const otherMembers = uniqueMemberIds.filter((id) => id !== userId);
 
-    let workspaceId: string | null = null;
-
-    // Optional: Synchronize with Collaborative Workspace
-    if (createWorkspace) {
-      // Reuse the course's existing workspace instead of creating a duplicate.
-      const existingCourseWs = courseId
-        ? await prisma.workspaces.findFirst({ where: { course_id: courseId, workspace_type: 'COURSE_GROUP' } })
-        : null;
-
-      if (existingCourseWs) {
-        workspaceId = existingCourseWs.id;
-      } else {
-        const newWs = await createWorkspaceBundle({
-          name: title.trim(),
-          description: description || `Không gian cộng tác nhóm "${title.trim()}"`,
-          courseId,
-          createdBy: userId,
-          memberIds: otherMembers,
-        });
-        workspaceId = newWs.id;
-      }
-    }
-
-    // Create Group Conversation
+    // Create Group Conversation — never linked to a Workspace (see note above).
     const newConv = await prisma.direct_Conversations.create({
       data: {
         type: 'GROUP',
         title: title.trim(),
         avatar_url: avatar_url || null,
         created_by: userId,
-        workspace_id: workspaceId,
         members: {
           create: [
             { user_id: userId, role: 'OWNER' },
@@ -797,70 +777,6 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
-// 2.5. POST /api/conversations/:id/link-workspace - Link or create workspace for group
-router.post('/:id/link-workspace', async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const userId = req.user!.id;
-    const { id } = req.params;
-    const { workspaceId, createNew, courseId } = req.body;
-
-    const conv = await prisma.direct_Conversations.findUnique({
-      where: { id },
-      include: { members: true },
-    });
-
-    if (!conv) {
-      return res.status(404).json({ success: false, message: 'Không tìm thấy cuộc trò chuyện.' });
-    }
-
-    let targetWsId = workspaceId;
-
-    if (createNew) {
-      // Reuse the course's existing workspace instead of creating a duplicate.
-      const existingCourseWs = courseId
-        ? await prisma.workspaces.findFirst({ where: { course_id: courseId, workspace_type: 'COURSE_GROUP' } })
-        : null;
-
-      if (existingCourseWs) {
-        targetWsId = existingCourseWs.id;
-      } else {
-        const newWs = await createWorkspaceBundle({
-          name: conv.title || 'Không Gian Cộng Tác Nhóm',
-          description: 'Không gian cộng tác tự động đồng bộ từ nhóm chat',
-          courseId,
-          createdBy: userId,
-          memberIds: conv.members.map((m) => m.user_id),
-        });
-
-        // Preserve each member's existing group-chat role (DEPUTY/MENTOR) in the new workspace.
-        await Promise.all(
-          conv.members
-            .filter((m) => m.user_id !== userId && m.role && m.role !== 'MEMBER')
-            .map((m) =>
-              prisma.workspace_Members.update({
-                where: { workspace_id_user_id: { workspace_id: newWs.id, user_id: m.user_id } },
-                data: { role: m.role },
-              }).catch(() => {})
-            )
-        );
-
-        targetWsId = newWs.id;
-      }
-    }
-
-    const updated = await prisma.direct_Conversations.update({
-      where: { id },
-      data: { workspace_id: targetWsId },
-      include: { workspace: true },
-    });
-
-    res.json({ success: true, data: updated });
-  } catch (err: any) {
-    console.error('Error linking workspace to conversation:', err);
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
-
 // 2.6. POST /api/conversations/:id/pin - Toggle pin conversation
 router.post('/:id/pin', async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -879,6 +795,9 @@ router.post('/:id/pin', async (req: AuthenticatedRequest, res: Response) => {
       where: { id: member.id },
       data: { is_pinned: !member.is_pinned },
     });
+
+    // Per-user setting — sync to this user's other open tabs/devices, not the whole conversation.
+    getIO(req)?.to(`user:${userId}`).emit('conversation_setting_updated', { conversationId: id, is_pinned: updated.is_pinned });
 
     res.json({ success: true, is_pinned: updated.is_pinned });
   } catch (err: any) {
@@ -910,6 +829,12 @@ router.post('/:id/mute', async (req: AuthenticatedRequest, res: Response) => {
       },
     });
 
+    getIO(req)?.to(`user:${userId}`).emit('conversation_setting_updated', {
+      conversationId: id,
+      is_muted: updated.is_muted,
+      mute_until: updated.mute_until,
+    });
+
     res.json({ success: true, is_muted: updated.is_muted, mute_until: updated.mute_until });
   } catch (err: any) {
     console.error('Error toggling mute:', err);
@@ -936,6 +861,8 @@ router.post('/:id/hide', async (req: AuthenticatedRequest, res: Response) => {
       where: { id: member.id },
       data: { is_hidden: !member.is_hidden, deleted_before_at: !member.is_hidden ? new Date() : member.deleted_before_at },
     });
+
+    getIO(req)?.to(`user:${userId}`).emit('conversation_setting_updated', { conversationId: id, is_hidden: updated.is_hidden });
 
     res.json({ success: true, is_hidden: updated.is_hidden });
   } catch (err: any) {
@@ -1045,11 +972,10 @@ router.post('/:id/messages/:msgId/pin', async (req: AuthenticatedRequest, res: R
       },
     });
 
-    getIO(req)?.to(`conv:${req.params.id}`).emit('message_pinned_banner', {
-      ...updated,
-      conversationId: req.params.id,
-      workspaceId: null,
-    });
+    const pinPayload = { ...updated, conversationId: updated.conversation_id, workspaceId: updated.workspace_id };
+    const io = getIO(req);
+    if (updated.workspace_id) io?.to(`workspace:${updated.workspace_id}`).emit('message_pinned_banner', pinPayload);
+    if (updated.conversation_id) io?.to(`conv:${updated.conversation_id}`).emit('message_pinned_banner', pinPayload);
 
     res.json({ success: true, data: updated });
   } catch (err: any) {
@@ -1078,11 +1004,10 @@ router.delete('/:id/messages/:msgId', async (req: AuthenticatedRequest, res: Res
       data: { is_deleted: true },
     });
 
-    getIO(req)?.to(`conv:${req.params.id}`).emit('message_deleted', {
-      messageId: msgId,
-      conversationId: req.params.id,
-      workspaceId: null,
-    });
+    const deletePayload = { messageId: msgId, conversationId: updated.conversation_id, workspaceId: updated.workspace_id };
+    const io = getIO(req);
+    if (updated.workspace_id) io?.to(`workspace:${updated.workspace_id}`).emit('message_deleted', deletePayload);
+    if (updated.conversation_id) io?.to(`conv:${updated.conversation_id}`).emit('message_deleted', deletePayload);
 
     res.json({ success: true, data: updated });
   } catch (err: any) {
@@ -1124,12 +1049,15 @@ router.post('/:id/messages/:msgId/react', async (req: AuthenticatedRequest, res:
       data: { reactions },
     });
 
-    getIO(req)?.to(`conv:${req.params.id}`).emit('message_reaction_updated', {
+    const reactPayload = {
       messageId: msgId,
       reactions: updated.reactions,
-      conversationId: req.params.id,
-      workspaceId: null,
-    });
+      conversationId: updated.conversation_id,
+      workspaceId: updated.workspace_id,
+    };
+    const io = getIO(req);
+    if (updated.workspace_id) io?.to(`workspace:${updated.workspace_id}`).emit('message_reaction_updated', reactPayload);
+    if (updated.conversation_id) io?.to(`conv:${updated.conversation_id}`).emit('message_reaction_updated', reactPayload);
 
     res.json({ success: true, data: { messageId: msgId, reactions: updated.reactions } });
   } catch (err: any) {

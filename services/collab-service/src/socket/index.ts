@@ -283,17 +283,20 @@ export function initSocketIO(httpServer: HttpServer): Server {
             return;
           }
 
-          // RBAC: ANNOUNCEMENT channels only allow leaders/mentors/instructor/admin to post
+          // RBAC: ANNOUNCEMENT channels only allow leaders/mentors/instructor/admin to post.
+          // Also resolve whether this is the workspace's DEFAULT channel, which mirrors 1:1 with
+          // its linked Direct_Conversation group chat (see mirroring block below).
+          let channelInfo: { type: string; workspace_id: string; is_default: boolean } | null = null;
           if (channelId) {
-            const channel = await prisma.workspace_Channels.findUnique({
+            channelInfo = await prisma.workspace_Channels.findUnique({
               where: { id: channelId },
-              select: { type: true, workspace_id: true },
+              select: { type: true, workspace_id: true, is_default: true },
             });
 
-            if (channel?.type === 'ANNOUNCEMENT') {
+            if (channelInfo?.type === 'ANNOUNCEMENT') {
               const membership = await prisma.workspace_Members.findUnique({
                 where: {
-                  workspace_id_user_id: { workspace_id: channel.workspace_id, user_id: user.id },
+                  workspace_id_user_id: { workspace_id: channelInfo.workspace_id, user_id: user.id },
                 },
               });
               const canPostAnnouncement =
@@ -309,11 +312,46 @@ export function initSocketIO(httpServer: HttpServer): Server {
             }
           }
 
+          // Business rule: a Workspace's default ("chung") channel and its linked group chat
+          // are the same discussion — a message sent from either side shows up in both. A
+          // single Chat_Messages row can carry both sets of foreign keys since the columns are
+          // independently nullable, so we just resolve the "other side" ID and populate it too.
+          let mirrorConversationId: string | null = null;
+          let mirrorWorkspaceId: string | null = null;
+          let mirrorChannelId: string | null = null;
+
+          if (workspaceId && channelInfo?.is_default) {
+            const linkedConv = await prisma.direct_Conversations.findFirst({
+              where: { workspace_id: workspaceId },
+              select: { id: true },
+            });
+            if (linkedConv) mirrorConversationId = linkedConv.id;
+          } else if (conversationId && !workspaceId) {
+            const conv = await prisma.direct_Conversations.findUnique({
+              where: { id: conversationId },
+              select: { workspace_id: true },
+            });
+            if (conv?.workspace_id) {
+              const defaultChannel = await prisma.workspace_Channels.findFirst({
+                where: { workspace_id: conv.workspace_id, is_default: true },
+                select: { id: true },
+              });
+              if (defaultChannel) {
+                mirrorWorkspaceId = conv.workspace_id;
+                mirrorChannelId = defaultChannel.id;
+              }
+            }
+          }
+
+          const finalWorkspaceId = workspaceId || mirrorWorkspaceId || null;
+          const finalChannelId = channelId || mirrorChannelId || null;
+          const finalConversationId = conversationId || mirrorConversationId || null;
+
           const newMsg = await prisma.chat_Messages.create({
             data: {
-              workspace_id: workspaceId || null,
-              channel_id: channelId || null,
-              conversation_id: conversationId || null,
+              workspace_id: finalWorkspaceId,
+              channel_id: finalChannelId,
+              conversation_id: finalConversationId,
               user_id: user.id,
               message: message || '',
               type: type || (fileUrl ? 'FILE' : 'TEXT'),
@@ -342,22 +380,14 @@ export function initSocketIO(httpServer: HttpServer): Server {
             },
           });
 
-          // Broadcast to the correct room
-          // Workspace channel messages → broadcast to workspace room so all channel members see them
-          const room = workspaceId
-            ? `workspace:${workspaceId}`
-            : conversationId
-            ? `conv:${conversationId}`
-            : null;
-
-          if (room) {
-            io.to(room).emit('new_message', newMsg);
-          }
+          // Broadcast to every room this message is visible in (workspace and/or conversation).
+          if (finalWorkspaceId) io.to(`workspace:${finalWorkspaceId}`).emit('new_message', newMsg);
+          if (finalConversationId) io.to(`conv:${finalConversationId}`).emit('new_message', newMsg);
 
           // Update conversation last_activity_at
-          if (conversationId) {
+          if (finalConversationId) {
             await prisma.direct_Conversations.update({
-              where: { id: conversationId },
+              where: { id: finalConversationId },
               data: {
                 last_message_id: newMsg.id,
                 last_activity_at: new Date(),
@@ -365,14 +395,16 @@ export function initSocketIO(httpServer: HttpServer): Server {
             }).catch(() => {});
           }
 
-          // Contribution tracking: +1 point per meaningful message (> 10 chars) in workspace
-          if (workspaceId && message && message.trim().length > 10) {
-            await addContributionPoints(workspaceId, user.id, 1);
+          // Contribution tracking: +1 point per meaningful message (> 10 chars) in workspace.
+          // Uses the resolved (possibly mirrored) workspace id, so a message sent from the
+          // messages-page side of a synced group still counts toward workspace contribution.
+          if (finalWorkspaceId && message && message.trim().length > 10) {
+            await addContributionPoints(finalWorkspaceId, user.id, 1);
             publishActivityEvent('activity.workspace', {
               event_type: 'MESSAGE_SENT',
               user_id: user.id,
-              workspace_id: workspaceId,
-              channel_id: channelId || null,
+              workspace_id: finalWorkspaceId,
+              channel_id: finalChannelId,
               message_id: newMsg.id,
             }).catch(() => {});
           }
@@ -380,17 +412,17 @@ export function initSocketIO(httpServer: HttpServer): Server {
           // @mention detection: notify members whose full name is mentioned in the message text
           if (message && message.includes('@')) {
             try {
-              const roomMembers = workspaceId
+              const roomMembers = finalWorkspaceId
                 ? (
                     await prisma.workspace_Members.findMany({
-                      where: { workspace_id: workspaceId, status: 'ACTIVE', user_id: { not: user.id } },
+                      where: { workspace_id: finalWorkspaceId, status: 'ACTIVE', user_id: { not: user.id } },
                       include: { user: { select: { id: true, full_name: true } } },
                     })
                   ).map((m) => m.user)
-                : conversationId
+                : finalConversationId
                 ? (
                     await prisma.direct_Conversation_Members.findMany({
-                      where: { conversation_id: conversationId, user_id: { not: user.id } },
+                      where: { conversation_id: finalConversationId, user_id: { not: user.id } },
                       include: { user: { select: { id: true, full_name: true } } },
                     })
                   ).map((m) => m.user)
@@ -408,7 +440,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
                     title: `${user.full_name} đã nhắc đến bạn`,
                     message: message.length > 140 ? `${message.slice(0, 140)}...` : message,
                     type: 'MESSAGE_MENTION',
-                    linkUrl: workspaceId ? `/workspaces/${workspaceId}` : `/messages?conversation=${conversationId}`,
+                    linkUrl: finalWorkspaceId ? `/workspaces/${finalWorkspaceId}` : `/messages?conversation=${finalConversationId}`,
                   })
                 )
               );
@@ -487,19 +519,11 @@ export function initSocketIO(httpServer: HttpServer): Server {
             },
           });
 
-          const room = data.workspaceId
-            ? `workspace:${data.workspaceId}`
-            : data.conversationId
-            ? `conv:${data.conversationId}`
-            : null;
-
-          if (room) {
-            io.to(room).emit('message_pinned_banner', {
-              ...updated,
-              conversationId: data.conversationId || null,
-              workspaceId: data.workspaceId || null,
-            });
-          }
+          // Broadcast to every room this message is visible in — a message mirrored between a
+          // synced workspace channel and its group chat has both fields set on the same row.
+          const payload = { ...updated, conversationId: updated.conversation_id, workspaceId: updated.workspace_id };
+          if (updated.workspace_id) io.to(`workspace:${updated.workspace_id}`).emit('message_pinned_banner', payload);
+          if (updated.conversation_id) io.to(`conv:${updated.conversation_id}`).emit('message_pinned_banner', payload);
         } catch (err: any) {
           console.error('Error pinning message:', err);
         }
@@ -514,7 +538,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
         try {
           const msg = await prisma.chat_Messages.findUnique({
             where: { id: data.messageId },
-            select: { user_id: true },
+            select: { user_id: true, workspace_id: true, conversation_id: true },
           });
 
           // Permission check: only message author or admin
@@ -528,19 +552,13 @@ export function initSocketIO(httpServer: HttpServer): Server {
             data: { is_deleted: true },
           });
 
-          const room = data.workspaceId
-            ? `workspace:${data.workspaceId}`
-            : data.conversationId
-            ? `conv:${data.conversationId}`
-            : null;
-
-          if (room) {
-            io.to(room).emit('message_deleted', {
-              messageId: data.messageId,
-              conversationId: data.conversationId || null,
-              workspaceId: data.workspaceId || null,
-            });
-          }
+          const payload = {
+            messageId: data.messageId,
+            conversationId: msg?.conversation_id || null,
+            workspaceId: msg?.workspace_id || null,
+          };
+          if (msg?.workspace_id) io.to(`workspace:${msg.workspace_id}`).emit('message_deleted', payload);
+          if (msg?.conversation_id) io.to(`conv:${msg.conversation_id}`).emit('message_deleted', payload);
         } catch (err: any) {
           console.error('Error deleting message:', err);
         }
@@ -580,20 +598,14 @@ export function initSocketIO(httpServer: HttpServer): Server {
             data: { reactions },
           });
 
-          const room = data.workspaceId
-            ? `workspace:${data.workspaceId}`
-            : data.conversationId
-            ? `conv:${data.conversationId}`
-            : null;
-
-          if (room) {
-            io.to(room).emit('message_reaction_updated', {
-              messageId: data.messageId,
-              reactions: updated.reactions,
-              conversationId: data.conversationId || null,
-              workspaceId: data.workspaceId || null,
-            });
-          }
+          const payload = {
+            messageId: data.messageId,
+            reactions: updated.reactions,
+            conversationId: updated.conversation_id,
+            workspaceId: updated.workspace_id,
+          };
+          if (updated.workspace_id) io.to(`workspace:${updated.workspace_id}`).emit('message_reaction_updated', payload);
+          if (updated.conversation_id) io.to(`conv:${updated.conversation_id}`).emit('message_reaction_updated', payload);
         } catch (err: any) {
           console.error('Error reacting to message:', err);
         }

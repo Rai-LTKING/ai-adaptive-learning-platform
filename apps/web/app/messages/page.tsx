@@ -70,6 +70,7 @@ export default function MessagesPage() {
   const [showRightDrawer, setShowRightDrawer] = useState(false);
   const [typingUser, setTypingUser] = useState<string | null>(null);
   const [typingUserAvatar, setTypingUserAvatar] = useState<string | null>(null);
+  const [openQuickMenuId, setOpenQuickMenuId] = useState<string | null>(null);
 
   // Group management (roles, approval, danger zone)
   const [pendingMembers, setPendingMembers] = useState<any[]>([]);
@@ -129,7 +130,6 @@ export default function MessagesPage() {
   // Group creation state
   const [groupTitle, setGroupTitle] = useState('');
   const [selectedGroupMembers, setSelectedGroupMembers] = useState<any[]>([]);
-  const [autoCreateWorkspace, setAutoCreateWorkspace] = useState(true);
   const [isCreatingGroup, setIsCreatingGroup] = useState(false);
 
   // Reply message
@@ -316,6 +316,28 @@ export default function MessagesPage() {
       setConversations((prev) => prev.filter((c) => c.id !== data.conversationId));
     };
 
+    // Pin/mute/hide are per-user settings — this syncs them live across this user's other
+    // open tabs/devices (the tab that made the change already updates itself optimistically).
+    const handleConversationSettingUpdated = (data: {
+      conversationId: string;
+      is_pinned?: boolean;
+      is_muted?: boolean;
+      is_hidden?: boolean;
+    }) => {
+      if (data.is_hidden) {
+        setConversations((prev) => prev.filter((c) => c.id !== data.conversationId));
+        if (selectedConv?.id === data.conversationId) setSelectedConv(null);
+        return;
+      }
+      setConversations((prev) => {
+        const next = prev.map((c) => (c.id === data.conversationId ? { ...c, ...data } : c));
+        return sortConversations(next);
+      });
+      if (selectedConv?.id === data.conversationId) {
+        setSelectedConv((prev: any) => (prev ? { ...prev, ...data } : prev));
+      }
+    };
+
     // FIX: Server now sends { messageId, conversationId } (conversationId was missing)
     const handleMessageDeleted = (data: { messageId: string; conversationId: string | null }) => {
       if (selectedConv && data.conversationId === selectedConv.id) {
@@ -384,6 +406,7 @@ export default function MessagesPage() {
     socket.on('conversation_member_removed', handleMemberRemoved);
     socket.on('conversation_member_role_changed', handleMemberRoleChanged);
     socket.on('conversation_deleted', handleConversationDeleted);
+    socket.on('conversation_setting_updated', handleConversationSettingUpdated);
 
     return () => {
       socket.off('new_message', handleNewMessage);
@@ -396,6 +419,7 @@ export default function MessagesPage() {
       socket.off('conversation_member_removed', handleMemberRemoved);
       socket.off('conversation_member_role_changed', handleMemberRoleChanged);
       socket.off('conversation_deleted', handleConversationDeleted);
+      socket.off('conversation_setting_updated', handleConversationSettingUpdated);
     };
   }, [socket, selectedConv, user]);
 
@@ -619,7 +643,6 @@ export default function MessagesPage() {
         body: JSON.stringify({
           title: groupTitle.trim(),
           memberIds: selectedGroupMembers.map((m) => m.id),
-          autoCreateWorkspace,
         }),
       });
 
@@ -737,33 +760,27 @@ export default function MessagesPage() {
     castVote({ pollId, optionId, conversationId: selectedConv?.id });
   };
 
-  // Link or Auto-Create Workspace for current group
-  const handleLinkOrCreateWorkspace = async () => {
-    if (!selectedConv) return;
-    try {
-      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}/link-workspace`, {
-        method: 'POST',
-      });
-      if (res.success) {
-        setSelectedConv(res.data);
-        await loadConversations();
-        alert('Đã đồng bộ không gian cộng tác (Workspace) thành công!');
-      }
-    } catch (err: any) {
-      alert(err.message || 'Không thể liên kết Workspace.');
-    }
-  };
-
   // Pin Conversation toggle
-  const handleTogglePinConversation = async () => {
-    if (!selectedConv) return;
+  // Keep sidebar ordering consistent with the server (pinned first, then most recently active).
+  const sortConversations = (list: any[]) =>
+    [...list].sort((a, b) => {
+      if (!!a.is_pinned !== !!b.is_pinned) return a.is_pinned ? -1 : 1;
+      return new Date(b.lastActivityAt || 0).getTime() - new Date(a.lastActivityAt || 0).getTime();
+    });
+
+  // Pin/unpin works on any conversation — the open one (drawer) or any list item (quick menu).
+  const handleTogglePinConversation = async (conv?: any) => {
+    const target = conv || selectedConv;
+    if (!target) return;
     try {
-      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}/pin`, {
-        method: 'POST',
-      });
+      const res = await fetchCollabApi(`/api/conversations/${target.id}/pin`, { method: 'POST' });
       if (res.success) {
-        setSelectedConv({ ...selectedConv, is_pinned: res.data.is_pinned });
-        loadConversations();
+        setConversations((prev) =>
+          sortConversations(prev.map((c) => (c.id === target.id ? { ...c, is_pinned: res.is_pinned } : c)))
+        );
+        if (selectedConv?.id === target.id) {
+          setSelectedConv((prev: any) => (prev ? { ...prev, is_pinned: res.is_pinned } : prev));
+        }
       }
     } catch (err) {
       console.error(err);
@@ -771,13 +788,16 @@ export default function MessagesPage() {
   };
 
   // Mute notifications toggle
-  const handleToggleMuteConversation = async () => {
-    if (!selectedConv) return;
+  const handleToggleMuteConversation = async (conv?: any) => {
+    const target = conv || selectedConv;
+    if (!target) return;
     try {
-      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}/mute`, { method: 'POST' });
+      const res = await fetchCollabApi(`/api/conversations/${target.id}/mute`, { method: 'POST' });
       if (res.success) {
-        setSelectedConv({ ...selectedConv, is_muted: res.is_muted });
-        setConversations((prev) => prev.map((c) => (c.id === selectedConv.id ? { ...c, is_muted: res.is_muted } : c)));
+        setConversations((prev) => prev.map((c) => (c.id === target.id ? { ...c, is_muted: res.is_muted } : c)));
+        if (selectedConv?.id === target.id) {
+          setSelectedConv((prev: any) => (prev ? { ...prev, is_muted: res.is_muted } : prev));
+        }
       }
     } catch (err) {
       console.error(err);
@@ -785,14 +805,15 @@ export default function MessagesPage() {
   };
 
   // Hide ("delete") conversation from my list — recoverable by messaging them again
-  const handleHideConversation = async () => {
-    if (!selectedConv) return;
+  const handleHideConversation = async (conv?: any) => {
+    const target = conv || selectedConv;
+    if (!target) return;
     if (!confirm('Xóa cuộc trò chuyện này khỏi danh sách? Bạn vẫn có thể nhắn tin lại để mở lại cuộc trò chuyện.')) return;
     try {
-      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}/hide`, { method: 'POST' });
+      const res = await fetchCollabApi(`/api/conversations/${target.id}/hide`, { method: 'POST' });
       if (res.success && res.is_hidden) {
-        setConversations((prev) => prev.filter((c) => c.id !== selectedConv.id));
-        setSelectedConv(null);
+        setConversations((prev) => prev.filter((c) => c.id !== target.id));
+        if (selectedConv?.id === target.id) setSelectedConv(null);
       }
     } catch (err) {
       console.error(err);
@@ -961,28 +982,30 @@ export default function MessagesPage() {
     }
   };
 
-  const handleLeaveGroup = async () => {
-    if (!selectedConv || !user) return;
+  const handleLeaveGroup = async (conv?: any) => {
+    const target = conv || selectedConv;
+    if (!target || !user) return;
     if (!confirm('Bạn có chắc muốn rời khỏi nhóm này?')) return;
     try {
-      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}/members/${user.id}`, { method: 'DELETE' });
+      const res = await fetchCollabApi(`/api/conversations/${target.id}/members/${user.id}`, { method: 'DELETE' });
       if (res.success) {
-        setSelectedConv(null);
-        setConversations((prev) => prev.filter((c) => c.id !== selectedConv.id));
+        if (selectedConv?.id === target.id) setSelectedConv(null);
+        setConversations((prev) => prev.filter((c) => c.id !== target.id));
       }
     } catch (err: any) {
       alert(err.message || 'Không thể rời nhóm.');
     }
   };
 
-  const handleDeleteGroup = async () => {
-    if (!selectedConv) return;
+  const handleDeleteGroup = async (conv?: any) => {
+    const target = conv || selectedConv;
+    if (!target) return;
     if (!confirm('Xóa vĩnh viễn nhóm chat này? Toàn bộ lịch sử tin nhắn sẽ bị xóa và không thể khôi phục.')) return;
     try {
-      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}`, { method: 'DELETE' });
+      const res = await fetchCollabApi(`/api/conversations/${target.id}`, { method: 'DELETE' });
       if (res.success) {
-        setSelectedConv(null);
-        setConversations((prev) => prev.filter((c) => c.id !== selectedConv.id));
+        if (selectedConv?.id === target.id) setSelectedConv(null);
+        setConversations((prev) => prev.filter((c) => c.id !== target.id));
       }
     } catch (err: any) {
       alert(err.message || 'Không thể xóa nhóm chat.');
@@ -1169,11 +1192,15 @@ export default function MessagesPage() {
             filteredConversations.map((conv) => {
               const isSelected = selectedConv?.id === conv.id;
               const isGroup = conv.type === 'GROUP';
+              const isSynced = isGroup && !!conv.workspace_id;
               return (
-                <button
+                <div
                   key={conv.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => selectConversation(conv)}
-                  className={`w-full p-3.5 flex items-center gap-3 transition text-left ${
+                  onKeyDown={(e) => e.key === 'Enter' && selectConversation(conv)}
+                  className={`group relative w-full p-3.5 flex items-center gap-3 transition text-left cursor-pointer ${
                     isSelected ? 'bg-indigo-50/80 border-r-4 border-indigo-600' : 'hover:bg-slate-50'
                   }`}
                 >
@@ -1192,10 +1219,10 @@ export default function MessagesPage() {
                         <Pin className="w-2.5 h-2.5 fill-current" />
                       </span>
                     )}
-                    {conv.workspace_id && (
+                    {isSynced && (
                       <span
                         className="w-4 h-4 rounded-full bg-emerald-500 text-white absolute -bottom-1 -right-1 flex items-center justify-center text-[8px] font-bold shadow-xs"
-                        title="Đã liên kết Không gian cộng tác"
+                        title="Nhóm chat đồng bộ với Không gian cộng tác"
                       >
                         W
                       </span>
@@ -1207,13 +1234,18 @@ export default function MessagesPage() {
                       <div className="flex items-center gap-1.5 min-w-0">
                         <h3 className="font-semibold text-xs text-slate-900 truncate">{conv.title}</h3>
                         {isGroup && (
-                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 flex-shrink-0">
-                            Nhóm
+                          <span
+                            className={`text-[9px] font-bold px-1.5 py-0.2 rounded flex-shrink-0 ${
+                              isSynced ? 'bg-emerald-50 text-emerald-700' : 'bg-indigo-50 text-indigo-700'
+                            }`}
+                          >
+                            {isSynced ? 'Nhóm • Workspace' : 'Nhóm chat'}
                           </span>
                         )}
+                        {conv.is_muted && <BellOff className="w-3 h-3 text-slate-400 flex-shrink-0" />}
                       </div>
-                      {conv.lastMessage && (
-                        <span className="text-[10px] text-slate-400 flex-shrink-0">
+                      {conv.lastMessage && !isSelected && (
+                        <span className="text-[10px] text-slate-400 flex-shrink-0 group-hover:hidden">
                           {new Date(conv.lastMessage.sent_at).toLocaleTimeString([], {
                             hour: '2-digit',
                             minute: '2-digit',
@@ -1239,7 +1271,76 @@ export default function MessagesPage() {
                       )}
                     </p>
                   </div>
-                </button>
+
+                  {/* Quick actions "..." menu */}
+                  <div className="relative flex-shrink-0">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenQuickMenuId(openQuickMenuId === conv.id ? null : conv.id);
+                      }}
+                      className={`p-1.5 rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition ${
+                        openQuickMenuId === conv.id ? 'bg-slate-200 text-slate-700' : 'opacity-0 group-hover:opacity-100'
+                      }`}
+                      title="Tùy chọn"
+                    >
+                      <MoreVertical className="w-4 h-4" />
+                    </button>
+
+                    {openQuickMenuId === conv.id && (
+                      <>
+                        <div className="fixed inset-0 z-20" onClick={(e) => { e.stopPropagation(); setOpenQuickMenuId(null); }} />
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 text-xs z-30 animate-in fade-in zoom-in-95"
+                        >
+                          <button
+                            onClick={() => { handleTogglePinConversation(conv); setOpenQuickMenuId(null); }}
+                            className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-50 text-slate-700 transition"
+                          >
+                            <Pin className="w-3.5 h-3.5 text-amber-500" />
+                            <span>{conv.is_pinned ? 'Bỏ ghim' : 'Ghim cuộc trò chuyện'}</span>
+                          </button>
+                          <button
+                            onClick={() => { handleToggleMuteConversation(conv); setOpenQuickMenuId(null); }}
+                            className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-50 text-slate-700 transition"
+                          >
+                            {conv.is_muted ? <Bell className="w-3.5 h-3.5 text-slate-400" /> : <BellOff className="w-3.5 h-3.5 text-slate-400" />}
+                            <span>{conv.is_muted ? 'Bật lại thông báo' : 'Tắt thông báo'}</span>
+                          </button>
+                          <button
+                            onClick={() => { setOpenQuickMenuId(null); handleHideConversation(conv); }}
+                            className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-50 text-slate-700 transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5 text-slate-400" />
+                            <span>Xóa cuộc trò chuyện</span>
+                          </button>
+                          {isGroup && (
+                            <>
+                              <div className="my-1 border-t border-slate-100" />
+                              <button
+                                onClick={() => { setOpenQuickMenuId(null); handleLeaveGroup(conv); }}
+                                className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-rose-50 text-rose-600 transition"
+                              >
+                                <LogOut className="w-3.5 h-3.5" />
+                                <span>Rời khỏi nhóm</span>
+                              </button>
+                              {conv.members?.some((m: any) => m.user_id === user?.id && m.role === 'OWNER') && (
+                                <button
+                                  onClick={() => { setOpenQuickMenuId(null); handleDeleteGroup(conv); }}
+                                  className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-rose-50 text-rose-600 transition"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Xóa nhóm chat</span>
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
               );
             })
           )}
@@ -1286,8 +1387,8 @@ export default function MessagesPage() {
 
             {/* Action buttons on header */}
             <div className="flex items-center gap-2 text-slate-600">
-              {/* Workspace Sync Button */}
-              {selectedConv.workspace_id || selectedConv.workspace?.id ? (
+              {/* Workspace link (only ever present when the group was created FROM a Workspace) */}
+              {(selectedConv.workspace_id || selectedConv.workspace?.id) && (
                 <Link
                   href={`/workspaces/${selectedConv.workspace_id || selectedConv.workspace?.id}`}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-semibold hover:opacity-90 shadow-sm transition"
@@ -1296,16 +1397,7 @@ export default function MessagesPage() {
                   <ExternalLink className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Mở Không Gian Cộng Tác</span>
                 </Link>
-              ) : selectedConv.type === 'GROUP' ? (
-                <button
-                  onClick={handleLinkOrCreateWorkspace}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold hover:bg-emerald-100 transition"
-                  title="Tạo Workspace cộng tác cho nhóm"
-                >
-                  <FolderPlus className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">+ Tạo Không Gian Cộng Tác</span>
-                </button>
-              ) : null}
+              )}
 
               <button
                 onClick={() => setShowRightDrawer(!showRightDrawer)}
@@ -1789,14 +1881,15 @@ export default function MessagesPage() {
                 </Link>
               </div>
             ) : selectedConv.type === 'GROUP' ? (
-              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-center">
-                <p className="text-xs text-slate-600">Nhóm chưa có không gian cộng tác riêng.</p>
-                <button
-                  onClick={handleLinkOrCreateWorkspace}
-                  className="mt-2.5 w-full py-2 bg-white border border-indigo-200 text-indigo-600 hover:bg-indigo-50 rounded-xl text-xs font-semibold transition"
-                >
-                  + Tạo & Đồng bộ Workspace ngay
-                </button>
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
+                <p className="text-xs text-slate-600">
+                  Đây là nhóm chat thường, không có Không gian cộng tác riêng. Để có Whiteboard, Live
+                  Docs và Kanban, hãy tạo nhóm học tập từ trang{' '}
+                  <Link href="/workspaces" className="text-indigo-600 font-semibold hover:underline">
+                    Không gian học tập
+                  </Link>
+                  .
+                </p>
               </div>
             ) : (
               <p className="text-xs text-slate-400 italic">
@@ -2277,25 +2370,14 @@ export default function MessagesPage() {
                   </div>
                 </div>
 
-                {/* Auto Create Workspace Checkbox */}
-                <div className="p-3 bg-indigo-50/60 rounded-2xl border border-indigo-100">
-                  <label className="flex items-start gap-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={autoCreateWorkspace}
-                      onChange={(e) => setAutoCreateWorkspace(e.target.checked)}
-                      className="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500"
-                    />
-                    <div>
-                      <span className="text-xs font-bold text-indigo-900 block">
-                        Tự động tạo Không gian cộng tác (Workspace)
-                      </span>
-                      <span className="text-[11px] text-indigo-700 block mt-0.5 leading-relaxed">
-                        Tạo đồng bộ Whiteboard vô hạn, Live Docs, và bảng Kanban cho nhóm làm việc nhóm ngay.
-                      </span>
-                    </div>
-                  </label>
-                </div>
+                <p className="px-1 text-[11px] text-slate-400 leading-relaxed">
+                  Nhóm chat tạo ở đây là nhóm chat thường, không có Không gian cộng tác riêng. Để có
+                  Whiteboard, Live Docs và Kanban đồng bộ cùng nhóm chat, hãy tạo từ trang{' '}
+                  <Link href="/workspaces" className="text-indigo-600 font-semibold hover:underline">
+                    Không gian học tập
+                  </Link>{' '}
+                  và bật "Đồng bộ với Nhóm chat".
+                </p>
 
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <button
