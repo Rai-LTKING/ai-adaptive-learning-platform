@@ -1,5 +1,5 @@
+import Redis from 'ioredis';
 import { prisma } from '../prisma';
-import { getRedisClient } from './redis.service';
 
 /**
  * Auto-provisions the Collaborative Workspace + synced group chat that
@@ -13,14 +13,37 @@ import { getRedisClient } from './redis.service';
  * subscribes to and re-broadcasts to the right Socket.IO room. This is
  * best-effort: if Redis is unavailable, the database writes below still
  * succeed and clients simply pick up the change on next fetch/reconnect.
+ *
+ * Deliberately NOT using redis.service.ts's cache client here: that client's
+ * REDIS_URL is configured for lms-api's own caching needs and may point at a
+ * different Redis instance than collab-service's socket adapter. The sync
+ * bridge needs its own connection to whichever Redis collab-service is
+ * actually listening on (COLLAB_SYNC_REDIS_URL, defaulting to the same
+ * localhost instance collab-service itself defaults to).
  */
 
 const COLLAB_SYNC_CHANNEL = 'collab:sync';
+const COLLAB_SYNC_REDIS_URL = process.env.COLLAB_SYNC_REDIS_URL || 'redis://localhost:6379';
+
+let bridgeClient: Redis | null = null;
+
+function getBridgeClient(): Redis {
+  if (!bridgeClient) {
+    bridgeClient = new Redis(COLLAB_SYNC_REDIS_URL, {
+      maxRetriesPerRequest: 1,
+      lazyConnect: true,
+      retryStrategy: (times) => (times > 3 ? null : Math.min(times * 200, 2000)),
+    });
+    bridgeClient.on('error', (err) => {
+      console.warn('⚠️ [Collab Sync Bridge] Redis error:', err.message);
+    });
+  }
+  return bridgeClient;
+}
 
 async function publishCollabSync(room: string, event: string, data: any) {
   try {
-    const redis = getRedisClient();
-    if (!redis) return;
+    const redis = getBridgeClient();
     await redis.publish(COLLAB_SYNC_CHANNEL, JSON.stringify({ room, event, data }));
   } catch {
     // Non-critical: realtime push is best-effort, DB state is already correct.
