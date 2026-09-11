@@ -78,6 +78,18 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const socketRef = useRef<Socket | null>(null);
 
+  // Mirrors the active room ids into refs so the `connect` handler below
+  // (registered once per socket instance) can always read the latest value
+  // instead of the value captured when the listener was created.
+  const activeWorkspaceIdRef = useRef<string | null>(null);
+  const activeConversationIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    activeWorkspaceIdRef.current = activeWorkspaceId;
+  }, [activeWorkspaceId]);
+  useEffect(() => {
+    activeConversationIdRef.current = activeConversationId;
+  }, [activeConversationId]);
+
   // ── Connect / Disconnect on auth state change ──────────
   useEffect(() => {
     if (!user) {
@@ -107,6 +119,18 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     newSocket.on('connect', () => {
       console.log('⚡ [Collab Realtime] Connected:', newSocket.id);
       setIsConnected(true);
+
+      // Rejoin whatever workspace/conversation room was active before this
+      // (re)connect — e.g. after a network blip or a server restart. Without
+      // this, a client that was mid-session silently stops receiving
+      // realtime updates for its open workspace/conversation until it
+      // navigates away and back.
+      if (activeWorkspaceIdRef.current) {
+        newSocket.emit('join_workspace', { workspaceId: activeWorkspaceIdRef.current });
+      }
+      if (activeConversationIdRef.current) {
+        newSocket.emit('join_conversation', { conversationId: activeConversationIdRef.current });
+      }
     });
 
     newSocket.on('disconnect', (reason) => {

@@ -96,7 +96,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
 router.post('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user!.id;
-    const { name, description, courseId, assignmentId, workspaceType, memberIds, syncChat } = req.body;
+    const { name, description, courseId, assignmentId, workspaceType, memberIds, syncChat, isApprovalRequired } = req.body;
 
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: 'Tên nhóm học tập là bắt buộc.' });
@@ -113,6 +113,14 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       createdBy: userId,
       memberIds: requestedMemberIds,
     });
+
+    if (isApprovalRequired) {
+      await prisma.workspaces.update({
+        where: { id: newWorkspace.id },
+        data: { is_approval_required: true },
+      });
+      (newWorkspace as any).is_approval_required = true;
+    }
 
     // Optional: also create a Group chat synced 1:1 with this workspace ("Đồng bộ với Nhóm chat").
     if (syncChat) {
@@ -795,6 +803,38 @@ router.put('/:id/members/:targetUserId/role', async (req: AuthenticatedRequest, 
     res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Error changing member role:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 15. PUT /api/workspaces/:id/settings — Update workspace settings
+// ─────────────────────────────────────────────────────────
+router.put('/:id/settings', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { isManager } = await getWorkspaceManagerContext(id, req.user!.id, req.user!.role);
+
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng, Nhóm phó hoặc Giảng viên mới có thể thay đổi cài đặt nhóm.' });
+    }
+
+    const { name, description, isApprovalRequired } = req.body;
+    const updateData: any = {};
+    if (name !== undefined && name.trim()) updateData.name = name.trim();
+    if (description !== undefined) updateData.description = description;
+    if (isApprovalRequired !== undefined) updateData.is_approval_required = !!isApprovalRequired;
+
+    const updated = await prisma.workspaces.update({
+      where: { id },
+      data: updateData,
+    });
+
+    getIO(req)?.to(`workspace:${id}`).emit('workspace_settings_updated', updated);
+
+    res.json({ success: true, data: updated });
+  } catch (err: any) {
+    console.error('Error updating workspace settings:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 });
