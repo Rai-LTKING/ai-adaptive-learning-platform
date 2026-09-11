@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../lib/auth-context';
-import { fetchApi } from '../../../lib/api';
+import { fetchApi, fetchCollabApi } from '../../../lib/api';
 import {
   User,
   Mail,
@@ -27,6 +27,7 @@ import {
   Layers,
   ChevronRight,
   TrendingUp,
+  MessageSquare,
 } from 'lucide-react';
 
 export default function UserPublicProfilePage() {
@@ -40,6 +41,24 @@ export default function UserPublicProfilePage() {
   const [error, setError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'COURSES' | 'ACADEMICS'>('OVERVIEW');
+  const [startingChat, setStartingChat] = useState(false);
+
+  const handleStartChat = async () => {
+    setStartingChat(true);
+    try {
+      const res = await fetchCollabApi('/api/conversations', {
+        method: 'POST',
+        body: JSON.stringify({ targetUserId: userId }),
+      });
+      if (res.success && res.data) {
+        router.push(`/messages?conversation=${res.data.id}`);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setStartingChat(false);
+    }
+  };
 
   // Academic transcript data (if viewing a student and authorized)
   const [transcript, setTranscript] = useState<any>(null);
@@ -205,6 +224,13 @@ export default function UserPublicProfilePage() {
           </div>
 
           <div className="flex sm:flex-col gap-2 shrink-0">
+            <button
+              onClick={handleStartChat}
+              disabled={startingChat}
+              className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <MessageSquare className="w-3.5 h-3.5" /> {startingChat ? 'Đang mở...' : 'Nhắn Tin'}
+            </button>
             {targetUser.email && (
               <a
                 href={`mailto:${targetUser.email}`}
