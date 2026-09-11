@@ -60,7 +60,7 @@ export default function WorkspaceDetailPage() {
   const router = useRouter();
   const workspaceId = params.id as string;
   const { user } = useAuth();
-  const { showConfirm } = useModal();
+  const { showConfirm, showAlert } = useModal();
   const {
     socket,
     isConnected,
@@ -87,6 +87,9 @@ export default function WorkspaceDetailPage() {
   const [requestingJoin, setRequestingJoin] = useState(false);
   const [pendingMembers, setPendingMembers] = useState<any[]>([]);
   const [isManager, setIsManager] = useState(false);
+  const [showAddMemberModal, setShowAddMemberModal] = useState(false);
+  const [addMemberIdentifier, setAddMemberIdentifier] = useState('');
+  const [addingMember, setAddingMember] = useState(false);
   const [isSavingApprovalSetting, setIsSavingApprovalSetting] = useState(false);
   const [activeTab, setActiveTab] = useState<'chat' | 'whiteboard' | 'docs' | 'kanban' | 'polls' | 'media'>('chat');
 
@@ -265,6 +268,30 @@ export default function WorkspaceDetailPage() {
       alert(err.message || 'Không thể gửi yêu cầu tham gia.');
     } finally {
       setRequestingJoin(false);
+    }
+  };
+
+  const handleAddMemberSubmit = async () => {
+    if (!addMemberIdentifier.trim()) return;
+    setAddingMember(true);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/members`, {
+        method: 'POST',
+        body: JSON.stringify({ identifier: addMemberIdentifier.trim() }),
+      });
+      if (res.success) {
+        setAddMemberIdentifier('');
+        setShowAddMemberModal(false);
+        if (res.pendingApproval) {
+          showAlert({ message: 'Đã gửi yêu cầu — đang chờ Nhóm trưởng/Nhóm phó duyệt.', type: 'info' });
+        } else {
+          loadWorkspace();
+        }
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể thêm thành viên.', type: 'error' });
+    } finally {
+      setAddingMember(false);
     }
   };
 
@@ -1174,9 +1201,20 @@ export default function WorkspaceDetailPage() {
 
           {/* Members quick list */}
           <div className="p-3 border-t border-slate-700/50 hidden md:block">
-            <h4 className="text-[10px] font-bold uppercase text-slate-500 tracking-wider mb-2">
-              Thành viên ({workspace.members?.length || 0})
-            </h4>
+            <div className="flex items-center justify-between mb-2">
+              <h4 className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">
+                Thành viên ({workspace.members?.length || 0})
+              </h4>
+              {isManager && (
+                <button
+                  onClick={() => setShowAddMemberModal(true)}
+                  className="p-1 text-slate-400 hover:text-indigo-400 hover:bg-slate-700 rounded-lg transition"
+                  title="Thêm thành viên"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
             <div className="space-y-1.5 max-h-36 overflow-y-auto">
               {workspace.members?.map((m: any) => (
                 <div key={m.id} className="flex items-center gap-2 text-xs text-slate-300">
@@ -1558,6 +1596,44 @@ export default function WorkspaceDetailPage() {
             onClose={() => setForwardingMessage(null)}
             onForward={handleForwardToConversation}
           />
+
+          {/* Add Member Modal */}
+          {showAddMemberModal && (
+            <div
+              className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+              onClick={() => setShowAddMemberModal(false)}
+            >
+              <div
+                className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-sm shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between px-5 py-4 border-b border-slate-700">
+                  <h3 className="text-sm font-bold text-white">Thêm thành viên</h3>
+                  <button onClick={() => setShowAddMemberModal(false)} className="p-1 text-slate-400 hover:text-white rounded-lg transition">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="p-5 space-y-3">
+                  <input
+                    type="text"
+                    value={addMemberIdentifier}
+                    onChange={(e) => setAddMemberIdentifier(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleAddMemberSubmit()}
+                    placeholder="Nhập Email hoặc MSSV..."
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    autoFocus
+                  />
+                  <button
+                    onClick={handleAddMemberSubmit}
+                    disabled={addingMember || !addMemberIdentifier.trim()}
+                    className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded-xl text-xs font-semibold transition"
+                  >
+                    {addingMember ? 'Đang thêm...' : 'Thêm vào nhóm'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Dedicated Pinned Messages Panel */}
           {showPinnedPanel && (
