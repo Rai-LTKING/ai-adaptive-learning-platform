@@ -38,6 +38,7 @@ async function getWorkspaceManagerContext(workspaceId: string, userId: string, u
     select: {
       id: true,
       created_by: true,
+      workspace_type: true,
       course: { select: { instructor_id: true } },
     },
   });
@@ -146,6 +147,21 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
 
     const requestedMemberIds: string[] = Array.isArray(memberIds) ? memberIds : [];
 
+    // Self-created workspaces (anything not the one COURSE_GROUP auto-provisioned per course)
+    // are capped at 4 per student/instructor — matches the workspaces list page's own limit
+    // messaging and stops one person from spawning unlimited ad-hoc groups.
+    if (!(courseId && !assignmentId && (!workspaceType || workspaceType === 'COURSE_GROUP'))) {
+      const selfCreatedCount = await prisma.workspaces.count({
+        where: { created_by: userId, workspace_type: { not: 'COURSE_GROUP' } },
+      });
+      if (selfCreatedCount >= 4) {
+        return res.status(400).json({
+          success: false,
+          message: 'Bạn chỉ có thể tự tạo tối đa 4 Không gian học tập. Hãy xóa bớt nhóm cũ nếu muốn tạo nhóm mới.',
+        });
+      }
+    }
+
     // A course only ever has one COURSE_GROUP workspace (auto-provisioned on course creation,
     // see lms-api's collab-provision.service.ts). Reuse it instead of creating a duplicate.
     if (courseId && !assignmentId && (!workspaceType || workspaceType === 'COURSE_GROUP')) {
@@ -198,6 +214,90 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
     res.status(201).json({ success: true, data: newWorkspace });
   } catch (err: any) {
     console.error('Error creating workspace:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 2.1. PUT /api/workspaces/:id — Rename / update a self-created workspace (#25)
+// A COURSE_GROUP workspace's identity comes from the course it represents — never
+// renamable/deletable here, only through the course itself (out of scope for this app).
+// ─────────────────────────────────────────────────────────
+router.put('/:id', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { name, description } = req.body;
+
+    const { workspace, isManager } = await getWorkspaceManagerContext(id, req.user!.id, req.user!.role);
+    if (!workspace) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy không gian học tập.' });
+    }
+    if ((workspace as any).workspace_type === 'COURSE_GROUP') {
+      return res.status(403).json({
+        success: false,
+        message: 'Không thể đổi tên Không gian học tập được tạo tự động từ khóa học.',
+      });
+    }
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng/Nhóm phó hoặc người tạo mới có thể đổi tên.' });
+    }
+
+    const updated = await prisma.workspaces.update({
+      where: { id },
+      data: {
+        name: name ? name.trim() : undefined,
+        description: description !== undefined ? description : undefined,
+      },
+    });
+
+    // Keep the linked group chat's title in sync so the two don't silently diverge.
+    if (name) {
+      const linkedConv = await prisma.direct_Conversations.findFirst({ where: { workspace_id: id } });
+      if (linkedConv) {
+        await prisma.direct_Conversations.update({ where: { id: linkedConv.id }, data: { title: name.trim() } });
+        getIO(req)?.to(`conv:${linkedConv.id}`).emit('conversation_updated', { ...linkedConv, title: name.trim() });
+      }
+    }
+
+    getIO(req)?.to(`workspace:${id}`).emit('workspace_updated', updated);
+
+    res.json({ success: true, data: updated });
+  } catch (err: any) {
+    console.error('Error updating workspace:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 2.2. DELETE /api/workspaces/:id — Delete a self-created workspace (#25)
+// ─────────────────────────────────────────────────────────
+router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    const { workspace, isManager } = await getWorkspaceManagerContext(id, req.user!.id, req.user!.role);
+    if (!workspace) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy không gian học tập.' });
+    }
+    if ((workspace as any).workspace_type === 'COURSE_GROUP') {
+      return res.status(403).json({
+        success: false,
+        message: 'Không thể xóa Không gian học tập được tạo tự động từ khóa học.',
+      });
+    }
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng/Nhóm phó hoặc người tạo mới có thể xóa.' });
+    }
+
+    // Members currently viewing this workspace need to be kicked out live — the linked chat
+    // (if any) survives (workspace_id is SetNull on delete), it just stops being a workspace.
+    getIO(req)?.to(`workspace:${id}`).emit('workspace_deleted', { workspaceId: id });
+
+    await prisma.workspaces.delete({ where: { id } });
+
+    res.json({ success: true, message: 'Đã xóa Không gian học tập.' });
+  } catch (err: any) {
+    console.error('Error deleting workspace:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 });
