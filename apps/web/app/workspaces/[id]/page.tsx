@@ -470,6 +470,16 @@ export default function WorkspaceDetailPage() {
             <span>{isConnected ? 'Realtime kết nối' : 'Ngoại tuyến'}</span>
           </div>
 
+          {/* Messages link button */}
+          <Link
+            href="/messages"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600/80 hover:bg-indigo-600 text-white rounded-lg text-xs font-semibold shadow transition"
+            title="Mở Tin nhắn & Đoạn chat"
+          >
+            <MessageSquare className="w-4 h-4" />
+            <span className="hidden sm:inline">Tin Nhắn</span>
+          </Link>
+
           {/* Jitsi Meet Button */}
           <button
             onClick={() => setShowJitsiModal(true)}
