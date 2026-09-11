@@ -356,7 +356,7 @@ export default function FloatingChatBubble() {
                   }`}
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
-                  <span>Tin Nhắn Cá Nhân</span>
+                  <span>Tin Nhắn</span>
                 </button>
                 <button
                   onClick={() => setActiveTab('workspaces')}
@@ -451,12 +451,16 @@ export default function FloatingChatBubble() {
                         onClick={() => openChat(conv, 'direct')}
                         className="w-full p-3 flex items-center gap-3 hover:bg-slate-50 transition text-left"
                       >
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
-                          {conv.avatar_url ? (
-                            <img src={conv.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
-                          ) : (
-                            conv.title?.charAt(0) || 'U'
-                          )}
+                        <div className="relative w-10 h-10 flex-shrink-0">
+                          <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 text-white flex items-center justify-center font-bold text-xs overflow-hidden">
+                            {conv.avatar_url ? (
+                              <img src={conv.avatar_url} alt="" className="w-full h-full object-cover" />
+                            ) : conv.type === 'GROUP' ? (
+                              <Users className="w-4 h-4" />
+                            ) : (
+                              conv.title?.charAt(0) || 'U'
+                            )}
+                          </div>
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between">
