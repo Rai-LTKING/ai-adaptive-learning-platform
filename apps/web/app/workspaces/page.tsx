@@ -355,21 +355,23 @@ export default function WorkspacesDirectoryPage() {
                 />
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Môn học liên quan</label>
-                <select
-                  value={courseId}
-                  onChange={(e) => setCourseId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                >
-                  <option value="">-- Nhóm tự học tự do (Không theo môn) --</option>
-                  {Array.isArray(courses) && courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.course_code ? `[${c.course_code}] ` : ''}{c.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {user?.role !== 'STUDENT' && (
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Môn học liên quan</label>
+                  <select
+                    value={courseId}
+                    onChange={(e) => setCourseId(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  >
+                    <option value="">-- Nhóm tự học tự do (Không theo môn) --</option>
+                    {Array.isArray(courses) && courses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.course_code ? `[${c.course_code}] ` : ''}{c.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {courseId ? (
                 <div className="p-3 bg-indigo-50/60 border border-indigo-100 rounded-xl text-[11px] text-indigo-700">
