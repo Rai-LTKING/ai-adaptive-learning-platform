@@ -224,6 +224,7 @@ model Users {
   created_workspaces        Workspaces[]               @relation("CreatedWorkspaces")
   workspace_memberships     Workspace_Members[]
   shared_notes              Shared_Notes[]
+  shared_note_links         Shared_Note_Links[]
   chat_messages             Chat_Messages[]
   assigned_tasks            Workspace_Tasks[]          @relation("AssignedTasks")
   created_tasks             Workspace_Tasks[]          @relation("CreatedTasks")
@@ -724,8 +725,28 @@ model Shared_Notes {
 
   workspace      Workspaces  @relation(fields: [workspace_id], references: [id], onDelete: Cascade)
   author         Users       @relation(fields: [author_id], references: [id], onDelete: Cascade)
+  links          Shared_Note_Links[]
 
   @@map("shared_notes")
+}
+
+// Multiple external doc links (Google Docs/Sheets/Slides/other) attached to a workspace's
+// Live Docs panel — Shared_Notes.doc_url/doc_type stay as the single "primary/legacy" link for
+// backward compatibility, this table is what the UI actually lists and lets members add to.
+model Shared_Note_Links {
+  id         String   @id @default(uuid())
+  note_id    String
+  title      String   @db.VarChar(255)
+  doc_url    String   @db.Text
+  doc_type   String?  // "google_docs" | "google_sheets" | "google_slides" | "external"
+  added_by   String
+  created_at DateTime @default(now())
+
+  note   Shared_Notes @relation(fields: [note_id], references: [id], onDelete: Cascade)
+  author Users        @relation(fields: [added_by], references: [id], onDelete: Cascade)
+
+  @@index([note_id])
+  @@map("shared_note_links")
 }
 
 model Workspace_Tasks {
