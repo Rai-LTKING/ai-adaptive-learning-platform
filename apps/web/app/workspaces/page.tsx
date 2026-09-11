@@ -45,8 +45,19 @@ export default function WorkspacesDirectoryPage() {
         fetchApi('/courses').catch(() => ({ success: false, data: [] })),
       ]);
 
-      if (wsRes.success) setWorkspaces(wsRes.data);
-      if (coursesRes.success && coursesRes.data) setCourses(coursesRes.data);
+      if (wsRes.success) setWorkspaces(wsRes.data || []);
+      if (coursesRes.success) {
+        // Normalize: API may return array directly, or { courses: [] }, or { data: [] }
+        const raw = coursesRes.data;
+        const normalized = Array.isArray(raw)
+          ? raw
+          : Array.isArray(raw?.courses)
+          ? raw.courses
+          : Array.isArray(raw?.data)
+          ? raw.data
+          : [];
+        setCourses(normalized);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -251,7 +262,7 @@ export default function WorkspacesDirectoryPage() {
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                 >
                   <option value="">-- Nhóm tự học tự do (Không theo môn) --</option>
-                  {courses.map((c) => (
+                  {Array.isArray(courses) && courses.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.course_code ? `[${c.course_code}] ` : ''}{c.title}
                     </option>
