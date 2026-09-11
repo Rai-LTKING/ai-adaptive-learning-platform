@@ -264,6 +264,105 @@ export function initSocketIO(httpServer: HttpServer): Server {
       }
     });
 
+    socket.on('delete_message', async (data: { messageId: string; workspaceId?: string; conversationId?: string }) => {
+      try {
+        await prisma.chat_Messages.update({
+          where: { id: data.messageId },
+          data: { is_deleted: true },
+        });
+
+        const room = data.workspaceId ? `workspace:${data.workspaceId}` : data.conversationId ? `conv:${data.conversationId}` : null;
+        if (room) {
+          io.to(room).emit('message_deleted', { messageId: data.messageId });
+        }
+      } catch (err: any) {
+        console.error('Error deleting message:', err);
+      }
+    });
+
+    socket.on('react_message', async (data: { messageId: string; emoji: string; workspaceId?: string; conversationId?: string }) => {
+      try {
+        const msg = await prisma.chat_Messages.findUnique({
+          where: { id: data.messageId },
+        });
+        if (!msg) return;
+
+        let reactions = (msg.reactions as Record<string, string[]>) || {};
+        if (typeof reactions !== 'object' || Array.isArray(reactions)) reactions = {};
+
+        const userList = reactions[data.emoji] || [];
+        const index = userList.indexOf(user.id);
+        if (index > -1) {
+          userList.splice(index, 1);
+        } else {
+          userList.push(user.id);
+        }
+        reactions[data.emoji] = userList;
+
+        const updated = await prisma.chat_Messages.update({
+          where: { id: data.messageId },
+          data: { reactions },
+        });
+
+        const room = data.workspaceId ? `workspace:${data.workspaceId}` : data.conversationId ? `conv:${data.conversationId}` : null;
+        if (room) {
+          io.to(room).emit('message_reaction_updated', {
+            messageId: data.messageId,
+            reactions: updated.reactions,
+          });
+        }
+      } catch (err: any) {
+        console.error('Error reacting to message:', err);
+      }
+    });
+
+    socket.on('cast_vote', async (data: { pollId: string; optionId: string; workspaceId?: string; conversationId?: string }) => {
+      try {
+        const existingVote = await prisma.poll_Votes.findUnique({
+          where: {
+            option_id_user_id: {
+              option_id: data.optionId,
+              user_id: user.id,
+            },
+          },
+        });
+
+        if (existingVote) {
+          await prisma.poll_Votes.delete({
+            where: { id: existingVote.id },
+          });
+        } else {
+          await prisma.poll_Votes.create({
+            data: {
+              option_id: data.optionId,
+              user_id: user.id,
+            },
+          });
+        }
+
+        const poll = await prisma.polls.findUnique({
+          where: { id: data.pollId },
+          include: {
+            options: {
+              include: {
+                votes: { select: { user_id: true } },
+              },
+            },
+            creator: {
+              select: { id: true, full_name: true },
+            },
+          },
+        });
+
+        const room = data.workspaceId ? `workspace:${data.workspaceId}` : data.conversationId ? `conv:${data.conversationId}` : null;
+        if (room && poll) {
+          io.to(room).emit('poll_results_updated', poll);
+        }
+      } catch (err: any) {
+        console.error('Error casting vote:', err);
+      }
+    });
+
     // -------------------------------------------------------------
     // PRESENCE & LIVE CURSORS (Transient - In-Memory only)
     // -------------------------------------------------------------
