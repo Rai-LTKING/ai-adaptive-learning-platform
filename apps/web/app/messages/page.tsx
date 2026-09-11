@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useAuth } from '../../lib/auth-context';
 import { useSocket } from '../../lib/socket-context';
+import { useModal } from '../../lib/modal-context';
 import { fetchCollabApi, uploadFileApi } from '../../lib/api';
 import {
   Search,
@@ -48,6 +49,7 @@ const EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 
 export default function MessagesPage() {
   const { user } = useAuth();
+  const { showConfirm } = useModal();
   const {
     socket,
     isConnected,
@@ -684,7 +686,7 @@ export default function MessagesPage() {
 
   // Message Actions: Delete / Revoke — use socket-context helper
   const handleDeleteMessage = async (msgId: string) => {
-    if (!confirm('Bạn có chắc chắn muốn thu hồi tin nhắn này không?')) return;
+    if (!(await showConfirm({ message: 'Bạn có chắc chắn muốn thu hồi tin nhắn này không?', type: 'danger' }))) return;
     setActiveActionMenuMsgId(null);
     deleteMessage({ messageId: msgId, conversationId: selectedConv?.id });
   };
@@ -808,7 +810,7 @@ export default function MessagesPage() {
   const handleHideConversation = async (conv?: any) => {
     const target = conv || selectedConv;
     if (!target) return;
-    if (!confirm('Xóa cuộc trò chuyện này khỏi danh sách? Bạn vẫn có thể nhắn tin lại để mở lại cuộc trò chuyện.')) return;
+    if (!(await showConfirm({ message: 'Xóa cuộc trò chuyện này khỏi danh sách? Bạn vẫn có thể nhắn tin lại để mở lại cuộc trò chuyện.', type: 'warning' }))) return;
     try {
       const res = await fetchCollabApi(`/api/conversations/${target.id}/hide`, { method: 'POST' });
       if (res.success && res.is_hidden) {
@@ -965,7 +967,7 @@ export default function MessagesPage() {
 
   const handleRemoveConvMember = async (targetUserId: string) => {
     if (!selectedConv) return;
-    if (!confirm('Xóa thành viên này khỏi nhóm?')) return;
+    if (!(await showConfirm({ message: 'Xóa thành viên này khỏi nhóm?', type: 'warning' }))) return;
     setMemberActionBusy(targetUserId);
     try {
       const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}/members/${targetUserId}`, { method: 'DELETE' });
@@ -985,7 +987,7 @@ export default function MessagesPage() {
   const handleLeaveGroup = async (conv?: any) => {
     const target = conv || selectedConv;
     if (!target || !user) return;
-    if (!confirm('Bạn có chắc muốn rời khỏi nhóm này?')) return;
+    if (!(await showConfirm({ message: 'Bạn có chắc muốn rời khỏi nhóm này?', type: 'warning' }))) return;
     try {
       const res = await fetchCollabApi(`/api/conversations/${target.id}/members/${user.id}`, { method: 'DELETE' });
       if (res.success) {
@@ -1000,7 +1002,7 @@ export default function MessagesPage() {
   const handleDeleteGroup = async (conv?: any) => {
     const target = conv || selectedConv;
     if (!target) return;
-    if (!confirm('Xóa vĩnh viễn nhóm chat này? Toàn bộ lịch sử tin nhắn sẽ bị xóa và không thể khôi phục.')) return;
+    if (!(await showConfirm({ message: 'Xóa vĩnh viễn nhóm chat này? Toàn bộ lịch sử tin nhắn sẽ bị xóa và không thể khôi phục.', type: 'danger' }))) return;
     try {
       const res = await fetchCollabApi(`/api/conversations/${target.id}`, { method: 'DELETE' });
       if (res.success) {

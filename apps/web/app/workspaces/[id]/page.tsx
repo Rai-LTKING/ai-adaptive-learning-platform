@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '../../../lib/auth-context';
 import { useSocket } from '../../../lib/socket-context';
+import { useModal } from '../../../lib/modal-context';
 import { fetchCollabApi, uploadFileApi } from '../../../lib/api';
 import Link from 'next/link';
 import {
@@ -55,6 +56,7 @@ export default function WorkspaceDetailPage() {
   const router = useRouter();
   const workspaceId = params.id as string;
   const { user } = useAuth();
+  const { showConfirm } = useModal();
   const {
     socket,
     isConnected,
@@ -379,9 +381,9 @@ export default function WorkspaceDetailPage() {
     pinMessage({ messageId: msgId, isPinned: !msg?.is_pinned, workspaceId });
   };
 
-  const handleDeleteMessage = (msgId: string) => {
+  const handleDeleteMessage = async (msgId: string) => {
     setActiveActionMenuMsgId(null);
-    if (!confirm('Bạn có chắc chắn muốn thu hồi tin nhắn này không?')) return;
+    if (!(await showConfirm({ message: 'Bạn có chắc chắn muốn thu hồi tin nhắn này không?', type: 'danger' }))) return;
     deleteMessage({ messageId: msgId, workspaceId });
   };
 
