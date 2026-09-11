@@ -3,6 +3,7 @@ import { Server } from 'socket.io';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
 import { createNotification } from '../services/notification.service';
+import { addContributionPoints } from '../services/contribution.service';
 import {
   createWorkspaceBundle,
   createLinkedGroupConversation,
@@ -17,6 +18,16 @@ router.use(authenticateToken);
 // Retrieve the shared Socket.IO instance so REST-triggered mutations can broadcast realtime too.
 function getIO(req: AuthenticatedRequest): Server | undefined {
   return req.app.get('io');
+}
+
+// Classify a pasted document link so the frontend knows how to embed it. Live Docs is
+// intentionally just a link to an externally-hosted doc (Google Docs/Sheets/Slides) rather
+// than a custom collaborative editor — Google already handles realtime co-editing.
+function detectDocType(url: string): 'google_docs' | 'google_sheets' | 'google_slides' | 'external' {
+  if (/docs\.google\.com\/document/.test(url)) return 'google_docs';
+  if (/docs\.google\.com\/spreadsheets/.test(url)) return 'google_sheets';
+  if (/docs\.google\.com\/presentation/.test(url)) return 'google_slides';
+  return 'external';
 }
 
 // A user who can manage membership (approve/reject/remove/change roles) for a workspace:
@@ -268,6 +279,61 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, data: workspace });
   } catch (err: any) {
     console.error('Error fetching workspace detail:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 3.1. GET /api/workspaces/:id/media — Paginated shared media (images/videos/files/links)
+// Covers messages across every channel of the workspace (not just the default one).
+// ─────────────────────────────────────────────────────────
+router.get('/:id/media', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { isManager, membership, workspace } = await getWorkspaceManagerContext(id, req.user!.id, req.user!.role);
+    if (!workspace) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy không gian làm việc này.' });
+    }
+    if (!isManager && !membership) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập vào không gian học tập này.' });
+    }
+
+    const category = String(req.query.category || 'images');
+    const limit = Math.min(parseInt(req.query.limit as string, 10) || 30, 60);
+    const before = req.query.before as string;
+
+    const where: any = { workspace_id: id, is_deleted: false };
+    if (before) where.sent_at = { lt: new Date(before) };
+
+    if (category === 'images') {
+      where.type = 'IMAGE';
+    } else if (category === 'videos') {
+      where.type = 'FILE';
+      where.mime_type = { startsWith: 'video/' };
+    } else if (category === 'files') {
+      where.type = 'FILE';
+      where.NOT = { mime_type: { startsWith: 'video/' } };
+    } else if (category === 'links') {
+      where.type = 'TEXT';
+      where.message = { contains: 'http' };
+    } else {
+      return res.status(400).json({ success: false, message: 'Danh mục không hợp lệ.' });
+    }
+
+    const items = await prisma.chat_Messages.findMany({
+      where,
+      take: limit,
+      orderBy: { sent_at: 'desc' },
+      include: { user: { select: { id: true, full_name: true, avatar_url: true } } },
+    });
+
+    res.json({
+      success: true,
+      data: items,
+      nextCursor: items.length === limit ? items[items.length - 1].sent_at : null,
+    });
+  } catch (err: any) {
+    console.error('Error fetching workspace media:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 });
@@ -664,13 +730,18 @@ router.put('/:id/notes/:noteId', async (req: AuthenticatedRequest, res: Response
   try {
     const { id, noteId } = req.params;
     const userId = req.user!.id;
-    const { title, content, contentState, is_locked } = req.body;
+    const { title, content, contentState, is_locked, doc_url } = req.body;
 
     const updateData: any = { last_edited_by: userId };
     if (title !== undefined) updateData.title = title.trim();
     if (content !== undefined) updateData.content = content;
     if (contentState !== undefined) updateData.content_state = contentState;
     if (is_locked !== undefined) updateData.is_locked = is_locked;
+    if (doc_url !== undefined) {
+      const trimmedUrl = (doc_url || '').trim();
+      updateData.doc_url = trimmedUrl || null;
+      updateData.doc_type = trimmedUrl ? detectDocType(trimmedUrl) : null;
+    }
 
     const updated = await prisma.shared_Notes.update({
       where: { id: noteId },
@@ -678,6 +749,11 @@ router.put('/:id/notes/:noteId', async (req: AuthenticatedRequest, res: Response
     });
 
     getIO(req)?.to(`workspace:${id}`).emit('note_updated', updated);
+
+    // Contribution: +10 for pasting/updating the workspace's shared document link
+    if (doc_url !== undefined && updateData.doc_url) {
+      await addContributionPoints(id, userId, 10);
+    }
 
     res.json({ success: true, data: updated });
   } catch (err: any) {

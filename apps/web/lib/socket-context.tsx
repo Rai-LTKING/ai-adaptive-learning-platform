@@ -48,11 +48,6 @@ interface SocketContextValue {
   sendWhiteboardObjectChange: (workspaceId: string, object: any, action: 'add' | 'update' | 'delete') => void;
   saveWhiteboardSnapshot: (workspaceId: string, canvasData: any) => Promise<any>;
 
-  // Live Docs
-  sendDocDelta: (workspaceId: string, noteId: string, delta: any, content: string) => void;
-  sendDocSelectionChange: (workspaceId: string, noteId: string, selectionStart: number, selectionEnd: number) => void;
-  sendDocSave: (params: { noteId: string; workspaceId?: string; title: string; content: string; contentState?: any }) => Promise<any>;
-
   // Kanban
   sendTaskStatusChange: (workspaceId: string, taskId: string, newStatus: string) => Promise<any>;
   sendCreateTask: (params: { workspaceId: string; title: string; description?: string; status?: string; priority?: string; assigneeId?: string; dueDate?: string }) => Promise<any>;
@@ -258,34 +253,6 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  // ── Live Docs ──────────────────────────────────────────
-  const sendDocDelta = useCallback(
-    (workspaceId: string, noteId: string, delta: any, content: string) => {
-      socketRef.current?.emit('doc_delta_update', { workspaceId, noteId, delta, content });
-    },
-    []
-  );
-
-  const sendDocSelectionChange = useCallback(
-    (workspaceId: string, noteId: string, selectionStart: number, selectionEnd: number) => {
-      socketRef.current?.emit('doc_selection_change', { workspaceId, noteId, selectionStart, selectionEnd });
-    },
-    []
-  );
-
-  const sendDocSave = useCallback(
-    (params: { noteId: string; workspaceId?: string; title: string; content: string; contentState?: any }): Promise<any> => {
-      return new Promise((resolve, reject) => {
-        if (!socketRef.current) return reject(new Error('Socket chưa kết nối'));
-        socketRef.current.emit('doc_save', params, (res: any) => {
-          if (res?.success) resolve(res.data);
-          else reject(new Error(res?.error || 'Lỗi lưu tài liệu'));
-        });
-      });
-    },
-    []
-  );
-
   // ── Kanban ─────────────────────────────────────────────
   const sendTaskStatusChange = useCallback(
     (workspaceId: string, taskId: string, newStatus: string): Promise<any> => {
@@ -376,9 +343,6 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
         sendWhiteboardStroke,
         sendWhiteboardObjectChange,
         saveWhiteboardSnapshot,
-        sendDocDelta,
-        sendDocSelectionChange,
-        sendDocSave,
         sendTaskStatusChange,
         sendCreateTask,
         sendUpdateTask,

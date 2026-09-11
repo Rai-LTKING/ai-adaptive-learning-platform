@@ -37,6 +37,11 @@ import {
   Maximize2,
   Save,
   BarChart3,
+  Image as ImageIcon,
+  Film,
+  Link as LinkIcon,
+  ExternalLink,
+  FolderOpen,
 } from 'lucide-react';
 
 export default function WorkspaceDetailPage() {
@@ -55,9 +60,6 @@ export default function WorkspaceDetailPage() {
     saveWhiteboardSnapshot,
     sendTaskStatusChange,
     sendCreateTask,
-    sendDocSave,
-    sendDocDelta,
-    sendDocSelectionChange,
     sendMeetingInitiate,
     castVote,
   } = useSocket();
@@ -70,7 +72,7 @@ export default function WorkspaceDetailPage() {
   const [pendingMembers, setPendingMembers] = useState<any[]>([]);
   const [isManager, setIsManager] = useState(false);
   const [isSavingApprovalSetting, setIsSavingApprovalSetting] = useState(false);
-  const [activeTab, setActiveTab] = useState<'chat' | 'whiteboard' | 'docs' | 'kanban' | 'polls'>('chat');
+  const [activeTab, setActiveTab] = useState<'chat' | 'whiteboard' | 'docs' | 'kanban' | 'polls' | 'media'>('chat');
 
   // Chat states
   const [activeChannelId, setActiveChannelId] = useState<string | null>(null);
@@ -86,12 +88,19 @@ export default function WorkspaceDetailPage() {
   const [wbSize, setWbSize] = useState(3);
   const [wbSnapshotSaved, setWbSnapshotSaved] = useState(false);
 
-  // Docs states
+  // Live Docs — a pasted Google Docs/Sheets/Slides link, not a custom text editor.
+  // Google already handles realtime co-editing; we just embed it.
   const [activeNote, setActiveNote] = useState<any | null>(null);
   const [noteTitle, setNoteTitle] = useState('');
-  const [noteContent, setNoteContent] = useState('');
+  const [docUrlInput, setDocUrlInput] = useState('');
+  const [isEditingDocUrl, setIsEditingDocUrl] = useState(false);
   const [isSavingDoc, setIsSavingDoc] = useState(false);
-  const [submittedToAssignment, setSubmittedToAssignment] = useState(false);
+
+  // Media / Files / Links tab
+  const [mediaTab, setMediaTab] = useState<'images' | 'videos' | 'files' | 'links' | null>(null);
+  const [mediaItems, setMediaItems] = useState<any[]>([]);
+  const [mediaCursor, setMediaCursor] = useState<string | null>(null);
+  const [loadingMedia, setLoadingMedia] = useState(false);
 
   // Kanban states
   const [tasks, setTasks] = useState<any[]>([]);
@@ -169,7 +178,7 @@ export default function WorkspaceDetailPage() {
         if (initialNote) {
           setActiveNote(initialNote);
           setNoteTitle(initialNote.title);
-          setNoteContent(initialNote.content);
+          setDocUrlInput(initialNote.doc_url || '');
         }
 
         const managerFlag =
@@ -411,6 +420,16 @@ export default function WorkspaceDetailPage() {
       setPolls((prev) => prev.map((p) => (p.id === data.poll.id ? data.poll : p)));
     };
 
+    // Live Docs link changes from other members — keep the embed in sync without a refresh.
+    const handleNoteUpdated = (note: any) => {
+      setActiveNote((prev: any) => {
+        if (!prev || prev.id !== note.id) return prev;
+        setNoteTitle(note.title);
+        setDocUrlInput(note.doc_url || '');
+        return note;
+      });
+    };
+
     socket.on('new_message', handleNewMessage);
     socket.on('wb_stroke_broadcast', handleStrokeBroadcast);
     socket.on('task_moved_column', handleTaskMoved);
@@ -421,6 +440,7 @@ export default function WorkspaceDetailPage() {
     socket.on('member_removed', handleMemberRemoved);
     socket.on('poll_created', handlePollCreated);
     socket.on('poll_results_updated', handlePollResultsUpdated);
+    socket.on('note_updated', handleNoteUpdated);
 
     return () => {
       socket.off('new_message', handleNewMessage);
@@ -433,6 +453,7 @@ export default function WorkspaceDetailPage() {
       socket.off('member_removed', handleMemberRemoved);
       socket.off('poll_created', handlePollCreated);
       socket.off('poll_results_updated', handlePollResultsUpdated);
+      socket.off('note_updated', handleNoteUpdated);
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     };
   }, [socket, workspaceId, user]);
@@ -556,46 +577,84 @@ export default function WorkspaceDetailPage() {
     }
   };
 
-  // 5. Live Docs Logic
-  const handleSaveDoc = async () => {
+  // Live Docs — save the note title and/or the pasted Google Docs/Sheets/Slides link.
+  const handleSaveDocTitle = async () => {
+    if (!activeNote) return;
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/notes/${activeNote.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ title: noteTitle }),
+      });
+      if (res.success) setActiveNote((prev: any) => (prev ? { ...prev, title: res.data.title } : prev));
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleSaveDocUrl = async () => {
     if (!activeNote) return;
     setIsSavingDoc(true);
     try {
-      await sendDocSave({
-        noteId: activeNote.id,
-        workspaceId,
-        title: noteTitle,
-        content: noteContent,
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/notes/${activeNote.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ doc_url: docUrlInput.trim() }),
       });
-      // Also update note delta for co-editors
-      sendDocDelta(workspaceId, activeNote.id, null, noteContent);
+      if (res.success) {
+        setActiveNote(res.data);
+        setIsEditingDocUrl(false);
+      } else {
+        alert(res.message || 'Không thể lưu liên kết tài liệu.');
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể lưu liên kết tài liệu.');
+    } finally {
+      setIsSavingDoc(false);
+    }
+  };
+
+  // Turn a normal Google Docs/Sheets/Slides "edit" link into its embeddable preview URL.
+  const getDocEmbedUrl = (url: string, docType?: string) => {
+    const idMatch = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+    const docId = idMatch?.[1];
+    if (!docId) return null;
+    if (docType === 'google_docs') return `https://docs.google.com/document/d/${docId}/preview`;
+    if (docType === 'google_sheets') return `https://docs.google.com/spreadsheets/d/${docId}/preview`;
+    if (docType === 'google_slides') return `https://docs.google.com/presentation/d/${docId}/embed`;
+    return null;
+  };
+
+  const docTypeLabel = (docType?: string) =>
+    docType === 'google_docs'
+      ? 'Google Docs'
+      : docType === 'google_sheets'
+      ? 'Google Sheets'
+      : docType === 'google_slides'
+      ? 'Google Slides'
+      : 'Liên kết ngoài';
+
+  // Media / Files / Links tab
+  const loadWorkspaceMedia = async (category: 'images' | 'videos' | 'files' | 'links', reset = true) => {
+    setLoadingMedia(true);
+    try {
+      const cursor = reset ? '' : mediaCursor ? `&before=${encodeURIComponent(mediaCursor)}` : '';
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/media?category=${category}${cursor}`);
+      if (res.success) {
+        setMediaItems((prev) => (reset ? res.data : [...prev, ...res.data]));
+        setMediaCursor(res.nextCursor);
+      }
     } catch (err) {
       console.error(err);
     } finally {
-      setTimeout(() => setIsSavingDoc(false), 600);
+      setLoadingMedia(false);
     }
   };
 
-  const handleDocContentChange = (val: string) => {
-    setNoteContent(val);
-    if (activeNote) {
-      // Broadcast text delta to co-editors in real-time (transient)
-      sendDocDelta(workspaceId, activeNote.id, null, val);
-    }
-  };
-
-  const handleDocSelectionChange = (e: React.SyntheticEvent<HTMLTextAreaElement>) => {
-    const textarea = e.currentTarget;
-    if (activeNote) {
-      sendDocSelectionChange(workspaceId, activeNote.id, textarea.selectionStart, textarea.selectionEnd);
-    }
-  };
-
-  const handleSubmitToAssignment = () => {
-    setSubmittedToAssignment(true);
-    setTimeout(() => {
-      alert('Đã đóng gói báo cáo nhóm và nộp bài vào Assignment của môn học thành công!');
-    }, 400);
+  const handleOpenMediaTab = (category: 'images' | 'videos' | 'files' | 'links') => {
+    setActiveTab('media');
+    setMediaTab(category);
+    setMediaItems([]);
+    setMediaCursor(null);
+    loadWorkspaceMedia(category, true);
   };
 
   // 6. Kanban Tasks Logic — use socket-context helpers
@@ -840,6 +899,18 @@ export default function WorkspaceDetailPage() {
               <BarChart3 className="w-4 h-4 flex-shrink-0" />
               <span className="hidden md:inline">Bình Chọn</span>
             </button>
+
+            <button
+              onClick={() => handleOpenMediaTab('images')}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+                activeTab === 'media'
+                  ? 'bg-indigo-600 text-white shadow'
+                  : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
+              }`}
+            >
+              <ImageIcon className="w-4 h-4 flex-shrink-0" />
+              <span className="hidden md:inline">File & Ảnh</span>
+            </button>
           </div>
 
           {/* Pending join requests (managers only) */}
@@ -1070,44 +1141,113 @@ export default function WorkspaceDetailPage() {
           {/* TAB 3: LIVE DOCS */}
           {activeTab === 'docs' && (
             <div className="flex-1 flex flex-col p-6 bg-slate-900 overflow-y-auto">
-              <div className="max-w-4xl mx-auto w-full bg-slate-800 border border-slate-700/80 rounded-2xl p-6 shadow-xl flex flex-col">
+              <div className="max-w-5xl mx-auto w-full flex flex-col flex-1">
                 <div className="flex items-center justify-between pb-4 border-b border-slate-700 mb-4">
                   <input
                     type="text"
                     value={noteTitle}
                     onChange={(e) => setNoteTitle(e.target.value)}
+                    onBlur={handleSaveDocTitle}
                     placeholder="Tiêu đề tài liệu..."
                     className="text-lg font-bold bg-transparent border-none text-white focus:outline-none w-2/3"
                   />
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={handleSaveDoc}
-                      disabled={isSavingDoc}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-semibold transition"
-                    >
-                      <Save className="w-3.5 h-3.5" />
-                      <span>{isSavingDoc ? 'Đang lưu...' : 'Lưu tài liệu'}</span>
-                    </button>
-
-                    <button
-                      onClick={handleSubmitToAssignment}
-                      className="flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-lg text-xs font-bold shadow transition"
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>{submittedToAssignment ? 'Đã nộp bài!' : 'Nộp vào Assignment'}</span>
-                    </button>
-                  </div>
+                  {activeNote?.doc_url && !isEditingDocUrl && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-slate-700 text-slate-300">
+                        {docTypeLabel(activeNote.doc_type)}
+                      </span>
+                      <a
+                        href={activeNote.doc_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-semibold transition"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Mở trong tab mới</span>
+                      </a>
+                      <button
+                        onClick={() => setIsEditingDocUrl(true)}
+                        className="px-3 py-1.5 bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition"
+                      >
+                        Đổi liên kết
+                      </button>
+                    </div>
+                  )}
                 </div>
 
-                <textarea
-                  value={noteContent}
-                  onChange={(e) => handleDocContentChange(e.target.value)}
-                  onSelect={handleDocSelectionChange}
-                  placeholder="Cùng nhau soạn thảo nội dung báo cáo hoặc biên bản họp tại đây..."
-                  rows={16}
-                  className="w-full bg-slate-900/60 border border-slate-700/60 rounded-xl p-4 text-xs font-mono text-slate-200 leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
+                {!activeNote ? (
+                  <div className="flex-1 flex items-center justify-center text-slate-500 text-xs">
+                    Đang tải tài liệu...
+                  </div>
+                ) : !activeNote.doc_url || isEditingDocUrl ? (
+                  <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6">
+                    <FileText className="w-12 h-12 text-slate-600" />
+                    <div>
+                      <h3 className="font-bold text-sm text-white">Liên kết Tài liệu sống</h3>
+                      <p className="text-xs text-slate-400 mt-1 max-w-md">
+                        Dán liên kết Google Docs, Google Sheets hoặc Google Slides đã bật chia sẻ
+                        "Bất kỳ ai có liên kết" để cả nhóm cùng xem và chỉnh sửa trực tiếp trên Google —
+                        đồng bộ thời gian thực do Google xử lý.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 w-full max-w-md">
+                      <input
+                        type="url"
+                        value={docUrlInput}
+                        onChange={(e) => setDocUrlInput(e.target.value)}
+                        placeholder="https://docs.google.com/document/d/..."
+                        className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                      <button
+                        onClick={handleSaveDocUrl}
+                        disabled={isSavingDoc || !docUrlInput.trim()}
+                        className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold transition flex-shrink-0"
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        <span>{isSavingDoc ? 'Đang lưu...' : 'Lưu'}</span>
+                      </button>
+                    </div>
+                    {isEditingDocUrl && (
+                      <button
+                        onClick={() => {
+                          setIsEditingDocUrl(false);
+                          setDocUrlInput(activeNote.doc_url || '');
+                        }}
+                        className="text-[11px] text-slate-500 hover:text-slate-300"
+                      >
+                        Hủy
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  (() => {
+                    const embedUrl = getDocEmbedUrl(activeNote.doc_url, activeNote.doc_type);
+                    return embedUrl ? (
+                      <iframe
+                        src={embedUrl}
+                        className="flex-1 w-full rounded-2xl border border-slate-700/80 bg-white min-h-[500px]"
+                        title={activeNote.title}
+                      />
+                    ) : (
+                      <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center">
+                        <LinkIcon className="w-10 h-10 text-slate-600" />
+                        <p className="text-xs text-slate-400 max-w-sm">
+                          Đây là liên kết ngoài, không phải Google Docs/Sheets/Slides nên không thể
+                          nhúng trực tiếp tại đây.
+                        </p>
+                        <a
+                          href={activeNote.doc_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold transition"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>Mở liên kết</span>
+                        </a>
+                      </div>
+                    );
+                  })()
+                )}
               </div>
             </div>
           )}
@@ -1253,6 +1393,95 @@ export default function WorkspaceDetailPage() {
                     );
                   })}
                 </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 6: MEDIA / FILES / LINKS */}
+          {activeTab === 'media' && (
+            <div className="flex-1 p-6 overflow-y-auto bg-slate-900">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="font-bold text-sm text-white">File, ảnh & liên kết đã chia sẻ</h2>
+                  <p className="text-xs text-slate-400">Toàn bộ nội dung được gửi trong các kênh thảo luận của nhóm</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 mb-4 bg-slate-800/60 p-1 rounded-xl w-fit">
+                {(
+                  [
+                    { key: 'images', label: 'Ảnh', icon: ImageIcon },
+                    { key: 'videos', label: 'Video', icon: Film },
+                    { key: 'files', label: 'Tệp', icon: FolderOpen },
+                    { key: 'links', label: 'Liên kết', icon: LinkIcon },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.key}
+                    onClick={() => handleOpenMediaTab(tab.key)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                      mediaTab === tab.key ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    <tab.icon className="w-3.5 h-3.5" />
+                    <span>{tab.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              {mediaItems.length === 0 && !loadingMedia ? (
+                <div className="py-16 text-center text-slate-500">
+                  <FolderOpen className="w-10 h-10 mx-auto mb-2 text-slate-600" />
+                  <p className="text-xs">Chưa có nội dung nào trong mục này.</p>
+                </div>
+              ) : mediaTab === 'images' ? (
+                <div className="grid grid-cols-4 md:grid-cols-6 gap-2">
+                  {mediaItems.map((m) => (
+                    <a
+                      key={m.id}
+                      href={m.file_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="aspect-square rounded-xl overflow-hidden bg-slate-800 border border-slate-700/60"
+                    >
+                      <img src={m.file_url} alt="" className="w-full h-full object-cover hover:scale-105 transition" />
+                    </a>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-1.5 max-w-2xl">
+                  {mediaItems.map((m) => (
+                    <a
+                      key={m.id}
+                      href={mediaTab === 'links' ? undefined : m.file_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-3 p-3 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/50 text-xs text-slate-300 transition"
+                    >
+                      {mediaTab === 'videos' ? (
+                        <Film className="w-4 h-4 flex-shrink-0 text-slate-400" />
+                      ) : mediaTab === 'files' ? (
+                        <FileText className="w-4 h-4 flex-shrink-0 text-slate-400" />
+                      ) : (
+                        <LinkIcon className="w-4 h-4 flex-shrink-0 text-slate-400" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate">{mediaTab === 'links' ? m.message : m.file_name || m.message}</p>
+                        <p className="text-[10px] text-slate-500">{m.user?.full_name}</p>
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              )}
+
+              {mediaCursor && mediaTab && (
+                <button
+                  onClick={() => loadWorkspaceMedia(mediaTab, false)}
+                  disabled={loadingMedia}
+                  className="mt-4 px-4 py-2 text-xs font-semibold text-indigo-400 hover:bg-slate-800 rounded-xl transition disabled:opacity-50"
+                >
+                  {loadingMedia ? 'Đang tải...' : 'Xem thêm'}
+                </button>
               )}
             </div>
           )}
