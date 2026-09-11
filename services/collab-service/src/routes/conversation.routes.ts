@@ -444,6 +444,23 @@ router.put('/:id', async (req: AuthenticatedRequest, res: Response) => {
       return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng hoặc Nhóm phó mới có thể thay đổi cài đặt nhóm.' });
     }
 
+    // A chat synced to a COURSE_GROUP workspace mirrors that workspace's identity — its name
+    // comes from the course, not from chat settings, so renaming/re-avataring it here would
+    // silently desync it from the workspace it represents. Chats linked to a self-created
+    // workspace (ASSIGNMENT_TEAM/STUDY_POD) or not linked to any workspace can still be edited.
+    if ((title !== undefined || avatar_url !== undefined) && conversation!.workspace_id) {
+      const linkedWorkspace = await prisma.workspaces.findUnique({
+        where: { id: conversation!.workspace_id },
+        select: { workspace_type: true },
+      });
+      if (linkedWorkspace?.workspace_type === 'COURSE_GROUP') {
+        return res.status(403).json({
+          success: false,
+          message: 'Không thể đổi tên/ảnh đại diện của nhóm chat được đồng bộ từ khóa học.',
+        });
+      }
+    }
+
     const updated = await prisma.direct_Conversations.update({
       where: { id },
       data: {
