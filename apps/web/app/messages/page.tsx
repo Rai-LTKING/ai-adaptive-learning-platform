@@ -33,6 +33,15 @@ import {
   FolderPlus,
   Shield,
   MessageSquare,
+  Crown,
+  UserMinus,
+  LogOut,
+  UserCheck,
+  UserX,
+  Settings,
+  Bell,
+  Film,
+  Link as LinkIcon,
 } from 'lucide-react';
 
 const EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
@@ -60,6 +69,11 @@ export default function MessagesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showRightDrawer, setShowRightDrawer] = useState(false);
   const [typingUser, setTypingUser] = useState<string | null>(null);
+  const [typingUserAvatar, setTypingUserAvatar] = useState<string | null>(null);
+
+  // Group management (roles, approval, danger zone)
+  const [pendingMembers, setPendingMembers] = useState<any[]>([]);
+  const [memberActionBusy, setMemberActionBusy] = useState<string | null>(null);
 
   // Search user live
   const [liveUserResults, setLiveUserResults] = useState<any[]>([]);
@@ -141,6 +155,7 @@ export default function MessagesPage() {
     setMessages([]);
     setReplyingToMessage(null);
     setActiveActionMenuMsgId(null);
+    setPendingMembers([]);
     socket?.emit('join_conversation', { conversationId: conv.id });
     try {
       const res = await fetchCollabApi(`/api/conversations/${conv.id}/messages`);
@@ -149,6 +164,9 @@ export default function MessagesPage() {
       }
     } catch (err) {
       console.error(err);
+    }
+    if (conv.type === 'GROUP' && isConvManager(conv)) {
+      loadPendingConvMembers(conv.id);
     }
   };
 
@@ -171,16 +189,61 @@ export default function MessagesPage() {
     const handleTyping = (data: {
       userId: string;
       userName: string;
+      avatarUrl?: string | null;
       isTyping: boolean;
       conversationId: string | null;
     }) => {
       if (selectedConv && data.conversationId === selectedConv.id) {
         if (data.isTyping && data.userId !== user?.id) {
           setTypingUser(data.userName);
+          setTypingUserAvatar(data.avatarUrl || null);
         } else {
           setTypingUser(null);
+          setTypingUserAvatar(null);
         }
       }
+    };
+
+    // Group membership/role changes and deletion — keep the open conversation + sidebar in sync live.
+    const handleMembersAdded = async (data: { conversationId: string }) => {
+      const res = await fetchCollabApi('/api/conversations').catch(() => null);
+      if (res?.success) {
+        setConversations(res.data);
+        if (selectedConv && data.conversationId === selectedConv.id) {
+          const refreshed = res.data.find((c: any) => c.id === selectedConv.id);
+          if (refreshed) setSelectedConv(refreshed);
+        }
+      }
+    };
+
+    const handleMemberRemoved = (data: { conversationId: string; userId: string }) => {
+      if (selectedConv && data.conversationId === selectedConv.id) {
+        setSelectedConv((prev: any) =>
+          prev ? { ...prev, members: (prev.members || []).filter((m: any) => m.user_id !== data.userId) } : prev
+        );
+      }
+      loadConversations();
+    };
+
+    const handleMemberRoleChanged = (member: any) => {
+      if (!selectedConv) return;
+      setSelectedConv((prev: any) =>
+        prev
+          ? {
+              ...prev,
+              members: (prev.members || []).map((m: any) =>
+                m.user_id === member.user_id ? { ...m, role: member.role } : m
+              ),
+            }
+          : prev
+      );
+    };
+
+    const handleConversationDeleted = (data: { conversationId: string }) => {
+      if (selectedConv?.id === data.conversationId) {
+        setSelectedConv(null);
+      }
+      setConversations((prev) => prev.filter((c) => c.id !== data.conversationId));
     };
 
     // FIX: Server now sends { messageId, conversationId } (conversationId was missing)
@@ -240,6 +303,10 @@ export default function MessagesPage() {
     socket.on('message_pinned_banner', handleMessagePinnedBanner);
     socket.on('message_reaction_updated', handleReactionUpdated);
     socket.on('poll_results_updated', handlePollUpdated);
+    socket.on('conversation_members_added', handleMembersAdded);
+    socket.on('conversation_member_removed', handleMemberRemoved);
+    socket.on('conversation_member_role_changed', handleMemberRoleChanged);
+    socket.on('conversation_deleted', handleConversationDeleted);
 
     return () => {
       socket.off('new_message', handleNewMessage);
@@ -248,6 +315,10 @@ export default function MessagesPage() {
       socket.off('message_pinned_banner', handleMessagePinnedBanner);
       socket.off('message_reaction_updated', handleReactionUpdated);
       socket.off('poll_results_updated', handlePollUpdated);
+      socket.off('conversation_members_added', handleMembersAdded);
+      socket.off('conversation_member_removed', handleMemberRemoved);
+      socket.off('conversation_member_role_changed', handleMemberRoleChanged);
+      socket.off('conversation_deleted', handleConversationDeleted);
     };
   }, [socket, selectedConv, user]);
 
@@ -622,6 +693,59 @@ export default function MessagesPage() {
     }
   };
 
+  // Mute notifications toggle
+  const handleToggleMuteConversation = async () => {
+    if (!selectedConv) return;
+    try {
+      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}/mute`, { method: 'POST' });
+      if (res.success) {
+        setSelectedConv({ ...selectedConv, is_muted: res.is_muted });
+        setConversations((prev) => prev.map((c) => (c.id === selectedConv.id ? { ...c, is_muted: res.is_muted } : c)));
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // Hide ("delete") conversation from my list — recoverable by messaging them again
+  const handleHideConversation = async () => {
+    if (!selectedConv) return;
+    if (!confirm('Xóa cuộc trò chuyện này khỏi danh sách? Bạn vẫn có thể nhắn tin lại để mở lại cuộc trò chuyện.')) return;
+    try {
+      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}/hide`, { method: 'POST' });
+      if (res.success && res.is_hidden) {
+        setConversations((prev) => prev.filter((c) => c.id !== selectedConv.id));
+        setSelectedConv(null);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // Hidden chats drawer
+  const [showHiddenChats, setShowHiddenChats] = useState(false);
+  const [hiddenChats, setHiddenChats] = useState<any[]>([]);
+  const loadHiddenChats = async () => {
+    try {
+      const res = await fetchCollabApi('/api/conversations/hidden/list');
+      if (res.success) setHiddenChats(res.data || []);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+  const handleReopenHiddenChat = async (conv: any) => {
+    try {
+      const res = await fetchCollabApi(`/api/conversations/${conv.id}/hide`, { method: 'POST' });
+      if (res.success) {
+        setHiddenChats((prev) => prev.filter((c) => c.id !== conv.id));
+        setShowHiddenChats(false);
+        await loadConversations();
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   // Search users to add into existing group
   const handleSearchUsersToAdd = async (query: string) => {
     setAddMemberSearchText(query);
@@ -643,17 +767,148 @@ export default function MessagesPage() {
       const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}/members`, {
         method: 'POST',
         body: JSON.stringify({
-          memberIds: selectedMembersToAdd.map((m) => m.id),
+          userIds: selectedMembersToAdd.map((m) => m.id),
         }),
       });
       if (res.success) {
-        setSelectedConv(res.data);
+        if (res.data) setSelectedConv(res.data);
         setShowAddMemberModal(false);
         setSelectedMembersToAdd([]);
         loadConversations();
+        if (res.pendingApproval) {
+          alert('Yêu cầu thêm thành viên đang chờ Nhóm trưởng/Nhóm phó duyệt.');
+        }
       }
     } catch (err: any) {
       alert(err.message || 'Không thể thêm thành viên.');
+    }
+  };
+
+  const isConvManager = (conv: any) =>
+    conv?.members?.some((m: any) => m.user_id === user?.id && (m.role === 'OWNER' || m.role === 'DEPUTY'));
+  const isConvOwner = (conv: any) => conv?.members?.some((m: any) => m.user_id === user?.id && m.role === 'OWNER');
+
+  const loadPendingConvMembers = async (convId: string) => {
+    try {
+      const res = await fetchCollabApi(`/api/conversations/${convId}/members/pending`);
+      if (res.success) setPendingMembers(res.data || []);
+    } catch (err) {
+      // Manager-only panel: non-critical
+    }
+  };
+
+  const handleApproveConvMember = async (targetUserId: string) => {
+    if (!selectedConv) return;
+    setMemberActionBusy(targetUserId);
+    try {
+      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}/members/${targetUserId}/approve`, { method: 'POST' });
+      if (res.success) {
+        setPendingMembers((prev) => prev.filter((m) => m.user_id !== targetUserId));
+        loadConversations();
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể duyệt thành viên.');
+    } finally {
+      setMemberActionBusy(null);
+    }
+  };
+
+  const handleRejectConvMember = async (targetUserId: string) => {
+    if (!selectedConv) return;
+    setMemberActionBusy(targetUserId);
+    try {
+      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}/members/${targetUserId}/reject`, { method: 'POST' });
+      if (res.success) {
+        setPendingMembers((prev) => prev.filter((m) => m.user_id !== targetUserId));
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể từ chối thành viên.');
+    } finally {
+      setMemberActionBusy(null);
+    }
+  };
+
+  const handleToggleConvApprovalRequired = async (checked: boolean) => {
+    if (!selectedConv) return;
+    try {
+      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ isApprovalRequired: checked }),
+      });
+      if (res.success) {
+        setSelectedConv((prev: any) => (prev ? { ...prev, is_approval_required: checked } : prev));
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể cập nhật cài đặt nhóm.');
+    }
+  };
+
+  const handleChangeConvMemberRole = async (targetUserId: string, role: string) => {
+    if (!selectedConv) return;
+    setMemberActionBusy(targetUserId);
+    try {
+      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}/members/${targetUserId}/role`, {
+        method: 'PUT',
+        body: JSON.stringify({ role }),
+      });
+      if (res.success) {
+        setSelectedConv((prev: any) =>
+          prev
+            ? { ...prev, members: (prev.members || []).map((m: any) => (m.user_id === targetUserId ? { ...m, role } : m)) }
+            : prev
+        );
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể thay đổi vai trò.');
+    } finally {
+      setMemberActionBusy(null);
+    }
+  };
+
+  const handleRemoveConvMember = async (targetUserId: string) => {
+    if (!selectedConv) return;
+    if (!confirm('Xóa thành viên này khỏi nhóm?')) return;
+    setMemberActionBusy(targetUserId);
+    try {
+      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}/members/${targetUserId}`, { method: 'DELETE' });
+      if (res.success) {
+        setSelectedConv((prev: any) =>
+          prev ? { ...prev, members: (prev.members || []).filter((m: any) => m.user_id !== targetUserId) } : prev
+        );
+        loadConversations();
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể xóa thành viên.');
+    } finally {
+      setMemberActionBusy(null);
+    }
+  };
+
+  const handleLeaveGroup = async () => {
+    if (!selectedConv || !user) return;
+    if (!confirm('Bạn có chắc muốn rời khỏi nhóm này?')) return;
+    try {
+      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}/members/${user.id}`, { method: 'DELETE' });
+      if (res.success) {
+        setSelectedConv(null);
+        setConversations((prev) => prev.filter((c) => c.id !== selectedConv.id));
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể rời nhóm.');
+    }
+  };
+
+  const handleDeleteGroup = async () => {
+    if (!selectedConv) return;
+    if (!confirm('Xóa vĩnh viễn nhóm chat này? Toàn bộ lịch sử tin nhắn sẽ bị xóa và không thể khôi phục.')) return;
+    try {
+      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}`, { method: 'DELETE' });
+      if (res.success) {
+        setSelectedConv(null);
+        setConversations((prev) => prev.filter((c) => c.id !== selectedConv.id));
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể xóa nhóm chat.');
     }
   };
 
@@ -682,6 +937,16 @@ export default function MessagesPage() {
               title={isConnected ? 'Đã kết nối máy chủ realtime' : 'Ngoại tuyến'}
             />
           </div>
+          <button
+            onClick={() => {
+              setShowHiddenChats(true);
+              loadHiddenChats();
+            }}
+            className="w-9 h-9 rounded-xl bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center transition shadow-xs"
+            title="Các đoạn chat đã ẩn"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
           <button
             onClick={() => {
               setNewChatTab('DIRECT');
@@ -1029,8 +1294,15 @@ export default function MessagesPage() {
 
                     <div className={`min-w-0 max-w-[75%] sm:max-w-[65%] flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                       {!isMe && (
-                        <span className="text-[11px] font-semibold text-slate-600 mb-1 ml-1">
-                          {m.user?.full_name}
+                        <span className="flex items-center gap-1 mb-1 ml-1">
+                          <span className="text-[11px] font-semibold text-slate-600">{m.user?.full_name}</span>
+                          {selectedConv.type === 'GROUP' &&
+                            (() => {
+                              const role = selectedConv.members?.find((mem: any) => mem.user_id === m.user_id)?.role;
+                              if (role === 'OWNER') return <Crown className="w-3 h-3 text-amber-500" aria-label="Nhóm trưởng" />;
+                              if (role === 'DEPUTY') return <Shield className="w-3 h-3 text-sky-500" aria-label="Nhóm phó" />;
+                              return null;
+                            })()}
                         </span>
                       )}
 
@@ -1277,7 +1549,13 @@ export default function MessagesPage() {
           {/* Typing Indicator */}
           {typingUser && (
             <div className="px-4 py-1.5 text-xs text-slate-500 italic bg-white border-t border-slate-100 flex items-center gap-2 flex-shrink-0">
-              <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse" />
+              <div className="w-4 h-4 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-[8px] font-bold overflow-hidden flex-shrink-0">
+                {typingUserAvatar ? (
+                  <img src={typingUserAvatar} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  typingUser.charAt(0)
+                )}
+              </div>
               <span>{typingUser} đang soạn tin nhắn...</span>
             </div>
           )}
@@ -1449,6 +1727,38 @@ export default function MessagesPage() {
             )}
           </div>
 
+          {/* Pending join requests (managers only) */}
+          {selectedConv.type === 'GROUP' && pendingMembers.length > 0 && (
+            <div className="py-4 border-b border-slate-100">
+              <h4 className="font-bold text-amber-600 uppercase tracking-wider text-[10px] mb-2">
+                Chờ duyệt ({pendingMembers.length})
+              </h4>
+              <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                {pendingMembers.map((m: any) => (
+                  <div key={m.id} className="flex items-center justify-between gap-1.5 bg-amber-50/70 border border-amber-100 rounded-lg px-2 py-1.5">
+                    <span className="text-xs font-medium text-slate-700 truncate flex-1">{m.user?.full_name}</span>
+                    <button
+                      onClick={() => handleApproveConvMember(m.user_id)}
+                      disabled={memberActionBusy === m.user_id}
+                      title="Duyệt"
+                      className="text-emerald-600 hover:text-emerald-700 disabled:opacity-40"
+                    >
+                      <UserCheck className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleRejectConvMember(m.user_id)}
+                      disabled={memberActionBusy === m.user_id}
+                      title="Từ chối"
+                      className="text-rose-500 hover:text-rose-600 disabled:opacity-40"
+                    >
+                      <UserX className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Group Members List (for GROUP conversations) */}
           {selectedConv.type === 'GROUP' && (
             <div className="py-4 border-b border-slate-100">
@@ -1468,30 +1778,85 @@ export default function MessagesPage() {
                 </button>
               </div>
 
-              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                {selectedConv.members?.map((m: any) => (
-                  <div key={m.id} className="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-50">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold flex-shrink-0">
-                        {m.user?.avatar_url ? (
-                          <img src={m.user.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
-                        ) : (
-                          m.user?.full_name?.charAt(0) || 'U'
+              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                {selectedConv.members?.map((m: any) => {
+                  const canManageThis = isConvOwner(selectedConv) && m.user_id !== user?.id;
+                  const canRemoveThis = isConvManager(selectedConv) && m.user_id !== user?.id && m.role !== 'OWNER';
+                  return (
+                    <div key={m.id} className="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-50 group">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold flex-shrink-0">
+                          {m.user?.avatar_url ? (
+                            <img src={m.user.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
+                          ) : (
+                            m.user?.full_name?.charAt(0) || 'U'
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-slate-800 truncate">{m.user?.full_name}</p>
+                          <p className="text-[10px] text-slate-400 truncate">{m.user?.email}</p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                        {m.role === 'OWNER' && (
+                          <span title="Nhóm trưởng" className="flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">
+                            <Crown className="w-3 h-3" /> Trưởng nhóm
+                          </span>
+                        )}
+                        {m.role === 'DEPUTY' && (
+                          <span title="Nhóm phó" className="flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">
+                            <Shield className="w-3 h-3" /> Nhóm phó
+                          </span>
+                        )}
+                        {m.role === 'MENTOR' && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700">
+                            Cố vấn
+                          </span>
+                        )}
+
+                        {canManageThis && (
+                          <select
+                            value={m.role}
+                            disabled={memberActionBusy === m.user_id}
+                            onChange={(e) => handleChangeConvMemberRole(m.user_id, e.target.value)}
+                            className="hidden group-hover:block text-[10px] border border-slate-200 rounded px-1 py-0.5 bg-white"
+                            title="Cấp quyền"
+                          >
+                            <option value="MEMBER">Thành viên</option>
+                            <option value="DEPUTY">Nhóm phó</option>
+                            <option value="MENTOR">Cố vấn</option>
+                          </select>
+                        )}
+                        {canRemoveThis && (
+                          <button
+                            onClick={() => handleRemoveConvMember(m.user_id)}
+                            disabled={memberActionBusy === m.user_id}
+                            title="Xóa khỏi nhóm"
+                            className="hidden group-hover:block text-slate-400 hover:text-rose-600 disabled:opacity-40"
+                          >
+                            <UserMinus className="w-3.5 h-3.5" />
+                          </button>
                         )}
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-slate-800 truncate">{m.user?.full_name}</p>
-                        <p className="text-[10px] text-slate-400 truncate">{m.user?.email}</p>
-                      </div>
                     </div>
-                    {m.role === 'ADMIN' && (
-                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">
-                        Quản trị
-                      </span>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
+
+              {isConvManager(selectedConv) && (
+                <label className="mt-3 flex items-start gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={!!selectedConv.is_approval_required}
+                    onChange={(e) => handleToggleConvApprovalRequired(e.target.checked)}
+                    className="mt-0.5 w-3.5 h-3.5 accent-amber-500"
+                  />
+                  <span className="text-[11px] text-slate-500 leading-snug">
+                    Yêu cầu Nhóm trưởng/Nhóm phó duyệt khi có thành viên mới
+                  </span>
+                </label>
+              )}
             </div>
           )}
 
@@ -1505,14 +1870,42 @@ export default function MessagesPage() {
               <Pin className="w-4 h-4 text-slate-400" />
               <span>{selectedConv.is_pinned ? 'Bỏ ghim cuộc trò chuyện' : 'Ghim cuộc trò chuyện'}</span>
             </button>
-            <button className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 text-slate-700 transition">
-              <BellOff className="w-4 h-4 text-slate-400" />
-              <span>Tắt thông báo</span>
+            <button
+              onClick={handleToggleMuteConversation}
+              className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 text-slate-700 transition"
+            >
+              {selectedConv.is_muted ? <Bell className="w-4 h-4 text-slate-400" /> : <BellOff className="w-4 h-4 text-slate-400" />}
+              <span>{selectedConv.is_muted ? 'Bật lại thông báo' : 'Tắt thông báo'}</span>
             </button>
-            <button className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-rose-50 text-rose-600 transition">
-              <Trash2 className="w-4 h-4 text-rose-500" />
-              <span>Xóa lịch sử chat</span>
+            <button
+              onClick={handleHideConversation}
+              className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 text-slate-700 transition"
+            >
+              <Trash2 className="w-4 h-4 text-slate-400" />
+              <span>Xóa cuộc trò chuyện</span>
             </button>
+
+            {selectedConv.type === 'GROUP' && (
+              <>
+                <div className="pt-2 mt-2 border-t border-slate-100" />
+                <button
+                  onClick={handleLeaveGroup}
+                  className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-rose-50 text-rose-600 transition"
+                >
+                  <LogOut className="w-4 h-4 text-rose-500" />
+                  <span>Rời khỏi nhóm</span>
+                </button>
+                {isConvOwner(selectedConv) && (
+                  <button
+                    onClick={handleDeleteGroup}
+                    className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-rose-50 text-rose-600 transition"
+                  >
+                    <Trash2 className="w-4 h-4 text-rose-500" />
+                    <span>Xóa nhóm chat (vĩnh viễn)</span>
+                  </button>
+                )}
+              </>
+            )}
           </div>
         </div>
       )}
@@ -1969,6 +2362,42 @@ export default function MessagesPage() {
                   Thêm vào nhóm
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: HIDDEN CHATS */}
+      {showHiddenChats && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="font-bold text-base text-slate-900">Đoạn chat đã ẩn</h3>
+              <button
+                onClick={() => setShowHiddenChats(false)}
+                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="mt-3 max-h-80 overflow-y-auto space-y-1.5">
+              {hiddenChats.length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-8">Không có đoạn chat nào đã ẩn.</p>
+              ) : (
+                hiddenChats.map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => handleReopenHiddenChat(c)}
+                    className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-indigo-50 transition text-left"
+                  >
+                    <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-bold flex-shrink-0 overflow-hidden">
+                      {c.avatar_url ? <img src={c.avatar_url} alt="" className="w-full h-full object-cover" /> : c.title?.charAt(0) || 'U'}
+                    </div>
+                    <span className="text-xs font-semibold text-slate-700 truncate">{c.title}</span>
+                  </button>
+                ))
+              )}
             </div>
           </div>
         </div>

@@ -750,16 +750,17 @@ model Workspace_Tasks {
 }
 
 model Direct_Conversations {
-  id               String                        @id @default(uuid())
-  workspace_id     String?
-  type             ConversationType              @default(DIRECT)
-  title            String?
-  avatar_url       String?
-  created_by       String
-  last_message_id  String?
-  last_activity_at DateTime                      @default(now())
-  created_at       DateTime                      @default(now())
-  updated_at       DateTime                      @updatedAt
+  id                   String                        @id @default(uuid())
+  workspace_id         String?
+  type                 ConversationType              @default(DIRECT)
+  title                String?
+  avatar_url           String?
+  created_by           String
+  is_approval_required Boolean                       @default(false)
+  last_message_id      String?
+  last_activity_at     DateTime                      @default(now())
+  created_at           DateTime                      @default(now())
+  updated_at           DateTime                      @updatedAt
 
   workspace        Workspaces?                   @relation(fields: [workspace_id], references: [id], onDelete: SetNull)
   creator          Users                         @relation("CreatedDirectConversations", fields: [created_by], references: [id], onDelete: Cascade)
@@ -775,6 +776,7 @@ model Direct_Conversation_Members {
   conversation_id   String
   user_id           String
   role              WorkspaceRole        @default(MEMBER)
+  status            MemberStatus         @default(ACTIVE)
   nickname          String?
   is_pinned         Boolean              @default(false)
   is_hidden         Boolean              @default(false)
