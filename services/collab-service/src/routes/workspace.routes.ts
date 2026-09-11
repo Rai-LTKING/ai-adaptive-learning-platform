@@ -962,8 +962,13 @@ router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => 
         linkUrl: `/workspaces/${id}`,
       });
     } else {
-      await syncMemberToLinkedConversation(id, targetUser.id, 'MEMBER');
+      const linkedConvMember = await syncMemberToLinkedConversation(id, targetUser.id, 'MEMBER');
       getIO(req)?.to(`workspace:${id}`).emit('member_added', newMember);
+      if (linkedConvMember) {
+        getIO(req)
+          ?.to(`conv:${linkedConvMember.conversation_id}`)
+          .emit('conversation_members_added', { conversationId: linkedConvMember.conversation_id, userIds: [targetUser.id] });
+      }
       await createNotification(getIO(req), {
         userId: targetUser.id,
         title: 'Bạn đã được thêm vào nhóm học tập',
@@ -1030,8 +1035,13 @@ router.post('/:id/join-requests', async (req: AuthenticatedRequest, res: Respons
         linkUrl: `/workspaces/${id}`,
       });
     } else {
-      await syncMemberToLinkedConversation(id, userId, 'MEMBER');
+      const linkedConvMember = await syncMemberToLinkedConversation(id, userId, 'MEMBER');
       getIO(req)?.to(`workspace:${id}`).emit('member_added', newMember);
+      if (linkedConvMember) {
+        getIO(req)
+          ?.to(`conv:${linkedConvMember.conversation_id}`)
+          .emit('conversation_members_added', { conversationId: linkedConvMember.conversation_id, userIds: [userId] });
+      }
     }
 
     res.status(201).json({ success: true, data: newMember, pendingApproval: workspace.is_approval_required });
@@ -1089,9 +1099,14 @@ router.post('/:id/members/:targetUserId/approve', async (req: AuthenticatedReque
     });
 
     // Keep a linked group chat's membership in sync with the approval.
-    await syncMemberToLinkedConversation(id, targetUserId, 'MEMBER');
+    const linkedConvMember = await syncMemberToLinkedConversation(id, targetUserId, 'MEMBER');
 
     getIO(req)?.to(`workspace:${id}`).emit('member_added', updated);
+    if (linkedConvMember) {
+      getIO(req)
+        ?.to(`conv:${linkedConvMember.conversation_id}`)
+        .emit('conversation_members_added', { conversationId: linkedConvMember.conversation_id, userIds: [targetUserId] });
+    }
     await createNotification(getIO(req), {
       userId: targetUserId,
       title: 'Yêu cầu tham gia nhóm đã được duyệt! 🎉',
@@ -1206,8 +1221,11 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
     );
 
     if (promoted) {
-      await updateMemberRoleInLinkedConversation(id, promoted.user_id, 'OWNER');
+      const promotedConvMember = await updateMemberRoleInLinkedConversation(id, promoted.user_id, 'OWNER');
       getIO(req)?.to(`workspace:${id}`).emit('member_role_changed', promoted);
+      if (promotedConvMember) {
+        getIO(req)?.to(`conv:${promotedConvMember.conversation_id}`).emit('conversation_member_role_changed', promotedConvMember);
+      }
       await createNotification(getIO(req), {
         userId: promoted.user_id,
         title: 'Bạn đã trở thành Nhóm trưởng',
@@ -1562,6 +1580,9 @@ router.put('/:id/members/:targetUserId/role', async (req: AuthenticatedRequest, 
     if (!requester || (requester.role !== 'OWNER' && req.user!.role !== 'ADMIN')) {
       return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng mới có thể thay đổi vai trò.' });
     }
+    if (!['DEPUTY', 'MEMBER', 'MENTOR'].includes(role)) {
+      return res.status(400).json({ success: false, message: 'Vai trò không hợp lệ.' });
+    }
 
     const updated = await prisma.workspace_Members.update({
       where: { workspace_id_user_id: { workspace_id: id, user_id: targetUserId } },
@@ -1571,8 +1592,14 @@ router.put('/:id/members/:targetUserId/role', async (req: AuthenticatedRequest, 
       },
     });
 
-    await updateMemberRoleInLinkedConversation(id, targetUserId, role);
+    // Mirror into the linked group chat, if any, and push a live update to BOTH surfaces —
+    // whichever side (workspace page or /messages) triggered this, the other should update
+    // without needing a refresh.
+    const linkedConvMember = await updateMemberRoleInLinkedConversation(id, targetUserId, role);
     getIO(req)?.to(`workspace:${id}`).emit('member_role_changed', updated);
+    if (linkedConvMember) {
+      getIO(req)?.to(`conv:${linkedConvMember.conversation_id}`).emit('conversation_member_role_changed', linkedConvMember);
+    }
 
     res.json({ success: true, data: updated });
   } catch (err: any) {
