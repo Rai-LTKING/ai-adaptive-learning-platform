@@ -490,12 +490,38 @@ router.get('/:id/subgroups', async (req: AuthenticatedRequest, res: Response) =>
   }
 });
 
-// POST /api/workspaces/:id/subgroups/generate — create N subgroups sized by maxMembersPerGroup
+// Shared shape for a freshly-created subgroup row (used by both the bulk generate endpoint
+// and the single-group "add more" endpoint below).
+function subgroupCreateData(parentId: string, name: string, maxMembers: number, createdBy: string) {
+  return {
+    name,
+    workspace_type: 'SUBGROUP' as const,
+    created_by: createdBy,
+    parent_workspace_id: parentId,
+    max_subgroup_size: maxMembers,
+    channels: {
+      create: { name: 'chung', description: 'Kênh thảo luận của nhóm nhỏ', type: 'TEXT' as const, is_default: true },
+    },
+    canvas: {
+      create: { title: `Bảng trắng - ${name}`, canvas_data: { objects: [], version: '1.0' }, last_modified_by: createdBy },
+    },
+    notes: {
+      create: {
+        author_id: createdBy,
+        title: 'Ghi chú & Phân công nhóm nhỏ',
+        content: '<h2>Chào mừng!</h2><p>Cùng nhau ghi lại mục tiêu và phân công công việc của nhóm nhỏ tại đây.</p>',
+      },
+    },
+  };
+}
+
+// POST /api/workspaces/:id/subgroups/generate — create groupCount subgroups, each capped at
+// maxMembersPerGroup members (both set directly by the manager, not derived).
 router.post('/:id/subgroups/generate', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
     const userId = req.user!.id;
-    const { maxMembersPerGroup, mode } = req.body; // mode: 'auto' | 'manual'
+    const { groupCount: rawGroupCount, maxMembersPerGroup, mode } = req.body; // mode: 'auto' | 'manual'
 
     const { isManager, workspace } = await getWorkspaceManagerContext(id, userId, req.user!.role);
     if (!workspace) {
@@ -507,7 +533,11 @@ router.post('/:id/subgroups/generate', async (req: AuthenticatedRequest, res: Re
     if ((workspace as any).workspace_type !== 'COURSE_GROUP') {
       return res.status(403).json({ success: false, message: 'Chỉ Nhóm Môn Học mới có thể chia thành các nhóm nhỏ.' });
     }
+    const groupCount = parseInt(rawGroupCount, 10);
     const size = parseInt(maxMembersPerGroup, 10);
+    if (!groupCount || groupCount < 1) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập số nhóm cần tạo hợp lệ.' });
+    }
     if (!size || size < 1) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập số thành viên tối đa mỗi nhóm hợp lệ.' });
     }
@@ -516,7 +546,7 @@ router.post('/:id/subgroups/generate', async (req: AuthenticatedRequest, res: Re
     if (existingCount > 0) {
       return res.status(400).json({
         success: false,
-        message: 'Không gian này đã có nhóm nhỏ. Hãy xóa hết các nhóm nhỏ hiện tại trước khi chia lại.',
+        message: 'Không gian này đã có nhóm nhỏ. Hãy xóa hết các nhóm nhỏ hiện tại trước khi chia lại, hoặc dùng nút "Thêm nhóm" để tạo thêm.',
       });
     }
 
@@ -526,30 +556,17 @@ router.post('/:id/subgroups/generate', async (req: AuthenticatedRequest, res: Re
       where: { workspace_id: id, status: 'ACTIVE', role: { notIn: ['OWNER', 'DEPUTY'] } },
     });
 
-    const groupCount = Math.max(1, Math.ceil(eligibleMembers.length / size) || 1);
+    if (mode === 'auto' && groupCount * size < eligibleMembers.length) {
+      return res.status(400).json({
+        success: false,
+        message: `Không đủ chỗ: ${groupCount} nhóm x ${size} người/nhóm chỉ chứa được ${groupCount * size} người, trong khi có ${eligibleMembers.length} thành viên cần chia. Hãy tăng số nhóm hoặc số người/nhóm.`,
+      });
+    }
 
     const subgroups: any[] = [];
     for (let i = 0; i < groupCount; i++) {
       const sg = await prisma.workspaces.create({
-        data: {
-          name: `Nhóm ${i + 1}`,
-          workspace_type: 'SUBGROUP',
-          created_by: userId,
-          parent_workspace_id: id,
-          channels: {
-            create: { name: 'chung', description: 'Kênh thảo luận của nhóm nhỏ', type: 'TEXT', is_default: true },
-          },
-          canvas: {
-            create: { title: `Bảng trắng - Nhóm ${i + 1}`, canvas_data: { objects: [], version: '1.0' }, last_modified_by: userId },
-          },
-          notes: {
-            create: {
-              author_id: userId,
-              title: 'Ghi chú & Phân công nhóm nhỏ',
-              content: '<h2>Chào mừng!</h2><p>Cùng nhau ghi lại mục tiêu và phân công công việc của nhóm nhỏ tại đây.</p>',
-            },
-          },
-        },
+        data: subgroupCreateData(id, `Nhóm ${i + 1}`, size, userId),
         include: { members: true, channels: true },
       });
       subgroups.push(sg);
@@ -580,6 +597,47 @@ router.post('/:id/subgroups/generate', async (req: AuthenticatedRequest, res: Re
     res.status(201).json({ success: true, data: fullSubgroups });
   } catch (err: any) {
     console.error('Error generating subgroups:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// POST /api/workspaces/:id/subgroups — add a single extra subgroup on top of an existing split
+// (the "+ Thêm nhóm" button), for when the manager needs more room than the initial generate.
+router.post('/:id/subgroups', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user!.id;
+
+    const { isManager, workspace } = await getWorkspaceManagerContext(id, userId, req.user!.role);
+    if (!workspace) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy không gian học tập.' });
+    }
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng/Nhóm phó hoặc Giảng viên mới có thể thêm nhóm nhỏ.' });
+    }
+    if ((workspace as any).workspace_type !== 'COURSE_GROUP') {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm Môn Học mới có thể chia thành các nhóm nhỏ.' });
+    }
+
+    const size = parseInt(req.body?.maxMembersPerGroup, 10) || (workspace as any).max_subgroup_size || 4;
+    const existingCount = await prisma.workspaces.count({ where: { parent_workspace_id: id } });
+
+    await prisma.workspaces.create({
+      data: subgroupCreateData(id, `Nhóm ${existingCount + 1}`, size, userId),
+    });
+    await prisma.workspaces.update({ where: { id }, data: { max_subgroup_size: size } });
+
+    const fullSubgroups = await prisma.workspaces.findMany({
+      where: { parent_workspace_id: id },
+      include: { members: { include: { user: { select: { id: true, full_name: true, avatar_url: true } } } } },
+      orderBy: { created_at: 'asc' },
+    });
+
+    getIO(req)?.to(`workspace:${id}`).emit('subgroups_generated', fullSubgroups);
+
+    res.status(201).json({ success: true, data: fullSubgroups });
+  } catch (err: any) {
+    console.error('Error adding subgroup:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 });
@@ -627,6 +685,21 @@ router.post('/:id/subgroups/:subgroupId/join', async (req: AuthenticatedRequest,
       return res.status(403).json({ success: false, message: 'Bạn không phải thành viên của Không gian học tập này.' });
     }
 
+    const alreadyInThisGroup = await prisma.workspace_Members.findUnique({
+      where: { workspace_id_user_id: { workspace_id: subgroupId, user_id: userId } },
+    });
+    if (!alreadyInThisGroup && (subgroup as any).max_subgroup_size) {
+      const currentCount = await prisma.workspace_Members.count({
+        where: { workspace_id: subgroupId, status: 'ACTIVE' },
+      });
+      if (currentCount >= (subgroup as any).max_subgroup_size) {
+        return res.status(400).json({
+          success: false,
+          message: `Nhóm "${subgroup.name}" đã đủ ${(subgroup as any).max_subgroup_size} thành viên tối đa.`,
+        });
+      }
+    }
+
     // Leave any other subgroup of this same parent first (a student can only be in one at a
     // time) — find it before deleting so we can post a "left" system message into it too.
     const previousSubgroup = await prisma.workspace_Members.findFirst({
@@ -643,10 +716,7 @@ router.post('/:id/subgroups/:subgroupId/join', async (req: AuthenticatedRequest,
       });
     }
 
-    const existing = await prisma.workspace_Members.findUnique({
-      where: { workspace_id_user_id: { workspace_id: subgroupId, user_id: userId } },
-    });
-    if (!existing) {
+    if (!alreadyInThisGroup) {
       await prisma.workspace_Members.create({ data: { workspace_id: subgroupId, user_id: userId, role: 'MEMBER' } });
     }
 
@@ -656,7 +726,7 @@ router.post('/:id/subgroups/:subgroupId/join', async (req: AuthenticatedRequest,
     if (previousSubgroup) {
       await postWorkspaceSystemMessage(getIO(req), previousSubgroup.workspace_id, userId, `${actorName} đã rời nhóm nhỏ này.`);
     }
-    if (!existing) {
+    if (!alreadyInThisGroup) {
       await postWorkspaceSystemMessage(getIO(req), subgroupId, userId, `${actorName} đã tham gia nhóm nhỏ này.`);
     }
 
