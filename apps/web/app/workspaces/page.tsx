@@ -120,6 +120,13 @@ export default function WorkspacesDirectoryPage() {
     }
   };
 
+  // A course only ever has one COURSE_GROUP workspace (auto-provisioned when the course is
+  // created). Detect it so the modal can point to it instead of offering to create a duplicate.
+  const existingCourseWorkspace =
+    workspaceType === 'COURSE_GROUP' && courseId
+      ? workspaces.find((w) => (w.course_id || w.course?.id) === courseId && w.workspace_type === 'COURSE_GROUP')
+      : null;
+
   const filteredWorkspaces = workspaces.filter(
     (w) =>
       w.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -308,6 +315,12 @@ export default function WorkspacesDirectoryPage() {
                 </select>
               </div>
 
+              {existingCourseWorkspace && (
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800">
+                  Khóa học này đã có Không gian cộng tác lớp học ("{existingCourseWorkspace.name}"). Mỗi khóa học chỉ có một không gian chung — hãy vào không gian có sẵn thay vì tạo mới.
+                </div>
+              )}
+
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Mô tả mục tiêu của nhóm</label>
                 <textarea
@@ -357,13 +370,22 @@ export default function WorkspacesDirectoryPage() {
                 >
                   Hủy
                 </button>
-                <button
-                  type="submit"
-                  disabled={submitting || !name.trim()}
-                  className="px-5 py-2 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 disabled:opacity-50 transition shadow"
-                >
-                  {submitting ? 'Đang tạo...' : 'Tạo không gian'}
-                </button>
+                {existingCourseWorkspace ? (
+                  <Link
+                    href={`/workspaces/${existingCourseWorkspace.id}`}
+                    className="px-5 py-2 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition shadow"
+                  >
+                    Đi tới không gian đã có
+                  </Link>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={submitting || !name.trim()}
+                    className="px-5 py-2 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 disabled:opacity-50 transition shadow"
+                  >
+                    {submitting ? 'Đang tạo...' : 'Tạo không gian'}
+                  </button>
+                )}
               </div>
             </form>
           </div>

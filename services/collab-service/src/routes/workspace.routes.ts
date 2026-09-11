@@ -104,6 +104,27 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
 
     const requestedMemberIds: string[] = Array.isArray(memberIds) ? memberIds : [];
 
+    // A course only ever has one COURSE_GROUP workspace (auto-provisioned on course creation,
+    // see lms-api's collab-provision.service.ts). Reuse it instead of creating a duplicate.
+    if (courseId && !assignmentId && (!workspaceType || workspaceType === 'COURSE_GROUP')) {
+      const existing = await prisma.workspaces.findFirst({
+        where: { course_id: courseId, workspace_type: 'COURSE_GROUP' },
+        include: {
+          members: { include: { user: { select: { id: true, full_name: true, avatar_url: true } } } },
+          channels: true,
+          canvas: true,
+          notes: true,
+        },
+      });
+      if (existing) {
+        return res.status(200).json({
+          success: true,
+          data: existing,
+          message: 'Khóa học này đã có Không gian cộng tác. Đang mở không gian hiện có thay vì tạo mới.',
+        });
+      }
+    }
+
     const newWorkspace = await createWorkspaceBundle({
       name,
       description,
