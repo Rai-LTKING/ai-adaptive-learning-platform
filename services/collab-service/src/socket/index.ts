@@ -5,6 +5,7 @@ import { pubClient, subClient, redisAvailable, subscribeToCollabSync } from '../
 import { verifyJwtToken } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
 import { createNotification } from '../services/notification.service';
+import { publishActivityEvent } from '../rabbitmq';
 
 export interface SocketUser {
   id: string;
@@ -366,6 +367,13 @@ export function initSocketIO(httpServer: HttpServer): Server {
           // Contribution tracking: +1 point per meaningful message (> 10 chars) in workspace
           if (workspaceId && message && message.trim().length > 10) {
             await addContributionPoints(workspaceId, user.id, 1);
+            publishActivityEvent('activity.workspace', {
+              event_type: 'MESSAGE_SENT',
+              user_id: user.id,
+              workspace_id: workspaceId,
+              channel_id: channelId || null,
+              message_id: newMsg.id,
+            }).catch(() => {});
           }
 
           // @mention detection: notify members whose full name is mentioned in the message text
@@ -715,6 +723,11 @@ export function initSocketIO(httpServer: HttpServer): Server {
 
           // Contribution: +5 for whiteboard contribution
           await addContributionPoints(data.workspaceId, user.id, 5);
+          publishActivityEvent('activity.workspace', {
+            event_type: 'WHITEBOARD_SAVED',
+            user_id: user.id,
+            workspace_id: data.workspaceId,
+          }).catch(() => {});
 
           if (ack) ack({ success: true, data: updatedCanvas });
         } catch (err: any) {
@@ -779,6 +792,12 @@ export function initSocketIO(httpServer: HttpServer): Server {
           // Contribution: +10 for document editing
           if (data.workspaceId) {
             await addContributionPoints(data.workspaceId, user.id, 10);
+            publishActivityEvent('activity.workspace', {
+              event_type: 'DOC_SAVED',
+              user_id: user.id,
+              workspace_id: data.workspaceId,
+              note_id: data.noteId,
+            }).catch(() => {});
           }
 
           if (ack) ack({ success: true, data: updated });
@@ -874,6 +893,12 @@ export function initSocketIO(httpServer: HttpServer): Server {
           if (data.newStatus === 'DONE') {
             const assigneeId = updatedTask.assignee?.id || user.id;
             await addContributionPoints(data.workspaceId, assigneeId, 15);
+            publishActivityEvent('activity.workspace', {
+              event_type: 'TASK_COMPLETED',
+              user_id: assigneeId,
+              workspace_id: data.workspaceId,
+              task_id: data.taskId,
+            }).catch(() => {});
           }
 
           if (ack) ack({ success: true, data: updatedTask });
