@@ -3,6 +3,13 @@ import { Server } from 'socket.io';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
 import { createNotification } from '../services/notification.service';
+import {
+  createWorkspaceBundle,
+  createLinkedGroupConversation,
+  syncMemberToLinkedConversation,
+  removeMemberFromLinkedConversation,
+  updateMemberRoleInLinkedConversation,
+} from '../services/workspace-sync.service';
 
 const router = Router();
 router.use(authenticateToken);
@@ -89,77 +96,32 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
 router.post('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user!.id;
-    const { name, description, courseId, assignmentId, workspaceType, memberIds } = req.body;
+    const { name, description, courseId, assignmentId, workspaceType, memberIds, syncChat } = req.body;
 
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: 'Tên nhóm học tập là bắt buộc.' });
     }
 
-    const randomRoomCode = `lms-${Math.random().toString(36).substring(2, 9)}`;
+    const requestedMemberIds: string[] = Array.isArray(memberIds) ? memberIds : [];
 
-    const newWorkspace = await prisma.workspaces.create({
-      data: {
-        name: name.trim(),
-        description: description?.trim() || null,
-        course_id: courseId || null,
-        assignment_id: assignmentId || null,
-        workspace_type: workspaceType || 'COURSE_GROUP',
-        created_by: userId,
-        jitsi_room_code: randomRoomCode,
-        members: {
-          create: { user_id: userId, role: 'OWNER' },
-        },
-        channels: {
-          create: {
-            name: 'chung',
-            description: 'Kênh thảo luận chung của nhóm',
-            type: 'TEXT',
-            is_default: true,
-          },
-        },
-        canvas: {
-          create: {
-            title: `Bảng trắng - ${name.trim()}`,
-            canvas_data: { objects: [], version: '1.0' },
-            last_modified_by: userId,
-          },
-        },
-        notes: {
-          create: {
-            author_id: userId,
-            title: 'Ghi chú & Kế hoạch học tập',
-            content: '<h2>Chào mừng đến với Không gian Cộng tác Nhóm!</h2><p>Cùng nhau ghi lại mục tiêu và phân công công việc tại đây.</p>',
-          },
-        },
-      },
-      include: {
-        members: {
-          include: {
-            user: { select: { id: true, full_name: true, avatar_url: true } },
-          },
-        },
-        channels: true,
-        canvas: true,
-        notes: true,
-      },
+    const newWorkspace = await createWorkspaceBundle({
+      name,
+      description,
+      courseId,
+      assignmentId,
+      workspaceType,
+      createdBy: userId,
+      memberIds: requestedMemberIds,
     });
 
-    // Add initial members if provided
-    if (Array.isArray(memberIds) && memberIds.length > 0) {
-      const extraMembers = memberIds
-        .filter((id: string) => id !== userId)
-        .map((id: string) => ({
-          workspace_id: newWorkspace.id,
-          user_id: id,
-          role: 'MEMBER' as const,
-        }));
-
-      if (extraMembers.length > 0) {
-        await prisma.workspace_Members.createMany({
-          data: extraMembers,
-          skipDuplicates: true,
-        });
-      }
+    // Optional: also create a Group chat synced 1:1 with this workspace ("Đồng bộ với Nhóm chat").
+    if (syncChat) {
+      await createLinkedGroupConversation({
+        workspaceId: newWorkspace.id,
+        title: name.trim(),
+        createdBy: userId,
+        memberIds: [userId, ...requestedMemberIds],
+      });
     }
 
     res.status(201).json({ success: true, data: newWorkspace });
@@ -364,6 +326,7 @@ router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => 
         linkUrl: `/workspaces/${id}`,
       });
     } else {
+      await syncMemberToLinkedConversation(id, targetUser.id, 'MEMBER');
       getIO(req)?.to(`workspace:${id}`).emit('member_added', newMember);
       await createNotification(getIO(req), {
         userId: targetUser.id,
@@ -425,6 +388,7 @@ router.post('/:id/join-requests', async (req: AuthenticatedRequest, res: Respons
         linkUrl: `/workspaces/${id}`,
       });
     } else {
+      await syncMemberToLinkedConversation(id, userId, 'MEMBER');
       getIO(req)?.to(`workspace:${id}`).emit('member_added', newMember);
     }
 
@@ -483,14 +447,7 @@ router.post('/:id/members/:targetUserId/approve', async (req: AuthenticatedReque
     });
 
     // Keep a linked group chat's membership in sync with the approval.
-    const conversation = await prisma.direct_Conversations.findFirst({ where: { workspace_id: id } });
-    if (conversation) {
-      await prisma.direct_Conversation_Members.upsert({
-        where: { conversation_id_user_id: { conversation_id: conversation.id, user_id: targetUserId } },
-        create: { conversation_id: conversation.id, user_id: targetUserId, role: 'MEMBER' },
-        update: { is_hidden: false },
-      }).catch(() => {});
-    }
+    await syncMemberToLinkedConversation(id, targetUserId, 'MEMBER');
 
     getIO(req)?.to(`workspace:${id}`).emit('member_added', updated);
     await createNotification(getIO(req), {
@@ -584,6 +541,7 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
       },
     });
 
+    await removeMemberFromLinkedConversation(id, targetUserId);
     getIO(req)?.to(`workspace:${id}`).emit('member_removed', { workspaceId: id, userId: targetUserId });
 
     res.json({ success: true, message: 'Đã xóa thành viên khỏi không gian học tập.' });
@@ -831,6 +789,7 @@ router.put('/:id/members/:targetUserId/role', async (req: AuthenticatedRequest, 
       },
     });
 
+    await updateMemberRoleInLinkedConversation(id, targetUserId, role);
     getIO(req)?.to(`workspace:${id}`).emit('member_role_changed', updated);
 
     res.json({ success: true, data: updated });

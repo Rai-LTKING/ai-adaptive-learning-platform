@@ -30,6 +30,7 @@ export default function WorkspacesDirectoryPage() {
   const [description, setDescription] = useState('');
   const [courseId, setCourseId] = useState('');
   const [workspaceType, setWorkspaceType] = useState('COURSE_GROUP');
+  const [syncChat, setSyncChat] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -78,6 +79,7 @@ export default function WorkspacesDirectoryPage() {
           description: description.trim() || undefined,
           courseId: courseId || undefined,
           workspaceType,
+          syncChat,
         }),
       });
 
@@ -293,6 +295,21 @@ export default function WorkspacesDirectoryPage() {
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                 />
               </div>
+
+              <label className="flex items-start gap-2.5 p-3 bg-indigo-50/60 border border-indigo-100 rounded-xl cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={syncChat}
+                  onChange={(e) => setSyncChat(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-indigo-600"
+                />
+                <span>
+                  <span className="block font-semibold text-slate-700">Đồng bộ với Nhóm chat</span>
+                  <span className="block text-[11px] text-slate-500 mt-0.5">
+                    Tự động tạo một Nhóm chat liên kết — thêm/xóa thành viên ở Workspace sẽ tự động cập nhật ở Nhóm chat trong trang Tin nhắn và ngược lại.
+                  </span>
+                </span>
+              </label>
 
               <div className="pt-2 flex items-center justify-end gap-2">
                 <button
