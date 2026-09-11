@@ -538,19 +538,26 @@ router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => 
 
       if (requiresApproval) continue;
 
-      // If synced with workspace, add member to workspace as well
+      // If synced with workspace, add member to workspace as well and push it live to anyone
+      // with the workspace page open (mirrors the workspace-side member-add emits).
       if (conv.workspace_id) {
-        await prisma.workspace_Members.upsert({
-          where: {
-            workspace_id_user_id: { workspace_id: conv.workspace_id, user_id: uId },
-          },
-          create: {
-            workspace_id: conv.workspace_id,
-            user_id: uId,
-            role: 'MEMBER',
-          },
-          update: {},
-        }).catch(() => {});
+        const wsMember = await prisma.workspace_Members
+          .upsert({
+            where: {
+              workspace_id_user_id: { workspace_id: conv.workspace_id, user_id: uId },
+            },
+            create: {
+              workspace_id: conv.workspace_id,
+              user_id: uId,
+              role: 'MEMBER',
+            },
+            update: {},
+            include: { user: { select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true } } },
+          })
+          .catch(() => null);
+        if (wsMember) {
+          getIO(req)?.to(`workspace:${conv.workspace_id}`).emit('member_added', wsMember);
+        }
       }
     }
 
@@ -642,13 +649,19 @@ router.post('/:id/members/:targetUserId/approve', async (req: AuthenticatedReque
       include: { user: { select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true } } },
     });
 
-    // Keep the linked workspace's membership in sync, if any.
+    // Keep the linked workspace's membership in sync, if any, and push it live too.
     if (conversation?.workspace_id) {
-      await prisma.workspace_Members.upsert({
-        where: { workspace_id_user_id: { workspace_id: conversation.workspace_id, user_id: targetUserId } },
-        create: { workspace_id: conversation.workspace_id, user_id: targetUserId, role: 'MEMBER' },
-        update: {},
-      }).catch(() => {});
+      const wsMember = await prisma.workspace_Members
+        .upsert({
+          where: { workspace_id_user_id: { workspace_id: conversation.workspace_id, user_id: targetUserId } },
+          create: { workspace_id: conversation.workspace_id, user_id: targetUserId, role: 'MEMBER' },
+          update: {},
+          include: { user: { select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true } } },
+        })
+        .catch(() => null);
+      if (wsMember) {
+        getIO(req)?.to(`workspace:${conversation.workspace_id}`).emit('member_added', wsMember);
+      }
     }
 
     getIO(req)?.to(`conv:${id}`).emit('conversation_members_added', { conversationId: id, userIds: [targetUserId] });
@@ -739,6 +752,9 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
 
     if (promoted) {
       getIO(req)?.to(`conv:${id}`).emit('conversation_member_role_changed', promoted);
+      if (conv?.workspace_id) {
+        getIO(req)?.to(`workspace:${conv.workspace_id}`).emit('member_role_changed', { ...promoted, workspace_id: conv.workspace_id });
+      }
       await createNotification(getIO(req), {
         userId: promoted.user_id,
         title: 'Bạn đã trở thành Nhóm trưởng',
@@ -783,14 +799,20 @@ router.put('/:id/members/:targetUserId/role', async (req: AuthenticatedRequest, 
     });
 
     const conv = await prisma.direct_Conversations.findUnique({ where: { id }, select: { workspace_id: true } });
+    let linkedWorkspaceMember: any = null;
     if (conv?.workspace_id) {
-      await prisma.workspace_Members.update({
+      linkedWorkspaceMember = await prisma.workspace_Members.update({
         where: { workspace_id_user_id: { workspace_id: conv.workspace_id, user_id: targetUserId } },
         data: { role },
-      }).catch(() => {});
+      }).catch(() => null);
     }
 
+    // Push a live update to BOTH surfaces — whichever side (workspace page or /messages)
+    // triggered this, the other should update without needing a refresh.
     getIO(req)?.to(`conv:${id}`).emit('conversation_member_role_changed', updated);
+    if (linkedWorkspaceMember) {
+      getIO(req)?.to(`workspace:${linkedWorkspaceMember.workspace_id}`).emit('member_role_changed', linkedWorkspaceMember);
+    }
 
     res.json({ success: true, data: updated });
   } catch (err: any) {
