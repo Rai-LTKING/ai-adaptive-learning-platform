@@ -1301,9 +1301,9 @@ export default function WorkspaceDetailPage() {
       <header className="h-14 bg-slate-800/90 backdrop-blur border-b border-slate-700/60 px-4 flex items-center justify-between flex-shrink-0">
         <div className="flex items-center gap-3">
           <Link
-            href="/workspaces"
+            href={workspace.parent ? `/workspaces/${workspace.parent.id}` : '/workspaces'}
             className="p-1.5 hover:bg-slate-700 text-slate-400 hover:text-white rounded-lg transition"
-            title="Trở về danh sách"
+            title={workspace.parent ? `Về ${workspace.parent.name}` : 'Trở về danh sách'}
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
