@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth-context';
 import { useSocket } from '../lib/socket-context';
 import { fetchCollabApi } from '../lib/api';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
   MessageSquare,
   X,
@@ -20,8 +21,14 @@ import {
 } from 'lucide-react';
 
 export default function FloatingChatBubble() {
+  const pathname = usePathname();
   const { user } = useAuth();
   const { socket, isConnected, sendMessage, sendTyping } = useSocket();
+
+  // Hide floating bubble if already on messages page
+  if (pathname?.startsWith('/messages')) {
+    return null;
+  }
 
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'direct' | 'workspaces'>('direct');
