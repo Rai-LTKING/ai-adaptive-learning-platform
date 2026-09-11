@@ -1431,7 +1431,11 @@ export default function MessagesPage() {
           )}
 
           {/* Messages Feed */}
-          <div ref={messagesContainerRef} className="flex-1 p-4 overflow-y-auto overflow-x-hidden space-y-3 bg-slate-50/50">
+          {/* pt-10 (instead of a plain p-4 top) reserves room for the hover toolbar of the
+              first message, which sits -top-9 above its row — without it, that toolbar
+              renders past this container's top edge and gets clipped/hidden behind the
+              pinned banner above. */}
+          <div ref={messagesContainerRef} className="flex-1 px-4 pb-4 pt-10 overflow-y-auto overflow-x-hidden space-y-3 bg-slate-50/50">
             {messages.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-slate-400">
                 <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2 shadow-xs">
