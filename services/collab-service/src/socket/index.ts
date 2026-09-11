@@ -131,6 +131,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
           select: {
             id: true,
             created_by: true,
+            parent_workspace_id: true,
             course: { select: { instructor_id: true } },
           },
         });
@@ -151,7 +152,25 @@ export function initSocketIO(httpServer: HttpServer): Server {
         const isCreator = workspace.created_by === user.id;
         const isAdmin = user.role === 'ADMIN';
 
-        if (!isMember && !isCourseInstructor && !isCreator && !isAdmin) {
+        // Subgroups (#24): the parent workspace's manager can join/watch any of its subgroups
+        // live even without being a member of that specific subgroup.
+        let isParentManager = false;
+        if (workspace.parent_workspace_id && !isMember && !isCourseInstructor && !isCreator && !isAdmin) {
+          const parent = await prisma.workspaces.findUnique({
+            where: { id: workspace.parent_workspace_id },
+            select: { created_by: true, course: { select: { instructor_id: true } } },
+          });
+          const parentMembership = await prisma.workspace_Members.findUnique({
+            where: { workspace_id_user_id: { workspace_id: workspace.parent_workspace_id, user_id: user.id } },
+          });
+          isParentManager =
+            parent?.created_by === user.id ||
+            parent?.course?.instructor_id === user.id ||
+            parentMembership?.role === 'OWNER' ||
+            parentMembership?.role === 'DEPUTY';
+        }
+
+        if (!isMember && !isCourseInstructor && !isCreator && !isAdmin && !isParentManager) {
           socket.emit('workspace_error', { message: 'Access denied: You are not a member of this workspace.' });
           return;
         }

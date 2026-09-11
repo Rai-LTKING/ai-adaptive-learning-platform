@@ -104,6 +104,9 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
         { created_by: userId },
       ],
       is_archived: false,
+      // Subgroups (#24) are only ever reached through their parent workspace's "Nhóm nhỏ"
+      // tab, never as their own top-level card in this list.
+      parent_workspace_id: null,
     };
 
     if (courseId) {
@@ -316,6 +319,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
         course: { select: { id: true, title: true, course_code: true, instructor_id: true } },
         assignment: { select: { id: true, title: true, due_date: true, max_score: true } },
         creator: { select: { id: true, full_name: true, avatar_url: true } },
+        parent: { select: { id: true, name: true } },
         members: {
           include: {
             user: {
@@ -373,7 +377,21 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
     const isCourseInstructor = workspace.course?.instructor_id === userId;
     const isAdmin = req.user!.role === 'ADMIN';
 
-    if (!isMember && !isCreator && !isCourseInstructor && !isAdmin) {
+    // Subgroups (#24): a student who isn't personally a member of THIS subgroup still can't
+    // see it, but the parent workspace's OWNER/DEPUTY/creator/course-instructor can always
+    // open any of its subgroups — that's the whole point of them being able to monitor
+    // subgroup activity without being added as a member of every single one.
+    let isParentManager = false;
+    if ((workspace as any).parent_workspace_id && !isMember && !isCreator && !isCourseInstructor && !isAdmin) {
+      const { isManager } = await getWorkspaceManagerContext(
+        (workspace as any).parent_workspace_id,
+        userId,
+        req.user!.role
+      );
+      isParentManager = isManager;
+    }
+
+    if (!isMember && !isCreator && !isCourseInstructor && !isAdmin && !isParentManager) {
       return res.status(403).json({
         success: false,
         message: 'Bạn không có quyền truy cập vào không gian học tập này.',
@@ -383,6 +401,228 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, data: workspace });
   } catch (err: any) {
     console.error('Error fetching workspace detail:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 3.0 SUBGROUPS (#24) — only ever created under a COURSE_GROUP workspace, by that
+// workspace's manager (OWNER/DEPUTY/instructor). Each subgroup is a real Workspaces row
+// (workspace_type: SUBGROUP, parent_workspace_id set) with its own default channel, canvas
+// and note — it reuses every existing per-workspace feature (chat/whiteboard/docs/kanban/
+// polls/files) automatically, no parallel schema needed.
+//
+// Deliberately no leader/deputy role inside a subgroup — the parent's own manager oversees
+// every subgroup via the parent-manager access exception in GET /:id. Members join/leave
+// subgroups freely; joining one auto-leaves any other subgroup of the same parent.
+// ─────────────────────────────────────────────────────────
+
+// GET /api/workspaces/:id/subgroups — list subgroups of a parent workspace
+router.get('/:id/subgroups', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { isManager, membership, workspace } = await getWorkspaceManagerContext(id, req.user!.id, req.user!.role);
+    if (!workspace) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy không gian học tập.' });
+    }
+    if (!isManager && !membership) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập.' });
+    }
+
+    const subgroups = await prisma.workspaces.findMany({
+      where: { parent_workspace_id: id },
+      include: {
+        members: { include: { user: { select: { id: true, full_name: true, avatar_url: true } } } },
+      },
+      orderBy: { created_at: 'asc' },
+    });
+
+    // Students only need to know which subgroups exist and who's in them to decide which to
+    // join — not a manager-only view, so no extra filtering needed here beyond membership.
+    res.json({ success: true, data: subgroups });
+  } catch (err: any) {
+    console.error('Error listing subgroups:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// POST /api/workspaces/:id/subgroups/generate — create N subgroups sized by maxMembersPerGroup
+router.post('/:id/subgroups/generate', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user!.id;
+    const { maxMembersPerGroup, mode } = req.body; // mode: 'auto' | 'manual'
+
+    const { isManager, workspace } = await getWorkspaceManagerContext(id, userId, req.user!.role);
+    if (!workspace) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy không gian học tập.' });
+    }
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng/Nhóm phó hoặc Giảng viên mới có thể chia nhóm nhỏ.' });
+    }
+    if ((workspace as any).workspace_type !== 'COURSE_GROUP') {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm Môn Học mới có thể chia thành các nhóm nhỏ.' });
+    }
+    const size = parseInt(maxMembersPerGroup, 10);
+    if (!size || size < 1) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập số thành viên tối đa mỗi nhóm hợp lệ.' });
+    }
+
+    const existingCount = await prisma.workspaces.count({ where: { parent_workspace_id: id } });
+    if (existingCount > 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Không gian này đã có nhóm nhỏ. Hãy xóa hết các nhóm nhỏ hiện tại trước khi chia lại.',
+      });
+    }
+
+    // Managers (OWNER/DEPUTY) stay at the main-workspace level overseeing subgroups — they're
+    // never auto-assigned into one themselves.
+    const eligibleMembers = await prisma.workspace_Members.findMany({
+      where: { workspace_id: id, status: 'ACTIVE', role: { notIn: ['OWNER', 'DEPUTY'] } },
+    });
+
+    const groupCount = Math.max(1, Math.ceil(eligibleMembers.length / size) || 1);
+
+    const subgroups: any[] = [];
+    for (let i = 0; i < groupCount; i++) {
+      const sg = await prisma.workspaces.create({
+        data: {
+          name: `Nhóm ${i + 1}`,
+          workspace_type: 'SUBGROUP',
+          created_by: userId,
+          parent_workspace_id: id,
+          channels: {
+            create: { name: 'chung', description: 'Kênh thảo luận của nhóm nhỏ', type: 'TEXT', is_default: true },
+          },
+          canvas: {
+            create: { title: `Bảng trắng - Nhóm ${i + 1}`, canvas_data: { objects: [], version: '1.0' }, last_modified_by: userId },
+          },
+          notes: {
+            create: {
+              author_id: userId,
+              title: 'Ghi chú & Phân công nhóm nhỏ',
+              content: '<h2>Chào mừng!</h2><p>Cùng nhau ghi lại mục tiêu và phân công công việc của nhóm nhỏ tại đây.</p>',
+            },
+          },
+        },
+        include: { members: true, channels: true },
+      });
+      subgroups.push(sg);
+    }
+
+    if (mode === 'auto') {
+      // Shuffle so groups aren't just alphabetical/join-order slices.
+      const shuffled = [...eligibleMembers].sort(() => Math.random() - 0.5);
+      await Promise.all(
+        shuffled.map((m, i) =>
+          prisma.workspace_Members.create({
+            data: { workspace_id: subgroups[i % subgroups.length].id, user_id: m.user_id, role: 'MEMBER' },
+          })
+        )
+      );
+    }
+
+    await prisma.workspaces.update({ where: { id }, data: { max_subgroup_size: size } });
+
+    const fullSubgroups = await prisma.workspaces.findMany({
+      where: { id: { in: subgroups.map((s) => s.id) } },
+      include: { members: { include: { user: { select: { id: true, full_name: true, avatar_url: true } } } } },
+      orderBy: { created_at: 'asc' },
+    });
+
+    getIO(req)?.to(`workspace:${id}`).emit('subgroups_generated', fullSubgroups);
+
+    res.status(201).json({ success: true, data: fullSubgroups });
+  } catch (err: any) {
+    console.error('Error generating subgroups:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// DELETE /api/workspaces/:id/subgroups — delete ALL subgroups of a parent (start over)
+router.delete('/:id/subgroups', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { isManager, workspace } = await getWorkspaceManagerContext(id, req.user!.id, req.user!.role);
+    if (!workspace) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy không gian học tập.' });
+    }
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng/Nhóm phó hoặc Giảng viên mới có thể xóa nhóm nhỏ.' });
+    }
+
+    await prisma.workspaces.deleteMany({ where: { parent_workspace_id: id } });
+    await prisma.workspaces.update({ where: { id }, data: { max_subgroup_size: null } });
+
+    getIO(req)?.to(`workspace:${id}`).emit('subgroups_cleared', { workspaceId: id });
+
+    res.json({ success: true, message: 'Đã xóa toàn bộ nhóm nhỏ.' });
+  } catch (err: any) {
+    console.error('Error deleting subgroups:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// POST /api/workspaces/:id/subgroups/:subgroupId/join — free self-join, auto-leaves any other
+// subgroup of the same parent first (a student can only be in one subgroup at a time).
+router.post('/:id/subgroups/:subgroupId/join', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, subgroupId } = req.params;
+    const userId = req.user!.id;
+
+    const subgroup = await prisma.workspaces.findUnique({ where: { id: subgroupId } });
+    if (!subgroup || subgroup.parent_workspace_id !== id) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy nhóm nhỏ này.' });
+    }
+
+    const isParentMember = await prisma.workspace_Members.findUnique({
+      where: { workspace_id_user_id: { workspace_id: id, user_id: userId } },
+    });
+    if (!isParentMember) {
+      return res.status(403).json({ success: false, message: 'Bạn không phải thành viên của Không gian học tập này.' });
+    }
+
+    // Leave any other subgroup of this same parent first.
+    const otherSubgroups = await prisma.workspaces.findMany({
+      where: { parent_workspace_id: id, id: { not: subgroupId } },
+      select: { id: true },
+    });
+    if (otherSubgroups.length) {
+      await prisma.workspace_Members.deleteMany({
+        where: { workspace_id: { in: otherSubgroups.map((s) => s.id) }, user_id: userId },
+      });
+    }
+
+    const existing = await prisma.workspace_Members.findUnique({
+      where: { workspace_id_user_id: { workspace_id: subgroupId, user_id: userId } },
+    });
+    if (!existing) {
+      await prisma.workspace_Members.create({ data: { workspace_id: subgroupId, user_id: userId, role: 'MEMBER' } });
+    }
+
+    getIO(req)?.to(`workspace:${id}`).emit('subgroup_membership_changed', { workspaceId: id });
+
+    res.json({ success: true, message: `Đã tham gia "${subgroup.name}".` });
+  } catch (err: any) {
+    console.error('Error joining subgroup:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// POST /api/workspaces/:id/subgroups/:subgroupId/leave — free self-leave
+router.post('/:id/subgroups/:subgroupId/leave', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, subgroupId } = req.params;
+    const userId = req.user!.id;
+
+    await prisma.workspace_Members.deleteMany({ where: { workspace_id: subgroupId, user_id: userId } });
+
+    getIO(req)?.to(`workspace:${id}`).emit('subgroup_membership_changed', { workspaceId: id });
+
+    res.json({ success: true, message: 'Đã rời nhóm nhỏ.' });
+  } catch (err: any) {
+    console.error('Error leaving subgroup:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 });
