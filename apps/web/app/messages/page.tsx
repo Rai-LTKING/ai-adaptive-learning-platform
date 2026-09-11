@@ -565,7 +565,7 @@ export default function MessagesPage() {
         body: JSON.stringify({
           question: pollQuestion.trim(),
           options: cleanOptions,
-          isMultipleChoice: pollIsMultiple,
+          is_multiple_choice: pollIsMultiple,
         }),
       });
 
