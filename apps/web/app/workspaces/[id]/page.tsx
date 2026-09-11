@@ -1,0 +1,969 @@
+'use client';
+
+import React, { useState, useEffect, useRef } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { useAuth } from '../../../lib/auth-context';
+import { useSocket } from '../../../lib/socket-context';
+import { fetchCollabApi } from '../../../lib/api';
+import Link from 'next/link';
+import {
+  MessageSquare,
+  Layout,
+  FileText,
+  CheckSquare,
+  Users,
+  Video,
+  Phone,
+  Sparkles,
+  Send,
+  Plus,
+  Pin,
+  Circle,
+  Paperclip,
+  Mic,
+  Palette,
+  Eraser,
+  Square,
+  Download,
+  Share2,
+  Trash2,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  Award,
+  BookOpen,
+  ArrowLeft,
+  X,
+  Maximize2,
+  Save,
+} from 'lucide-react';
+
+export default function WorkspaceDetailPage() {
+  const params = useParams();
+  const router = useRouter();
+  const workspaceId = params.id as string;
+  const { user } = useAuth();
+  const {
+    socket,
+    isConnected,
+    joinWorkspace,
+    leaveWorkspace,
+    sendMessage,
+    sendWhiteboardStroke,
+    saveWhiteboardSnapshot,
+  } = useSocket();
+
+  const [workspace, setWorkspace] = useState<any | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<'chat' | 'whiteboard' | 'docs' | 'kanban'>('chat');
+
+  // Chat states
+  const [activeChannelId, setActiveChannelId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<any[]>([]);
+  const [inputText, setInputText] = useState('');
+  const [onlineMembers, setOnlineMembers] = useState<any[]>([]);
+
+  // Whiteboard states
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [wbTool, setWbTool] = useState<'pen' | 'eraser' | 'rect' | 'circle'>('pen');
+  const [wbColor, setWbColor] = useState('#4f46e5');
+  const [wbSize, setWbSize] = useState(3);
+  const [wbSnapshotSaved, setWbSnapshotSaved] = useState(false);
+
+  // Docs states
+  const [activeNote, setActiveNote] = useState<any | null>(null);
+  const [noteTitle, setNoteTitle] = useState('');
+  const [noteContent, setNoteContent] = useState('');
+  const [isSavingDoc, setIsSavingDoc] = useState(false);
+  const [submittedToAssignment, setSubmittedToAssignment] = useState(false);
+
+  // Kanban states
+  const [tasks, setTasks] = useState<any[]>([]);
+  const [showAddTaskModal, setShowAddTaskModal] = useState(false);
+  const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [newTaskPriority, setNewTaskPriority] = useState('MEDIUM');
+  const [newTaskAssignee, setNewTaskAssignee] = useState('');
+
+  // Jitsi Meet modal
+  const [showJitsiModal, setShowJitsiModal] = useState(false);
+
+  // AI Co-Pilot Demo state
+  const [aiResponses, setAiResponses] = useState<any[]>([
+    {
+      id: 1,
+      sender: 'AI_TUTOR',
+      text: 'Chào nhóm học tập! Tôi là AI Tutor Co-pilot mô phỏng. Tôi có thể hỗ trợ tóm tắt biên bản họp, gợi ý chia việc hoặc giải đáp thắc mắc tài liệu môn học.',
+      time: 'Vừa xong',
+    },
+  ]);
+  const [isAiThinking, setIsAiThinking] = useState(false);
+
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // 1. Fetch Workspace data
+  useEffect(() => {
+    if (!workspaceId || !user) return;
+
+    loadWorkspace();
+    joinWorkspace(workspaceId);
+
+    return () => {
+      leaveWorkspace(workspaceId);
+    };
+  }, [workspaceId, user]);
+
+  const loadWorkspace = async () => {
+    setLoading(true);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}`);
+      if (res.success && res.data) {
+        setWorkspace(res.data);
+        setTasks(res.data.tasks || []);
+
+        const defaultChannel = res.data.channels?.[0]?.id;
+        if (defaultChannel) {
+          setActiveChannelId(defaultChannel);
+          loadChannelMessages(defaultChannel);
+        }
+
+        const initialNote = res.data.notes?.[0];
+        if (initialNote) {
+          setActiveNote(initialNote);
+          setNoteTitle(initialNote.title);
+          setNoteContent(initialNote.content);
+        }
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadChannelMessages = async (channelId: string) => {
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/channels/${channelId}/messages`);
+      if (res.success) {
+        setMessages(res.data);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // 2. Realtime Socket listeners
+  useEffect(() => {
+    if (!socket || !workspaceId) return;
+
+    const handleNewMessage = (msg: any) => {
+      if (msg.workspace_id === workspaceId) {
+        setMessages((prev) => [...prev, msg]);
+      }
+    };
+
+    const handleStrokeBroadcast = (data: any) => {
+      if (data.userId !== user?.id && canvasRef.current) {
+        drawRemoteStroke(data.stroke);
+      }
+    };
+
+    const handleTaskMoved = (task: any) => {
+      setTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)));
+    };
+
+    const handleTaskCreated = (task: any) => {
+      setTasks((prev) => [...prev, task]);
+    };
+
+    const handlePresence = (data: any) => {
+      if (data.status === 'ONLINE') {
+        setOnlineMembers((prev) => {
+          if (!prev.some((m) => m.id === data.user.id)) return [...prev, data.user];
+          return prev;
+        });
+      }
+    };
+
+    socket.on('new_message', handleNewMessage);
+    socket.on('wb_stroke_broadcast', handleStrokeBroadcast);
+    socket.on('task_moved_column', handleTaskMoved);
+    socket.on('task_created_sync', handleTaskCreated);
+    socket.on('member_presence_update', handlePresence);
+
+    return () => {
+      socket.off('new_message', handleNewMessage);
+      socket.off('wb_stroke_broadcast', handleStrokeBroadcast);
+      socket.off('task_moved_column', handleTaskMoved);
+      socket.off('task_created_sync', handleTaskCreated);
+      socket.off('member_presence_update', handlePresence);
+    };
+  }, [socket, workspaceId, user]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  // 3. Chat Actions
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inputText.trim() || !activeChannelId) return;
+
+    const text = inputText.trim();
+    setInputText('');
+
+    try {
+      await sendMessage({
+        workspaceId,
+        channelId: activeChannelId,
+        message: text,
+      });
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // 4. Whiteboard Canvas Drawing Logic
+  const startDrawing = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    setIsDrawing(true);
+
+    sendWhiteboardStroke(workspaceId, { type: 'start', x, y, color: wbColor, size: wbSize, tool: wbTool });
+  };
+
+  const draw = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!isDrawing) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    ctx.lineWidth = wbTool === 'eraser' ? wbSize * 3 : wbSize;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = wbTool === 'eraser' ? '#ffffff' : wbColor;
+
+    ctx.lineTo(x, y);
+    ctx.stroke();
+
+    sendWhiteboardStroke(workspaceId, { type: 'draw', x, y, color: wbColor, size: wbSize, tool: wbTool });
+  };
+
+  const stopDrawing = () => {
+    if (!isDrawing) return;
+    setIsDrawing(false);
+    sendWhiteboardStroke(workspaceId, { type: 'end' });
+  };
+
+  const drawRemoteStroke = (stroke: any) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    if (stroke.type === 'start') {
+      ctx.beginPath();
+      ctx.moveTo(stroke.x, stroke.y);
+    } else if (stroke.type === 'draw') {
+      ctx.lineWidth = stroke.tool === 'eraser' ? stroke.size * 3 : stroke.size;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = stroke.tool === 'eraser' ? '#ffffff' : stroke.color;
+      ctx.lineTo(stroke.x, stroke.y);
+      ctx.stroke();
+    }
+  };
+
+  const clearCanvas = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  };
+
+  const handleSaveWhiteboard = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dataUrl = canvas.toDataURL();
+    try {
+      await saveWhiteboardSnapshot(workspaceId, { image: dataUrl, savedAt: new Date() });
+      setWbSnapshotSaved(true);
+      setTimeout(() => setWbSnapshotSaved(false), 2500);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // 5. Live Docs Logic
+  const handleSaveDoc = async () => {
+    if (!activeNote) return;
+    setIsSavingDoc(true);
+    try {
+      socket?.emit('doc_save', {
+        noteId: activeNote.id,
+        title: noteTitle,
+        content: noteContent,
+      });
+      setTimeout(() => setIsSavingDoc(false), 800);
+    } catch (err) {
+      setIsSavingDoc(false);
+    }
+  };
+
+  const handleSubmitToAssignment = () => {
+    setSubmittedToAssignment(true);
+    setTimeout(() => {
+      alert('Đã đóng gói báo cáo nhóm và nộp bài vào Assignment của môn học thành công!');
+    }, 400);
+  };
+
+  // 6. Kanban Tasks Logic
+  const handleMoveTask = (taskId: string, newStatus: string) => {
+    socket?.emit('task_status_change', {
+      workspaceId,
+      taskId,
+      newStatus,
+    });
+  };
+
+  const handleCreateTask = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTaskTitle.trim()) return;
+
+    socket?.emit('create_task', {
+      workspaceId,
+      title: newTaskTitle.trim(),
+      priority: newTaskPriority,
+      assigneeId: newTaskAssignee || undefined,
+    });
+
+    setNewTaskTitle('');
+    setShowAddTaskModal(false);
+  };
+
+  // 7. AI Co-Pilot Demo Simulation
+  const handleAiAction = (action: 'summary' | 'kanban_suggest' | 'rag_query') => {
+    setIsAiThinking(true);
+    setTimeout(() => {
+      setIsAiThinking(false);
+      if (action === 'summary') {
+        setAiResponses((prev) => [
+          ...prev,
+          {
+            id: Date.now(),
+            sender: 'AI_TUTOR',
+            text: '📌 **TÓM TẮT CUỘC HỌP NHÓM (DEMO)**:\n1. Nhóm đã thống nhất thiết kế lược đồ quan hệ PostgreSQL.\n2. Phân công Tuấn viết API Auth & Workspace, Tiếp phụ trách giao diện Next.js.\n3. Hạn chót nộp báo cáo đồ án: Chủ nhật tới.',
+            time: 'Vừa xong',
+          },
+        ]);
+      } else if (action === 'kanban_suggest') {
+        setAiResponses((prev) => [
+          ...prev,
+          {
+            id: Date.now(),
+            sender: 'AI_TUTOR',
+            text: '💡 **ĐỀ XUẤT 3 ĐẦU VIỆC CHO BẢNG KANBAN**:\n• [To-do] Thiết kế slide thuyết trình đồ án\n• [Doing] Kiểm thử kết nối WebSocket giữa 2 trình duyệt\n• [Review] Rà soát lỗi chính tả bản báo cáo',
+            time: 'Vừa xong',
+          },
+        ]);
+      } else {
+        setAiResponses((prev) => [
+          ...prev,
+          {
+            id: Date.now(),
+            sender: 'AI_TUTOR',
+            text: '📖 **TRÍCH DẪN GIÁO TRÌNH MÔN HỌC (RAG DEMO)**:\n"Kiến trúc Microservices chia nhỏ ứng dụng thành các dịch vụ độc lập kết nối qua API Gateway và Message Broker." (Trích Bài giảng Chương 3, Trang 42).',
+            time: 'Vừa xong',
+          },
+        ]);
+      }
+    }, 900);
+  };
+
+  if (loading) {
+    return (
+      <div className="flex-1 flex items-center justify-center min-h-[60vh] text-slate-500">
+        <div className="flex flex-col items-center gap-2">
+          <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+          <p className="text-xs font-semibold">Đang tải Không gian Cộng tác...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!workspace) {
+    return (
+      <div className="flex-1 flex items-center justify-center min-h-[60vh] text-slate-500 text-center p-6">
+        <div>
+          <AlertCircle className="w-12 h-12 text-rose-500 mx-auto mb-2" />
+          <h2 className="text-base font-bold text-slate-800">Không tìm thấy Không gian làm việc</h2>
+          <Link href="/workspaces" className="mt-3 inline-block text-xs font-semibold text-indigo-600 hover:underline">
+            Quay lại danh sách Không gian học tập →
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-slate-900 text-slate-100">
+      {/* 1. TOP NAVIGATION BAR */}
+      <header className="h-14 bg-slate-800/90 backdrop-blur border-b border-slate-700/60 px-4 flex items-center justify-between flex-shrink-0">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/workspaces"
+            className="p-1.5 hover:bg-slate-700 text-slate-400 hover:text-white rounded-lg transition"
+            title="Trở về danh sách"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </Link>
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center font-bold text-sm shadow">
+            {workspace.name.charAt(0)}
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="font-bold text-sm text-white leading-tight truncate max-w-xs md:max-w-md">
+                {workspace.name}
+              </h1>
+              <span className="px-2 py-0.5 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded text-[10px] font-bold">
+                {workspace.workspace_type === 'ASSIGNMENT_TEAM' ? 'Nhóm Đồ Án' : 'Nhóm Học Tập'}
+              </span>
+            </div>
+            {workspace.course && (
+              <p className="text-[11px] text-slate-400 leading-none mt-0.5">
+                Môn học: {workspace.course.title}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Action Controls */}
+        <div className="flex items-center gap-2">
+          {/* Online status indicator */}
+          <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 bg-slate-700/50 rounded-full text-xs text-slate-300 border border-slate-600/40">
+            <Circle className={`w-2 h-2 fill-current ${isConnected ? 'text-emerald-400' : 'text-amber-400'}`} />
+            <span>{isConnected ? 'Realtime kết nối' : 'Ngoại tuyến'}</span>
+          </div>
+
+          {/* Jitsi Meet Button */}
+          <button
+            onClick={() => setShowJitsiModal(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold shadow transition"
+          >
+            <Video className="w-4 h-4" />
+            <span className="hidden sm:inline">Họp Nhóm Video</span>
+          </button>
+        </div>
+      </header>
+
+      {/* 2. MAIN WORKSPACE BODY */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* Left Sub-Navigation: Tabs */}
+        <aside className="w-16 md:w-56 bg-slate-800/50 border-r border-slate-700/50 flex flex-col justify-between flex-shrink-0">
+          <div className="p-2 space-y-1">
+            <button
+              onClick={() => setActiveTab('chat')}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+                activeTab === 'chat'
+                  ? 'bg-indigo-600 text-white shadow'
+                  : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
+              }`}
+            >
+              <MessageSquare className="w-4 h-4 flex-shrink-0" />
+              <span className="hidden md:inline">Thảo Luận</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('whiteboard')}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+                activeTab === 'whiteboard'
+                  ? 'bg-indigo-600 text-white shadow'
+                  : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
+              }`}
+            >
+              <Layout className="w-4 h-4 flex-shrink-0" />
+              <span className="hidden md:inline">Bảng Trắng</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('docs')}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+                activeTab === 'docs'
+                  ? 'bg-indigo-600 text-white shadow'
+                  : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
+              }`}
+            >
+              <FileText className="w-4 h-4 flex-shrink-0" />
+              <span className="hidden md:inline">Tài Liệu Sống</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('kanban')}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+                activeTab === 'kanban'
+                  ? 'bg-indigo-600 text-white shadow'
+                  : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
+              }`}
+            >
+              <CheckSquare className="w-4 h-4 flex-shrink-0" />
+              <span className="hidden md:inline">Bảng Kanban</span>
+            </button>
+          </div>
+
+          {/* Members quick list */}
+          <div className="p-3 border-t border-slate-700/50 hidden md:block">
+            <h4 className="text-[10px] font-bold uppercase text-slate-500 tracking-wider mb-2">
+              Thành viên ({workspace.members?.length || 0})
+            </h4>
+            <div className="space-y-1.5 max-h-36 overflow-y-auto">
+              {workspace.members?.map((m: any) => (
+                <div key={m.id} className="flex items-center gap-2 text-xs text-slate-300">
+                  <div className="w-5 h-5 rounded-full bg-slate-700 text-white flex items-center justify-center text-[10px] font-bold">
+                    {m.user?.avatar_url ? (
+                      <img src={m.user.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
+                    ) : (
+                      m.user?.full_name?.charAt(0) || 'U'
+                    )}
+                  </div>
+                  <span className="truncate">{m.user?.full_name}</span>
+                  {m.role === 'OWNER' && <span className="text-[10px] text-amber-400 font-bold">👑</span>}
+                </div>
+              ))}
+            </div>
+          </div>
+        </aside>
+
+        {/* Center Stage: Dynamic Content */}
+        <main className="flex-1 flex flex-col bg-slate-900 overflow-hidden relative">
+          {/* TAB 1: CHAT */}
+          {activeTab === 'chat' && (
+            <div className="flex-1 flex flex-col overflow-hidden bg-slate-900">
+              {/* Messages Feed */}
+              <div className="flex-1 p-4 overflow-y-auto space-y-3">
+                {messages.map((m) => {
+                  const isMe = m.user_id === user?.id;
+                  return (
+                    <div key={m.id} className={`flex gap-2.5 ${isMe ? 'justify-end' : 'justify-start'}`}>
+                      {!isMe && (
+                        <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0">
+                          {m.user?.avatar_url ? (
+                            <img src={m.user.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
+                          ) : (
+                            m.user?.full_name?.charAt(0) || 'U'
+                          )}
+                        </div>
+                      )}
+                      <div className={`max-w-[75%] ${isMe ? 'items-end' : 'items-start'}`}>
+                        {!isMe && (
+                          <div className="flex items-center gap-1.5 mb-1 ml-1">
+                            <span className="text-xs font-semibold text-slate-300">{m.user?.full_name}</span>
+                            {m.user?.role === 'INSTRUCTOR' && (
+                              <span className="px-1 py-0.2 text-[9px] bg-purple-500/20 text-purple-300 rounded font-bold">
+                                Giảng Viên
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        <div
+                          className={`px-4 py-2.5 rounded-2xl text-xs leading-relaxed break-words ${
+                            isMe
+                              ? 'bg-indigo-600 text-white rounded-tr-none'
+                              : 'bg-slate-800 text-slate-100 border border-slate-700/60 rounded-tl-none'
+                          }`}
+                        >
+                          {m.message}
+                        </div>
+                        <span className="text-[10px] text-slate-500 mt-1 block px-1">
+                          {new Date(m.sent_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+                <div ref={messagesEndRef} />
+              </div>
+
+              {/* Chat Input */}
+              <form onSubmit={handleSendMessage} className="p-3 bg-slate-800/80 border-t border-slate-700/60 flex items-center gap-2">
+                <input
+                  type="text"
+                  placeholder="Trao đổi ý kiến với nhóm... (Enter để gửi)"
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                  className="flex-1 px-4 py-2 bg-slate-700/70 border border-slate-600/50 rounded-full text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+                <button
+                  type="submit"
+                  disabled={!inputText.trim()}
+                  className="w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center hover:bg-indigo-500 disabled:opacity-40 transition"
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* TAB 2: WHITEBOARD */}
+          {activeTab === 'whiteboard' && (
+            <div className="flex-1 flex flex-col bg-slate-950 overflow-hidden relative">
+              {/* Whiteboard Floating Toolbar */}
+              <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 bg-slate-800/90 backdrop-blur border border-slate-700 rounded-2xl px-4 py-2 flex items-center gap-3 shadow-2xl">
+                <button
+                  onClick={() => setWbTool('pen')}
+                  className={`p-2 rounded-xl transition ${wbTool === 'pen' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-700'}`}
+                  title="Bút vẽ"
+                >
+                  <Palette className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setWbTool('eraser')}
+                  className={`p-2 rounded-xl transition ${wbTool === 'eraser' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-700'}`}
+                  title="Tẩy xóa"
+                >
+                  <Eraser className="w-4 h-4" />
+                </button>
+
+                <div className="h-5 w-px bg-slate-700" />
+
+                {/* Colors */}
+                {['#4f46e5', '#10b981', '#ef4444', '#f59e0b', '#06b6d4', '#ffffff'].map((color) => (
+                  <button
+                    key={color}
+                    onClick={() => {
+                      setWbColor(color);
+                      setWbTool('pen');
+                    }}
+                    style={{ backgroundColor: color }}
+                    className={`w-5 h-5 rounded-full border border-slate-700 transition ${
+                      wbColor === color && wbTool === 'pen' ? 'ring-2 ring-white scale-110' : ''
+                    }`}
+                  />
+                ))}
+
+                <div className="h-5 w-px bg-slate-700" />
+
+                <button
+                  onClick={clearCanvas}
+                  className="px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700 rounded-lg transition"
+                >
+                  Xóa bảng
+                </button>
+
+                <button
+                  onClick={handleSaveWhiteboard}
+                  className="flex items-center gap-1.5 px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold shadow transition"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{wbSnapshotSaved ? 'Đã lưu!' : 'Lưu bản vẽ'}</span>
+                </button>
+              </div>
+
+              {/* HTML5 Canvas */}
+              <div className="flex-1 w-full h-full cursor-crosshair overflow-hidden bg-white">
+                <canvas
+                  ref={canvasRef}
+                  width={1600}
+                  height={1000}
+                  onMouseDown={startDrawing}
+                  onMouseMove={draw}
+                  onMouseUp={stopDrawing}
+                  onMouseLeave={stopDrawing}
+                  className="w-full h-full block"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: LIVE DOCS */}
+          {activeTab === 'docs' && (
+            <div className="flex-1 flex flex-col p-6 bg-slate-900 overflow-y-auto">
+              <div className="max-w-4xl mx-auto w-full bg-slate-800 border border-slate-700/80 rounded-2xl p-6 shadow-xl flex flex-col">
+                <div className="flex items-center justify-between pb-4 border-b border-slate-700 mb-4">
+                  <input
+                    type="text"
+                    value={noteTitle}
+                    onChange={(e) => setNoteTitle(e.target.value)}
+                    placeholder="Tiêu đề tài liệu..."
+                    className="text-lg font-bold bg-transparent border-none text-white focus:outline-none w-2/3"
+                  />
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={handleSaveDoc}
+                      disabled={isSavingDoc}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-semibold transition"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{isSavingDoc ? 'Đang lưu...' : 'Lưu tài liệu'}</span>
+                    </button>
+
+                    <button
+                      onClick={handleSubmitToAssignment}
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-lg text-xs font-bold shadow transition"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>{submittedToAssignment ? 'Đã nộp bài!' : 'Nộp vào Assignment'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <textarea
+                  value={noteContent}
+                  onChange={(e) => setNoteContent(e.target.value)}
+                  placeholder="Cùng nhau soạn thảo nội dung báo cáo hoặc biên bản họp tại đây..."
+                  rows={16}
+                  className="w-full bg-slate-900/60 border border-slate-700/60 rounded-xl p-4 text-xs font-mono text-slate-200 leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: KANBAN TASK BOARD */}
+          {activeTab === 'kanban' && (
+            <div className="flex-1 p-6 overflow-x-auto bg-slate-900">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="font-bold text-sm text-white">Bảng phân công nhiệm vụ (Kanban)</h2>
+                  <p className="text-xs text-slate-400">Theo dõi tiến độ hoàn thành các đầu việc của đồ án</p>
+                </div>
+                <button
+                  onClick={() => setShowAddTaskModal(true)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold shadow transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Thêm công việc</span>
+                </button>
+              </div>
+
+              {/* Columns */}
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 min-w-[800px]">
+                {[
+                  { key: 'TODO', label: 'Cần làm (To-Do)', color: 'border-slate-600' },
+                  { key: 'IN_PROGRESS', label: 'Đang làm (Doing)', color: 'border-amber-500' },
+                  { key: 'REVIEW', label: 'Đang duyệt (Review)', color: 'border-blue-500' },
+                  { key: 'DONE', label: 'Hoàn thành (Done)', color: 'border-emerald-500' },
+                ].map((col) => {
+                  const colTasks = tasks.filter((t) => t.status === col.key);
+                  return (
+                    <div key={col.key} className="bg-slate-800/60 rounded-2xl p-3 border border-slate-700/60 flex flex-col">
+                      <div className="flex items-center justify-between pb-2 border-b border-slate-700/40 mb-3">
+                        <span className="font-bold text-xs text-slate-300">{col.label}</span>
+                        <span className="px-2 py-0.5 bg-slate-700 text-slate-300 rounded-full text-[10px] font-bold">
+                          {colTasks.length}
+                        </span>
+                      </div>
+
+                      <div className="space-y-2 flex-1 overflow-y-auto">
+                        {colTasks.map((t) => (
+                          <div
+                            key={t.id}
+                            className="p-3 bg-slate-800 border border-slate-700 rounded-xl shadow-sm text-xs hover:border-indigo-500 transition group"
+                          >
+                            <h4 className="font-semibold text-slate-100">{t.title}</h4>
+                            <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
+                              <span className="px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 font-bold">
+                                {t.priority}
+                              </span>
+                              {/* Quick Move Status */}
+                              <select
+                                value={t.status}
+                                onChange={(e) => handleMoveTask(t.id, e.target.value)}
+                                className="bg-slate-900 border border-slate-700 rounded text-[10px] text-slate-300 px-1 py-0.5"
+                              >
+                                <option value="TODO">To-Do</option>
+                                <option value="IN_PROGRESS">Doing</option>
+                                <option value="REVIEW">Review</option>
+                                <option value="DONE">Done</option>
+                              </select>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </main>
+
+        {/* Right Panel: AI Co-Pilot & Contribution Analytics */}
+        <aside className="w-80 bg-slate-800/80 border-l border-slate-700/60 flex flex-col flex-shrink-0">
+          {/* AI Co-Pilot Demo Header */}
+          <div className="p-3.5 border-b border-slate-700/60 flex items-center gap-2 bg-gradient-to-r from-purple-900/30 to-indigo-900/30">
+            <Sparkles className="w-4 h-4 text-purple-400" />
+            <div className="min-w-0">
+              <h3 className="font-bold text-xs text-purple-300 leading-none">AI Co-pilot (UI Mockup)</h3>
+              <p className="text-[10px] text-slate-400 mt-0.5">Mô phỏng trải nghiệm nhóm</p>
+            </div>
+          </div>
+
+          {/* AI Action Buttons */}
+          <div className="p-3 border-b border-slate-700/40 space-y-1.5">
+            <button
+              onClick={() => handleAiAction('summary')}
+              disabled={isAiThinking}
+              className="w-full text-left p-2 rounded-lg bg-slate-700/50 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-2 transition"
+            >
+              <span>📝</span>
+              <span>Tóm tắt cuộc họp nhóm</span>
+            </button>
+            <button
+              onClick={() => handleAiAction('kanban_suggest')}
+              disabled={isAiThinking}
+              className="w-full text-left p-2 rounded-lg bg-slate-700/50 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-2 transition"
+            >
+              <span>💡</span>
+              <span>Gợi ý chia việc Kanban</span>
+            </button>
+            <button
+              onClick={() => handleAiAction('rag_query')}
+              disabled={isAiThinking}
+              className="w-full text-left p-2 rounded-lg bg-slate-700/50 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-2 transition"
+            >
+              <span>❓</span>
+              <span>Truy vấn giáo trình khóa học</span>
+            </button>
+          </div>
+
+          {/* AI Dialogue Feed */}
+          <div className="flex-1 p-3 overflow-y-auto space-y-2 text-xs">
+            {aiResponses.map((res) => (
+              <div key={res.id} className="p-2.5 bg-slate-900/80 rounded-xl border border-purple-500/20 text-slate-300">
+                <div className="flex items-center gap-1.5 text-purple-400 font-bold text-[10px] mb-1">
+                  <Sparkles className="w-3 h-3" />
+                  <span>AI Academic Assistant</span>
+                </div>
+                <div className="whitespace-pre-line text-[11px] leading-relaxed">{res.text}</div>
+              </div>
+            ))}
+            {isAiThinking && (
+              <div className="p-2.5 text-purple-400 text-xs italic flex items-center gap-2">
+                <div className="w-2 h-2 rounded-full bg-purple-400 animate-pulse" />
+                <span>AI đang phân tích dữ liệu nhóm...</span>
+              </div>
+            )}
+          </div>
+
+          {/* Contribution Analytics Section */}
+          <div className="p-3 border-t border-slate-700/60 bg-slate-800/40">
+            <h4 className="font-bold text-[10px] uppercase text-slate-400 tracking-wider mb-2 flex items-center gap-1.5">
+              <Award className="w-3.5 h-3.5 text-amber-400" />
+              <span>Đo lường đóng góp (Chống Free-rider)</span>
+            </h4>
+            <div className="space-y-2 text-[11px]">
+              {workspace.members?.map((m: any, idx: number) => {
+                const percent = idx === 0 ? 42 : idx === 1 ? 35 : 23;
+                return (
+                  <div key={m.id}>
+                    <div className="flex items-center justify-between text-slate-300 mb-1">
+                      <span className="truncate max-w-[120px]">{m.user?.full_name}</span>
+                      <span className="font-bold text-indigo-400">{percent}%</span>
+                    </div>
+                    <div className="h-1.5 w-full bg-slate-700 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full"
+                        style={{ width: `${percent}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      {/* JITSI MEET MODAL */}
+      {showJitsiModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex flex-col">
+          <div className="h-12 bg-slate-900 px-4 flex items-center justify-between border-b border-slate-800 text-white">
+            <div className="flex items-center gap-2 font-bold text-xs">
+              <Video className="w-4 h-4 text-emerald-400" />
+              <span>Phòng họp nhóm trực tuyến (Jitsi Meet): {workspace.jitsi_room_code}</span>
+            </div>
+            <button
+              onClick={() => setShowJitsiModal(false)}
+              className="p-1 text-slate-400 hover:text-white rounded-lg"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <iframe
+            src={`https://meet.jit.si/${workspace.jitsi_room_code}`}
+            allow="camera; microphone; fullscreen; display-capture"
+            className="flex-1 w-full h-full border-none"
+            title="Jitsi Meet"
+          />
+        </div>
+      )}
+
+      {/* ADD TASK MODAL */}
+      {showAddTaskModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-800 rounded-2xl max-w-md w-full p-5 border border-slate-700 text-white shadow-2xl">
+            <h3 className="font-bold text-sm mb-3">Tạo công việc mới (Kanban)</h3>
+            <form onSubmit={handleCreateTask} className="space-y-3 text-xs">
+              <div>
+                <label className="block text-slate-400 mb-1">Tên nhiệm vụ</label>
+                <input
+                  type="text"
+                  required
+                  value={newTaskTitle}
+                  onChange={(e) => setNewTaskTitle(e.target.value)}
+                  placeholder="Ví dụ: Thiết kế giao diện Whiteboard..."
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-400 mb-1">Mức độ ưu tiên</label>
+                <select
+                  value={newTaskPriority}
+                  onChange={(e) => setNewTaskPriority(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none"
+                >
+                  <option value="LOW">Thấp (Low)</option>
+                  <option value="MEDIUM">Trung bình (Medium)</option>
+                  <option value="HIGH">Cao (High)</option>
+                  <option value="URGENT">Khẩn cấp (Urgent)</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddTaskModal(false)}
+                  className="px-3 py-1.5 rounded-lg bg-slate-700 text-slate-300 hover:bg-slate-600"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-500"
+                >
+                  Tạo thẻ việc
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -111,16 +111,38 @@ export default function Navbar() {
           )}
 
           {user && (
-            <Link
-              href="/profile"
-              className={`px-3 py-1.5 rounded-xl transition-all ${
-                isActive('/profile')
-                  ? 'text-slate-900 bg-slate-100 font-bold shadow-sm border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
-            >
-              Hồ sơ
-            </Link>
+            <>
+              <Link
+                href="/workspaces"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
+                  isActive('/workspaces')
+                    ? 'text-indigo-700 bg-indigo-50 font-bold shadow-sm border border-indigo-200/70'
+                    : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-50'
+                }`}
+              >
+                <span>Nhóm Học Tập</span>
+              </Link>
+              <Link
+                href="/messages"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
+                  isActive('/messages')
+                    ? 'text-indigo-700 bg-indigo-50 font-bold shadow-sm border border-indigo-200/70'
+                    : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-50'
+                }`}
+              >
+                <span>Tin Nhắn</span>
+              </Link>
+              <Link
+                href="/profile"
+                className={`px-3 py-1.5 rounded-xl transition-all ${
+                  isActive('/profile')
+                    ? 'text-slate-900 bg-slate-100 font-bold shadow-sm border border-slate-200'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                Hồ sơ
+              </Link>
+            </>
           )}
         </nav>
 
