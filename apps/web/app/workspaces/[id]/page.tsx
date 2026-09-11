@@ -1172,7 +1172,11 @@ export default function WorkspaceDetailPage() {
               )}
 
               {/* Messages Feed */}
-              <div className="flex-1 p-4 overflow-y-auto overflow-x-hidden space-y-3">
+              {/* pt-10 (instead of a plain p-4 top) reserves room for the hover toolbar of the
+                  first message, which sits -top-9 above its row — without it, that toolbar
+                  renders past this container's top edge and gets clipped/hidden behind the
+                  pinned banner above. */}
+              <div className="flex-1 px-4 pb-4 pt-10 overflow-y-auto overflow-x-hidden space-y-3">
                 {messages.map((m) => {
                   const isMe = m.user_id === user?.id;
                   const isDeleted = m.is_deleted;
