@@ -973,6 +973,13 @@ export default function MessagesPage() {
     conv?.members?.some((m: any) => m.user_id === user?.id && (m.role === 'OWNER' || m.role === 'DEPUTY'));
   const isConvOwner = (conv: any) => conv?.members?.some((m: any) => m.user_id === user?.id && m.role === 'OWNER');
 
+  // A chat synced to a COURSE_GROUP workspace mirrors that workspace's identity — its name
+  // should only ever come from the course (edited on the workspace side, not here), so renaming
+  // it via chat settings would silently desync the two. Chats linked to a self-created
+  // workspace (ASSIGNMENT_TEAM/STUDY_POD) or not linked to any workspace can still be edited.
+  const canEditGroupIdentity = (conv: any) =>
+    conv?.type === 'GROUP' && isConvManager(conv) && conv?.workspace?.workspace_type !== 'COURSE_GROUP';
+
   const loadPendingConvMembers = async (convId: string) => {
     try {
       const res = await fetchCollabApi(`/api/conversations/${convId}/members/pending`);
@@ -2081,12 +2088,12 @@ export default function MessagesPage() {
                 />
                 <button
                   type="button"
-                  disabled={!(selectedConv.type === 'GROUP' && isConvManager(selectedConv)) || uploadingGroupAvatar}
+                  disabled={!canEditGroupIdentity(selectedConv) || uploadingGroupAvatar}
                   onClick={() => groupAvatarInputRef.current?.click()}
                   className={`relative w-20 h-20 mx-auto rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-2xl shadow-md mb-3 overflow-hidden group/avatar ${
-                    selectedConv.type === 'GROUP' && isConvManager(selectedConv) ? 'cursor-pointer' : 'cursor-default'
+                    canEditGroupIdentity(selectedConv) ? 'cursor-pointer' : 'cursor-default'
                   }`}
-                  title={selectedConv.type === 'GROUP' && isConvManager(selectedConv) ? 'Đổi ảnh đại diện nhóm' : undefined}
+                  title={canEditGroupIdentity(selectedConv) ? 'Đổi ảnh đại diện nhóm' : undefined}
                 >
                   {selectedConv.avatar_url ? (
                     <img src={selectedConv.avatar_url} alt="" className="w-full h-full object-cover" />
@@ -2095,14 +2102,14 @@ export default function MessagesPage() {
                   ) : (
                     selectedConv.title?.charAt(0) || 'U'
                   )}
-                  {selectedConv.type === 'GROUP' && isConvManager(selectedConv) && (
+                  {canEditGroupIdentity(selectedConv) && (
                     <span className="absolute inset-0 bg-black/50 opacity-0 group-hover/avatar:opacity-100 transition flex items-center justify-center">
                       <Pencil className="w-5 h-5 text-white" />
                     </span>
                   )}
                 </button>
 
-                {selectedConv.type === 'GROUP' && isConvManager(selectedConv) ? (
+                {canEditGroupIdentity(selectedConv) ? (
                   isEditingGroupName ? (
                     <div className="flex items-center gap-1.5 justify-center">
                       <input
