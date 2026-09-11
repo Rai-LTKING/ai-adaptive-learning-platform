@@ -996,7 +996,7 @@ export default function MessagesPage() {
           )}
 
           {/* Messages Feed */}
-          <div ref={messagesContainerRef} className="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50/50">
+          <div ref={messagesContainerRef} className="flex-1 p-4 overflow-y-auto overflow-x-hidden space-y-3 bg-slate-50/50">
             {messages.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-slate-400">
                 <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2 shadow-xs">
@@ -1015,7 +1015,7 @@ export default function MessagesPage() {
                 return (
                   <div
                     key={m.id}
-                    className={`group flex gap-2.5 relative ${isMe ? 'justify-end' : 'justify-start'}`}
+                    className={`group flex gap-2.5 relative min-w-0 ${isMe ? 'justify-end' : 'justify-start'}`}
                   >
                     {!isMe && (
                       <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 shadow-xs overflow-hidden">
@@ -1027,7 +1027,7 @@ export default function MessagesPage() {
                       </div>
                     )}
 
-                    <div className={`max-w-[75%] sm:max-w-[65%] flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
+                    <div className={`min-w-0 max-w-[75%] sm:max-w-[65%] flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                       {!isMe && (
                         <span className="text-[11px] font-semibold text-slate-600 mb-1 ml-1">
                           {m.user?.full_name}
@@ -1051,7 +1051,7 @@ export default function MessagesPage() {
                       {/* Message Content Bubble or Poll Card */}
                       {m.type === 'POLL' && m.poll ? (
                         /* Interactive Poll Card */
-                        <div className="w-full min-w-[280px] sm:min-w-[340px] bg-white border border-slate-200 rounded-2xl p-4 shadow-sm text-slate-800">
+                        <div className="w-full bg-white border border-slate-200 rounded-2xl p-4 shadow-sm text-slate-800">
                           <div className="flex items-center gap-2 mb-2">
                             <span className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600">
                               <BarChart2 className="w-4 h-4" />
