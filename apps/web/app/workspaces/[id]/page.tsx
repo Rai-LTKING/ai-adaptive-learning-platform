@@ -36,6 +36,7 @@ import {
   X,
   Maximize2,
   Save,
+  BarChart3,
 } from 'lucide-react';
 
 export default function WorkspaceDetailPage() {
@@ -58,6 +59,7 @@ export default function WorkspaceDetailPage() {
     sendDocDelta,
     sendDocSelectionChange,
     sendMeetingInitiate,
+    castVote,
   } = useSocket();
 
   const [workspace, setWorkspace] = useState<any | null>(null);
@@ -66,7 +68,7 @@ export default function WorkspaceDetailPage() {
   const [joinRequestSent, setJoinRequestSent] = useState(false);
   const [requestingJoin, setRequestingJoin] = useState(false);
   const [pendingMembers, setPendingMembers] = useState<any[]>([]);
-  const [activeTab, setActiveTab] = useState<'chat' | 'whiteboard' | 'docs' | 'kanban'>('chat');
+  const [activeTab, setActiveTab] = useState<'chat' | 'whiteboard' | 'docs' | 'kanban' | 'polls'>('chat');
 
   // Chat states
   const [activeChannelId, setActiveChannelId] = useState<string | null>(null);
@@ -95,6 +97,14 @@ export default function WorkspaceDetailPage() {
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState('MEDIUM');
   const [newTaskAssignee, setNewTaskAssignee] = useState('');
+
+  // Polls states
+  const [polls, setPolls] = useState<any[]>([]);
+  const [showCreatePollModal, setShowCreatePollModal] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
+  const [pollIsMultiple, setPollIsMultiple] = useState(false);
+  const [isSubmittingPoll, setIsSubmittingPoll] = useState(false);
 
   // Jitsi Meet modal
   const [showJitsiModal, setShowJitsiModal] = useState(false);
@@ -168,6 +178,8 @@ export default function WorkspaceDetailPage() {
         if (isManager) {
           loadPendingMembers();
         }
+
+        loadPolls();
       }
     } catch (err: any) {
       console.error(err);
@@ -227,6 +239,72 @@ export default function WorkspaceDetailPage() {
     } catch (err: any) {
       alert(err.message || 'Không thể từ chối thành viên.');
     }
+  };
+
+  const loadPolls = async () => {
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/polls`);
+      if (res.success) setPolls(res.data || []);
+    } catch (err) {
+      // Non-critical
+    }
+  };
+
+  const handleAddPollOption = () => {
+    if (pollOptions.length < 6) setPollOptions([...pollOptions, '']);
+  };
+
+  const handlePollOptionChange = (index: number, value: string) => {
+    const updated = [...pollOptions];
+    updated[index] = value;
+    setPollOptions(updated);
+  };
+
+  const handleRemovePollOption = (index: number) => {
+    if (pollOptions.length > 2) setPollOptions(pollOptions.filter((_, i) => i !== index));
+  };
+
+  const handleCreatePollSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pollQuestion.trim()) {
+      alert('Vui lòng nhập câu hỏi bình chọn.');
+      return;
+    }
+    const cleanOptions = pollOptions.map((o) => o.trim()).filter((o) => o.length > 0);
+    if (cleanOptions.length < 2) {
+      alert('Vui lòng nhập ít nhất 2 phương án bình chọn.');
+      return;
+    }
+
+    setIsSubmittingPoll(true);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/polls`, {
+        method: 'POST',
+        body: JSON.stringify({
+          question: pollQuestion.trim(),
+          options: cleanOptions,
+          is_multiple_choice: pollIsMultiple,
+        }),
+      });
+
+      if (res.success) {
+        setPolls((prev) => [res.data, ...prev]);
+        setShowCreatePollModal(false);
+        setPollQuestion('');
+        setPollOptions(['', '']);
+        setPollIsMultiple(false);
+      } else {
+        alert(res.message || 'Không thể tạo cuộc bình chọn.');
+      }
+    } catch (err: any) {
+      alert(err.message || 'Lỗi khi tạo bình chọn.');
+    } finally {
+      setIsSubmittingPoll(false);
+    }
+  };
+
+  const handleVotePoll = (pollId: string, optionId: string) => {
+    castVote({ pollId, optionId, workspaceId });
   };
 
   const loadChannelMessages = async (channelId: string) => {
@@ -304,6 +382,15 @@ export default function WorkspaceDetailPage() {
       );
     };
 
+    const handlePollCreated = (poll: any) => {
+      setPolls((prev) => (prev.some((p) => p.id === poll.id) ? prev : [poll, ...prev]));
+    };
+
+    const handlePollResultsUpdated = (data: { poll: any }) => {
+      if (!data?.poll) return;
+      setPolls((prev) => prev.map((p) => (p.id === data.poll.id ? data.poll : p)));
+    };
+
     socket.on('new_message', handleNewMessage);
     socket.on('wb_stroke_broadcast', handleStrokeBroadcast);
     socket.on('task_moved_column', handleTaskMoved);
@@ -312,6 +399,8 @@ export default function WorkspaceDetailPage() {
     socket.on('user_typing_status', handleTypingStatus);
     socket.on('member_added', handleMemberAdded);
     socket.on('member_removed', handleMemberRemoved);
+    socket.on('poll_created', handlePollCreated);
+    socket.on('poll_results_updated', handlePollResultsUpdated);
 
     return () => {
       socket.off('new_message', handleNewMessage);
@@ -322,6 +411,8 @@ export default function WorkspaceDetailPage() {
       socket.off('user_typing_status', handleTypingStatus);
       socket.off('member_added', handleMemberAdded);
       socket.off('member_removed', handleMemberRemoved);
+      socket.off('poll_created', handlePollCreated);
+      socket.off('poll_results_updated', handlePollResultsUpdated);
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     };
   }, [socket, workspaceId, user]);
@@ -717,6 +808,18 @@ export default function WorkspaceDetailPage() {
               <CheckSquare className="w-4 h-4 flex-shrink-0" />
               <span className="hidden md:inline">Bảng Kanban</span>
             </button>
+
+            <button
+              onClick={() => setActiveTab('polls')}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+                activeTab === 'polls'
+                  ? 'bg-indigo-600 text-white shadow'
+                  : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
+              }`}
+            >
+              <BarChart3 className="w-4 h-4 flex-shrink-0" />
+              <span className="hidden md:inline">Bình Chọn</span>
+            </button>
           </div>
 
           {/* Pending join requests (managers only) */}
@@ -1038,6 +1141,83 @@ export default function WorkspaceDetailPage() {
               </div>
             </div>
           )}
+
+          {/* TAB 5: POLLS */}
+          {activeTab === 'polls' && (
+            <div className="flex-1 p-6 overflow-y-auto bg-slate-900">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="font-bold text-sm text-white">Bình chọn nhóm</h2>
+                  <p className="text-xs text-slate-400">Lấy ý kiến nhanh từ các thành viên trong nhóm</p>
+                </div>
+                <button
+                  onClick={() => setShowCreatePollModal(true)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold shadow transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Tạo bình chọn</span>
+                </button>
+              </div>
+
+              {polls.length === 0 ? (
+                <div className="py-16 text-center text-slate-500">
+                  <BarChart3 className="w-10 h-10 mx-auto mb-2 text-slate-600" />
+                  <p className="text-xs">Chưa có cuộc bình chọn nào trong nhóm.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {polls.map((poll) => {
+                    const totalVotes = poll.options.reduce(
+                      (sum: number, o: any) => sum + (o.votes?.length || 0),
+                      0
+                    );
+                    const myUserId = user?.id;
+                    return (
+                      <div key={poll.id} className="bg-slate-800 border border-slate-700 rounded-2xl p-4">
+                        <div className="flex items-center gap-2 mb-1">
+                          <BarChart3 className="w-4 h-4 text-indigo-400" />
+                          {poll.is_multiple_choice && (
+                            <span className="text-[9px] px-1.5 py-0.5 bg-slate-700 text-slate-300 rounded font-bold">
+                              Nhiều lựa chọn
+                            </span>
+                          )}
+                        </div>
+                        <h4 className="font-bold text-sm text-white mb-3">{poll.question}</h4>
+                        <div className="space-y-2">
+                          {poll.options.map((opt: any) => {
+                            const voteCount = opt.votes?.length || 0;
+                            const percent = totalVotes > 0 ? Math.round((voteCount / totalVotes) * 100) : 0;
+                            const hasVoted = opt.votes?.some((v: any) => v.user_id === myUserId);
+                            return (
+                              <button
+                                key={opt.id}
+                                onClick={() => handleVotePoll(poll.id, opt.id)}
+                                className={`w-full text-left relative overflow-hidden rounded-xl border px-3 py-2 text-xs transition ${
+                                  hasVoted
+                                    ? 'border-indigo-500 bg-indigo-500/10 text-indigo-200'
+                                    : 'border-slate-700 hover:border-slate-500 text-slate-300'
+                                }`}
+                              >
+                                <div
+                                  className="absolute inset-y-0 left-0 bg-indigo-500/10"
+                                  style={{ width: `${percent}%` }}
+                                />
+                                <div className="relative flex items-center justify-between">
+                                  <span>{opt.option_text}</span>
+                                  <span className="font-bold">{percent}% ({voteCount})</span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <p className="text-[10px] text-slate-500 mt-2">{totalVotes} lượt bình chọn</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </main>
 
         {/* Right Panel: AI Co-Pilot & Contribution Analytics */}
@@ -1218,6 +1398,101 @@ export default function WorkspaceDetailPage() {
                   className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-500"
                 >
                   Tạo thẻ việc
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* CREATE POLL MODAL */}
+      {showCreatePollModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-800 rounded-2xl max-w-md w-full p-5 border border-slate-700 text-white shadow-2xl">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-bold text-sm flex items-center gap-2">
+                <BarChart3 className="w-4 h-4 text-indigo-400" />
+                Tạo bình chọn nhóm
+              </h3>
+              <button
+                onClick={() => setShowCreatePollModal(false)}
+                className="text-slate-400 hover:text-slate-200"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleCreatePollSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="block text-slate-400 mb-1">Câu hỏi bình chọn</label>
+                <input
+                  type="text"
+                  required
+                  value={pollQuestion}
+                  onChange={(e) => setPollQuestion(e.target.value)}
+                  placeholder="Ví dụ: Nhóm chọn công nghệ nào cho Backend?"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-400 mb-1">Các phương án</label>
+                <div className="space-y-2">
+                  {pollOptions.map((opt, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={opt}
+                        onChange={(e) => handlePollOptionChange(idx, e.target.value)}
+                        placeholder={`Phương án ${idx + 1}`}
+                        className="flex-1 bg-slate-900 border border-slate-700 rounded-lg p-2 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                      {pollOptions.length > 2 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemovePollOption(idx)}
+                          className="text-slate-500 hover:text-rose-400"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {pollOptions.length < 6 && (
+                  <button
+                    type="button"
+                    onClick={handleAddPollOption}
+                    className="mt-2 text-indigo-400 hover:text-indigo-300 text-[11px] font-semibold flex items-center gap-1"
+                  >
+                    <Plus className="w-3 h-3" /> Thêm phương án
+                  </button>
+                )}
+              </div>
+
+              <label className="flex items-center gap-2 text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={pollIsMultiple}
+                  onChange={(e) => setPollIsMultiple(e.target.checked)}
+                  className="w-3.5 h-3.5 accent-indigo-600"
+                />
+                Cho phép chọn nhiều phương án
+              </label>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCreatePollModal(false)}
+                  className="px-3 py-1.5 rounded-lg bg-slate-700 text-slate-300 hover:bg-slate-600"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingPoll}
+                  className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-500 disabled:opacity-50"
+                >
+                  {isSubmittingPoll ? 'Đang tạo...' : 'Tạo bình chọn'}
                 </button>
               </div>
             </form>

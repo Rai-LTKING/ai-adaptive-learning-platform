@@ -25,11 +25,6 @@ export default function FloatingChatBubble() {
   const { user } = useAuth();
   const { socket, isConnected, sendMessage, sendTyping } = useSocket();
 
-  // Hide floating bubble if already on messages page
-  if (pathname?.startsWith('/messages')) {
-    return null;
-  }
-
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'direct' | 'workspaces'>('direct');
   const [conversations, setConversations] = useState<any[]>([]);
@@ -231,7 +226,10 @@ export default function FloatingChatBubble() {
     }, 1500);
   };
 
-  if (!user) return null;
+  // Hide floating bubble if already on messages page — after all hooks have run,
+  // so hook call order stays stable across route changes while this component
+  // remains mounted in the root layout.
+  if (!user || pathname?.startsWith('/messages')) return null;
 
   return (
     <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
