@@ -329,6 +329,17 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       },
     });
 
+    // Neither side's socket has ever joined conv:{id} — it didn't exist yet when they last
+    // connected, and join_conversation is only ever called by the client for a conversation
+    // it already knows about (this frontend never calls it for a freshly-created one). Join
+    // both users' live sockets server-side, and tell the *other* user's client the
+    // conversation now exists, so their sidebar and the very first message they get here
+    // don't require a page refresh to show up.
+    const io = getIO(req);
+    io?.in(`user:${userId}`).socketsJoin(`conv:${newConv.id}`);
+    io?.in(`user:${otherUserId}`).socketsJoin(`conv:${newConv.id}`);
+    io?.to(`user:${otherUserId}`).emit('conversation_created', newConv);
+
     res.status(201).json({ success: true, data: newConv });
   } catch (err: any) {
     console.error('Error creating 1-1 conversation:', err);
@@ -393,6 +404,17 @@ router.post('/group', async (req: AuthenticatedRequest, res: Response) => {
         message: `${req.user!.full_name || 'Người dùng'} đã tạo nhóm chat "${title.trim()}".`,
       },
     });
+
+    // Same reasoning as the 1-1 case: the creator's own sockets (this same request may not be
+    // their only open tab/device) and every other member's live sockets all need to join the
+    // brand-new conv:{id} room, and each other member's client needs to know this group now
+    // exists, without waiting for a manual refresh.
+    const io = getIO(req);
+    io?.in(`user:${userId}`).socketsJoin(`conv:${newConv.id}`);
+    for (const memberId of otherMembers) {
+      io?.in(`user:${memberId}`).socketsJoin(`conv:${newConv.id}`);
+      io?.to(`user:${memberId}`).emit('conversation_created', newConv);
+    }
 
     res.status(201).json({ success: true, data: newConv });
   } catch (err: any) {
