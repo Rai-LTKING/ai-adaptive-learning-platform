@@ -62,6 +62,10 @@ export default function WorkspaceDetailPage() {
 
   const [workspace, setWorkspace] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
+  const [accessDenied, setAccessDenied] = useState(false);
+  const [joinRequestSent, setJoinRequestSent] = useState(false);
+  const [requestingJoin, setRequestingJoin] = useState(false);
+  const [pendingMembers, setPendingMembers] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<'chat' | 'whiteboard' | 'docs' | 'kanban'>('chat');
 
   // Chat states
@@ -136,6 +140,7 @@ export default function WorkspaceDetailPage() {
 
   const loadWorkspace = async () => {
     setLoading(true);
+    setAccessDenied(false);
     try {
       const res = await fetchCollabApi(`/api/workspaces/${workspaceId}`);
       if (res.success && res.data) {
@@ -154,11 +159,73 @@ export default function WorkspaceDetailPage() {
           setNoteTitle(initialNote.title);
           setNoteContent(initialNote.content);
         }
+
+        const isManager =
+          user?.role === 'ADMIN' ||
+          res.data.created_by === user?.id ||
+          res.data.course?.instructor_id === user?.id ||
+          res.data.members?.some((m: any) => m.user_id === user?.id && (m.role === 'OWNER' || m.role === 'DEPUTY'));
+        if (isManager) {
+          loadPendingMembers();
+        }
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      if (err?.message?.includes('không có quyền') || err?.message?.toLowerCase().includes('access denied')) {
+        setAccessDenied(true);
+      }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadPendingMembers = async () => {
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/members/pending`);
+      if (res.success) setPendingMembers(res.data || []);
+    } catch (err) {
+      // Non-critical: manager-only panel
+    }
+  };
+
+  const handleRequestToJoin = async () => {
+    setRequestingJoin(true);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/join-requests`, { method: 'POST' });
+      if (res.success) {
+        setJoinRequestSent(true);
+        if (!res.pendingApproval) {
+          // Auto-approved (workspace doesn't require approval) — reload to enter directly
+          loadWorkspace();
+        }
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể gửi yêu cầu tham gia.');
+    } finally {
+      setRequestingJoin(false);
+    }
+  };
+
+  const handleApproveMember = async (targetUserId: string) => {
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/members/${targetUserId}/approve`, { method: 'POST' });
+      if (res.success) {
+        setPendingMembers((prev) => prev.filter((m) => m.user_id !== targetUserId));
+        loadWorkspace();
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể duyệt thành viên.');
+    }
+  };
+
+  const handleRejectMember = async (targetUserId: string) => {
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/members/${targetUserId}/reject`, { method: 'POST' });
+      if (res.success) {
+        setPendingMembers((prev) => prev.filter((m) => m.user_id !== targetUserId));
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể từ chối thành viên.');
     }
   };
 
@@ -221,12 +288,30 @@ export default function WorkspaceDetailPage() {
       }
     };
 
+    const handleMemberAdded = (member: any) => {
+      setWorkspace((prev: any) => {
+        if (!prev || prev.id !== (member.workspace_id || workspaceId)) return prev;
+        if (prev.members?.some((m: any) => m.user_id === member.user_id)) return prev;
+        return { ...prev, members: [...(prev.members || []), member] };
+      });
+      setPendingMembers((prev) => prev.filter((m) => m.user_id !== member.user_id));
+    };
+
+    const handleMemberRemoved = (data: { workspaceId: string; userId: string }) => {
+      if (data.workspaceId !== workspaceId) return;
+      setWorkspace((prev: any) =>
+        prev ? { ...prev, members: (prev.members || []).filter((m: any) => m.user_id !== data.userId) } : prev
+      );
+    };
+
     socket.on('new_message', handleNewMessage);
     socket.on('wb_stroke_broadcast', handleStrokeBroadcast);
     socket.on('task_moved_column', handleTaskMoved);
     socket.on('task_created_sync', handleTaskCreated);
     socket.on('member_presence_update', handlePresence);
     socket.on('user_typing_status', handleTypingStatus);
+    socket.on('member_added', handleMemberAdded);
+    socket.on('member_removed', handleMemberRemoved);
 
     return () => {
       socket.off('new_message', handleNewMessage);
@@ -235,6 +320,8 @@ export default function WorkspaceDetailPage() {
       socket.off('task_created_sync', handleTaskCreated);
       socket.off('member_presence_update', handlePresence);
       socket.off('user_typing_status', handleTypingStatus);
+      socket.off('member_added', handleMemberAdded);
+      socket.off('member_removed', handleMemberRemoved);
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     };
   }, [socket, workspaceId, user]);
@@ -470,6 +557,34 @@ export default function WorkspaceDetailPage() {
     );
   }
 
+  if (!workspace && accessDenied) {
+    return (
+      <div className="flex-1 flex items-center justify-center min-h-[60vh] text-slate-500 text-center p-6">
+        <div>
+          <Users className="w-12 h-12 text-indigo-500 mx-auto mb-2" />
+          <h2 className="text-base font-bold text-slate-800">Bạn chưa phải là thành viên nhóm này</h2>
+          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+            Không gian học tập này yêu cầu được duyệt trước khi tham gia. Gửi yêu cầu để Nhóm trưởng hoặc Giảng viên xét duyệt.
+          </p>
+          {joinRequestSent ? (
+            <p className="mt-4 text-xs font-semibold text-emerald-600">✓ Đã gửi yêu cầu tham gia. Vui lòng chờ được duyệt.</p>
+          ) : (
+            <button
+              onClick={handleRequestToJoin}
+              disabled={requestingJoin}
+              className="mt-4 px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-semibold hover:bg-indigo-700 disabled:opacity-50 transition"
+            >
+              {requestingJoin ? 'Đang gửi...' : 'Yêu cầu tham gia nhóm'}
+            </button>
+          )}
+          <Link href="/workspaces" className="mt-4 block text-xs font-semibold text-indigo-600 hover:underline">
+            Quay lại danh sách Không gian học tập →
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   if (!workspace) {
     return (
       <div className="flex-1 flex items-center justify-center min-h-[60vh] text-slate-500 text-center p-6">
@@ -603,6 +718,36 @@ export default function WorkspaceDetailPage() {
               <span className="hidden md:inline">Bảng Kanban</span>
             </button>
           </div>
+
+          {/* Pending join requests (managers only) */}
+          {pendingMembers.length > 0 && (
+            <div className="p-3 border-t border-slate-700/50 hidden md:block">
+              <h4 className="text-[10px] font-bold uppercase text-amber-400 tracking-wider mb-2">
+                Chờ duyệt ({pendingMembers.length})
+              </h4>
+              <div className="space-y-2 max-h-40 overflow-y-auto">
+                {pendingMembers.map((m: any) => (
+                  <div key={m.id} className="flex items-center justify-between gap-1.5 bg-slate-800/60 rounded-lg px-2 py-1.5">
+                    <span className="text-[11px] text-slate-300 truncate flex-1">{m.user?.full_name}</span>
+                    <button
+                      onClick={() => handleApproveMember(m.user_id)}
+                      title="Duyệt"
+                      className="text-emerald-400 hover:text-emerald-300 text-[10px] font-bold px-1.5"
+                    >
+                      ✓
+                    </button>
+                    <button
+                      onClick={() => handleRejectMember(m.user_id)}
+                      title="Từ chối"
+                      className="text-rose-400 hover:text-rose-300 text-[10px] font-bold px-1.5"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Members quick list */}
           <div className="p-3 border-t border-slate-700/50 hidden md:block">

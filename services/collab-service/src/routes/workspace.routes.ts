@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { Server } from 'socket.io';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
+import { createNotification } from '../services/notification.service';
 
 const router = Router();
 router.use(authenticateToken);
@@ -9,6 +10,34 @@ router.use(authenticateToken);
 // Retrieve the shared Socket.IO instance so REST-triggered mutations can broadcast realtime too.
 function getIO(req: AuthenticatedRequest): Server | undefined {
   return req.app.get('io');
+}
+
+// A user who can manage membership (approve/reject/remove/change roles) for a workspace:
+// the workspace OWNER/DEPUTY, the course instructor, the workspace creator, or a system admin.
+async function getWorkspaceManagerContext(workspaceId: string, userId: string, userRole: string) {
+  const workspace = await prisma.workspaces.findUnique({
+    where: { id: workspaceId },
+    select: {
+      id: true,
+      created_by: true,
+      course: { select: { instructor_id: true } },
+    },
+  });
+
+  if (!workspace) return { workspace: null, isManager: false };
+
+  const membership = await prisma.workspace_Members.findUnique({
+    where: { workspace_id_user_id: { workspace_id: workspaceId, user_id: userId } },
+  });
+
+  const isManager =
+    userRole === 'ADMIN' ||
+    workspace.created_by === userId ||
+    workspace.course?.instructor_id === userId ||
+    membership?.role === 'OWNER' ||
+    membership?.role === 'DEPUTY';
+
+  return { workspace, membership, isManager };
 }
 
 // ─────────────────────────────────────────────────────────
@@ -276,6 +305,7 @@ router.get('/:id/channels/:channelId/messages', async (req: AuthenticatedRequest
 router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
+    const requesterId = req.user!.id;
     const { identifier } = req.body;
 
     if (!identifier || !identifier.trim()) {
@@ -306,25 +336,225 @@ router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => 
       return res.status(400).json({ success: false, message: 'Người dùng này đã là thành viên của nhóm.' });
     }
 
+    const { workspace, isManager } = await getWorkspaceManagerContext(id, requesterId, req.user!.role);
+    if (!workspace) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy không gian làm việc này.' });
+    }
+
+    // Non-managers adding someone to an approval-required workspace create a pending request instead.
+    const requiresApproval = (workspace as any).is_approval_required && !isManager;
+
     const newMember = await prisma.workspace_Members.create({
       data: {
         workspace_id: id,
         user_id: targetUser.id,
         role: 'MEMBER',
+        status: requiresApproval ? 'PENDING_APPROVAL' : 'ACTIVE',
       },
       include: {
         user: { select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true } },
       },
     });
 
-    getIO(req)?.to(`workspace:${id}`).emit('member_added', newMember);
+    if (requiresApproval) {
+      await notifyWorkspaceManagers(req, id, {
+        title: 'Yêu cầu tham gia nhóm mới',
+        message: `${targetUser.full_name} đang chờ được duyệt vào nhóm "${(workspace as any).name || ''}".`,
+        type: 'WORKSPACE_JOIN_REQUEST',
+        linkUrl: `/workspaces/${id}`,
+      });
+    } else {
+      getIO(req)?.to(`workspace:${id}`).emit('member_added', newMember);
+      await createNotification(getIO(req), {
+        userId: targetUser.id,
+        title: 'Bạn đã được thêm vào nhóm học tập',
+        message: `Bạn vừa được thêm vào nhóm "${(workspace as any).name || ''}".`,
+        type: 'WORKSPACE_INVITE',
+        linkUrl: `/workspaces/${id}`,
+      });
+    }
 
-    res.status(201).json({ success: true, data: newMember });
+    res.status(201).json({ success: true, data: newMember, pendingApproval: requiresApproval });
   } catch (err: any) {
     console.error('Error adding member:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 });
+
+// ─────────────────────────────────────────────────────────
+// 5.1. POST /api/workspaces/:id/join-requests — Self-service request to join
+// ─────────────────────────────────────────────────────────
+router.post('/:id/join-requests', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user!.id;
+
+    const workspace = await prisma.workspaces.findUnique({ where: { id } });
+    if (!workspace) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy không gian làm việc này.' });
+    }
+
+    const existing = await prisma.workspace_Members.findUnique({
+      where: { workspace_id_user_id: { workspace_id: id, user_id: userId } },
+    });
+
+    if (existing) {
+      return res.status(400).json({
+        success: false,
+        message: existing.status === 'PENDING_APPROVAL' ? 'Bạn đã gửi yêu cầu tham gia trước đó.' : 'Bạn đã là thành viên của nhóm.',
+      });
+    }
+
+    const newMember = await prisma.workspace_Members.create({
+      data: {
+        workspace_id: id,
+        user_id: userId,
+        role: 'MEMBER',
+        status: workspace.is_approval_required ? 'PENDING_APPROVAL' : 'ACTIVE',
+      },
+      include: {
+        user: { select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true } },
+      },
+    });
+
+    if (workspace.is_approval_required) {
+      await notifyWorkspaceManagers(req, id, {
+        title: 'Yêu cầu tham gia nhóm mới',
+        message: `${req.user!.full_name} đang chờ được duyệt vào nhóm "${workspace.name}".`,
+        type: 'WORKSPACE_JOIN_REQUEST',
+        linkUrl: `/workspaces/${id}`,
+      });
+    } else {
+      getIO(req)?.to(`workspace:${id}`).emit('member_added', newMember);
+    }
+
+    res.status(201).json({ success: true, data: newMember, pendingApproval: workspace.is_approval_required });
+  } catch (err: any) {
+    console.error('Error requesting to join workspace:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 5.2. GET /api/workspaces/:id/members/pending — List pending join requests
+// ─────────────────────────────────────────────────────────
+router.get('/:id/members/pending', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { isManager } = await getWorkspaceManagerContext(id, req.user!.id, req.user!.role);
+
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền xem danh sách chờ duyệt.' });
+    }
+
+    const pending = await prisma.workspace_Members.findMany({
+      where: { workspace_id: id, status: 'PENDING_APPROVAL' },
+      include: {
+        user: { select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true, email: true } },
+      },
+      orderBy: { joined_at: 'asc' },
+    });
+
+    res.json({ success: true, data: pending });
+  } catch (err: any) {
+    console.error('Error fetching pending members:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 5.3. POST /api/workspaces/:id/members/:targetUserId/approve
+// ─────────────────────────────────────────────────────────
+router.post('/:id/members/:targetUserId/approve', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, targetUserId } = req.params;
+    const { isManager, workspace } = await getWorkspaceManagerContext(id, req.user!.id, req.user!.role);
+
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền duyệt thành viên.' });
+    }
+
+    const updated = await prisma.workspace_Members.update({
+      where: { workspace_id_user_id: { workspace_id: id, user_id: targetUserId } },
+      data: { status: 'ACTIVE' },
+      include: {
+        user: { select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true } },
+      },
+    });
+
+    // Keep a linked group chat's membership in sync with the approval.
+    const conversation = await prisma.direct_Conversations.findFirst({ where: { workspace_id: id } });
+    if (conversation) {
+      await prisma.direct_Conversation_Members.upsert({
+        where: { conversation_id_user_id: { conversation_id: conversation.id, user_id: targetUserId } },
+        create: { conversation_id: conversation.id, user_id: targetUserId, role: 'MEMBER' },
+        update: { is_hidden: false },
+      }).catch(() => {});
+    }
+
+    getIO(req)?.to(`workspace:${id}`).emit('member_added', updated);
+    await createNotification(getIO(req), {
+      userId: targetUserId,
+      title: 'Yêu cầu tham gia nhóm đã được duyệt! 🎉',
+      message: `Bạn đã được chấp nhận vào nhóm "${(workspace as any)?.name || ''}". Hãy bắt đầu tham gia thảo luận!`,
+      type: 'WORKSPACE_MEMBER_APPROVED',
+      linkUrl: `/workspaces/${id}`,
+    });
+
+    res.json({ success: true, data: updated });
+  } catch (err: any) {
+    console.error('Error approving member:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 5.4. POST /api/workspaces/:id/members/:targetUserId/reject
+// ─────────────────────────────────────────────────────────
+router.post('/:id/members/:targetUserId/reject', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, targetUserId } = req.params;
+    const { isManager } = await getWorkspaceManagerContext(id, req.user!.id, req.user!.role);
+
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền từ chối thành viên.' });
+    }
+
+    await prisma.workspace_Members.delete({
+      where: { workspace_id_user_id: { workspace_id: id, user_id: targetUserId } },
+    });
+
+    res.json({ success: true, message: 'Đã từ chối yêu cầu tham gia nhóm.' });
+  } catch (err: any) {
+    console.error('Error rejecting member:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// Notify every OWNER/DEPUTY + course instructor of a workspace about a pending join request.
+async function notifyWorkspaceManagers(
+  req: AuthenticatedRequest,
+  workspaceId: string,
+  params: { title: string; message: string; type: any; linkUrl?: string }
+) {
+  const workspace = await prisma.workspaces.findUnique({
+    where: { id: workspaceId },
+    select: { course: { select: { instructor_id: true } } },
+  });
+
+  const managers = await prisma.workspace_Members.findMany({
+    where: { workspace_id: workspaceId, role: { in: ['OWNER', 'DEPUTY'] }, status: 'ACTIVE' },
+    select: { user_id: true },
+  });
+
+  const recipientIds = new Set(managers.map((m) => m.user_id));
+  if (workspace?.course?.instructor_id) recipientIds.add(workspace.course.instructor_id);
+
+  const io = getIO(req);
+  await Promise.all(
+    Array.from(recipientIds).map((userId) => createNotification(io, { userId, ...params }))
+  );
+}
 
 // ─────────────────────────────────────────────────────────
 // 6. DELETE /api/workspaces/:id/members/:targetUserId
