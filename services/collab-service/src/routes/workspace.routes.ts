@@ -1,9 +1,15 @@
 import { Router, Response } from 'express';
+import { Server } from 'socket.io';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
 
 const router = Router();
 router.use(authenticateToken);
+
+// Retrieve the shared Socket.IO instance so REST-triggered mutations can broadcast realtime too.
+function getIO(req: AuthenticatedRequest): Server | undefined {
+  return req.app.get('io');
+}
 
 // ─────────────────────────────────────────────────────────
 // 1. GET /api/workspaces — List workspaces user belongs to
@@ -311,6 +317,8 @@ router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => 
       },
     });
 
+    getIO(req)?.to(`workspace:${id}`).emit('member_added', newMember);
+
     res.status(201).json({ success: true, data: newMember });
   } catch (err: any) {
     console.error('Error adding member:', err);
@@ -346,6 +354,8 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
       },
     });
 
+    getIO(req)?.to(`workspace:${id}`).emit('member_removed', { workspaceId: id, userId: targetUserId });
+
     res.json({ success: true, message: 'Đã xóa thành viên khỏi không gian học tập.' });
   } catch (err: any) {
     console.error('Error removing member:', err);
@@ -375,6 +385,8 @@ router.post('/:id/notes', async (req: AuthenticatedRequest, res: Response) => {
       },
     });
 
+    getIO(req)?.to(`workspace:${id}`).emit('note_created', note);
+
     res.status(201).json({ success: true, data: note });
   } catch (err: any) {
     console.error('Error creating note:', err);
@@ -387,7 +399,7 @@ router.post('/:id/notes', async (req: AuthenticatedRequest, res: Response) => {
 // ─────────────────────────────────────────────────────────
 router.put('/:id/notes/:noteId', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { noteId } = req.params;
+    const { id, noteId } = req.params;
     const userId = req.user!.id;
     const { title, content, contentState, is_locked } = req.body;
 
@@ -402,6 +414,8 @@ router.put('/:id/notes/:noteId', async (req: AuthenticatedRequest, res: Response
       data: updateData,
     });
 
+    getIO(req)?.to(`workspace:${id}`).emit('note_updated', updated);
+
     res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Error updating note:', err);
@@ -414,7 +428,7 @@ router.put('/:id/notes/:noteId', async (req: AuthenticatedRequest, res: Response
 // ─────────────────────────────────────────────────────────
 router.put('/:id/tasks/:taskId', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { taskId } = req.params;
+    const { id, taskId } = req.params;
     const { title, description, status, priority, assigneeId, dueDate, orderIndex } = req.body;
 
     const updateData: any = {};
@@ -438,6 +452,8 @@ router.put('/:id/tasks/:taskId', async (req: AuthenticatedRequest, res: Response
       },
     });
 
+    getIO(req)?.to(`workspace:${id}`).emit('task_updated', updated);
+
     res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Error updating task:', err);
@@ -450,8 +466,9 @@ router.put('/:id/tasks/:taskId', async (req: AuthenticatedRequest, res: Response
 // ─────────────────────────────────────────────────────────
 router.delete('/:id/tasks/:taskId', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { taskId } = req.params;
+    const { id, taskId } = req.params;
     await prisma.workspace_Tasks.delete({ where: { id: taskId } });
+    getIO(req)?.to(`workspace:${id}`).emit('task_deleted', { taskId, workspaceId: id });
     res.json({ success: true, message: 'Đã xóa công việc.' });
   } catch (err: any) {
     console.error('Error deleting task:', err);
@@ -512,6 +529,8 @@ router.post('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
         creator: { select: { id: true, full_name: true, avatar_url: true } },
       },
     });
+
+    getIO(req)?.to(`workspace:${id}`).emit('poll_created', poll);
 
     res.status(201).json({ success: true, data: poll });
   } catch (err: any) {
@@ -581,6 +600,8 @@ router.put('/:id/members/:targetUserId/role', async (req: AuthenticatedRequest, 
         user: { select: { id: true, full_name: true, avatar_url: true } },
       },
     });
+
+    getIO(req)?.to(`workspace:${id}`).emit('member_role_changed', updated);
 
     res.json({ success: true, data: updated });
   } catch (err: any) {

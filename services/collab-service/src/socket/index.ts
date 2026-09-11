@@ -218,10 +218,26 @@ export function initSocketIO(httpServer: HttpServer): Server {
       });
     });
 
-    socket.on('join_conversation', (data: { conversationId: string }) => {
+    socket.on('join_conversation', async (data: { conversationId: string }) => {
       const { conversationId } = data;
       if (!conversationId) return;
-      socket.join(`conv:${conversationId}`);
+
+      try {
+        const isMember = await prisma.direct_Conversation_Members.findUnique({
+          where: {
+            conversation_id_user_id: { conversation_id: conversationId, user_id: user.id },
+          },
+        });
+
+        if (!isMember) {
+          socket.emit('conversation_error', { message: 'Access denied: You are not a member of this conversation.' });
+          return;
+        }
+
+        socket.join(`conv:${conversationId}`);
+      } catch (err: any) {
+        console.error('Error in join_conversation:', err);
+      }
     });
 
     socket.on('leave_conversation', (data: { conversationId: string }) => {
@@ -256,6 +272,32 @@ export function initSocketIO(httpServer: HttpServer): Server {
           if (!message && !fileUrl) {
             if (ack) ack({ success: false, error: 'Message content or file required' });
             return;
+          }
+
+          // RBAC: ANNOUNCEMENT channels only allow leaders/mentors/instructor/admin to post
+          if (channelId) {
+            const channel = await prisma.workspace_Channels.findUnique({
+              where: { id: channelId },
+              select: { type: true, workspace_id: true },
+            });
+
+            if (channel?.type === 'ANNOUNCEMENT') {
+              const membership = await prisma.workspace_Members.findUnique({
+                where: {
+                  workspace_id_user_id: { workspace_id: channel.workspace_id, user_id: user.id },
+                },
+              });
+              const canPostAnnouncement =
+                user.role === 'ADMIN' ||
+                membership?.role === 'OWNER' ||
+                membership?.role === 'DEPUTY' ||
+                membership?.role === 'MENTOR';
+
+              if (!canPostAnnouncement) {
+                if (ack) ack({ success: false, error: 'Chỉ Nhóm trưởng, Nhóm phó hoặc Giảng viên mới được đăng bài trong kênh thông báo.' });
+                return;
+              }
+            }
           }
 
           const newMsg = await prisma.chat_Messages.create({
