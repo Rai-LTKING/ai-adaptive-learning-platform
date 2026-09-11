@@ -51,6 +51,8 @@ import {
   Forward,
   EyeOff,
   Pencil,
+  Layers,
+  UserPlus2,
 } from 'lucide-react';
 import ForwardMessageModal from '../../../components/ForwardMessageModal';
 
@@ -94,7 +96,16 @@ export default function WorkspaceDetailPage() {
   const [addMemberIdentifier, setAddMemberIdentifier] = useState('');
   const [addingMember, setAddingMember] = useState(false);
   const [isSavingApprovalSetting, setIsSavingApprovalSetting] = useState(false);
-  const [activeTab, setActiveTab] = useState<'chat' | 'whiteboard' | 'docs' | 'kanban' | 'polls' | 'media'>('chat');
+  const [activeTab, setActiveTab] = useState<'chat' | 'whiteboard' | 'docs' | 'kanban' | 'polls' | 'media' | 'subgroups'>('chat');
+
+  // Subgroups (#24)
+  const [subgroups, setSubgroups] = useState<any[]>([]);
+  const [loadingSubgroups, setLoadingSubgroups] = useState(false);
+  const [showGenerateSubgroupsModal, setShowGenerateSubgroupsModal] = useState(false);
+  const [generateMaxSize, setGenerateMaxSize] = useState('4');
+  const [generateMode, setGenerateMode] = useState<'auto' | 'manual'>('auto');
+  const [generatingSubgroups, setGeneratingSubgroups] = useState(false);
+  const [joiningSubgroupId, setJoiningSubgroupId] = useState<string | null>(null);
 
   // Chat states
   const [activeChannelId, setActiveChannelId] = useState<string | null>(null);
@@ -305,6 +316,75 @@ export default function WorkspaceDetailPage() {
       showAlert({ message: err.message || 'Không thể thêm thành viên.', type: 'error' });
     } finally {
       setAddingMember(false);
+    }
+  };
+
+  const loadSubgroups = async () => {
+    setLoadingSubgroups(true);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/subgroups`);
+      if (res.success) setSubgroups(res.data || []);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoadingSubgroups(false);
+    }
+  };
+
+  const handleGenerateSubgroups = async () => {
+    const size = parseInt(generateMaxSize, 10);
+    if (!size || size < 1) return;
+    setGeneratingSubgroups(true);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/subgroups/generate`, {
+        method: 'POST',
+        body: JSON.stringify({ maxMembersPerGroup: size, mode: generateMode }),
+      });
+      if (res.success) {
+        setSubgroups(res.data || []);
+        setShowGenerateSubgroupsModal(false);
+      } else {
+        showAlert({ message: res.message || 'Không thể chia nhóm nhỏ.', type: 'error' });
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể chia nhóm nhỏ.', type: 'error' });
+    } finally {
+      setGeneratingSubgroups(false);
+    }
+  };
+
+  const handleDeleteAllSubgroups = async () => {
+    if (!(await showConfirm({ message: 'Xóa toàn bộ nhóm nhỏ? Thành viên sẽ được đưa về Không gian chung.', type: 'danger' }))) return;
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/subgroups`, { method: 'DELETE' });
+      if (res.success) setSubgroups([]);
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể xóa nhóm nhỏ.', type: 'error' });
+    }
+  };
+
+  const handleJoinSubgroup = async (subgroupId: string) => {
+    setJoiningSubgroupId(subgroupId);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/subgroups/${subgroupId}/join`, { method: 'POST' });
+      if (res.success) {
+        loadSubgroups();
+      } else {
+        showAlert({ message: res.message || 'Không thể tham gia nhóm nhỏ.', type: 'error' });
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể tham gia nhóm nhỏ.', type: 'error' });
+    } finally {
+      setJoiningSubgroupId(null);
+    }
+  };
+
+  const handleLeaveSubgroup = async (subgroupId: string) => {
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/subgroups/${subgroupId}/leave`, { method: 'POST' });
+      if (res.success) loadSubgroups();
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể rời nhóm nhỏ.', type: 'error' });
     }
   };
 
@@ -694,6 +774,10 @@ export default function WorkspaceDetailPage() {
       setSelectedDocLinkId((prev) => (prev === data.linkId ? null : prev));
     };
 
+    const handleSubgroupsGenerated = (data: any[]) => setSubgroups(data || []);
+    const handleSubgroupsCleared = () => setSubgroups([]);
+    const handleSubgroupMembershipChanged = () => loadSubgroups();
+
     socket.on('new_message', handleNewMessage);
     socket.on('message_pinned_banner', handleMessagePinnedBanner);
     socket.on('message_deleted', handleMessageDeleted);
@@ -712,6 +796,9 @@ export default function WorkspaceDetailPage() {
     socket.on('note_updated', handleNoteUpdated);
     socket.on('note_link_added', handleNoteLinkAdded);
     socket.on('note_link_removed', handleNoteLinkRemoved);
+    socket.on('subgroups_generated', handleSubgroupsGenerated);
+    socket.on('subgroups_cleared', handleSubgroupsCleared);
+    socket.on('subgroup_membership_changed', handleSubgroupMembershipChanged);
 
     return () => {
       socket.off('new_message', handleNewMessage);
@@ -732,6 +819,9 @@ export default function WorkspaceDetailPage() {
       socket.off('note_updated', handleNoteUpdated);
       socket.off('note_link_added', handleNoteLinkAdded);
       socket.off('note_link_removed', handleNoteLinkRemoved);
+      socket.off('subgroups_generated', handleSubgroupsGenerated);
+      socket.off('subgroups_cleared', handleSubgroupsCleared);
+      socket.off('subgroup_membership_changed', handleSubgroupMembershipChanged);
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     };
   }, [socket, workspaceId, user]);
@@ -1136,13 +1226,29 @@ export default function WorkspaceDetailPage() {
                 {workspace.name}
               </h1>
               <span className="px-2 py-0.5 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded text-[10px] font-bold">
-                {workspace.workspace_type === 'ASSIGNMENT_TEAM' ? 'Nhóm Đồ Án' : 'Nhóm Học Tập'}
+                {workspace.workspace_type === 'ASSIGNMENT_TEAM'
+                  ? 'Nhóm Đồ Án'
+                  : workspace.workspace_type === 'SUBGROUP'
+                  ? 'Nhóm Nhỏ'
+                  : workspace.workspace_type === 'STUDY_POD'
+                  ? 'Nhóm Tự Học'
+                  : 'Nhóm Học Tập'}
               </span>
             </div>
-            {workspace.course && (
-              <p className="text-[11px] text-slate-400 leading-none mt-0.5">
-                Môn học: {workspace.course.title}
-              </p>
+            {workspace.parent ? (
+              <Link
+                href={`/workspaces/${workspace.parent.id}`}
+                className="text-[11px] text-indigo-400 hover:text-indigo-300 hover:underline leading-none mt-0.5 flex items-center gap-1"
+              >
+                <ArrowLeft className="w-3 h-3" />
+                <span>{workspace.parent.name}</span>
+              </Link>
+            ) : (
+              workspace.course && (
+                <p className="text-[11px] text-slate-400 leading-none mt-0.5">
+                  Môn học: {workspace.course.title}
+                </p>
+              )
             )}
           </div>
         </div>
@@ -1257,6 +1363,20 @@ export default function WorkspaceDetailPage() {
               <ImageIcon className="w-4 h-4 flex-shrink-0" />
               <span className="hidden md:inline">File & Ảnh</span>
             </button>
+
+            {workspace?.workspace_type === 'COURSE_GROUP' && !workspace?.parent_workspace_id && (
+              <button
+                onClick={() => { setActiveTab('subgroups'); loadSubgroups(); }}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+                  activeTab === 'subgroups'
+                    ? 'bg-indigo-600 text-white shadow'
+                    : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
+                }`}
+              >
+                <Layers className="w-4 h-4 flex-shrink-0" />
+                <span className="hidden md:inline">Nhóm Nhỏ</span>
+              </button>
+            )}
           </div>
 
           {/* Pending join requests (managers only) */}
@@ -1760,6 +1880,74 @@ export default function WorkspaceDetailPage() {
                     className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded-xl text-xs font-semibold transition"
                   >
                     {addingMember ? 'Đang thêm...' : 'Thêm vào nhóm'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Generate Subgroups Modal (#24) */}
+          {showGenerateSubgroupsModal && (
+            <div
+              className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+              onClick={() => setShowGenerateSubgroupsModal(false)}
+            >
+              <div
+                className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-sm shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between px-5 py-4 border-b border-slate-700">
+                  <h3 className="text-sm font-bold text-white">Chia nhóm nhỏ</h3>
+                  <button onClick={() => setShowGenerateSubgroupsModal(false)} className="p-1 text-slate-400 hover:text-white rounded-lg transition">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="p-5 space-y-3 text-xs">
+                  <div>
+                    <label className="block text-slate-400 mb-1">Số thành viên tối đa mỗi nhóm</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={generateMaxSize}
+                      onChange={(e) => setGenerateMaxSize(e.target.value)}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <p className="text-[10px] text-slate-500 mt-1">Hệ thống sẽ tự tính số lượng nhóm cần thiết dựa trên số thành viên hiện có.</p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="flex items-start gap-2.5 p-2.5 bg-slate-800/60 border border-slate-700 rounded-xl cursor-pointer">
+                      <input
+                        type="radio"
+                        checked={generateMode === 'auto'}
+                        onChange={() => setGenerateMode('auto')}
+                        className="mt-0.5 accent-indigo-600"
+                      />
+                      <span>
+                        <span className="block font-semibold text-slate-200">Tự động chia đều</span>
+                        <span className="block text-[10px] text-slate-500 mt-0.5">Hệ thống tự động phân bổ ngẫu nhiên thành viên vào các nhóm.</span>
+                      </span>
+                    </label>
+                    <label className="flex items-start gap-2.5 p-2.5 bg-slate-800/60 border border-slate-700 rounded-xl cursor-pointer">
+                      <input
+                        type="radio"
+                        checked={generateMode === 'manual'}
+                        onChange={() => setGenerateMode('manual')}
+                        className="mt-0.5 accent-indigo-600"
+                      />
+                      <span>
+                        <span className="block font-semibold text-slate-200">Để học viên tự chọn</span>
+                        <span className="block text-[10px] text-slate-500 mt-0.5">Tạo các nhóm trống, học viên tự chọn và tham gia nhóm mình muốn.</span>
+                      </span>
+                    </label>
+                  </div>
+
+                  <button
+                    onClick={handleGenerateSubgroups}
+                    disabled={generatingSubgroups || !generateMaxSize}
+                    className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded-xl text-xs font-semibold transition"
+                  >
+                    {generatingSubgroups ? 'Đang chia nhóm...' : 'Chia nhóm ngay'}
                   </button>
                 </div>
               </div>
@@ -2391,6 +2579,119 @@ export default function WorkspaceDetailPage() {
                 >
                   {loadingMedia ? 'Đang tải...' : 'Xem thêm'}
                 </button>
+              )}
+            </div>
+          )}
+
+          {/* TAB: SUBGROUPS (#24) */}
+          {activeTab === 'subgroups' && (
+            <div className="flex-1 p-6 overflow-y-auto bg-slate-900">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="font-bold text-sm text-white">Chia nhóm nhỏ</h2>
+                  <p className="text-xs text-slate-400">
+                    {isManager
+                      ? 'Chia lớp thành các nhóm nhỏ để làm việc riêng — mỗi nhóm có thảo luận, bảng trắng, tài liệu và Kanban riêng.'
+                      : 'Chọn một nhóm nhỏ để cùng làm việc — bạn chỉ có thể ở trong một nhóm tại một thời điểm.'}
+                  </p>
+                </div>
+                {isManager && subgroups.length > 0 && (
+                  <button
+                    onClick={handleDeleteAllSubgroups}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 rounded-lg text-xs font-semibold transition flex-shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Xóa tất cả nhóm nhỏ</span>
+                  </button>
+                )}
+              </div>
+
+              {loadingSubgroups ? (
+                <div className="py-16 text-center text-slate-500 text-xs">Đang tải...</div>
+              ) : subgroups.length === 0 ? (
+                <div className="py-16 text-center text-slate-500">
+                  <Layers className="w-10 h-10 mx-auto mb-2 text-slate-600" />
+                  <p className="text-xs mb-4">
+                    {isManager ? 'Chưa chia nhóm nhỏ nào.' : 'Giảng viên/Nhóm trưởng chưa chia nhóm nhỏ.'}
+                  </p>
+                  {isManager && (
+                    <button
+                      onClick={() => setShowGenerateSubgroupsModal(true)}
+                      className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow transition mx-auto"
+                    >
+                      <UserPlus2 className="w-4 h-4" />
+                      <span>Chia nhóm nhỏ</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {subgroups.map((sg) => {
+                    const isMyGroup = sg.members?.some((m: any) => m.user_id === user?.id);
+                    return (
+                      <div key={sg.id} className="bg-slate-800 border border-slate-700 rounded-2xl p-4">
+                        <div className="flex items-center justify-between mb-2">
+                          <h3 className="font-bold text-sm text-white">{sg.name}</h3>
+                          <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                            <Users className="w-3.5 h-3.5" />
+                            {sg.members?.length || 0}
+                          </span>
+                        </div>
+                        <div className="flex -space-x-2 mb-3">
+                          {(sg.members || []).slice(0, 6).map((m: any) => (
+                            <div
+                              key={m.id}
+                              title={m.user?.full_name}
+                              className="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold border-2 border-slate-800 overflow-hidden"
+                            >
+                              {m.user?.avatar_url ? (
+                                <img src={m.user.avatar_url} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                m.user?.full_name?.charAt(0) || 'U'
+                              )}
+                            </div>
+                          ))}
+                          {(sg.members?.length || 0) === 0 && (
+                            <span className="text-[11px] text-slate-500 italic">Chưa có thành viên</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {isManager ? (
+                            <Link
+                              href={`/workspaces/${sg.id}`}
+                              className="flex-1 text-center px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold transition"
+                            >
+                              Xem hoạt động
+                            </Link>
+                          ) : isMyGroup ? (
+                            <>
+                              <Link
+                                href={`/workspaces/${sg.id}`}
+                                className="flex-1 text-center px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold transition"
+                              >
+                                Vào phòng
+                              </Link>
+                              <button
+                                onClick={() => handleLeaveSubgroup(sg.id)}
+                                className="px-3 py-1.5 bg-slate-700 hover:bg-rose-500/20 hover:text-rose-400 text-slate-300 rounded-lg text-xs font-semibold transition"
+                              >
+                                Rời nhóm
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              onClick={() => handleJoinSubgroup(sg.id)}
+                              disabled={joiningSubgroupId === sg.id}
+                              className="flex-1 px-3 py-1.5 bg-slate-700 hover:bg-indigo-600 text-slate-200 hover:text-white rounded-lg text-xs font-semibold transition disabled:opacity-50"
+                            >
+                              {joiningSubgroupId === sg.id ? 'Đang tham gia...' : 'Tham gia'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
           )}
