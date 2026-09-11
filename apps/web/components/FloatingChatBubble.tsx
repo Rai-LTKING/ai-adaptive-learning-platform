@@ -226,10 +226,15 @@ export default function FloatingChatBubble() {
     }, 1500);
   };
 
-  // Hide floating bubble if already on messages page — after all hooks have run,
-  // so hook call order stays stable across route changes while this component
-  // remains mounted in the root layout.
-  if (!user || pathname?.startsWith('/messages')) return null;
+  // Hide the floating bubble on /messages (dedicated chat page) and on a specific
+  // workspace's detail page (/workspaces/:id) — that page already has its own full
+  // chat/collaboration UI, so the bubble would just overlap it. The workspace list
+  // page (/workspaces) has no chat of its own, so the bubble stays there.
+  // Checked after all hooks have run, so hook call order stays stable across route
+  // changes while this component remains mounted in the root layout.
+  const isOnMessagesPage = pathname?.startsWith('/messages');
+  const isOnWorkspaceDetailPage = /^\/workspaces\/[^/]+/.test(pathname || '');
+  if (!user || isOnMessagesPage || isOnWorkspaceDetailPage) return null;
 
   return (
     <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
