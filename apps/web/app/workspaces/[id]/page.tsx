@@ -53,6 +53,8 @@ import {
   Pencil,
   Layers,
   UserPlus2,
+  UserMinus,
+  Shield,
 } from 'lucide-react';
 import ForwardMessageModal from '../../../components/ForwardMessageModal';
 
@@ -92,6 +94,7 @@ export default function WorkspaceDetailPage() {
   const [requestingJoin, setRequestingJoin] = useState(false);
   const [pendingMembers, setPendingMembers] = useState<any[]>([]);
   const [isManager, setIsManager] = useState(false);
+  const [memberActionBusy, setMemberActionBusy] = useState<string | null>(null);
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
   const [addMemberIdentifier, setAddMemberIdentifier] = useState('');
   const [addingMember, setAddingMember] = useState(false);
@@ -455,6 +458,48 @@ export default function WorkspaceDetailPage() {
     }
   };
 
+  const handleChangeMemberRole = async (targetUserId: string, role: string) => {
+    setMemberActionBusy(targetUserId);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/members/${targetUserId}/role`, {
+        method: 'PUT',
+        body: JSON.stringify({ role }),
+      });
+      if (res.success) {
+        setWorkspace((prev: any) =>
+          prev
+            ? { ...prev, members: (prev.members || []).map((m: any) => (m.user_id === targetUserId ? { ...m, role } : m)) }
+            : prev
+        );
+      } else {
+        showAlert({ message: res.message || 'Không thể thay đổi vai trò.', type: 'error' });
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể thay đổi vai trò.', type: 'error' });
+    } finally {
+      setMemberActionBusy(null);
+    }
+  };
+
+  const handleRemoveWorkspaceMember = async (targetUserId: string) => {
+    if (!(await showConfirm({ message: 'Xóa thành viên này khỏi Không gian học tập?', type: 'warning' }))) return;
+    setMemberActionBusy(targetUserId);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/members/${targetUserId}`, { method: 'DELETE' });
+      if (res.success) {
+        setWorkspace((prev: any) =>
+          prev ? { ...prev, members: (prev.members || []).filter((m: any) => m.user_id !== targetUserId) } : prev
+        );
+      } else {
+        showAlert({ message: res.message || 'Không thể xóa thành viên.', type: 'error' });
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể xóa thành viên.', type: 'error' });
+    } finally {
+      setMemberActionBusy(null);
+    }
+  };
+
   const loadPolls = async () => {
     try {
       const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/polls`);
@@ -769,6 +814,18 @@ export default function WorkspaceDetailPage() {
       );
     };
 
+    // Role changes made from either this page or the linked group chat on /messages both
+    // emit here, so the two stay in sync live regardless of which side triggered the change.
+    const handleMemberRoleChanged = (member: any) => {
+      const memberWorkspaceId = member.workspace_id || workspaceId;
+      if (memberWorkspaceId !== workspaceId) return;
+      setWorkspace((prev: any) =>
+        prev
+          ? { ...prev, members: (prev.members || []).map((m: any) => (m.user_id === member.user_id ? { ...m, role: member.role } : m)) }
+          : prev
+      );
+    };
+
     const handlePollCreated = (poll: any) => {
       setPolls((prev) => (prev.some((p) => p.id === poll.id) ? prev : [poll, ...prev]));
     };
@@ -818,6 +875,7 @@ export default function WorkspaceDetailPage() {
     socket.on('user_typing_status', handleTypingStatus);
     socket.on('member_added', handleMemberAdded);
     socket.on('member_removed', handleMemberRemoved);
+    socket.on('member_role_changed', handleMemberRoleChanged);
     socket.on('poll_created', handlePollCreated);
     socket.on('poll_results_updated', handlePollResultsUpdated);
     socket.on('note_updated', handleNoteUpdated);
@@ -841,6 +899,7 @@ export default function WorkspaceDetailPage() {
       socket.off('user_typing_status', handleTypingStatus);
       socket.off('member_added', handleMemberAdded);
       socket.off('member_removed', handleMemberRemoved);
+      socket.off('member_role_changed', handleMemberRoleChanged);
       socket.off('poll_created', handlePollCreated);
       socket.off('poll_results_updated', handlePollResultsUpdated);
       socket.off('note_updated', handleNoteUpdated);
@@ -1232,6 +1291,10 @@ export default function WorkspaceDetailPage() {
     );
   }
 
+  // Only the OWNER (or admin) can change roles/remove members — mirrors the backend's own
+  // check on PUT/DELETE /:id/members/:targetUserId, which doesn't extend this to DEPUTY.
+  const isOwner = user?.role === 'ADMIN' || workspace.members?.some((m: any) => m.user_id === user?.id && m.role === 'OWNER');
+
   return (
     <div className="flex-1 flex flex-col h-[calc(100vh-4rem)] max-h-[calc(100vh-4rem)] overflow-hidden bg-slate-900 text-slate-100">
       {/* 1. TOP NAVIGATION BAR */}
@@ -1470,24 +1533,60 @@ export default function WorkspaceDetailPage() {
                 </button>
               )}
             </div>
-            <div className="space-y-1.5 max-h-36 overflow-y-auto">
-              {workspace.members?.map((m: any) => (
-                <Link
-                  key={m.id}
-                  href={`/profile/${m.user_id}`}
-                  className="flex items-center gap-2 text-xs text-slate-300 hover:text-indigo-400 transition"
-                >
-                  <div className="w-5 h-5 rounded-full bg-slate-700 text-white flex items-center justify-center text-[10px] font-bold overflow-hidden">
-                    {m.user?.avatar_url ? (
-                      <img src={m.user.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
-                    ) : (
-                      m.user?.full_name?.charAt(0) || 'U'
-                    )}
+            <div className="space-y-1.5 max-h-44 overflow-y-auto">
+              {workspace.members?.map((m: any) => {
+                const canManageThis = isOwner && m.user_id !== user?.id;
+                const canRemoveThis = isManager && m.user_id !== user?.id && m.role !== 'OWNER';
+                return (
+                  <div key={m.id} className="flex items-center justify-between gap-1 group">
+                    <Link
+                      href={`/profile/${m.user_id}`}
+                      className="flex items-center gap-2 text-xs text-slate-300 hover:text-indigo-400 transition min-w-0 flex-1"
+                    >
+                      <div className="w-5 h-5 rounded-full bg-slate-700 text-white flex items-center justify-center text-[10px] font-bold overflow-hidden flex-shrink-0">
+                        {m.user?.avatar_url ? (
+                          <img src={m.user.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
+                        ) : (
+                          m.user?.full_name?.charAt(0) || 'U'
+                        )}
+                      </div>
+                      <span className="truncate">{m.user?.full_name}</span>
+                    </Link>
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      {m.role === 'OWNER' && <span className="text-[10px] text-amber-400 font-bold" title="Nhóm trưởng">👑</span>}
+                      {m.role === 'DEPUTY' && <Shield className="w-3 h-3 text-sky-400" aria-label="Nhóm phó" />}
+                      {m.role === 'MENTOR' && <span className="text-[9px] font-bold text-purple-400" title="Cố vấn">CV</span>}
+                      {canManageThis && (
+                        <select
+                          value={m.role}
+                          disabled={memberActionBusy === m.user_id}
+                          onClick={(e) => e.preventDefault()}
+                          onChange={(e) => handleChangeMemberRole(m.user_id, e.target.value)}
+                          className="hidden group-hover:block text-[9px] border border-slate-600 rounded px-0.5 py-0.5 bg-slate-800 text-slate-200 max-w-[58px] disabled:opacity-40"
+                          title="Cấp quyền"
+                        >
+                          <option value="MEMBER">Thành viên</option>
+                          <option value="DEPUTY">Nhóm phó</option>
+                          <option value="MENTOR">Cố vấn</option>
+                        </select>
+                      )}
+                      {canRemoveThis && (
+                        <button
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleRemoveWorkspaceMember(m.user_id);
+                          }}
+                          disabled={memberActionBusy === m.user_id}
+                          title="Xóa khỏi nhóm"
+                          className="hidden group-hover:block text-slate-500 hover:text-rose-400 disabled:opacity-40"
+                        >
+                          <UserMinus className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <span className="truncate">{m.user?.full_name}</span>
-                  {m.role === 'OWNER' && <span className="text-[10px] text-amber-400 font-bold">👑</span>}
-                </Link>
-              ))}
+                );
+              })}
             </div>
           </div>
         </aside>
