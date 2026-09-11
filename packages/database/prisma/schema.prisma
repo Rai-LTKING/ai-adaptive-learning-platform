@@ -715,6 +715,8 @@ model Shared_Notes {
   title          String      @db.VarChar(255)
   content        String      @db.Text
   content_state  Json?
+  doc_url        String?     @db.Text
+  doc_type       String?     // "google_docs" | "google_sheets" | "google_slides" | "external"
   is_locked      Boolean     @default(false)
   last_edited_by String?
   created_at     DateTime    @default(now())

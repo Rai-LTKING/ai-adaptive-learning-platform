@@ -5,6 +5,7 @@ import { pubClient, subClient, redisAvailable, subscribeToCollabSync } from '../
 import { verifyJwtToken } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
 import { createNotification } from '../services/notification.service';
+import { addContributionPoints } from '../services/contribution.service';
 import { publishActivityEvent } from '../rabbitmq';
 
 export interface SocketUser {
@@ -15,44 +16,6 @@ export interface SocketUser {
   avatar_url?: string | null;
   student_code?: string | null;
   instructor_code?: string | null;
-}
-
-/**
- * Increment contribution_points for a workspace member atomically.
- * Silently ignores if user is not a member.
- */
-async function addContributionPoints(workspaceId: string, userId: string, points: number): Promise<void> {
-  try {
-    await prisma.workspace_Members.updateMany({
-      where: { workspace_id: workspaceId, user_id: userId },
-      data: {
-        contribution_points: { increment: points },
-        last_active_at: new Date(),
-      },
-    });
-
-    // Recalculate contribution_percentage for all members in the workspace
-    const members = await prisma.workspace_Members.findMany({
-      where: { workspace_id: workspaceId },
-      select: { id: true, contribution_points: true },
-    });
-
-    const total = members.reduce((sum, m) => sum + m.contribution_points, 0);
-    if (total > 0) {
-      await Promise.all(
-        members.map((m) =>
-          prisma.workspace_Members.update({
-            where: { id: m.id },
-            data: {
-              contribution_percentage: parseFloat(((m.contribution_points / total) * 100).toFixed(2)),
-            },
-          })
-        )
-      );
-    }
-  } catch {
-    // Non-critical: contribution tracking should never block real-time flow
-  }
 }
 
 export function initSocketIO(httpServer: HttpServer): Server {
@@ -750,76 +713,9 @@ export function initSocketIO(httpServer: HttpServer): Server {
       }
     );
 
-    // ─────────────────────────────────────────────
-    // COLLABORATIVE LIVE DOCS
-    // ─────────────────────────────────────────────
-
-    // Broadcast text delta to co-editors (transient, no DB write)
-    socket.on(
-      'doc_delta_update',
-      (data: { workspaceId: string; noteId: string; delta: any; content: string }) => {
-        if (!data.workspaceId) return;
-        socket.to(`workspace:${data.workspaceId}`).emit('doc_remote_delta', {
-          userId: user.id,
-          userName: user.full_name,
-          noteId: data.noteId,
-          delta: data.delta,
-          content: data.content,
-        });
-      }
-    );
-
-    // Broadcast cursor/selection position in document (transient)
-    socket.on(
-      'doc_selection_change',
-      (data: { workspaceId: string; noteId: string; selectionStart: number; selectionEnd: number }) => {
-        if (!data.workspaceId) return;
-        socket.to(`workspace:${data.workspaceId}`).emit('doc_remote_selection', {
-          userId: user.id,
-          userName: user.full_name,
-          noteId: data.noteId,
-          selectionStart: data.selectionStart,
-          selectionEnd: data.selectionEnd,
-        });
-      }
-    );
-
-    // Persist document snapshot to DB
-    socket.on(
-      'doc_save',
-      async (
-        data: { noteId: string; workspaceId?: string; title: string; content: string; contentState?: any },
-        ack?: (res: any) => void
-      ) => {
-        try {
-          const updated = await prisma.shared_Notes.update({
-            where: { id: data.noteId },
-            data: {
-              title: data.title,
-              content: data.content,
-              content_state: data.contentState || null,
-              last_edited_by: user.id,
-            },
-          });
-
-          // Contribution: +10 for document editing
-          if (data.workspaceId) {
-            await addContributionPoints(data.workspaceId, user.id, 10);
-            publishActivityEvent('activity.workspace', {
-              event_type: 'DOC_SAVED',
-              user_id: user.id,
-              workspace_id: data.workspaceId,
-              note_id: data.noteId,
-            }).catch(() => {});
-          }
-
-          if (ack) ack({ success: true, data: updated });
-        } catch (err: any) {
-          console.error('Error saving doc:', err);
-          if (ack) ack({ success: false, error: err.message });
-        }
-      }
-    );
+    // Live Docs is intentionally just a pasted Google Docs/Sheets/Slides link (see
+    // workspace.routes.ts PUT /:id/notes/:noteId) — Google already handles realtime
+    // co-editing, so there's no per-keystroke delta/selection broadcast to maintain here.
 
     // ─────────────────────────────────────────────
     // KANBAN TASKS
