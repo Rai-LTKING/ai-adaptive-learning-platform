@@ -149,6 +149,11 @@ export default function WorkspaceDetailPage() {
   const [wbColor, setWbColor] = useState('#4f46e5');
   const [wbSize, setWbSize] = useState(3);
   const [wbSnapshotSaved, setWbSnapshotSaved] = useState(false);
+  const wbAutoSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wbImageInputRef = useRef<HTMLInputElement | null>(null);
+  // Tracks which saved snapshot is currently painted on the canvas, so we don't redundantly
+  // repaint (and lose in-progress local strokes) when our own save round-trips back to us.
+  const wbLoadedSnapshotAtRef = useRef<string | null>(null);
 
   // Live Docs — a pasted Google Docs/Sheets/Slides link, not a custom text editor.
   // Google already handles realtime co-editing; we just embed it.
@@ -775,6 +780,18 @@ export default function WorkspaceDetailPage() {
       }
     };
 
+    // Someone else saved the whiteboard while we're both looking at it — pick up their
+    // snapshot live instead of only seeing it on next reload. The server broadcasts this via
+    // socket.to() (not io.to()), which already excludes the saving socket itself, so no need
+    // to filter by user here — doing so would wrongly suppress the update if the same account
+    // has the board open in a second tab, since that's a different socket.
+    const handleSnapshotPersisted = (updatedCanvas: any) => {
+      const image = updatedCanvas?.canvas_data?.image;
+      if (!image) return;
+      wbLoadedSnapshotAtRef.current = updatedCanvas?.canvas_data?.savedAt || null;
+      loadImageOntoCanvas(image);
+    };
+
     const handleTaskMoved = (task: any) => {
       setTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)));
     };
@@ -884,6 +901,7 @@ export default function WorkspaceDetailPage() {
     socket.on('message_deleted', handleMessageDeleted);
     socket.on('message_reaction_updated', handleReactionUpdated);
     socket.on('wb_stroke_broadcast', handleStrokeBroadcast);
+    socket.on('wb_snapshot_persisted', handleSnapshotPersisted);
     socket.on('task_moved_column', handleTaskMoved);
     socket.on('task_created_sync', handleTaskCreated);
     socket.on('task_updated', handleTaskUpdated);
@@ -908,6 +926,7 @@ export default function WorkspaceDetailPage() {
       socket.off('message_deleted', handleMessageDeleted);
       socket.off('message_reaction_updated', handleReactionUpdated);
       socket.off('wb_stroke_broadcast', handleStrokeBroadcast);
+      socket.off('wb_snapshot_persisted', handleSnapshotPersisted);
       socket.off('task_moved_column', handleTaskMoved);
       socket.off('task_created_sync', handleTaskCreated);
       socket.off('task_updated', handleTaskUpdated);
@@ -1008,6 +1027,7 @@ export default function WorkspaceDetailPage() {
     if (!isDrawing) return;
     setIsDrawing(false);
     sendWhiteboardStroke(workspaceId, { type: 'end' });
+    scheduleWhiteboardAutoSave();
   };
 
   const drawRemoteStroke = (stroke: any) => {
@@ -1035,19 +1055,104 @@ export default function WorkspaceDetailPage() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // Clearing is a discrete action, not a mid-stroke event — persist it immediately (not
+    // debounced) so it doesn't come back for the next person who opens the tab.
+    handleSaveWhiteboard();
   };
 
-  const handleSaveWhiteboard = async () => {
+  // Paints a saved snapshot (data URL) onto the canvas. Used both to restore the last save when
+  // opening the tab and to pick up a snapshot someone else just saved while we're both looking
+  // at it live.
+  const loadImageOntoCanvas = (dataUrl: string) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const img = new Image();
+    img.onload = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    };
+    img.src = dataUrl;
+  };
+
+  const handleSaveWhiteboard = async (silent = false) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const dataUrl = canvas.toDataURL();
     try {
-      await saveWhiteboardSnapshot(workspaceId, { image: dataUrl, savedAt: new Date() });
-      setWbSnapshotSaved(true);
-      setTimeout(() => setWbSnapshotSaved(false), 2500);
+      const savedAt = new Date().toISOString();
+      await saveWhiteboardSnapshot(workspaceId, { image: dataUrl, savedAt });
+      wbLoadedSnapshotAtRef.current = savedAt;
+      if (!silent) {
+        setWbSnapshotSaved(true);
+        setTimeout(() => setWbSnapshotSaved(false), 2500);
+      }
     } catch (err) {
       console.error(err);
     }
+  };
+
+  // Debounced auto-save — fires ~1s after the last stroke ends, so work survives navigating
+  // away or another member opening the board without anyone remembering to click "Lưu".
+  const scheduleWhiteboardAutoSave = () => {
+    if (wbAutoSaveTimeoutRef.current) clearTimeout(wbAutoSaveTimeoutRef.current);
+    wbAutoSaveTimeoutRef.current = setTimeout(() => {
+      handleSaveWhiteboard(true);
+    }, 1000);
+  };
+
+  const handleInsertWhiteboardImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        // Fit within a reasonable box, centered, without stretching the aspect ratio.
+        const maxW = canvas.width * 0.5;
+        const maxH = canvas.height * 0.5;
+        const scale = Math.min(maxW / img.width, maxH / img.height, 1);
+        const w = img.width * scale;
+        const h = img.height * scale;
+        const x = (canvas.width - w) / 2;
+        const y = (canvas.height - h) / 2;
+        ctx.drawImage(img, x, y, w, h);
+        scheduleWhiteboardAutoSave();
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Restore the last saved drawing when opening the Whiteboard tab (or when the workspace's
+  // canvas data first loads) — without this the canvas always starts blank, so a save from a
+  // previous session (or from someone else) never actually shows up.
+  useEffect(() => {
+    if (activeTab !== 'whiteboard') return;
+    const savedAt = workspace?.canvas?.canvas_data?.savedAt || null;
+    const image = workspace?.canvas?.canvas_data?.image;
+    if (!image || wbLoadedSnapshotAtRef.current === savedAt) return;
+    wbLoadedSnapshotAtRef.current = savedAt;
+    loadImageOntoCanvas(image);
+  }, [activeTab, workspace?.canvas?.canvas_data]);
+
+  // Switch tabs through here (instead of calling setActiveTab directly) so leaving the
+  // Whiteboard tab always flushes a pending debounced auto-save first — a useEffect cleanup
+  // would run too late, after the <canvas> has already been unmounted by the tab switch.
+  const changeTab = (tab: typeof activeTab) => {
+    if (activeTab === 'whiteboard' && tab !== 'whiteboard' && wbAutoSaveTimeoutRef.current) {
+      clearTimeout(wbAutoSaveTimeoutRef.current);
+      wbAutoSaveTimeoutRef.current = null;
+      handleSaveWhiteboard(true);
+    }
+    setActiveTab(tab);
   };
 
   // Live Docs — save the note title and/or the pasted Google Docs/Sheets/Slides link.
@@ -1162,7 +1267,7 @@ export default function WorkspaceDetailPage() {
   };
 
   const handleOpenMediaTab = (category: 'images' | 'videos' | 'files' | 'links') => {
-    setActiveTab('media');
+    changeTab('media');
     setMediaTab(category);
     setMediaItems([]);
     setMediaCursor(null);
@@ -1400,7 +1505,7 @@ export default function WorkspaceDetailPage() {
         <aside className="w-16 md:w-56 bg-slate-800/50 border-r border-slate-700/50 flex flex-col justify-between flex-shrink-0">
           <div className="p-2 space-y-1">
             <button
-              onClick={() => setActiveTab('chat')}
+              onClick={() => changeTab('chat')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'chat'
                   ? 'bg-indigo-600 text-white shadow'
@@ -1412,7 +1517,7 @@ export default function WorkspaceDetailPage() {
             </button>
 
             <button
-              onClick={() => setActiveTab('whiteboard')}
+              onClick={() => changeTab('whiteboard')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'whiteboard'
                   ? 'bg-indigo-600 text-white shadow'
@@ -1424,7 +1529,7 @@ export default function WorkspaceDetailPage() {
             </button>
 
             <button
-              onClick={() => setActiveTab('docs')}
+              onClick={() => changeTab('docs')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'docs'
                   ? 'bg-indigo-600 text-white shadow'
@@ -1436,7 +1541,7 @@ export default function WorkspaceDetailPage() {
             </button>
 
             <button
-              onClick={() => setActiveTab('kanban')}
+              onClick={() => changeTab('kanban')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'kanban'
                   ? 'bg-indigo-600 text-white shadow'
@@ -1448,7 +1553,7 @@ export default function WorkspaceDetailPage() {
             </button>
 
             <button
-              onClick={() => setActiveTab('polls')}
+              onClick={() => changeTab('polls')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'polls'
                   ? 'bg-indigo-600 text-white shadow'
@@ -1473,7 +1578,7 @@ export default function WorkspaceDetailPage() {
 
             {workspace?.workspace_type === 'COURSE_GROUP' && !workspace?.parent_workspace_id && (
               <button
-                onClick={() => { setActiveTab('subgroups'); loadSubgroups(); }}
+                onClick={() => { changeTab('subgroups'); loadSubgroups(); }}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                   activeTab === 'subgroups'
                     ? 'bg-indigo-600 text-white shadow'
@@ -2228,7 +2333,7 @@ export default function WorkspaceDetailPage() {
                 <div className="h-5 w-px bg-slate-700" />
 
                 {/* Colors */}
-                {['#4f46e5', '#10b981', '#ef4444', '#f59e0b', '#06b6d4', '#ffffff'].map((color) => (
+                {['#4f46e5', '#10b981', '#ef4444', '#f59e0b', '#06b6d4', '#000000', '#ffffff'].map((color) => (
                   <button
                     key={color}
                     onClick={() => {
@@ -2241,8 +2346,57 @@ export default function WorkspaceDetailPage() {
                     }`}
                   />
                 ))}
+                {/* Custom color — any color, not just the presets */}
+                <label
+                  title="Chọn màu khác"
+                  className="relative w-5 h-5 rounded-full border border-slate-700 overflow-hidden cursor-pointer flex-shrink-0"
+                  style={{
+                    background:
+                      'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)',
+                  }}
+                >
+                  <input
+                    type="color"
+                    value={wbColor}
+                    onChange={(e) => {
+                      setWbColor(e.target.value);
+                      setWbTool('pen');
+                    }}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                </label>
 
                 <div className="h-5 w-px bg-slate-700" />
+
+                {/* Brush size */}
+                <div className="flex items-center gap-1.5" title="Kích thước bút">
+                  <input
+                    type="range"
+                    min={1}
+                    max={24}
+                    value={wbSize}
+                    onChange={(e) => setWbSize(Number(e.target.value))}
+                    className="w-16 accent-indigo-500"
+                  />
+                  <span className="text-[10px] text-slate-400 w-4 text-center">{wbSize}</span>
+                </div>
+
+                <div className="h-5 w-px bg-slate-700" />
+
+                <button
+                  onClick={() => wbImageInputRef.current?.click()}
+                  className="p-2 rounded-xl text-slate-400 hover:bg-slate-700 transition"
+                  title="Chèn hình ảnh"
+                >
+                  <ImageIcon className="w-4 h-4" />
+                </button>
+                <input
+                  ref={wbImageInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleInsertWhiteboardImage}
+                  className="hidden"
+                />
 
                 <button
                   onClick={clearCanvas}
@@ -2252,7 +2406,7 @@ export default function WorkspaceDetailPage() {
                 </button>
 
                 <button
-                  onClick={handleSaveWhiteboard}
+                  onClick={() => handleSaveWhiteboard()}
                   className="flex items-center gap-1.5 px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold shadow transition"
                 >
                   <Save className="w-3.5 h-3.5" />
