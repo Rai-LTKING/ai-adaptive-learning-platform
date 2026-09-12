@@ -984,15 +984,28 @@ export default function WorkspaceDetailPage() {
   };
 
   // 4. Whiteboard Canvas Drawing Logic
+  // The canvas's drawing buffer (width/height attrs, 1600x1000) is almost never the same size
+  // as its on-screen CSS box (it's stretched/shrunk to fill the container) — a raw
+  // clientX/clientY offset from getBoundingClientRect() is in CSS pixels, so it has to be
+  // rescaled into buffer-pixel space or the stroke lands somewhere else entirely from the
+  // cursor, worse the further the two sizes diverge.
+  const getCanvasPoint = (e: React.MouseEvent<HTMLCanvasElement>, canvas: HTMLCanvasElement) => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
+    };
+  };
+
   const startDrawing = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const { x, y } = getCanvasPoint(e, canvas);
 
     ctx.beginPath();
     ctx.moveTo(x, y);
@@ -1008,9 +1021,7 @@ export default function WorkspaceDetailPage() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const { x, y } = getCanvasPoint(e, canvas);
 
     ctx.lineWidth = wbTool === 'eraser' ? wbSize * 3 : wbSize;
     ctx.lineCap = 'round';
