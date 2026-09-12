@@ -393,7 +393,18 @@ export default function WorkspaceDetailPage() {
     }
   };
 
-  const handleJoinSubgroup = async (subgroupId: string) => {
+  const handleJoinSubgroup = async (subgroupId: string, subgroupName: string) => {
+    // Switching away from a subgroup you're already in auto-leaves it server-side — confirm
+    // first so it's never a silent accident.
+    const currentGroup = subgroups.find((sg) => sg.id !== subgroupId && sg.members?.some((m: any) => m.user_id === user?.id));
+    if (currentGroup) {
+      const confirmed = await showConfirm({
+        message: `Bạn đang ở nhóm "${currentGroup.name}". Chuyển sang nhóm "${subgroupName}" sẽ tự động rời khỏi nhóm hiện tại. Bạn có chắc muốn chuyển nhóm?`,
+        type: 'warning',
+      });
+      if (!confirmed) return;
+    }
+
     setJoiningSubgroupId(subgroupId);
     try {
       const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/subgroups/${subgroupId}/join`, { method: 'POST' });
@@ -409,7 +420,13 @@ export default function WorkspaceDetailPage() {
     }
   };
 
-  const handleLeaveSubgroup = async (subgroupId: string) => {
+  const handleLeaveSubgroup = async (subgroupId: string, subgroupName: string) => {
+    const confirmed = await showConfirm({
+      message: `Bạn có chắc muốn rời khỏi nhóm "${subgroupName}"?`,
+      type: 'warning',
+    });
+    if (!confirmed) return;
+
     try {
       const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/subgroups/${subgroupId}/leave`, { method: 'POST' });
       if (res.success) loadSubgroups();
@@ -2818,14 +2835,36 @@ export default function WorkspaceDetailPage() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {subgroups.map((sg) => {
+                  {[...subgroups]
+                    .sort((a, b) => {
+                      const aMine = a.members?.some((m: any) => m.user_id === user?.id) ? 1 : 0;
+                      const bMine = b.members?.some((m: any) => m.user_id === user?.id) ? 1 : 0;
+                      return bMine - aMine; // Pin the caller's own subgroup to the top.
+                    })
+                    .map((sg) => {
                     const isMyGroup = sg.members?.some((m: any) => m.user_id === user?.id);
                     const memberCount = sg.members?.length || 0;
                     const isFull = !!sg.max_subgroup_size && memberCount >= sg.max_subgroup_size;
                     return (
-                      <div key={sg.id} className="bg-slate-800 border border-slate-700 rounded-2xl p-4">
+                      <div
+                        key={sg.id}
+                        className={`bg-slate-800 rounded-2xl p-4 ${
+                          isMyGroup ? 'border-2 border-indigo-500 ring-1 ring-indigo-500/30' : 'border border-slate-700'
+                        }`}
+                      >
                         <div className="flex items-center justify-between mb-2">
-                          <h3 className="font-bold text-sm text-white">{sg.name}</h3>
+                          <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
+                            {sg.name}
+                            {isMyGroup && (
+                              <span
+                                title="Nhóm của bạn"
+                                className="flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300"
+                              >
+                                <Pin className="w-2.5 h-2.5" />
+                                Của bạn
+                              </span>
+                            )}
+                          </h3>
                           <span className={`text-[11px] flex items-center gap-1 ${isFull ? 'text-amber-400' : 'text-slate-400'}`}>
                             <Users className="w-3.5 h-3.5" />
                             {sg.max_subgroup_size ? `${memberCount}/${sg.max_subgroup_size}` : memberCount}
@@ -2866,7 +2905,7 @@ export default function WorkspaceDetailPage() {
                                 Vào phòng
                               </Link>
                               <button
-                                onClick={() => handleLeaveSubgroup(sg.id)}
+                                onClick={() => handleLeaveSubgroup(sg.id, sg.name)}
                                 className="px-3 py-1.5 bg-slate-700 hover:bg-rose-500/20 hover:text-rose-400 text-slate-300 rounded-lg text-xs font-semibold transition"
                               >
                                 Rời nhóm
@@ -2874,7 +2913,7 @@ export default function WorkspaceDetailPage() {
                             </>
                           ) : (
                             <button
-                              onClick={() => handleJoinSubgroup(sg.id)}
+                              onClick={() => handleJoinSubgroup(sg.id, sg.name)}
                               disabled={joiningSubgroupId === sg.id || isFull}
                               className="flex-1 px-3 py-1.5 bg-slate-700 hover:bg-indigo-600 text-slate-200 hover:text-white rounded-lg text-xs font-semibold transition disabled:opacity-50 disabled:hover:bg-slate-700"
                             >
