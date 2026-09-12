@@ -138,6 +138,14 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     newSocket.on('connect_error', (err) => {
       console.warn('⚠️ [Collab Realtime] Connection error:', err.message);
       setIsConnected(false);
+      // The socket auth middleware rejects an expired/invalid token with this exact message —
+      // route it through the same forced-re-login flow as an expired REST call, instead of
+      // just retrying the handshake forever with a token that will never become valid again.
+      if (err.message === 'Invalid or expired token' && typeof window !== 'undefined') {
+        localStorage.removeItem('lms_token');
+        localStorage.removeItem('lms_refresh');
+        window.dispatchEvent(new CustomEvent('lms:session_expired'));
+      }
     });
 
     newSocket.on('workspace_error', (data: { message: string }) => {

@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Lock, AlertTriangle } from 'lucide-react';
+import { Lock, AlertTriangle, TimerReset } from 'lucide-react';
 import { fetchApi, API_BASE_URL } from './api';
 
 export type Role = 'ADMIN' | 'INSTRUCTOR' | 'STUDENT';
@@ -94,6 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [lockedReason, setLockedReason] = useState<string | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   const handleAccountLocked = (reason?: string) => {
@@ -105,6 +106,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setToken(null);
     setLockedReason(reason || 'Tài khoản của bạn đã bị tạm khóa bởi Quản trị viên hệ thống.');
+  };
+
+  // Access tokens expire after 1 day with no silent refresh — this is intentional (the user
+  // asked for a hard forced re-login rather than staying silently signed in longer). Without
+  // this handler, an already-open tab whose token expired mid-session just failed every
+  // request silently (401/403 in the console) while the UI kept looking logged in.
+  const handleSessionExpired = () => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('lms_token');
+      localStorage.removeItem('lms_refresh');
+      localStorage.removeItem('lms_user');
+      sessionStorage.removeItem('lms_temp_token');
+      sessionStorage.removeItem('lms_temp_user');
+    }
+    setUser(null);
+    setToken(null);
+    setSessionExpired(true);
   };
 
   const refreshUser = async () => {
@@ -127,6 +145,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (e: any) {
       if (e.message?.includes('khóa') || e.message?.includes('locked')) {
         handleAccountLocked(e.message);
+      } else if (e.message === 'Token không hợp lệ hoặc đã hết hạn.') {
+        handleSessionExpired();
       } else {
         logout();
       }
@@ -148,6 +168,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('lms:account_locked', onLockedEvent);
   }, []);
 
+  // Fired by fetchApi/fetchCollabApi (REST 403 "token expired") and the collab socket's
+  // connect_error (same check) — an already-open tab whose token expired mid-session gets
+  // funneled through the same forced-re-login flow as a fresh page load with a stale token.
+  useEffect(() => {
+    const onSessionExpired = () => handleSessionExpired();
+    window.addEventListener('lms:session_expired', onSessionExpired);
+    return () => window.removeEventListener('lms:session_expired', onSessionExpired);
+  }, []);
+
   // Heartbeat check lock status
   useEffect(() => {
     if (!token && !user) return;
@@ -166,6 +195,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const data = await res.json();
         if (res.status === 403 && data.code === 'ACCOUNT_LOCKED') {
           handleAccountLocked(data.lock_reason || data.message);
+        } else if (res.status === 403) {
+          // /auth/me has no business logic of its own — any other 403 here can only be the
+          // auth middleware rejecting an expired/invalid token. Checking on window focus (not
+          // just the 5s interval) means coming back to a long-idle tab is caught right away,
+          // instead of waiting for whatever the user clicks next to fail silently.
+          handleSessionExpired();
         }
       } catch (err) {
         // Network error, ignore
@@ -457,6 +492,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               className="w-full py-3 px-4 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-bold rounded-xl text-xs sm:text-sm shadow-lg shadow-red-500/25 transition-all"
             >
               Đã Hiểu & Quay Về Trang Đăng Nhập
+            </button>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Global Session Expired Modal — expired/invalid token, distinct from account-locked */}
+      {mounted && sessionExpired && createPortal(
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-amber-100 text-center animate-in zoom-in-95 duration-200">
+            <div className="w-16 h-16 rounded-3xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-4 ring-8 ring-amber-50/50 shadow-inner">
+              <TimerReset className="w-8 h-8 text-amber-600" />
+            </div>
+
+            <div className="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold uppercase tracking-wider mb-2 border border-amber-200">
+              Phiên Đăng Nhập Đã Hết Hạn
+            </div>
+
+            <h3 className="text-xl font-extrabold text-slate-900 mb-2">
+              Vui Lòng Đăng Nhập Lại
+            </h3>
+
+            <p className="text-xs text-slate-500 mb-6 leading-relaxed">
+              Bạn đã không hoạt động trong một thời gian dài nên phiên đăng nhập đã hết hạn. Vì lý do bảo mật, vui lòng đăng nhập lại để tiếp tục.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSessionExpired(false);
+                window.location.href = '/login';
+              }}
+              className="w-full py-3 px-4 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-bold rounded-xl text-xs sm:text-sm shadow-lg shadow-brand-500/25 transition-all"
+            >
+              Đăng Nhập Lại
             </button>
           </div>
         </div>,
