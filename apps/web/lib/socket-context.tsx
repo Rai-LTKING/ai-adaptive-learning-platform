@@ -156,31 +156,39 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   // ── Room Management ────────────────────────────────────
+  // Always record the intended active workspace/conversation, even if the socket hasn't
+  // finished connecting yet — a page's "join on mount" effect can run before the provider's own
+  // connection effect (child effects fire before parent effects in React), so socketRef.current
+  // is often still null on a fresh full-page load. Recording it in the ref regardless means the
+  // 'connect' handler's own rejoin-on-connect logic (which reads this same ref) picks it up as
+  // soon as the socket actually connects, instead of the join silently never happening.
   const joinWorkspace = useCallback((workspaceId: string) => {
-    if (socketRef.current && workspaceId) {
+    if (!workspaceId) return;
+    setActiveWorkspaceId(workspaceId);
+    if (socketRef.current?.connected) {
       socketRef.current.emit('join_workspace', { workspaceId });
-      setActiveWorkspaceId(workspaceId);
     }
   }, []);
 
   const leaveWorkspace = useCallback((workspaceId: string) => {
-    if (socketRef.current && workspaceId) {
+    setActiveWorkspaceId((prev) => (prev === workspaceId ? null : prev));
+    if (socketRef.current?.connected && workspaceId) {
       socketRef.current.emit('leave_workspace', { workspaceId });
-      setActiveWorkspaceId((prev) => (prev === workspaceId ? null : prev));
     }
   }, []);
 
   const joinConversation = useCallback((conversationId: string) => {
-    if (socketRef.current && conversationId) {
+    if (!conversationId) return;
+    setActiveConversationId(conversationId);
+    if (socketRef.current?.connected) {
       socketRef.current.emit('join_conversation', { conversationId });
-      setActiveConversationId(conversationId);
     }
   }, []);
 
   const leaveConversation = useCallback((conversationId: string) => {
-    if (socketRef.current && conversationId) {
+    setActiveConversationId((prev) => (prev === conversationId ? null : prev));
+    if (socketRef.current?.connected && conversationId) {
       socketRef.current.emit('leave_conversation', { conversationId });
-      setActiveConversationId((prev) => (prev === conversationId ? null : prev));
     }
   }, []);
 
