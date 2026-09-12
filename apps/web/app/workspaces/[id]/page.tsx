@@ -4,7 +4,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '../../../lib/auth-context';
 import { useSocket } from '../../../lib/socket-context';
+import { useModal } from '../../../lib/modal-context';
 import { fetchCollabApi, uploadFileApi } from '../../../lib/api';
+import MediaLightbox, { LightboxMedia } from '../../../components/MediaLightbox';
 import Link from 'next/link';
 import {
   MessageSquare,
@@ -46,7 +48,15 @@ import {
   Copy,
   Check,
   CornerUpLeft,
+  Forward,
+  EyeOff,
+  Pencil,
+  Layers,
+  UserPlus2,
+  UserMinus,
+  Shield,
 } from 'lucide-react';
+import ForwardMessageModal from '../../../components/ForwardMessageModal';
 
 const CHAT_EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 
@@ -55,6 +65,7 @@ export default function WorkspaceDetailPage() {
   const router = useRouter();
   const workspaceId = params.id as string;
   const { user } = useAuth();
+  const { showConfirm, showAlert } = useModal();
   const {
     socket,
     isConnected,
@@ -64,11 +75,14 @@ export default function WorkspaceDetailPage() {
     sendTyping,
     pinMessage,
     deleteMessage,
+    deleteMessageForMe,
     reactMessage,
     sendWhiteboardStroke,
     saveWhiteboardSnapshot,
     sendTaskStatusChange,
     sendCreateTask,
+    sendUpdateTask,
+    deleteTask,
     sendMeetingInitiate,
     castVote,
   } = useSocket();
@@ -80,8 +94,25 @@ export default function WorkspaceDetailPage() {
   const [requestingJoin, setRequestingJoin] = useState(false);
   const [pendingMembers, setPendingMembers] = useState<any[]>([]);
   const [isManager, setIsManager] = useState(false);
+  const [memberActionBusy, setMemberActionBusy] = useState<string | null>(null);
+  const [showAddMemberModal, setShowAddMemberModal] = useState(false);
+  const [addMemberIdentifier, setAddMemberIdentifier] = useState('');
+  const [addingMember, setAddingMember] = useState(false);
   const [isSavingApprovalSetting, setIsSavingApprovalSetting] = useState(false);
-  const [activeTab, setActiveTab] = useState<'chat' | 'whiteboard' | 'docs' | 'kanban' | 'polls' | 'media'>('chat');
+  const [activeTab, setActiveTab] = useState<'chat' | 'whiteboard' | 'docs' | 'kanban' | 'polls' | 'media' | 'subgroups'>('chat');
+
+  // Subgroups (#24)
+  const [subgroups, setSubgroups] = useState<any[]>([]);
+  const [loadingSubgroups, setLoadingSubgroups] = useState(false);
+  const [showGenerateSubgroupsModal, setShowGenerateSubgroupsModal] = useState(false);
+  const [generateGroupCount, setGenerateGroupCount] = useState('2');
+  const [generateMaxSize, setGenerateMaxSize] = useState('4');
+  const [generateMode, setGenerateMode] = useState<'auto' | 'manual'>('auto');
+  const [generatingSubgroups, setGeneratingSubgroups] = useState(false);
+  const [joiningSubgroupId, setJoiningSubgroupId] = useState<string | null>(null);
+  const [showAddSubgroupModal, setShowAddSubgroupModal] = useState(false);
+  const [addSubgroupSize, setAddSubgroupSize] = useState('4');
+  const [addingSubgroup, setAddingSubgroup] = useState(false);
 
   // Chat states
   const [activeChannelId, setActiveChannelId] = useState<string | null>(null);
@@ -95,6 +126,18 @@ export default function WorkspaceDetailPage() {
   const [isRecording, setIsRecording] = useState(false);
   const [pinnedMessagesList, setPinnedMessagesList] = useState<any[]>([]);
   const [showPinnedPanel, setShowPinnedPanel] = useState(false);
+  const [viewerMedia, setViewerMedia] = useState<LightboxMedia | null>(null);
+  const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
+
+  // Scroll a message into view (from the pinned banner/panel) and briefly highlight it so the
+  // user can actually find it in a long feed, instead of just landing on the right spot blind.
+  const scrollToMessage = (msgId: string) => {
+    const el = document.getElementById(`msg-${msgId}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightedMsgId(msgId);
+    setTimeout(() => setHighlightedMsgId((prev) => (prev === msgId ? null : prev)), 2000);
+  };
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -106,6 +149,11 @@ export default function WorkspaceDetailPage() {
   const [wbColor, setWbColor] = useState('#4f46e5');
   const [wbSize, setWbSize] = useState(3);
   const [wbSnapshotSaved, setWbSnapshotSaved] = useState(false);
+  const wbAutoSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wbImageInputRef = useRef<HTMLInputElement | null>(null);
+  // Tracks which saved snapshot is currently painted on the canvas, so we don't redundantly
+  // repaint (and lose in-progress local strokes) when our own save round-trips back to us.
+  const wbLoadedSnapshotAtRef = useRef<string | null>(null);
 
   // Live Docs — a pasted Google Docs/Sheets/Slides link, not a custom text editor.
   // Google already handles realtime co-editing; we just embed it.
@@ -114,6 +162,12 @@ export default function WorkspaceDetailPage() {
   const [docUrlInput, setDocUrlInput] = useState('');
   const [isEditingDocUrl, setIsEditingDocUrl] = useState(false);
   const [isSavingDoc, setIsSavingDoc] = useState(false);
+  // Multiple linked documents (#9) — null selectedDocLinkId means "the primary doc_url".
+  const [selectedDocLinkId, setSelectedDocLinkId] = useState<string | null>(null);
+  const [showAddLinkForm, setShowAddLinkForm] = useState(false);
+  const [newLinkTitle, setNewLinkTitle] = useState('');
+  const [newLinkUrl, setNewLinkUrl] = useState('');
+  const [addingLink, setAddingLink] = useState(false);
 
   // Media / Files / Links tab
   const [mediaTab, setMediaTab] = useState<'images' | 'videos' | 'files' | 'links' | null>(null);
@@ -127,6 +181,10 @@ export default function WorkspaceDetailPage() {
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState('MEDIUM');
   const [newTaskAssignee, setNewTaskAssignee] = useState('');
+  const [editingTask, setEditingTask] = useState<any | null>(null);
+  const [editTaskTitle, setEditTaskTitle] = useState('');
+  const [editTaskPriority, setEditTaskPriority] = useState('MEDIUM');
+  const [editTaskAssignee, setEditTaskAssignee] = useState('');
 
   // Polls states
   const [polls, setPolls] = useState<any[]>([]);
@@ -249,6 +307,139 @@ export default function WorkspaceDetailPage() {
     }
   };
 
+  const handleAddMemberSubmit = async () => {
+    if (!addMemberIdentifier.trim()) return;
+    setAddingMember(true);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/members`, {
+        method: 'POST',
+        body: JSON.stringify({ identifier: addMemberIdentifier.trim() }),
+      });
+      if (res.success) {
+        setAddMemberIdentifier('');
+        setShowAddMemberModal(false);
+        if (res.pendingApproval) {
+          showAlert({ message: 'Đã gửi yêu cầu — đang chờ Nhóm trưởng/Nhóm phó duyệt.', type: 'info' });
+        } else {
+          loadWorkspace();
+        }
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể thêm thành viên.', type: 'error' });
+    } finally {
+      setAddingMember(false);
+    }
+  };
+
+  const loadSubgroups = async () => {
+    setLoadingSubgroups(true);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/subgroups`);
+      if (res.success) setSubgroups(res.data || []);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoadingSubgroups(false);
+    }
+  };
+
+  const handleGenerateSubgroups = async () => {
+    const groupCount = parseInt(generateGroupCount, 10);
+    const size = parseInt(generateMaxSize, 10);
+    if (!groupCount || groupCount < 1 || !size || size < 1) return;
+    setGeneratingSubgroups(true);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/subgroups/generate`, {
+        method: 'POST',
+        body: JSON.stringify({ groupCount, maxMembersPerGroup: size, mode: generateMode }),
+      });
+      if (res.success) {
+        setSubgroups(res.data || []);
+        setShowGenerateSubgroupsModal(false);
+      } else {
+        showAlert({ message: res.message || 'Không thể chia nhóm nhỏ.', type: 'error' });
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể chia nhóm nhỏ.', type: 'error' });
+    } finally {
+      setGeneratingSubgroups(false);
+    }
+  };
+
+  const handleAddSubgroup = async () => {
+    const size = parseInt(addSubgroupSize, 10);
+    if (!size || size < 1) return;
+    setAddingSubgroup(true);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/subgroups`, {
+        method: 'POST',
+        body: JSON.stringify({ maxMembersPerGroup: size }),
+      });
+      if (res.success) {
+        setSubgroups(res.data || []);
+        setShowAddSubgroupModal(false);
+      } else {
+        showAlert({ message: res.message || 'Không thể thêm nhóm nhỏ.', type: 'error' });
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể thêm nhóm nhỏ.', type: 'error' });
+    } finally {
+      setAddingSubgroup(false);
+    }
+  };
+
+  const handleDeleteAllSubgroups = async () => {
+    if (!(await showConfirm({ message: 'Xóa toàn bộ nhóm nhỏ? Thành viên sẽ được đưa về Không gian chung.', type: 'danger' }))) return;
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/subgroups`, { method: 'DELETE' });
+      if (res.success) setSubgroups([]);
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể xóa nhóm nhỏ.', type: 'error' });
+    }
+  };
+
+  const handleJoinSubgroup = async (subgroupId: string, subgroupName: string) => {
+    // Switching away from a subgroup you're already in auto-leaves it server-side — confirm
+    // first so it's never a silent accident.
+    const currentGroup = subgroups.find((sg) => sg.id !== subgroupId && sg.members?.some((m: any) => m.user_id === user?.id));
+    if (currentGroup) {
+      const confirmed = await showConfirm({
+        message: `Bạn đang ở nhóm "${currentGroup.name}". Chuyển sang nhóm "${subgroupName}" sẽ tự động rời khỏi nhóm hiện tại. Bạn có chắc muốn chuyển nhóm?`,
+        type: 'warning',
+      });
+      if (!confirmed) return;
+    }
+
+    setJoiningSubgroupId(subgroupId);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/subgroups/${subgroupId}/join`, { method: 'POST' });
+      if (res.success) {
+        loadSubgroups();
+      } else {
+        showAlert({ message: res.message || 'Không thể tham gia nhóm nhỏ.', type: 'error' });
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể tham gia nhóm nhỏ.', type: 'error' });
+    } finally {
+      setJoiningSubgroupId(null);
+    }
+  };
+
+  const handleLeaveSubgroup = async (subgroupId: string, subgroupName: string) => {
+    const confirmed = await showConfirm({
+      message: `Bạn có chắc muốn rời khỏi nhóm "${subgroupName}"?`,
+      type: 'warning',
+    });
+    if (!confirmed) return;
+
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/subgroups/${subgroupId}/leave`, { method: 'POST' });
+      if (res.success) loadSubgroups();
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể rời nhóm nhỏ.', type: 'error' });
+    }
+  };
+
   const handleApproveMember = async (targetUserId: string) => {
     try {
       const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/members/${targetUserId}/approve`, { method: 'POST' });
@@ -286,6 +477,48 @@ export default function WorkspaceDetailPage() {
       }
     } catch (err: any) {
       alert(err.message || 'Không thể từ chối thành viên.');
+    }
+  };
+
+  const handleChangeMemberRole = async (targetUserId: string, role: string) => {
+    setMemberActionBusy(targetUserId);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/members/${targetUserId}/role`, {
+        method: 'PUT',
+        body: JSON.stringify({ role }),
+      });
+      if (res.success) {
+        setWorkspace((prev: any) =>
+          prev
+            ? { ...prev, members: (prev.members || []).map((m: any) => (m.user_id === targetUserId ? { ...m, role } : m)) }
+            : prev
+        );
+      } else {
+        showAlert({ message: res.message || 'Không thể thay đổi vai trò.', type: 'error' });
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể thay đổi vai trò.', type: 'error' });
+    } finally {
+      setMemberActionBusy(null);
+    }
+  };
+
+  const handleRemoveWorkspaceMember = async (targetUserId: string) => {
+    if (!(await showConfirm({ message: 'Xóa thành viên này khỏi Không gian học tập?', type: 'warning' }))) return;
+    setMemberActionBusy(targetUserId);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/members/${targetUserId}`, { method: 'DELETE' });
+      if (res.success) {
+        setWorkspace((prev: any) =>
+          prev ? { ...prev, members: (prev.members || []).filter((m: any) => m.user_id !== targetUserId) } : prev
+        );
+      } else {
+        showAlert({ message: res.message || 'Không thể xóa thành viên.', type: 'error' });
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể xóa thành viên.', type: 'error' });
+    } finally {
+      setMemberActionBusy(null);
     }
   };
 
@@ -379,10 +612,39 @@ export default function WorkspaceDetailPage() {
     pinMessage({ messageId: msgId, isPinned: !msg?.is_pinned, workspaceId });
   };
 
-  const handleDeleteMessage = (msgId: string) => {
+  const handleDeleteMessage = async (msgId: string) => {
     setActiveActionMenuMsgId(null);
-    if (!confirm('Bạn có chắc chắn muốn thu hồi tin nhắn này không?')) return;
+    if (!(await showConfirm({ message: 'Bạn có chắc chắn muốn thu hồi tin nhắn này không?', type: 'danger' }))) return;
     deleteMessage({ messageId: msgId, workspaceId });
+  };
+
+  // Delete for me only — unlike recall above, this never touches other members' view, so it's
+  // available on any message (not just my own) and applies instantly since there's no broadcast
+  // to wait on.
+  const handleDeleteMessageForMe = async (msgId: string) => {
+    setActiveActionMenuMsgId(null);
+    if (!(await showConfirm({ message: 'Xóa tin nhắn này chỉ ở phía bạn? Người khác vẫn thấy bình thường.', type: 'warning' }))) return;
+    deleteMessageForMe({ messageId: msgId });
+    setMessages((prev) => prev.filter((m) => m.id !== msgId));
+  };
+
+  // Forward message
+  const [forwardingMessage, setForwardingMessage] = useState<any | null>(null);
+  const handleForwardToConversation = async (targetConversationId: string) => {
+    if (!forwardingMessage) return;
+    try {
+      await sendMessage({
+        conversationId: targetConversationId,
+        message: forwardingMessage.message,
+        type: forwardingMessage.type,
+        fileUrl: forwardingMessage.file_url,
+        fileName: forwardingMessage.file_name,
+        fileSize: forwardingMessage.file_size,
+        mimeType: forwardingMessage.mime_type,
+      });
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   const handleReactMessage = (msgId: string, emoji: string) => {
@@ -518,12 +780,32 @@ export default function WorkspaceDetailPage() {
       }
     };
 
+    // Someone else saved the whiteboard while we're both looking at it — pick up their
+    // snapshot live instead of only seeing it on next reload. The server broadcasts this via
+    // socket.to() (not io.to()), which already excludes the saving socket itself, so no need
+    // to filter by user here — doing so would wrongly suppress the update if the same account
+    // has the board open in a second tab, since that's a different socket.
+    const handleSnapshotPersisted = (updatedCanvas: any) => {
+      const image = updatedCanvas?.canvas_data?.image;
+      if (!image) return;
+      wbLoadedSnapshotAtRef.current = updatedCanvas?.canvas_data?.savedAt || null;
+      loadImageOntoCanvas(image);
+    };
+
     const handleTaskMoved = (task: any) => {
       setTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)));
     };
 
     const handleTaskCreated = (task: any) => {
       setTasks((prev) => [...prev, task]);
+    };
+
+    const handleTaskUpdated = (task: any) => {
+      setTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)));
+    };
+
+    const handleTaskDeleted = (data: { taskId: string }) => {
+      setTasks((prev) => prev.filter((t) => t.id !== data.taskId));
     };
 
     const handlePresence = (data: any) => {
@@ -566,6 +848,18 @@ export default function WorkspaceDetailPage() {
       );
     };
 
+    // Role changes made from either this page or the linked group chat on /messages both
+    // emit here, so the two stay in sync live regardless of which side triggered the change.
+    const handleMemberRoleChanged = (member: any) => {
+      const memberWorkspaceId = member.workspace_id || workspaceId;
+      if (memberWorkspaceId !== workspaceId) return;
+      setWorkspace((prev: any) =>
+        prev
+          ? { ...prev, members: (prev.members || []).map((m: any) => (m.user_id === member.user_id ? { ...m, role: member.role } : m)) }
+          : prev
+      );
+    };
+
     const handlePollCreated = (poll: any) => {
       setPolls((prev) => (prev.some((p) => p.id === poll.id) ? prev : [poll, ...prev]));
     };
@@ -585,20 +879,46 @@ export default function WorkspaceDetailPage() {
       });
     };
 
+    const handleNoteLinkAdded = (data: { noteId: string; link: any }) => {
+      setActiveNote((prev: any) =>
+        prev && prev.id === data.noteId ? { ...prev, links: [...(prev.links || []), data.link] } : prev
+      );
+    };
+
+    const handleNoteLinkRemoved = (data: { noteId: string; linkId: string }) => {
+      setActiveNote((prev: any) =>
+        prev && prev.id === data.noteId ? { ...prev, links: (prev.links || []).filter((l: any) => l.id !== data.linkId) } : prev
+      );
+      setSelectedDocLinkId((prev) => (prev === data.linkId ? null : prev));
+    };
+
+    const handleSubgroupsGenerated = (data: any[]) => setSubgroups(data || []);
+    const handleSubgroupsCleared = () => setSubgroups([]);
+    const handleSubgroupMembershipChanged = () => loadSubgroups();
+
     socket.on('new_message', handleNewMessage);
     socket.on('message_pinned_banner', handleMessagePinnedBanner);
     socket.on('message_deleted', handleMessageDeleted);
     socket.on('message_reaction_updated', handleReactionUpdated);
     socket.on('wb_stroke_broadcast', handleStrokeBroadcast);
+    socket.on('wb_snapshot_persisted', handleSnapshotPersisted);
     socket.on('task_moved_column', handleTaskMoved);
     socket.on('task_created_sync', handleTaskCreated);
+    socket.on('task_updated', handleTaskUpdated);
+    socket.on('task_deleted', handleTaskDeleted);
     socket.on('member_presence_update', handlePresence);
     socket.on('user_typing_status', handleTypingStatus);
     socket.on('member_added', handleMemberAdded);
     socket.on('member_removed', handleMemberRemoved);
+    socket.on('member_role_changed', handleMemberRoleChanged);
     socket.on('poll_created', handlePollCreated);
     socket.on('poll_results_updated', handlePollResultsUpdated);
     socket.on('note_updated', handleNoteUpdated);
+    socket.on('note_link_added', handleNoteLinkAdded);
+    socket.on('note_link_removed', handleNoteLinkRemoved);
+    socket.on('subgroups_generated', handleSubgroupsGenerated);
+    socket.on('subgroups_cleared', handleSubgroupsCleared);
+    socket.on('subgroup_membership_changed', handleSubgroupMembershipChanged);
 
     return () => {
       socket.off('new_message', handleNewMessage);
@@ -606,15 +926,24 @@ export default function WorkspaceDetailPage() {
       socket.off('message_deleted', handleMessageDeleted);
       socket.off('message_reaction_updated', handleReactionUpdated);
       socket.off('wb_stroke_broadcast', handleStrokeBroadcast);
+      socket.off('wb_snapshot_persisted', handleSnapshotPersisted);
       socket.off('task_moved_column', handleTaskMoved);
       socket.off('task_created_sync', handleTaskCreated);
+      socket.off('task_updated', handleTaskUpdated);
+      socket.off('task_deleted', handleTaskDeleted);
       socket.off('member_presence_update', handlePresence);
       socket.off('user_typing_status', handleTypingStatus);
       socket.off('member_added', handleMemberAdded);
       socket.off('member_removed', handleMemberRemoved);
+      socket.off('member_role_changed', handleMemberRoleChanged);
       socket.off('poll_created', handlePollCreated);
       socket.off('poll_results_updated', handlePollResultsUpdated);
       socket.off('note_updated', handleNoteUpdated);
+      socket.off('note_link_added', handleNoteLinkAdded);
+      socket.off('note_link_removed', handleNoteLinkRemoved);
+      socket.off('subgroups_generated', handleSubgroupsGenerated);
+      socket.off('subgroups_cleared', handleSubgroupsCleared);
+      socket.off('subgroup_membership_changed', handleSubgroupMembershipChanged);
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     };
   }, [socket, workspaceId, user]);
@@ -655,15 +984,28 @@ export default function WorkspaceDetailPage() {
   };
 
   // 4. Whiteboard Canvas Drawing Logic
+  // The canvas's drawing buffer (width/height attrs, 1600x1000) is almost never the same size
+  // as its on-screen CSS box (it's stretched/shrunk to fill the container) — a raw
+  // clientX/clientY offset from getBoundingClientRect() is in CSS pixels, so it has to be
+  // rescaled into buffer-pixel space or the stroke lands somewhere else entirely from the
+  // cursor, worse the further the two sizes diverge.
+  const getCanvasPoint = (e: React.MouseEvent<HTMLCanvasElement>, canvas: HTMLCanvasElement) => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
+    };
+  };
+
   const startDrawing = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const { x, y } = getCanvasPoint(e, canvas);
 
     ctx.beginPath();
     ctx.moveTo(x, y);
@@ -679,9 +1021,7 @@ export default function WorkspaceDetailPage() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const { x, y } = getCanvasPoint(e, canvas);
 
     ctx.lineWidth = wbTool === 'eraser' ? wbSize * 3 : wbSize;
     ctx.lineCap = 'round';
@@ -698,6 +1038,7 @@ export default function WorkspaceDetailPage() {
     if (!isDrawing) return;
     setIsDrawing(false);
     sendWhiteboardStroke(workspaceId, { type: 'end' });
+    scheduleWhiteboardAutoSave();
   };
 
   const drawRemoteStroke = (stroke: any) => {
@@ -725,19 +1066,104 @@ export default function WorkspaceDetailPage() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // Clearing is a discrete action, not a mid-stroke event — persist it immediately (not
+    // debounced) so it doesn't come back for the next person who opens the tab.
+    handleSaveWhiteboard();
   };
 
-  const handleSaveWhiteboard = async () => {
+  // Paints a saved snapshot (data URL) onto the canvas. Used both to restore the last save when
+  // opening the tab and to pick up a snapshot someone else just saved while we're both looking
+  // at it live.
+  const loadImageOntoCanvas = (dataUrl: string) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const img = new Image();
+    img.onload = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    };
+    img.src = dataUrl;
+  };
+
+  const handleSaveWhiteboard = async (silent = false) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const dataUrl = canvas.toDataURL();
     try {
-      await saveWhiteboardSnapshot(workspaceId, { image: dataUrl, savedAt: new Date() });
-      setWbSnapshotSaved(true);
-      setTimeout(() => setWbSnapshotSaved(false), 2500);
+      const savedAt = new Date().toISOString();
+      await saveWhiteboardSnapshot(workspaceId, { image: dataUrl, savedAt });
+      wbLoadedSnapshotAtRef.current = savedAt;
+      if (!silent) {
+        setWbSnapshotSaved(true);
+        setTimeout(() => setWbSnapshotSaved(false), 2500);
+      }
     } catch (err) {
       console.error(err);
     }
+  };
+
+  // Debounced auto-save — fires ~1s after the last stroke ends, so work survives navigating
+  // away or another member opening the board without anyone remembering to click "Lưu".
+  const scheduleWhiteboardAutoSave = () => {
+    if (wbAutoSaveTimeoutRef.current) clearTimeout(wbAutoSaveTimeoutRef.current);
+    wbAutoSaveTimeoutRef.current = setTimeout(() => {
+      handleSaveWhiteboard(true);
+    }, 1000);
+  };
+
+  const handleInsertWhiteboardImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        // Fit within a reasonable box, centered, without stretching the aspect ratio.
+        const maxW = canvas.width * 0.5;
+        const maxH = canvas.height * 0.5;
+        const scale = Math.min(maxW / img.width, maxH / img.height, 1);
+        const w = img.width * scale;
+        const h = img.height * scale;
+        const x = (canvas.width - w) / 2;
+        const y = (canvas.height - h) / 2;
+        ctx.drawImage(img, x, y, w, h);
+        scheduleWhiteboardAutoSave();
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Restore the last saved drawing when opening the Whiteboard tab (or when the workspace's
+  // canvas data first loads) — without this the canvas always starts blank, so a save from a
+  // previous session (or from someone else) never actually shows up.
+  useEffect(() => {
+    if (activeTab !== 'whiteboard') return;
+    const savedAt = workspace?.canvas?.canvas_data?.savedAt || null;
+    const image = workspace?.canvas?.canvas_data?.image;
+    if (!image || wbLoadedSnapshotAtRef.current === savedAt) return;
+    wbLoadedSnapshotAtRef.current = savedAt;
+    loadImageOntoCanvas(image);
+  }, [activeTab, workspace?.canvas?.canvas_data]);
+
+  // Switch tabs through here (instead of calling setActiveTab directly) so leaving the
+  // Whiteboard tab always flushes a pending debounced auto-save first — a useEffect cleanup
+  // would run too late, after the <canvas> has already been unmounted by the tab switch.
+  const changeTab = (tab: typeof activeTab) => {
+    if (activeTab === 'whiteboard' && tab !== 'whiteboard' && wbAutoSaveTimeoutRef.current) {
+      clearTimeout(wbAutoSaveTimeoutRef.current);
+      wbAutoSaveTimeoutRef.current = null;
+      handleSaveWhiteboard(true);
+    }
+    setActiveTab(tab);
   };
 
   // Live Docs — save the note title and/or the pasted Google Docs/Sheets/Slides link.
@@ -772,6 +1198,45 @@ export default function WorkspaceDetailPage() {
       alert(err.message || 'Không thể lưu liên kết tài liệu.');
     } finally {
       setIsSavingDoc(false);
+    }
+  };
+
+  const handleAddDocLink = async () => {
+    if (!activeNote || !newLinkUrl.trim()) return;
+    setAddingLink(true);
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/notes/${activeNote.id}/links`, {
+        method: 'POST',
+        body: JSON.stringify({ title: newLinkTitle.trim(), docUrl: newLinkUrl.trim() }),
+      });
+      if (res.success) {
+        // Don't append res.data here — the server also broadcasts note_link_added to this
+        // same workspace room (handleNoteLinkAdded), which would double the entry since this
+        // client is in that room too. Just track the id so it gets auto-selected once the
+        // broadcast lands.
+        setSelectedDocLinkId(res.data.id);
+        setNewLinkTitle('');
+        setNewLinkUrl('');
+        setShowAddLinkForm(false);
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể thêm liên kết.', type: 'error' });
+    } finally {
+      setAddingLink(false);
+    }
+  };
+
+  const handleDeleteDocLink = async (linkId: string) => {
+    if (!activeNote) return;
+    if (!(await showConfirm({ message: 'Xóa liên kết tài liệu này?', type: 'danger' }))) return;
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${workspaceId}/notes/${activeNote.id}/links/${linkId}`, { method: 'DELETE' });
+      if (res.success) {
+        setActiveNote((prev: any) => (prev ? { ...prev, links: (prev.links || []).filter((l: any) => l.id !== linkId) } : prev));
+        if (selectedDocLinkId === linkId) setSelectedDocLinkId(null);
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể xóa liên kết.', type: 'error' });
     }
   };
 
@@ -813,7 +1278,7 @@ export default function WorkspaceDetailPage() {
   };
 
   const handleOpenMediaTab = (category: 'images' | 'videos' | 'files' | 'links') => {
-    setActiveTab('media');
+    changeTab('media');
     setMediaTab(category);
     setMediaItems([]);
     setMediaCursor(null);
@@ -838,6 +1303,33 @@ export default function WorkspaceDetailPage() {
 
     setNewTaskTitle('');
     setShowAddTaskModal(false);
+  };
+
+  const openEditTask = (task: any) => {
+    setEditingTask(task);
+    setEditTaskTitle(task.title);
+    setEditTaskPriority(task.priority);
+    setEditTaskAssignee(task.assignee_id || '');
+  };
+
+  const handleUpdateTask = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTask || !editTaskTitle.trim()) return;
+
+    sendUpdateTask({
+      workspaceId,
+      taskId: editingTask.id,
+      title: editTaskTitle.trim(),
+      priority: editTaskPriority,
+      assigneeId: editTaskAssignee || null,
+    }).catch(console.error);
+
+    setEditingTask(null);
+  };
+
+  const handleDeleteTask = async (taskId: string) => {
+    if (!(await showConfirm({ message: 'Xóa công việc này khỏi bảng Kanban?', type: 'danger' }))) return;
+    deleteTask({ workspaceId, taskId }).catch(console.error);
   };
 
   // 7. AI Co-Pilot Demo Simulation
@@ -932,15 +1424,19 @@ export default function WorkspaceDetailPage() {
     );
   }
 
+  // Only the OWNER (or admin) can change roles/remove members — mirrors the backend's own
+  // check on PUT/DELETE /:id/members/:targetUserId, which doesn't extend this to DEPUTY.
+  const isOwner = user?.role === 'ADMIN' || workspace.members?.some((m: any) => m.user_id === user?.id && m.role === 'OWNER');
+
   return (
     <div className="flex-1 flex flex-col h-[calc(100vh-4rem)] max-h-[calc(100vh-4rem)] overflow-hidden bg-slate-900 text-slate-100">
       {/* 1. TOP NAVIGATION BAR */}
       <header className="h-14 bg-slate-800/90 backdrop-blur border-b border-slate-700/60 px-4 flex items-center justify-between flex-shrink-0">
         <div className="flex items-center gap-3">
           <Link
-            href="/workspaces"
+            href={workspace.parent ? `/workspaces/${workspace.parent.id}` : '/workspaces'}
             className="p-1.5 hover:bg-slate-700 text-slate-400 hover:text-white rounded-lg transition"
-            title="Trở về danh sách"
+            title={workspace.parent ? `Về ${workspace.parent.name}` : 'Trở về danh sách'}
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
@@ -953,13 +1449,29 @@ export default function WorkspaceDetailPage() {
                 {workspace.name}
               </h1>
               <span className="px-2 py-0.5 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded text-[10px] font-bold">
-                {workspace.workspace_type === 'ASSIGNMENT_TEAM' ? 'Nhóm Đồ Án' : 'Nhóm Học Tập'}
+                {workspace.workspace_type === 'ASSIGNMENT_TEAM'
+                  ? 'Nhóm Đồ Án'
+                  : workspace.workspace_type === 'SUBGROUP'
+                  ? 'Nhóm Nhỏ'
+                  : workspace.workspace_type === 'STUDY_POD'
+                  ? 'Nhóm Tự Học'
+                  : 'Nhóm Học Tập'}
               </span>
             </div>
-            {workspace.course && (
-              <p className="text-[11px] text-slate-400 leading-none mt-0.5">
-                Môn học: {workspace.course.title}
-              </p>
+            {workspace.parent ? (
+              <Link
+                href={`/workspaces/${workspace.parent.id}`}
+                className="text-[11px] text-indigo-400 hover:text-indigo-300 hover:underline leading-none mt-0.5 flex items-center gap-1"
+              >
+                <ArrowLeft className="w-3 h-3" />
+                <span>{workspace.parent.name}</span>
+              </Link>
+            ) : (
+              workspace.course && (
+                <p className="text-[11px] text-slate-400 leading-none mt-0.5">
+                  Môn học: {workspace.course.title}
+                </p>
+              )
             )}
           </div>
         </div>
@@ -1004,7 +1516,7 @@ export default function WorkspaceDetailPage() {
         <aside className="w-16 md:w-56 bg-slate-800/50 border-r border-slate-700/50 flex flex-col justify-between flex-shrink-0">
           <div className="p-2 space-y-1">
             <button
-              onClick={() => setActiveTab('chat')}
+              onClick={() => changeTab('chat')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'chat'
                   ? 'bg-indigo-600 text-white shadow'
@@ -1016,7 +1528,7 @@ export default function WorkspaceDetailPage() {
             </button>
 
             <button
-              onClick={() => setActiveTab('whiteboard')}
+              onClick={() => changeTab('whiteboard')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'whiteboard'
                   ? 'bg-indigo-600 text-white shadow'
@@ -1028,7 +1540,7 @@ export default function WorkspaceDetailPage() {
             </button>
 
             <button
-              onClick={() => setActiveTab('docs')}
+              onClick={() => changeTab('docs')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'docs'
                   ? 'bg-indigo-600 text-white shadow'
@@ -1040,7 +1552,7 @@ export default function WorkspaceDetailPage() {
             </button>
 
             <button
-              onClick={() => setActiveTab('kanban')}
+              onClick={() => changeTab('kanban')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'kanban'
                   ? 'bg-indigo-600 text-white shadow'
@@ -1052,7 +1564,7 @@ export default function WorkspaceDetailPage() {
             </button>
 
             <button
-              onClick={() => setActiveTab('polls')}
+              onClick={() => changeTab('polls')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'polls'
                   ? 'bg-indigo-600 text-white shadow'
@@ -1074,6 +1586,20 @@ export default function WorkspaceDetailPage() {
               <ImageIcon className="w-4 h-4 flex-shrink-0" />
               <span className="hidden md:inline">File & Ảnh</span>
             </button>
+
+            {workspace?.workspace_type === 'COURSE_GROUP' && !workspace?.parent_workspace_id && (
+              <button
+                onClick={() => { changeTab('subgroups'); loadSubgroups(); }}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+                  activeTab === 'subgroups'
+                    ? 'bg-indigo-600 text-white shadow'
+                    : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
+                }`}
+              >
+                <Layers className="w-4 h-4 flex-shrink-0" />
+                <span className="hidden md:inline">Nhóm Nhỏ</span>
+              </button>
+            )}
           </div>
 
           {/* Pending join requests (managers only) */}
@@ -1126,23 +1652,74 @@ export default function WorkspaceDetailPage() {
 
           {/* Members quick list */}
           <div className="p-3 border-t border-slate-700/50 hidden md:block">
-            <h4 className="text-[10px] font-bold uppercase text-slate-500 tracking-wider mb-2">
-              Thành viên ({workspace.members?.length || 0})
-            </h4>
-            <div className="space-y-1.5 max-h-36 overflow-y-auto">
-              {workspace.members?.map((m: any) => (
-                <div key={m.id} className="flex items-center gap-2 text-xs text-slate-300">
-                  <div className="w-5 h-5 rounded-full bg-slate-700 text-white flex items-center justify-center text-[10px] font-bold">
-                    {m.user?.avatar_url ? (
-                      <img src={m.user.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
-                    ) : (
-                      m.user?.full_name?.charAt(0) || 'U'
-                    )}
+            <div className="flex items-center justify-between mb-2">
+              <h4 className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">
+                Thành viên ({workspace.members?.length || 0})
+              </h4>
+              {isManager && (
+                <button
+                  onClick={() => setShowAddMemberModal(true)}
+                  className="p-1 text-slate-400 hover:text-indigo-400 hover:bg-slate-700 rounded-lg transition"
+                  title="Thêm thành viên"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            <div className="space-y-1.5 max-h-44 overflow-y-auto">
+              {workspace.members?.map((m: any) => {
+                const canManageThis = isOwner && m.user_id !== user?.id;
+                const canRemoveThis = isManager && m.user_id !== user?.id && m.role !== 'OWNER';
+                return (
+                  <div key={m.id} className="flex items-center justify-between gap-1 group">
+                    <Link
+                      href={`/profile/${m.user_id}`}
+                      className="flex items-center gap-2 text-xs text-slate-300 hover:text-indigo-400 transition min-w-0 flex-1"
+                    >
+                      <div className="w-5 h-5 rounded-full bg-slate-700 text-white flex items-center justify-center text-[10px] font-bold overflow-hidden flex-shrink-0">
+                        {m.user?.avatar_url ? (
+                          <img src={m.user.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
+                        ) : (
+                          m.user?.full_name?.charAt(0) || 'U'
+                        )}
+                      </div>
+                      <span className="truncate">{m.user?.full_name}</span>
+                    </Link>
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      {m.role === 'OWNER' && <span className="text-[10px] text-amber-400 font-bold" title="Nhóm trưởng">👑</span>}
+                      {m.role === 'DEPUTY' && <Shield className="w-3 h-3 text-sky-400" aria-label="Nhóm phó" />}
+                      {m.role === 'MENTOR' && <span className="text-[9px] font-bold text-purple-400" title="Cố vấn">CV</span>}
+                      {canManageThis && (
+                        <select
+                          value={m.role}
+                          disabled={memberActionBusy === m.user_id}
+                          onClick={(e) => e.preventDefault()}
+                          onChange={(e) => handleChangeMemberRole(m.user_id, e.target.value)}
+                          className="hidden group-hover:block text-[9px] border border-slate-600 rounded px-0.5 py-0.5 bg-slate-800 text-slate-200 max-w-[58px] disabled:opacity-40"
+                          title="Cấp quyền"
+                        >
+                          <option value="MEMBER">Thành viên</option>
+                          <option value="DEPUTY">Nhóm phó</option>
+                          <option value="MENTOR">Cố vấn</option>
+                        </select>
+                      )}
+                      {canRemoveThis && (
+                        <button
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleRemoveWorkspaceMember(m.user_id);
+                          }}
+                          disabled={memberActionBusy === m.user_id}
+                          title="Xóa khỏi nhóm"
+                          className="hidden group-hover:block text-slate-500 hover:text-rose-400 disabled:opacity-40"
+                        >
+                          <UserMinus className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <span className="truncate">{m.user?.full_name}</span>
-                  {m.role === 'OWNER' && <span className="text-[10px] text-amber-400 font-bold">👑</span>}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </aside>
@@ -1155,13 +1732,17 @@ export default function WorkspaceDetailPage() {
               {/* Pinned Message Banner (most recently pinned) */}
               {pinnedMessage && (
                 <div className="bg-amber-500/10 border-b border-amber-500/30 px-4 py-2 flex items-center justify-between text-xs z-10 flex-shrink-0">
-                  <div className="flex items-center gap-2 overflow-hidden mr-2">
+                  <button
+                    onClick={() => scrollToMessage(pinnedMessage.id)}
+                    className="flex items-center gap-2 overflow-hidden mr-2 min-w-0 hover:underline text-left"
+                    title="Nhảy đến tin nhắn đã ghim"
+                  >
                     <Pin className="w-3.5 h-3.5 text-amber-400 fill-amber-400 flex-shrink-0" />
                     <span className="font-semibold text-amber-300 flex-shrink-0">Tin nhắn đã ghim:</span>
                     <span className="truncate text-amber-100 font-medium">
                       {pinnedMessage.user?.full_name}: {pinnedMessage.message}
                     </span>
-                  </div>
+                  </button>
                   <button
                     onClick={() => setShowPinnedPanel(true)}
                     className="text-[11px] text-amber-300 hover:text-amber-100 underline font-semibold flex-shrink-0 ml-2"
@@ -1178,25 +1759,50 @@ export default function WorkspaceDetailPage() {
                   pinned banner above. */}
               <div className="flex-1 px-4 pb-4 pt-10 overflow-y-auto overflow-x-hidden space-y-3">
                 {messages.map((m) => {
+                  // System events (member added/removed, group created, etc.) are not chat
+                  // messages from a person — render them as a centered notice line instead of
+                  // a normal bubble attributed to whoever triggered the event.
+                  if (m.type === 'SYSTEM') {
+                    return (
+                      <div key={m.id} id={`msg-${m.id}`} className="flex justify-center py-1">
+                        <span className="text-[11px] text-slate-500 bg-slate-800/60 px-3 py-1 rounded-full text-center">
+                          {m.message}
+                        </span>
+                      </div>
+                    );
+                  }
+
                   const isMe = m.user_id === user?.id;
                   const isDeleted = m.is_deleted;
                   const reactions = m.reactions || {};
                   const reactionKeys = Object.keys(reactions);
                   return (
-                    <div key={m.id} className={`group flex gap-2.5 relative min-w-0 ${isMe ? 'justify-end' : 'justify-start'}`}>
+                    <div
+                      key={m.id}
+                      id={`msg-${m.id}`}
+                      className={`group flex gap-2.5 relative min-w-0 rounded-xl transition-colors duration-500 ${
+                        isMe ? 'justify-end' : 'justify-start'
+                      } ${highlightedMsgId === m.id ? 'bg-amber-500/20 ring-2 ring-amber-400/60' : ''}`}
+                    >
                       {!isMe && (
-                        <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 overflow-hidden">
+                        <Link
+                          href={`/profile/${m.user_id}`}
+                          className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 overflow-hidden hover:ring-2 hover:ring-indigo-400 transition"
+                          title={`Xem hồ sơ ${m.user?.full_name || ''}`}
+                        >
                           {m.user?.avatar_url ? (
                             <img src={m.user.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
                           ) : (
                             m.user?.full_name?.charAt(0) || 'U'
                           )}
-                        </div>
+                        </Link>
                       )}
                       <div className={`min-w-0 max-w-[75%] flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                         {!isMe && (
                           <div className="flex items-center gap-1.5 mb-1 ml-1">
-                            <span className="text-xs font-semibold text-slate-300">{m.user?.full_name}</span>
+                            <Link href={`/profile/${m.user_id}`} className="text-xs font-semibold text-slate-300 hover:text-indigo-400 hover:underline">
+                              {m.user?.full_name}
+                            </Link>
                             {m.user?.role === 'INSTRUCTOR' && (
                               <span className="px-1 py-0.2 text-[9px] bg-purple-500/20 text-purple-300 rounded font-bold">
                                 Giảng Viên
@@ -1228,27 +1834,49 @@ export default function WorkspaceDetailPage() {
                               : 'bg-slate-800 text-slate-100 border border-slate-700/60 rounded-tl-none'
                           }`}
                         >
-                          {m.type === 'IMAGE' && m.file_url ? (
-                            <div className="mb-1 rounded-xl overflow-hidden max-w-sm">
+                          {isDeleted ? (
+                            // A recalled message must never still render its image/audio/file —
+                            // is_deleted only flips a flag, file_url stays populated, so the
+                            // type-specific branches below would otherwise keep showing/playing
+                            // the attachment as if nothing happened.
+                            <p className="whitespace-pre-wrap">Tin nhắn đã bị thu hồi</p>
+                          ) : m.type === 'IMAGE' && m.file_url ? (
+                            <button
+                              type="button"
+                              onClick={() => setViewerMedia({ url: m.file_url, type: 'image', name: m.file_name })}
+                              className="mb-1 rounded-xl overflow-hidden max-w-sm block cursor-zoom-in"
+                            >
                               <img src={m.file_url} alt="Attachment" className="w-full object-cover rounded-xl" />
-                            </div>
+                            </button>
                           ) : m.type === 'AUDIO' && m.file_url ? (
                             <div className="py-1">
                               <audio controls src={m.file_url} className="h-8 max-w-[240px]" />
                             </div>
+                          ) : m.type === 'FILE' && m.file_url && m.mime_type?.startsWith('video/') ? (
+                            <button
+                              type="button"
+                              onClick={() => setViewerMedia({ url: m.file_url, type: 'video', name: m.file_name })}
+                              className="mb-1 rounded-xl overflow-hidden max-w-sm block relative cursor-pointer group/video"
+                            >
+                              <video src={m.file_url} className="w-full rounded-xl pointer-events-none" />
+                              <span className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover/video:bg-black/30 transition">
+                                <span className="w-10 h-10 rounded-full bg-white/90 flex items-center justify-center">
+                                  <Film className="w-5 h-5 text-slate-800" />
+                                </span>
+                              </span>
+                            </button>
                           ) : m.type === 'FILE' && m.file_url ? (
-                            <a
-                              href={m.file_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex items-center gap-2 p-2 bg-black/20 rounded-xl hover:underline"
+                            <button
+                              type="button"
+                              onClick={() => setViewerMedia({ url: m.file_url, type: 'file', name: m.file_name })}
+                              className="flex items-center gap-2 p-2 bg-black/20 rounded-xl hover:underline text-left w-full"
                             >
                               <FileText className="w-5 h-5" />
                               <div className="text-left">
                                 <p className="font-semibold text-xs truncate max-w-[200px]">{m.file_name || 'Tệp đính kèm'}</p>
                                 {m.file_size && <p className="text-[10px] opacity-75">{(m.file_size / 1024).toFixed(1)} KB</p>}
                               </div>
-                            </a>
+                            </button>
                           ) : (
                             <p className="whitespace-pre-wrap">{m.message}</p>
                           )}
@@ -1352,6 +1980,23 @@ export default function WorkspaceDetailPage() {
                                     </>
                                   )}
                                 </button>
+                                <button
+                                  onClick={() => {
+                                    setActiveActionMenuMsgId(null);
+                                    setForwardingMessage(m);
+                                  }}
+                                  className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-700 text-slate-200 transition"
+                                >
+                                  <Forward className="w-3.5 h-3.5 text-slate-400" />
+                                  <span>Chuyển tiếp</span>
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteMessageForMe(m.id)}
+                                  className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-700 text-slate-200 transition"
+                                >
+                                  <EyeOff className="w-3.5 h-3.5 text-slate-400" />
+                                  <span>Xóa (chỉ phía tôi)</span>
+                                </button>
                                 {isMe && (
                                   <button
                                     onClick={() => handleDeleteMessage(m.id)}
@@ -1454,6 +2099,174 @@ export default function WorkspaceDetailPage() {
             </div>
           )}
 
+          <MediaLightbox media={viewerMedia} onClose={() => setViewerMedia(null)} />
+
+          <ForwardMessageModal
+            open={!!forwardingMessage}
+            onClose={() => setForwardingMessage(null)}
+            onForward={handleForwardToConversation}
+          />
+
+          {/* Add Member Modal */}
+          {showAddMemberModal && (
+            <div
+              className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+              onClick={() => setShowAddMemberModal(false)}
+            >
+              <div
+                className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-sm shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between px-5 py-4 border-b border-slate-700">
+                  <h3 className="text-sm font-bold text-white">Thêm thành viên</h3>
+                  <button onClick={() => setShowAddMemberModal(false)} className="p-1 text-slate-400 hover:text-white rounded-lg transition">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="p-5 space-y-3">
+                  <input
+                    type="text"
+                    value={addMemberIdentifier}
+                    onChange={(e) => setAddMemberIdentifier(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleAddMemberSubmit()}
+                    placeholder="Nhập Email hoặc MSSV..."
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    autoFocus
+                  />
+                  <button
+                    onClick={handleAddMemberSubmit}
+                    disabled={addingMember || !addMemberIdentifier.trim()}
+                    className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded-xl text-xs font-semibold transition"
+                  >
+                    {addingMember ? 'Đang thêm...' : 'Thêm vào nhóm'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Generate Subgroups Modal (#24) */}
+          {showGenerateSubgroupsModal && (
+            <div
+              className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+              onClick={() => setShowGenerateSubgroupsModal(false)}
+            >
+              <div
+                className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-sm shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between px-5 py-4 border-b border-slate-700">
+                  <h3 className="text-sm font-bold text-white">Chia nhóm nhỏ</h3>
+                  <button onClick={() => setShowGenerateSubgroupsModal(false)} className="p-1 text-slate-400 hover:text-white rounded-lg transition">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="p-5 space-y-3 text-xs">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-slate-400 mb-1">Số nhóm cần tạo</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={generateGroupCount}
+                        onChange={(e) => setGenerateGroupCount(e.target.value)}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-400 mb-1">Tối đa mỗi nhóm</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={generateMaxSize}
+                        onChange={(e) => setGenerateMaxSize(e.target.value)}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-slate-500">
+                    Sẽ tạo {parseInt(generateGroupCount, 10) || 0} nhóm, mỗi nhóm tối đa {parseInt(generateMaxSize, 10) || 0} thành viên (sức chứa {(parseInt(generateGroupCount, 10) || 0) * (parseInt(generateMaxSize, 10) || 0)} người).
+                  </p>
+
+                  <div className="space-y-1.5">
+                    <label className="flex items-start gap-2.5 p-2.5 bg-slate-800/60 border border-slate-700 rounded-xl cursor-pointer">
+                      <input
+                        type="radio"
+                        checked={generateMode === 'auto'}
+                        onChange={() => setGenerateMode('auto')}
+                        className="mt-0.5 accent-indigo-600"
+                      />
+                      <span>
+                        <span className="block font-semibold text-slate-200">Tự động chia đều</span>
+                        <span className="block text-[10px] text-slate-500 mt-0.5">Hệ thống tự động phân bổ ngẫu nhiên thành viên vào các nhóm.</span>
+                      </span>
+                    </label>
+                    <label className="flex items-start gap-2.5 p-2.5 bg-slate-800/60 border border-slate-700 rounded-xl cursor-pointer">
+                      <input
+                        type="radio"
+                        checked={generateMode === 'manual'}
+                        onChange={() => setGenerateMode('manual')}
+                        className="mt-0.5 accent-indigo-600"
+                      />
+                      <span>
+                        <span className="block font-semibold text-slate-200">Để học viên tự chọn</span>
+                        <span className="block text-[10px] text-slate-500 mt-0.5">Tạo các nhóm trống, học viên tự chọn và tham gia nhóm mình muốn.</span>
+                      </span>
+                    </label>
+                  </div>
+
+                  <button
+                    onClick={handleGenerateSubgroups}
+                    disabled={generatingSubgroups || !generateGroupCount || !generateMaxSize}
+                    className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded-xl text-xs font-semibold transition"
+                  >
+                    {generatingSubgroups ? 'Đang chia nhóm...' : 'Chia nhóm ngay'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Add Subgroup Modal (#24 follow-up) — append one more group after the initial split */}
+          {showAddSubgroupModal && (
+            <div
+              className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+              onClick={() => setShowAddSubgroupModal(false)}
+            >
+              <div
+                className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-sm shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between px-5 py-4 border-b border-slate-700">
+                  <h3 className="text-sm font-bold text-white">Thêm nhóm nhỏ</h3>
+                  <button onClick={() => setShowAddSubgroupModal(false)} className="p-1 text-slate-400 hover:text-white rounded-lg transition">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="p-5 space-y-3 text-xs">
+                  <div>
+                    <label className="block text-slate-400 mb-1">Số thành viên tối đa của nhóm mới</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={addSubgroupSize}
+                      onChange={(e) => setAddSubgroupSize(e.target.value)}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <p className="text-[10px] text-slate-500 mt-1">Tạo thêm một nhóm trống — học viên có thể tự tham gia cho tới khi đủ số lượng này.</p>
+                  </div>
+                  <button
+                    onClick={handleAddSubgroup}
+                    disabled={addingSubgroup || !addSubgroupSize}
+                    className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded-xl text-xs font-semibold transition"
+                  >
+                    {addingSubgroup ? 'Đang thêm...' : 'Thêm nhóm'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Dedicated Pinned Messages Panel */}
           {showPinnedPanel && (
             <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setShowPinnedPanel(false)}>
@@ -1476,15 +2289,24 @@ export default function WorkspaceDetailPage() {
                   ) : (
                     pinnedMessagesList.map((pm) => (
                       <div key={pm.id} className="bg-slate-800 border border-slate-700/60 rounded-xl p-3">
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-xs font-semibold text-slate-200">{pm.user?.full_name || 'Người dùng'}</span>
-                          <span className="text-[10px] text-slate-500">
-                            {new Date(pm.pinned_at || pm.sent_at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-300 break-words">
-                          {pm.type === 'IMAGE' ? '🖼️ Hình ảnh' : pm.type === 'AUDIO' ? '🎤 Tin nhắn thoại' : pm.type === 'FILE' ? `📎 ${pm.file_name || 'Tệp đính kèm'}` : pm.message}
-                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowPinnedPanel(false);
+                            scrollToMessage(pm.id);
+                          }}
+                          className="w-full text-left"
+                        >
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-xs font-semibold text-slate-200">{pm.user?.full_name || 'Người dùng'}</span>
+                            <span className="text-[10px] text-slate-500">
+                              {new Date(pm.pinned_at || pm.sent_at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-300 break-words">
+                            {pm.type === 'IMAGE' ? '🖼️ Hình ảnh' : pm.type === 'AUDIO' ? '🎤 Tin nhắn thoại' : pm.type === 'FILE' ? `📎 ${pm.file_name || 'Tệp đính kèm'}` : pm.message}
+                          </p>
+                        </button>
                         <button
                           onClick={() => handlePinMessage(pm.id)}
                           className="mt-2 text-[11px] text-amber-400 hover:text-amber-300 underline font-semibold"
@@ -1522,7 +2344,7 @@ export default function WorkspaceDetailPage() {
                 <div className="h-5 w-px bg-slate-700" />
 
                 {/* Colors */}
-                {['#4f46e5', '#10b981', '#ef4444', '#f59e0b', '#06b6d4', '#ffffff'].map((color) => (
+                {['#4f46e5', '#10b981', '#ef4444', '#f59e0b', '#06b6d4', '#000000', '#ffffff'].map((color) => (
                   <button
                     key={color}
                     onClick={() => {
@@ -1535,8 +2357,57 @@ export default function WorkspaceDetailPage() {
                     }`}
                   />
                 ))}
+                {/* Custom color — any color, not just the presets */}
+                <label
+                  title="Chọn màu khác"
+                  className="relative w-5 h-5 rounded-full border border-slate-700 overflow-hidden cursor-pointer flex-shrink-0"
+                  style={{
+                    background:
+                      'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)',
+                  }}
+                >
+                  <input
+                    type="color"
+                    value={wbColor}
+                    onChange={(e) => {
+                      setWbColor(e.target.value);
+                      setWbTool('pen');
+                    }}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                </label>
 
                 <div className="h-5 w-px bg-slate-700" />
+
+                {/* Brush size */}
+                <div className="flex items-center gap-1.5" title="Kích thước bút">
+                  <input
+                    type="range"
+                    min={1}
+                    max={24}
+                    value={wbSize}
+                    onChange={(e) => setWbSize(Number(e.target.value))}
+                    className="w-16 accent-indigo-500"
+                  />
+                  <span className="text-[10px] text-slate-400 w-4 text-center">{wbSize}</span>
+                </div>
+
+                <div className="h-5 w-px bg-slate-700" />
+
+                <button
+                  onClick={() => wbImageInputRef.current?.click()}
+                  className="p-2 rounded-xl text-slate-400 hover:bg-slate-700 transition"
+                  title="Chèn hình ảnh"
+                >
+                  <ImageIcon className="w-4 h-4" />
+                </button>
+                <input
+                  ref={wbImageInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleInsertWhiteboardImage}
+                  className="hidden"
+                />
 
                 <button
                   onClick={clearCanvas}
@@ -1546,7 +2417,7 @@ export default function WorkspaceDetailPage() {
                 </button>
 
                 <button
-                  onClick={handleSaveWhiteboard}
+                  onClick={() => handleSaveWhiteboard()}
                   className="flex items-center gap-1.5 px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold shadow transition"
                 >
                   <Save className="w-3.5 h-3.5" />
@@ -1570,116 +2441,222 @@ export default function WorkspaceDetailPage() {
             </div>
           )}
 
-          {/* TAB 3: LIVE DOCS */}
+          {/* TAB 3: LIVE DOCS (#9: supports multiple linked documents, not just one) */}
           {activeTab === 'docs' && (
-            <div className="flex-1 flex flex-col p-6 bg-slate-900 overflow-y-auto">
-              <div className="max-w-5xl mx-auto w-full flex flex-col flex-1">
-                <div className="flex items-center justify-between pb-4 border-b border-slate-700 mb-4">
-                  <input
-                    type="text"
-                    value={noteTitle}
-                    onChange={(e) => setNoteTitle(e.target.value)}
-                    onBlur={handleSaveDocTitle}
-                    placeholder="Tiêu đề tài liệu..."
-                    className="text-lg font-bold bg-transparent border-none text-white focus:outline-none w-2/3"
-                  />
-                  {activeNote?.doc_url && !isEditingDocUrl && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-slate-700 text-slate-300">
-                        {docTypeLabel(activeNote.doc_type)}
-                      </span>
-                      <a
-                        href={activeNote.doc_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-semibold transition"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Mở trong tab mới</span>
-                      </a>
-                      <button
-                        onClick={() => setIsEditingDocUrl(true)}
-                        className="px-3 py-1.5 bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition"
-                      >
-                        Đổi liên kết
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {!activeNote ? (
-                  <div className="flex-1 flex items-center justify-center text-slate-500 text-xs">
-                    Đang tải tài liệu...
+            <div className="flex-1 flex overflow-hidden bg-slate-900">
+              {/* Document list sidebar */}
+              <div className="w-60 border-r border-slate-700/60 flex flex-col overflow-y-auto p-3 flex-shrink-0 hidden md:flex">
+                <h3 className="text-[10px] font-bold uppercase text-slate-500 tracking-wider mb-2 px-1">
+                  Danh sách tài liệu
+                </h3>
+                {activeNote?.doc_url && (
+                  <button
+                    onClick={() => setSelectedDocLinkId(null)}
+                    className={`w-full text-left p-2 rounded-lg text-xs mb-1 flex items-center gap-2 transition ${
+                      selectedDocLinkId === null ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span className="truncate">{noteTitle || 'Tài liệu chính'}</span>
+                  </button>
+                )}
+                {(activeNote?.links || []).map((link: any) => (
+                  <div
+                    key={link.id}
+                    className={`group flex items-center gap-1 rounded-lg mb-1 transition ${
+                      selectedDocLinkId === link.id ? 'bg-indigo-600' : 'hover:bg-slate-800'
+                    }`}
+                  >
+                    <button
+                      onClick={() => setSelectedDocLinkId(link.id)}
+                      className={`flex-1 text-left p-2 text-xs flex items-center gap-2 min-w-0 ${
+                        selectedDocLinkId === link.id ? 'text-white' : 'text-slate-300'
+                      }`}
+                    >
+                      <LinkIcon className="w-3.5 h-3.5 flex-shrink-0" />
+                      <span className="truncate">{link.title}</span>
+                    </button>
+                    <button
+                      onClick={() => handleDeleteDocLink(link.id)}
+                      className="p-1.5 opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-400 transition flex-shrink-0 mr-1"
+                      title="Xóa liên kết"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
                   </div>
-                ) : !activeNote.doc_url || isEditingDocUrl ? (
-                  <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6">
-                    <FileText className="w-12 h-12 text-slate-600" />
-                    <div>
-                      <h3 className="font-bold text-sm text-white">Liên kết Tài liệu sống</h3>
-                      <p className="text-xs text-slate-400 mt-1 max-w-md">
-                        Dán liên kết Google Docs, Google Sheets hoặc Google Slides đã bật chia sẻ
-                        "Bất kỳ ai có liên kết" để cả nhóm cùng xem và chỉnh sửa trực tiếp trên Google —
-                        đồng bộ thời gian thực do Google xử lý.
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 w-full max-w-md">
-                      <input
-                        type="url"
-                        value={docUrlInput}
-                        onChange={(e) => setDocUrlInput(e.target.value)}
-                        placeholder="https://docs.google.com/document/d/..."
-                        className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      />
+                ))}
+
+                {showAddLinkForm ? (
+                  <div className="mt-2 p-2 bg-slate-800 rounded-lg space-y-1.5">
+                    <input
+                      type="text"
+                      value={newLinkTitle}
+                      onChange={(e) => setNewLinkTitle(e.target.value)}
+                      placeholder="Tên tài liệu..."
+                      className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white focus:outline-none"
+                    />
+                    <input
+                      type="url"
+                      value={newLinkUrl}
+                      onChange={(e) => setNewLinkUrl(e.target.value)}
+                      placeholder="https://..."
+                      className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white focus:outline-none"
+                    />
+                    <div className="flex gap-1.5">
                       <button
-                        onClick={handleSaveDocUrl}
-                        disabled={isSavingDoc || !docUrlInput.trim()}
-                        className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold transition flex-shrink-0"
+                        onClick={handleAddDocLink}
+                        disabled={addingLink || !newLinkUrl.trim()}
+                        className="flex-1 py-1 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded text-[11px] font-semibold transition"
                       >
-                        <Save className="w-3.5 h-3.5" />
-                        <span>{isSavingDoc ? 'Đang lưu...' : 'Lưu'}</span>
+                        {addingLink ? '...' : 'Thêm'}
                       </button>
-                    </div>
-                    {isEditingDocUrl && (
                       <button
-                        onClick={() => {
-                          setIsEditingDocUrl(false);
-                          setDocUrlInput(activeNote.doc_url || '');
-                        }}
-                        className="text-[11px] text-slate-500 hover:text-slate-300"
+                        onClick={() => setShowAddLinkForm(false)}
+                        className="flex-1 py-1 bg-slate-700 text-slate-300 rounded text-[11px] transition"
                       >
                         Hủy
                       </button>
-                    )}
+                    </div>
                   </div>
                 ) : (
-                  (() => {
-                    const embedUrl = getDocEmbedUrl(activeNote.doc_url, activeNote.doc_type);
-                    return embedUrl ? (
-                      <iframe
-                        src={embedUrl}
-                        className="flex-1 w-full rounded-2xl border border-slate-700/80 bg-white min-h-[500px]"
-                        title={activeNote.title}
-                      />
-                    ) : (
-                      <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center">
-                        <LinkIcon className="w-10 h-10 text-slate-600" />
-                        <p className="text-xs text-slate-400 max-w-sm">
-                          Đây là liên kết ngoài, không phải Google Docs/Sheets/Slides nên không thể
-                          nhúng trực tiếp tại đây.
-                        </p>
-                        <a
-                          href={activeNote.doc_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold transition"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          <span>Mở liên kết</span>
-                        </a>
-                      </div>
-                    );
-                  })()
+                  <button
+                    onClick={() => setShowAddLinkForm(true)}
+                    className="w-full flex items-center gap-1.5 p-2 mt-1 text-indigo-400 hover:bg-slate-800 rounded-lg text-xs font-semibold transition"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Thêm liên kết</span>
+                  </button>
                 )}
+              </div>
+
+              {/* Main viewer */}
+              <div className="flex-1 flex flex-col p-6 overflow-y-auto">
+                <div className="max-w-5xl mx-auto w-full flex flex-col flex-1">
+                  {(() => {
+                    const selectedLink = selectedDocLinkId
+                      ? (activeNote?.links || []).find((l: any) => l.id === selectedDocLinkId)
+                      : null;
+                    const currentUrl = selectedLink ? selectedLink.doc_url : activeNote?.doc_url;
+                    const currentType = selectedLink ? selectedLink.doc_type : activeNote?.doc_type;
+
+                    return (
+                      <>
+                        <div className="flex items-center justify-between pb-4 border-b border-slate-700 mb-4">
+                          {selectedLink ? (
+                            <h3 className="text-lg font-bold text-white truncate">{selectedLink.title}</h3>
+                          ) : (
+                            <input
+                              type="text"
+                              value={noteTitle}
+                              onChange={(e) => setNoteTitle(e.target.value)}
+                              onBlur={handleSaveDocTitle}
+                              placeholder="Tiêu đề tài liệu..."
+                              className="text-lg font-bold bg-transparent border-none text-white focus:outline-none w-2/3"
+                            />
+                          )}
+                          {currentUrl && !(isEditingDocUrl && !selectedLink) && (
+                            <div className="flex items-center gap-2 flex-shrink-0">
+                              <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-slate-700 text-slate-300">
+                                {docTypeLabel(currentType)}
+                              </span>
+                              <a
+                                href={currentUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-semibold transition"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                                <span>Mở trong tab mới</span>
+                              </a>
+                              {!selectedLink && (
+                                <button
+                                  onClick={() => setIsEditingDocUrl(true)}
+                                  className="px-3 py-1.5 bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition"
+                                >
+                                  Đổi liên kết
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {!activeNote ? (
+                          <div className="flex-1 flex items-center justify-center text-slate-500 text-xs">
+                            Đang tải tài liệu...
+                          </div>
+                        ) : !currentUrl || (isEditingDocUrl && !selectedLink) ? (
+                          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6">
+                            <FileText className="w-12 h-12 text-slate-600" />
+                            <div>
+                              <h3 className="font-bold text-sm text-white">Liên kết Tài liệu sống</h3>
+                              <p className="text-xs text-slate-400 mt-1 max-w-md">
+                                Dán liên kết Google Docs, Google Sheets hoặc Google Slides đã bật chia sẻ
+                                "Bất kỳ ai có liên kết" để cả nhóm cùng xem và chỉnh sửa trực tiếp trên Google —
+                                đồng bộ thời gian thực do Google xử lý.
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 w-full max-w-md">
+                              <input
+                                type="url"
+                                value={docUrlInput}
+                                onChange={(e) => setDocUrlInput(e.target.value)}
+                                placeholder="https://docs.google.com/document/d/..."
+                                className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                              />
+                              <button
+                                onClick={handleSaveDocUrl}
+                                disabled={isSavingDoc || !docUrlInput.trim()}
+                                className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold transition flex-shrink-0"
+                              >
+                                <Save className="w-3.5 h-3.5" />
+                                <span>{isSavingDoc ? 'Đang lưu...' : 'Lưu'}</span>
+                              </button>
+                            </div>
+                            {isEditingDocUrl && (
+                              <button
+                                onClick={() => {
+                                  setIsEditingDocUrl(false);
+                                  setDocUrlInput(activeNote.doc_url || '');
+                                }}
+                                className="text-[11px] text-slate-500 hover:text-slate-300"
+                              >
+                                Hủy
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          (() => {
+                            const embedUrl = getDocEmbedUrl(currentUrl, currentType);
+                            return embedUrl ? (
+                              <iframe
+                                src={embedUrl}
+                                className="flex-1 w-full rounded-2xl border border-slate-700/80 bg-white min-h-[500px]"
+                                title={selectedLink ? selectedLink.title : activeNote.title}
+                              />
+                            ) : (
+                              <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center">
+                                <LinkIcon className="w-10 h-10 text-slate-600" />
+                                <p className="text-xs text-slate-400 max-w-sm">
+                                  Đây là liên kết ngoài, không phải Google Docs/Sheets/Slides nên không thể
+                                  nhúng trực tiếp tại đây.
+                                </p>
+                                <a
+                                  href={currentUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold transition"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                  <span>Mở liên kết</span>
+                                </a>
+                              </div>
+                            );
+                          })()
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
               </div>
             </div>
           )}
@@ -1725,7 +2702,39 @@ export default function WorkspaceDetailPage() {
                             key={t.id}
                             className="p-3 bg-slate-800 border border-slate-700 rounded-xl shadow-sm text-xs hover:border-indigo-500 transition group"
                           >
-                            <h4 className="font-semibold text-slate-100">{t.title}</h4>
+                            <div className="flex items-start justify-between gap-2">
+                              <h4 className="font-semibold text-slate-100 flex-1">{t.title}</h4>
+                              <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition flex-shrink-0">
+                                <button
+                                  onClick={() => openEditTask(t)}
+                                  className="p-1 text-slate-400 hover:text-indigo-400 hover:bg-slate-700 rounded transition"
+                                  title="Sửa công việc"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteTask(t.id)}
+                                  className="p-1 text-slate-400 hover:text-rose-400 hover:bg-slate-700 rounded transition"
+                                  title="Xóa công việc"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            </div>
+
+                            {t.assignee && (
+                              <div className="mt-2 flex items-center gap-1.5">
+                                <div className="w-4 h-4 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[8px] font-bold overflow-hidden flex-shrink-0">
+                                  {t.assignee.avatar_url ? (
+                                    <img src={t.assignee.avatar_url} alt="" className="w-full h-full object-cover" />
+                                  ) : (
+                                    t.assignee.full_name?.charAt(0) || 'U'
+                                  )}
+                                </div>
+                                <span className="text-[10px] text-slate-400 truncate">{t.assignee.full_name}</span>
+                              </div>
+                            )}
+
                             <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
                               <span className="px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 font-bold">
                                 {t.priority}
@@ -1869,40 +2878,58 @@ export default function WorkspaceDetailPage() {
               ) : mediaTab === 'images' ? (
                 <div className="grid grid-cols-4 md:grid-cols-6 gap-2">
                   {mediaItems.map((m) => (
-                    <a
+                    <button
                       key={m.id}
-                      href={m.file_url}
-                      target="_blank"
-                      rel="noreferrer"
+                      type="button"
+                      onClick={() => setViewerMedia({ url: m.file_url, type: 'image', name: m.file_name })}
                       className="aspect-square rounded-xl overflow-hidden bg-slate-800 border border-slate-700/60"
                     >
                       <img src={m.file_url} alt="" className="w-full h-full object-cover hover:scale-105 transition" />
-                    </a>
+                    </button>
                   ))}
                 </div>
               ) : (
                 <div className="space-y-1.5 max-w-2xl">
-                  {mediaItems.map((m) => (
-                    <a
-                      key={m.id}
-                      href={mediaTab === 'links' ? undefined : m.file_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center gap-3 p-3 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/50 text-xs text-slate-300 transition"
-                    >
-                      {mediaTab === 'videos' ? (
-                        <Film className="w-4 h-4 flex-shrink-0 text-slate-400" />
-                      ) : mediaTab === 'files' ? (
-                        <FileText className="w-4 h-4 flex-shrink-0 text-slate-400" />
-                      ) : (
+                  {mediaItems.map((m) =>
+                    mediaTab === 'links' ? (
+                      <a
+                        key={m.id}
+                        href={m.message}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-3 p-3 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/50 text-xs text-slate-300 transition"
+                      >
                         <LinkIcon className="w-4 h-4 flex-shrink-0 text-slate-400" />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate">{mediaTab === 'links' ? m.message : m.file_name || m.message}</p>
-                        <p className="text-[10px] text-slate-500">{m.user?.full_name}</p>
-                      </div>
-                    </a>
-                  ))}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate">{m.message}</p>
+                          <p className="text-[10px] text-slate-500">{m.user?.full_name}</p>
+                        </div>
+                      </a>
+                    ) : (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() =>
+                          setViewerMedia({
+                            url: m.file_url,
+                            type: mediaTab === 'videos' ? 'video' : 'file',
+                            name: m.file_name,
+                          })
+                        }
+                        className="flex items-center gap-3 p-3 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/50 text-xs text-slate-300 transition w-full text-left"
+                      >
+                        {mediaTab === 'videos' ? (
+                          <Film className="w-4 h-4 flex-shrink-0 text-slate-400" />
+                        ) : (
+                          <FileText className="w-4 h-4 flex-shrink-0 text-slate-400" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate">{m.file_name || m.message}</p>
+                          <p className="text-[10px] text-slate-500">{m.user?.full_name}</p>
+                        </div>
+                      </button>
+                    )
+                  )}
                 </div>
               )}
 
@@ -1914,6 +2941,155 @@ export default function WorkspaceDetailPage() {
                 >
                   {loadingMedia ? 'Đang tải...' : 'Xem thêm'}
                 </button>
+              )}
+            </div>
+          )}
+
+          {/* TAB: SUBGROUPS (#24) */}
+          {activeTab === 'subgroups' && (
+            <div className="flex-1 p-6 overflow-y-auto bg-slate-900">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="font-bold text-sm text-white">Chia nhóm nhỏ</h2>
+                  <p className="text-xs text-slate-400">
+                    {isManager
+                      ? 'Chia lớp thành các nhóm nhỏ để làm việc riêng — mỗi nhóm có thảo luận, bảng trắng, tài liệu và Kanban riêng.'
+                      : 'Chọn một nhóm nhỏ để cùng làm việc — bạn chỉ có thể ở trong một nhóm tại một thời điểm.'}
+                  </p>
+                </div>
+                {isManager && subgroups.length > 0 && (
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button
+                      onClick={() => {
+                        setAddSubgroupSize(String(subgroups[0]?.max_subgroup_size || workspace?.max_subgroup_size || 4));
+                        setShowAddSubgroupModal(true);
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 rounded-lg text-xs font-semibold transition"
+                    >
+                      <UserPlus2 className="w-3.5 h-3.5" />
+                      <span>Thêm nhóm</span>
+                    </button>
+                    <button
+                      onClick={handleDeleteAllSubgroups}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 rounded-lg text-xs font-semibold transition"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Xóa tất cả nhóm nhỏ</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {loadingSubgroups ? (
+                <div className="py-16 text-center text-slate-500 text-xs">Đang tải...</div>
+              ) : subgroups.length === 0 ? (
+                <div className="py-16 text-center text-slate-500">
+                  <Layers className="w-10 h-10 mx-auto mb-2 text-slate-600" />
+                  <p className="text-xs mb-4">
+                    {isManager ? 'Chưa chia nhóm nhỏ nào.' : 'Giảng viên/Nhóm trưởng chưa chia nhóm nhỏ.'}
+                  </p>
+                  {isManager && (
+                    <button
+                      onClick={() => setShowGenerateSubgroupsModal(true)}
+                      className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow transition mx-auto"
+                    >
+                      <UserPlus2 className="w-4 h-4" />
+                      <span>Chia nhóm nhỏ</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {[...subgroups]
+                    .sort((a, b) => {
+                      const aMine = a.members?.some((m: any) => m.user_id === user?.id) ? 1 : 0;
+                      const bMine = b.members?.some((m: any) => m.user_id === user?.id) ? 1 : 0;
+                      return bMine - aMine; // Pin the caller's own subgroup to the top.
+                    })
+                    .map((sg) => {
+                    const isMyGroup = sg.members?.some((m: any) => m.user_id === user?.id);
+                    const memberCount = sg.members?.length || 0;
+                    const isFull = !!sg.max_subgroup_size && memberCount >= sg.max_subgroup_size;
+                    return (
+                      <div
+                        key={sg.id}
+                        className={`bg-slate-800 rounded-2xl p-4 ${
+                          isMyGroup ? 'border-2 border-indigo-500 ring-1 ring-indigo-500/30' : 'border border-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
+                            {sg.name}
+                            {isMyGroup && (
+                              <span
+                                title="Nhóm của bạn"
+                                className="flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300"
+                              >
+                                <Pin className="w-2.5 h-2.5" />
+                                Của bạn
+                              </span>
+                            )}
+                          </h3>
+                          <span className={`text-[11px] flex items-center gap-1 ${isFull ? 'text-amber-400' : 'text-slate-400'}`}>
+                            <Users className="w-3.5 h-3.5" />
+                            {sg.max_subgroup_size ? `${memberCount}/${sg.max_subgroup_size}` : memberCount}
+                          </span>
+                        </div>
+                        <div className="flex -space-x-2 mb-3">
+                          {(sg.members || []).slice(0, 6).map((m: any) => (
+                            <div
+                              key={m.id}
+                              title={m.user?.full_name}
+                              className="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold border-2 border-slate-800 overflow-hidden"
+                            >
+                              {m.user?.avatar_url ? (
+                                <img src={m.user.avatar_url} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                m.user?.full_name?.charAt(0) || 'U'
+                              )}
+                            </div>
+                          ))}
+                          {(sg.members?.length || 0) === 0 && (
+                            <span className="text-[11px] text-slate-500 italic">Chưa có thành viên</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {isManager ? (
+                            <Link
+                              href={`/workspaces/${sg.id}`}
+                              className="flex-1 text-center px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold transition"
+                            >
+                              Xem hoạt động
+                            </Link>
+                          ) : isMyGroup ? (
+                            <>
+                              <Link
+                                href={`/workspaces/${sg.id}`}
+                                className="flex-1 text-center px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold transition"
+                              >
+                                Vào phòng
+                              </Link>
+                              <button
+                                onClick={() => handleLeaveSubgroup(sg.id, sg.name)}
+                                className="px-3 py-1.5 bg-slate-700 hover:bg-rose-500/20 hover:text-rose-400 text-slate-300 rounded-lg text-xs font-semibold transition"
+                              >
+                                Rời nhóm
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              onClick={() => handleJoinSubgroup(sg.id, sg.name)}
+                              disabled={joiningSubgroupId === sg.id || isFull}
+                              className="flex-1 px-3 py-1.5 bg-slate-700 hover:bg-indigo-600 text-slate-200 hover:text-white rounded-lg text-xs font-semibold transition disabled:opacity-50 disabled:hover:bg-slate-700"
+                            >
+                              {joiningSubgroupId === sg.id ? 'Đang tham gia...' : isFull ? 'Đã đầy' : 'Tham gia'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
           )}
@@ -2084,6 +3260,22 @@ export default function WorkspaceDetailPage() {
                 </select>
               </div>
 
+              <div>
+                <label className="block text-slate-400 mb-1">Giao cho</label>
+                <select
+                  value={newTaskAssignee}
+                  onChange={(e) => setNewTaskAssignee(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none"
+                >
+                  <option value="">-- Chưa giao --</option>
+                  {workspace.members?.map((m: any) => (
+                    <option key={m.user_id} value={m.user_id}>
+                      {m.user?.full_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -2097,6 +3289,73 @@ export default function WorkspaceDetailPage() {
                   className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-500"
                 >
                   Tạo thẻ việc
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT TASK MODAL */}
+      {editingTask && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-800 rounded-2xl max-w-md w-full p-5 border border-slate-700 text-white shadow-2xl">
+            <h3 className="font-bold text-sm mb-3">Sửa công việc</h3>
+            <form onSubmit={handleUpdateTask} className="space-y-3 text-xs">
+              <div>
+                <label className="block text-slate-400 mb-1">Tên nhiệm vụ</label>
+                <input
+                  type="text"
+                  required
+                  value={editTaskTitle}
+                  onChange={(e) => setEditTaskTitle(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-400 mb-1">Mức độ ưu tiên</label>
+                <select
+                  value={editTaskPriority}
+                  onChange={(e) => setEditTaskPriority(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none"
+                >
+                  <option value="LOW">Thấp (Low)</option>
+                  <option value="MEDIUM">Trung bình (Medium)</option>
+                  <option value="HIGH">Cao (High)</option>
+                  <option value="URGENT">Khẩn cấp (Urgent)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-slate-400 mb-1">Giao cho</label>
+                <select
+                  value={editTaskAssignee}
+                  onChange={(e) => setEditTaskAssignee(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none"
+                >
+                  <option value="">-- Chưa giao --</option>
+                  {workspace.members?.map((m: any) => (
+                    <option key={m.user_id} value={m.user_id}>
+                      {m.user?.full_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingTask(null)}
+                  className="px-3 py-1.5 rounded-lg bg-slate-700 text-slate-300 hover:bg-slate-600"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-500"
+                >
+                  Lưu thay đổi
                 </button>
               </div>
             </form>

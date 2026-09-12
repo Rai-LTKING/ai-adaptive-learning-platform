@@ -40,6 +40,7 @@ interface SocketContextValue {
   // Message actions
   pinMessage: (params: { messageId: string; isPinned: boolean; workspaceId?: string; conversationId?: string }) => void;
   deleteMessage: (params: { messageId: string; workspaceId?: string; conversationId?: string }) => void;
+  deleteMessageForMe: (params: { messageId: string }) => void;
   reactMessage: (params: { messageId: string; emoji: string; workspaceId?: string; conversationId?: string }) => void;
 
   // Whiteboard
@@ -52,6 +53,7 @@ interface SocketContextValue {
   sendTaskStatusChange: (workspaceId: string, taskId: string, newStatus: string) => Promise<any>;
   sendCreateTask: (params: { workspaceId: string; title: string; description?: string; status?: string; priority?: string; assigneeId?: string; dueDate?: string }) => Promise<any>;
   sendUpdateTask: (params: { workspaceId: string; taskId: string; title?: string; description?: string; priority?: string; assigneeId?: string | null; dueDate?: string | null }) => Promise<any>;
+  deleteTask: (params: { workspaceId: string; taskId: string }) => Promise<any>;
 
   // Polls
   castVote: (params: { pollId: string; optionId: string; workspaceId?: string; conversationId?: string }) => void;
@@ -136,6 +138,14 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     newSocket.on('connect_error', (err) => {
       console.warn('⚠️ [Collab Realtime] Connection error:', err.message);
       setIsConnected(false);
+      // The socket auth middleware rejects an expired/invalid token with this exact message —
+      // route it through the same forced-re-login flow as an expired REST call, instead of
+      // just retrying the handshake forever with a token that will never become valid again.
+      if (err.message === 'Invalid or expired token' && typeof window !== 'undefined') {
+        localStorage.removeItem('lms_token');
+        localStorage.removeItem('lms_refresh');
+        window.dispatchEvent(new CustomEvent('lms:session_expired'));
+      }
     });
 
     newSocket.on('workspace_error', (data: { message: string }) => {
@@ -154,31 +164,39 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   // ── Room Management ────────────────────────────────────
+  // Always record the intended active workspace/conversation, even if the socket hasn't
+  // finished connecting yet — a page's "join on mount" effect can run before the provider's own
+  // connection effect (child effects fire before parent effects in React), so socketRef.current
+  // is often still null on a fresh full-page load. Recording it in the ref regardless means the
+  // 'connect' handler's own rejoin-on-connect logic (which reads this same ref) picks it up as
+  // soon as the socket actually connects, instead of the join silently never happening.
   const joinWorkspace = useCallback((workspaceId: string) => {
-    if (socketRef.current && workspaceId) {
+    if (!workspaceId) return;
+    setActiveWorkspaceId(workspaceId);
+    if (socketRef.current?.connected) {
       socketRef.current.emit('join_workspace', { workspaceId });
-      setActiveWorkspaceId(workspaceId);
     }
   }, []);
 
   const leaveWorkspace = useCallback((workspaceId: string) => {
-    if (socketRef.current && workspaceId) {
+    setActiveWorkspaceId((prev) => (prev === workspaceId ? null : prev));
+    if (socketRef.current?.connected && workspaceId) {
       socketRef.current.emit('leave_workspace', { workspaceId });
-      setActiveWorkspaceId((prev) => (prev === workspaceId ? null : prev));
     }
   }, []);
 
   const joinConversation = useCallback((conversationId: string) => {
-    if (socketRef.current && conversationId) {
+    if (!conversationId) return;
+    setActiveConversationId(conversationId);
+    if (socketRef.current?.connected) {
       socketRef.current.emit('join_conversation', { conversationId });
-      setActiveConversationId(conversationId);
     }
   }, []);
 
   const leaveConversation = useCallback((conversationId: string) => {
-    if (socketRef.current && conversationId) {
+    setActiveConversationId((prev) => (prev === conversationId ? null : prev));
+    if (socketRef.current?.connected && conversationId) {
       socketRef.current.emit('leave_conversation', { conversationId });
-      setActiveConversationId((prev) => (prev === conversationId ? null : prev));
     }
   }, []);
 
@@ -219,6 +237,10 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     },
     []
   );
+
+  const deleteMessageForMe = useCallback((params: { messageId: string }) => {
+    socketRef.current?.emit('delete_message_for_me', params);
+  }, []);
 
   const reactMessage = useCallback(
     (params: { messageId: string; emoji: string; workspaceId?: string; conversationId?: string }) => {
@@ -309,6 +331,16 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const deleteTask = useCallback((params: { workspaceId: string; taskId: string }): Promise<any> => {
+    return new Promise((resolve, reject) => {
+      if (!socketRef.current) return reject(new Error('Socket chưa kết nối'));
+      socketRef.current.emit('delete_task', params, (res: any) => {
+        if (res?.success) resolve(res);
+        else reject(new Error(res?.error || 'Lỗi xóa công việc'));
+      });
+    });
+  }, []);
+
   // ── Polls ──────────────────────────────────────────────
   const castVote = useCallback(
     (params: { pollId: string; optionId: string; workspaceId?: string; conversationId?: string }) => {
@@ -338,6 +370,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
         sendTyping,
         pinMessage,
         deleteMessage,
+        deleteMessageForMe,
         reactMessage,
         sendCursor,
         sendWhiteboardStroke,
@@ -346,6 +379,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
         sendTaskStatusChange,
         sendCreateTask,
         sendUpdateTask,
+        deleteTask,
         castVote,
         sendMeetingInitiate,
       }}

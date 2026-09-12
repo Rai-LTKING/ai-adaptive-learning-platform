@@ -30,7 +30,7 @@ export async function createWorkspaceBundle(params: CreateWorkspaceBundleParams)
       description: description?.trim() || null,
       course_id: courseId || null,
       assignment_id: assignmentId || null,
-      workspace_type: (workspaceType as any) || 'COURSE_GROUP',
+      workspace_type: (workspaceType as any) || (courseId ? 'COURSE_GROUP' : 'STUDY_POD'),
       created_by: createdBy,
       jitsi_room_code: randomRoomCode,
       members: {
@@ -137,6 +137,45 @@ export async function removeMemberFromLinkedConversation(workspaceId: string, us
   return prisma.direct_Conversation_Members
     .delete({ where: { conversation_id_user_id: { conversation_id: conv.id, user_id: userId } } })
     .catch(() => null);
+}
+
+/**
+ * Post a SYSTEM chat message into a workspace's default channel (mirrored into its linked
+ * group chat, if any) so membership events — created, joined, left, removed, approved — show
+ * up in the discussion the same way conversation-side system messages already do. `actorId`
+ * is whoever's action produced the event; system messages render as a centered notice with no
+ * avatar (see the SYSTEM branch in the workspace/messages pages), so it only matters for the
+ * FK and audit trail, not for display.
+ */
+export async function postWorkspaceSystemMessage(io: any, workspaceId: string, actorId: string, message: string) {
+  const defaultChannel = await prisma.workspace_Channels.findFirst({
+    where: { workspace_id: workspaceId, is_default: true },
+    select: { id: true },
+  });
+  if (!defaultChannel) return null;
+
+  const linkedConv = await prisma.direct_Conversations.findFirst({
+    where: { workspace_id: workspaceId },
+    select: { id: true },
+  });
+
+  const msg = await prisma.chat_Messages.create({
+    data: {
+      workspace_id: workspaceId,
+      channel_id: defaultChannel.id,
+      conversation_id: linkedConv?.id || null,
+      user_id: actorId,
+      type: 'SYSTEM',
+      message,
+    },
+    include: { user: { select: { id: true, full_name: true, avatar_url: true } } },
+  });
+
+  const rooms = [`workspace:${workspaceId}`];
+  if (linkedConv) rooms.push(`conv:${linkedConv.id}`);
+  io?.to(rooms).emit('new_message', msg);
+
+  return msg;
 }
 
 /** Mirror a workspace role change into the linked group chat's member role, if one exists. */

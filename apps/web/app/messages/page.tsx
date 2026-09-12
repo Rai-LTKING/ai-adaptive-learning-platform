@@ -2,9 +2,12 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '../../lib/auth-context';
 import { useSocket } from '../../lib/socket-context';
+import { useModal } from '../../lib/modal-context';
 import { fetchCollabApi, uploadFileApi } from '../../lib/api';
+import MediaLightbox, { LightboxMedia } from '../../components/MediaLightbox';
 import {
   Search,
   Plus,
@@ -42,12 +45,28 @@ import {
   Bell,
   Film,
   Link as LinkIcon,
+  Forward,
+  EyeOff,
+  Pencil,
 } from 'lucide-react';
+import ForwardMessageModal from '../../components/ForwardMessageModal';
 
 const EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 
+// Vietnamese names/searches are usually typed without tone marks ("Bui" for "Bùi") — strip
+// diacritics on both sides before comparing so search doesn't require exact accents.
+const normalizeSearchText = (s: string) =>
+  (s || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+
 export default function MessagesPage() {
   const { user } = useAuth();
+  const { showConfirm } = useModal();
+  const searchParams = useSearchParams();
   const {
     socket,
     isConnected,
@@ -55,6 +74,7 @@ export default function MessagesPage() {
     sendTyping,
     pinMessage,
     deleteMessage,
+    deleteMessageForMe,
     reactMessage,
     castVote,
     joinConversation,
@@ -76,6 +96,20 @@ export default function MessagesPage() {
   const [pendingMembers, setPendingMembers] = useState<any[]>([]);
   const [memberActionBusy, setMemberActionBusy] = useState<string | null>(null);
   const [pinnedMessagesList, setPinnedMessagesList] = useState<any[]>([]);
+  const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
+
+  // Scroll a message into view (from the pinned banner/list) and briefly highlight it so the
+  // user can actually find it in a long feed, instead of just landing on the right spot blind.
+  const scrollToMessage = (msgId: string) => {
+    const el = document.getElementById(`msg-${msgId}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightedMsgId(msgId);
+    setTimeout(() => setHighlightedMsgId((prev) => (prev === msgId ? null : prev)), 2000);
+  };
+
+  // In-app lightbox for image/video/file attachments (instead of navigating to the raw URL)
+  const [viewerMedia, setViewerMedia] = useState<LightboxMedia | null>(null);
 
   // Media/Files/Links tab in the info drawer
   const [mediaTab, setMediaTab] = useState<'images' | 'videos' | 'files' | 'links' | null>(null);
@@ -161,19 +195,21 @@ export default function MessagesPage() {
     };
   }, []);
 
-  // Load conversations
+  // Load conversations — prefer the ?conversation= id (deep link from a notification or the
+  // profile page's "Nhắn tin" button) over defaulting to the first one in the list.
   useEffect(() => {
     if (!user) return;
-    loadConversations();
+    loadConversations(searchParams.get('conversation') || undefined);
   }, [user]);
 
-  const loadConversations = async () => {
+  const loadConversations = async (preferredConvId?: string) => {
     try {
       const res = await fetchCollabApi('/api/conversations');
       if (res.success) {
         setConversations(res.data);
         if (!selectedConv && res.data.length > 0) {
-          selectConversation(res.data[0]);
+          const preferred = preferredConvId ? res.data.find((c: any) => c.id === preferredConvId) : null;
+          selectConversation(preferred || res.data[0]);
         }
       }
     } catch (err) {
@@ -309,11 +345,28 @@ export default function MessagesPage() {
       );
     };
 
+    // A new 1-1 or group conversation was just created with me as a member (someone searched
+    // me and sent a first message, or added me to a new group). The server already joined my
+    // live sockets to its room server-side, but my sidebar still needs to learn it exists —
+    // without this, it only shows up after a manual refresh.
+    const handleConversationCreated = () => {
+      loadConversations();
+    };
+
     const handleConversationDeleted = (data: { conversationId: string }) => {
       if (selectedConv?.id === data.conversationId) {
         setSelectedConv(null);
       }
       setConversations((prev) => prev.filter((c) => c.id !== data.conversationId));
+    };
+
+    // Group title/avatar/approval-required changed (by a manager, possibly in another tab) —
+    // sync it live for every other member currently viewing this conversation.
+    const handleConversationUpdated = (updated: any) => {
+      setConversations((prev) => prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)));
+      if (selectedConv?.id === updated.id) {
+        setSelectedConv((prev: any) => (prev ? { ...prev, ...updated } : prev));
+      }
     };
 
     // Pin/mute/hide are per-user settings — this syncs them live across this user's other
@@ -406,6 +459,8 @@ export default function MessagesPage() {
     socket.on('conversation_member_removed', handleMemberRemoved);
     socket.on('conversation_member_role_changed', handleMemberRoleChanged);
     socket.on('conversation_deleted', handleConversationDeleted);
+    socket.on('conversation_created', handleConversationCreated);
+    socket.on('conversation_updated', handleConversationUpdated);
     socket.on('conversation_setting_updated', handleConversationSettingUpdated);
 
     return () => {
@@ -419,6 +474,8 @@ export default function MessagesPage() {
       socket.off('conversation_member_removed', handleMemberRemoved);
       socket.off('conversation_member_role_changed', handleMemberRoleChanged);
       socket.off('conversation_deleted', handleConversationDeleted);
+      socket.off('conversation_created', handleConversationCreated);
+      socket.off('conversation_updated', handleConversationUpdated);
       socket.off('conversation_setting_updated', handleConversationSettingUpdated);
     };
   }, [socket, selectedConv, user]);
@@ -684,9 +741,38 @@ export default function MessagesPage() {
 
   // Message Actions: Delete / Revoke — use socket-context helper
   const handleDeleteMessage = async (msgId: string) => {
-    if (!confirm('Bạn có chắc chắn muốn thu hồi tin nhắn này không?')) return;
+    if (!(await showConfirm({ message: 'Bạn có chắc chắn muốn thu hồi tin nhắn này không?', type: 'danger' }))) return;
     setActiveActionMenuMsgId(null);
     deleteMessage({ messageId: msgId, conversationId: selectedConv?.id });
+  };
+
+  // Delete for me only — unlike recall above, this never touches other members' view, so it's
+  // available on any message (not just my own) and applies instantly since there's no broadcast
+  // to wait on.
+  const handleDeleteMessageForMe = async (msgId: string) => {
+    if (!(await showConfirm({ message: 'Xóa tin nhắn này chỉ ở phía bạn? Người khác vẫn thấy bình thường.', type: 'warning' }))) return;
+    setActiveActionMenuMsgId(null);
+    deleteMessageForMe({ messageId: msgId });
+    setMessages((prev) => prev.filter((m) => m.id !== msgId));
+  };
+
+  // Forward message
+  const [forwardingMessage, setForwardingMessage] = useState<any | null>(null);
+  const handleForwardToConversation = async (targetConversationId: string) => {
+    if (!forwardingMessage) return;
+    try {
+      await sendMessage({
+        conversationId: targetConversationId,
+        message: forwardingMessage.message,
+        type: forwardingMessage.type,
+        fileUrl: forwardingMessage.file_url,
+        fileName: forwardingMessage.file_name,
+        fileSize: forwardingMessage.file_size,
+        mimeType: forwardingMessage.mime_type,
+      });
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   // Message Actions: Copy Text
@@ -808,7 +894,7 @@ export default function MessagesPage() {
   const handleHideConversation = async (conv?: any) => {
     const target = conv || selectedConv;
     if (!target) return;
-    if (!confirm('Xóa cuộc trò chuyện này khỏi danh sách? Bạn vẫn có thể nhắn tin lại để mở lại cuộc trò chuyện.')) return;
+    if (!(await showConfirm({ message: 'Xóa cuộc trò chuyện này khỏi danh sách? Bạn vẫn có thể nhắn tin lại để mở lại cuộc trò chuyện.', type: 'warning' }))) return;
     try {
       const res = await fetchCollabApi(`/api/conversations/${target.id}/hide`, { method: 'POST' });
       if (res.success && res.is_hidden) {
@@ -823,6 +909,7 @@ export default function MessagesPage() {
   // Hidden chats drawer
   const [showHiddenChats, setShowHiddenChats] = useState(false);
   const [hiddenChats, setHiddenChats] = useState<any[]>([]);
+  const [hiddenChatSearch, setHiddenChatSearch] = useState('');
   const loadHiddenChats = async () => {
     try {
       const res = await fetchCollabApi('/api/conversations/hidden/list');
@@ -886,6 +973,13 @@ export default function MessagesPage() {
     conv?.members?.some((m: any) => m.user_id === user?.id && (m.role === 'OWNER' || m.role === 'DEPUTY'));
   const isConvOwner = (conv: any) => conv?.members?.some((m: any) => m.user_id === user?.id && m.role === 'OWNER');
 
+  // A chat synced to a COURSE_GROUP workspace mirrors that workspace's identity — its name
+  // should only ever come from the course (edited on the workspace side, not here), so renaming
+  // it via chat settings would silently desync the two. Chats linked to a self-created
+  // workspace (ASSIGNMENT_TEAM/STUDY_POD) or not linked to any workspace can still be edited.
+  const canEditGroupIdentity = (conv: any) =>
+    conv?.type === 'GROUP' && isConvManager(conv) && conv?.workspace?.workspace_type !== 'COURSE_GROUP';
+
   const loadPendingConvMembers = async (convId: string) => {
     try {
       const res = await fetchCollabApi(`/api/conversations/${convId}/members/pending`);
@@ -923,6 +1017,53 @@ export default function MessagesPage() {
       alert(err.message || 'Không thể từ chối thành viên.');
     } finally {
       setMemberActionBusy(null);
+    }
+  };
+
+  // Group rename (#4) — manager-only, matches the backend's PUT /api/conversations/:id check.
+  const [isEditingGroupName, setIsEditingGroupName] = useState(false);
+  const [groupNameInput, setGroupNameInput] = useState('');
+  const [uploadingGroupAvatar, setUploadingGroupAvatar] = useState(false);
+  const groupAvatarInputRef = useRef<HTMLInputElement>(null);
+
+  const handleSaveGroupTitle = async () => {
+    if (!selectedConv || !groupNameInput.trim()) return;
+    try {
+      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ title: groupNameInput.trim() }),
+      });
+      if (res.success) {
+        setSelectedConv((prev: any) => (prev ? { ...prev, title: groupNameInput.trim() } : prev));
+        setConversations((prev) => prev.map((c) => (c.id === selectedConv.id ? { ...c, title: groupNameInput.trim() } : c)));
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể đổi tên nhóm.');
+    } finally {
+      setIsEditingGroupName(false);
+    }
+  };
+
+  const handleGroupAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !selectedConv) return;
+    setUploadingGroupAvatar(true);
+    try {
+      const uploadRes = await uploadFileApi(file);
+      const avatarUrl = uploadRes.secure_url || uploadRes.url;
+      const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ avatar_url: avatarUrl }),
+      });
+      if (res.success) {
+        setSelectedConv((prev: any) => (prev ? { ...prev, avatar_url: avatarUrl } : prev));
+        setConversations((prev) => prev.map((c) => (c.id === selectedConv.id ? { ...c, avatar_url: avatarUrl } : c)));
+      }
+    } catch (err: any) {
+      alert(err.message || 'Không thể đổi ảnh đại diện nhóm.');
+    } finally {
+      setUploadingGroupAvatar(false);
+      if (groupAvatarInputRef.current) groupAvatarInputRef.current.value = '';
     }
   };
 
@@ -965,7 +1106,7 @@ export default function MessagesPage() {
 
   const handleRemoveConvMember = async (targetUserId: string) => {
     if (!selectedConv) return;
-    if (!confirm('Xóa thành viên này khỏi nhóm?')) return;
+    if (!(await showConfirm({ message: 'Xóa thành viên này khỏi nhóm?', type: 'warning' }))) return;
     setMemberActionBusy(targetUserId);
     try {
       const res = await fetchCollabApi(`/api/conversations/${selectedConv.id}/members/${targetUserId}`, { method: 'DELETE' });
@@ -985,7 +1126,7 @@ export default function MessagesPage() {
   const handleLeaveGroup = async (conv?: any) => {
     const target = conv || selectedConv;
     if (!target || !user) return;
-    if (!confirm('Bạn có chắc muốn rời khỏi nhóm này?')) return;
+    if (!(await showConfirm({ message: 'Bạn có chắc muốn rời khỏi nhóm này?', type: 'warning' }))) return;
     try {
       const res = await fetchCollabApi(`/api/conversations/${target.id}/members/${user.id}`, { method: 'DELETE' });
       if (res.success) {
@@ -1000,7 +1141,7 @@ export default function MessagesPage() {
   const handleDeleteGroup = async (conv?: any) => {
     const target = conv || selectedConv;
     if (!target) return;
-    if (!confirm('Xóa vĩnh viễn nhóm chat này? Toàn bộ lịch sử tin nhắn sẽ bị xóa và không thể khôi phục.')) return;
+    if (!(await showConfirm({ message: 'Xóa vĩnh viễn nhóm chat này? Toàn bộ lịch sử tin nhắn sẽ bị xóa và không thể khôi phục.', type: 'danger' }))) return;
     try {
       const res = await fetchCollabApi(`/api/conversations/${target.id}`, { method: 'DELETE' });
       if (res.success) {
@@ -1014,7 +1155,7 @@ export default function MessagesPage() {
 
   // Filtering conversations
   const filteredConversations = conversations.filter((c) => {
-    const matchesSearch = c.title?.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = normalizeSearchText(c.title).includes(normalizeSearchText(searchQuery));
     if (!matchesSearch) return false;
     if (filterTab === 'DIRECT') return c.type === 'DIRECT';
     if (filterTab === 'GROUP') return c.type === 'GROUP';
@@ -1041,6 +1182,7 @@ export default function MessagesPage() {
           <button
             onClick={() => {
               setShowHiddenChats(true);
+              setHiddenChatSearch('');
               loadHiddenChats();
             }}
             className="w-9 h-9 rounded-xl bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center transition shadow-xs"
@@ -1353,18 +1495,38 @@ export default function MessagesPage() {
           {/* Header */}
           <div className="p-3.5 border-b border-slate-200 flex items-center justify-between bg-white shadow-xs flex-shrink-0 z-10">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden shadow-xs">
-                {selectedConv.avatar_url ? (
-                  <img src={selectedConv.avatar_url} alt="" className="w-full h-full object-cover" />
-                ) : selectedConv.type === 'GROUP' ? (
-                  <Users className="w-5 h-5 text-white" />
-                ) : (
-                  selectedConv.title?.charAt(0) || 'U'
-                )}
-              </div>
+              {selectedConv.type !== 'GROUP' && selectedConv.otherUser?.id ? (
+                <Link
+                  href={`/profile/${selectedConv.otherUser.id}`}
+                  className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden shadow-xs hover:ring-2 hover:ring-indigo-300 transition"
+                  title={`Xem hồ sơ ${selectedConv.title || ''}`}
+                >
+                  {selectedConv.avatar_url ? (
+                    <img src={selectedConv.avatar_url} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    selectedConv.title?.charAt(0) || 'U'
+                  )}
+                </Link>
+              ) : (
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden shadow-xs">
+                  {selectedConv.avatar_url ? (
+                    <img src={selectedConv.avatar_url} alt="" className="w-full h-full object-cover" />
+                  ) : selectedConv.type === 'GROUP' ? (
+                    <Users className="w-5 h-5 text-white" />
+                  ) : (
+                    selectedConv.title?.charAt(0) || 'U'
+                  )}
+                </div>
+              )}
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="font-bold text-sm text-slate-900">{selectedConv.title}</h2>
+                  {selectedConv.type !== 'GROUP' && selectedConv.otherUser?.id ? (
+                    <Link href={`/profile/${selectedConv.otherUser.id}`} className="font-bold text-sm text-slate-900 hover:text-indigo-600 hover:underline">
+                      {selectedConv.title}
+                    </Link>
+                  ) : (
+                    <h2 className="font-bold text-sm text-slate-900">{selectedConv.title}</h2>
+                  )}
                   {selectedConv.type === 'GROUP' ? (
                     <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-indigo-50 text-indigo-700">
                       {selectedConv.membersCount || selectedConv.members?.length || 2} thành viên
@@ -1414,13 +1576,17 @@ export default function MessagesPage() {
           {/* Pinned Message Banner */}
           {pinnedMessage && (
             <div className="bg-amber-50/90 border-b border-amber-200 px-4 py-2 flex items-center justify-between text-xs text-amber-900 z-10 flex-shrink-0">
-              <div className="flex items-center gap-2 overflow-hidden mr-2">
+              <button
+                onClick={() => scrollToMessage(pinnedMessage.id)}
+                className="flex items-center gap-2 overflow-hidden mr-2 min-w-0 hover:underline text-left"
+                title="Nhảy đến tin nhắn đã ghim"
+              >
                 <Pin className="w-3.5 h-3.5 text-amber-600 fill-amber-600 flex-shrink-0" />
                 <span className="font-semibold text-amber-800 flex-shrink-0">Tin nhắn đã ghim:</span>
                 <span className="truncate text-amber-900 font-medium">
                   {pinnedMessage.user?.full_name}: {pinnedMessage.message}
                 </span>
-              </div>
+              </button>
               <button
                 onClick={() => handlePinMessage(pinnedMessage.id)}
                 className="text-[11px] text-amber-700 hover:text-amber-900 underline font-semibold flex-shrink-0 ml-2"
@@ -1446,6 +1612,19 @@ export default function MessagesPage() {
               </div>
             ) : (
               messages.map((m) => {
+                // System events (member added/removed, group created, etc.) are not chat
+                // messages from a person — render them as a centered notice line instead of
+                // a normal bubble attributed to whoever triggered the event.
+                if (m.type === 'SYSTEM') {
+                  return (
+                    <div key={m.id} id={`msg-${m.id}`} className="flex justify-center py-1">
+                      <span className="text-[11px] text-slate-400 bg-slate-100 px-3 py-1 rounded-full text-center">
+                        {m.message}
+                      </span>
+                    </div>
+                  );
+                }
+
                 const isMe = m.user_id === user?.id;
                 const isDeleted = m.is_deleted;
                 const reactions = m.reactions || {};
@@ -1454,22 +1633,31 @@ export default function MessagesPage() {
                 return (
                   <div
                     key={m.id}
-                    className={`group flex gap-2.5 relative min-w-0 ${isMe ? 'justify-end' : 'justify-start'}`}
+                    id={`msg-${m.id}`}
+                    className={`group flex gap-2.5 relative min-w-0 rounded-xl transition-colors duration-500 ${
+                      isMe ? 'justify-end' : 'justify-start'
+                    } ${highlightedMsgId === m.id ? 'bg-amber-100/80 ring-2 ring-amber-300' : ''}`}
                   >
                     {!isMe && (
-                      <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 shadow-xs overflow-hidden">
+                      <Link
+                        href={`/profile/${m.user_id}`}
+                        className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 shadow-xs overflow-hidden hover:ring-2 hover:ring-indigo-300 transition"
+                        title={`Xem hồ sơ ${m.user?.full_name || ''}`}
+                      >
                         {m.user?.avatar_url ? (
                           <img src={m.user.avatar_url} alt="" className="w-full h-full object-cover" />
                         ) : (
                           m.user?.full_name?.charAt(0) || 'U'
                         )}
-                      </div>
+                      </Link>
                     )}
 
                     <div className={`min-w-0 max-w-[75%] sm:max-w-[65%] flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                       {!isMe && (
                         <span className="flex items-center gap-1 mb-1 ml-1">
-                          <span className="text-[11px] font-semibold text-slate-600">{m.user?.full_name}</span>
+                          <Link href={`/profile/${m.user_id}`} className="text-[11px] font-semibold text-slate-600 hover:text-indigo-600 hover:underline">
+                            {m.user?.full_name}
+                          </Link>
                           {selectedConv.type === 'GROUP' &&
                             (() => {
                               const role = selectedConv.members?.find((mem: any) => mem.user_id === m.user_id)?.role;
@@ -1570,27 +1758,49 @@ export default function MessagesPage() {
                               : 'bg-white text-slate-800 border border-slate-200 rounded-tl-none'
                           }`}
                         >
-                          {m.type === 'IMAGE' && m.file_url ? (
-                            <div className="mb-1 rounded-xl overflow-hidden max-w-sm">
+                          {isDeleted ? (
+                            // A recalled message must never still render its image/audio/file —
+                            // is_deleted only flips a flag, file_url stays populated, so the
+                            // type-specific branches below would otherwise keep showing/playing
+                            // the attachment as if nothing happened.
+                            <p className="whitespace-pre-wrap">Tin nhắn đã bị thu hồi</p>
+                          ) : m.type === 'IMAGE' && m.file_url ? (
+                            <button
+                              type="button"
+                              onClick={() => setViewerMedia({ url: m.file_url, type: 'image', name: m.file_name })}
+                              className="mb-1 rounded-xl overflow-hidden max-w-sm block cursor-zoom-in"
+                            >
                               <img src={m.file_url} alt="Attachment" className="w-full object-cover rounded-xl" />
-                            </div>
+                            </button>
                           ) : m.type === 'AUDIO' && m.file_url ? (
                             <div className="py-1">
                               <audio controls src={m.file_url} className="h-8 max-w-[240px]" />
                             </div>
+                          ) : m.type === 'FILE' && m.file_url && m.mime_type?.startsWith('video/') ? (
+                            <button
+                              type="button"
+                              onClick={() => setViewerMedia({ url: m.file_url, type: 'video', name: m.file_name })}
+                              className="mb-1 rounded-xl overflow-hidden max-w-sm block relative cursor-pointer group/video"
+                            >
+                              <video src={m.file_url} className="w-full rounded-xl pointer-events-none" />
+                              <span className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover/video:bg-black/30 transition">
+                                <span className="w-10 h-10 rounded-full bg-white/90 flex items-center justify-center">
+                                  <Film className="w-5 h-5 text-slate-800" />
+                                </span>
+                              </span>
+                            </button>
                           ) : m.type === 'FILE' && m.file_url ? (
-                            <a
-                              href={m.file_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex items-center gap-2 p-2 bg-black/10 rounded-xl hover:underline"
+                            <button
+                              type="button"
+                              onClick={() => setViewerMedia({ url: m.file_url, type: 'file', name: m.file_name })}
+                              className="flex items-center gap-2 p-2 bg-black/10 rounded-xl hover:underline text-left w-full"
                             >
                               <FileText className="w-5 h-5" />
                               <div className="text-left">
                                 <p className="font-semibold text-xs truncate max-w-[200px]">{m.file_name || 'Tệp đính kèm'}</p>
                                 {m.file_size && <p className="text-[10px] opacity-75">{(m.file_size / 1024).toFixed(1)} KB</p>}
                               </div>
-                            </a>
+                            </button>
                           ) : (
                             <p className="whitespace-pre-wrap">{m.message}</p>
                           )}
@@ -1703,6 +1913,23 @@ export default function MessagesPage() {
                                     <span>Sao chép nội dung</span>
                                   </>
                                 )}
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setActiveActionMenuMsgId(null);
+                                  setForwardingMessage(m);
+                                }}
+                                className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-50 text-slate-700 transition"
+                              >
+                                <Forward className="w-3.5 h-3.5 text-slate-400" />
+                                <span>Chuyển tiếp</span>
+                              </button>
+                              <button
+                                onClick={() => handleDeleteMessageForMe(m.id)}
+                                className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-50 text-slate-700 transition"
+                              >
+                                <EyeOff className="w-3.5 h-3.5 text-slate-400" />
+                                <span>Xóa (chỉ phía tôi)</span>
                               </button>
                               {isMe && (
                                 <button
@@ -1837,16 +2064,87 @@ export default function MessagesPage() {
       {showRightDrawer && selectedConv && (
         <div className="w-80 md:w-88 bg-white border-l border-slate-200 p-5 flex flex-col overflow-y-auto animate-in slide-in-from-right-10 duration-200">
           <div className="text-center pb-5 border-b border-slate-100">
-            <div className="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-2xl shadow-md mb-3 overflow-hidden">
-              {selectedConv.avatar_url ? (
-                <img src={selectedConv.avatar_url} alt="" className="w-full h-full object-cover" />
-              ) : selectedConv.type === 'GROUP' ? (
-                <Users className="w-8 h-8 text-white" />
-              ) : (
-                selectedConv.title?.charAt(0) || 'U'
-              )}
-            </div>
-            <h3 className="font-bold text-sm text-slate-800">{selectedConv.title}</h3>
+            {selectedConv.type !== 'GROUP' && selectedConv.otherUser?.id ? (
+              <Link href={`/profile/${selectedConv.otherUser.id}`} className="group/profile block">
+                <div className="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-2xl shadow-md mb-3 overflow-hidden group-hover/profile:ring-4 group-hover/profile:ring-indigo-200 transition">
+                  {selectedConv.avatar_url ? (
+                    <img src={selectedConv.avatar_url} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    selectedConv.title?.charAt(0) || 'U'
+                  )}
+                </div>
+                <h3 className="font-bold text-sm text-slate-800 group-hover/profile:text-indigo-600 group-hover/profile:underline">
+                  {selectedConv.title}
+                </h3>
+              </Link>
+            ) : (
+              <>
+                <input
+                  type="file"
+                  ref={groupAvatarInputRef}
+                  onChange={handleGroupAvatarUpload}
+                  accept="image/*"
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={!canEditGroupIdentity(selectedConv) || uploadingGroupAvatar}
+                  onClick={() => groupAvatarInputRef.current?.click()}
+                  className={`relative w-20 h-20 mx-auto rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-2xl shadow-md mb-3 overflow-hidden group/avatar ${
+                    canEditGroupIdentity(selectedConv) ? 'cursor-pointer' : 'cursor-default'
+                  }`}
+                  title={canEditGroupIdentity(selectedConv) ? 'Đổi ảnh đại diện nhóm' : undefined}
+                >
+                  {selectedConv.avatar_url ? (
+                    <img src={selectedConv.avatar_url} alt="" className="w-full h-full object-cover" />
+                  ) : selectedConv.type === 'GROUP' ? (
+                    <Users className="w-8 h-8 text-white" />
+                  ) : (
+                    selectedConv.title?.charAt(0) || 'U'
+                  )}
+                  {canEditGroupIdentity(selectedConv) && (
+                    <span className="absolute inset-0 bg-black/50 opacity-0 group-hover/avatar:opacity-100 transition flex items-center justify-center">
+                      <Pencil className="w-5 h-5 text-white" />
+                    </span>
+                  )}
+                </button>
+
+                {canEditGroupIdentity(selectedConv) ? (
+                  isEditingGroupName ? (
+                    <div className="flex items-center gap-1.5 justify-center">
+                      <input
+                        type="text"
+                        value={groupNameInput}
+                        onChange={(e) => setGroupNameInput(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && handleSaveGroupTitle()}
+                        autoFocus
+                        className="text-sm font-bold text-slate-800 border-b border-indigo-400 focus:outline-none text-center max-w-[180px]"
+                      />
+                      <button onClick={handleSaveGroupTitle} className="text-emerald-600 hover:text-emerald-700">
+                        <Check className="w-4 h-4" />
+                      </button>
+                      <button onClick={() => setIsEditingGroupName(false)} className="text-slate-400 hover:text-slate-600">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        setGroupNameInput(selectedConv.title || '');
+                        setIsEditingGroupName(true);
+                      }}
+                      className="flex items-center gap-1.5 justify-center mx-auto hover:text-indigo-600 transition"
+                      title="Đổi tên nhóm"
+                    >
+                      <h3 className="font-bold text-sm text-slate-800">{selectedConv.title}</h3>
+                      <Pencil className="w-3 h-3 text-slate-400" />
+                    </button>
+                  )
+                ) : (
+                  <h3 className="font-bold text-sm text-slate-800">{selectedConv.title}</h3>
+                )}
+              </>
+            )}
             {selectedConv.type === 'GROUP' ? (
               <p className="text-xs text-slate-500 mt-1">
                 Nhóm chat • {selectedConv.members?.length || 2} thành viên
@@ -1915,10 +2213,15 @@ export default function MessagesPage() {
               </h4>
               <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
                 {pinnedMessagesList.map((pm) => (
-                  <div key={pm.id} className="p-2 bg-slate-50 rounded-lg text-[11px] text-slate-600">
+                  <button
+                    key={pm.id}
+                    type="button"
+                    onClick={() => scrollToMessage(pm.id)}
+                    className="w-full text-left p-2 bg-slate-50 hover:bg-slate-100 rounded-lg text-[11px] text-slate-600 transition"
+                  >
                     <span className="font-semibold text-slate-700">{pm.user?.full_name}: </span>
                     {pm.message}
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -1965,9 +2268,14 @@ export default function MessagesPage() {
                 {mediaTab === 'images' ? (
                   <div className="grid grid-cols-3 gap-1.5">
                     {mediaItems.map((m) => (
-                      <a key={m.id} href={m.file_url} target="_blank" rel="noreferrer" className="aspect-square rounded-lg overflow-hidden bg-slate-100">
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setViewerMedia({ url: m.file_url, type: 'image', name: m.file_name })}
+                        className="aspect-square rounded-lg overflow-hidden bg-slate-100"
+                      >
                         <img src={m.file_url} alt="" className="w-full h-full object-cover hover:scale-105 transition" />
-                      </a>
+                      </button>
                     ))}
                   </div>
                 ) : (
@@ -1975,18 +2283,36 @@ export default function MessagesPage() {
                     {mediaItems.length === 0 && !loadingMedia && (
                       <p className="text-[11px] text-slate-400 text-center py-4">Chưa có nội dung.</p>
                     )}
-                    {mediaItems.map((m) => (
-                      <a
-                        key={m.id}
-                        href={mediaTab === 'links' ? undefined : m.file_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center gap-2 p-2 rounded-lg hover:bg-slate-50 text-[11px] text-slate-600 truncate"
-                      >
-                        {mediaTab === 'videos' ? <Film className="w-3.5 h-3.5 flex-shrink-0 text-slate-400" /> : mediaTab === 'files' ? <FileText className="w-3.5 h-3.5 flex-shrink-0 text-slate-400" /> : <LinkIcon className="w-3.5 h-3.5 flex-shrink-0 text-slate-400" />}
-                        <span className="truncate">{mediaTab === 'links' ? m.message : m.file_name || m.message}</span>
-                      </a>
-                    ))}
+                    {mediaItems.map((m) =>
+                      mediaTab === 'links' ? (
+                        <a
+                          key={m.id}
+                          href={m.message}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex items-center gap-2 p-2 rounded-lg hover:bg-slate-50 text-[11px] text-slate-600 truncate"
+                        >
+                          <LinkIcon className="w-3.5 h-3.5 flex-shrink-0 text-slate-400" />
+                          <span className="truncate">{m.message}</span>
+                        </a>
+                      ) : (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() =>
+                            setViewerMedia({
+                              url: m.file_url,
+                              type: mediaTab === 'videos' ? 'video' : 'file',
+                              name: m.file_name,
+                            })
+                          }
+                          className="flex items-center gap-2 p-2 rounded-lg hover:bg-slate-50 text-[11px] text-slate-600 truncate w-full text-left"
+                        >
+                          {mediaTab === 'videos' ? <Film className="w-3.5 h-3.5 flex-shrink-0 text-slate-400" /> : <FileText className="w-3.5 h-3.5 flex-shrink-0 text-slate-400" />}
+                          <span className="truncate">{m.file_name || m.message}</span>
+                        </button>
+                      )
+                    )}
                   </div>
                 )}
                 {mediaCursor && (
@@ -2059,7 +2385,7 @@ export default function MessagesPage() {
                   const canRemoveThis = isConvManager(selectedConv) && m.user_id !== user?.id && m.role !== 'OWNER';
                   return (
                     <div key={m.id} className="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-50 group">
-                      <div className="flex items-center gap-2 min-w-0">
+                      <Link href={`/profile/${m.user_id}`} className="flex items-center gap-2 min-w-0 hover:opacity-80">
                         <div className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold flex-shrink-0">
                           {m.user?.avatar_url ? (
                             <img src={m.user.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
@@ -2068,10 +2394,10 @@ export default function MessagesPage() {
                           )}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-semibold text-slate-800 truncate">{m.user?.full_name}</p>
+                          <p className="text-xs font-semibold text-slate-800 truncate hover:text-indigo-600 hover:underline">{m.user?.full_name}</p>
                           <p className="text-[10px] text-slate-400 truncate">{m.user?.email}</p>
                         </div>
-                      </div>
+                      </Link>
 
                       <div className="flex items-center gap-1.5 flex-shrink-0">
                         {m.role === 'OWNER' && (
@@ -2139,21 +2465,21 @@ export default function MessagesPage() {
           <div className="py-4 space-y-1.5 text-xs">
             <h4 className="font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-2">Cài đặt</h4>
             <button
-              onClick={handleTogglePinConversation}
+              onClick={() => handleTogglePinConversation()}
               className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 text-slate-700 transition"
             >
               <Pin className="w-4 h-4 text-slate-400" />
               <span>{selectedConv.is_pinned ? 'Bỏ ghim cuộc trò chuyện' : 'Ghim cuộc trò chuyện'}</span>
             </button>
             <button
-              onClick={handleToggleMuteConversation}
+              onClick={() => handleToggleMuteConversation()}
               className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 text-slate-700 transition"
             >
               {selectedConv.is_muted ? <Bell className="w-4 h-4 text-slate-400" /> : <BellOff className="w-4 h-4 text-slate-400" />}
               <span>{selectedConv.is_muted ? 'Bật lại thông báo' : 'Tắt thông báo'}</span>
             </button>
             <button
-              onClick={handleHideConversation}
+              onClick={() => handleHideConversation()}
               className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 text-slate-700 transition"
             >
               <Trash2 className="w-4 h-4 text-slate-400" />
@@ -2164,7 +2490,7 @@ export default function MessagesPage() {
               <>
                 <div className="pt-2 mt-2 border-t border-slate-100" />
                 <button
-                  onClick={handleLeaveGroup}
+                  onClick={() => handleLeaveGroup()}
                   className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-rose-50 text-rose-600 transition"
                 >
                   <LogOut className="w-4 h-4 text-rose-500" />
@@ -2172,7 +2498,7 @@ export default function MessagesPage() {
                 </button>
                 {isConvOwner(selectedConv) && (
                   <button
-                    onClick={handleDeleteGroup}
+                    onClick={() => handleDeleteGroup()}
                     className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-rose-50 text-rose-600 transition"
                   >
                     <Trash2 className="w-4 h-4 text-rose-500" />
@@ -2218,7 +2544,7 @@ export default function MessagesPage() {
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
-                <span>Nhóm học tập</span>
+                <span>Không gian học tập</span>
               </button>
             </div>
 
@@ -2631,6 +2957,14 @@ export default function MessagesPage() {
         </div>
       )}
 
+      <MediaLightbox media={viewerMedia} onClose={() => setViewerMedia(null)} />
+
+      <ForwardMessageModal
+        open={!!forwardingMessage}
+        onClose={() => setForwardingMessage(null)}
+        onForward={handleForwardToConversation}
+      />
+
       {/* MODAL: HIDDEN CHATS */}
       {showHiddenChats && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
@@ -2645,22 +2979,45 @@ export default function MessagesPage() {
               </button>
             </div>
 
+            {hiddenChats.length > 0 && (
+              <div className="relative mt-3">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={hiddenChatSearch}
+                  onChange={(e) => setHiddenChatSearch(e.target.value)}
+                  placeholder="Tìm theo tên người dùng hoặc tên chat..."
+                  className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  autoFocus
+                />
+              </div>
+            )}
+
             <div className="mt-3 max-h-80 overflow-y-auto space-y-1.5">
               {hiddenChats.length === 0 ? (
                 <p className="text-xs text-slate-400 text-center py-8">Không có đoạn chat nào đã ẩn.</p>
               ) : (
-                hiddenChats.map((c) => (
-                  <button
-                    key={c.id}
-                    onClick={() => handleReopenHiddenChat(c)}
-                    className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-indigo-50 transition text-left"
-                  >
-                    <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-bold flex-shrink-0 overflow-hidden">
-                      {c.avatar_url ? <img src={c.avatar_url} alt="" className="w-full h-full object-cover" /> : c.title?.charAt(0) || 'U'}
-                    </div>
-                    <span className="text-xs font-semibold text-slate-700 truncate">{c.title}</span>
-                  </button>
-                ))
+                (() => {
+                  const filtered = hiddenChats.filter((c) =>
+                    normalizeSearchText(c.title).includes(normalizeSearchText(hiddenChatSearch.trim()))
+                  );
+                  return filtered.length === 0 ? (
+                    <p className="text-xs text-slate-400 text-center py-8">Không tìm thấy đoạn chat phù hợp.</p>
+                  ) : (
+                    filtered.map((c) => (
+                      <button
+                        key={c.id}
+                        onClick={() => handleReopenHiddenChat(c)}
+                        className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-indigo-50 transition text-left"
+                      >
+                        <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-bold flex-shrink-0 overflow-hidden">
+                          {c.avatar_url ? <img src={c.avatar_url} alt="" className="w-full h-full object-cover" /> : c.title?.charAt(0) || 'U'}
+                        </div>
+                        <span className="text-xs font-semibold text-slate-700 truncate">{c.title}</span>
+                      </button>
+                    ))
+                  );
+                })()
               )}
             </div>
           </div>

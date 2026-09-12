@@ -329,6 +329,17 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       },
     });
 
+    // Neither side's socket has ever joined conv:{id} — it didn't exist yet when they last
+    // connected, and join_conversation is only ever called by the client for a conversation
+    // it already knows about (this frontend never calls it for a freshly-created one). Join
+    // both users' live sockets server-side, and tell the *other* user's client the
+    // conversation now exists, so their sidebar and the very first message they get here
+    // don't require a page refresh to show up.
+    const io = getIO(req);
+    io?.in(`user:${userId}`).socketsJoin(`conv:${newConv.id}`);
+    io?.in(`user:${otherUserId}`).socketsJoin(`conv:${newConv.id}`);
+    io?.to(`user:${otherUserId}`).emit('conversation_created', newConv);
+
     res.status(201).json({ success: true, data: newConv });
   } catch (err: any) {
     console.error('Error creating 1-1 conversation:', err);
@@ -394,6 +405,24 @@ router.post('/group', async (req: AuthenticatedRequest, res: Response) => {
       },
     });
 
+    // Same reasoning as the 1-1 case: the creator's own sockets (this same request may not be
+    // their only open tab/device) and every other member's live sockets all need to join the
+    // brand-new conv:{id} room, and each other member's client needs to know this group now
+    // exists, without waiting for a manual refresh.
+    const io = getIO(req);
+    io?.in(`user:${userId}`).socketsJoin(`conv:${newConv.id}`);
+    for (const memberId of otherMembers) {
+      io?.in(`user:${memberId}`).socketsJoin(`conv:${newConv.id}`);
+      io?.to(`user:${memberId}`).emit('conversation_created', newConv);
+      await createNotification(io, {
+        userId: memberId,
+        title: 'Bạn được thêm vào nhóm chat mới',
+        message: `${req.user!.full_name || 'Người dùng'} đã thêm bạn vào nhóm "${title.trim()}".`,
+        type: 'WORKSPACE_INVITE',
+        linkUrl: `/messages?conversation=${newConv.id}`,
+      });
+    }
+
     res.status(201).json({ success: true, data: newConv });
   } catch (err: any) {
     console.error('Error creating group conversation:', err);
@@ -413,6 +442,23 @@ router.put('/:id', async (req: AuthenticatedRequest, res: Response) => {
     }
     if (!isManager) {
       return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng hoặc Nhóm phó mới có thể thay đổi cài đặt nhóm.' });
+    }
+
+    // A chat synced to a COURSE_GROUP workspace mirrors that workspace's identity — its name
+    // comes from the course, not from chat settings, so renaming/re-avataring it here would
+    // silently desync it from the workspace it represents. Chats linked to a self-created
+    // workspace (ASSIGNMENT_TEAM/STUDY_POD) or not linked to any workspace can still be edited.
+    if ((title !== undefined || avatar_url !== undefined) && conversation!.workspace_id) {
+      const linkedWorkspace = await prisma.workspaces.findUnique({
+        where: { id: conversation!.workspace_id },
+        select: { workspace_type: true },
+      });
+      if (linkedWorkspace?.workspace_type === 'COURSE_GROUP') {
+        return res.status(403).json({
+          success: false,
+          message: 'Không thể đổi tên/ảnh đại diện của nhóm chat được đồng bộ từ khóa học.',
+        });
+      }
     }
 
     const updated = await prisma.direct_Conversations.update({
@@ -492,19 +538,26 @@ router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => 
 
       if (requiresApproval) continue;
 
-      // If synced with workspace, add member to workspace as well
+      // If synced with workspace, add member to workspace as well and push it live to anyone
+      // with the workspace page open (mirrors the workspace-side member-add emits).
       if (conv.workspace_id) {
-        await prisma.workspace_Members.upsert({
-          where: {
-            workspace_id_user_id: { workspace_id: conv.workspace_id, user_id: uId },
-          },
-          create: {
-            workspace_id: conv.workspace_id,
-            user_id: uId,
-            role: 'MEMBER',
-          },
-          update: {},
-        }).catch(() => {});
+        const wsMember = await prisma.workspace_Members
+          .upsert({
+            where: {
+              workspace_id_user_id: { workspace_id: conv.workspace_id, user_id: uId },
+            },
+            create: {
+              workspace_id: conv.workspace_id,
+              user_id: uId,
+              role: 'MEMBER',
+            },
+            update: {},
+            include: { user: { select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true } } },
+          })
+          .catch(() => null);
+        if (wsMember) {
+          getIO(req)?.to(`workspace:${conv.workspace_id}`).emit('member_added', wsMember);
+        }
       }
     }
 
@@ -596,13 +649,19 @@ router.post('/:id/members/:targetUserId/approve', async (req: AuthenticatedReque
       include: { user: { select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true } } },
     });
 
-    // Keep the linked workspace's membership in sync, if any.
+    // Keep the linked workspace's membership in sync, if any, and push it live too.
     if (conversation?.workspace_id) {
-      await prisma.workspace_Members.upsert({
-        where: { workspace_id_user_id: { workspace_id: conversation.workspace_id, user_id: targetUserId } },
-        create: { workspace_id: conversation.workspace_id, user_id: targetUserId, role: 'MEMBER' },
-        update: {},
-      }).catch(() => {});
+      const wsMember = await prisma.workspace_Members
+        .upsert({
+          where: { workspace_id_user_id: { workspace_id: conversation.workspace_id, user_id: targetUserId } },
+          create: { workspace_id: conversation.workspace_id, user_id: targetUserId, role: 'MEMBER' },
+          update: {},
+          include: { user: { select: { id: true, full_name: true, avatar_url: true, role: true, student_code: true } } },
+        })
+        .catch(() => null);
+      if (wsMember) {
+        getIO(req)?.to(`workspace:${conversation.workspace_id}`).emit('member_added', wsMember);
+      }
     }
 
     getIO(req)?.to(`conv:${id}`).emit('conversation_members_added', { conversationId: id, userIds: [targetUserId] });
@@ -693,6 +752,9 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
 
     if (promoted) {
       getIO(req)?.to(`conv:${id}`).emit('conversation_member_role_changed', promoted);
+      if (conv?.workspace_id) {
+        getIO(req)?.to(`workspace:${conv.workspace_id}`).emit('member_role_changed', { ...promoted, workspace_id: conv.workspace_id });
+      }
       await createNotification(getIO(req), {
         userId: promoted.user_id,
         title: 'Bạn đã trở thành Nhóm trưởng',
@@ -737,14 +799,20 @@ router.put('/:id/members/:targetUserId/role', async (req: AuthenticatedRequest, 
     });
 
     const conv = await prisma.direct_Conversations.findUnique({ where: { id }, select: { workspace_id: true } });
+    let linkedWorkspaceMember: any = null;
     if (conv?.workspace_id) {
-      await prisma.workspace_Members.update({
+      linkedWorkspaceMember = await prisma.workspace_Members.update({
         where: { workspace_id_user_id: { workspace_id: conv.workspace_id, user_id: targetUserId } },
         data: { role },
-      }).catch(() => {});
+      }).catch(() => null);
     }
 
+    // Push a live update to BOTH surfaces — whichever side (workspace page or /messages)
+    // triggered this, the other should update without needing a refresh.
     getIO(req)?.to(`conv:${id}`).emit('conversation_member_role_changed', updated);
+    if (linkedWorkspaceMember) {
+      getIO(req)?.to(`workspace:${linkedWorkspaceMember.workspace_id}`).emit('member_role_changed', linkedWorkspaceMember);
+    }
 
     res.json({ success: true, data: updated });
   } catch (err: any) {
@@ -912,6 +980,7 @@ router.get('/:id/messages', async (req: AuthenticatedRequest, res: Response) => 
 
     const where: any = {
       conversation_id: id,
+      NOT: { deleted_for_ids: { has: req.user!.id } },
     };
 
     if (before) {

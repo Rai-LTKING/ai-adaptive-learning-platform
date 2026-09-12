@@ -131,6 +131,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
           select: {
             id: true,
             created_by: true,
+            parent_workspace_id: true,
             course: { select: { instructor_id: true } },
           },
         });
@@ -151,7 +152,25 @@ export function initSocketIO(httpServer: HttpServer): Server {
         const isCreator = workspace.created_by === user.id;
         const isAdmin = user.role === 'ADMIN';
 
-        if (!isMember && !isCourseInstructor && !isCreator && !isAdmin) {
+        // Subgroups (#24): the parent workspace's manager can join/watch any of its subgroups
+        // live even without being a member of that specific subgroup.
+        let isParentManager = false;
+        if (workspace.parent_workspace_id && !isMember && !isCourseInstructor && !isCreator && !isAdmin) {
+          const parent = await prisma.workspaces.findUnique({
+            where: { id: workspace.parent_workspace_id },
+            select: { created_by: true, course: { select: { instructor_id: true } } },
+          });
+          const parentMembership = await prisma.workspace_Members.findUnique({
+            where: { workspace_id_user_id: { workspace_id: workspace.parent_workspace_id, user_id: user.id } },
+          });
+          isParentManager =
+            parent?.created_by === user.id ||
+            parent?.course?.instructor_id === user.id ||
+            parentMembership?.role === 'OWNER' ||
+            parentMembership?.role === 'DEPUTY';
+        }
+
+        if (!isMember && !isCourseInstructor && !isCreator && !isAdmin && !isParentManager) {
           socket.emit('workspace_error', { message: 'Access denied: You are not a member of this workspace.' });
           return;
         }
@@ -344,8 +363,14 @@ export function initSocketIO(httpServer: HttpServer): Server {
           });
 
           // Broadcast to every room this message is visible in (workspace and/or conversation).
-          if (finalWorkspaceId) io.to(`workspace:${finalWorkspaceId}`).emit('new_message', newMsg);
-          if (finalConversationId) io.to(`conv:${finalConversationId}`).emit('new_message', newMsg);
+          // A single chained .to([...]) call is required here, not two separate .emit() calls —
+          // a socket that has joined both rooms (e.g. every socket auto-joins all of the user's
+          // conversation rooms on connect, then also joins the workspace room) would otherwise
+          // receive the same event twice and render the message twice.
+          const newMsgRooms: string[] = [];
+          if (finalWorkspaceId) newMsgRooms.push(`workspace:${finalWorkspaceId}`);
+          if (finalConversationId) newMsgRooms.push(`conv:${finalConversationId}`);
+          if (newMsgRooms.length) io.to(newMsgRooms).emit('new_message', newMsg);
 
           // Update conversation last_activity_at
           if (finalConversationId) {
@@ -484,9 +509,12 @@ export function initSocketIO(httpServer: HttpServer): Server {
 
           // Broadcast to every room this message is visible in — a message mirrored between a
           // synced workspace channel and its group chat has both fields set on the same row.
+          // Chained into a single .to([...]) call so a socket in both rooms isn't double-fired.
           const payload = { ...updated, conversationId: updated.conversation_id, workspaceId: updated.workspace_id };
-          if (updated.workspace_id) io.to(`workspace:${updated.workspace_id}`).emit('message_pinned_banner', payload);
-          if (updated.conversation_id) io.to(`conv:${updated.conversation_id}`).emit('message_pinned_banner', payload);
+          const pinRooms: string[] = [];
+          if (updated.workspace_id) pinRooms.push(`workspace:${updated.workspace_id}`);
+          if (updated.conversation_id) pinRooms.push(`conv:${updated.conversation_id}`);
+          if (pinRooms.length) io.to(pinRooms).emit('message_pinned_banner', payload);
         } catch (err: any) {
           console.error('Error pinning message:', err);
         }
@@ -520,13 +548,31 @@ export function initSocketIO(httpServer: HttpServer): Server {
             conversationId: msg?.conversation_id || null,
             workspaceId: msg?.workspace_id || null,
           };
-          if (msg?.workspace_id) io.to(`workspace:${msg.workspace_id}`).emit('message_deleted', payload);
-          if (msg?.conversation_id) io.to(`conv:${msg.conversation_id}`).emit('message_deleted', payload);
+          const deleteRooms: string[] = [];
+          if (msg?.workspace_id) deleteRooms.push(`workspace:${msg.workspace_id}`);
+          if (msg?.conversation_id) deleteRooms.push(`conv:${msg.conversation_id}`);
+          if (deleteRooms.length) io.to(deleteRooms).emit('message_deleted', payload);
         } catch (err: any) {
           console.error('Error deleting message:', err);
         }
       }
     );
+
+    // ─── DELETE MESSAGE FOR ME ONLY ───────────────────
+    // Unlike delete_message (recall for everyone, author/admin only), this hides the message
+    // from just the caller's own view — anyone can do this to any message, including ones
+    // they didn't send, since it never touches what other members see. No broadcast: it's not
+    // a shared-state change, so the caller applies it to their own local state directly.
+    socket.on('delete_message_for_me', async (data: { messageId: string }) => {
+      try {
+        await prisma.chat_Messages.update({
+          where: { id: data.messageId },
+          data: { deleted_for_ids: { push: user.id } },
+        });
+      } catch (err: any) {
+        console.error('Error deleting message for me:', err);
+      }
+    });
 
     // ─── REACT TO MESSAGE ─────────────────────────────
     // FIX: Include conversationId in emitted payload
@@ -554,7 +600,13 @@ export function initSocketIO(httpServer: HttpServer): Server {
           } else {
             userList.push(user.id);
           }
-          reactions[data.emoji] = userList;
+          // Drop the emoji key entirely once its user list is empty, instead of leaving a
+          // "0" badge behind — an emoji with nobody reacting shouldn't still render.
+          if (userList.length > 0) {
+            reactions[data.emoji] = userList;
+          } else {
+            delete reactions[data.emoji];
+          }
 
           const updated = await prisma.chat_Messages.update({
             where: { id: data.messageId },
@@ -567,8 +619,10 @@ export function initSocketIO(httpServer: HttpServer): Server {
             conversationId: updated.conversation_id,
             workspaceId: updated.workspace_id,
           };
-          if (updated.workspace_id) io.to(`workspace:${updated.workspace_id}`).emit('message_reaction_updated', payload);
-          if (updated.conversation_id) io.to(`conv:${updated.conversation_id}`).emit('message_reaction_updated', payload);
+          const reactRooms: string[] = [];
+          if (updated.workspace_id) reactRooms.push(`workspace:${updated.workspace_id}`);
+          if (updated.conversation_id) reactRooms.push(`conv:${updated.conversation_id}`);
+          if (reactRooms.length) io.to(reactRooms).emit('message_reaction_updated', payload);
         } catch (err: any) {
           console.error('Error reacting to message:', err);
         }
@@ -855,6 +909,21 @@ export function initSocketIO(httpServer: HttpServer): Server {
           if (ack) ack({ success: true, data: updatedTask });
         } catch (err: any) {
           console.error('Error updating task:', err);
+          if (ack) ack({ success: false, error: err.message });
+        }
+      }
+    );
+
+    // Delete a Kanban task
+    socket.on(
+      'delete_task',
+      async (data: { workspaceId: string; taskId: string }, ack?: (res: any) => void) => {
+        try {
+          await prisma.workspace_Tasks.delete({ where: { id: data.taskId } });
+          io.to(`workspace:${data.workspaceId}`).emit('task_deleted', { taskId: data.taskId, workspaceId: data.workspaceId });
+          if (ack) ack({ success: true });
+        } catch (err: any) {
+          console.error('Error deleting task:', err);
           if (ack) ack({ success: false, error: err.message });
         }
       }

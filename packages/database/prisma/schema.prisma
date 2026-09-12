@@ -81,6 +81,7 @@ enum WorkspaceType {
   COURSE_GROUP
   ASSIGNMENT_TEAM
   STUDY_POD
+  SUBGROUP
 }
 
 enum TaskStatus {
@@ -224,6 +225,7 @@ model Users {
   created_workspaces        Workspaces[]               @relation("CreatedWorkspaces")
   workspace_memberships     Workspace_Members[]
   shared_notes              Shared_Notes[]
+  shared_note_links         Shared_Note_Links[]
   chat_messages             Chat_Messages[]
   assigned_tasks            Workspace_Tasks[]          @relation("AssignedTasks")
   created_tasks             Workspace_Tasks[]          @relation("CreatedTasks")
@@ -638,12 +640,20 @@ model Workspaces {
   jitsi_room_code       String?             @db.VarChar(100)
   is_archived           Boolean             @default(false)
   is_approval_required  Boolean             @default(false)
+  // Subgroups (#24): a subgroup is a real Workspaces row with parent_workspace_id set,
+  // reusing every existing per-workspace feature (channels/canvas/notes/tasks/polls) for
+  // free instead of a parallel schema. max_subgroup_size is only meaningful on the PARENT —
+  // remembers the size the manager chose so the UI can show it after the fact.
+  parent_workspace_id   String?
+  max_subgroup_size     Int?
   created_at            DateTime            @default(now())
   updated_at            DateTime            @updatedAt
 
   course                Courses?            @relation(fields: [course_id], references: [id], onDelete: Cascade)
   assignment            Assignments?        @relation(fields: [assignment_id], references: [id], onDelete: SetNull)
   creator               Users               @relation("CreatedWorkspaces", fields: [created_by], references: [id], onDelete: Cascade)
+  parent                Workspaces?         @relation("Subgroups", fields: [parent_workspace_id], references: [id], onDelete: Cascade)
+  subgroups             Workspaces[]        @relation("Subgroups")
   members               Workspace_Members[]
   channels              Workspace_Channels[]
   notes                 Shared_Notes[]
@@ -655,6 +665,7 @@ model Workspaces {
 
   @@index([course_id])
   @@index([created_by])
+  @@index([parent_workspace_id])
   @@map("workspaces")
 }
 
@@ -724,8 +735,28 @@ model Shared_Notes {
 
   workspace      Workspaces  @relation(fields: [workspace_id], references: [id], onDelete: Cascade)
   author         Users       @relation(fields: [author_id], references: [id], onDelete: Cascade)
+  links          Shared_Note_Links[]
 
   @@map("shared_notes")
+}
+
+// Multiple external doc links (Google Docs/Sheets/Slides/other) attached to a workspace's
+// Live Docs panel — Shared_Notes.doc_url/doc_type stay as the single "primary/legacy" link for
+// backward compatibility, this table is what the UI actually lists and lets members add to.
+model Shared_Note_Links {
+  id         String   @id @default(uuid())
+  note_id    String
+  title      String   @db.VarChar(255)
+  doc_url    String   @db.Text
+  doc_type   String?  // "google_docs" | "google_sheets" | "google_slides" | "external"
+  added_by   String
+  created_at DateTime @default(now())
+
+  note   Shared_Notes @relation(fields: [note_id], references: [id], onDelete: Cascade)
+  author Users        @relation(fields: [added_by], references: [id], onDelete: Cascade)
+
+  @@index([note_id])
+  @@map("shared_note_links")
 }
 
 model Workspace_Tasks {
@@ -813,6 +844,7 @@ model Chat_Messages {
   pinned_by       String?
   reactions       Json?
   is_deleted      Boolean               @default(false)
+  deleted_for_ids String[]              @default([])
   sent_at         DateTime              @default(now())
   updated_at      DateTime              @updatedAt
 

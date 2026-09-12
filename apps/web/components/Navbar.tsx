@@ -121,7 +121,7 @@ export default function Navbar() {
               }`}
             >
               <Users className={`w-4 h-4 ${isActive('/workspaces') ? 'text-indigo-600' : 'text-slate-400'}`} />
-              <span>Nhóm Học Tập</span>
+              <span>Không Gian Học Tập</span>
             </Link>
           )}
         </nav>

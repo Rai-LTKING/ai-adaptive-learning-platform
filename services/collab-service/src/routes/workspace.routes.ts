@@ -10,6 +10,7 @@ import {
   syncMemberToLinkedConversation,
   removeMemberFromLinkedConversation,
   updateMemberRoleInLinkedConversation,
+  postWorkspaceSystemMessage,
 } from '../services/workspace-sync.service';
 
 const router = Router();
@@ -38,6 +39,8 @@ async function getWorkspaceManagerContext(workspaceId: string, userId: string, u
     select: {
       id: true,
       created_by: true,
+      workspace_type: true,
+      parent_workspace_id: true,
       course: { select: { instructor_id: true } },
     },
   });
@@ -56,6 +59,27 @@ async function getWorkspaceManagerContext(workspaceId: string, userId: string, u
     membership?.role === 'DEPUTY';
 
   return { workspace, membership, isManager };
+}
+
+/**
+ * Read/write access to a workspace's content: its own member, its manager (creator/course
+ * instructor/OWNER/DEPUTY/admin), or — for a subgroup — the manager of its parent workspace
+ * (mirrors the isParentManager exception on GET /:id). Used to gate every workspace-scoped
+ * sub-resource route (channel messages, media, notes, tasks, polls, contribution) so a
+ * subgroup's activity stays visible only to the people actually in it, not to any
+ * authenticated user who happens to know/guess its id.
+ */
+async function hasWorkspaceAccess(workspaceId: string, userId: string, userRole: string) {
+  const { workspace, membership, isManager } = await getWorkspaceManagerContext(workspaceId, userId, userRole);
+  if (!workspace) return { ok: false, workspace: null };
+  if (isManager || membership) return { ok: true, workspace };
+
+  if (workspace.parent_workspace_id) {
+    const parentCtx = await getWorkspaceManagerContext(workspace.parent_workspace_id, userId, userRole);
+    if (parentCtx.isManager) return { ok: true, workspace };
+  }
+
+  return { ok: false, workspace };
 }
 
 /**
@@ -103,6 +127,9 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
         { created_by: userId },
       ],
       is_archived: false,
+      // Subgroups (#24) are only ever reached through their parent workspace's "Nhóm nhỏ"
+      // tab, never as their own top-level card in this list.
+      parent_workspace_id: null,
     };
 
     if (courseId) {
@@ -145,10 +172,48 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
     }
 
     const requestedMemberIds: string[] = Array.isArray(memberIds) ? memberIds : [];
+    const isCourseLinked = Boolean(courseId) && !assignmentId;
+
+    // "Nhóm học tập môn học" (COURSE_GROUP) is reserved for the one workspace auto-provisioned
+    // per course (see lms-api's collab-provision.service.ts) — it can only be requested here
+    // when a real course is selected, so nobody can self-declare an unprotected, uncapped
+    // "course" workspace with no course behind it (bypassing both the rename/delete lock and
+    // the self-created cap below).
+    const effectiveWorkspaceType = workspaceType || (isCourseLinked ? 'COURSE_GROUP' : 'STUDY_POD');
+    // Only instructors/admins can create-or-reuse a course's COURSE_GROUP this way — students
+    // never see the course picker for this in the UI, and this stops one from fetching a course
+    // workspace's full member list by just guessing/knowing its courseId.
+    if (effectiveWorkspaceType === 'COURSE_GROUP' && req.user!.role === 'STUDENT') {
+      return res.status(403).json({
+        success: false,
+        message: 'Chỉ Giảng viên mới có thể tạo Không gian cộng tác cho môn học.',
+      });
+    }
+    if (effectiveWorkspaceType === 'COURSE_GROUP' && !isCourseLinked) {
+      return res.status(400).json({
+        success: false,
+        message: '"Nhóm học tập môn học" chỉ áp dụng cho một môn học cụ thể — vui lòng chọn Môn học liên quan, hoặc chọn mục đích khác cho nhóm tự tạo.',
+      });
+    }
+
+    // Self-created workspaces (anything not the one COURSE_GROUP auto-provisioned per course)
+    // are capped at 4 per student/instructor — matches the workspaces list page's own limit
+    // messaging and stops one person from spawning unlimited ad-hoc groups.
+    if (effectiveWorkspaceType !== 'COURSE_GROUP') {
+      const selfCreatedCount = await prisma.workspaces.count({
+        where: { created_by: userId, workspace_type: { not: 'COURSE_GROUP' } },
+      });
+      if (selfCreatedCount >= 4) {
+        return res.status(400).json({
+          success: false,
+          message: 'Bạn chỉ có thể tự tạo tối đa 4 Không gian học tập. Hãy xóa bớt nhóm cũ nếu muốn tạo nhóm mới.',
+        });
+      }
+    }
 
     // A course only ever has one COURSE_GROUP workspace (auto-provisioned on course creation,
     // see lms-api's collab-provision.service.ts). Reuse it instead of creating a duplicate.
-    if (courseId && !assignmentId && (!workspaceType || workspaceType === 'COURSE_GROUP')) {
+    if (effectiveWorkspaceType === 'COURSE_GROUP') {
       const existing = await prisma.workspaces.findFirst({
         where: { course_id: courseId, workspace_type: 'COURSE_GROUP' },
         include: {
@@ -172,7 +237,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       description,
       courseId,
       assignmentId,
-      workspaceType,
+      workspaceType: effectiveWorkspaceType,
       createdBy: userId,
       memberIds: requestedMemberIds,
     });
@@ -195,9 +260,100 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       });
     }
 
+    await postWorkspaceSystemMessage(
+      getIO(req),
+      newWorkspace.id,
+      userId,
+      `${req.user!.full_name || 'Người dùng'} đã tạo Không gian học tập "${name.trim()}".`
+    );
+
     res.status(201).json({ success: true, data: newWorkspace });
   } catch (err: any) {
     console.error('Error creating workspace:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 2.1. PUT /api/workspaces/:id — Rename / update a self-created workspace (#25)
+// A COURSE_GROUP workspace's identity comes from the course it represents — never
+// renamable/deletable here, only through the course itself (out of scope for this app).
+// ─────────────────────────────────────────────────────────
+router.put('/:id', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { name, description } = req.body;
+
+    const { workspace, isManager } = await getWorkspaceManagerContext(id, req.user!.id, req.user!.role);
+    if (!workspace) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy không gian học tập.' });
+    }
+    if ((workspace as any).workspace_type === 'COURSE_GROUP') {
+      return res.status(403).json({
+        success: false,
+        message: 'Không thể đổi tên Không gian học tập được tạo tự động từ khóa học.',
+      });
+    }
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng/Nhóm phó hoặc người tạo mới có thể đổi tên.' });
+    }
+
+    const updated = await prisma.workspaces.update({
+      where: { id },
+      data: {
+        name: name ? name.trim() : undefined,
+        description: description !== undefined ? description : undefined,
+      },
+    });
+
+    // Keep the linked group chat's title in sync so the two don't silently diverge.
+    if (name) {
+      const linkedConv = await prisma.direct_Conversations.findFirst({ where: { workspace_id: id } });
+      if (linkedConv) {
+        await prisma.direct_Conversations.update({ where: { id: linkedConv.id }, data: { title: name.trim() } });
+        getIO(req)?.to(`conv:${linkedConv.id}`).emit('conversation_updated', { ...linkedConv, title: name.trim() });
+      }
+    }
+
+    getIO(req)?.to(`workspace:${id}`).emit('workspace_updated', updated);
+
+    res.json({ success: true, data: updated });
+  } catch (err: any) {
+    console.error('Error updating workspace:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 2.2. DELETE /api/workspaces/:id — Delete a self-created workspace (#25)
+// ─────────────────────────────────────────────────────────
+router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    const { workspace, isManager } = await getWorkspaceManagerContext(id, req.user!.id, req.user!.role);
+    if (!workspace) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy không gian học tập.' });
+    }
+    if ((workspace as any).workspace_type === 'COURSE_GROUP') {
+      return res.status(403).json({
+        success: false,
+        message: 'Không thể xóa Không gian học tập được tạo tự động từ khóa học.',
+      });
+    }
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng/Nhóm phó hoặc người tạo mới có thể xóa.' });
+    }
+
+    // Members currently viewing this workspace need to be kicked out live — the linked chat
+    // (if any) survives (workspace_id is SetNull on delete), it just stops being a workspace.
+    getIO(req)?.to(`workspace:${id}`).emit('workspace_deleted', { workspaceId: id });
+
+    await prisma.workspaces.delete({ where: { id } });
+
+    res.json({ success: true, message: 'Đã xóa Không gian học tập.' });
+  } catch (err: any) {
+    console.error('Error deleting workspace:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 });
@@ -216,6 +372,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
         course: { select: { id: true, title: true, course_code: true, instructor_id: true } },
         assignment: { select: { id: true, title: true, due_date: true, max_score: true } },
         creator: { select: { id: true, full_name: true, avatar_url: true } },
+        parent: { select: { id: true, name: true } },
         members: {
           include: {
             user: {
@@ -237,6 +394,10 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
           orderBy: { updated_at: 'desc' },
           include: {
             author: { select: { id: true, full_name: true } },
+            links: {
+              orderBy: { created_at: 'asc' },
+              include: { author: { select: { id: true, full_name: true } } },
+            },
           },
         },
         canvas: true,
@@ -269,7 +430,21 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
     const isCourseInstructor = workspace.course?.instructor_id === userId;
     const isAdmin = req.user!.role === 'ADMIN';
 
-    if (!isMember && !isCreator && !isCourseInstructor && !isAdmin) {
+    // Subgroups (#24): a student who isn't personally a member of THIS subgroup still can't
+    // see it, but the parent workspace's OWNER/DEPUTY/creator/course-instructor can always
+    // open any of its subgroups — that's the whole point of them being able to monitor
+    // subgroup activity without being added as a member of every single one.
+    let isParentManager = false;
+    if ((workspace as any).parent_workspace_id && !isMember && !isCreator && !isCourseInstructor && !isAdmin) {
+      const { isManager } = await getWorkspaceManagerContext(
+        (workspace as any).parent_workspace_id,
+        userId,
+        req.user!.role
+      );
+      isParentManager = isManager;
+    }
+
+    if (!isMember && !isCreator && !isCourseInstructor && !isAdmin && !isParentManager) {
       return res.status(403).json({
         success: false,
         message: 'Bạn không có quyền truy cập vào không gian học tập này.',
@@ -284,17 +459,331 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
 });
 
 // ─────────────────────────────────────────────────────────
+// 3.0 SUBGROUPS (#24) — only ever created under a COURSE_GROUP workspace, by that
+// workspace's manager (OWNER/DEPUTY/instructor). Each subgroup is a real Workspaces row
+// (workspace_type: SUBGROUP, parent_workspace_id set) with its own default channel, canvas
+// and note — it reuses every existing per-workspace feature (chat/whiteboard/docs/kanban/
+// polls/files) automatically, no parallel schema needed.
+//
+// Deliberately no leader/deputy role inside a subgroup — the parent's own manager oversees
+// every subgroup via the parent-manager access exception in GET /:id. Members join/leave
+// subgroups freely; joining one auto-leaves any other subgroup of the same parent.
+// ─────────────────────────────────────────────────────────
+
+// GET /api/workspaces/:id/subgroups — list subgroups of a parent workspace
+router.get('/:id/subgroups', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { isManager, membership, workspace } = await getWorkspaceManagerContext(id, req.user!.id, req.user!.role);
+    if (!workspace) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy không gian học tập.' });
+    }
+    if (!isManager && !membership) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập.' });
+    }
+
+    const subgroups = await prisma.workspaces.findMany({
+      where: { parent_workspace_id: id },
+      include: {
+        members: { include: { user: { select: { id: true, full_name: true, avatar_url: true } } } },
+      },
+      orderBy: { created_at: 'asc' },
+    });
+
+    // Students only need to know which subgroups exist and who's in them to decide which to
+    // join — not a manager-only view, so no extra filtering needed here beyond membership.
+    res.json({ success: true, data: subgroups });
+  } catch (err: any) {
+    console.error('Error listing subgroups:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// Shared shape for a freshly-created subgroup row (used by both the bulk generate endpoint
+// and the single-group "add more" endpoint below).
+function subgroupCreateData(parentId: string, name: string, maxMembers: number, createdBy: string) {
+  return {
+    name,
+    workspace_type: 'SUBGROUP' as const,
+    created_by: createdBy,
+    parent_workspace_id: parentId,
+    max_subgroup_size: maxMembers,
+    channels: {
+      create: { name: 'chung', description: 'Kênh thảo luận của nhóm nhỏ', type: 'TEXT' as const, is_default: true },
+    },
+    canvas: {
+      create: { title: `Bảng trắng - ${name}`, canvas_data: { objects: [], version: '1.0' }, last_modified_by: createdBy },
+    },
+    notes: {
+      create: {
+        author_id: createdBy,
+        title: 'Ghi chú & Phân công nhóm nhỏ',
+        content: '<h2>Chào mừng!</h2><p>Cùng nhau ghi lại mục tiêu và phân công công việc của nhóm nhỏ tại đây.</p>',
+      },
+    },
+  };
+}
+
+// POST /api/workspaces/:id/subgroups/generate — create groupCount subgroups, each capped at
+// maxMembersPerGroup members (both set directly by the manager, not derived).
+router.post('/:id/subgroups/generate', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user!.id;
+    const { groupCount: rawGroupCount, maxMembersPerGroup, mode } = req.body; // mode: 'auto' | 'manual'
+
+    const { isManager, workspace } = await getWorkspaceManagerContext(id, userId, req.user!.role);
+    if (!workspace) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy không gian học tập.' });
+    }
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng/Nhóm phó hoặc Giảng viên mới có thể chia nhóm nhỏ.' });
+    }
+    if ((workspace as any).workspace_type !== 'COURSE_GROUP') {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm Môn Học mới có thể chia thành các nhóm nhỏ.' });
+    }
+    const groupCount = parseInt(rawGroupCount, 10);
+    const size = parseInt(maxMembersPerGroup, 10);
+    if (!groupCount || groupCount < 1) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập số nhóm cần tạo hợp lệ.' });
+    }
+    if (!size || size < 1) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập số thành viên tối đa mỗi nhóm hợp lệ.' });
+    }
+
+    const existingCount = await prisma.workspaces.count({ where: { parent_workspace_id: id } });
+    if (existingCount > 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Không gian này đã có nhóm nhỏ. Hãy xóa hết các nhóm nhỏ hiện tại trước khi chia lại, hoặc dùng nút "Thêm nhóm" để tạo thêm.',
+      });
+    }
+
+    // Managers (OWNER/DEPUTY) stay at the main-workspace level overseeing subgroups — they're
+    // never auto-assigned into one themselves.
+    const eligibleMembers = await prisma.workspace_Members.findMany({
+      where: { workspace_id: id, status: 'ACTIVE', role: { notIn: ['OWNER', 'DEPUTY'] } },
+    });
+
+    if (mode === 'auto' && groupCount * size < eligibleMembers.length) {
+      return res.status(400).json({
+        success: false,
+        message: `Không đủ chỗ: ${groupCount} nhóm x ${size} người/nhóm chỉ chứa được ${groupCount * size} người, trong khi có ${eligibleMembers.length} thành viên cần chia. Hãy tăng số nhóm hoặc số người/nhóm.`,
+      });
+    }
+
+    const subgroups: any[] = [];
+    for (let i = 0; i < groupCount; i++) {
+      const sg = await prisma.workspaces.create({
+        data: subgroupCreateData(id, `Nhóm ${i + 1}`, size, userId),
+        include: { members: true, channels: true },
+      });
+      subgroups.push(sg);
+    }
+
+    if (mode === 'auto') {
+      // Shuffle so groups aren't just alphabetical/join-order slices.
+      const shuffled = [...eligibleMembers].sort(() => Math.random() - 0.5);
+      await Promise.all(
+        shuffled.map((m, i) =>
+          prisma.workspace_Members.create({
+            data: { workspace_id: subgroups[i % subgroups.length].id, user_id: m.user_id, role: 'MEMBER' },
+          })
+        )
+      );
+    }
+
+    await prisma.workspaces.update({ where: { id }, data: { max_subgroup_size: size } });
+
+    const fullSubgroups = await prisma.workspaces.findMany({
+      where: { id: { in: subgroups.map((s) => s.id) } },
+      include: { members: { include: { user: { select: { id: true, full_name: true, avatar_url: true } } } } },
+      orderBy: { created_at: 'asc' },
+    });
+
+    getIO(req)?.to(`workspace:${id}`).emit('subgroups_generated', fullSubgroups);
+
+    res.status(201).json({ success: true, data: fullSubgroups });
+  } catch (err: any) {
+    console.error('Error generating subgroups:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// POST /api/workspaces/:id/subgroups — add a single extra subgroup on top of an existing split
+// (the "+ Thêm nhóm" button), for when the manager needs more room than the initial generate.
+router.post('/:id/subgroups', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user!.id;
+
+    const { isManager, workspace } = await getWorkspaceManagerContext(id, userId, req.user!.role);
+    if (!workspace) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy không gian học tập.' });
+    }
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng/Nhóm phó hoặc Giảng viên mới có thể thêm nhóm nhỏ.' });
+    }
+    if ((workspace as any).workspace_type !== 'COURSE_GROUP') {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm Môn Học mới có thể chia thành các nhóm nhỏ.' });
+    }
+
+    const size = parseInt(req.body?.maxMembersPerGroup, 10) || (workspace as any).max_subgroup_size || 4;
+    const existingCount = await prisma.workspaces.count({ where: { parent_workspace_id: id } });
+
+    await prisma.workspaces.create({
+      data: subgroupCreateData(id, `Nhóm ${existingCount + 1}`, size, userId),
+    });
+    await prisma.workspaces.update({ where: { id }, data: { max_subgroup_size: size } });
+
+    const fullSubgroups = await prisma.workspaces.findMany({
+      where: { parent_workspace_id: id },
+      include: { members: { include: { user: { select: { id: true, full_name: true, avatar_url: true } } } } },
+      orderBy: { created_at: 'asc' },
+    });
+
+    getIO(req)?.to(`workspace:${id}`).emit('subgroups_generated', fullSubgroups);
+
+    res.status(201).json({ success: true, data: fullSubgroups });
+  } catch (err: any) {
+    console.error('Error adding subgroup:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// DELETE /api/workspaces/:id/subgroups — delete ALL subgroups of a parent (start over)
+router.delete('/:id/subgroups', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { isManager, workspace } = await getWorkspaceManagerContext(id, req.user!.id, req.user!.role);
+    if (!workspace) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy không gian học tập.' });
+    }
+    if (!isManager) {
+      return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng/Nhóm phó hoặc Giảng viên mới có thể xóa nhóm nhỏ.' });
+    }
+
+    await prisma.workspaces.deleteMany({ where: { parent_workspace_id: id } });
+    await prisma.workspaces.update({ where: { id }, data: { max_subgroup_size: null } });
+
+    getIO(req)?.to(`workspace:${id}`).emit('subgroups_cleared', { workspaceId: id });
+
+    res.json({ success: true, message: 'Đã xóa toàn bộ nhóm nhỏ.' });
+  } catch (err: any) {
+    console.error('Error deleting subgroups:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// POST /api/workspaces/:id/subgroups/:subgroupId/join — free self-join, auto-leaves any other
+// subgroup of the same parent first (a student can only be in one subgroup at a time).
+router.post('/:id/subgroups/:subgroupId/join', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, subgroupId } = req.params;
+    const userId = req.user!.id;
+
+    const subgroup = await prisma.workspaces.findUnique({ where: { id: subgroupId } });
+    if (!subgroup || subgroup.parent_workspace_id !== id) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy nhóm nhỏ này.' });
+    }
+
+    const isParentMember = await prisma.workspace_Members.findUnique({
+      where: { workspace_id_user_id: { workspace_id: id, user_id: userId } },
+    });
+    if (!isParentMember) {
+      return res.status(403).json({ success: false, message: 'Bạn không phải thành viên của Không gian học tập này.' });
+    }
+
+    const alreadyInThisGroup = await prisma.workspace_Members.findUnique({
+      where: { workspace_id_user_id: { workspace_id: subgroupId, user_id: userId } },
+    });
+    if (!alreadyInThisGroup && (subgroup as any).max_subgroup_size) {
+      const currentCount = await prisma.workspace_Members.count({
+        where: { workspace_id: subgroupId, status: 'ACTIVE' },
+      });
+      if (currentCount >= (subgroup as any).max_subgroup_size) {
+        return res.status(400).json({
+          success: false,
+          message: `Nhóm "${subgroup.name}" đã đủ ${(subgroup as any).max_subgroup_size} thành viên tối đa.`,
+        });
+      }
+    }
+
+    // Leave any other subgroup of this same parent first (a student can only be in one at a
+    // time) — find it before deleting so we can post a "left" system message into it too.
+    const previousSubgroup = await prisma.workspace_Members.findFirst({
+      where: { workspace_id: { not: subgroupId }, user_id: userId, workspace: { parent_workspace_id: id } },
+      select: { workspace_id: true },
+    });
+    const otherSubgroups = await prisma.workspaces.findMany({
+      where: { parent_workspace_id: id, id: { not: subgroupId } },
+      select: { id: true },
+    });
+    if (otherSubgroups.length) {
+      await prisma.workspace_Members.deleteMany({
+        where: { workspace_id: { in: otherSubgroups.map((s) => s.id) }, user_id: userId },
+      });
+    }
+
+    if (!alreadyInThisGroup) {
+      await prisma.workspace_Members.create({ data: { workspace_id: subgroupId, user_id: userId, role: 'MEMBER' } });
+    }
+
+    getIO(req)?.to(`workspace:${id}`).emit('subgroup_membership_changed', { workspaceId: id });
+
+    const actorName = req.user!.full_name || 'Thành viên';
+    if (previousSubgroup) {
+      await postWorkspaceSystemMessage(getIO(req), previousSubgroup.workspace_id, userId, `${actorName} đã rời nhóm nhỏ này.`);
+    }
+    if (!alreadyInThisGroup) {
+      await postWorkspaceSystemMessage(getIO(req), subgroupId, userId, `${actorName} đã tham gia nhóm nhỏ này.`);
+    }
+
+    res.json({ success: true, message: `Đã tham gia "${subgroup.name}".` });
+  } catch (err: any) {
+    console.error('Error joining subgroup:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// POST /api/workspaces/:id/subgroups/:subgroupId/leave — free self-leave
+router.post('/:id/subgroups/:subgroupId/leave', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, subgroupId } = req.params;
+    const userId = req.user!.id;
+
+    const { count } = await prisma.workspace_Members.deleteMany({ where: { workspace_id: subgroupId, user_id: userId } });
+
+    getIO(req)?.to(`workspace:${id}`).emit('subgroup_membership_changed', { workspaceId: id });
+
+    if (count > 0) {
+      await postWorkspaceSystemMessage(
+        getIO(req),
+        subgroupId,
+        userId,
+        `${req.user!.full_name || 'Thành viên'} đã rời nhóm nhỏ này.`
+      );
+    }
+
+    res.json({ success: true, message: 'Đã rời nhóm nhỏ.' });
+  } catch (err: any) {
+    console.error('Error leaving subgroup:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
 // 3.1. GET /api/workspaces/:id/media — Paginated shared media (images/videos/files/links)
 // Covers messages across every channel of the workspace (not just the default one).
 // ─────────────────────────────────────────────────────────
 router.get('/:id/media', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const { isManager, membership, workspace } = await getWorkspaceManagerContext(id, req.user!.id, req.user!.role);
+    const { ok, workspace } = await hasWorkspaceAccess(id, req.user!.id, req.user!.role);
     if (!workspace) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy không gian làm việc này.' });
     }
-    if (!isManager && !membership) {
+    if (!ok) {
       return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập vào không gian học tập này.' });
     }
 
@@ -344,6 +833,11 @@ router.get('/:id/media', async (req: AuthenticatedRequest, res: Response) => {
 router.get('/:id/channels/:channelId/messages', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id, channelId } = req.params;
+    const { ok } = await hasWorkspaceAccess(id, req.user!.id, req.user!.role);
+    if (!ok) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập vào không gian học tập này.' });
+    }
+
     const limit = parseInt(req.query.limit as string) || 50;
     const before = req.query.before as string;
 
@@ -351,6 +845,7 @@ router.get('/:id/channels/:channelId/messages', async (req: AuthenticatedRequest
       workspace_id: id,
       channel_id: channelId,
       is_deleted: false,
+      NOT: { deleted_for_ids: { has: req.user!.id } },
     };
 
     if (before) {
@@ -392,7 +887,11 @@ router.get('/:id/channels/:channelId/messages', async (req: AuthenticatedRequest
 // ─────────────────────────────────────────────────────────
 router.get('/:id/channels/:channelId/pinned-messages', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { channelId } = req.params;
+    const { id, channelId } = req.params;
+    const { ok } = await hasWorkspaceAccess(id, req.user!.id, req.user!.role);
+    if (!ok) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập vào không gian học tập này.' });
+    }
 
     const pinnedMessages = await prisma.chat_Messages.findMany({
       where: { channel_id: channelId, is_pinned: true, is_deleted: false },
@@ -472,8 +971,13 @@ router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => 
         linkUrl: `/workspaces/${id}`,
       });
     } else {
-      await syncMemberToLinkedConversation(id, targetUser.id, 'MEMBER');
+      const linkedConvMember = await syncMemberToLinkedConversation(id, targetUser.id, 'MEMBER');
       getIO(req)?.to(`workspace:${id}`).emit('member_added', newMember);
+      if (linkedConvMember) {
+        getIO(req)
+          ?.to(`conv:${linkedConvMember.conversation_id}`)
+          .emit('conversation_members_added', { conversationId: linkedConvMember.conversation_id, userIds: [targetUser.id] });
+      }
       await createNotification(getIO(req), {
         userId: targetUser.id,
         title: 'Bạn đã được thêm vào nhóm học tập',
@@ -481,6 +985,12 @@ router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => 
         type: 'WORKSPACE_INVITE',
         linkUrl: `/workspaces/${id}`,
       });
+      await postWorkspaceSystemMessage(
+        getIO(req),
+        id,
+        requesterId,
+        `${req.user!.full_name || 'Người dùng'} đã thêm ${targetUser.full_name} vào nhóm.`
+      );
     }
 
     res.status(201).json({ success: true, data: newMember, pendingApproval: requiresApproval });
@@ -534,8 +1044,13 @@ router.post('/:id/join-requests', async (req: AuthenticatedRequest, res: Respons
         linkUrl: `/workspaces/${id}`,
       });
     } else {
-      await syncMemberToLinkedConversation(id, userId, 'MEMBER');
+      const linkedConvMember = await syncMemberToLinkedConversation(id, userId, 'MEMBER');
       getIO(req)?.to(`workspace:${id}`).emit('member_added', newMember);
+      if (linkedConvMember) {
+        getIO(req)
+          ?.to(`conv:${linkedConvMember.conversation_id}`)
+          .emit('conversation_members_added', { conversationId: linkedConvMember.conversation_id, userIds: [userId] });
+      }
     }
 
     res.status(201).json({ success: true, data: newMember, pendingApproval: workspace.is_approval_required });
@@ -593,9 +1108,14 @@ router.post('/:id/members/:targetUserId/approve', async (req: AuthenticatedReque
     });
 
     // Keep a linked group chat's membership in sync with the approval.
-    await syncMemberToLinkedConversation(id, targetUserId, 'MEMBER');
+    const linkedConvMember = await syncMemberToLinkedConversation(id, targetUserId, 'MEMBER');
 
     getIO(req)?.to(`workspace:${id}`).emit('member_added', updated);
+    if (linkedConvMember) {
+      getIO(req)
+        ?.to(`conv:${linkedConvMember.conversation_id}`)
+        .emit('conversation_members_added', { conversationId: linkedConvMember.conversation_id, userIds: [targetUserId] });
+    }
     await createNotification(getIO(req), {
       userId: targetUserId,
       title: 'Yêu cầu tham gia nhóm đã được duyệt! 🎉',
@@ -603,6 +1123,12 @@ router.post('/:id/members/:targetUserId/approve', async (req: AuthenticatedReque
       type: 'WORKSPACE_MEMBER_APPROVED',
       linkUrl: `/workspaces/${id}`,
     });
+    await postWorkspaceSystemMessage(
+      getIO(req),
+      id,
+      targetUserId,
+      `${updated.user?.full_name || 'Thành viên'} đã được duyệt tham gia nhóm.`
+    );
 
     res.json({ success: true, data: updated });
   } catch (err: any) {
@@ -681,6 +1207,8 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
       return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng hoặc Nhóm phó mới có quyền mời thành viên rời nhóm.' });
     }
 
+    const targetUser = await prisma.users.findUnique({ where: { id: targetUserId }, select: { full_name: true } });
+
     // If the OWNER is leaving/being removed, promote a DEPUTY (or earliest member) first.
     const promoted = await promoteReplacementLeaderIfNeeded(id, targetUserId);
 
@@ -692,10 +1220,21 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
 
     await removeMemberFromLinkedConversation(id, targetUserId);
     getIO(req)?.to(`workspace:${id}`).emit('member_removed', { workspaceId: id, userId: targetUserId });
+    await postWorkspaceSystemMessage(
+      getIO(req),
+      id,
+      requesterId,
+      requesterId === targetUserId
+        ? `${targetUser?.full_name || 'Thành viên'} đã rời khỏi nhóm.`
+        : `${targetUser?.full_name || 'Thành viên'} đã bị mời rời khỏi nhóm bởi ${req.user!.full_name || 'Nhóm trưởng'}.`
+    );
 
     if (promoted) {
-      await updateMemberRoleInLinkedConversation(id, promoted.user_id, 'OWNER');
+      const promotedConvMember = await updateMemberRoleInLinkedConversation(id, promoted.user_id, 'OWNER');
       getIO(req)?.to(`workspace:${id}`).emit('member_role_changed', promoted);
+      if (promotedConvMember) {
+        getIO(req)?.to(`conv:${promotedConvMember.conversation_id}`).emit('conversation_member_role_changed', promotedConvMember);
+      }
       await createNotification(getIO(req), {
         userId: promoted.user_id,
         title: 'Bạn đã trở thành Nhóm trưởng',
@@ -719,6 +1258,10 @@ router.post('/:id/notes', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
     const userId = req.user!.id;
+    const { ok } = await hasWorkspaceAccess(id, userId, req.user!.role);
+    if (!ok) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập vào không gian học tập này.' });
+    }
     const { title, content } = req.body;
 
     const note = await prisma.shared_Notes.create({
@@ -750,6 +1293,10 @@ router.put('/:id/notes/:noteId', async (req: AuthenticatedRequest, res: Response
   try {
     const { id, noteId } = req.params;
     const userId = req.user!.id;
+    const { ok } = await hasWorkspaceAccess(id, userId, req.user!.role);
+    if (!ok) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập vào không gian học tập này.' });
+    }
     const { title, content, contentState, is_locked, doc_url } = req.body;
 
     const updateData: any = { last_edited_by: userId };
@@ -766,6 +1313,9 @@ router.put('/:id/notes/:noteId', async (req: AuthenticatedRequest, res: Response
     const updated = await prisma.shared_Notes.update({
       where: { id: noteId },
       data: updateData,
+      include: {
+        links: { orderBy: { created_at: 'asc' }, include: { author: { select: { id: true, full_name: true } } } },
+      },
     });
 
     getIO(req)?.to(`workspace:${id}`).emit('note_updated', updated);
@@ -783,11 +1333,83 @@ router.put('/:id/notes/:noteId', async (req: AuthenticatedRequest, res: Response
 });
 
 // ─────────────────────────────────────────────────────────
+// 8.1. POST /api/workspaces/:id/notes/:noteId/links — Add another doc link
+// (Live Docs supports multiple linked documents, not just the one on
+// Shared_Notes.doc_url — that field stays as the legacy/primary link.)
+// ─────────────────────────────────────────────────────────
+router.post('/:id/notes/:noteId/links', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, noteId } = req.params;
+    const userId = req.user!.id;
+    const { ok } = await hasWorkspaceAccess(id, userId, req.user!.role);
+    if (!ok) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập vào không gian học tập này.' });
+    }
+    const { title, docUrl } = req.body;
+
+    const trimmedUrl = (docUrl || '').trim();
+    if (!trimmedUrl) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập liên kết tài liệu.' });
+    }
+
+    const link = await prisma.shared_Note_Links.create({
+      data: {
+        note_id: noteId,
+        title: (title || '').trim() || 'Tài liệu chưa đặt tên',
+        doc_url: trimmedUrl,
+        doc_type: detectDocType(trimmedUrl),
+        added_by: userId,
+      },
+      include: { author: { select: { id: true, full_name: true } } },
+    });
+
+    getIO(req)?.to(`workspace:${id}`).emit('note_link_added', { noteId, link });
+    await addContributionPoints(id, userId, 5);
+
+    res.status(201).json({ success: true, data: link });
+  } catch (err: any) {
+    console.error('Error adding note link:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// 8.2. DELETE /api/workspaces/:id/notes/:noteId/links/:linkId
+// ─────────────────────────────────────────────────────────
+router.delete('/:id/notes/:noteId/links/:linkId', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, noteId, linkId } = req.params;
+
+    const link = await prisma.shared_Note_Links.findUnique({ where: { id: linkId } });
+    if (!link) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy liên kết.' });
+    }
+    const { isManager } = await getWorkspaceManagerContext(id, req.user!.id, req.user!.role);
+    if (!isManager && link.added_by !== req.user!.id) {
+      return res.status(403).json({ success: false, message: 'Chỉ người thêm liên kết hoặc Nhóm trưởng/Nhóm phó mới có thể xóa.' });
+    }
+
+    await prisma.shared_Note_Links.delete({ where: { id: linkId } });
+
+    getIO(req)?.to(`workspace:${id}`).emit('note_link_removed', { noteId, linkId });
+
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('Error removing note link:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
 // 9. PUT /api/workspaces/:id/tasks/:taskId — Update task
 // ─────────────────────────────────────────────────────────
 router.put('/:id/tasks/:taskId', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id, taskId } = req.params;
+    const { ok } = await hasWorkspaceAccess(id, req.user!.id, req.user!.role);
+    if (!ok) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập vào không gian học tập này.' });
+    }
     const { title, description, status, priority, assigneeId, dueDate, orderIndex } = req.body;
 
     const updateData: any = {};
@@ -826,6 +1448,10 @@ router.put('/:id/tasks/:taskId', async (req: AuthenticatedRequest, res: Response
 router.delete('/:id/tasks/:taskId', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id, taskId } = req.params;
+    const { ok } = await hasWorkspaceAccess(id, req.user!.id, req.user!.role);
+    if (!ok) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập vào không gian học tập này.' });
+    }
     await prisma.workspace_Tasks.delete({ where: { id: taskId } });
     getIO(req)?.to(`workspace:${id}`).emit('task_deleted', { taskId, workspaceId: id });
     res.json({ success: true, message: 'Đã xóa công việc.' });
@@ -841,6 +1467,10 @@ router.delete('/:id/tasks/:taskId', async (req: AuthenticatedRequest, res: Respo
 router.get('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
+    const { ok } = await hasWorkspaceAccess(id, req.user!.id, req.user!.role);
+    if (!ok) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập vào không gian học tập này.' });
+    }
 
     const polls = await prisma.polls.findMany({
       where: { workspace_id: id },
@@ -865,6 +1495,10 @@ router.post('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
     const userId = req.user!.id;
+    const { ok } = await hasWorkspaceAccess(id, userId, req.user!.role);
+    if (!ok) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập vào không gian học tập này.' });
+    }
     const { question, options, is_multiple_choice, is_anonymous, expires_at } = req.body;
 
     if (!question || !Array.isArray(options) || options.length < 2) {
@@ -904,6 +1538,10 @@ router.post('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
 router.get('/:id/contribution', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
+    const { ok } = await hasWorkspaceAccess(id, req.user!.id, req.user!.role);
+    if (!ok) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập vào không gian học tập này.' });
+    }
 
     const members = await prisma.workspace_Members.findMany({
       where: { workspace_id: id },
@@ -951,6 +1589,9 @@ router.put('/:id/members/:targetUserId/role', async (req: AuthenticatedRequest, 
     if (!requester || (requester.role !== 'OWNER' && req.user!.role !== 'ADMIN')) {
       return res.status(403).json({ success: false, message: 'Chỉ Nhóm trưởng mới có thể thay đổi vai trò.' });
     }
+    if (!['DEPUTY', 'MEMBER', 'MENTOR'].includes(role)) {
+      return res.status(400).json({ success: false, message: 'Vai trò không hợp lệ.' });
+    }
 
     const updated = await prisma.workspace_Members.update({
       where: { workspace_id_user_id: { workspace_id: id, user_id: targetUserId } },
@@ -960,8 +1601,14 @@ router.put('/:id/members/:targetUserId/role', async (req: AuthenticatedRequest, 
       },
     });
 
-    await updateMemberRoleInLinkedConversation(id, targetUserId, role);
+    // Mirror into the linked group chat, if any, and push a live update to BOTH surfaces —
+    // whichever side (workspace page or /messages) triggered this, the other should update
+    // without needing a refresh.
+    const linkedConvMember = await updateMemberRoleInLinkedConversation(id, targetUserId, role);
     getIO(req)?.to(`workspace:${id}`).emit('member_role_changed', updated);
+    if (linkedConvMember) {
+      getIO(req)?.to(`conv:${linkedConvMember.conversation_id}`).emit('conversation_member_role_changed', linkedConvMember);
+    }
 
     res.json({ success: true, data: updated });
   } catch (err: any) {

@@ -5,6 +5,7 @@ import { useAuth } from '../../lib/auth-context';
 import { useSocket } from '../../lib/socket-context';
 import { fetchCollabApi, fetchApi } from '../../lib/api';
 import Link from 'next/link';
+import { useModal } from '../../lib/modal-context';
 import {
   Users,
   Plus,
@@ -16,22 +17,32 @@ import {
   FolderPlus,
   X,
   Layers,
+  GraduationCap,
+  MoreVertical,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
+
+const MAX_SELF_CREATED_WORKSPACES = 4;
 
 export default function WorkspacesDirectoryPage() {
   const { user } = useAuth();
   const { socket } = useSocket();
+  const { showConfirm, showAlert } = useModal();
   const [workspaces, setWorkspaces] = useState<any[]>([]);
   const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameInput, setRenameInput] = useState('');
 
   // Form states
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [courseId, setCourseId] = useState('');
-  const [workspaceType, setWorkspaceType] = useState('COURSE_GROUP');
+  const [workspaceType, setWorkspaceType] = useState('STUDY_POD');
   const [syncChat, setSyncChat] = useState(true);
   const [isApprovalRequired, setIsApprovalRequired] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -40,6 +51,17 @@ export default function WorkspacesDirectoryPage() {
     if (!user) return;
     loadData();
   }, [user]);
+
+  // "Nhóm học tập môn học" (COURSE_GROUP) is reserved for the one workspace auto-provisioned
+  // per course — never something a student/instructor can freely self-declare without picking
+  // a real course, or it would escape both the rename/delete protection and the self-created cap.
+  useEffect(() => {
+    if (courseId) {
+      setWorkspaceType('COURSE_GROUP');
+    } else {
+      setWorkspaceType((prev) => (prev === 'COURSE_GROUP' ? 'STUDY_POD' : prev));
+    }
+  }, [courseId]);
 
   // Realtime: a course/enrollment change elsewhere (lms-api) can auto-provision or
   // add us to a workspace — refresh the list live instead of waiting for a reload.
@@ -120,18 +142,66 @@ export default function WorkspacesDirectoryPage() {
     }
   };
 
+  const handleDeleteWorkspace = async (ws: any) => {
+    setOpenMenuId(null);
+    if (!(await showConfirm({ message: `Xóa vĩnh viễn "${ws.name}"? Toàn bộ tin nhắn thảo luận, bảng trắng, tài liệu và bảng Kanban trong không gian này sẽ bị xóa.`, type: 'danger' })))
+      return;
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${ws.id}`, { method: 'DELETE' });
+      if (res.success) {
+        setWorkspaces((prev) => prev.filter((w) => w.id !== ws.id));
+      } else {
+        showAlert({ message: res.message || 'Không thể xóa không gian học tập.', type: 'error' });
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể xóa không gian học tập.', type: 'error' });
+    }
+  };
+
+  const handleStartRename = (ws: any) => {
+    setOpenMenuId(null);
+    setRenamingId(ws.id);
+    setRenameInput(ws.name);
+  };
+
+  const handleSaveRename = async (wsId: string) => {
+    if (!renameInput.trim()) return;
+    try {
+      const res = await fetchCollabApi(`/api/workspaces/${wsId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ name: renameInput.trim() }),
+      });
+      if (res.success) {
+        setWorkspaces((prev) => prev.map((w) => (w.id === wsId ? { ...w, name: renameInput.trim() } : w)));
+      } else {
+        showAlert({ message: res.message || 'Không thể đổi tên.', type: 'error' });
+      }
+    } catch (err: any) {
+      showAlert({ message: err.message || 'Không thể đổi tên.', type: 'error' });
+    } finally {
+      setRenamingId(null);
+    }
+  };
+
   // A course only ever has one COURSE_GROUP workspace (auto-provisioned when the course is
   // created). Detect it so the modal can point to it instead of offering to create a duplicate.
-  const existingCourseWorkspace =
-    workspaceType === 'COURSE_GROUP' && courseId
-      ? workspaces.find((w) => (w.course_id || w.course?.id) === courseId && w.workspace_type === 'COURSE_GROUP')
-      : null;
+  const existingCourseWorkspace = courseId
+    ? workspaces.find((w) => (w.course_id || w.course?.id) === courseId && w.workspace_type === 'COURSE_GROUP')
+    : null;
 
   const filteredWorkspaces = workspaces.filter(
     (w) =>
       w.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       w.course?.title?.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  // #25: separate "belongs to a course" (auto-provisioned, protected) from "self-created"
+  // (deletable/renamable, capped at MAX_SELF_CREATED_WORKSPACES) instead of one flat grid.
+  const courseWorkspaces = filteredWorkspaces.filter((w) => w.workspace_type === 'COURSE_GROUP');
+  const selfCreatedWorkspaces = filteredWorkspaces.filter((w) => w.workspace_type !== 'COURSE_GROUP');
+  const myOwnSelfCreatedCount = workspaces.filter(
+    (w) => w.workspace_type !== 'COURSE_GROUP' && (w.created_by === user?.id || w.creator?.id === user?.id)
+  ).length;
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
@@ -154,7 +224,7 @@ export default function WorkspacesDirectoryPage() {
             className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 bg-white text-indigo-900 rounded-xl text-xs font-bold shadow hover:bg-indigo-50 hover:scale-105 active:scale-95 transition"
           >
             <Plus className="w-4 h-4" />
-            <span>Tạo Nhóm Học Tập Mới</span>
+            <span>Tạo Không Gian Học Tập Mới</span>
           </button>
         </div>
 
@@ -179,7 +249,6 @@ export default function WorkspacesDirectoryPage() {
         </div>
       </div>
 
-      {/* Grid List */}
       {loading ? (
         <div className="py-16 text-center text-slate-400">
           <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
@@ -200,57 +269,57 @@ export default function WorkspacesDirectoryPage() {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredWorkspaces.map((ws) => (
-            <div
-              key={ws.id}
-              className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md hover:border-indigo-300 transition flex flex-col justify-between group"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded-lg text-[10px] font-bold">
-                    {ws.workspace_type === 'ASSIGNMENT_TEAM' ? 'Nhóm Đồ Án' : 'Nhóm Môn Học'}
-                  </span>
-                  <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                    <Users className="w-3.5 h-3.5" />
-                    <span>{ws.members?.length || 1} thành viên</span>
-                  </span>
-                </div>
-
-                <h3 className="font-bold text-base text-slate-800 group-hover:text-indigo-600 transition truncate">
-                  {ws.name}
-                </h3>
-
-                {ws.course && (
-                  <p className="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
-                    <BookOpen className="w-3.5 h-3.5 text-slate-400" />
-                    <span className="truncate">{ws.course.title}</span>
-                  </p>
-                )}
-
-                {ws.description && (
-                  <p className="text-xs text-slate-500 mt-2 line-clamp-2 leading-relaxed">
-                    {ws.description}
-                  </p>
-                )}
-              </div>
-
-              <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs text-slate-400">
-                  <CheckSquare className="w-3.5 h-3.5 text-slate-400" />
-                  <span>{ws._count?.tasks || 0} công việc</span>
-                </div>
-
-                <Link
-                  href={`/workspaces/${ws.id}`}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white rounded-xl text-xs font-semibold transition"
-                >
-                  <span>Vào phòng</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
+        <div className="space-y-10">
+          {/* Course-linked workspaces (auto-provisioned, protected — no rename/delete) */}
+          {courseWorkspaces.length > 0 && (
+            <div>
+              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-700 mb-3">
+                <GraduationCap className="w-4 h-4 text-indigo-600" />
+                <span>Nhóm Môn Học ({courseWorkspaces.length})</span>
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {courseWorkspaces.map((ws) => (
+                  <WorkspaceCard key={ws.id} ws={ws} canManage={false} />
+                ))}
               </div>
             </div>
-          ))}
+          )}
+
+          {/* Self-created workspaces — deletable/renamable, capped at MAX_SELF_CREATED_WORKSPACES */}
+          {selfCreatedWorkspaces.length > 0 && (
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="flex items-center gap-2 text-sm font-bold text-slate-700">
+                  <Layers className="w-4 h-4 text-purple-600" />
+                  <span>Nhóm Tự Tạo ({selfCreatedWorkspaces.length})</span>
+                </h2>
+                <span className="text-[11px] font-semibold text-slate-400">
+                  {myOwnSelfCreatedCount}/{MAX_SELF_CREATED_WORKSPACES} nhóm tự tạo
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {selfCreatedWorkspaces.map((ws) => {
+                  const isOwnedByMe = ws.created_by === user?.id || ws.creator?.id === user?.id;
+                  return (
+                    <WorkspaceCard
+                      key={ws.id}
+                      ws={ws}
+                      canManage={isOwnedByMe}
+                      isRenaming={renamingId === ws.id}
+                      renameInput={renameInput}
+                      onRenameInputChange={setRenameInput}
+                      onSaveRename={() => handleSaveRename(ws.id)}
+                      onCancelRename={() => setRenamingId(null)}
+                      menuOpen={openMenuId === ws.id}
+                      onToggleMenu={() => setOpenMenuId(openMenuId === ws.id ? null : ws.id)}
+                      onStartRename={() => handleStartRename(ws)}
+                      onDelete={() => handleDeleteWorkspace(ws)}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -286,38 +355,51 @@ export default function WorkspacesDirectoryPage() {
                 />
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Môn học liên quan</label>
-                <select
-                  value={courseId}
-                  onChange={(e) => setCourseId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                >
-                  <option value="">-- Nhóm tự học tự do (Không theo môn) --</option>
-                  {Array.isArray(courses) && courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.course_code ? `[${c.course_code}] ` : ''}{c.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {user?.role !== 'STUDENT' && (
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Môn học liên quan</label>
+                  <select
+                    value={courseId}
+                    onChange={(e) => setCourseId(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  >
+                    <option value="">-- Nhóm tự học tự do (Không theo môn) --</option>
+                    {Array.isArray(courses) && courses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.course_code ? `[${c.course_code}] ` : ''}{c.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Mục đích nhóm</label>
-                <select
-                  value={workspaceType}
-                  onChange={(e) => setWorkspaceType(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                >
-                  <option value="COURSE_GROUP">Nhóm học tập môn học</option>
-                  <option value="ASSIGNMENT_TEAM">Nhóm làm bài tập lớn / Đồ án (Project Team)</option>
-                  <option value="STUDY_POD">Nhóm ôn thi / Tự học tự do</option>
-                </select>
-              </div>
+              {courseId ? (
+                <div className="p-3 bg-indigo-50/60 border border-indigo-100 rounded-xl text-[11px] text-indigo-700">
+                  Đây sẽ là Không gian cộng tác chính thức của môn học đã chọn — dùng chung cho cả lớp, không thể đổi tên/xóa và không tính vào giới hạn nhóm tự tạo.
+                </div>
+              ) : (
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Mục đích nhóm</label>
+                  <select
+                    value={workspaceType}
+                    onChange={(e) => setWorkspaceType(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  >
+                    <option value="ASSIGNMENT_TEAM">Nhóm làm bài tập lớn / Đồ án (Project Team)</option>
+                    <option value="STUDY_POD">Nhóm ôn thi / Tự học tự do</option>
+                  </select>
+                </div>
+              )}
 
               {existingCourseWorkspace && (
                 <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800">
                   Khóa học này đã có Không gian cộng tác lớp học ("{existingCourseWorkspace.name}"). Mỗi khóa học chỉ có một không gian chung — hãy vào không gian có sẵn thay vì tạo mới.
+                </div>
+              )}
+
+              {workspaceType !== 'COURSE_GROUP' && myOwnSelfCreatedCount >= MAX_SELF_CREATED_WORKSPACES && (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-[11px] text-rose-800">
+                  Bạn đã tự tạo đủ {MAX_SELF_CREATED_WORKSPACES} Không gian học tập — hãy xóa bớt nhóm cũ trong mục "Nhóm Tự Tạo" nếu muốn tạo nhóm mới.
                 </div>
               )}
 
@@ -380,7 +462,7 @@ export default function WorkspacesDirectoryPage() {
                 ) : (
                   <button
                     type="submit"
-                    disabled={submitting || !name.trim()}
+                    disabled={submitting || !name.trim() || (workspaceType !== 'COURSE_GROUP' && myOwnSelfCreatedCount >= MAX_SELF_CREATED_WORKSPACES)}
                     className="px-5 py-2 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 disabled:opacity-50 transition shadow"
                   >
                     {submitting ? 'Đang tạo...' : 'Tạo không gian'}
@@ -391,6 +473,135 @@ export default function WorkspacesDirectoryPage() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// One workspace card — shared by the "Nhóm Môn Học" and "Nhóm Tự Tạo" sections. Only
+// self-created cards (canManage) get the "..." rename/delete menu; course-linked ones never do.
+function WorkspaceCard({
+  ws,
+  canManage,
+  isRenaming,
+  renameInput,
+  onRenameInputChange,
+  onSaveRename,
+  onCancelRename,
+  menuOpen,
+  onToggleMenu,
+  onStartRename,
+  onDelete,
+}: {
+  ws: any;
+  canManage: boolean;
+  isRenaming?: boolean;
+  renameInput?: string;
+  onRenameInputChange?: (v: string) => void;
+  onSaveRename?: () => void;
+  onCancelRename?: () => void;
+  menuOpen?: boolean;
+  onToggleMenu?: () => void;
+  onStartRename?: () => void;
+  onDelete?: () => void;
+}) {
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md hover:border-indigo-300 transition flex flex-col justify-between group relative">
+      <div>
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <span className="px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded-lg text-[10px] font-bold">
+            {ws.workspace_type === 'ASSIGNMENT_TEAM' ? 'Nhóm Đồ Án' : ws.workspace_type === 'STUDY_POD' ? 'Nhóm Tự Học' : 'Nhóm Môn Học'}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] text-slate-400 flex items-center gap-1">
+              <Users className="w-3.5 h-3.5" />
+              <span>{ws.members?.length || 1} thành viên</span>
+            </span>
+            {canManage && (
+              <div className="relative">
+                <button
+                  onClick={onToggleMenu}
+                  className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition"
+                  title="Tùy chọn"
+                >
+                  <MoreVertical className="w-3.5 h-3.5" />
+                </button>
+                {menuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-20" onClick={(e) => { e.stopPropagation(); onToggleMenu?.(); }} />
+                    <div className="absolute right-0 top-full mt-1 w-40 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 text-xs z-30">
+                      <button
+                        onClick={onStartRename}
+                        className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-50 text-slate-700 transition"
+                      >
+                        <Pencil className="w-3.5 h-3.5 text-slate-400" />
+                        <span>Đổi tên</span>
+                      </button>
+                      <button
+                        onClick={onDelete}
+                        className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-rose-50 text-rose-600 transition"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                        <span>Xóa nhóm</span>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {isRenaming ? (
+          <div className="flex items-center gap-1.5 mb-1">
+            <input
+              type="text"
+              value={renameInput}
+              onChange={(e) => onRenameInputChange?.(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && onSaveRename?.()}
+              autoFocus
+              className="flex-1 min-w-0 px-2 py-1 border border-indigo-300 rounded-lg text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+            <button onClick={onSaveRename} className="text-emerald-600 hover:text-emerald-700 text-[11px] font-bold flex-shrink-0">
+              Lưu
+            </button>
+            <button onClick={onCancelRename} className="text-slate-400 hover:text-slate-600 text-[11px] flex-shrink-0">
+              Hủy
+            </button>
+          </div>
+        ) : (
+          <h3 className="font-bold text-base text-slate-800 group-hover:text-indigo-600 transition truncate">
+            {ws.name}
+          </h3>
+        )}
+
+        {ws.course && (
+          <p className="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
+            <BookOpen className="w-3.5 h-3.5 text-slate-400" />
+            <span className="truncate">{ws.course.title}</span>
+          </p>
+        )}
+
+        {ws.description && (
+          <p className="text-xs text-slate-500 mt-2 line-clamp-2 leading-relaxed">
+            {ws.description}
+          </p>
+        )}
+      </div>
+
+      <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
+        <div className="flex items-center gap-2 text-xs text-slate-400">
+          <CheckSquare className="w-3.5 h-3.5 text-slate-400" />
+          <span>{ws._count?.tasks || 0} công việc</span>
+        </div>
+
+        <Link
+          href={`/workspaces/${ws.id}`}
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white rounded-xl text-xs font-semibold transition"
+        >
+          <span>Vào phòng</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
+      </div>
     </div>
   );
 }
