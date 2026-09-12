@@ -29,11 +29,27 @@ export async function fetchApi(endpoint: string, options: RequestInit = {}) {
           })
         );
       }
+    } else {
+      dispatchIfSessionExpired(res.status, data);
     }
     throw new Error(data.message || 'Đã có lỗi xảy ra');
   }
 
   return data;
+}
+
+// Both lms-api and collab-service's auth middleware return this exact message for an
+// expired/invalid (but present) token — a missing token is a separate 401 with different
+// wording, and business-logic 403s (e.g. role checks) have their own distinct messages, so
+// matching on this string precisely avoids treating an unrelated 403 as a session expiry.
+const SESSION_EXPIRED_MESSAGE = 'Token không hợp lệ hoặc đã hết hạn.';
+
+function dispatchIfSessionExpired(status: number, data: any) {
+  if (status === 403 && data?.message === SESSION_EXPIRED_MESSAGE && typeof window !== 'undefined') {
+    localStorage.removeItem('lms_token');
+    localStorage.removeItem('lms_refresh');
+    window.dispatchEvent(new CustomEvent('lms:session_expired'));
+  }
 }
 
 export async function uploadFileApi(
@@ -118,6 +134,7 @@ export async function fetchCollabApi(endpoint: string, options: RequestInit = {}
 
   const data = await res.json();
   if (!res.ok) {
+    dispatchIfSessionExpired(res.status, data);
     throw new Error(data.message || 'Đã có lỗi xảy ra');
   }
 
