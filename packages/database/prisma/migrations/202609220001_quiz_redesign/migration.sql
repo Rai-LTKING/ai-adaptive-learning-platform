@@ -416,7 +416,7 @@ ALTER TABLE "quiz_blueprint_rows" ADD CONSTRAINT "quiz_blueprint_rows_topic_id_f
 ALTER TABLE "quiz_blueprint_rows" ADD CONSTRAINT "quiz_blueprint_rows_learning_outcome_id_fkey" FOREIGN KEY ("learning_outcome_id") REFERENCES "course_learning_outcomes"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "quiz_xml_snapshots" ADD CONSTRAINT "quiz_xml_snapshots_quiz_id_fkey" FOREIGN KEY ("quiz_id") REFERENCES "quizzes"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "quiz_xml_snapshots" ADD CONSTRAINT "quiz_xml_snapshots_quiz_id_fkey" FOREIGN KEY ("quiz_id") REFERENCES "quizzes"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "quiz_attempt_answers" ADD CONSTRAINT "quiz_attempt_answers_attempt_id_fkey" FOREIGN KEY ("attempt_id") REFERENCES "quiz_attempts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -465,4 +465,3 @@ ALTER TABLE "shared_quiz_template_copies" ADD CONSTRAINT "shared_quiz_template_c
 
 -- AddForeignKey
 ALTER TABLE "shared_quiz_template_copies" ADD CONSTRAINT "shared_quiz_template_copies_target_quiz_id_fkey" FOREIGN KEY ("target_quiz_id") REFERENCES "quizzes"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-

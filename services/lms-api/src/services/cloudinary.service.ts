@@ -11,6 +11,7 @@ cloudinary.config({
 export interface UploadMediaOptions {
   folder?: string;
   resource_type?: 'image' | 'video' | 'raw' | 'auto';
+  delivery_type?: 'upload' | 'private' | 'authenticated';
   public_id?: string;
   overwrite?: boolean;
 }
@@ -45,6 +46,7 @@ export class CloudinaryService {
         {
           folder: targetFolder,
           resource_type: options.resource_type || 'auto',
+          type: options.delivery_type || 'upload',
           public_id: options.public_id,
           overwrite: options.overwrite ?? true,
         },
@@ -82,5 +84,17 @@ export class CloudinaryService {
     resourceType: 'image' | 'video' | 'raw' = 'image'
   ): Promise<any> {
     return cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
+  }
+
+  static createSignedDownloadUrl(
+    publicId: string,
+    options: { resourceType?: 'image' | 'video' | 'raw'; deliveryType?: 'private' | 'authenticated'; expiresInSeconds?: number } = {}
+  ): string {
+    return cloudinary.utils.private_download_url(publicId, '', {
+      resource_type: options.resourceType || 'raw',
+      type: options.deliveryType || 'authenticated',
+      expires_at: Math.floor(Date.now() / 1000) + (options.expiresInSeconds || 300),
+      attachment: true,
+    });
   }
 }

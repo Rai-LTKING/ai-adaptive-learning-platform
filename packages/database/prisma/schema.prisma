@@ -695,7 +695,7 @@ model Quiz_Xml_Snapshots {
   byte_size         Int
   created_at        DateTime        @default(now())
 
-  quiz              Quizzes? @relation(fields: [quiz_id], references: [id], onDelete: Cascade)
+  quiz              Quizzes? @relation(fields: [quiz_id], references: [id], onDelete: SetNull)
   template_versions Shared_Quiz_Template_Versions[]
 
   @@unique([quiz_id, kind, version])

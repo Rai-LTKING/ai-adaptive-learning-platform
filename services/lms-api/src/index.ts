@@ -21,6 +21,7 @@ import { calendarRouter } from './routes/calendar.routes';
 import { assignmentRouter } from './routes/assignment.routes';
 import { gradeRouter } from './routes/grade.routes';
 import { notificationRouter } from './routes/notification.routes';
+import { quizTemplateRouter } from './routes/quiz-template.routes';
 import { verifySmtpConnection } from './services/mail.service';
 import { initRedis } from './services/redis.service';
 
@@ -58,6 +59,7 @@ app.use('/api/courses', gradeRouter);
 app.use('/api/courses', courseRoutes);
 app.use('/api/lessons', lessonRoutes);
 app.use('/api/quizzes', quizRoutes);
+app.use('/api/quiz-templates', quizTemplateRouter);
 app.use('/api/enrollments', enrollmentRoutes);
 app.use('/api/activity-logs', activityRoutes);
 app.use('/api/upload', uploadRouter);

@@ -1,0 +1,354 @@
+import { createHash, randomBytes } from 'crypto';
+import { Router } from 'express';
+import { Role } from '@prisma/client';
+import { z } from 'zod';
+import { authenticateToken, AuthenticatedRequest, requireRole } from '../middlewares/auth.middleware';
+import { prisma } from '../prisma';
+import { createQuizXmlSnapshot, downloadXmlSnapshot } from '../modules/quiz/quiz-snapshot.service';
+import { parseQuizPackageXml } from '../modules/quiz/quiz-xml.service';
+import { toLegacyCorrectAnswer } from '../modules/quiz/question.types';
+
+export const quizTemplateRouter = Router();
+quizTemplateRouter.use(authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]));
+
+const templateInputSchema = z.object({
+  quiz_id: z.string().uuid(),
+  title: z.string().trim().min(3).max(200),
+  description: z.string().trim().max(5000).optional().nullable(),
+  subject: z.string().trim().max(200).optional().nullable(),
+  tags: z.array(z.string().trim().min(1).max(50)).max(30).default([]),
+  visibility: z.enum(['PRIVATE', 'RESTRICTED', 'PUBLIC']).default('PRIVATE'),
+});
+
+const updateTemplateSchema = templateInputSchema.omit({ quiz_id: true }).partial();
+const linkHash = (token: string) => createHash('sha256').update(token).digest('hex');
+
+async function assertCourseOwner(courseId: string, user: NonNullable<AuthenticatedRequest['user']>) {
+  const course = await prisma.courses.findUnique({ where: { id: courseId }, select: { instructor_id: true } });
+  if (!course) throw Object.assign(new Error('Course not found.'), { status: 404 });
+  if (user.role !== Role.ADMIN && course.instructor_id !== user.id) {
+    throw Object.assign(new Error('You do not have permission to manage this course.'), { status: 403 });
+  }
+}
+
+async function findAccessibleTemplate(id: string, userId: string, role: Role, shareToken?: string) {
+  const token = shareToken ? linkHash(shareToken) : undefined;
+  return prisma.shared_Quiz_Templates.findFirst({
+    where: {
+      id,
+      status: 'ACTIVE',
+      OR: [
+        { owner_id: userId },
+        { visibility: 'PUBLIC' },
+        { access_entries: { some: { grantee_id: userId, revoked_at: null } } },
+        ...(token ? [{ access_entries: { some: { link_token_hash: token, revoked_at: null, OR: [{ expires_at: null }, { expires_at: { gt: new Date() } }] } } }] : []),
+        ...(role === Role.ADMIN ? [{}] : []),
+      ],
+    },
+    include: {
+      owner: { select: { id: true, full_name: true, avatar_url: true, department: true } },
+      versions: { orderBy: { version: 'desc' }, include: { xml_snapshot: true } },
+      access_entries: { select: { id: true, grantee_id: true, expires_at: true, revoked_at: true } },
+    },
+  });
+}
+
+quizTemplateRouter.get('/', async (req: AuthenticatedRequest, res) => {
+  const user = req.user!;
+  const scope = String(req.query.scope || 'available');
+  const search = String(req.query.search || '').trim();
+  const visibility = req.query.visibility ? String(req.query.visibility) : undefined;
+  const where: any = { status: 'ACTIVE' };
+
+  if (scope === 'mine') where.owner_id = user.id;
+  else if (scope === 'shared') where.access_entries = { some: { grantee_id: user.id, revoked_at: null } };
+  else where.OR = [{ owner_id: user.id }, { visibility: 'PUBLIC' }, { access_entries: { some: { grantee_id: user.id, revoked_at: null } } }];
+  if (visibility && ['PRIVATE', 'RESTRICTED', 'PUBLIC'].includes(visibility)) where.visibility = visibility;
+  if (search) {
+    const searchFilter = [
+      { title: { contains: search, mode: 'insensitive' } },
+      { description: { contains: search, mode: 'insensitive' } },
+      { subject: { contains: search, mode: 'insensitive' } },
+      { owner: { full_name: { contains: search, mode: 'insensitive' } } },
+    ];
+    where.AND = [{ OR: searchFilter }];
+  }
+
+  const templates = await prisma.shared_Quiz_Templates.findMany({
+    where,
+    include: {
+      owner: { select: { id: true, full_name: true, avatar_url: true, department: true } },
+      versions: { orderBy: { version: 'desc' }, take: 1, select: { id: true, version: true, question_count: true, total_points: true, created_at: true } },
+    },
+    orderBy: { updated_at: 'desc' },
+    take: 100,
+  });
+  return res.json({ success: true, data: { templates } });
+});
+
+quizTemplateRouter.post('/', async (req: AuthenticatedRequest, res) => {
+  try {
+    const input = templateInputSchema.parse(req.body);
+    const quiz = await prisma.quizzes.findUnique({
+      where: { id: input.quiz_id },
+      include: { course: true, _count: { select: { questions: true } } },
+    });
+    if (!quiz || !quiz.course_id) return res.status(404).json({ success: false, message: 'Quiz or its course was not found.' });
+    await assertCourseOwner(quiz.course_id, req.user!);
+    if (!quiz._count.questions) return res.status(400).json({ success: false, message: 'A shared quiz template must contain at least one question.' });
+
+    const snapshot = await createQuizXmlSnapshot(quiz.id, 'QUIZ_PACKAGE');
+    const template = await prisma.shared_Quiz_Templates.create({
+      data: {
+        owner_id: req.user!.id,
+        course_id: quiz.course_id,
+        source_quiz_id: quiz.id,
+        title: input.title,
+        description: input.description,
+        subject: input.subject || quiz.course?.title,
+        tags: input.tags,
+        visibility: input.visibility,
+        versions: {
+          create: {
+            version: 1,
+            xml_snapshot_id: snapshot.id,
+            question_count: quiz._count.questions,
+            total_points: quiz.total_points || quiz._count.questions,
+          },
+        },
+      },
+      include: { versions: true },
+    });
+    return res.status(201).json({ success: true, data: { template } });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
+    return res.status(error.status || 500).json({ success: false, message: error.message });
+  }
+});
+
+quizTemplateRouter.get('/shared/:token', async (req: AuthenticatedRequest, res) => {
+  const access = await prisma.shared_Quiz_Template_Access.findUnique({
+    where: { link_token_hash: linkHash(req.params.token) },
+    include: { template: { include: { owner: { select: { id: true, full_name: true, department: true } }, versions: { orderBy: { version: 'desc' }, take: 1 } } } },
+  });
+  if (!access || access.revoked_at || (access.expires_at && access.expires_at <= new Date()) || access.template.status !== 'ACTIVE') {
+    return res.status(404).json({ success: false, message: 'Share link is invalid or has expired.' });
+  }
+  await prisma.shared_Quiz_Templates.update({ where: { id: access.template_id }, data: { view_count: { increment: 1 } } });
+  return res.json({ success: true, data: { template: access.template } });
+});
+
+quizTemplateRouter.get('/:id', async (req: AuthenticatedRequest, res) => {
+  const template = await findAccessibleTemplate(req.params.id, req.user!.id, req.user!.role, req.query.shareToken as string | undefined);
+  if (!template) return res.status(404).json({ success: false, message: 'Template not found or access denied.' });
+  await prisma.shared_Quiz_Templates.update({ where: { id: template.id }, data: { view_count: { increment: 1 } } });
+  return res.json({ success: true, data: { template } });
+});
+
+quizTemplateRouter.patch('/:id', async (req: AuthenticatedRequest, res) => {
+  try {
+    const input = updateTemplateSchema.parse(req.body);
+    const template = await prisma.shared_Quiz_Templates.findUnique({ where: { id: req.params.id } });
+    if (!template) return res.status(404).json({ success: false, message: 'Template not found.' });
+    if (req.user!.role !== Role.ADMIN && template.owner_id !== req.user!.id) return res.status(403).json({ success: false, message: 'Only the owner can edit this template.' });
+    const updated = await prisma.shared_Quiz_Templates.update({ where: { id: template.id }, data: input as any });
+    return res.json({ success: true, data: { template: updated } });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+quizTemplateRouter.post('/:id/versions', async (req: AuthenticatedRequest, res) => {
+  const template = await prisma.shared_Quiz_Templates.findUnique({ where: { id: req.params.id }, include: { source_quiz: { include: { _count: { select: { questions: true } } } } } });
+  if (!template || !template.source_quiz_id || !template.source_quiz) return res.status(404).json({ success: false, message: 'Template source quiz not found.' });
+  if (req.user!.role !== Role.ADMIN && template.owner_id !== req.user!.id) return res.status(403).json({ success: false, message: 'Only the owner can publish a new version.' });
+  const snapshot = await createQuizXmlSnapshot(template.source_quiz_id, 'QUIZ_PACKAGE');
+  const versionNumber = template.current_version + 1;
+  const version = await prisma.$transaction(async (tx) => {
+    const created = await tx.shared_Quiz_Template_Versions.create({
+      data: { template_id: template.id, version: versionNumber, xml_snapshot_id: snapshot.id, question_count: template.source_quiz!._count.questions, total_points: template.source_quiz!.total_points },
+    });
+    await tx.shared_Quiz_Templates.update({ where: { id: template.id }, data: { current_version: versionNumber } });
+    return created;
+  });
+  return res.status(201).json({ success: true, data: { version } });
+});
+
+quizTemplateRouter.get('/:id/download', async (req: AuthenticatedRequest, res) => {
+  try {
+    const template = await findAccessibleTemplate(req.params.id, req.user!.id, req.user!.role, req.query.shareToken as string | undefined);
+    if (!template) return res.status(404).json({ success: false, message: 'Template not found or access denied.' });
+    const requestedVersion = req.query.version ? Number(req.query.version) : template.current_version;
+    const version = template.versions.find((item) => item.version === requestedVersion);
+    if (!version) return res.status(404).json({ success: false, message: 'Template version not found.' });
+    const xml = await downloadXmlSnapshot(version.xml_snapshot.storage_public_id);
+    await prisma.shared_Quiz_Templates.update({ where: { id: template.id }, data: { download_count: { increment: 1 } } });
+    const safeName = template.title.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 80) || 'quiz-template';
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}-v${version.version}.xml"`);
+    return res.send(xml);
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+quizTemplateRouter.post('/:id/share-link', async (req: AuthenticatedRequest, res) => {
+  const template = await prisma.shared_Quiz_Templates.findUnique({ where: { id: req.params.id } });
+  if (!template) return res.status(404).json({ success: false, message: 'Template not found.' });
+  if (req.user!.role !== Role.ADMIN && template.owner_id !== req.user!.id) return res.status(403).json({ success: false, message: 'Only the owner can create share links.' });
+  const token = randomBytes(32).toString('base64url');
+  const expiresAt = req.body?.expires_at ? new Date(req.body.expires_at) : null;
+  const access = await prisma.shared_Quiz_Template_Access.create({ data: { template_id: template.id, link_token_hash: linkHash(token), expires_at: expiresAt } });
+  return res.status(201).json({ success: true, data: { accessId: access.id, token, expiresAt } });
+});
+
+quizTemplateRouter.post('/:id/share', async (req: AuthenticatedRequest, res) => {
+  const granteeId = z.string().uuid().parse(req.body?.grantee_id);
+  const template = await prisma.shared_Quiz_Templates.findUnique({ where: { id: req.params.id } });
+  if (!template) return res.status(404).json({ success: false, message: 'Template not found.' });
+  if (req.user!.role !== Role.ADMIN && template.owner_id !== req.user!.id) return res.status(403).json({ success: false, message: 'Only the owner can share this template.' });
+  const grantee = await prisma.users.findFirst({ where: { id: granteeId, role: { in: [Role.INSTRUCTOR, Role.ADMIN] } } });
+  if (!grantee) return res.status(400).json({ success: false, message: 'The recipient must be an instructor or administrator.' });
+  const access = await prisma.shared_Quiz_Template_Access.upsert({
+    where: { template_id_grantee_id: { template_id: template.id, grantee_id: granteeId } },
+    update: { revoked_at: null },
+    create: { template_id: template.id, grantee_id: granteeId },
+  });
+  return res.status(201).json({ success: true, data: { access } });
+});
+
+quizTemplateRouter.delete('/:id/access/:accessId', async (req: AuthenticatedRequest, res) => {
+  const template = await prisma.shared_Quiz_Templates.findUnique({ where: { id: req.params.id } });
+  if (!template) return res.status(404).json({ success: false, message: 'Template not found.' });
+  if (req.user!.role !== Role.ADMIN && template.owner_id !== req.user!.id) return res.status(403).json({ success: false, message: 'Only the owner can revoke access.' });
+  await prisma.shared_Quiz_Template_Access.updateMany({ where: { id: req.params.accessId, template_id: template.id }, data: { revoked_at: new Date() } });
+  return res.json({ success: true });
+});
+
+quizTemplateRouter.post('/:id/copy', async (req: AuthenticatedRequest, res) => {
+  try {
+    const input = z.object({ course_id: z.string().uuid(), title: z.string().trim().min(3).optional(), version: z.number().int().positive().optional(), share_token: z.string().optional() }).parse(req.body);
+    await assertCourseOwner(input.course_id, req.user!);
+    const template = await findAccessibleTemplate(req.params.id, req.user!.id, req.user!.role, input.share_token);
+    if (!template) return res.status(404).json({ success: false, message: 'Template not found or access denied.' });
+    const versionNumber = input.version || template.current_version;
+    const version = template.versions.find((item) => item.version === versionNumber);
+    if (!version) return res.status(404).json({ success: false, message: 'Template version not found.' });
+    const document = parseQuizPackageXml(await downloadXmlSnapshot(version.xml_snapshot.storage_public_id));
+    const settings: any = document.settings || {};
+
+    const created = await prisma.$transaction(async (tx) => {
+      const topicIds = new Map<string, string>();
+      const outcomeIds = new Map<string, string>();
+      const resolveTopic = async (taxonomy: any) => {
+        if (!taxonomy?.topicCode) return null;
+        if (topicIds.has(taxonomy.topicCode)) return topicIds.get(taxonomy.topicCode)!;
+        const topic = await tx.course_Question_Topics.upsert({
+          where: { course_id_code: { course_id: input.course_id, code: taxonomy.topicCode } },
+          update: { name: taxonomy.topicName || taxonomy.topicCode },
+          create: { course_id: input.course_id, code: taxonomy.topicCode, name: taxonomy.topicName || taxonomy.topicCode },
+        });
+        topicIds.set(taxonomy.topicCode, topic.id);
+        return topic.id;
+      };
+      const resolveOutcome = async (taxonomy: any) => {
+        if (!taxonomy?.outcomeCode) return null;
+        if (outcomeIds.has(taxonomy.outcomeCode)) return outcomeIds.get(taxonomy.outcomeCode)!;
+        const outcome = await tx.course_Learning_Outcomes.upsert({
+          where: { course_id_code: { course_id: input.course_id, code: taxonomy.outcomeCode } },
+          update: { description: taxonomy.outcomeDescription || taxonomy.outcomeCode },
+          create: { course_id: input.course_id, code: taxonomy.outcomeCode, description: taxonomy.outcomeDescription || taxonomy.outcomeCode },
+        });
+        outcomeIds.set(taxonomy.outcomeCode, outcome.id);
+        return outcome.id;
+      };
+
+      const questionData: any[] = [];
+      for (const [index, question] of document.questions.entries()) {
+        const options = Array.isArray(question.options) ? question.options : [];
+        questionData.push({
+          content: question.content,
+          content_blocks: question.contentBlocks as any,
+          type: question.type as any,
+          options: options as any,
+          interaction_config: question.interactionConfig as any,
+          answer_key: question.answerKey as any,
+          grading_config: question.gradingConfig as any,
+          correct_answer: toLegacyCorrectAnswer(question.answerKey as any),
+          explanation: question.explanation,
+          points: question.points,
+          order_index: question.orderIndex ?? index,
+          topic_id: await resolveTopic(question.taxonomy),
+          learning_outcome_id: await resolveOutcome(question.taxonomy),
+          bloom_level: question.taxonomy?.bloomLevel as any,
+          difficulty: question.taxonomy?.difficulty as any,
+        });
+      }
+
+      const quiz = await tx.quizzes.create({
+        data: {
+          course_id: input.course_id,
+          title: input.title || `${document.metadata.title} (Copy)`,
+          time_limit: Number(settings.timeLimit) || 15,
+          pass_percentage: Number(settings.passPercentage) || 60,
+          quiz_type: settings.quizType || 'REGULAR',
+          shuffle_options: Boolean(settings.shuffleOptions),
+          allow_retake: settings.allowRetake !== false,
+          max_attempts: Number(settings.maxAttempts) || 0,
+          status: 'DRAFT',
+          total_points: questionData.reduce((sum, question) => sum + question.points, 0),
+          questions: { create: questionData },
+        },
+      });
+
+      if (document.blueprint.rows.length) {
+        const rows: any[] = [];
+        for (const [index, row] of document.blueprint.rows.entries()) {
+          rows.push({
+            topic_id: await resolveTopic(row),
+            learning_outcome_id: await resolveOutcome(row),
+            bloom_level: row.bloomLevel as any,
+            difficulty: row.difficulty as any,
+            question_type: row.questionType as any,
+            target_count: Number(row.targetCount) || 0,
+            points_per_question: Number(row.pointsPerQuestion) || 0,
+            order_index: index,
+          });
+        }
+        await tx.quiz_Blueprints.create({ data: { quiz_id: quiz.id, title: document.blueprint.title, notes: document.blueprint.notes, rows: { create: rows } } });
+      }
+
+      await tx.shared_Quiz_Template_Copies.create({ data: { template_id: template.id, template_version_id: version.id, target_quiz_id: quiz.id, copied_by: req.user!.id } });
+      await tx.shared_Quiz_Templates.update({ where: { id: template.id }, data: { use_count: { increment: 1 } } });
+      return quiz;
+    });
+
+    return res.status(201).json({ success: true, data: { quiz: created } });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
+    return res.status(error.status || 500).json({ success: false, message: error.message });
+  }
+});
+
+quizTemplateRouter.post('/:id/reports', async (req: AuthenticatedRequest, res) => {
+  const reason = z.string().trim().min(10).max(2000).parse(req.body?.reason);
+  const template = await findAccessibleTemplate(req.params.id, req.user!.id, req.user!.role);
+  if (!template) return res.status(404).json({ success: false, message: 'Template not found or access denied.' });
+  const report = await prisma.shared_Quiz_Template_Reports.upsert({
+    where: { template_id_reporter_id: { template_id: template.id, reporter_id: req.user!.id } },
+    update: { reason, status: 'OPEN', resolution: null, resolved_at: null },
+    create: { template_id: template.id, reporter_id: req.user!.id, reason },
+  });
+  return res.status(201).json({ success: true, data: { report } });
+});
+
+quizTemplateRouter.patch('/:id/moderation', requireRole([Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  const input = z.object({ status: z.enum(['ACTIVE', 'HIDDEN', 'REMOVED']), resolution: z.string().trim().max(2000).optional() }).parse(req.body);
+  const template = await prisma.shared_Quiz_Templates.update({ where: { id: req.params.id }, data: { status: input.status } });
+  if (input.resolution) {
+    await prisma.shared_Quiz_Template_Reports.updateMany({ where: { template_id: template.id, status: 'OPEN' }, data: { status: 'RESOLVED', resolution: input.resolution, resolved_at: new Date() } });
+  }
+  return res.json({ success: true, data: { template } });
+});
+
