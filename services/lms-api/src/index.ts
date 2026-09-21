@@ -24,6 +24,7 @@ import { notificationRouter } from './routes/notification.routes';
 import { quizTemplateRouter } from './routes/quiz-template.routes';
 import { questionBankRouter } from './routes/question-bank.routes';
 import { quizAuthoringRouter } from './routes/quiz-authoring.routes';
+import { quizAttemptRouter } from './routes/quiz-attempt.routes';
 import { verifySmtpConnection } from './services/mail.service';
 import { initRedis } from './services/redis.service';
 
@@ -60,8 +61,9 @@ app.use('/api/grades', gradeRouter);
 app.use('/api/courses', gradeRouter);
 app.use('/api/courses', courseRoutes);
 app.use('/api/lessons', lessonRoutes);
-app.use('/api/quizzes', quizAuthoringRouter);
+app.use('/api/quizzes', quizAttemptRouter);
 app.use('/api/quizzes', quizRoutes);
+app.use('/api/quizzes', quizAuthoringRouter);
 app.use('/api/quiz-templates', quizTemplateRouter);
 app.use('/api/question-bank', questionBankRouter);
 app.use('/api/enrollments', enrollmentRoutes);
