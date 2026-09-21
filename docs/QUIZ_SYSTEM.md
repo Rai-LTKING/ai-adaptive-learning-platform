@@ -1,0 +1,63 @@
+# Hệ thống Quiz, ma trận đề và XML
+
+## Phạm vi
+
+Quiz mới dùng cơ sở dữ liệu làm nguồn dữ liệu chính. XML là định dạng trao đổi và snapshot bất biến, gồm hai loại:
+
+- `quizBlueprint`: chỉ chứa metadata và các dòng ma trận đề.
+- `quizPackage`: chứa cấu hình quiz, ma trận, câu hỏi, đáp án, quy tắc chấm và tham chiếu media.
+
+Phiên bản schema hiện tại là `1.0`. Các JSON có cấu trúc được đặt trong CDATA với thuộc tính `encoding="json"` để bảo toàn dữ liệu Unicode và dễ mở rộng mà không phá tương thích.
+
+## Luồng nghiệp vụ
+
+1. Giảng viên tạo quiz ở trạng thái `DRAFT`, soạn thủ công, lấy snapshot từ ngân hàng câu hỏi, hoặc nhập DOCX/XML.
+2. Giảng viên khai báo ma trận theo chủ đề/chương, CLO, Bloom, độ khó, loại câu, số câu và điểm mỗi câu.
+3. Hệ thống so sánh đề thực tế với ma trận. Sai lệch được cảnh báo; giảng viên vẫn có thể xác nhận để phát hành.
+4. Khi phát hành, hệ thống khóa nội dung câu hỏi và lưu snapshot XML có checksum SHA-256 trên Cloudinary ở chế độ authenticated.
+5. Muốn sửa đáp án của đề đã phát hành, giảng viên phải dùng API sửa đáp án. Hệ thống lưu audit revision, chấm lại toàn bộ bài liên quan và thông báo cho học viên nếu điểm thay đổi.
+6. Giảng viên có thể đưa package vào ngân hàng ma trận với quyền `PRIVATE`, `RESTRICTED` hoặc `PUBLIC`. Người nhận tải XML hoặc sao chép thành một quiz độc lập trong khóa học của họ.
+
+## Loại câu hỏi và chấm điểm
+
+Hệ thống hỗ trợ Single Choice, Multiple Choice, True/False, Yes/No, Short Answer, Fill Blank, Essay, Numeric, Matching, Ordering, Dropdown, Rating, Likert, Image Choice, Hotspot, Drag & Drop, Code và File Upload.
+
+- Câu khách quan được chấm tự động; nhiều thành phần được cộng điểm từng phần và không trừ điểm.
+- Short Answer/Fill Blank có tùy chọn phân biệt hoa thường và dấu tiếng Việt.
+- Numeric hỗ trợ sai số tuyệt đối và tương đối.
+- Rating/Likert có thể được loại khỏi tổng điểm hoặc cấu hình thang điểm.
+- Code chạy test case qua Judge0 với network bị tắt, giới hạn CPU, bộ nhớ và timeout.
+- Essay/File Upload chuyển sang `PENDING_MANUAL` cho đến khi giảng viên chấm đủ.
+
+## Nhập dữ liệu
+
+- DOCX: đọc nội dung, định dạng đánh dấu đáp án và ảnh nhúng trong OpenXML; ảnh được tải lên Cloudinary rồi ghi vào `content_blocks`.
+- XML: chỉ nhận `quizPackage` schema `1.0`; có thể append hoặc replace câu hỏi của quiz nháp.
+- CSV/JSON/TXT: tiếp tục hỗ trợ tương thích với luồng cũ.
+
+XML bị giới hạn 25 MB và 100.000 element. Parser từ chối `DOCTYPE`/`ENTITY` để chống XXE. XSD tham khảo nằm tại `docs/schemas`, còn validation nghiệp vụ đầy đủ được thực hiện trong API.
+
+## API chính
+
+- `/api/quizzes/:id/blueprint`, `/validate`, `/publish`
+- `/api/quizzes/:id/export/blueprint`, `/export/package`, `/import/xml`
+- `/api/question-bank`
+- `/api/quiz-templates`
+- `/api/quizzes/:id/attempts/start`, `/api/quizzes/attempts/:attemptId/answers`, `/submit`
+- `/api/quizzes/attempts/:attemptId/answers/:answerId/grade`
+- `/api/quizzes/:quizId/questions/:questionId/answer-key`
+
+## Triển khai
+
+```bash
+npm install
+npm run db:generate
+npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
+npm run build --workspace=services/lms-api
+npm run build --workspace=apps/web
+```
+
+Không dùng `db:push` trên môi trường đã có dữ liệu cho thay đổi này. Migration `202609220001_quiz_redesign` chứa phần backfill quiz, câu hỏi và attempt cũ.
+
+Cloudinary là bắt buộc cho snapshot XML authenticated và ảnh DOCX. Judge0 là bắt buộc nếu có câu Code; khi Judge0 lỗi, attempt được đánh dấu `FAILED` cùng thông báo chấm lỗi thay vì tự cho điểm.
+

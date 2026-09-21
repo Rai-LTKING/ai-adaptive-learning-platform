@@ -26,6 +26,8 @@ Nền tảng học tập thích ứng thông minh ứng dụng Trí tuệ nhân 
 ## 🚀 Hướng Dẫn Khởi Chạy
 Xem chi tiết tài liệu hướng dẫn từng bước tại: [**`RUN_GUIDE.md`**](./RUN_GUIDE.md)
 
+Đặc tả hệ thống quiz, ma trận đề, XML và chấm điểm: [**`docs/QUIZ_SYSTEM.md`**](./docs/QUIZ_SYSTEM.md)
+
 ```bash
 # 1. Cài đặt thư viện
 npm install
