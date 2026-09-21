@@ -4,6 +4,7 @@ import { Role, QuestionType, EnrollmentStatus, AssessmentType } from '@prisma/cl
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { recalculateCourseProgress } from '../services/course-progress.service';
+import { CloudinaryService } from '../services/cloudinary.service';
 
 const router = Router();
 
@@ -44,7 +45,7 @@ const submitQuizSchema = z.object({
   )
 });
 
-// 0. Parse Quiz File (.docx, .pdf, .txt, .csv, .json)
+// 0. Parse Quiz File (.docx, .xml, .pdf, .txt, .csv, .json)
 router.post(
   '/parse-file',
   authenticateToken,
@@ -60,6 +61,23 @@ router.post(
       }
 
       const parsedResult = await parseQuizFile(req.file.buffer, req.file.originalname, req.file.mimetype);
+      const uploadedImages = new Map<string, string>();
+      for (const question of parsedResult.questions) {
+        for (const image of question.embedded_images || []) {
+          let url = uploadedImages.get(image.id);
+          if (!url) {
+            const upload = await CloudinaryService.uploadBuffer(Buffer.from(image.dataBase64, 'base64'), {
+              folder: `quiz-imports/${req.user!.id}`,
+              resource_type: 'image',
+              overwrite: false,
+            });
+            url = upload.secure_url;
+            uploadedImages.set(image.id, url);
+          }
+          question.content_blocks = (question.content_blocks || []).map((block: any) => block.id === image.id ? { ...block, url } : block);
+        }
+        delete question.embedded_images;
+      }
 
       return res.json({
         success: true,
@@ -99,6 +117,17 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
       return res.status(404).json({ success: false, message: 'Bài kiểm tra không tồn tại.' });
     }
 
+    const courseId = quiz.course_id || quiz.lesson?.course_id;
+    if (req.user!.role === Role.INSTRUCTOR && quiz.course?.instructor_id !== req.user!.id) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền xem đáp án của quiz này.' });
+    }
+    if (req.user!.role === Role.STUDENT && courseId) {
+      const enrollment = await prisma.enrollments.findUnique({ where: { user_id_course_id: { user_id: req.user!.id, course_id: courseId } } });
+      if (!enrollment || enrollment.status !== EnrollmentStatus.ACTIVE) {
+        return res.status(403).json({ success: false, message: 'Bạn chưa được ghi danh vào khóa học của quiz này.' });
+      }
+    }
+
     // User attempts for this quiz
     const userAttempts = req.user ? await prisma.quiz_Attempts.findMany({
       where: { quiz_id: id, user_id: req.user.id },
@@ -108,7 +137,7 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
     // Hide answers if student
     const sanitizedQuestions = quiz.questions.map((q) => {
       if (isTeacher) return q;
-      const { correct_answer, explanation, ...rest } = q;
+      const { correct_answer, answer_key, grading_config, explanation, ...rest } = q;
       return rest;
     });
 

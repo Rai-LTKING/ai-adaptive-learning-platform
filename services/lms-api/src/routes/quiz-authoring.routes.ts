@@ -1,0 +1,219 @@
+import { Router } from 'express';
+import multer from 'multer';
+import { Prisma, Role } from '@prisma/client';
+import { z } from 'zod';
+import { authenticateToken, AuthenticatedRequest, requireRole } from '../middlewares/auth.middleware';
+import { prisma } from '../prisma';
+import { validateQuizBlueprint } from '../modules/quiz/blueprint.service';
+import { createQuizXmlSnapshot, renderQuizXml } from '../modules/quiz/quiz-snapshot.service';
+import { parseQuizPackageXml } from '../modules/quiz/quiz-xml.service';
+import { buildLegacyAnswerKey, normalizeOptions, questionInputSchema, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
+
+export const quizAuthoringRouter = Router();
+const uploadXml = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
+quizAuthoringRouter.use(authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]));
+
+const blueprintRowSchema = z.object({
+  topic_id: z.string().uuid().optional().nullable(),
+  learning_outcome_id: z.string().uuid().optional().nullable(),
+  bloom_level: z.enum(['REMEMBER', 'UNDERSTAND', 'APPLY', 'ANALYZE', 'EVALUATE', 'CREATE']).optional().nullable(),
+  difficulty: z.enum(['EASY', 'MEDIUM', 'HARD']).optional().nullable(),
+  question_type: z.enum(['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TRUE_FALSE', 'YES_NO', 'SHORT_ANSWER', 'FILL_BLANK', 'ESSAY', 'NUMERIC', 'MATCHING', 'ORDERING', 'DROPDOWN', 'RATING', 'LIKERT', 'IMAGE_CHOICE', 'HOTSPOT', 'DRAG_DROP', 'CODE', 'FILE_UPLOAD']).optional().nullable(),
+  target_count: z.number().int().min(0),
+  points_per_question: z.number().positive(),
+});
+
+async function ownedQuiz(quizId: string, req: AuthenticatedRequest) {
+  const quiz = await prisma.quizzes.findUnique({ where: { id: quizId }, include: { course: true, _count: { select: { attempts: true, questions: true } } } });
+  if (!quiz) throw Object.assign(new Error('Quiz not found.'), { status: 404 });
+  if (req.user!.role !== Role.ADMIN && quiz.course?.instructor_id !== req.user!.id) {
+    throw Object.assign(new Error('You do not have permission to manage this quiz.'), { status: 403 });
+  }
+  return quiz;
+}
+
+function questionCreateData(quizId: string, input: z.infer<typeof questionInputSchema>, orderIndex: number) {
+  const options = normalizeOptions(input.options);
+  const answerKey = input.answer_key || buildLegacyAnswerKey(input.type, input.correct_answer, options) || {};
+  return {
+    quiz_id: quizId,
+    content: input.content,
+    content_blocks: input.content_blocks as Prisma.InputJsonValue | undefined,
+    type: input.type,
+    options: options as Prisma.InputJsonValue,
+    interaction_config: (input.interaction_config || {}) as Prisma.InputJsonValue,
+    answer_key: answerKey as Prisma.InputJsonValue,
+    grading_config: (input.grading_config || {}) as Prisma.InputJsonValue,
+    correct_answer: toLegacyCorrectAnswer(answerKey),
+    explanation: input.explanation,
+    points: input.points,
+    order_index: input.order_index ?? orderIndex,
+    bank_revision_id: input.bank_revision_id,
+    topic_id: input.topic_id,
+    learning_outcome_id: input.learning_outcome_id,
+    bloom_level: input.bloom_level,
+    difficulty: input.difficulty,
+  };
+}
+
+quizAuthoringRouter.get('/:id/taxonomy', async (req: AuthenticatedRequest, res) => {
+  try {
+    const quiz = await ownedQuiz(req.params.id, req);
+    if (!quiz.course_id) return res.status(400).json({ success: false, message: 'Quiz is not linked to a course.' });
+    const [topics, outcomes] = await Promise.all([
+      prisma.course_Question_Topics.findMany({ where: { course_id: quiz.course_id }, orderBy: { order_index: 'asc' } }),
+      prisma.course_Learning_Outcomes.findMany({ where: { course_id: quiz.course_id }, orderBy: { code: 'asc' } }),
+    ]);
+    return res.json({ success: true, data: { topics, outcomes } });
+  } catch (error: any) {
+    return res.status(error.status || 500).json({ success: false, message: error.message });
+  }
+});
+
+quizAuthoringRouter.put('/:id/taxonomy', async (req: AuthenticatedRequest, res) => {
+  try {
+    const quiz = await ownedQuiz(req.params.id, req);
+    if (!quiz.course_id) return res.status(400).json({ success: false, message: 'Quiz is not linked to a course.' });
+    const input = z.object({
+      topics: z.array(z.object({ code: z.string().trim().min(1), name: z.string().trim().min(1), order_index: z.number().int().min(0).optional() })).default([]),
+      outcomes: z.array(z.object({ code: z.string().trim().min(1), description: z.string().trim().min(1) })).default([]),
+    }).parse(req.body);
+    await prisma.$transaction(async (tx) => {
+      for (const topic of input.topics) {
+        await tx.course_Question_Topics.upsert({ where: { course_id_code: { course_id: quiz.course_id!, code: topic.code } }, update: { name: topic.name, order_index: topic.order_index || 0 }, create: { course_id: quiz.course_id!, ...topic } });
+      }
+      for (const outcome of input.outcomes) {
+        await tx.course_Learning_Outcomes.upsert({ where: { course_id_code: { course_id: quiz.course_id!, code: outcome.code } }, update: { description: outcome.description }, create: { course_id: quiz.course_id!, ...outcome } });
+      }
+    });
+    return res.json({ success: true });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
+    return res.status(error.status || 500).json({ success: false, message: error.message });
+  }
+});
+
+quizAuthoringRouter.get('/:id/blueprint', async (req: AuthenticatedRequest, res) => {
+  try {
+    await ownedQuiz(req.params.id, req);
+    const blueprint = await prisma.quiz_Blueprints.findUnique({ where: { quiz_id: req.params.id }, include: { rows: { include: { topic: true, learning_outcome: true }, orderBy: { order_index: 'asc' } } } });
+    const validation = await validateQuizBlueprint(req.params.id);
+    return res.json({ success: true, data: { blueprint, validation } });
+  } catch (error: any) {
+    return res.status(error.status || 500).json({ success: false, message: error.message });
+  }
+});
+
+quizAuthoringRouter.put('/:id/blueprint', async (req: AuthenticatedRequest, res) => {
+  try {
+    await ownedQuiz(req.params.id, req);
+    const input = z.object({ title: z.string().trim().max(200).optional().nullable(), notes: z.string().trim().max(5000).optional().nullable(), rows: z.array(blueprintRowSchema).max(500) }).parse(req.body);
+    const blueprint = await prisma.$transaction(async (tx) => {
+      const existing = await tx.quiz_Blueprints.upsert({
+        where: { quiz_id: req.params.id },
+        update: { title: input.title, notes: input.notes, version: { increment: 1 } },
+        create: { quiz_id: req.params.id, title: input.title, notes: input.notes },
+      });
+      await tx.quiz_Blueprint_Rows.deleteMany({ where: { blueprint_id: existing.id } });
+      if (input.rows.length) await tx.quiz_Blueprint_Rows.createMany({ data: input.rows.map((row, index) => ({ ...row, blueprint_id: existing.id, order_index: index })) as any });
+      return tx.quiz_Blueprints.findUnique({ where: { id: existing.id }, include: { rows: { orderBy: { order_index: 'asc' } } } });
+    });
+    const validation = await validateQuizBlueprint(req.params.id);
+    return res.json({ success: true, data: { blueprint, validation } });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
+    return res.status(error.status || 500).json({ success: false, message: error.message });
+  }
+});
+
+quizAuthoringRouter.get('/:id/blueprint/validate', async (req: AuthenticatedRequest, res) => {
+  try {
+    await ownedQuiz(req.params.id, req);
+    return res.json({ success: true, data: { validation: await validateQuizBlueprint(req.params.id) } });
+  } catch (error: any) {
+    return res.status(error.status || 500).json({ success: false, message: error.message });
+  }
+});
+
+quizAuthoringRouter.get('/:id/export/:kind', async (req: AuthenticatedRequest, res) => {
+  try {
+    const quiz = await ownedQuiz(req.params.id, req);
+    const kind = req.params.kind === 'blueprint' ? 'BLUEPRINT' : req.params.kind === 'package' ? 'QUIZ_PACKAGE' : null;
+    if (!kind) return res.status(400).json({ success: false, message: 'Export kind must be blueprint or package.' });
+    const xml = await renderQuizXml(quiz.id, kind);
+    const safeName = quiz.title.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 80) || 'quiz';
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}-${req.params.kind}.xml"`);
+    return res.send(xml);
+  } catch (error: any) {
+    return res.status(error.status || 500).json({ success: false, message: error.message });
+  }
+});
+
+quizAuthoringRouter.post('/:id/questions/structured', async (req: AuthenticatedRequest, res) => {
+  try {
+    const quiz = await ownedQuiz(req.params.id, req);
+    if (quiz.status !== 'DRAFT') return res.status(409).json({ success: false, message: 'Published quiz content is immutable.' });
+    const input = questionInputSchema.parse(req.body);
+    const question = await prisma.questions.create({ data: questionCreateData(quiz.id, input, quiz._count.questions) });
+    await prisma.quizzes.update({ where: { id: quiz.id }, data: { total_points: { increment: input.points } } });
+    return res.status(201).json({ success: true, data: { question } });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
+    return res.status(error.status || 500).json({ success: false, message: error.message });
+  }
+});
+
+quizAuthoringRouter.post('/:id/import-xml', uploadXml.single('file'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const quiz = await ownedQuiz(req.params.id, req);
+    if (quiz.status !== 'DRAFT') return res.status(409).json({ success: false, message: 'XML can only be imported into a draft quiz.' });
+    if (!req.file) return res.status(400).json({ success: false, message: 'An XML file is required.' });
+    const mode = req.body.mode === 'replace' ? 'replace' : 'append';
+    const document = parseQuizPackageXml(req.file.buffer);
+    const inputs = document.questions.map((question, index) => questionInputSchema.parse({
+      type: question.type,
+      content: question.content,
+      content_blocks: question.contentBlocks,
+      options: question.options,
+      interaction_config: question.interactionConfig,
+      answer_key: question.answerKey,
+      grading_config: question.gradingConfig,
+      explanation: question.explanation,
+      points: question.points,
+      order_index: mode === 'append' ? quiz._count.questions + index : index,
+      bloom_level: question.taxonomy?.bloomLevel,
+      difficulty: question.taxonomy?.difficulty,
+    }));
+    await prisma.$transaction(async (tx) => {
+      if (mode === 'replace') await tx.questions.deleteMany({ where: { quiz_id: quiz.id } });
+      await tx.questions.createMany({ data: inputs.map((input, index) => questionCreateData(quiz.id, input, index)) });
+      const total = await tx.questions.aggregate({ where: { quiz_id: quiz.id }, _sum: { points: true } });
+      await tx.quizzes.update({ where: { id: quiz.id }, data: { total_points: total._sum.points || 0 } });
+    });
+    return res.status(201).json({ success: true, data: { imported: inputs.length, metadata: document.metadata } });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
+    return res.status(error.status || 500).json({ success: false, message: error.message });
+  }
+});
+
+quizAuthoringRouter.post('/:id/publish', async (req: AuthenticatedRequest, res) => {
+  try {
+    const quiz = await ownedQuiz(req.params.id, req);
+    if (!quiz._count.questions) return res.status(400).json({ success: false, message: 'A quiz must contain at least one question before publication.' });
+    const validation = await validateQuizBlueprint(quiz.id);
+    if (validation.configured && !validation.valid && req.body?.acknowledge_blueprint_mismatch !== true) {
+      return res.status(409).json({ success: false, code: 'BLUEPRINT_MISMATCH', message: 'The quiz does not match its blueprint. Confirm the mismatch to publish.', data: { validation } });
+    }
+    const [blueprintSnapshot, packageSnapshot] = await Promise.all([
+      createQuizXmlSnapshot(quiz.id, 'BLUEPRINT'),
+      createQuizXmlSnapshot(quiz.id, 'QUIZ_PACKAGE'),
+    ]);
+    const updated = await prisma.quizzes.update({ where: { id: quiz.id }, data: { status: 'PUBLISHED' } });
+    return res.json({ success: true, data: { quiz: updated, validation, snapshots: [blueprintSnapshot, packageSnapshot] } });
+  } catch (error: any) {
+    return res.status(error.status || 500).json({ success: false, message: error.message });
+  }
+});
+
