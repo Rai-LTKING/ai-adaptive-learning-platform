@@ -36,6 +36,26 @@ quizAttemptRouter.post('/:id/attempts/start', async (req: AuthenticatedRequest, 
   }
 });
 
+quizAttemptRouter.get('/:id/attempts/review', async (req: AuthenticatedRequest, res) => {
+  try {
+    if (req.user!.role !== Role.INSTRUCTOR && req.user!.role !== Role.ADMIN) return res.status(403).json({ success: false, message: 'Instructor access required.' });
+    const quiz = await prisma.quizzes.findUnique({ where: { id: req.params.id }, include: { course: true } });
+    if (!quiz) return res.status(404).json({ success: false, message: 'Quiz not found.' });
+    if (req.user!.role !== Role.ADMIN && quiz.course?.instructor_id !== req.user!.id) return res.status(403).json({ success: false, message: 'You do not own this quiz.' });
+    const attempts = await prisma.quiz_Attempts.findMany({
+      where: { quiz_id: quiz.id, status: { in: ['PENDING_MANUAL', 'FAILED', 'COMPLETED'] } },
+      include: {
+        user: { select: { id: true, full_name: true, student_code: true, email: true, avatar_url: true } },
+        answers: { include: { question: true }, orderBy: { question: { order_index: 'asc' } } },
+      },
+      orderBy: { submitted_at: 'desc' },
+    });
+    return res.json({ success: true, data: { quiz: { id: quiz.id, title: quiz.title }, attempts } });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 quizAttemptRouter.put('/attempts/:attemptId/answers', async (req: AuthenticatedRequest, res) => {
   try {
     requireStudent(req);

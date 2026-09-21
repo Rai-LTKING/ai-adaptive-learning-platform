@@ -16,6 +16,7 @@ import LessonModal from '../../../components/LessonModal';
 import EditQuizModal from '../../../components/EditQuizModal';
 import CreateAssignmentModal from '../../../components/CreateAssignmentModal';
 import QuizStartConfirmModal from '../../../components/QuizStartConfirmModal';
+import QuizAttemptsGradingModal from '../../../components/QuizAttemptsGradingModal';
 import {
   BookOpen,
   Users,
@@ -171,6 +172,7 @@ export default function CourseDetailPage() {
   // Instructor Edit Quiz Modal
   const [showEditQuizModal, setShowEditQuizModal] = useState(false);
   const [editingQuiz, setEditingQuiz] = useState<any | null>(null);
+  const [gradingQuiz, setGradingQuiz] = useState<any | null>(null);
 
   // Student Quiz Start Confirmation Modal
   const [quizToStart, setQuizToStart] = useState<any | null>(null);
@@ -1279,6 +1281,14 @@ export default function CourseDetailPage() {
                         <>
                           <button
                             type="button"
+                            onClick={() => setGradingQuiz(q)}
+                            className="p-2 text-slate-400 hover:text-indigo-600 rounded-xl hover:bg-indigo-50 transition-colors"
+                            title="Xem và chấm bài làm"
+                          >
+                            <FileCheck className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => {
                               setEditingQuiz(q);
                               setShowEditQuizModal(true);
@@ -1737,6 +1747,8 @@ export default function CourseDetailPage() {
           }}
         />
       )}
+
+      {gradingQuiz && <QuizAttemptsGradingModal quiz={gradingQuiz} onClose={() => setGradingQuiz(null)} />}
 
       {/* ========================================================================= */}
       {/* MODAL: QUIZ START CONFIRMATION */}
