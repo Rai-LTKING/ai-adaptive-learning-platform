@@ -31,13 +31,21 @@ export class Judge0Service {
     const baseUrl = process.env.JUDGE0_URL;
     if (!baseUrl) throw new Error('JUDGE0_URL is not configured.');
     if (!tests.length) throw new Error('Code question has no test cases.');
+    if (tests.length > 20) throw new Error('Code questions support at most 20 Judge0 test cases.');
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (process.env.JUDGE0_API_KEY) headers['X-RapidAPI-Key'] = process.env.JUDGE0_API_KEY;
     if (process.env.JUDGE0_API_HOST) headers['X-RapidAPI-Host'] = process.env.JUDGE0_API_HOST;
 
-    const response = await fetch(`${baseUrl.replace(/\/$/, '')}/submissions/batch?base64_encoded=true&wait=true`, {
+    const timeoutMs = Number(process.env.JUDGE0_REQUEST_TIMEOUT_MS || 30000);
+    const deadline = Date.now() + timeoutMs;
+    const request = (url: string, init?: RequestInit) => fetch(url, {
+      ...init,
+      headers: { ...headers, ...(init?.headers || {}) },
+      signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+    });
+    const root = baseUrl.replace(/\/$/, '');
+    const response = await request(`${root}/submissions/batch?base64_encoded=true`, {
       method: 'POST',
-      headers,
       body: JSON.stringify({ submissions: tests.map((test) => ({
         language_id: this.languageId(language),
         source_code: Buffer.from(sourceCode).toString('base64'),
@@ -47,16 +55,32 @@ export class Judge0Service {
         memory_limit: Number(process.env.JUDGE0_MEMORY_LIMIT_KB || 128000),
         enable_network: false,
       })) }),
-      signal: AbortSignal.timeout(Number(process.env.JUDGE0_REQUEST_TIMEOUT_MS || 30000)),
     });
     if (!response.ok) throw new Error(`Judge0 request failed (${response.status}).`);
-    const body: any = await response.json();
-    const submissions = Array.isArray(body) ? body : body.submissions;
-    if (!Array.isArray(submissions) || submissions.length !== tests.length) throw new Error('Judge0 returned an invalid batch response.');
+    const created: any = await response.json();
+    if (!Array.isArray(created) || created.length !== tests.length) throw new Error('Judge0 returned an invalid batch creation response.');
+    const tokens = created.map((submission: any) => submission.token);
+    if (tokens.some((token: unknown) => typeof token !== 'string')) throw new Error('Judge0 rejected one or more test cases.');
+
+    let submissions: any[] = [];
+    while (Date.now() < deadline) {
+      const resultResponse = await request(`${root}/submissions/batch?tokens=${encodeURIComponent(tokens.join(','))}&base64_encoded=true&fields=token,status_id,status`);
+      if (!resultResponse.ok) throw new Error(`Judge0 result request failed (${resultResponse.status}).`);
+      const body: any = await resultResponse.json();
+      const received = Array.isArray(body) ? body : body.submissions;
+      if (!Array.isArray(received) || received.length !== tokens.length) throw new Error('Judge0 returned an invalid batch result.');
+      const byToken = new Map(received.map((submission: any) => [submission.token, submission]));
+      submissions = tokens.map((token: string, index: number) => byToken.get(token) || received[index]);
+      const statusId = (submission: any) => Number(submission.status_id ?? submission.status?.id ?? 0);
+      if (submissions.every((submission) => statusId(submission) > 2)) break;
+      await new Promise((resolve) => setTimeout(resolve, Number(process.env.JUDGE0_POLL_INTERVAL_MS || 250)));
+    }
+    if (!submissions.length || submissions.some((submission) => Number(submission.status_id ?? submission.status?.id ?? 0) <= 2)) {
+      throw new Error('Judge0 grading timed out before all test cases completed.');
+    }
     return gradeCodeTestResults(points, submissions.map((submission: any, index: number) => ({
-      passed: submission.status?.id === 3,
+      passed: Number(submission.status_id ?? submission.status?.id) === 3,
       weight: tests[index].weight,
     })));
   }
 }
-

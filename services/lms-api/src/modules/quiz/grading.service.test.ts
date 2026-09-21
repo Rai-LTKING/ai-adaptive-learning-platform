@@ -56,3 +56,34 @@ test('Judge0 language mapping rejects unconfigured runtimes', () => {
   assert.equal(Judge0Service.languageId('PYTHON'), 71);
   assert.throws(() => Judge0Service.languageId('brainfuck'), /Unsupported/);
 });
+
+test('Judge0 grading creates and polls a submission batch', async () => {
+  const originalFetch = global.fetch;
+  const originalUrl = process.env.JUDGE0_URL;
+  const originalPoll = process.env.JUDGE0_POLL_INTERVAL_MS;
+  process.env.JUDGE0_URL = 'https://judge0.test';
+  process.env.JUDGE0_POLL_INTERVAL_MS = '1';
+  let call = 0;
+  global.fetch = (async (url: string | URL | Request) => {
+    call++;
+    if (String(url).includes('tokens=')) {
+      return new Response(JSON.stringify({ submissions: [
+        { token: 'one', status_id: call < 3 ? 2 : 3 },
+        { token: 'two', status_id: call < 3 ? 2 : 4 },
+      ] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response(JSON.stringify([{ token: 'one' }, { token: 'two' }]), { status: 201, headers: { 'Content-Type': 'application/json' } });
+  }) as typeof fetch;
+  try {
+    const result = await Judge0Service.grade('print(1)', 'python', [
+      { expectedOutput: '1', weight: 3 },
+      { expectedOutput: '2', weight: 1 },
+    ], 10);
+    assert.equal(result.score, 7.5);
+    assert.equal(call, 3);
+  } finally {
+    global.fetch = originalFetch;
+    if (originalUrl === undefined) delete process.env.JUDGE0_URL; else process.env.JUDGE0_URL = originalUrl;
+    if (originalPoll === undefined) delete process.env.JUDGE0_POLL_INTERVAL_MS; else process.env.JUDGE0_POLL_INTERVAL_MS = originalPoll;
+  }
+});
