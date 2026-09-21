@@ -313,7 +313,7 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
 
     const reviewDetails = quiz.questions.map((q) => {
       const selected = answersMap.get(q.id) || '';
-      const isCorrect = evaluateAnswer(q.options, q.correct_answer, selected);
+      const isCorrect = evaluateAnswer(q.options, q.correct_answer || '', selected);
 
       if (isCorrect) {
         totalCorrect += 1;
