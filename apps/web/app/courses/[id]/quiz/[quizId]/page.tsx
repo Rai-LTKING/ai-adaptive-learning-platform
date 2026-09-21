@@ -8,6 +8,7 @@ import { fetchApi } from '../../../../../lib/api';
 import { useModal } from '../../../../../lib/modal-context';
 import { HelpCircle, Clock, CheckCircle2, XCircle, ArrowLeft, RotateCcw, Award, CheckCheck, AlertTriangle, Shuffle, AlertCircle, Eye, Shield, Play } from 'lucide-react';
 import QuizStartConfirmModal from '../../../../../components/QuizStartConfirmModal';
+import QuestionResponseInput from '../../../../../components/QuestionResponseInput';
 
 interface PreparedOption {
   originalIndex: number;
@@ -15,6 +16,7 @@ interface PreparedOption {
   displayLetter: string;
   rawText: string;
   cleanedText: string;
+  imageUrl?: string;
 }
 
 interface PreparedQuestion {
@@ -24,6 +26,10 @@ interface PreparedQuestion {
   options: PreparedOption[];
   explanation?: string;
   correctAnswer?: string;
+  contentBlocks?: Array<Record<string, any>>;
+  interactionConfig?: Record<string, any>;
+  answerKey?: Record<string, any>;
+  points?: number;
 }
 
 function cleanOptionText(text: string): string {
@@ -54,7 +60,8 @@ export default function QuizTakePage() {
 
   const [quiz, setQuiz] = useState<any>(null);
   const [questionsList, setQuestionsList] = useState<PreparedQuestion[]>([]);
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, any>>({});
+  const [attemptId, setAttemptId] = useState<string | null>(null);
   const [timeLeft, setTimeLeft] = useState<number>(600); // 10 minutes default
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [result, setResult] = useState<any>(null);
@@ -70,7 +77,7 @@ export default function QuizTakePage() {
   const prepareQuestions = (rawQuestions: any[], shouldShuffle: boolean): PreparedQuestion[] => {
     const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
     return (rawQuestions || []).map((q: any) => {
-      let rawOpts: string[] = [];
+      let rawOpts: any[] = [];
       if (Array.isArray(q.options)) {
         rawOpts = q.options;
       } else if (typeof q.options === 'string') {
@@ -81,13 +88,15 @@ export default function QuizTakePage() {
         }
       }
 
-      const baseOptions = rawOpts.map((optText: string, idx: number) => {
+      const baseOptions = rawOpts.map((option: any, idx: number) => {
+        const optText = typeof option === 'string' ? option : String(option.text || '');
         const origLetter = LETTERS[idx] || String(idx);
         return {
           originalIndex: idx,
           originalLetter: origLetter,
           rawText: optText,
           cleanedText: cleanOptionText(optText) || optText,
+          imageUrl: typeof option === 'object' ? option.imageUrl : q.interaction_config?.optionImages?.[idx],
         };
       });
 
@@ -105,6 +114,10 @@ export default function QuizTakePage() {
         options: finalOptions,
         explanation: q.explanation,
         correctAnswer: q.correct_answer || q.correctAnswer,
+        contentBlocks: q.content_blocks,
+        interactionConfig: q.interaction_config || {},
+        answerKey: q.answer_key,
+        points: q.points || 1,
       };
     });
   };
@@ -326,12 +339,12 @@ export default function QuizTakePage() {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const handleSelectOption = (questionId: string, originalLetter: string) => {
+  const handleSelectOption = (questionId: string, answer: any) => {
     if (result || isTeacherMode) return; // Prevent change after submit or in teacher mode
     setSelectedAnswers((prev) => {
       const next = {
         ...prev,
-        [questionId]: originalLetter
+        [questionId]: answer
       };
 
       // Persist to session storage
@@ -363,20 +376,40 @@ export default function QuizTakePage() {
   };
 
   // 3. Submit Quiz
-  const handleSubmit = async (overrideAnswers?: Record<string, string>) => {
+  useEffect(() => {
+    if (!hasStarted || isTeacherMode || attemptId || result) return;
+    fetchApi(`/quizzes/${quizId}/attempts/start`, { method: 'POST' })
+      .then((response) => { if (response.success) setAttemptId(response.data.attempt.id); })
+      .catch((error) => showAlert(error.message || 'Không thể bắt đầu lượt làm bài.', 'error'));
+  }, [hasStarted, isTeacherMode, attemptId, result, quizId, showAlert]);
+
+  useEffect(() => {
+    if (!attemptId || !hasStarted || result || isTeacherMode || Object.keys(selectedAnswers).length === 0) return;
+    const timer = window.setTimeout(() => {
+      fetchApi(`/quizzes/attempts/${attemptId}/answers`, {
+        method: 'PUT',
+        body: JSON.stringify({ answers: Object.entries(selectedAnswers).map(([questionId, answer]) => ({ questionId, answer })) }),
+      }).catch(() => undefined);
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [attemptId, selectedAnswers, hasStarted, result, isTeacherMode]);
+
+  // 3. Submit Quiz
+  const handleSubmit = async (overrideAnswers?: Record<string, any>) => {
     if (!quiz || isSubmitting || isTeacherMode) return;
 
     setIsSubmitting(true);
     try {
       const activeAnswers = overrideAnswers || selectedAnswers;
-      const payload = {
-        answers: Object.entries(activeAnswers).map(([questionId, selectedAnswer]) => ({
-          questionId,
-          selectedAnswer
-        }))
-      };
+      let activeAttemptId = attemptId;
+      if (!activeAttemptId) {
+        const started = await fetchApi(`/quizzes/${quizId}/attempts/start`, { method: 'POST' });
+        activeAttemptId = started.data.attempt.id;
+        setAttemptId(activeAttemptId);
+      }
+      const payload = { answers: Object.entries(activeAnswers).map(([questionId, answer]) => ({ questionId, answer })) };
 
-      const res = await fetchApi(`/quizzes/${quizId}/submit`, {
+      const res = await fetchApi(`/quizzes/attempts/${activeAttemptId}/submit`, {
         method: 'POST',
         body: JSON.stringify(payload)
       });
@@ -389,7 +422,16 @@ export default function QuizTakePage() {
           localStorage.removeItem(activeQuizKey);
           window.dispatchEvent(new Event('activeQuizUpdated'));
         }
-        setResult(res.data);
+        const attempt = res.data.attempt;
+        setResult({
+          ...attempt,
+          score: attempt.status === 'COMPLETED' ? attempt.score : attempt.provisional_score,
+          totalCorrect: attempt.total_correct,
+          totalQuestions: questionsList.length,
+          isPassed: attempt.is_passed,
+          status: attempt.status,
+          reviewDetails: res.data.reviewDetails || [],
+        });
       }
     } catch (err: any) {
       showAlert(err.message || 'Lỗi khi nộp bài', 'error');
@@ -401,6 +443,7 @@ export default function QuizTakePage() {
   const handleRetake = () => {
     setResult(null);
     setSelectedAnswers({});
+    setAttemptId(null);
     if (quiz) {
       const duration = (quiz.time_limit || 10) * 60;
       const now = Date.now();
@@ -739,6 +782,7 @@ export default function QuizTakePage() {
         {questionsList.map((q, qIndex) => {
           const rev = result?.reviewDetails?.find((r: any) => r.questionId === q.id);
           const selected = rev ? rev.selectedAnswer : selectedAnswers[q.id];
+          const selectedChoice = typeof selected === 'string' ? selected : selected?.optionId;
           const isCorrect = rev ? rev.isCorrect : null;
 
           return (
@@ -775,6 +819,9 @@ export default function QuizTakePage() {
                   <h3 className="font-bold text-sm sm:text-base text-slate-900 leading-snug">
                     {q.content}
                   </h3>
+                  {q.contentBlocks?.filter((block) => block.type === 'image').map((block) => (
+                    <img key={block.id} src={block.url} alt={block.alt || q.content} className="mt-3 max-h-80 max-w-full rounded-2xl border border-slate-200 object-contain" />
+                  ))}
                 </div>
 
                 {result && (
@@ -793,9 +840,9 @@ export default function QuizTakePage() {
               </div>
 
               {/* Options */}
-              <div className="space-y-3">
+              {['MCQ', 'SINGLE_CHOICE'].includes(q.type) ? <div className="space-y-3">
                 {q.options.map((opt) => {
-                  const isChecked = selected === opt.originalLetter;
+                  const isChecked = selectedChoice === opt.originalLetter;
 
                   // Teacher mode correct option detection
                   const isCorrectTeacherOption = Boolean(
@@ -844,7 +891,7 @@ export default function QuizTakePage() {
                       key={opt.originalLetter}
                       type="button"
                       disabled={!!result || isTeacherMode}
-                      onClick={() => handleSelectOption(q.id, opt.originalLetter)}
+                      onClick={() => handleSelectOption(q.id, { optionId: opt.originalLetter })}
                       className={`w-full text-left p-3.5 sm:p-4 rounded-2xl border transition-all flex items-center justify-between gap-3 group ${optionStyle} ${isTeacherMode ? 'cursor-default' : ''}`}
                     >
                       <div className="flex items-center gap-3.5 flex-1">
@@ -904,7 +951,7 @@ export default function QuizTakePage() {
                     </button>
                   );
                 })}
-              </div>
+              </div> : <QuestionResponseInput question={q} value={selectedAnswers[q.id]} onChange={(answer) => handleSelectOption(q.id, answer)} disabled={!!result || isTeacherMode} />}
 
               {/* Explanation (For Teacher Mode or After Student submission) */}
               {isTeacherMode && q.explanation ? (

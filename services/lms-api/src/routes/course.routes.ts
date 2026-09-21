@@ -523,6 +523,12 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
       return res.status(403).json({ success: false, message: 'Bạn không có quyền chỉnh sửa bài kiểm tra này.' });
     }
 
+    // Reject the whole request before updating metadata so a published quiz can
+    // never be left partially updated when its question payload is rejected.
+    if (Array.isArray(questions) && quiz.status !== 'DRAFT') {
+      return res.status(409).json({ success: false, message: 'Nội dung câu hỏi của quiz đã phát hành không thể sửa trực tiếp. Hãy nhân bản quiz hoặc dùng chức năng sửa đáp án.' });
+    }
+
     // Kiểm tra ràng buộc khi đổi loại thành MIDTERM hoặc FINAL
     if (quiz_type !== undefined) {
       if (quiz_type === 'MIDTERM') {
@@ -569,9 +575,6 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
 
     // Cập nhật lại câu hỏi nếu được cung cấp
     if (Array.isArray(questions)) {
-      if (quiz.status !== 'DRAFT') {
-        return res.status(409).json({ success: false, message: 'Nội dung câu hỏi của quiz đã phát hành không thể sửa trực tiếp. Hãy nhân bản quiz hoặc dùng chức năng sửa đáp án.' });
-      }
       const parsedQuestions = z.array(questionInputSchema).parse(questions);
       await prisma.questions.deleteMany({ where: { quiz_id: quizId } });
       if (parsedQuestions.length > 0) {

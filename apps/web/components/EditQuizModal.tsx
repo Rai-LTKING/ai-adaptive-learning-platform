@@ -17,17 +17,15 @@ import {
   Layers, 
   SlidersHorizontal,
   Bookmark,
-  Sparkles
+  Sparkles,
+  Grid3X3
 } from 'lucide-react';
 import { fetchApi } from '../lib/api';
 import { useModal } from '../lib/modal-context';
-
-export interface QuestionDraft {
-  content: string;
-  options: string[];
-  correct_answer: string;
-  explanation: string;
-}
+import QuestionTypeEditor from './QuestionTypeEditor';
+import QuizBlueprintEditor from './QuizBlueprintEditor';
+import { createEmptyQuestion, normalizeQuestionDraft, questionNeedsOptions, QuestionDraft, serializeQuestionDraft } from '../lib/quiz-types';
+export type { QuestionDraft } from '../lib/quiz-types';
 
 interface EditQuizModalProps {
   isOpen: boolean;
@@ -44,6 +42,7 @@ interface EditQuizModalProps {
     max_attempts?: number;
     start_date?: string;
     due_date?: string;
+    status?: 'DRAFT' | 'PUBLISHED' | 'CLOSED';
     questions?: any[];
   } | null;
   onSuccess: () => void;
@@ -60,7 +59,7 @@ export default function EditQuizModal({
   const draftKey = quiz ? `lms_draft_quiz_${courseId}_${quiz.id}` : '';
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
 
-  const [activeTab, setActiveTab] = useState<'config' | 'questions'>('config');
+  const [activeTab, setActiveTab] = useState<'config' | 'questions' | 'blueprint'>('config');
 
   // Common Quiz Info
   const [title, setTitle] = useState('');
@@ -75,6 +74,7 @@ export default function EditQuizModal({
 
   // Questions
   const [questions, setQuestions] = useState<QuestionDraft[]>([]);
+  const [contentLocked, setContentLocked] = useState(false);
   const [loadingQuizDetails, setLoadingQuizDetails] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +89,7 @@ export default function EditQuizModal({
     setShuffleOptions(Boolean(quiz.shuffle_options));
     setAllowRetake(quiz.allow_retake !== undefined ? Boolean(quiz.allow_retake) : true);
     setMaxAttempts(quiz.max_attempts || 0);
+    setContentLocked(quiz.status === 'PUBLISHED' || quiz.status === 'CLOSED');
     setStartDate(quiz.start_date ? new Date(quiz.start_date).toISOString().slice(0, 16) : '');
     setDueDate(quiz.due_date ? new Date(quiz.due_date).toISOString().slice(0, 16) : '');
     setError(null);
@@ -112,7 +113,7 @@ export default function EditQuizModal({
             if (draft.startDate !== undefined) setStartDate(draft.startDate);
             if (draft.dueDate !== undefined) setDueDate(draft.dueDate);
             if (Array.isArray(draft.questions) && draft.questions.length > 0) {
-              setQuestions(draft.questions);
+              setQuestions(draft.questions.map(normalizeQuestionDraft));
             }
             setDraftSavedAt(draft.savedAt || Date.now());
             loadedFromDraft = true;
@@ -143,6 +144,7 @@ export default function EditQuizModal({
             setDueDate(qz.due_date ? new Date(qz.due_date).toISOString().slice(0, 16) : '');
 
             if (Array.isArray(qz.questions) && qz.questions.length > 0) {
+              setContentLocked(qz.status === 'PUBLISHED' || qz.status === 'CLOSED');
               setQuestions(
                 qz.questions.map((q: any) => {
                   let parsedOpts: string[] = ['', '', '', ''];
@@ -157,17 +159,18 @@ export default function EditQuizModal({
                   }
                   while (parsedOpts.length < 4) parsedOpts.push('');
 
-                  return {
+                  return normalizeQuestionDraft({
                     content: q.content || '',
                     options: parsedOpts,
                     correct_answer: q.correct_answer || 'A',
                     explanation: q.explanation || '',
-                  };
+                    ...q,
+                  });
                 })
               );
             } else {
               setQuestions([
-                { content: '', options: ['', '', '', ''], correct_answer: 'A', explanation: '' }
+                createEmptyQuestion()
               ]);
             }
           }
@@ -235,8 +238,9 @@ export default function EditQuizModal({
           setDueDate(qz.due_date ? new Date(qz.due_date).toISOString().slice(0, 16) : '');
 
           if (Array.isArray(qz.questions) && qz.questions.length > 0) {
-            setQuestions(
-              qz.questions.map((q: any) => {
+              setContentLocked(qz.status === 'PUBLISHED' || qz.status === 'CLOSED');
+              setQuestions(
+                qz.questions.map((q: any) => {
                 let parsedOpts: string[] = ['', '', '', ''];
                 if (Array.isArray(q.options)) {
                   parsedOpts = q.options;
@@ -249,14 +253,15 @@ export default function EditQuizModal({
                 }
                 while (parsedOpts.length < 4) parsedOpts.push('');
 
-                return {
-                  content: q.content || '',
-                  options: parsedOpts,
-                  correct_answer: q.correct_answer || 'A',
-                  explanation: q.explanation || '',
-                };
-              })
-            );
+                  return normalizeQuestionDraft({
+                    content: q.content || '',
+                    options: parsedOpts,
+                    correct_answer: q.correct_answer || 'A',
+                    explanation: q.explanation || '',
+                    ...q,
+                  });
+                })
+              );
           }
         }
         setLoadingQuizDetails(false);
@@ -302,12 +307,7 @@ export default function EditQuizModal({
   const handleAddQuestion = () => {
     setQuestions(prev => [
       ...prev,
-      {
-        content: '',
-        options: ['', '', '', ''],
-        correct_answer: 'A',
-        explanation: ''
-      }
+      createEmptyQuestion()
     ]);
   };
 
@@ -362,7 +362,7 @@ export default function EditQuizModal({
         setActiveTab('questions');
         return;
       }
-      for (let j = 0; j < q.options.length; j++) {
+      for (let j = 0; questionNeedsOptions(q.type) && j < q.options.length; j++) {
         if (!q.options[j].trim()) {
           setError(`Câu hỏi số ${i + 1} có đáp án lựa chọn ${String.fromCharCode(65 + j)} đang để trống.`);
           setActiveTab('questions');
@@ -386,12 +386,7 @@ export default function EditQuizModal({
           shuffle_options: shuffleOptions,
           allow_retake: allowRetake,
           max_attempts: allowRetake ? Number(maxAttempts) : 1,
-          questions: questions.map(q => ({
-            content: q.content.trim(),
-            options: q.options.map(opt => opt.trim()),
-            correct_answer: q.correct_answer,
-            explanation: q.explanation.trim() || undefined
-          }))
+          ...(!contentLocked ? { questions: questions.map(serializeQuestionDraft) } : {})
         }),
       });
 
@@ -470,6 +465,13 @@ export default function EditQuizModal({
           >
             <Layers className="w-4 h-4 text-amber-600" />
             Quản Lý Câu Hỏi ({questions.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('blueprint')}
+            className={`flex items-center gap-2 py-2 px-4 rounded-xl font-bold transition-all ${activeTab === 'blueprint' ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80' : 'text-slate-500 hover:text-slate-800'}`}
+          >
+            <Grid3X3 className="w-4 h-4 text-indigo-600" /> Ma Trận & XML
           </button>
         </div>
 
@@ -782,6 +784,8 @@ export default function EditQuizModal({
               </div>
             )}
 
+            {activeTab === 'blueprint' && <QuizBlueprintEditor quizId={quiz.id} onPublished={() => setContentLocked(true)} />}
+
             {/* TAB 2: QUESTIONS */}
             {activeTab === 'questions' && (
               <div className="space-y-4">
@@ -798,6 +802,7 @@ export default function EditQuizModal({
                   <button
                     type="button"
                     onClick={handleAddQuestion}
+                    disabled={contentLocked}
                     className="px-3 py-1.5 bg-brand-50 text-brand-600 border border-brand-200 hover:bg-brand-100 rounded-xl font-bold flex items-center gap-1.5 transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5" /> Thêm Câu Hỏi
@@ -834,44 +839,13 @@ export default function EditQuizModal({
                         </button>
                       </div>
 
-                      {/* Options Grid */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pl-10">
-                        {['A', 'B', 'C', 'D'].map((letter, optIdx) => (
-                          <div key={letter} className="flex items-center gap-2">
-                            <label className="flex items-center gap-1.5 cursor-pointer shrink-0">
-                              <input
-                                type="radio"
-                                name={`correct_answer_${qIdx}`}
-                                value={letter}
-                                checked={q.correct_answer === letter}
-                                onChange={() => handleQuestionChange(qIdx, 'correct_answer', letter)}
-                                className="w-4 h-4 text-emerald-600 focus:ring-emerald-500"
-                              />
-                              <span
-                                className={`w-5 h-5 rounded-md font-bold font-mono text-[11px] flex items-center justify-center ${
-                                  q.correct_answer === letter
-                                    ? 'bg-emerald-600 text-white shadow-xs'
-                                    : 'bg-slate-200 text-slate-700'
-                                }`}
-                              >
-                                {letter}
-                              </span>
-                            </label>
-                            <input
-                              type="text"
-                              required
-                              placeholder={`Lựa chọn ${letter}...`}
-                              value={q.options[optIdx] || ''}
-                              onChange={e => handleOptionChange(qIdx, optIdx, e.target.value)}
-                              className={`flex-1 px-3 py-1.5 rounded-xl border text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 ${
-                                q.correct_answer === letter
-                                  ? 'border-emerald-400 font-bold bg-emerald-50/40'
-                                  : 'border-slate-200'
-                              }`}
-                            />
-                          </div>
-                        ))}
-                      </div>
+                      {!contentLocked ? (
+                        <div className="pl-10"><QuestionTypeEditor question={q} onChange={(next) => setQuestions((current) => current.map((item, index) => index === qIdx ? next : item))} /></div>
+                      ) : (
+                        <div className="pl-10 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
+                          Quiz đã phát hành: nội dung được khóa để bảo toàn lịch sử bài làm. Có thể sửa đáp án sai bằng chức năng hiệu chỉnh đáp án.
+                        </div>
+                      )}
 
                       {/* Explanation */}
                       <div className="pl-10">

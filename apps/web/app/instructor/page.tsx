@@ -31,6 +31,7 @@ import {
   UploadCloud,
   CheckCheck,
   Pencil,
+  FileCode2,
 } from 'lucide-react';
 import MediaUploadInput from '../../components/MediaUploadInput';
 import CalendarView from '../../components/CalendarView';
@@ -469,12 +470,17 @@ export default function InstructorDashboard() {
           </p>
         </div>
 
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-brand-500/20 transition-all flex items-center gap-2"
-        >
-          <Plus className="w-4 h-4" /> Tạo Khóa Học Mới
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <a href="/instructor/quiz-library" className="px-5 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-xs sm:text-sm rounded-xl transition-all flex items-center gap-2">
+            <FileCode2 className="w-4 h-4" /> Ngân hàng đề XML
+          </a>
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-brand-500/20 transition-all flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" /> Tạo Khóa Học Mới
+          </button>
+        </div>
       </div>
 
       {/* Navigation Tabs */}

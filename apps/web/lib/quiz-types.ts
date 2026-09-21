@@ -1,0 +1,115 @@
+export const QUESTION_TYPE_OPTIONS = [
+  ['SINGLE_CHOICE', 'Single Choice'],
+  ['MULTIPLE_CHOICE', 'Multiple Choice'],
+  ['TRUE_FALSE', 'True / False'],
+  ['YES_NO', 'Yes / No'],
+  ['SHORT_ANSWER', 'Short Answer'],
+  ['FILL_BLANK', 'Fill in the Blank'],
+  ['ESSAY', 'Long Answer / Essay'],
+  ['NUMERIC', 'Numeric Answer'],
+  ['MATCHING', 'Matching'],
+  ['ORDERING', 'Ordering / Ranking'],
+  ['DROPDOWN', 'Dropdown'],
+  ['RATING', 'Rating / Scale'],
+  ['LIKERT', 'Likert Scale'],
+  ['IMAGE_CHOICE', 'Image Choice'],
+  ['HOTSPOT', 'Hotspot'],
+  ['DRAG_DROP', 'Drag & Drop'],
+  ['CODE', 'Code Answer'],
+  ['FILE_UPLOAD', 'File Upload'],
+] as const;
+
+export type QuestionType = typeof QUESTION_TYPE_OPTIONS[number][0];
+
+export interface QuestionDraft {
+  content: string;
+  type: QuestionType;
+  options: string[];
+  correct_answer: string;
+  correct_answers: string[];
+  answer_key: Record<string, any>;
+  interaction_config: Record<string, any>;
+  grading_config: Record<string, any>;
+  content_blocks?: Array<Record<string, any>>;
+  explanation: string;
+  points: number;
+  bloom_level?: string | null;
+  difficulty?: string | null;
+  topic_id?: string | null;
+  learning_outcome_id?: string | null;
+  bank_revision_id?: string | null;
+}
+
+export function createEmptyQuestion(type: QuestionType = 'SINGLE_CHOICE'): QuestionDraft {
+  const options = type === 'TRUE_FALSE' ? ['True', 'False'] : type === 'YES_NO' ? ['Yes', 'No'] : ['', '', '', ''];
+  const answerKey = type === 'TRUE_FALSE'
+    ? { value: 'true' }
+    : type === 'YES_NO'
+      ? { value: 'yes' }
+      : ['SHORT_ANSWER', 'FILL_BLANK'].includes(type)
+        ? { acceptedAnswers: [] }
+        : ['ESSAY', 'FILE_UPLOAD', 'CODE', 'LIKERT'].includes(type)
+          ? {}
+          : type === 'MULTIPLE_CHOICE'
+            ? { optionIds: [] }
+            : { optionId: 'A' };
+  return {
+    content: '',
+    type,
+    options,
+    correct_answer: type === 'TRUE_FALSE' ? 'true' : type === 'YES_NO' ? 'yes' : 'A',
+    correct_answers: [],
+    answer_key: answerKey,
+    interaction_config: {},
+    grading_config: type === 'RATING' || type === 'LIKERT' ? { scored: false } : { partialCredit: true },
+    explanation: '',
+    points: 1,
+  };
+}
+
+export function normalizeQuestionDraft(input: any): QuestionDraft {
+  const type: QuestionType = input.type === 'MCQ' || !input.type ? 'SINGLE_CHOICE' : input.type;
+  const base = createEmptyQuestion(type);
+  const options = Array.isArray(input.options)
+    ? input.options.map((option: any) => typeof option === 'string' ? option : String(option.text || ''))
+    : base.options;
+  const answerKey = input.answer_key || base.answer_key;
+  const correctAnswer = input.correct_answer || answerKey.optionId || answerKey.value || base.correct_answer;
+  return {
+    ...base,
+    ...input,
+    type,
+    options,
+    correct_answer: String(correctAnswer),
+    correct_answers: Array.isArray(answerKey.optionIds) ? answerKey.optionIds.map(String) : input.correct_answers || [],
+    answer_key: answerKey,
+    interaction_config: input.interaction_config || {},
+    grading_config: input.grading_config || base.grading_config,
+    points: Number(input.points) || 1,
+  };
+}
+
+export function serializeQuestionDraft(question: QuestionDraft, orderIndex: number) {
+  return {
+    content: question.content.trim(),
+    content_blocks: question.content_blocks,
+    type: question.type,
+    options: question.options.map((text, index) => ({ id: String.fromCharCode(65 + index), text: text.trim(), imageUrl: question.interaction_config?.optionImages?.[index] || undefined })),
+    correct_answer: question.correct_answer,
+    answer_key: question.answer_key,
+    interaction_config: question.interaction_config,
+    grading_config: question.grading_config,
+    explanation: question.explanation.trim() || undefined,
+    points: Number(question.points) || 1,
+    order_index: orderIndex,
+    bloom_level: question.bloom_level || undefined,
+    difficulty: question.difficulty || undefined,
+    topic_id: question.topic_id || undefined,
+    learning_outcome_id: question.learning_outcome_id || undefined,
+    bank_revision_id: question.bank_revision_id || undefined,
+  };
+}
+
+export function questionNeedsOptions(type: QuestionType) {
+  return ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'DROPDOWN', 'IMAGE_CHOICE'].includes(type);
+}

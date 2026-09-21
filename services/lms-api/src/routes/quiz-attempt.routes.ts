@@ -53,7 +53,24 @@ quizAttemptRouter.post('/attempts/:attemptId/submit', async (req: AuthenticatedR
     requireStudent(req);
     if (req.body?.answers) await saveAttemptAnswers(req.params.attemptId, req.user!.id, answersSchema.parse(req.body.answers));
     const result = await gradeAttempt(req.params.attemptId, req.user!.id);
-    return res.json({ success: true, data: result });
+    const detailed = result.attempt.status === 'COMPLETED' ? await prisma.quiz_Attempts.findUnique({ where: { id: result.attempt.id }, include: { answers: { include: { question: true } } } }) : null;
+    const reviewDetails = (detailed?.answers || []).map((answer) => {
+      const payload: any = answer.answer_payload || {};
+      return {
+        questionId: answer.question_id,
+        content: answer.question.content,
+        type: answer.question.type,
+        options: answer.question.options,
+        selectedAnswer: payload.optionId || payload.value || payload,
+        correctAnswer: toLegacyCorrectAnswer(answer.question.answer_key as any) || answer.question.correct_answer,
+        answerKey: answer.question.answer_key,
+        isCorrect: answer.is_correct,
+        explanation: answer.question.explanation,
+        score: answer.final_score,
+        maxScore: answer.question.points,
+      };
+    });
+    return res.json({ success: true, data: { ...result, reviewDetails } });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
     return res.status(error.status || 500).json({ success: false, message: error.message });

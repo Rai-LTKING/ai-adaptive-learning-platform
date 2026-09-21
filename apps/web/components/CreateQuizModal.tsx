@@ -27,13 +27,10 @@ import {
 } from 'lucide-react';
 import { fetchApi, parseQuizFileApi } from '../lib/api';
 import { useModal } from '../lib/modal-context';
-
-export interface QuestionDraft {
-  content: string;
-  options: string[];
-  correct_answer: string;
-  explanation: string;
-}
+import QuestionTypeEditor from './QuestionTypeEditor';
+import QuestionBankPicker from './QuestionBankPicker';
+import { createEmptyQuestion, normalizeQuestionDraft, questionNeedsOptions, QuestionDraft, serializeQuestionDraft } from '../lib/quiz-types';
+export type { QuestionDraft } from '../lib/quiz-types';
 
 export interface ParsedQuestionItem {
   id: string;
@@ -79,7 +76,7 @@ export default function CreateQuizModal({
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
 
   // Modes: 'manual' (Soạn thủ công), 'import' (Import từ file CSV/JSON/TXT), 'ai' (AI Studio Preview)
-  const [activeTab, setActiveTab] = useState<'manual' | 'import' | 'ai'>('manual');
+  const [activeTab, setActiveTab] = useState<'manual' | 'import' | 'bank' | 'ai'>('manual');
 
   // Common Quiz Info
   const [title, setTitle] = useState('');
@@ -93,14 +90,7 @@ export default function CreateQuizModal({
   const [maxAttempts, setMaxAttempts] = useState(0); // 0 = unlimited
 
   // Manual Form States
-  const [questions, setQuestions] = useState<QuestionDraft[]>([
-    {
-      content: '',
-      options: ['', '', '', ''],
-      correct_answer: 'A',
-      explanation: ''
-    }
-  ]);
+  const [questions, setQuestions] = useState<QuestionDraft[]>([createEmptyQuestion()]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -145,7 +135,7 @@ export default function CreateQuizModal({
           if (draft.allowRetake !== undefined) setAllowRetake(Boolean(draft.allowRetake));
           if (draft.maxAttempts !== undefined) setMaxAttempts(draft.maxAttempts);
           if (Array.isArray(draft.questions) && draft.questions.length > 0) {
-            setQuestions(draft.questions);
+            setQuestions(draft.questions.map(normalizeQuestionDraft));
           }
           if (draft.activeTab) setActiveTab(draft.activeTab);
           setDraftSavedAt(draft.savedAt || Date.now());
@@ -211,12 +201,7 @@ export default function CreateQuizModal({
       setAllowRetake(true);
       setMaxAttempts(0);
       setQuestions([
-        {
-          content: '',
-          options: ['', '', '', ''],
-          correct_answer: 'A',
-          explanation: ''
-        }
+        createEmptyQuestion()
       ]);
       setError(null);
       showAlert('Đã xóa bản nháp đề thi.', 'info');
@@ -265,12 +250,7 @@ export default function CreateQuizModal({
   const handleAddQuestion = () => {
     setQuestions(prev => [
       ...prev,
-      {
-        content: '',
-        options: ['', '', '', ''],
-        correct_answer: 'A',
-        explanation: ''
-      }
+      createEmptyQuestion()
     ]);
   };
 
@@ -529,7 +509,7 @@ export default function CreateQuizModal({
         const fileType = parsedData.fileType || 'DOCX';
 
         const cleanDetectedQuestions = detectedQuestions.map((q: any) => {
-          const hasMissingAnswer = !q.correct_answer || q.detectionMethod === 'MANUAL_REQUIRED';
+          const hasMissingAnswer = !['ESSAY', 'FILE_UPLOAD'].includes(q.type) && ((!q.correct_answer && !q.answer_key) || q.detectionMethod === 'MANUAL_REQUIRED');
           return {
             ...q,
             correct_answer: hasMissingAnswer ? '' : q.correct_answer,
@@ -553,11 +533,9 @@ export default function CreateQuizModal({
           fileName: file.name
         });
 
-        const mappedDrafts: QuestionDraft[] = cleanDetectedQuestions.map((q: any) => ({
-          content: q.content,
-          options: q.options && q.options.length >= 4 ? q.options : [...(q.options || []), '', '', '', ''].slice(0, 4),
-          correct_answer: q.correct_answer || '',
-          explanation: q.explanation || ''
+        const mappedDrafts: QuestionDraft[] = cleanDetectedQuestions.map((q: any) => normalizeQuestionDraft({
+          ...q,
+          options: q.options && q.options.length ? q.options : ['', '', '', ''],
         }));
 
         setQuestions(mappedDrafts);
@@ -591,7 +569,7 @@ export default function CreateQuizModal({
             if (ext.endsWith('.json') || text.trim().startsWith('[') || text.trim().startsWith('{')) {
               const rawJson = JSON.parse(text);
               const list = Array.isArray(rawJson) ? rawJson : rawJson.questions || [];
-              parsedQuestions = list.map((item: any) => ({
+              parsedQuestions = list.map((item: any) => normalizeQuestionDraft({
                 content: item.content || item.question || item.CauHoi || '',
                 options: Array.isArray(item.options)
                   ? item.options.map(String)
@@ -609,7 +587,7 @@ export default function CreateQuizModal({
               for (const line of lines) {
                 const cols = parseCsvLine(line);
                 if (cols.length >= 5) {
-                  parsedQuestions.push({
+                  parsedQuestions.push(normalizeQuestionDraft({
                     content: cols[0].replace(/^"|"$/g, ''),
                     options: [
                       (cols[1] || '').replace(/^"|"$/g, ''),
@@ -619,7 +597,7 @@ export default function CreateQuizModal({
                     ],
                     correct_answer: ['A', 'B', 'C', 'D'].includes((cols[5] || '').toUpperCase()) ? cols[5].toUpperCase() : 'A',
                     explanation: (cols[6] || '').replace(/^"|"$/g, '')
-                  });
+                  }));
                 }
               }
             }
@@ -712,7 +690,7 @@ export default function CreateQuizModal({
         setError(`Câu hỏi số ${i + 1} chưa có nội dung.`);
         return;
       }
-      for (let j = 0; j < q.options.length; j++) {
+      for (let j = 0; questionNeedsOptions(q.type) && j < q.options.length; j++) {
         if (!q.options[j].trim()) {
           setError(`Câu hỏi số ${i + 1} có đáp án lựa chọn trống.`);
           return;
@@ -751,12 +729,7 @@ export default function CreateQuizModal({
           allow_retake: allowRetake,
           max_attempts: allowRetake ? Number(maxAttempts) : 1,
           is_ai_generated: false,
-          questions: questions.map(q => ({
-            content: q.content.trim(),
-            options: q.options.map(opt => opt.trim()),
-            correct_answer: q.correct_answer,
-            explanation: q.explanation.trim() || undefined
-          }))
+          questions: questions.map(serializeQuestionDraft)
         })
       });
 
@@ -837,6 +810,19 @@ export default function CreateQuizModal({
 
           <button
             type="button"
+            onClick={() => setActiveTab('bank')}
+            className={`flex-1 py-2.5 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
+              activeTab === 'bank'
+                ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Bookmark className="w-4 h-4 text-indigo-600" />
+            3. Ngân Hàng
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveTab('ai')}
             className={`flex-1 py-2.5 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
               activeTab === 'ai'
@@ -845,7 +831,7 @@ export default function CreateQuizModal({
             }`}
           >
             <Sparkles className="w-4 h-4" />
-            3. AI Tự Động Tạo (Tuần 9-11)
+            4. AI Tự Động Tạo
           </button>
         </div>
 
@@ -1207,36 +1193,7 @@ export default function CreateQuizModal({
                     />
                   </div>
 
-                  {/* Options */}
-                  <div className="space-y-2">
-                    <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      Các đáp án lựa chọn & Chọn đáp án đúng:
-                    </label>
-                    {['A', 'B', 'C', 'D'].map((letter, optIdx) => (
-                      <div key={letter} className="flex items-center gap-2">
-                        <label className="flex items-center gap-1 cursor-pointer select-none">
-                          <input
-                            type="radio"
-                            name={`correct-${qIdx}`}
-                            checked={q.correct_answer === letter}
-                            onChange={() => handleQuestionChange(qIdx, 'correct_answer', letter)}
-                            className="w-4 h-4 text-emerald-600 focus:ring-emerald-500"
-                          />
-                          <span className="font-black text-slate-700 text-xs w-4 text-center">{letter}.</span>
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          placeholder={`Lựa chọn ${letter}...`}
-                          value={q.options[optIdx] || ''}
-                          onChange={e => handleOptionChange(qIdx, optIdx, e.target.value)}
-                          className={`flex-1 px-3 py-1.5 rounded-xl border text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 ${
-                            q.correct_answer === letter ? 'border-emerald-400 font-bold bg-emerald-50/40' : 'border-slate-200'
-                          }`}
-                        />
-                      </div>
-                    ))}
-                  </div>
+                  <QuestionTypeEditor question={q} onChange={(next) => setQuestions((current) => current.map((item, index) => index === qIdx ? next : item))} />
 
                   <div>
                     <input
@@ -1281,6 +1238,15 @@ export default function CreateQuizModal({
             </div>
           </form>
         )}
+
+        {activeTab === 'bank' && <QuestionBankPicker courseId={courseId} onAdd={(drafts) => {
+          setQuestions((current) => {
+            const onlyEmptyDefault = current.length === 1 && !current[0].content.trim() && current[0].options.every((option) => !option.trim());
+            return onlyEmptyDefault ? drafts : [...current, ...drafts];
+          });
+          setActiveTab('manual');
+          showAlert(`Đã thêm ${drafts.length} câu hỏi từ ngân hàng.`, 'success');
+        }} />}
 
         {/* ========================================================================= */}
         {/* TAB 2: FILE IMPORT (CSV, EXCEL, JSON, TXT) */}
@@ -1473,7 +1439,7 @@ export default function CreateQuizModal({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".docx,.pdf,.txt,.csv,.json"
+                accept=".docx,.xml,.pdf,.txt,.csv,.json"
                 onChange={handleFileUpload}
                 className="hidden"
               />
