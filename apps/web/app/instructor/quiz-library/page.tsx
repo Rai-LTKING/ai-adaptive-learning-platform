@@ -15,6 +15,8 @@ export default function QuizTemplateLibraryPage() {
   const [scope, setScope] = useState<'available' | 'mine' | 'shared'>('available');
   const [search, setSearch] = useState('');
   const [templates, setTemplates] = useState<any[]>([]);
+  const [sharedLinkTemplate, setSharedLinkTemplate] = useState<any | null>(null);
+  const [shareTokens, setShareTokens] = useState<Record<string, string>>({});
   const [courses, setCourses] = useState<any[]>([]);
   const [quizzes, setQuizzes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,8 +48,19 @@ export default function QuizTemplateLibraryPage() {
     }).catch(() => undefined);
   }, [authLoading, user, router]);
 
+  useEffect(() => {
+    if (!user) return;
+    const token = new URLSearchParams(window.location.search).get('share');
+    if (!token) return;
+    fetchApi(`/quiz-templates/shared/${encodeURIComponent(token)}`).then((response) => {
+      const template = response.data.template;
+      setSharedLinkTemplate(template);
+      setShareTokens((current) => ({ ...current, [template.id]: token }));
+    }).catch((error: any) => showAlert(error.message || 'Link chia sẻ không hợp lệ hoặc đã hết hạn.', 'error'));
+  }, [user, showAlert]);
+
   useEffect(() => { if (user) loadTemplates(); }, [scope, user]);
-  const filtered = useMemo(() => templates, [templates]);
+  const filtered = useMemo(() => sharedLinkTemplate && !templates.some((template) => template.id === sharedLinkTemplate.id) ? [sharedLinkTemplate, ...templates] : templates, [templates, sharedLinkTemplate]);
 
   const createTemplate = async () => {
     if (!selectedQuiz || title.trim().length < 3) return showAlert('Hãy chọn quiz và nhập tên đề mẫu.', 'warning');
@@ -63,7 +76,8 @@ export default function QuizTemplateLibraryPage() {
     setBusy(`download-${template.id}`);
     try {
       const token = localStorage.getItem('lms_token');
-      const response = await fetch(`${API_BASE_URL}/quiz-templates/${template.id}/download`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      const shareToken = shareTokens[template.id];
+      const response = await fetch(`${API_BASE_URL}/quiz-templates/${template.id}/download${shareToken ? `?shareToken=${encodeURIComponent(shareToken)}` : ''}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       if (!response.ok) throw new Error('Không thể tải XML.');
       const blob = await response.blob(); const url = URL.createObjectURL(blob); const link = document.createElement('a');
       link.href = url; link.download = `${template.title.replace(/[^a-zA-Z0-9_-]+/g, '_')}.xml`; link.click(); URL.revokeObjectURL(url);
@@ -75,7 +89,7 @@ export default function QuizTemplateLibraryPage() {
     if (!courseId) return showAlert('Bạn cần có ít nhất một khóa học để sao chép đề.', 'warning');
     setBusy(`copy-${template.id}`);
     try {
-      const response = await fetchApi(`/quiz-templates/${template.id}/copy`, { method: 'POST', body: JSON.stringify({ course_id: courseId }) });
+      const response = await fetchApi(`/quiz-templates/${template.id}/copy`, { method: 'POST', body: JSON.stringify({ course_id: courseId, share_token: shareTokens[template.id] }) });
       showAlert('Đã tạo quiz nháp độc lập từ đề mẫu.', 'success');
       router.push(`/courses/${courseId}?tab=quizzes`);
     } catch (error: any) { showAlert(error.message, 'error'); } finally { setBusy(null); }
@@ -103,4 +117,3 @@ export default function QuizTemplateLibraryPage() {
     {showCreate && <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4"><div className="bg-white w-full max-w-lg rounded-3xl p-6 space-y-4"><h2 className="text-xl font-black">Lưu quiz thành đề XML</h2><label className="block text-xs font-bold">Quiz nguồn<select value={selectedQuiz} onChange={(event) => { setSelectedQuiz(event.target.value); const selected = quizzes.find((quiz) => quiz.id === event.target.value); if (selected && !title) setTitle(selected.title); }} className="mt-1 w-full p-3 border rounded-xl bg-white"><option value="">-- Chọn quiz --</option>{quizzes.map((quiz) => <option key={quiz.id} value={quiz.id}>{quiz.courseTitle} · {quiz.title}</option>)}</select></label><label className="block text-xs font-bold">Tên đề mẫu<input value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1 w-full p-3 border rounded-xl" /></label><label className="block text-xs font-bold">Quyền chia sẻ<select value={visibility} onChange={(event) => setVisibility(event.target.value as any)} className="mt-1 w-full p-3 border rounded-xl bg-white"><option value="PRIVATE">Riêng tư</option><option value="RESTRICTED">Theo link/danh sách</option><option value="PUBLIC">Mọi giảng viên</option></select></label><div className="flex justify-end gap-2"><button onClick={() => setShowCreate(false)} className="px-4 py-2">Hủy</button><button disabled={busy === 'create'} onClick={createTemplate} className="px-5 py-2 bg-brand-600 text-white rounded-xl font-bold">{busy === 'create' ? 'Đang lưu...' : 'Lưu XML'}</button></div></div></div>}
   </div>;
 }
-
