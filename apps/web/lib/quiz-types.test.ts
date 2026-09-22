@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   createEmptyQuestion,
+  hasQuestionContent,
+  normalizeQuestionContentBlocks,
   normalizeQuestionDraft,
   questionNeedsOptions,
   serializeQuestionDraft,
@@ -58,4 +60,52 @@ test('questionNeedsOptions only marks option-based interactions', () => {
   assert.equal(questionNeedsOptions('IMAGE_CHOICE'), true);
   assert.equal(questionNeedsOptions('ESSAY'), false);
   assert.equal(questionNeedsOptions('CODE'), false);
+});
+
+test('normalizeQuestionContentBlocks combines legacy text with media blocks', () => {
+  const actual = normalizeQuestionContentBlocks('Quan sát hình và trả lời', [
+    { id: 'image-1', type: 'image', url: 'https://example.com/cpu.png', alt: 'Bo mạch chủ' },
+  ]);
+
+  assert.deepEqual(actual, [
+    { id: 'legacy-text', type: 'text', text: 'Quan sát hình và trả lời' },
+    { id: 'image-1', type: 'image', url: 'https://example.com/cpu.png', alt: 'Bo mạch chủ' },
+  ]);
+});
+
+test('hasQuestionContent accepts text, image, or code and rejects empty blocks', () => {
+  assert.equal(hasQuestionContent({ content: 'Câu hỏi chữ' }), true);
+  assert.equal(hasQuestionContent({ content: '', content_blocks: [{ id: 'i', type: 'image', url: 'https://example.com/a.png' }] }), true);
+  assert.equal(hasQuestionContent({ content: '', content_blocks: [{ id: 'c', type: 'code', language: 'java', code: 'int total = 0;' }] }), true);
+  assert.equal(hasQuestionContent({ content: '  ', content_blocks: [{ id: 't', type: 'text', text: '  ' }] }), false);
+});
+
+test('serializeQuestionDraft preserves ordered rich content blocks', () => {
+  const draft = createEmptyQuestion();
+  draft.content = '';
+  draft.content_blocks = [
+    { id: 'image-1', type: 'image', url: 'https://example.com/diagram.png', alt: 'Sơ đồ' },
+    { id: 'code-1', type: 'code', language: 'typescript', code: 'const answer = 42;' },
+  ];
+
+  const actual = serializeQuestionDraft(draft, 0);
+
+  assert.equal(actual.content, '');
+  assert.deepEqual(actual.content_blocks, draft.content_blocks);
+});
+
+test('serializeQuestionDraft omits unfinished empty content blocks', () => {
+  const draft = createEmptyQuestion();
+  draft.content = 'Câu hỏi hợp lệ';
+  draft.content_blocks = [
+    { id: 'text-1', type: 'text', text: 'Câu hỏi hợp lệ' },
+    { id: 'image-empty', type: 'image', url: '', alt: '' },
+    { id: 'code-empty', type: 'code', language: 'javascript', code: '  ' },
+  ];
+
+  const actual = serializeQuestionDraft(draft, 0);
+
+  assert.deepEqual(actual.content_blocks, [
+    { id: 'text-1', type: 'text', text: 'Câu hỏi hợp lệ' },
+  ]);
 });

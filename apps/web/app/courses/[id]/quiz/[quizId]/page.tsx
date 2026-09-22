@@ -9,6 +9,8 @@ import { useModal } from '../../../../../lib/modal-context';
 import { HelpCircle, Clock, CheckCircle2, XCircle, ArrowLeft, RotateCcw, Award, CheckCheck, AlertTriangle, Shuffle, AlertCircle, Eye, Shield, Play } from 'lucide-react';
 import QuizStartConfirmModal from '../../../../../components/QuizStartConfirmModal';
 import QuestionResponseInput from '../../../../../components/QuestionResponseInput';
+import QuestionContentRenderer from '../../../../../components/QuestionContentRenderer';
+import type { QuestionContentBlock } from '../../../../../lib/quiz-types';
 
 interface PreparedOption {
   originalIndex: number;
@@ -26,7 +28,7 @@ interface PreparedQuestion {
   options: PreparedOption[];
   explanation?: string;
   correctAnswer?: string;
-  contentBlocks?: Array<Record<string, any>>;
+  contentBlocks?: QuestionContentBlock[];
   interactionConfig?: Record<string, any>;
   answerKey?: Record<string, any>;
   points?: number;
@@ -114,7 +116,7 @@ export default function QuizTakePage() {
         options: finalOptions,
         explanation: q.explanation,
         correctAnswer: q.correct_answer || q.correctAnswer,
-        contentBlocks: q.content_blocks,
+        contentBlocks: Array.isArray(q.content_blocks) ? q.content_blocks : undefined,
         interactionConfig: q.interaction_config || {},
         answerKey: q.answer_key,
         points: q.points || 1,
@@ -816,12 +818,7 @@ export default function QuizTakePage() {
                       </span>
                     )}
                   </div>
-                  <h3 className="font-bold text-sm sm:text-base text-slate-900 leading-snug">
-                    {q.content}
-                  </h3>
-                  {q.contentBlocks?.filter((block) => block.type === 'image').map((block) => (
-                    <img key={block.id} src={block.url} alt={block.alt || q.content} className="mt-3 max-h-80 max-w-full rounded-2xl border border-slate-200 object-contain" />
-                  ))}
+                  <QuestionContentRenderer content={q.content} blocks={q.contentBlocks} />
                 </div>
 
                 {result && (

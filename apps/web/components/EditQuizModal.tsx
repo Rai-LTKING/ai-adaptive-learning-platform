@@ -24,7 +24,7 @@ import { fetchApi } from '../lib/api';
 import { useModal } from '../lib/modal-context';
 import QuizBlueprintEditor from './QuizBlueprintEditor';
 import QuizQuestionEditorCard from './QuizQuestionEditorCard';
-import { createEmptyQuestion, normalizeQuestionDraft, questionNeedsOptions, QuestionDraft, serializeQuestionDraft } from '../lib/quiz-types';
+import { createEmptyQuestion, hasQuestionContent, normalizeQuestionDraft, questionNeedsOptions, QuestionDraft, serializeQuestionDraft } from '../lib/quiz-types';
 export type { QuestionDraft } from '../lib/quiz-types';
 
 interface EditQuizModalProps {
@@ -357,7 +357,7 @@ export default function EditQuizModal({
     // Validate questions
     for (let i = 0; i < questions.length; i++) {
       const q = questions[i];
-      if (!q.content.trim()) {
+      if (!hasQuestionContent(q)) {
         setError(`Vui lòng nhập nội dung câu hỏi số ${i + 1}.`);
         setActiveTab('questions');
         return;
@@ -416,7 +416,7 @@ export default function EditQuizModal({
         if (e.target === e.currentTarget) handleCloseModal();
       }}
     >
-      <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in duration-150">
+      <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in duration-150">
         
         {/* Modal Header */}
         <div className="p-5 bg-gradient-to-r from-slate-50 to-slate-100/70 border-b border-slate-200 flex items-center justify-between">
@@ -586,9 +586,6 @@ export default function EditQuizModal({
                             0% Điểm
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                          Luyện tập củng cố kiến thức, không tính vào điểm tổng kết môn học.
-                        </p>
                       </button>
 
                       <button
@@ -609,9 +606,6 @@ export default function EditQuizModal({
                             TB chiếm 20%
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                          Nhiều cột điểm, hệ thống tự động tính trung bình cộng chiếm 20% tổng kết.
-                        </p>
                       </button>
 
                       <button
@@ -632,9 +626,6 @@ export default function EditQuizModal({
                             Duy nhất 1 bài (30%)
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                          Đánh giá giữa kỳ quan trọng, chiếm 30% tổng kết môn (mỗi môn chỉ có 1 bài).
-                        </p>
                       </button>
 
                       <button
@@ -655,9 +646,6 @@ export default function EditQuizModal({
                             Duy nhất 1 bài (50%)
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                          Đánh giá cuối kỳ chiếm 50% tổng kết. Bắt buộc có điểm bài này để tổng kết môn.
-                        </p>
                       </button>
                     </div>
                   </div>
@@ -675,9 +663,6 @@ export default function EditQuizModal({
                         onChange={e => setStartDate(e.target.value)}
                         className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                       />
-                      <span className="text-[10px] text-slate-400 mt-1 block">
-                        Trước thời điểm này, học viên chưa thể vào làm bài
-                      </span>
                     </div>
 
                     <div>
@@ -692,9 +677,6 @@ export default function EditQuizModal({
                         onChange={e => setDueDate(e.target.value)}
                         className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                       />
-                      <span className="text-[10px] text-slate-400 mt-1 block">
-                        Sau thời điểm này, hệ thống sẽ tự động khóa đề thi
-                      </span>
                     </div>
                   </div>
 
@@ -710,9 +692,6 @@ export default function EditQuizModal({
                           {shuffleOptions && (
                             <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700">BẬT</span>
                           )}
-                        </span>
-                        <span className="text-[11px] text-slate-500 block">
-                          Tự động đảo ngẫu nhiên thứ tự các phương án A, B, C, D khi học viên vào làm bài để chống nhìn bài
                         </span>
                       </div>
                     </div>
@@ -743,9 +722,6 @@ export default function EditQuizModal({
                             ) : (
                               <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-200 text-slate-700">CHỈ 1 LẦN</span>
                             )}
-                          </span>
-                          <span className="text-[11px] text-slate-500 block">
-                            Quy định học viên có thể làm lại bài kiểm tra này hay chỉ được làm đúng 1 lần duy nhất
                           </span>
                         </div>
                       </div>
@@ -790,14 +766,9 @@ export default function EditQuizModal({
             {activeTab === 'questions' && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <div>
-                    <h4 className="font-black text-slate-900 text-sm">
-                      Danh Sách Câu Hỏi ({questions.length})
-                    </h4>
-                    <p className="text-[11px] text-slate-500">
-                      Chỉnh sửa trực tiếp nội dung câu hỏi, 4 phương án lựa chọn và đáp án đúng
-                    </p>
-                  </div>
+                  <h4 className="font-black text-slate-900 text-sm">
+                    Câu hỏi ({questions.length})
+                  </h4>
 
                   <button
                     type="button"

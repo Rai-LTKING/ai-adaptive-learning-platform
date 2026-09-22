@@ -21,6 +21,11 @@ export const QUESTION_TYPE_OPTIONS = [
 
 export type QuestionType = typeof QUESTION_TYPE_OPTIONS[number][0];
 
+export type QuestionContentBlock =
+  | { id: string; type: 'text'; text: string }
+  | { id: string; type: 'image'; url: string; alt?: string; width?: number; height?: number }
+  | { id: string; type: 'code'; language: string; code: string };
+
 export interface QuestionDraft {
   content: string;
   type: QuestionType;
@@ -30,7 +35,7 @@ export interface QuestionDraft {
   answer_key: Record<string, any>;
   interaction_config: Record<string, any>;
   grading_config: Record<string, any>;
-  content_blocks?: Array<Record<string, any>>;
+  content_blocks?: QuestionContentBlock[];
   explanation: string;
   points: number;
   bloom_level?: string | null;
@@ -38,6 +43,39 @@ export interface QuestionDraft {
   topic_id?: string | null;
   learning_outcome_id?: string | null;
   bank_revision_id?: string | null;
+}
+
+function isQuestionContentBlock(value: unknown): value is QuestionContentBlock {
+  if (!value || typeof value !== 'object') return false;
+  const block = value as Record<string, unknown>;
+  if (typeof block.id !== 'string') return false;
+  if (block.type === 'text') return typeof block.text === 'string';
+  if (block.type === 'image') return typeof block.url === 'string';
+  if (block.type === 'code') return typeof block.language === 'string' && typeof block.code === 'string';
+  return false;
+}
+
+export function normalizeQuestionContentBlocks(content: string, blocks: unknown): QuestionContentBlock[] {
+  const normalized = Array.isArray(blocks) ? blocks.filter(isQuestionContentBlock) : [];
+  const legacyText = content.trim();
+  const alreadyIncluded = normalized.some((block) => block.type === 'text' && block.text.trim() === legacyText);
+  return legacyText && !alreadyIncluded
+    ? [{ id: 'legacy-text', type: 'text', text: content }, ...normalized]
+    : normalized;
+}
+
+export function hasQuestionContent(question: Pick<QuestionDraft, 'content' | 'content_blocks'> | { content?: string; content_blocks?: unknown }): boolean {
+  if (question.content?.trim()) return true;
+  return normalizeQuestionContentBlocks('', question.content_blocks).some((block) => {
+    if (block.type === 'text') return Boolean(block.text.trim());
+    if (block.type === 'code') return Boolean(block.code.trim());
+    return Boolean(block.url.trim());
+  });
+}
+
+export function withQuestionContentBlocks(question: QuestionDraft, blocks: QuestionContentBlock[]): QuestionDraft {
+  const primaryText = blocks.find((block): block is Extract<QuestionContentBlock, { type: 'text' }> => block.type === 'text' && Boolean(block.text.trim()));
+  return { ...question, content: primaryText?.text || '', content_blocks: blocks };
 }
 
 export function createEmptyQuestion(type: QuestionType = 'SINGLE_CHOICE'): QuestionDraft {
@@ -62,6 +100,7 @@ export function createEmptyQuestion(type: QuestionType = 'SINGLE_CHOICE'): Quest
     answer_key: answerKey,
     interaction_config: {},
     grading_config: type === 'RATING' || type === 'LIKERT' ? { scored: false } : { partialCredit: true },
+    content_blocks: [{ id: 'text-1', type: 'text', text: '' }],
     explanation: '',
     points: 1,
   };
@@ -75,6 +114,7 @@ export function normalizeQuestionDraft(input: any): QuestionDraft {
     : base.options;
   const answerKey = input.answer_key || base.answer_key;
   const correctAnswer = input.correct_answer || answerKey.optionId || answerKey.value || base.correct_answer;
+  const content = String(input.content || '');
   return {
     ...base,
     ...input,
@@ -85,14 +125,21 @@ export function normalizeQuestionDraft(input: any): QuestionDraft {
     answer_key: answerKey,
     interaction_config: input.interaction_config || {},
     grading_config: input.grading_config || base.grading_config,
+    content,
+    content_blocks: normalizeQuestionContentBlocks(content, input.content_blocks),
     points: Number(input.points) || 1,
   };
 }
 
 export function serializeQuestionDraft(question: QuestionDraft, orderIndex: number) {
+  const contentBlocks = normalizeQuestionContentBlocks(question.content, question.content_blocks).filter((block) => {
+    if (block.type === 'text') return Boolean(block.text.trim());
+    if (block.type === 'code') return Boolean(block.code.trim());
+    return Boolean(block.url.trim());
+  });
   return {
     content: question.content.trim(),
-    content_blocks: question.content_blocks,
+    content_blocks: contentBlocks.length ? contentBlocks : undefined,
     type: question.type,
     options: question.options.map((text, index) => ({ id: String.fromCharCode(65 + index), text: text.trim(), imageUrl: question.interaction_config?.optionImages?.[index] || undefined })),
     correct_answer: question.correct_answer,

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { createEmptyQuestion, QUESTION_TYPE_OPTIONS, QuestionDraft, QuestionType } from '../lib/quiz-types';
+import { QuestionDraft } from '../lib/quiz-types';
 
 interface Props {
   question: QuestionDraft;
@@ -15,25 +15,11 @@ const ids = (count: number) => Array.from({ length: count }, (_, index) => Strin
 export default function QuestionTypeEditor({ question, onChange }: Props) {
   const fieldId = React.useId();
   const update = (patch: Partial<QuestionDraft>) => onChange({ ...question, ...patch });
-  const changeType = (type: QuestionType) => update({ ...createEmptyQuestion(type), content: question.content, explanation: question.explanation, points: question.points, type });
   const updateOption = (index: number, value: string) => update({ options: question.options.map((option, optionIndex) => optionIndex === index ? value : option) });
   const choiceType = ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'DROPDOWN', 'IMAGE_CHOICE'].includes(question.type);
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px] gap-2">
-        <label className="text-[11px] font-bold text-slate-600">
-          Loại câu hỏi
-          <select value={question.type} onChange={(event) => changeType(event.target.value as QuestionType)} className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs">
-            {QUESTION_TYPE_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-        <label className="text-[11px] font-bold text-slate-600">
-          Điểm
-          <input type="number" min="0.1" step="0.1" value={question.points} onChange={(event) => update({ points: Number(event.target.value) })} className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" />
-        </label>
-      </div>
-
       {choiceType && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -75,7 +61,7 @@ export default function QuestionTypeEditor({ question, onChange }: Props) {
       )}
 
       {(question.type === 'SHORT_ANSWER' || question.type === 'FILL_BLANK') && (
-        <label className="block text-[11px] font-bold text-slate-600">Các đáp án chấp nhận, mỗi dòng một đáp án
+        <label className="block text-[11px] font-bold text-slate-600">Đáp án chấp nhận (mỗi dòng một đáp án)
           <textarea rows={3} value={(question.answer_key.acceptedAnswers || question.answer_key.blanks?.[0]?.acceptedAnswers || []).join('\n')} onChange={(event) => {
             const acceptedAnswers = lines(event.target.value);
             update({ answer_key: question.type === 'FILL_BLANK' ? { blanks: [{ id: 'blank-1', acceptedAnswers }] } : { acceptedAnswers } });
@@ -94,7 +80,7 @@ export default function QuestionTypeEditor({ question, onChange }: Props) {
       )}
 
       {(question.type === 'MATCHING' || question.type === 'DRAG_DROP') && (
-        <label className="block text-[11px] font-bold text-slate-600">Mỗi dòng theo dạng “vế trái =&gt; vế phải”
+        <label className="block text-[11px] font-bold text-slate-600">Cặp ghép (vế trái =&gt; vế phải)
           <textarea rows={4} value={(question.answer_key.pairs || question.answer_key.placements || []).map((pair: any) => `${pair.leftText || pair.leftId} => ${pair.rightText || pair.rightId}`).join('\n')} onChange={(event) => {
             const pairs = lines(event.target.value).map((line, index) => { const [left, right] = line.split('=>').map((part) => part.trim()); return { leftId: `left-${index + 1}`, rightId: `right-${index + 1}`, leftText: left || '', rightText: right || '' }; });
             update({ interaction_config: { pairs }, answer_key: { pairs: pairs.map(({ leftId, rightId }) => ({ leftId, rightId })) } });
@@ -103,7 +89,7 @@ export default function QuestionTypeEditor({ question, onChange }: Props) {
       )}
 
       {question.type === 'ORDERING' && (
-        <label className="block text-[11px] font-bold text-slate-600">Các mục theo đúng thứ tự, mỗi dòng một mục
+        <label className="block text-[11px] font-bold text-slate-600">Thứ tự đúng (mỗi dòng một mục)
           <textarea rows={4} value={question.options.join('\n')} onChange={(event) => { const options = lines(event.target.value); update({ options, answer_key: { order: ids(options.length) }, interaction_config: { items: options.map((text, index) => ({ id: ids(options.length)[index], text })) } }); }} className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" />
         </label>
       )}
@@ -137,7 +123,7 @@ export default function QuestionTypeEditor({ question, onChange }: Props) {
 
       {(question.type === 'ESSAY' || question.type === 'FILE_UPLOAD') && (
         <div className="space-y-2">
-          {question.type === 'ESSAY' ? <textarea rows={3} value={(question.grading_config.rubric || []).join('\n')} onChange={(event) => update({ grading_config: { ...question.grading_config, mode: 'MANUAL', rubric: lines(event.target.value) } })} placeholder="Các tiêu chí rubric, mỗi dòng một tiêu chí" className="w-full px-3 py-2 border rounded-xl text-xs" />
+          {question.type === 'ESSAY' ? <textarea rows={3} value={(question.grading_config.rubric || []).join('\n')} onChange={(event) => update({ grading_config: { ...question.grading_config, mode: 'MANUAL', rubric: lines(event.target.value) } })} placeholder="Rubric (mỗi dòng một tiêu chí)" className="w-full px-3 py-2 border rounded-xl text-xs" />
             : <div className="grid grid-cols-2 gap-2"><input value={(question.interaction_config.allowedExtensions || ['pdf', 'docx', 'java']).join(',')} onChange={(event) => update({ interaction_config: { ...question.interaction_config, allowedExtensions: event.target.value.split(',').map((value) => value.trim()).filter(Boolean) } })} placeholder="pdf,docx,java" className="px-3 py-2 border rounded-xl text-xs" /><input type="number" value={question.interaction_config.maxSizeMb || 25} onChange={(event) => update({ interaction_config: { ...question.interaction_config, maxSizeMb: Number(event.target.value) } })} placeholder="MB tối đa" className="px-3 py-2 border rounded-xl text-xs" /></div>}
         </div>
       )}

@@ -25,17 +25,24 @@ export type ModernQuestionType = (typeof QUESTION_TYPES)[number];
 
 export type RichContentBlock =
   | { id: string; type: 'text'; text: string }
-  | { id: string; type: 'image'; url: string; alt?: string; width?: number; height?: number };
+  | { id: string; type: 'image'; url: string; alt?: string; width?: number; height?: number }
+  | { id: string; type: 'code'; language: string; code: string };
 
 export const richContentBlockSchema = z.discriminatedUnion('type', [
-  z.object({ id: z.string().min(1), type: z.literal('text'), text: z.string() }),
+  z.object({ id: z.string().min(1), type: z.literal('text'), text: z.string().max(20_000) }),
   z.object({
     id: z.string().min(1),
     type: z.literal('image'),
     url: z.string().url(),
-    alt: z.string().optional(),
+    alt: z.string().max(500).optional(),
     width: z.number().positive().optional(),
     height: z.number().positive().optional(),
+  }),
+  z.object({
+    id: z.string().min(1),
+    type: z.literal('code'),
+    language: z.string().trim().min(1).max(50),
+    code: z.string().max(100_000),
   }),
 ]);
 
@@ -51,7 +58,7 @@ export const questionInputSchema = taxonomySchema.extend({
   id: z.string().uuid().optional(),
   bank_revision_id: z.string().uuid().optional().nullable(),
   type: z.enum(QUESTION_TYPES).default('SINGLE_CHOICE'),
-  content: z.string().trim().min(1),
+  content: z.string().trim().max(20_000).default(''),
   content_blocks: z.array(richContentBlockSchema).optional().nullable(),
   options: z.array(z.union([
     z.string(),
@@ -69,6 +76,19 @@ export const questionInputSchema = taxonomySchema.extend({
   points: z.number().positive().max(1000).default(1),
   order_index: z.number().int().min(0).optional(),
 }).superRefine((question, ctx) => {
+  const hasMeaningfulBlock = question.content_blocks?.some((block) => {
+    if (block.type === 'text') return Boolean(block.text.trim());
+    if (block.type === 'code') return Boolean(block.code.trim());
+    return Boolean(block.url);
+  });
+  if (!question.content.trim() && !hasMeaningfulBlock) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['content'],
+      message: 'Question content must include text, image, or code.',
+    });
+  }
+
   const needsOptions: ModernQuestionType[] = [
     'SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'DROPDOWN', 'IMAGE_CHOICE',
   ];
@@ -135,4 +155,3 @@ export function toLegacyCorrectAnswer(answerKey: Record<string, unknown> | null 
   }
   return null;
 }
-

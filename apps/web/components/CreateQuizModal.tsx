@@ -29,7 +29,8 @@ import { fetchApi, parseQuizFileApi } from '../lib/api';
 import { useModal } from '../lib/modal-context';
 import QuestionBankPicker from './QuestionBankPicker';
 import QuizQuestionEditorCard from './QuizQuestionEditorCard';
-import { createEmptyQuestion, normalizeQuestionDraft, questionNeedsOptions, QuestionDraft, serializeQuestionDraft } from '../lib/quiz-types';
+import QuestionContentEditor from './QuestionContentEditor';
+import { createEmptyQuestion, hasQuestionContent, normalizeQuestionDraft, questionNeedsOptions, QuestionDraft, serializeQuestionDraft } from '../lib/quiz-types';
 export type { QuestionDraft } from '../lib/quiz-types';
 
 export interface ParsedQuestionItem {
@@ -39,6 +40,7 @@ export interface ParsedQuestionItem {
   options: string[];
   correct_answer: string | null;
   explanation: string;
+  content_blocks?: QuestionDraft['content_blocks'];
   detectionMethod: 'BOLD_FORMAT' | 'UNDERLINE_FORMAT' | 'COLOR_FORMAT' | 'HIGHLIGHT_FORMAT' | 'KEYWORD_SYNTAX' | 'ANSWER_KEY_TABLE' | 'DEFAULT_FALLBACK' | 'MANUAL_REQUIRED' | 'MANUAL_CONFIRMED';
   status: 'VALID' | 'WARNING' | 'INVALID';
   warnings: string[];
@@ -124,7 +126,7 @@ export default function CreateQuizModal({
       const rawDraft = localStorage.getItem(draftKey);
       if (rawDraft) {
         const draft = JSON.parse(rawDraft);
-        if (draft && (draft.title || (Array.isArray(draft.questions) && draft.questions.some((q: any) => q.content || q.options?.some((o: string) => o))))) {
+        if (draft && (draft.title || (Array.isArray(draft.questions) && draft.questions.some((q: QuestionDraft) => hasQuestionContent(q) || q.options?.some((o: string) => o))))) {
           if (draft.title !== undefined) setTitle(draft.title);
           if (draft.timeLimit !== undefined) setTimeLimit(draft.timeLimit);
           if (draft.passPercentage !== undefined) setPassPercentage(draft.passPercentage);
@@ -149,7 +151,7 @@ export default function CreateQuizModal({
   const handleSaveDraft = (silent = false) => {
     const hasAnyContent = Boolean(
       title.trim() || 
-      questions.some(q => q.content.trim() || q.options.some(o => o.trim())) ||
+      questions.some(q => hasQuestionContent(q) || q.options.some(o => o.trim())) ||
       questions.length > 1
     );
 
@@ -213,7 +215,7 @@ export default function CreateQuizModal({
   const handleCloseModal = () => {
     const hasAnyContent = Boolean(
       title.trim() || 
-      questions.some(q => q.content.trim() || q.options.some(o => o.trim())) ||
+      questions.some(q => hasQuestionContent(q) || q.options.some(o => o.trim())) ||
       questions.length > 1
     );
 
@@ -386,16 +388,14 @@ export default function CreateQuizModal({
     });
   };
 
-  const handleQuickChangeContent = (qIdx: number, val: string) => {
-    setQuestions(prev =>
-      prev.map((q, i) => (i === qIdx ? { ...q, content: val } : q))
-    );
-    setParsedPreviewQuestions(prev =>
-      prev.map((q, i) => (i === qIdx ? { ...q, content: val } : q))
-    );
-    setParsedItems(prev =>
-      prev.map((item, i) => (i === qIdx ? { ...item, content: val } : item))
-    );
+  const handleQuickChangeQuestionContent = (qIdx: number, nextQuestion: QuestionDraft) => {
+    setQuestions(prev => prev.map((question, index) => index === qIdx ? nextQuestion : question));
+    setParsedPreviewQuestions(prev => prev.map((question, index) => index === qIdx ? nextQuestion : question));
+    setParsedItems(prev => prev.map((item, index) => index === qIdx ? {
+      ...item,
+      content: nextQuestion.content,
+      content_blocks: nextQuestion.content_blocks,
+    } : item));
   };
 
   const handleQuickChangeOption = (qIdx: number, optIdx: number, val: string) => {
@@ -686,7 +686,7 @@ export default function CreateQuizModal({
     // Validate questions
     for (let i = 0; i < questions.length; i++) {
       const q = questions[i];
-      if (!q.content.trim()) {
+      if (!hasQuestionContent(q)) {
         setError(`Câu hỏi số ${i + 1} chưa có nội dung.`);
         return;
       }
@@ -757,7 +757,7 @@ export default function CreateQuizModal({
         if (e.target === e.currentTarget) handleCloseModal();
       }}
     >
-      <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header */}
         <div className="p-5 bg-gradient-to-r from-slate-50 to-slate-100/70 border-b border-slate-200 flex items-center justify-between">
@@ -933,9 +933,6 @@ export default function CreateQuizModal({
                         0% Điểm
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                      Luyện tập củng cố kiến thức, không tính vào điểm tổng kết môn học.
-                    </p>
                   </button>
 
                   <button
@@ -956,9 +953,6 @@ export default function CreateQuizModal({
                         TB chiếm 20%
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                      Nhiều cột điểm, hệ thống tự động tính trung bình cộng chiếm 20% tổng kết.
-                    </p>
                   </button>
 
                   <button
@@ -979,9 +973,6 @@ export default function CreateQuizModal({
                         Duy nhất 1 bài (30%)
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                      Đánh giá giữa kỳ quan trọng, chiếm 30% tổng kết môn (mỗi môn chỉ có 1 bài).
-                    </p>
                   </button>
 
                   <button
@@ -1002,9 +993,6 @@ export default function CreateQuizModal({
                         Duy nhất 1 bài (50%)
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                      Đánh giá cuối kỳ chiếm 50% tổng kết. Bắt buộc có điểm bài này để tổng kết môn.
-                    </p>
                   </button>
                 </div>
               </div>
@@ -1022,9 +1010,6 @@ export default function CreateQuizModal({
                     onChange={e => setStartDate(e.target.value)}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                   />
-                  <span className="text-[10px] text-slate-400 mt-1 block">
-                    Trước thời điểm này, học viên chưa thể vào làm bài
-                  </span>
                 </div>
 
                 <div>
@@ -1039,9 +1024,6 @@ export default function CreateQuizModal({
                     onChange={e => setDueDate(e.target.value)}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                   />
-                  <span className="text-[10px] text-slate-400 mt-1 block">
-                    Sau thời điểm này, hệ thống sẽ tự động đóng đề thi
-                  </span>
                 </div>
               </div>
 
@@ -1057,9 +1039,6 @@ export default function CreateQuizModal({
                       {shuffleOptions && (
                         <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700">BẬT</span>
                       )}
-                    </span>
-                    <span className="text-[11px] text-slate-500 block">
-                      Tự động đảo ngẫu nhiên thứ tự các phương án A, B, C, D khi học viên vào làm bài để chống nhìn bài
                     </span>
                   </div>
                 </div>
@@ -1090,9 +1069,6 @@ export default function CreateQuizModal({
                         ) : (
                           <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-200 text-slate-700">CHỈ 1 LẦN</span>
                         )}
-                      </span>
-                      <span className="text-[11px] text-slate-500 block">
-                        Quy định học viên có thể làm lại bài kiểm tra này nhiều lần hay chỉ được làm đúng 1 lần duy nhất
                       </span>
                     </div>
                   </div>
@@ -1131,14 +1107,9 @@ export default function CreateQuizModal({
 
             {/* Questions Section Header */}
             <div className="flex items-center justify-between pt-2">
-              <div>
-                <h4 className="font-black text-slate-900 text-sm">
-                  Danh Sách Câu Hỏi ({questions.length})
-                </h4>
-                <p className="text-[11px] text-slate-500">
-                  Tự nhập câu hỏi trực tiếp hoặc chuyển sang tab Import File để nạp hàng loạt.
-                </p>
-              </div>
+              <h4 className="font-black text-slate-900 text-sm">
+                Câu hỏi ({questions.length})
+              </h4>
 
               <div className="flex items-center gap-2">
                 <button
@@ -1199,7 +1170,7 @@ export default function CreateQuizModal({
 
         {activeTab === 'bank' && <QuestionBankPicker courseId={courseId} onAdd={(drafts) => {
           setQuestions((current) => {
-            const onlyEmptyDefault = current.length === 1 && !current[0].content.trim() && current[0].options.every((option) => !option.trim());
+            const onlyEmptyDefault = current.length === 1 && !hasQuestionContent(current[0]) && current[0].options.every((option) => !option.trim());
             return onlyEmptyDefault ? drafts : [...current, ...drafts];
           });
           setActiveTab('manual');
@@ -1598,19 +1569,10 @@ export default function CreateQuizModal({
                           </div>
                         )}
 
-                        {/* Content Textarea */}
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                            Nội dung câu hỏi:
-                          </label>
-                          <textarea
-                            rows={2}
-                            value={q.content}
-                            onChange={e => handleQuickChangeContent(idx, e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                            placeholder="Nhập nội dung câu hỏi..."
-                          />
-                        </div>
+                        <QuestionContentEditor
+                          question={q}
+                          onChange={(nextQuestion) => handleQuickChangeQuestionContent(idx, nextQuestion)}
+                        />
 
                         {/* Options with 1-Click Pill Correct Answer Selector */}
                         <div className="space-y-2">
