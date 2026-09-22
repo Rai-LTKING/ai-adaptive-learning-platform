@@ -27,8 +27,8 @@ import {
 } from 'lucide-react';
 import { fetchApi, parseQuizFileApi } from '../lib/api';
 import { useModal } from '../lib/modal-context';
-import QuestionTypeEditor from './QuestionTypeEditor';
 import QuestionBankPicker from './QuestionBankPicker';
+import QuizQuestionEditorCard from './QuizQuestionEditorCard';
 import { createEmptyQuestion, normalizeQuestionDraft, questionNeedsOptions, QuestionDraft, serializeQuestionDraft } from '../lib/quiz-types';
 export type { QuestionDraft } from '../lib/quiz-types';
 
@@ -1162,49 +1162,7 @@ export default function CreateQuizModal({
             {/* Questions List */}
             <div className="space-y-4">
               {questions.map((q, qIdx) => (
-                <div key={qIdx} className="p-4 bg-slate-50/70 border border-slate-200 rounded-2xl space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-black text-slate-800 text-xs flex items-center gap-1.5">
-                      <span className="w-5 h-5 rounded-full bg-brand-600 text-white flex items-center justify-center text-[10px]">
-                        {qIdx + 1}
-                      </span>
-                      Câu hỏi {qIdx + 1}
-                    </span>
-                    {questions.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveQuestion(qIdx)}
-                        className="text-rose-500 hover:text-rose-700 p-1 rounded-lg hover:bg-rose-50"
-                        title="Xóa câu hỏi này"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-
-                  <div>
-                    <textarea
-                      rows={2}
-                      required
-                      placeholder={`Nội dung câu hỏi ${qIdx + 1}...`}
-                      value={q.content}
-                      onChange={e => handleQuestionChange(qIdx, 'content', e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 font-medium"
-                    />
-                  </div>
-
-                  <QuestionTypeEditor question={q} onChange={(next) => setQuestions((current) => current.map((item, index) => index === qIdx ? next : item))} />
-
-                  <div>
-                    <input
-                      type="text"
-                      placeholder="Giải thích lý do đáp án đúng (tùy chọn)..."
-                      value={q.explanation}
-                      onChange={e => handleQuestionChange(qIdx, 'explanation', e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-[11px]"
-                    />
-                  </div>
-                </div>
+                <QuizQuestionEditorCard key={qIdx} question={q} index={qIdx} totalQuestions={questions.length} layout="create" onChange={(next) => setQuestions((current) => current.map((item, index) => index === qIdx ? next : item))} onRemove={() => handleRemoveQuestion(qIdx)} />
               ))}
             </div>
 

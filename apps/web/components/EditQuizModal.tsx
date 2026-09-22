@@ -22,8 +22,8 @@ import {
 } from 'lucide-react';
 import { fetchApi } from '../lib/api';
 import { useModal } from '../lib/modal-context';
-import QuestionTypeEditor from './QuestionTypeEditor';
 import QuizBlueprintEditor from './QuizBlueprintEditor';
+import QuizQuestionEditorCard from './QuizQuestionEditorCard';
 import { createEmptyQuestion, normalizeQuestionDraft, questionNeedsOptions, QuestionDraft, serializeQuestionDraft } from '../lib/quiz-types';
 export type { QuestionDraft } from '../lib/quiz-types';
 
@@ -811,53 +811,7 @@ export default function EditQuizModal({
 
                 <div className="space-y-4">
                   {questions.map((q, qIdx) => (
-                    <div
-                      key={qIdx}
-                      className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-slate-50 transition-colors space-y-3"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <span className="w-7 h-7 rounded-xl bg-brand-600 text-white font-black flex items-center justify-center text-xs shrink-0 shadow-xs">
-                          {qIdx + 1}
-                        </span>
-                        <div className="flex-1">
-                          <input
-                            type="text"
-                            required
-                            placeholder={`Nội dung câu hỏi ${qIdx + 1}...`}
-                            value={q.content}
-                            onChange={e => handleQuestionChange(qIdx, 'content', e.target.value)}
-                            className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-semibold text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveQuestion(qIdx)}
-                          className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors shrink-0"
-                          title="Xóa câu hỏi"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-
-                      {!contentLocked ? (
-                        <div className="pl-10"><QuestionTypeEditor question={q} onChange={(next) => setQuestions((current) => current.map((item, index) => index === qIdx ? next : item))} /></div>
-                      ) : (
-                        <div className="pl-10 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
-                          Quiz đã phát hành: nội dung được khóa để bảo toàn lịch sử bài làm. Có thể sửa đáp án sai bằng chức năng hiệu chỉnh đáp án.
-                        </div>
-                      )}
-
-                      {/* Explanation */}
-                      <div className="pl-10">
-                        <input
-                          type="text"
-                          placeholder="Giải thích lý do đáp án đúng (tùy chọn)..."
-                          value={q.explanation}
-                          onChange={e => handleQuestionChange(qIdx, 'explanation', e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-[11px]"
-                        />
-                      </div>
-                    </div>
+                    <QuizQuestionEditorCard key={qIdx} question={q} index={qIdx} totalQuestions={questions.length} layout="edit" contentLocked={contentLocked} onChange={(next) => setQuestions((current) => current.map((item, index) => index === qIdx ? next : item))} onRemove={() => handleRemoveQuestion(qIdx)} />
                   ))}
                 </div>
               </div>
