@@ -17,6 +17,8 @@ Phiên bản schema hiện tại là `1.0`. Các JSON có cấu trúc được �
 4. Khi phát hành, hệ thống khóa nội dung câu hỏi và lưu snapshot XML có checksum SHA-256 trên Cloudinary ở chế độ authenticated.
 5. Muốn sửa đáp án của đề đã phát hành, giảng viên phải dùng API sửa đáp án. Hệ thống lưu audit revision, chấm lại toàn bộ bài liên quan và thông báo cho học viên nếu điểm thay đổi.
 6. Giảng viên có thể đưa package vào ngân hàng ma trận với quyền `PRIVATE`, `RESTRICTED` hoặc `PUBLIC`. Người nhận tải XML hoặc sao chép thành một quiz độc lập trong khóa học của họ.
+7. Khi tạo quiz, giảng viên có thể chọn chia sẻ ngay vào ngân hàng chung (`PUBLIC`). Với quiz đã có, tab Ma trận & XML cho phép xuất package hoặc phát hành một phiên bản mới lên ngân hàng.
+8. Ngân hàng nhận trực tiếp file `quizPackage` XML. File được kiểm tra cấu trúc, phiên bản schema, câu hỏi và đáp án trước khi lưu thành snapshot để các giảng viên khác tải hoặc sao chép.
 
 ## Loại câu hỏi và chấm điểm
 
@@ -40,9 +42,10 @@ XML bị giới hạn 25 MB và 100.000 element. Parser từ chối `DOCTYPE`/`E
 ## API chính
 
 - `/api/quizzes/:id/blueprint`, `/validate`, `/publish`
-- `/api/quizzes/:id/export/blueprint`, `/export/package`, `/import/xml`
+- `/api/quizzes/:id/export/blueprint`, `/export/package`, `/import-xml`
 - `/api/question-bank`
 - `/api/quiz-templates`
+- `/api/quiz-templates/import-xml`
 - `/api/quizzes/:id/attempts/start`, `/api/quizzes/attempts/:attemptId/answers`, `/submit`
 - `/api/quizzes/attempts/:attemptId/answers/:answerId/grade`
 - `/api/quizzes/:quizId/questions/:questionId/answer-key`
@@ -60,4 +63,3 @@ npm run build --workspace=apps/web
 Không dùng `db:push` trên môi trường đã có dữ liệu cho thay đổi này. Migration `202609220001_quiz_redesign` chứa phần backfill quiz, câu hỏi và attempt cũ.
 
 Cloudinary là bắt buộc cho snapshot XML authenticated và ảnh DOCX. Judge0 là bắt buộc nếu có câu Code; khi Judge0 lỗi, attempt được đánh dấu `FAILED` cùng thông báo chấm lỗi thay vì tự cho điểm.
-

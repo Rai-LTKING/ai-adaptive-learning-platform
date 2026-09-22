@@ -128,10 +128,32 @@ export async function createQuizXmlSnapshot(quizId: string, kind: 'BLUEPRINT' | 
   });
 }
 
+export async function createUploadedQuizXmlSnapshot(xml: string, ownerId: string) {
+  const checksum = createHash('sha256').update(xml).digest('hex');
+  const fileName = `quiz_package_${Date.now()}.xml`;
+  const upload = await CloudinaryService.uploadBuffer(Buffer.from(xml, 'utf8'), {
+    folder: `quiz-xml/imports/${ownerId}`,
+    resource_type: 'raw',
+    delivery_type: 'authenticated',
+    public_id: fileName,
+    overwrite: false,
+  });
+
+  return prisma.quiz_Xml_Snapshots.create({
+    data: {
+      kind: 'QUIZ_PACKAGE',
+      version: 1,
+      storage_url: upload.secure_url,
+      storage_public_id: upload.public_id,
+      checksum,
+      byte_size: Buffer.byteLength(xml),
+    },
+  });
+}
+
 export async function downloadXmlSnapshot(publicId: string): Promise<Buffer> {
   const signedUrl = CloudinaryService.createSignedDownloadUrl(publicId, { resourceType: 'raw', deliveryType: 'authenticated' });
   const response = await fetch(signedUrl);
   if (!response.ok) throw new Error(`Unable to download XML snapshot (${response.status}).`);
   return Buffer.from(await response.arrayBuffer());
 }
-

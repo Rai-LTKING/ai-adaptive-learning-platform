@@ -1,14 +1,17 @@
 import { createHash, randomBytes } from 'crypto';
 import { Router } from 'express';
+import multer from 'multer';
 import { Role } from '@prisma/client';
 import { z } from 'zod';
 import { authenticateToken, AuthenticatedRequest, requireRole } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
-import { createQuizXmlSnapshot, downloadXmlSnapshot } from '../modules/quiz/quiz-snapshot.service';
+import { createQuizXmlSnapshot, createUploadedQuizXmlSnapshot, downloadXmlSnapshot } from '../modules/quiz/quiz-snapshot.service';
+import { inspectQuizTemplateXml } from '../modules/quiz/quiz-template.service';
 import { parseQuizPackageXml } from '../modules/quiz/quiz-xml.service';
 import { toLegacyCorrectAnswer } from '../modules/quiz/question.types';
 
 export const quizTemplateRouter = Router();
+const uploadXml = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
 quizTemplateRouter.use(authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]));
 
 const templateInputSchema = z.object({
@@ -21,6 +24,12 @@ const templateInputSchema = z.object({
 });
 
 const updateTemplateSchema = templateInputSchema.omit({ quiz_id: true }).partial();
+const uploadedTemplateSchema = z.object({
+  title: z.string().trim().min(3).max(200).optional(),
+  description: z.string().trim().max(5000).optional(),
+  subject: z.string().trim().max(200).optional(),
+  visibility: z.enum(['PRIVATE', 'RESTRICTED', 'PUBLIC']).default('PUBLIC'),
+});
 const linkHash = (token: string) => createHash('sha256').update(token).digest('hex');
 
 async function assertCourseOwner(courseId: string, user: NonNullable<AuthenticatedRequest['user']>) {
@@ -86,6 +95,32 @@ quizTemplateRouter.get('/', async (req: AuthenticatedRequest, res) => {
   return res.json({ success: true, data: { templates } });
 });
 
+quizTemplateRouter.post('/import-xml', uploadXml.single('file'), async (req: AuthenticatedRequest, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ success: false, message: 'An XML file is required.' });
+    if (!req.file.originalname.toLowerCase().endsWith('.xml')) return res.status(400).json({ success: false, message: 'Only .xml quiz packages are accepted.' });
+    const input = uploadedTemplateSchema.parse(req.body);
+    const inspected = inspectQuizTemplateXml(req.file.buffer);
+    const snapshot = await createUploadedQuizXmlSnapshot(inspected.canonicalXml, req.user!.id);
+    const template = await prisma.shared_Quiz_Templates.create({
+      data: {
+        owner_id: req.user!.id,
+        title: input.title || inspected.document.metadata.title,
+        description: input.description || inspected.document.metadata.description,
+        subject: input.subject || inspected.document.metadata.subject,
+        visibility: input.visibility,
+        tags: [],
+        versions: { create: { version: 1, xml_snapshot_id: snapshot.id, question_count: inspected.questionCount, total_points: inspected.totalPoints } },
+      },
+      include: { versions: true },
+    });
+    return res.status(201).json({ success: true, data: { template } });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
+    return res.status(400).json({ success: false, message: error.message });
+  }
+});
+
 quizTemplateRouter.post('/', async (req: AuthenticatedRequest, res) => {
   try {
     const input = templateInputSchema.parse(req.body);
@@ -98,6 +133,36 @@ quizTemplateRouter.post('/', async (req: AuthenticatedRequest, res) => {
     if (!quiz._count.questions) return res.status(400).json({ success: false, message: 'A shared quiz template must contain at least one question.' });
 
     const snapshot = await createQuizXmlSnapshot(quiz.id, 'QUIZ_PACKAGE');
+    const existing = await prisma.shared_Quiz_Templates.findFirst({
+      where: { owner_id: req.user!.id, source_quiz_id: quiz.id, status: 'ACTIVE' },
+    });
+    if (existing) {
+      const versionNumber = existing.current_version + 1;
+      const template = await prisma.$transaction(async (tx) => {
+        await tx.shared_Quiz_Template_Versions.create({
+          data: {
+            template_id: existing.id,
+            version: versionNumber,
+            xml_snapshot_id: snapshot.id,
+            question_count: quiz._count.questions,
+            total_points: quiz.total_points || quiz._count.questions,
+          },
+        });
+        return tx.shared_Quiz_Templates.update({
+          where: { id: existing.id },
+          data: {
+            title: input.title,
+            description: input.description,
+            subject: input.subject || quiz.course?.title,
+            tags: input.tags,
+            visibility: input.visibility,
+            current_version: versionNumber,
+          },
+          include: { versions: { orderBy: { version: 'desc' }, take: 1 } },
+        });
+      });
+      return res.json({ success: true, data: { template, updated: true } });
+    }
     const template = await prisma.shared_Quiz_Templates.create({
       data: {
         owner_id: req.user!.id,
@@ -351,4 +416,3 @@ quizTemplateRouter.patch('/:id/moderation', requireRole([Role.ADMIN]), async (re
   }
   return res.json({ success: true, data: { template } });
 });
-

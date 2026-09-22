@@ -90,6 +90,7 @@ export default function CreateQuizModal({
   const [dueDate, setDueDate] = useState('');
   const [allowRetake, setAllowRetake] = useState(true);
   const [maxAttempts, setMaxAttempts] = useState(0); // 0 = unlimited
+  const [shareToLibrary, setShareToLibrary] = useState(false);
 
   // Manual Form States
   const [questions, setQuestions] = useState<QuestionDraft[]>([createEmptyQuestion()]);
@@ -136,6 +137,7 @@ export default function CreateQuizModal({
           if (draft.dueDate !== undefined) setDueDate(draft.dueDate);
           if (draft.allowRetake !== undefined) setAllowRetake(Boolean(draft.allowRetake));
           if (draft.maxAttempts !== undefined) setMaxAttempts(draft.maxAttempts);
+          if (draft.shareToLibrary !== undefined) setShareToLibrary(Boolean(draft.shareToLibrary));
           if (Array.isArray(draft.questions) && draft.questions.length > 0) {
             setQuestions(draft.questions.map(normalizeQuestionDraft));
           }
@@ -170,6 +172,7 @@ export default function CreateQuizModal({
       dueDate,
       allowRetake,
       maxAttempts,
+      shareToLibrary,
       questions,
       activeTab,
       savedAt: Date.now()
@@ -202,6 +205,7 @@ export default function CreateQuizModal({
       setDueDate('');
       setAllowRetake(true);
       setMaxAttempts(0);
+      setShareToLibrary(false);
       setQuestions([
         createEmptyQuestion()
       ]);
@@ -231,6 +235,7 @@ export default function CreateQuizModal({
           dueDate,
           allowRetake,
           maxAttempts,
+          shareToLibrary,
           questions,
           activeTab,
           savedAt: Date.now()
@@ -734,6 +739,22 @@ export default function CreateQuizModal({
       });
 
       if (data.success) {
+        if (shareToLibrary) {
+          try {
+            await fetchApi('/quiz-templates', {
+              method: 'POST',
+              body: JSON.stringify({
+                quiz_id: data.data.quiz.id,
+                title: title.trim(),
+                visibility: 'PUBLIC',
+                tags: [],
+              }),
+            });
+            showAlert('Đã phát hành quiz và chia sẻ XML vào ngân hàng chung.', 'success');
+          } catch (shareError: any) {
+            showAlert(`Quiz đã được tạo nhưng chưa thể chia sẻ lên ngân hàng: ${shareError.message}`, 'warning');
+          }
+        }
         try {
           localStorage.removeItem(draftKey);
           setDraftSavedAt(null);
@@ -749,6 +770,11 @@ export default function CreateQuizModal({
       setSaving(false);
     }
   };
+
+  const shareToLibraryControl = <label className="flex items-start gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 cursor-pointer">
+    <input type="checkbox" checked={shareToLibrary} onChange={(event) => setShareToLibrary(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-indigo-300 text-indigo-600" />
+    <span><strong className="block text-xs text-indigo-950">Chia sẻ vào ngân hàng chung</strong><span className="mt-0.5 block text-[11px] text-indigo-700">Tạo gói XML công khai để các giảng viên khác có thể tải hoặc sao chép.</span></span>
+  </label>;
 
   return (
     <div 
@@ -1136,6 +1162,8 @@ export default function CreateQuizModal({
                 <QuizQuestionEditorCard key={qIdx} question={q} index={qIdx} totalQuestions={questions.length} layout="create" onChange={(next) => setQuestions((current) => current.map((item, index) => index === qIdx ? next : item))} onRemove={() => handleRemoveQuestion(qIdx)} />
               ))}
             </div>
+
+            {shareToLibraryControl}
 
             {/* Actions */}
             <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
@@ -1634,6 +1662,8 @@ export default function CreateQuizModal({
                 </div>
               </div>
             )}
+
+            {shareToLibraryControl}
 
             {/* Direct Submit Action */}
             <div className="flex items-center justify-between pt-4 border-t border-slate-100">

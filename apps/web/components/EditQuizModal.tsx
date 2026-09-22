@@ -787,7 +787,7 @@ export default function EditQuizModal({
               </div>
             )}
 
-            {activeTab === 'blueprint' && <QuizBlueprintEditor quizId={quiz.id} onPublished={() => setContentLocked(true)} />}
+            {activeTab === 'blueprint' && <QuizBlueprintEditor quizId={quiz.id} quizTitle={title} onPublished={() => setContentLocked(true)} />}
 
             {/* TAB 2: QUESTIONS */}
             {activeTab === 'questions' && (

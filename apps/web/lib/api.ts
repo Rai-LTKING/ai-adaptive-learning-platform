@@ -113,6 +113,28 @@ export async function parseQuizFileApi(file: File) {
   return data;
 }
 
+export async function uploadQuizTemplateXmlApi(file: File, metadata: {
+  title?: string;
+  description?: string;
+  subject?: string;
+  visibility: 'PRIVATE' | 'RESTRICTED' | 'PUBLIC';
+}) {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
+  const formData = new FormData();
+  formData.append('file', file);
+  Object.entries(metadata).forEach(([key, value]) => {
+    if (value) formData.append(key, value);
+  });
+  const response = await fetch(`${API_BASE_URL}/quiz-templates/import-xml`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData,
+  });
+  const data = await response.json();
+  if (!response.ok || !data.success) throw new Error(data.message || 'Không thể đưa XML vào ngân hàng đề.');
+  return data;
+}
+
 export const COLLAB_BASE_URL = process.env.NEXT_PUBLIC_COLLAB_URL || 'http://localhost:5002';
 
 export async function fetchCollabApi(endpoint: string, options: RequestInit = {}) {
