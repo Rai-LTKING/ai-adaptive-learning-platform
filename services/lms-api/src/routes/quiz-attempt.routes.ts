@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
 import { finalizeManualGrading, gradeAttempt, saveAttemptAnswers, startQuizAttempt } from '../modules/quiz/attempt.service';
-import { toLegacyCorrectAnswer } from '../modules/quiz/question.types';
+import { answerKeyCorrectionSchema, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
 import { createNotification } from '../services/notification.service';
 
 export const quizAttemptRouter = Router();
@@ -159,14 +159,18 @@ quizAttemptRouter.patch('/attempts/:attemptId/answers/:answerId/grade', async (r
 quizAttemptRouter.patch('/:quizId/questions/:questionId/answer-key', async (req: AuthenticatedRequest, res) => {
   try {
     if (req.user!.role !== Role.INSTRUCTOR && req.user!.role !== Role.ADMIN) return res.status(403).json({ success: false, message: 'Instructor access required.' });
-    const input = z.object({ answer_key: z.record(z.unknown()), reason: z.string().trim().min(10).max(2000) }).parse(req.body);
+    const input = answerKeyCorrectionSchema.parse(req.body);
     const question = await prisma.questions.findFirst({ where: { id: req.params.questionId, quiz_id: req.params.quizId }, include: { quiz: { include: { course: true } } } });
     if (!question) return res.status(404).json({ success: false, message: 'Question not found.' });
     if (req.user!.role !== Role.ADMIN && question.quiz.course?.instructor_id !== req.user!.id) return res.status(403).json({ success: false, message: 'You do not own this quiz.' });
     const attempts = await prisma.quiz_Attempts.findMany({ where: { quiz_id: question.quiz_id, status: { not: 'IN_PROGRESS' } }, select: { id: true, user_id: true, score: true } });
     await prisma.$transaction([
       prisma.answer_Key_Revisions.create({ data: { question_id: question.id, changed_by: req.user!.id, previous_key: (question.answer_key as Prisma.InputJsonValue) || Prisma.JsonNull, new_key: input.answer_key as Prisma.InputJsonValue, reason: input.reason, affected_attempts: attempts.length } }),
-      prisma.questions.update({ where: { id: question.id }, data: { answer_key: input.answer_key as Prisma.InputJsonValue, correct_answer: toLegacyCorrectAnswer(input.answer_key) } }),
+      prisma.questions.update({ where: { id: question.id }, data: {
+        answer_key: input.answer_key as Prisma.InputJsonValue,
+        correct_answer: toLegacyCorrectAnswer(input.answer_key),
+        ...(input.grading_config ? { grading_config: input.grading_config as Prisma.InputJsonValue } : {}),
+      } }),
     ]);
     const failures: Array<{ attemptId: string; message: string }> = [];
     for (const attempt of attempts) {

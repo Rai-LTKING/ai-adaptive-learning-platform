@@ -6,6 +6,7 @@ import {
   normalizeQuestionContentBlocks,
   normalizeQuestionDraft,
   questionNeedsOptions,
+  serializeAnswerCorrectionState,
   serializeQuestionDraft,
 } from './quiz-types';
 
@@ -108,4 +109,14 @@ test('serializeQuestionDraft omits unfinished empty content blocks', () => {
   assert.deepEqual(actual.content_blocks, [
     { id: 'text-1', type: 'text', text: 'Câu hỏi hợp lệ' },
   ]);
+});
+
+test('serializeAnswerCorrectionState tracks answer and grading changes only', () => {
+  const draft = createEmptyQuestion();
+  const original = serializeAnswerCorrectionState(draft);
+  const contentEdited = { ...draft, content: 'Nội dung mới' };
+
+  assert.equal(serializeAnswerCorrectionState(contentEdited), original);
+  assert.notEqual(serializeAnswerCorrectionState({ ...draft, answer_key: { optionId: 'B' } }), original);
+  assert.notEqual(serializeAnswerCorrectionState({ ...draft, grading_config: { partialCredit: false } }), original);
 });

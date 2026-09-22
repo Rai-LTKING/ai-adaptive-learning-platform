@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { questionInputSchema } from './question.types';
+import { answerKeyCorrectionSchema, questionInputSchema } from './question.types';
 
 const baseQuestion = {
   type: 'SINGLE_CHOICE' as const,
@@ -38,4 +38,16 @@ test('question schema rejects prompts without meaningful content', () => {
 
   assert.equal(result.success, false);
   if (!result.success) assert.match(result.error.issues[0].message, /text, image, or code/i);
+});
+
+test('answer key correction requires an audit reason and accepts grading changes', () => {
+  const correction = answerKeyCorrectionSchema.parse({
+    answer_key: { optionId: 'B' },
+    grading_config: { partialCredit: false },
+    reason: 'Đáp án công bố ban đầu bị chọn nhầm.',
+  });
+
+  assert.deepEqual(correction.answer_key, { optionId: 'B' });
+  assert.deepEqual(correction.grading_config, { partialCredit: false });
+  assert.equal(answerKeyCorrectionSchema.safeParse({ answer_key: { optionId: 'A' }, reason: 'ngắn' }).success, false);
 });

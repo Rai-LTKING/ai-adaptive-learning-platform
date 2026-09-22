@@ -27,6 +27,7 @@ export type QuestionContentBlock =
   | { id: string; type: 'code'; language: string; code: string };
 
 export interface QuestionDraft {
+  id?: string;
   content: string;
   type: QuestionType;
   options: string[];
@@ -76,6 +77,10 @@ export function hasQuestionContent(question: Pick<QuestionDraft, 'content' | 'co
 export function withQuestionContentBlocks(question: QuestionDraft, blocks: QuestionContentBlock[]): QuestionDraft {
   const primaryText = blocks.find((block): block is Extract<QuestionContentBlock, { type: 'text' }> => block.type === 'text' && Boolean(block.text.trim()));
   return { ...question, content: primaryText?.text || '', content_blocks: blocks };
+}
+
+export function serializeAnswerCorrectionState(question: Pick<QuestionDraft, 'answer_key' | 'grading_config'>): string {
+  return JSON.stringify({ answer_key: question.answer_key, grading_config: question.grading_config });
 }
 
 export function createEmptyQuestion(type: QuestionType = 'SINGLE_CHOICE'): QuestionDraft {

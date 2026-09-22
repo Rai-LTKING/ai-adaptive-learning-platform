@@ -42,7 +42,11 @@ export default function QuizQuestionEditorCard({
 
         <QuestionContentEditor question={question} disabled={contentLocked} onChange={onChange} />
 
-        {!contentLocked ? <div className="pt-3 border-t"><p className="mb-2 text-[11px] font-black uppercase tracking-wide text-slate-500">Đáp án & chấm điểm</p><QuestionTypeEditor question={question} onChange={onChange} /></div> : <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">Quiz đã phát hành nên nội dung được khóa.</div>}
+        <div className="pt-3 border-t">
+          <p className="mb-2 text-[11px] font-black uppercase tracking-wide text-slate-500">{contentLocked ? 'Hiệu chỉnh đáp án' : 'Đáp án & chấm điểm'}</p>
+          <QuestionTypeEditor question={question} answerOnly={contentLocked} onChange={onChange} />
+          {contentLocked && <p className="mt-2 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5">Nội dung và lựa chọn được khóa. Đáp án mới sẽ được lưu lịch sử và dùng để chấm lại các lượt đã nộp.</p>}
+        </div>
 
         <details className="group rounded-xl border border-slate-200 bg-white"><summary className="cursor-pointer px-3 py-2 text-[11px] font-bold text-slate-600">Giải thích đáp án (tùy chọn)</summary><div className="px-3 pb-3"><textarea disabled={contentLocked} rows={2} aria-label={`Giải thích câu ${index + 1}`} value={question.explanation} onChange={(event) => update({ explanation: event.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs disabled:bg-slate-100" /></div></details>
       </div>

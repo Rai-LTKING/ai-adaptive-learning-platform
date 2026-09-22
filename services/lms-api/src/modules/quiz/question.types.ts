@@ -46,6 +46,12 @@ export const richContentBlockSchema = z.discriminatedUnion('type', [
   }),
 ]);
 
+export const answerKeyCorrectionSchema = z.object({
+  answer_key: z.record(z.unknown()),
+  grading_config: z.record(z.unknown()).optional(),
+  reason: z.string().trim().min(10).max(2000),
+});
+
 const taxonomySchema = z.object({
   topic_id: z.string().uuid().optional().nullable(),
   learning_outcome_id: z.string().uuid().optional().nullable(),

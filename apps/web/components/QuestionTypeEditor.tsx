@@ -6,13 +6,14 @@ import { QuestionDraft } from '../lib/quiz-types';
 
 interface Props {
   question: QuestionDraft;
+  answerOnly?: boolean;
   onChange: (question: QuestionDraft) => void;
 }
 
 const lines = (value: string) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 const ids = (count: number) => Array.from({ length: count }, (_, index) => String.fromCharCode(65 + index));
 
-export default function QuestionTypeEditor({ question, onChange }: Props) {
+export default function QuestionTypeEditor({ question, answerOnly = false, onChange }: Props) {
   const fieldId = React.useId();
   const update = (patch: Partial<QuestionDraft>) => onChange({ ...question, ...patch });
   const updateOption = (index: number, value: string) => update({ options: question.options.map((option, optionIndex) => optionIndex === index ? value : option) });
@@ -24,7 +25,7 @@ export default function QuestionTypeEditor({ question, onChange }: Props) {
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase text-slate-500">Lựa chọn và đáp án</span>
-            <button type="button" onClick={() => update({ options: [...question.options, ''] })} className="text-[11px] font-bold text-brand-600 flex items-center gap-1"><Plus className="w-3 h-3" /> Thêm lựa chọn</button>
+            {!answerOnly && <button type="button" onClick={() => update({ options: [...question.options, ''] })} className="text-[11px] font-bold text-brand-600 flex items-center gap-1"><Plus className="w-3 h-3" /> Thêm lựa chọn</button>}
           </div>
           {question.options.map((option, index) => {
             const id = String.fromCharCode(65 + index);
@@ -43,9 +44,9 @@ export default function QuestionTypeEditor({ question, onChange }: Props) {
                   }}
                 />
                 <span className="w-5 font-black text-xs">{id}</span>
-                <input value={option} onChange={(event) => updateOption(index, event.target.value)} placeholder={`Lựa chọn ${id}`} className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" />
-                {question.type === 'IMAGE_CHOICE' && <input value={question.interaction_config?.optionImages?.[index] || ''} onChange={(event) => update({ interaction_config: { ...question.interaction_config, optionImages: { ...(question.interaction_config.optionImages || {}), [index]: event.target.value } } })} placeholder="URL ảnh" className="w-40 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" />}
-                {question.options.length > 2 && <button type="button" onClick={() => update({ options: question.options.filter((_, i) => i !== index) })} className="text-rose-500"><Trash2 className="w-4 h-4" /></button>}
+                <input disabled={answerOnly} value={option} onChange={(event) => updateOption(index, event.target.value)} placeholder={`Lựa chọn ${id}`} className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs disabled:bg-slate-100 disabled:text-slate-600" />
+                {question.type === 'IMAGE_CHOICE' && !answerOnly && <input value={question.interaction_config?.optionImages?.[index] || ''} onChange={(event) => update({ interaction_config: { ...question.interaction_config, optionImages: { ...(question.interaction_config.optionImages || {}), [index]: event.target.value } } })} placeholder="URL ảnh" className="w-40 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" />}
+                {!answerOnly && question.options.length > 2 && <button type="button" onClick={() => update({ options: question.options.filter((_, i) => i !== index) })} className="text-rose-500"><Trash2 className="w-4 h-4" /></button>}
               </div>
             );
           })}
@@ -79,7 +80,13 @@ export default function QuestionTypeEditor({ question, onChange }: Props) {
         </div>
       )}
 
-      {(question.type === 'MATCHING' || question.type === 'DRAG_DROP') && (
+      {(question.type === 'MATCHING' || question.type === 'DRAG_DROP') && answerOnly && (
+        <label className="block text-[11px] font-bold text-slate-600">Ánh xạ đáp án (JSON)
+          <textarea key={JSON.stringify(question.answer_key)} rows={4} defaultValue={JSON.stringify(question.answer_key, null, 2)} onBlur={(event) => { try { update({ answer_key: JSON.parse(event.target.value) }); } catch { event.currentTarget.setCustomValidity('JSON đáp án không hợp lệ.'); event.currentTarget.reportValidity(); } }} onInput={(event) => event.currentTarget.setCustomValidity('')} className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono text-xs" />
+        </label>
+      )}
+
+      {(question.type === 'MATCHING' || question.type === 'DRAG_DROP') && !answerOnly && (
         <label className="block text-[11px] font-bold text-slate-600">Cặp ghép (vế trái =&gt; vế phải)
           <textarea rows={4} value={(question.answer_key.pairs || question.answer_key.placements || []).map((pair: any) => `${pair.leftText || pair.leftId} => ${pair.rightText || pair.rightId}`).join('\n')} onChange={(event) => {
             const pairs = lines(event.target.value).map((line, index) => { const [left, right] = line.split('=>').map((part) => part.trim()); return { leftId: `left-${index + 1}`, rightId: `right-${index + 1}`, leftText: left || '', rightText: right || '' }; });
@@ -88,7 +95,13 @@ export default function QuestionTypeEditor({ question, onChange }: Props) {
         </label>
       )}
 
-      {question.type === 'ORDERING' && (
+      {question.type === 'ORDERING' && answerOnly && (
+        <label className="block text-[11px] font-bold text-slate-600">Thứ tự ID đúng (phân tách bằng dấu phẩy)
+          <input value={(question.answer_key.order || []).join(', ')} onChange={(event) => update({ answer_key: { ...question.answer_key, order: event.target.value.split(',').map((value) => value.trim()).filter(Boolean) } })} className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" />
+        </label>
+      )}
+
+      {question.type === 'ORDERING' && !answerOnly && (
         <label className="block text-[11px] font-bold text-slate-600">Thứ tự đúng (mỗi dòng một mục)
           <textarea rows={4} value={question.options.join('\n')} onChange={(event) => { const options = lines(event.target.value); update({ options, answer_key: { order: ids(options.length) }, interaction_config: { items: options.map((text, index) => ({ id: ids(options.length)[index], text })) } }); }} className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" />
         </label>
@@ -97,8 +110,8 @@ export default function QuestionTypeEditor({ question, onChange }: Props) {
       {(question.type === 'RATING' || question.type === 'LIKERT') && (
         <div className="space-y-2">
           <label className="text-[11px] font-bold"><input type="checkbox" checked={question.grading_config.scored !== false} onChange={(event) => update({ grading_config: { ...question.grading_config, scored: event.target.checked } })} /> Tính điểm câu này</label>
-          {question.type === 'RATING' ? <div className="grid grid-cols-3 gap-2"><input type="number" value={question.interaction_config.min ?? 1} onChange={(event) => update({ interaction_config: { ...question.interaction_config, min: Number(event.target.value) } })} className="px-3 py-2 border rounded-xl text-xs" placeholder="Min" /><input type="number" value={question.interaction_config.max ?? 5} onChange={(event) => update({ interaction_config: { ...question.interaction_config, max: Number(event.target.value) } })} className="px-3 py-2 border rounded-xl text-xs" placeholder="Max" /><input type="number" value={question.answer_key.value ?? 5} onChange={(event) => update({ answer_key: { value: Number(event.target.value) } })} className="px-3 py-2 border rounded-xl text-xs" placeholder="Mức đúng" /></div>
-            : <textarea rows={3} value={(question.interaction_config.statements || []).join('\n')} onChange={(event) => {
+          {question.type === 'RATING' ? <div className="grid grid-cols-3 gap-2"><input disabled={answerOnly} type="number" value={question.interaction_config.min ?? 1} onChange={(event) => update({ interaction_config: { ...question.interaction_config, min: Number(event.target.value) } })} className="px-3 py-2 border rounded-xl text-xs disabled:bg-slate-100" placeholder="Min" /><input disabled={answerOnly} type="number" value={question.interaction_config.max ?? 5} onChange={(event) => update({ interaction_config: { ...question.interaction_config, max: Number(event.target.value) } })} className="px-3 py-2 border rounded-xl text-xs disabled:bg-slate-100" placeholder="Max" /><input type="number" value={question.answer_key.value ?? 5} onChange={(event) => update({ answer_key: { value: Number(event.target.value) } })} className="px-3 py-2 border rounded-xl text-xs" placeholder="Mức đúng" /></div>
+            : answerOnly ? <textarea key={JSON.stringify(question.answer_key)} rows={4} defaultValue={JSON.stringify(question.answer_key, null, 2)} onBlur={(event) => { try { update({ answer_key: JSON.parse(event.target.value) }); } catch { event.currentTarget.setCustomValidity('JSON đáp án không hợp lệ.'); event.currentTarget.reportValidity(); } }} onInput={(event) => event.currentTarget.setCustomValidity('')} className="w-full px-3 py-2 border rounded-xl font-mono text-xs" /> : <textarea rows={3} value={(question.interaction_config.statements || []).join('\n')} onChange={(event) => {
               const statements = lines(event.target.value);
               const levels = ['Rất không đồng ý', 'Không đồng ý', 'Trung lập', 'Đồng ý', 'Rất đồng ý'];
               const scores = Object.fromEntries(statements.map((_, index) => [`statement-${index + 1}`, Object.fromEntries(levels.map((level, levelIndex) => [level, levelIndex / (levels.length - 1)]))]));
@@ -109,7 +122,7 @@ export default function QuestionTypeEditor({ question, onChange }: Props) {
 
       {question.type === 'HOTSPOT' && (
         <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
-          <input value={question.interaction_config.imageUrl || ''} onChange={(event) => update({ interaction_config: { ...question.interaction_config, imageUrl: event.target.value } })} placeholder="URL ảnh" className="sm:col-span-5 px-3 py-2 border rounded-xl text-xs" />
+          {!answerOnly && <input value={question.interaction_config.imageUrl || ''} onChange={(event) => update({ interaction_config: { ...question.interaction_config, imageUrl: event.target.value } })} placeholder="URL ảnh" className="sm:col-span-5 px-3 py-2 border rounded-xl text-xs" />}
           {['x', 'y', 'width', 'height'].map((field) => <input key={field} type="number" min="0" max="1" step="0.01" value={question.answer_key.regions?.[0]?.[field] ?? 0} onChange={(event) => update({ answer_key: { regions: [{ ...(question.answer_key.regions?.[0] || { shape: 'rect' }), shape: 'rect', [field]: Number(event.target.value) }] } })} placeholder={field} className="px-3 py-2 border rounded-xl text-xs" />)}
         </div>
       )}
@@ -121,12 +134,14 @@ export default function QuestionTypeEditor({ question, onChange }: Props) {
         </div>
       )}
 
-      {(question.type === 'ESSAY' || question.type === 'FILE_UPLOAD') && (
+      {(question.type === 'ESSAY' || question.type === 'FILE_UPLOAD') && !answerOnly && (
         <div className="space-y-2">
           {question.type === 'ESSAY' ? <textarea rows={3} value={(question.grading_config.rubric || []).join('\n')} onChange={(event) => update({ grading_config: { ...question.grading_config, mode: 'MANUAL', rubric: lines(event.target.value) } })} placeholder="Rubric (mỗi dòng một tiêu chí)" className="w-full px-3 py-2 border rounded-xl text-xs" />
             : <div className="grid grid-cols-2 gap-2"><input value={(question.interaction_config.allowedExtensions || ['pdf', 'docx', 'java']).join(',')} onChange={(event) => update({ interaction_config: { ...question.interaction_config, allowedExtensions: event.target.value.split(',').map((value) => value.trim()).filter(Boolean) } })} placeholder="pdf,docx,java" className="px-3 py-2 border rounded-xl text-xs" /><input type="number" value={question.interaction_config.maxSizeMb || 25} onChange={(event) => update({ interaction_config: { ...question.interaction_config, maxSizeMb: Number(event.target.value) } })} placeholder="MB tối đa" className="px-3 py-2 border rounded-xl text-xs" /></div>}
         </div>
       )}
+
+      {(question.type === 'ESSAY' || question.type === 'FILE_UPLOAD') && answerOnly && <p className="text-xs text-slate-500">Loại câu hỏi này được chấm thủ công và không có đáp án tự động để hiệu chỉnh.</p>}
     </div>
   );
 }
