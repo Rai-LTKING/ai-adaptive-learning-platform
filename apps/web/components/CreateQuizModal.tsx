@@ -25,7 +25,7 @@ import {
   Filter,
   Bookmark
 } from 'lucide-react';
-import { fetchApi, parseQuizFileApi } from '../lib/api';
+import { downloadQuizXmlApi, fetchApi, parseQuizFileApi } from '../lib/api';
 import { useModal } from '../lib/modal-context';
 import QuestionBankPicker from './QuestionBankPicker';
 import QuizQuestionEditorCard from './QuizQuestionEditorCard';
@@ -65,6 +65,18 @@ function decodeHtmlEntities(str: string): string {
     .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)))
     .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
     .replace(/&amp;/gi, '&');
+}
+
+function saveXmlBlob(blob: Blob, title: string) {
+  const safeTitle = title.trim().replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'quiz';
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${safeTitle}-day-du-cau-hoi-dap-an.xml`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 export default function CreateQuizModal({
@@ -676,7 +688,7 @@ export default function CreateQuizModal({
   // -------------------------------------------------------------
   // SUBMIT HANDLER (APPLIES TO BOTH MANUAL & IMPORTED)
   // -------------------------------------------------------------
-  const handleSubmitQuiz = async (e: React.FormEvent) => {
+  const handleSubmitQuiz = async (e: React.SyntheticEvent, options: { downloadXml?: boolean } = {}) => {
     e.preventDefault();
     if (!title.trim()) {
       setError('Vui lòng nhập tiêu đề bài kiểm tra.');
@@ -753,6 +765,16 @@ export default function CreateQuizModal({
             showAlert('Đã phát hành quiz và chia sẻ XML vào ngân hàng chung.', 'success');
           } catch (shareError: any) {
             showAlert(`Quiz đã được tạo nhưng chưa thể chia sẻ lên ngân hàng: ${shareError.message}`, 'warning');
+          }
+        }
+        if (options.downloadXml) {
+          try {
+            const xmlBlob = await downloadQuizXmlApi(data.data.quiz.id, 'package');
+            saveXmlBlob(xmlBlob, title);
+            showAlert(`Đã lưu quiz và tải gói XML đầy đủ ${questions.length} câu hỏi cùng đáp án.`, 'success');
+          } catch (downloadError: unknown) {
+            const downloadMessage = downloadError instanceof Error ? downloadError.message : 'Lỗi không xác định';
+            showAlert(`Quiz đã được tạo nhưng chưa thể tải XML: ${downloadMessage}`, 'warning');
           }
         }
         try {
@@ -1454,18 +1476,29 @@ export default function CreateQuizModal({
 
             {/* Import Success Notification */}
             {importStatus && (
-              <div className="p-3.5 bg-emerald-50 text-emerald-800 rounded-2xl border border-emerald-200 text-xs font-semibold flex items-center justify-between">
+              <div className="p-3.5 bg-emerald-50 text-emerald-800 rounded-2xl border border-emerald-200 text-xs font-semibold flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <FileCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>{importStatus}</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('manual')}
-                  className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[11px] font-bold hover:bg-emerald-700 flex items-center gap-1 transition-colors shrink-0"
-                >
-                  Mở form thủ công <ArrowRight className="w-3 h-3" />
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={(event) => handleSubmitQuiz(event, { downloadXml: true })}
+                    disabled={saving || questions.length === 0}
+                    className="px-2.5 py-1 bg-indigo-600 text-white rounded-lg text-[11px] font-bold hover:bg-indigo-700 flex items-center gap-1 transition-colors shrink-0 disabled:opacity-50"
+                  >
+                    {saving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
+                    Lưu quiz & tải XML đầy đủ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('manual')}
+                    className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[11px] font-bold hover:bg-emerald-700 flex items-center gap-1 transition-colors shrink-0"
+                  >
+                    Mở form thủ công <ArrowRight className="w-3 h-3" />
+                  </button>
+                </div>
               </div>
             )}
 
@@ -1692,6 +1725,16 @@ export default function CreateQuizModal({
                 >
                   <Bookmark className="w-4 h-4 text-amber-600" />
                   <span>Lưu Bản Nháp</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={(event) => handleSubmitQuiz(event, { downloadXml: true })}
+                  disabled={saving || questions.length === 0}
+                  className="px-4 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl font-bold flex items-center gap-1.5 disabled:opacity-50"
+                  title="Lưu quiz rồi tải gói XML có đầy đủ câu hỏi, lựa chọn và đáp án"
+                >
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                  Lưu & tải XML (có đáp án)
                 </button>
                 <button
                   type="button"

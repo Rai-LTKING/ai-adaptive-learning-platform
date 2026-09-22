@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   createEmptyQuestion,
+  formatQuestionAnswerSummary,
   hasQuestionContent,
   normalizeQuestionContentBlocks,
   normalizeQuestionDraft,
@@ -119,4 +120,14 @@ test('serializeAnswerCorrectionState tracks answer and grading changes only', ()
   assert.equal(serializeAnswerCorrectionState(contentEdited), original);
   assert.notEqual(serializeAnswerCorrectionState({ ...draft, answer_key: { optionId: 'B' } }), original);
   assert.notEqual(serializeAnswerCorrectionState({ ...draft, grading_config: { partialCredit: false } }), original);
+});
+
+test('formatQuestionAnswerSummary resolves answer keys to visible option text', () => {
+  const draft = createEmptyQuestion('MULTIPLE_CHOICE');
+  draft.options = ['HTTP', 'FTP', 'TCP', 'SMTP'];
+  draft.answer_key = { optionIds: ['A', 'C'] };
+
+  assert.equal(formatQuestionAnswerSummary(draft), 'A — HTTP, C — TCP');
+  assert.equal(formatQuestionAnswerSummary({ ...draft, answer_key: { acceptedAnswers: ['Java', 'java'] } }), 'Java / java');
+  assert.equal(formatQuestionAnswerSummary({ ...draft, answer_key: { blanks: [{ id: 'blank-1', acceptedAnswers: ['JVM'] }] } }), 'blank-1: JVM');
 });

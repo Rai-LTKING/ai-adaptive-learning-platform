@@ -83,6 +83,38 @@ export function serializeAnswerCorrectionState(question: Pick<QuestionDraft, 'an
   return JSON.stringify({ answer_key: question.answer_key, grading_config: question.grading_config });
 }
 
+export function formatQuestionAnswerSummary(question: Pick<QuestionDraft, 'answer_key' | 'correct_answer' | 'options'>): string {
+  const key = question.answer_key || {};
+  const optionLabel = (id: unknown) => {
+    const value = String(id);
+    const index = value.length === 1 ? value.toUpperCase().charCodeAt(0) - 65 : -1;
+    return index >= 0 && index < question.options.length && question.options[index]
+      ? `${value.toUpperCase()} — ${question.options[index]}`
+      : value;
+  };
+  if (typeof key.optionId === 'string') return optionLabel(key.optionId);
+  if (Array.isArray(key.optionIds)) return key.optionIds.map(optionLabel).join(', ');
+  if (key.value !== undefined && key.value !== null) return String(key.value);
+  if (Array.isArray(key.acceptedAnswers)) return key.acceptedAnswers.join(' / ');
+  if (Array.isArray(key.blanks)) {
+    return (key.blanks as Array<Record<string, unknown>>).map((blank, index) => {
+      const answers = Array.isArray(blank.acceptedAnswers) ? blank.acceptedAnswers.map(String) : [];
+      return `${String(blank.id || `Ô ${index + 1}`)}: ${answers.join(' / ')}`;
+    }).join('; ');
+  }
+  if (Array.isArray(key.pairs)) {
+    return (key.pairs as Array<Record<string, unknown>>).map((pair) => `${String(pair.leftText || pair.leftId)} → ${String(pair.rightText || pair.rightId)}`).join('; ');
+  }
+  if (Array.isArray(key.placements)) {
+    return (key.placements as Array<Record<string, unknown>>).map((pair) => `${String(pair.leftText || pair.leftId)} → ${String(pair.rightText || pair.rightId)}`).join('; ');
+  }
+  if (Array.isArray(key.order)) return key.order.map(optionLabel).join(' → ');
+  if (Array.isArray(key.regions)) return `${key.regions.length} vùng đáp án trên ảnh`;
+  if (key.scores && typeof key.scores === 'object') return JSON.stringify(key.scores);
+  if (question.correct_answer) return optionLabel(question.correct_answer);
+  return Object.keys(key).length ? JSON.stringify(key) : 'Chấm thủ công';
+}
+
 export function createEmptyQuestion(type: QuestionType = 'SINGLE_CHOICE'): QuestionDraft {
   const options = type === 'TRUE_FALSE' ? ['True', 'False'] : type === 'YES_NO' ? ['Yes', 'No'] : ['', '', '', ''];
   const answerKey = type === 'TRUE_FALSE'

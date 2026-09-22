@@ -135,6 +135,26 @@ export async function uploadQuizTemplateXmlApi(file: File, metadata: {
   return data;
 }
 
+export async function downloadQuizXmlApi(quizId: string, kind: 'blueprint' | 'package') {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
+  const response = await fetch(`${API_BASE_URL}/quizzes/${quizId}/export/${kind}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+
+  if (!response.ok) {
+    let message = 'Không thể xuất XML.';
+    try {
+      const data = await response.json();
+      message = data.message || message;
+    } catch {
+      // The export endpoint may return a non-JSON proxy error.
+    }
+    throw new Error(message);
+  }
+
+  return response.blob();
+}
+
 export const COLLAB_BASE_URL = process.env.NEXT_PUBLIC_COLLAB_URL || 'http://localhost:5002';
 
 export async function fetchCollabApi(endpoint: string, options: RequestInit = {}) {
