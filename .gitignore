@@ -11,6 +11,7 @@ node_modules/
 **/.env
 **/.env.*
 **/.env*.local
+docker/judge0/judge0.conf
 !.env.example
 !**/.env.example
 *.pem
