@@ -58,7 +58,22 @@ function selectedIds(payload: any): string[] {
 
 function mapPairs(value: unknown): Map<string, string> {
   const pairs = Array.isArray(value) ? value : [];
-  return new Map(pairs.map((pair: any) => [String(pair.leftId ?? pair.sourceId), String(pair.rightId ?? pair.targetId)]));
+  return new Map(pairs.map((pair: any) => [
+    String(pair.leftId ?? pair.sourceId ?? pair.itemId),
+    String(pair.rightId ?? pair.targetId ?? pair.zoneId),
+  ]));
+}
+
+function multipleChoiceScore(expectedInput: unknown, payload: any, mode = 'PARTIAL_WITH_PENALTY'): { ratio: number; detail: Record<string, number> } {
+  const expected = new Set(unique(Array.isArray(expectedInput) ? expectedInput : []));
+  const selected = new Set(selectedIds(payload));
+  const truePositives = [...selected].filter((id) => expected.has(id)).length;
+  const falsePositives = [...selected].filter((id) => !expected.has(id)).length;
+  const exact = expected.size === selected.size && truePositives === expected.size;
+  let ratio = exact ? 1 : 0;
+  if (mode === 'PARTIAL_NO_PENALTY') ratio = expected.size ? truePositives / expected.size : 0;
+  if (mode === 'PARTIAL_WITH_PENALTY') ratio = expected.size ? (truePositives - falsePositives) / expected.size : 0;
+  return { ratio, detail: { truePositives, falsePositives, expected: expected.size } };
 }
 
 function pointInsidePolygon(point: { x: number; y: number }, vertices: Array<{ x: number; y: number }>): boolean {
@@ -96,19 +111,15 @@ export function gradeQuestion(question: GradingQuestion, payload: any): GradeRes
     return { score: 0, maxScore: 0, isCorrect: null, requiresManualGrading: false, requiresExternalGrading: false, excludedFromScore: true };
   }
 
-  if (['SINGLE_CHOICE', 'DROPDOWN', 'IMAGE_CHOICE'].includes(type)) {
+  if (type === 'SINGLE_CHOICE') {
     return automatic(selectedIds(payload)[0] === String(key.optionId) ? 1 : 0, points);
   }
   if (type === 'TRUE_FALSE' || type === 'YES_NO') {
     return automatic(normalizeText(payload?.value ?? payload, {}) === normalizeText(key.value, {}) ? 1 : 0, points);
   }
   if (type === 'MULTIPLE_CHOICE') {
-    const expected = new Set(unique(key.optionIds || []));
-    const selected = new Set(selectedIds(payload));
-    const truePositives = [...selected].filter((id) => expected.has(id)).length;
-    const falsePositives = [...selected].filter((id) => !expected.has(id)).length;
-    const ratio = expected.size === 0 ? 0 : (truePositives - falsePositives) / expected.size;
-    return automatic(ratio, points, { truePositives, falsePositives, expected: expected.size });
+    const result = multipleChoiceScore(key.optionIds, payload, config.mode);
+    return automatic(result.ratio, points, result.detail);
   }
   if (type === 'SHORT_ANSWER') {
     return automatic(acceptedTextScore(payload?.text ?? payload, key.acceptedAnswers || [], config), points);
@@ -135,6 +146,15 @@ export function gradeQuestion(question: GradingQuestion, payload: any): GradeRes
     const correct = [...expected].filter(([left, right]) => actual.get(left) === right).length;
     return automatic(expected.size ? correct / expected.size : 0, points, { correct, total: expected.size });
   }
+  if (type === 'DROPDOWN') {
+    if (key.selections && typeof key.selections === 'object') {
+      const expected = Object.entries(key.selections as Record<string, unknown>);
+      const actual = recordValue(payload?.selections);
+      const correct = expected.filter(([blankId, optionId]) => String(actual[blankId]) === String(optionId)).length;
+      return automatic(expected.length ? correct / expected.length : 0, points, { correct, total: expected.length });
+    }
+    return automatic(selectedIds(payload)[0] === String(key.optionId) ? 1 : 0, points);
+  }
   if (type === 'ORDERING') {
     const expected = (key.order || []).map(String);
     const actual = (payload?.order || payload || []).map(String);
@@ -159,8 +179,20 @@ export function gradeQuestion(question: GradingQuestion, payload: any): GradeRes
     const earned = statementIds.reduce((sum, id) => sum + clamp(Number(expectedScores[id]?.[responses[id]]) || 0), 0);
     return automatic(statementIds.length ? earned / statementIds.length : 0, points);
   }
+  if (type === 'IMAGE_CHOICE') {
+    const multiple = question.interactionConfig?.selectionMode === 'MULTIPLE' || Array.isArray(key.optionIds);
+    if (multiple) {
+      const result = multipleChoiceScore(key.optionIds, payload, config.mode || 'ALL_OR_NOTHING');
+      return automatic(result.ratio, points, result.detail);
+    }
+    return automatic(selectedIds(payload)[0] === String(key.optionId) ? 1 : 0, points);
+  }
 
   return automatic(0, points, { unsupportedType: type });
+}
+
+function recordValue(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
 export function gradeCodeTestResults(points: number, tests: Array<{ passed: boolean; weight?: number }>): GradeResult {

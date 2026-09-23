@@ -10,6 +10,12 @@ test('multiple choice awards partial credit and clamps negative scores', () => {
   assert.equal(gradeQuestion(question, { optionIds: ['B', 'D'] }).score, 0);
 });
 
+test('multiple choice supports all-or-nothing and no-penalty modes', () => {
+  const base = { type: 'MULTIPLE_CHOICE' as const, points: 4, answerKey: { optionIds: ['A', 'C'] } };
+  assert.equal(gradeQuestion({ ...base, gradingConfig: { mode: 'ALL_OR_NOTHING' } }, { optionIds: ['A'] }).score, 0);
+  assert.equal(gradeQuestion({ ...base, gradingConfig: { mode: 'PARTIAL_NO_PENALTY' } }, { optionIds: ['A', 'B'] }).score, 2);
+});
+
 test('short answer supports configurable Vietnamese normalization', () => {
   const result = gradeQuestion({
     type: 'SHORT_ANSWER',
@@ -43,6 +49,56 @@ test('matching, ordering and code tests award component credit', () => {
 
   const code = gradeCodeTestResults(10, [{ passed: true, weight: 3 }, { passed: false, weight: 1 }]);
   assert.equal(code.score, 7.5);
+});
+
+test('dropdown, image choice and drag-drop use their structured contracts', () => {
+  const dropdown = gradeQuestion({
+    type: 'DROPDOWN', points: 2,
+    answerKey: { selections: { 'blank-1': 'A', 'blank-2': 'C' } },
+  }, { selections: { 'blank-1': 'A', 'blank-2': 'B' } });
+  assert.equal(dropdown.score, 1);
+
+  const image = gradeQuestion({
+    type: 'IMAGE_CHOICE', points: 4,
+    answerKey: { optionIds: ['A', 'C'] },
+    interactionConfig: { selectionMode: 'MULTIPLE' },
+    gradingConfig: { mode: 'PARTIAL_NO_PENALTY' },
+  }, { optionIds: ['A'] });
+  assert.equal(image.score, 2);
+
+  const dragDrop = gradeQuestion({
+    type: 'DRAG_DROP', points: 2,
+    answerKey: { placements: [{ itemId: 'one', zoneId: 'left' }, { itemId: 'two', zoneId: 'right' }] },
+  }, { placements: [{ itemId: 'one', zoneId: 'left' }, { itemId: 'two', zoneId: 'left' }] });
+  assert.equal(dragDrop.score, 1);
+});
+
+test('all 18 question types have an explicit grading outcome', () => {
+  const cases: Array<[any, any]> = [
+    [{ type: 'SINGLE_CHOICE', points: 1, answerKey: { optionId: 'A' } }, { optionId: 'A' }],
+    [{ type: 'MULTIPLE_CHOICE', points: 1, answerKey: { optionIds: ['A'] } }, { optionIds: ['A'] }],
+    [{ type: 'TRUE_FALSE', points: 1, answerKey: { value: 'true' } }, { value: 'true' }],
+    [{ type: 'YES_NO', points: 1, answerKey: { value: 'yes' } }, { value: 'yes' }],
+    [{ type: 'SHORT_ANSWER', points: 1, answerKey: { acceptedAnswers: ['đúng'] } }, { text: 'đúng' }],
+    [{ type: 'FILL_BLANK', points: 1, answerKey: { blanks: [{ id: 'b1', acceptedAnswers: ['x'] }] } }, { blanks: { b1: 'x' } }],
+    [{ type: 'ESSAY', points: 1, answerKey: {} }, { text: 'Bài làm' }],
+    [{ type: 'NUMERIC', points: 1, answerKey: { value: 2 } }, { value: 2 }],
+    [{ type: 'MATCHING', points: 1, answerKey: { pairs: [{ leftId: 'a', rightId: 'b' }] } }, { pairs: [{ leftId: 'a', rightId: 'b' }] }],
+    [{ type: 'ORDERING', points: 1, answerKey: { order: ['A', 'B'] } }, { order: ['A', 'B'] }],
+    [{ type: 'DROPDOWN', points: 1, answerKey: { selections: { b1: 'A' } } }, { selections: { b1: 'A' } }],
+    [{ type: 'RATING', points: 1, answerKey: { value: 5 }, gradingConfig: { scored: true } }, { value: 5 }],
+    [{ type: 'LIKERT', points: 1, answerKey: { scores: { s1: { agree: 1 } } }, gradingConfig: { scored: true } }, { responses: { s1: 'agree' } }],
+    [{ type: 'IMAGE_CHOICE', points: 1, answerKey: { optionId: 'A' } }, { optionId: 'A' }],
+    [{ type: 'HOTSPOT', points: 1, answerKey: { regions: [{ shape: 'rect', x: 0, y: 0, width: 0.5, height: 0.5 }] } }, { point: { x: 0.25, y: 0.25 } }],
+    [{ type: 'DRAG_DROP', points: 1, answerKey: { placements: [{ itemId: 'a', zoneId: 'b' }] } }, { placements: [{ itemId: 'a', zoneId: 'b' }] }],
+    [{ type: 'CODE', points: 1, answerKey: {} }, { language: 'java', code: '' }],
+    [{ type: 'FILE_UPLOAD', points: 1, answerKey: {} }, { fileUrl: 'https://example.com/a.pdf' }],
+  ];
+  assert.equal(cases.length, 18);
+  for (const [question, payload] of cases) {
+    const result = gradeQuestion(question, payload);
+    assert.equal(result.detail?.unsupportedType, undefined, question.type);
+  }
 });
 
 test('manual and unscored interactions are not auto-finalized', () => {
