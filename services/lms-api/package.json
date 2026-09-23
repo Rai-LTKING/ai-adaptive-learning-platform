@@ -4,11 +4,13 @@
   "private": true,
   "scripts": {
     "dev": "tsx watch src/index.ts",
+    "prebuild": "npm run build --workspace=@khoaluanlms/quiz-domain",
     "build": "tsc",
     "test": "npm run build && node --test dist/modules/quiz/grading.service.test.js dist/modules/quiz/question.types.test.js dist/modules/quiz/quiz-template.service.test.js dist/modules/quiz/quiz-xml.service.test.js",
     "start": "node dist/index.js"
   },
   "dependencies": {
+    "@khoaluanlms/quiz-domain": "1.0.0",
     "@prisma/client": "^5.19.0",
     "adm-zip": "^0.6.0",
     "bcryptjs": "^2.4.3",

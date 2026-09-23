@@ -1,27 +1,14 @@
 import { z } from 'zod';
+import {
+  legacyAnswerKey,
+  legacyCorrectAnswer,
+  normalizeOptions as normalizeDomainOptions,
+  QUESTION_TYPES,
+  QuestionType as ModernQuestionType,
+} from '@khoaluanlms/quiz-domain';
 
-export const QUESTION_TYPES = [
-  'SINGLE_CHOICE',
-  'MULTIPLE_CHOICE',
-  'TRUE_FALSE',
-  'YES_NO',
-  'SHORT_ANSWER',
-  'FILL_BLANK',
-  'ESSAY',
-  'NUMERIC',
-  'MATCHING',
-  'ORDERING',
-  'DROPDOWN',
-  'RATING',
-  'LIKERT',
-  'IMAGE_CHOICE',
-  'HOTSPOT',
-  'DRAG_DROP',
-  'CODE',
-  'FILE_UPLOAD',
-] as const;
-
-export type ModernQuestionType = (typeof QUESTION_TYPES)[number];
+export { QUESTION_TYPES } from '@khoaluanlms/quiz-domain';
+export type { QuestionType as ModernQuestionType } from '@khoaluanlms/quiz-domain';
 
 export type RichContentBlock =
   | { id: string; type: 'text'; text: string }
@@ -117,15 +104,8 @@ export const questionInputSchema = taxonomySchema.extend({
 
 export type QuestionInput = z.infer<typeof questionInputSchema>;
 
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-
 export function normalizeOptions(options: QuestionInput['options']): Array<{ id: string; text: string; imageUrl?: string }> {
-  return (options || []).map((option, index) => {
-    if (typeof option === 'string') {
-      return { id: LETTERS[index] || String(index), text: option };
-    }
-    return option;
-  });
+  return normalizeDomainOptions(options);
 }
 
 export function buildLegacyAnswerKey(
@@ -133,18 +113,7 @@ export function buildLegacyAnswerKey(
   correctAnswer: string | null | undefined,
   options: ReturnType<typeof normalizeOptions>,
 ): Record<string, unknown> | null {
-  if (!correctAnswer) return null;
-  if (type === 'MULTIPLE_CHOICE') {
-    return { optionIds: correctAnswer.split(/[,;|]/).map((value) => value.trim()).filter(Boolean) };
-  }
-  if (['SINGLE_CHOICE', 'DROPDOWN', 'IMAGE_CHOICE'].includes(type)) {
-    const byId = options.find((option) => option.id.toLowerCase() === correctAnswer.toLowerCase());
-    const byText = options.find((option) => option.text.trim().toLowerCase() === correctAnswer.trim().toLowerCase());
-    return { optionId: (byId || byText)?.id || correctAnswer };
-  }
-  if (type === 'TRUE_FALSE' || type === 'YES_NO') return { value: correctAnswer.toLowerCase() };
-  if (type === 'NUMERIC') return { value: Number(correctAnswer) };
-  return { acceptedAnswers: [correctAnswer] };
+  return legacyAnswerKey(type, correctAnswer, options);
 }
 
 export function toLegacyOptions(options: ReturnType<typeof normalizeOptions>): string[] {
@@ -152,12 +121,5 @@ export function toLegacyOptions(options: ReturnType<typeof normalizeOptions>): s
 }
 
 export function toLegacyCorrectAnswer(answerKey: Record<string, unknown> | null | undefined): string | null {
-  if (!answerKey) return null;
-  if (typeof answerKey.optionId === 'string') return answerKey.optionId;
-  if (Array.isArray(answerKey.optionIds)) return answerKey.optionIds.join(',');
-  if (typeof answerKey.value === 'string' || typeof answerKey.value === 'number') return String(answerKey.value);
-  if (Array.isArray(answerKey.acceptedAnswers) && answerKey.acceptedAnswers.length > 0) {
-    return String(answerKey.acceptedAnswers[0]);
-  }
-  return null;
+  return legacyCorrectAnswer(answerKey);
 }

@@ -9,7 +9,7 @@ import {
   questionNeedsOptions,
   serializeAnswerCorrectionState,
   serializeQuestionDraft,
-} from './quiz-types';
+} from './quiz-types.ts';
 
 test('createEmptyQuestion provides compatible defaults for answer modes', () => {
   assert.deepEqual(createEmptyQuestion('SINGLE_CHOICE').answer_key, { optionId: 'A' });

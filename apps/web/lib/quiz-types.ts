@@ -1,25 +1,13 @@
-export const QUESTION_TYPE_OPTIONS = [
-  ['SINGLE_CHOICE', 'Single Choice'],
-  ['MULTIPLE_CHOICE', 'Multiple Choice'],
-  ['TRUE_FALSE', 'True / False'],
-  ['YES_NO', 'Yes / No'],
-  ['SHORT_ANSWER', 'Short Answer'],
-  ['FILL_BLANK', 'Fill in the Blank'],
-  ['ESSAY', 'Long Answer / Essay'],
-  ['NUMERIC', 'Numeric Answer'],
-  ['MATCHING', 'Matching'],
-  ['ORDERING', 'Ordering / Ranking'],
-  ['DROPDOWN', 'Dropdown'],
-  ['RATING', 'Rating / Scale'],
-  ['LIKERT', 'Likert Scale'],
-  ['IMAGE_CHOICE', 'Image Choice'],
-  ['HOTSPOT', 'Hotspot'],
-  ['DRAG_DROP', 'Drag & Drop'],
-  ['CODE', 'Code Answer'],
-  ['FILE_UPLOAD', 'File Upload'],
-] as const;
+import {
+  defaultQuestionContract,
+  normalizeQuestionType,
+  QUESTION_TYPE_LABELS,
+  QUESTION_TYPES,
+  type QuestionType as DomainQuestionType,
+} from '@khoaluanlms/quiz-domain';
 
-export type QuestionType = typeof QUESTION_TYPE_OPTIONS[number][0];
+export const QUESTION_TYPE_OPTIONS = QUESTION_TYPES.map((type) => [type, QUESTION_TYPE_LABELS[type]] as const);
+export type QuestionType = DomainQuestionType;
 
 export type QuestionContentBlock =
   | { id: string; type: 'text'; text: string }
@@ -116,27 +104,19 @@ export function formatQuestionAnswerSummary(question: Pick<QuestionDraft, 'answe
 }
 
 export function createEmptyQuestion(type: QuestionType = 'SINGLE_CHOICE'): QuestionDraft {
-  const options = type === 'TRUE_FALSE' ? ['True', 'False'] : type === 'YES_NO' ? ['Yes', 'No'] : ['', '', '', ''];
-  const answerKey = type === 'TRUE_FALSE'
-    ? { value: 'true' }
-    : type === 'YES_NO'
-      ? { value: 'yes' }
-      : ['SHORT_ANSWER', 'FILL_BLANK'].includes(type)
-        ? { acceptedAnswers: [] }
-        : ['ESSAY', 'FILE_UPLOAD', 'CODE', 'LIKERT'].includes(type)
-          ? {}
-          : type === 'MULTIPLE_CHOICE'
-            ? { optionIds: [] }
-            : { optionId: 'A' };
+  const contract = defaultQuestionContract(type) as any;
+  const options = Array.isArray(contract.interaction?.options)
+    ? contract.interaction.options.map((option: any) => option.text)
+    : type === 'TRUE_FALSE' ? ['Đúng', 'Sai'] : type === 'YES_NO' ? ['Có', 'Không'] : ['', '', '', ''];
   return {
     content: '',
     type,
     options,
     correct_answer: type === 'TRUE_FALSE' ? 'true' : type === 'YES_NO' ? 'yes' : 'A',
     correct_answers: [],
-    answer_key: answerKey,
-    interaction_config: {},
-    grading_config: type === 'RATING' || type === 'LIKERT' ? { scored: false } : { partialCredit: true },
+    answer_key: contract.answerKey,
+    interaction_config: contract.interaction,
+    grading_config: contract.grading,
     content_blocks: [{ id: 'text-1', type: 'text', text: '' }],
     explanation: '',
     points: 1,
@@ -144,7 +124,7 @@ export function createEmptyQuestion(type: QuestionType = 'SINGLE_CHOICE'): Quest
 }
 
 export function normalizeQuestionDraft(input: any): QuestionDraft {
-  const type: QuestionType = input.type === 'MCQ' || !input.type ? 'SINGLE_CHOICE' : input.type;
+  const type = normalizeQuestionType(input.type);
   const base = createEmptyQuestion(type);
   const options = Array.isArray(input.options)
     ? input.options.map((option: any) => typeof option === 'string' ? option : String(option.text || ''))
