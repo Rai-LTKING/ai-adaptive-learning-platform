@@ -200,7 +200,17 @@ export default function CourseDetailPage() {
     try {
       const res = await fetchApi(`/courses/${courseId}`);
       if (res.success) {
-        setCourse(res.data.course);
+        const loadedCourse = res.data.course;
+        const ownsCourse = user?.role === 'ADMIN' || (user?.role === 'INSTRUCTOR' && loadedCourse.instructor_id === user.id);
+        if (ownsCourse) {
+          try {
+            const quizResponse = await fetchApi(`/courses/${courseId}/quizzes`);
+            loadedCourse.quizzes = quizResponse.data.quizzes || [];
+          } catch {
+            // Course details remain usable even if the management-only quiz request fails.
+          }
+        }
+        setCourse(loadedCourse);
       }
 
       loadAssignments();

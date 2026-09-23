@@ -1,0 +1,32 @@
+import { Role } from '@prisma/client';
+import { z } from 'zod';
+import { questionInputSchema } from './question.types';
+
+export const quizUpdateSchema = z.object({
+  title: z.string().trim().min(3).max(200).optional(),
+  time_limit: z.number().int().positive().optional(),
+  pass_percentage: z.number().min(0).max(100).optional(),
+  quiz_type: z.enum(['PRACTICE', 'REGULAR', 'MIDTERM', 'FINAL']).optional(),
+  lesson_id: z.string().uuid().nullable().optional(),
+  shuffle_options: z.boolean().optional(),
+  allow_retake: z.boolean().optional(),
+  max_attempts: z.number().int().min(0).optional(),
+  start_date: z.string().datetime().nullable().or(z.literal('')).optional(),
+  due_date: z.string().datetime().nullable().or(z.literal('')).optional(),
+  weight: z.number().min(0).max(100).optional(),
+  questions: z.array(questionInputSchema).optional(),
+}).strict();
+
+export type QuizUpdateInput = z.infer<typeof quizUpdateSchema>;
+
+export function canManageCourseQuizzes(
+  role: Role,
+  userId: string,
+  instructorId: string,
+): boolean {
+  return role === Role.ADMIN || (role === Role.INSTRUCTOR && userId === instructorId);
+}
+
+export function quizVisibilityWhere(canManage: boolean): { status?: 'PUBLISHED' } {
+  return canManage ? {} : { status: 'PUBLISHED' };
+}

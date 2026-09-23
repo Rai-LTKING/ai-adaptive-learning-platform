@@ -5,6 +5,7 @@ import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { provisionCourseWorkspace } from '../services/collab-provision.service';
 import { buildLegacyAnswerKey, normalizeOptions, questionInputSchema, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
+import { canManageCourseQuizzes, quizUpdateSchema, quizVisibilityWhere } from '../modules/quiz/quiz-update.validation';
 
 const router = Router();
 
@@ -117,6 +118,7 @@ router.get('/:id', async (req, res) => {
             content: true,
             video_url: true,
             quizzes: {
+              where: { status: 'PUBLISHED' },
               select: { id: true, title: true, time_limit: true, pass_percentage: true }
             }
           },
@@ -126,6 +128,7 @@ router.get('/:id', async (req, res) => {
           orderBy: { uploaded_at: 'desc' }
         },
         quizzes: {
+          where: { status: 'PUBLISHED' },
           include: {
             questions: {
               select: { id: true, content: true, content_blocks: true, type: true, options: true, interaction_config: true, points: true, order_index: true }
@@ -308,11 +311,23 @@ router.delete('/:id/materials/:materialId', authenticateToken, requireRole([Role
 });
 
 // 8. Quizzes Management
-router.get('/:id/quizzes', async (req, res) => {
+router.get('/:id/quizzes', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
+    const course = await prisma.courses.findUnique({ where: { id }, select: { instructor_id: true } });
+    if (!course) return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
+    const canManage = canManageCourseQuizzes(req.user!.role, req.user!.id, course.instructor_id);
+    if (req.user!.role === Role.INSTRUCTOR && !canManage) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền quản lý quiz của khóa học này.' });
+    }
+    if (req.user!.role === Role.STUDENT) {
+      const enrollment = await prisma.enrollments.findUnique({ where: { user_id_course_id: { user_id: req.user!.id, course_id: id } } });
+      if (!enrollment || enrollment.status !== 'ACTIVE') {
+        return res.status(403).json({ success: false, message: 'Bạn chưa được ghi danh vào khóa học này.' });
+      }
+    }
     const quizzes = await prisma.quizzes.findMany({
-      where: { course_id: id },
+      where: { course_id: id, ...quizVisibilityWhere(canManage) },
       include: {
         questions: {
           select: { id: true, content: true, content_blocks: true, type: true, options: true, interaction_config: true, points: true, order_index: true }
@@ -498,6 +513,7 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
 router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
   try {
     const { id, quizId } = req.params;
+    const validated = quizUpdateSchema.parse(req.body);
     const {
       title,
       time_limit,
@@ -511,7 +527,7 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
       due_date,
       weight,
       questions
-    } = req.body;
+    } = validated;
 
     const quiz = await prisma.quizzes.findUnique({
       where: { id: quizId },
@@ -560,7 +576,7 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
     }
 
     const updateData: any = {};
-    if (title !== undefined) updateData.title = title.trim();
+    if (title !== undefined) updateData.title = title;
     if (time_limit !== undefined) updateData.time_limit = Number(time_limit);
     if (pass_percentage !== undefined) updateData.pass_percentage = Number(pass_percentage);
     if (quiz_type !== undefined) updateData.quiz_type = quiz_type;
@@ -613,7 +629,7 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
 
     // Cập nhật Sổ điểm (Assessments)
     const assessmentUpdate: any = {};
-    if (title !== undefined) assessmentUpdate.title = title.trim();
+    if (title !== undefined) assessmentUpdate.title = title;
     if (due_date !== undefined) assessmentUpdate.due_date = due_date ? new Date(due_date) : null;
     if (quiz_type !== undefined) {
       if (quiz_type === 'PRACTICE') {
@@ -683,6 +699,9 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
 
     return res.json({ success: true, data: { quiz: fullUpdatedQuiz }, message: 'Cập nhật bài kiểm tra thành công.' });
   } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ success: false, code: 'INVALID_QUIZ_PAYLOAD', message: error.errors[0].message, details: error.flatten() });
+    }
     return res.status(500).json({ success: false, message: error.message });
   }
 });

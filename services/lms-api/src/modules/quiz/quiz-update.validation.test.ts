@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Role } from '@prisma/client';
+import { canManageCourseQuizzes, quizUpdateSchema, quizVisibilityWhere } from './quiz-update.validation';
+
+const instructorId = '11111111-1111-4111-8111-111111111111';
+
+test('quiz update rejects null strings instead of reaching trim calls', () => {
+  assert.equal(quizUpdateSchema.safeParse({ title: null }).success, false);
+  assert.equal(quizUpdateSchema.safeParse({ questions: [{ type: 'SINGLE_CHOICE', content: null }] }).success, false);
+});
+
+test('quiz update accepts nullable schedules and structured questions', () => {
+  const result = quizUpdateSchema.safeParse({
+    title: '  Quiz chapter 1  ',
+    start_date: null,
+    due_date: '',
+    questions: [{
+      type: 'SINGLE_CHOICE',
+      content: 'Question',
+      options: [{ id: 'stable-a', text: 'Answer A' }, { id: 'stable-b', text: 'Answer B' }],
+      answer_key: { optionId: 'stable-a' },
+      points: 1,
+    }],
+  });
+  assert.equal(result.success, true);
+  if (result.success) assert.equal(result.data.title, 'Quiz chapter 1');
+});
+
+test('only the course owner or an administrator can see draft quizzes', () => {
+  assert.equal(canManageCourseQuizzes(Role.INSTRUCTOR, instructorId, instructorId), true);
+  assert.equal(canManageCourseQuizzes(Role.ADMIN, 'admin-id', instructorId), true);
+  assert.equal(canManageCourseQuizzes(Role.INSTRUCTOR, 'other-id', instructorId), false);
+  assert.deepEqual(quizVisibilityWhere(false), { status: 'PUBLISHED' });
+  assert.deepEqual(quizVisibilityWhere(true), {});
+});
