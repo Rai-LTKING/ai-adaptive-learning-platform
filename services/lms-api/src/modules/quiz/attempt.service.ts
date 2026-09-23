@@ -147,7 +147,9 @@ export async function gradeAttempt(attemptId: string, userId?: string) {
     const answerKey = Object.keys(structuredKey).length
       ? structuredKey
       : buildLegacyAnswerKey(type as any, liveQuestion?.correct_answer || question.correct_answer, options);
-    const config = record(question.grading_config);
+    // Grading corrections are retroactive just like answer-key corrections.
+    // The question content and options remain pinned to the attempt version.
+    const config = record(liveQuestion?.grading_config || question.grading_config);
     let result = gradeQuestion({ type: type as any, points: question.points, answerKey, gradingConfig: config, interactionConfig: record(question.interaction_config) }, saved?.answer_payload);
     if (result.requiresExternalGrading) {
       try {

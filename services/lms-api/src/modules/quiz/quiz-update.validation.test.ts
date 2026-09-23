@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Role } from '@prisma/client';
-import { answerKeysEqual, canManageCourseQuizzes, quizUpdateSchema, quizVisibilityWhere } from './quiz-update.validation';
+import { answerKeysEqual, canManageCourseQuizzes, hasRetroactiveGradingCorrection, quizUpdateSchema, quizVisibilityWhere } from './quiz-update.validation';
 
 const instructorId = '11111111-1111-4111-8111-111111111111';
 
@@ -39,4 +39,10 @@ test('answer key comparison ignores object key order but preserves array order',
   assert.equal(answerKeysEqual({ optionId: 'a', metadata: { exact: true, trim: false } }, { metadata: { trim: false, exact: true }, optionId: 'a' }), true);
   assert.equal(answerKeysEqual({ optionIds: ['a', 'b'] }, { optionIds: ['b', 'a'] }), false);
   assert.equal(answerKeysEqual({ optionId: 'a' }, { optionId: 'b' }), false);
+});
+
+test('published quiz corrections include answer-key and grading-config changes', () => {
+  assert.equal(hasRetroactiveGradingCorrection({ optionId: 'a' }, { optionId: 'b' }, {}, {}), true);
+  assert.equal(hasRetroactiveGradingCorrection({ optionId: 'a' }, { optionId: 'a' }, { partialCredit: false }, { partialCredit: true }), true);
+  assert.equal(hasRetroactiveGradingCorrection({ optionId: 'a' }, { optionId: 'a' }, { trim: true }, { trim: true }), false);
 });

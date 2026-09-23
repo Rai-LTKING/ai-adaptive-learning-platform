@@ -32,7 +32,7 @@ export default function QuizQuestionEditorCard({
     <article className="rounded-2xl border border-slate-200 bg-slate-50/70 overflow-hidden">
       <header className="px-4 py-3 border-b bg-white flex items-center justify-between">
         <div className="flex items-center gap-2"><span className="w-6 h-6 rounded-lg bg-brand-600 text-white font-black flex items-center justify-center text-[10px]">{index + 1}</span><span className="font-black text-slate-800 text-xs">Câu {index + 1}</span></div>
-        {(layout === 'edit' || totalQuestions > 1) && !contentLocked && <button type="button" onClick={onRemove} className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg" title="Xóa câu hỏi"><Trash2 className="w-4 h-4" /></button>}
+        {!contentLocked && <button type="button" onClick={onRemove} className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg" title="Xóa câu hỏi"><Trash2 className="w-4 h-4" /></button>}
       </header>
       <div className="p-4 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px] gap-2">

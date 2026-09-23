@@ -5,7 +5,7 @@ import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { provisionCourseWorkspace } from '../services/collab-provision.service';
 import { buildLegacyAnswerKey, normalizeOptions, questionInputSchema, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
-import { answerKeysEqual, canManageCourseQuizzes, quizUpdateSchema, quizVisibilityWhere } from '../modules/quiz/quiz-update.validation';
+import { canManageCourseQuizzes, hasRetroactiveGradingCorrection, quizUpdateSchema, quizVisibilityWhere } from '../modules/quiz/quiz-update.validation';
 import { createQuizVersionWithClient, ensureQuizVersion } from '../modules/quiz/quiz-version.service';
 import { regradeSubmittedAttempts } from '../modules/quiz/attempt.service';
 
@@ -597,7 +597,9 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
           const previous = existingQuestions.get(question.id)!;
           const previousOptions = normalizeOptions(Array.isArray(previous.options) ? previous.options as any : []);
           const previousKey = previous.answer_key || buildLegacyAnswerKey(previous.type === 'MCQ' ? 'SINGLE_CHOICE' : previous.type, previous.correct_answer, previousOptions) || {};
-          return answerKeysEqual(previousKey, answerKey) ? [] : [question.id];
+          return hasRetroactiveGradingCorrection(previousKey, answerKey, previous.grading_config, question.grading_config)
+            ? [question.id]
+            : [];
         })
       : [];
     if (correctedQuestionIds.length > 0 && !answer_correction_reason) {

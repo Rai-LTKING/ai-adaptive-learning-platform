@@ -471,8 +471,8 @@ export default function InstructorDashboard() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <a href="/instructor/quiz-library" className="px-5 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-xs sm:text-sm rounded-xl transition-all flex items-center gap-2">
-            <FileCode2 className="w-4 h-4" /> Ngân hàng đề XML
+          <a href="/instructor/quiz-library" className="px-4 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-xl transition-all flex items-center gap-3">
+            <span className="w-9 h-9 rounded-lg bg-indigo-600 text-white grid place-items-center"><FileCode2 className="w-4 h-4" /></span><span><strong className="block text-xs sm:text-sm">Thư viện đề XML</strong><small className="block text-[10px] font-medium text-indigo-600">Import · chia sẻ · dùng lại</small></span>
           </a>
           <button
             onClick={() => setShowCreateModal(true)}

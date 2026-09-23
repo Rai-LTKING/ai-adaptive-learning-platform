@@ -45,3 +45,13 @@ function canonicalize(value: unknown): unknown {
 export function answerKeysEqual(left: unknown, right: unknown): boolean {
   return JSON.stringify(canonicalize(left ?? null)) === JSON.stringify(canonicalize(right ?? null));
 }
+
+export function hasRetroactiveGradingCorrection(
+  previousAnswerKey: unknown,
+  nextAnswerKey: unknown,
+  previousGradingConfig: unknown,
+  nextGradingConfig: unknown,
+): boolean {
+  return !answerKeysEqual(previousAnswerKey, nextAnswerKey)
+    || !answerKeysEqual(previousGradingConfig ?? {}, nextGradingConfig ?? {});
+}

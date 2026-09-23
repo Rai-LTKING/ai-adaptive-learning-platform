@@ -135,6 +135,18 @@ test('serializeAnswerCorrectionState tracks answer and grading changes only', ()
   assert.notEqual(serializeAnswerCorrectionState({ ...draft, grading_config: { partialCredit: false } }), original);
 });
 
+test('serializeQuestionDraft preserves newlines inside accepted answers', () => {
+  const draft = createEmptyQuestion('SHORT_ANSWER');
+  draft.content = 'Nêu hai ý chính';
+  draft.answer_key = { acceptedAnswers: ['Ý thứ nhất\nÝ thứ hai', 'Phương án khác'] };
+
+  const actual = serializeQuestionDraft(draft, 0);
+
+  assert.deepEqual(actual.answer_key, {
+    acceptedAnswers: ['Ý thứ nhất\nÝ thứ hai', 'Phương án khác'],
+  });
+});
+
 test('formatQuestionAnswerSummary resolves answer keys to visible option text', () => {
   const draft = createEmptyQuestion('MULTIPLE_CHOICE');
   draft.options = ['HTTP', 'FTP', 'TCP', 'SMTP'].map((text, index) => ({ id: String.fromCharCode(65 + index), text }));
