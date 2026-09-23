@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { Check, Loader2, RefreshCw, Search } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Check, ChevronDown, Loader2, RefreshCw, Search } from 'lucide-react';
 import { fetchApi } from '../lib/api';
-import { normalizeQuestionDraft, QuestionDraft } from '../lib/quiz-types';
+import { normalizeQuestionDraft, QUESTION_TYPE_OPTIONS, QuestionDraft } from '../lib/quiz-types';
 
 interface Props {
   courseId: string;
@@ -12,52 +12,67 @@ interface Props {
 
 export default function QuestionBankPicker({ courseId, onAdd }: Props) {
   const [items, setItems] = useState<any[]>([]);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Map<string, any>>(new Map());
   const [search, setSearch] = useState('');
+  const [type, setType] = useState('');
+  const [difficulty, setDifficulty] = useState('');
+  const [sort, setSort] = useState('UPDATED_DESC');
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const load = async () => {
+  const queryString = useMemo(() => {
+    const params = new URLSearchParams({ course_id: courseId, limit: '30', sort });
+    if (search.trim()) params.set('search', search.trim());
+    if (type) params.set('type', type);
+    if (difficulty) params.set('difficulty', difficulty);
+    return params.toString();
+  }, [courseId, search, type, difficulty, sort]);
+
+  const load = async (append = false) => {
     setLoading(true); setError('');
     try {
-      const response = await fetchApi(`/question-bank?course_id=${courseId}&search=${encodeURIComponent(search)}`);
-      setItems(response.data.items || []);
-    } catch (loadError: any) { setError(loadError.message || 'Không thể tải ngân hàng câu hỏi.'); }
-    finally { setLoading(false); }
+      const cursor = append && nextCursor ? `&cursor=${nextCursor}` : '';
+      const response = await fetchApi(`/question-bank?${queryString}${cursor}`);
+      setItems((current) => append ? [...current, ...(response.data.items || [])] : response.data.items || []);
+      setNextCursor(response.data.nextCursor || null);
+    } catch (loadError: any) {
+      setError(loadError.message || 'Không thể tải ngân hàng câu hỏi.');
+    } finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); }, [courseId]);
+  useEffect(() => { load(false); }, [courseId, type, difficulty, sort]);
+
+  const toggle = (item: any) => setSelected((current) => {
+    const next = new Map(current);
+    next.has(item.id) ? next.delete(item.id) : next.set(item.id, item);
+    return next;
+  });
 
   const addSelected = () => {
-    const drafts = items.filter((item) => selected.has(item.id)).map((item) => {
+    const drafts = Array.from(selected.values()).map((item) => {
       const revision = item.revisions?.[0] || {};
-      return normalizeQuestionDraft({
-        ...revision,
-        content: revision.content || item.title,
-        bank_revision_id: revision.id,
-      });
+      return normalizeQuestionDraft({ ...revision, content: revision.content || item.title, bank_revision_id: revision.id });
     });
     onAdd(drafts);
-    setSelected(new Set());
+    setSelected(new Map());
   };
 
-  return <section className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
-    <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-4">
-      <h4 className="font-black text-indigo-950 text-sm">Ngân hàng câu hỏi của khóa học</h4>
-      <p className="mt-1 text-indigo-700">Chọn các phiên bản câu hỏi cần dùng. Câu hỏi được sao chép vào bản nháp để đề thi không thay đổi khi ngân hàng có phiên bản mới.</p>
-    </div>
-    <form onSubmit={(event) => { event.preventDefault(); load(); }} className="flex gap-2">
-      <div className="relative flex-1"><Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm theo tiêu đề câu hỏi..." className="w-full pl-9 pr-3 py-2.5 border rounded-xl" /></div>
-      <button type="submit" className="px-4 py-2 border rounded-xl font-bold flex items-center gap-1"><RefreshCw className="w-4 h-4" /> Tải</button>
+  return <section className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 text-xs">
+    <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-4"><h4 className="font-black text-indigo-950 text-sm">Ngân hàng câu hỏi của khóa học</h4><p className="mt-1 text-indigo-700">Lọc, xem trước và chọn nhiều câu. Quiz giữ một snapshot nên phiên bản ngân hàng mới không làm thay đổi đề đã soạn.</p></div>
+    <form onSubmit={(event) => { event.preventDefault(); load(false); }} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+      <div className="relative sm:col-span-2"><Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm trong tiêu đề và nội dung..." className="w-full pl-9 pr-3 py-2.5 border rounded-xl" /></div>
+      <select aria-label="Loại câu hỏi" value={type} onChange={(event) => setType(event.target.value)} className="px-3 py-2.5 border rounded-xl bg-white"><option value="">Mọi loại</option>{QUESTION_TYPE_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+      <select aria-label="Độ khó" value={difficulty} onChange={(event) => setDifficulty(event.target.value)} className="px-3 py-2.5 border rounded-xl bg-white"><option value="">Mọi độ khó</option><option value="EASY">Dễ</option><option value="MEDIUM">Trung bình</option><option value="HARD">Khó</option></select>
+      <button type="submit" className="px-4 py-2 border rounded-xl font-bold flex items-center justify-center gap-1"><RefreshCw className="w-4 h-4" /> Tải</button>
     </form>
+    <div className="flex items-center justify-between"><button type="button" onClick={() => setSelected(new Map(items.map((item) => [item.id, item])))} className="font-bold text-indigo-700">Chọn tất cả đang hiển thị</button><select aria-label="Sắp xếp" value={sort} onChange={(event) => setSort(event.target.value)} className="px-3 py-2 border rounded-xl bg-white"><option value="UPDATED_DESC">Mới cập nhật</option><option value="CREATED_DESC">Mới tạo</option><option value="TITLE_ASC">Theo tiêu đề</option></select></div>
     {error && <div className="p-3 rounded-xl bg-rose-50 text-rose-700 border border-rose-200">{error}</div>}
-    {loading ? <div className="py-16 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-indigo-600" /></div> : items.length === 0 ? <div className="py-16 text-center border-2 border-dashed rounded-2xl text-slate-500">Ngân hàng chưa có câu hỏi phù hợp.</div> : <div className="space-y-2">{items.map((item) => {
+    {loading && items.length === 0 ? <div className="py-16 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-indigo-600" /></div> : items.length === 0 ? <div className="py-16 text-center border-2 border-dashed rounded-2xl text-slate-500">Không có câu hỏi phù hợp bộ lọc.</div> : <div className="grid lg:grid-cols-2 gap-2">{items.map((item) => {
       const revision = item.revisions?.[0]; const checked = selected.has(item.id);
-      return <button type="button" key={item.id} onClick={() => setSelected((current) => { const next = new Set(current); checked ? next.delete(item.id) : next.add(item.id); return next; })} className={`w-full p-4 rounded-2xl border text-left flex gap-3 ${checked ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 bg-white'}`}>
-        <span className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${checked ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-300'}`}>{checked && <Check className="w-3.5 h-3.5" />}</span>
-        <span className="flex-1"><strong className="block text-slate-900">{item.title}</strong><span className="block mt-1 text-slate-500 line-clamp-2">{revision?.content}</span><span className="inline-flex gap-2 mt-2 text-[10px] font-bold text-indigo-700"><span>{revision?.type}</span><span>{revision?.difficulty || 'Chưa phân độ khó'}</span><span>v{revision?.version || item.current_version}</span></span></span>
-      </button>;
+      return <button type="button" key={item.id} onClick={() => toggle(item)} aria-pressed={checked} className={`w-full p-4 rounded-2xl border text-left flex gap-3 ${checked ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 bg-white'}`}><span className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${checked ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-300'}`}>{checked && <Check className="w-3.5 h-3.5" />}</span><span className="min-w-0 flex-1"><strong className="block text-slate-900 truncate">{item.title}</strong><span className="block mt-1 text-slate-500 line-clamp-2">{revision?.content}</span><span className="flex flex-wrap gap-2 mt-2 text-[10px] font-bold text-indigo-700"><span>{revision?.type}</span><span>{revision?.difficulty || 'Chưa phân độ khó'}</span>{revision?.topic?.name && <span>{revision.topic.name}</span>}<span>v{revision?.version || item.current_version}</span></span></span></button>;
     })}</div>}
-    <div className="sticky bottom-0 bg-white border-t pt-4 flex items-center justify-between"><span className="font-bold text-slate-500">Đã chọn {selected.size} câu</span><button type="button" disabled={!selected.size} onClick={addSelected} className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold disabled:opacity-40">Thêm vào đề đang soạn</button></div>
+    {nextCursor && <button type="button" disabled={loading} onClick={() => load(true)} className="mx-auto px-4 py-2 border rounded-xl font-bold flex items-center gap-1 disabled:opacity-50">{loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ChevronDown className="w-4 h-4" />} Tải thêm</button>}
+    <div className="sticky bottom-0 bg-white/95 backdrop-blur border-t pt-4 flex items-center justify-between"><span className="font-bold text-slate-500">Đã chọn {selected.size} câu</span><button type="button" disabled={!selected.size} onClick={addSelected} className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold disabled:opacity-40">Thêm vào đề đang soạn</button></div>
   </section>;
 }
