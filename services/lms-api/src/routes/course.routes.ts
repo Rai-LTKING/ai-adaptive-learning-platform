@@ -5,7 +5,9 @@ import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { provisionCourseWorkspace } from '../services/collab-provision.service';
 import { buildLegacyAnswerKey, normalizeOptions, questionInputSchema, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
-import { canManageCourseQuizzes, quizUpdateSchema, quizVisibilityWhere } from '../modules/quiz/quiz-update.validation';
+import { answerKeysEqual, canManageCourseQuizzes, quizUpdateSchema, quizVisibilityWhere } from '../modules/quiz/quiz-update.validation';
+import { createQuizVersionWithClient, ensureQuizVersion } from '../modules/quiz/quiz-version.service';
+import { regradeSubmittedAttempts } from '../modules/quiz/attempt.service';
 
 const router = Router();
 
@@ -131,10 +133,11 @@ router.get('/:id', async (req, res) => {
           where: { status: 'PUBLISHED' },
           include: {
             questions: {
+              where: { is_active: true },
               select: { id: true, content: true, content_blocks: true, type: true, options: true, interaction_config: true, points: true, order_index: true }
             },
             _count: {
-              select: { attempts: true, questions: true }
+              select: { attempts: true, questions: { where: { is_active: true } } }
             }
           },
           orderBy: { created_at: 'desc' }
@@ -330,10 +333,11 @@ router.get('/:id/quizzes', authenticateToken, async (req: AuthenticatedRequest, 
       where: { course_id: id, ...quizVisibilityWhere(canManage) },
       include: {
         questions: {
+          where: { is_active: true },
           select: { id: true, content: true, content_blocks: true, type: true, options: true, interaction_config: true, points: true, order_index: true }
         },
         _count: {
-          select: { attempts: true, questions: true }
+          select: { attempts: true, questions: { where: { is_active: true } } }
         }
       },
       orderBy: { created_at: 'desc' }
@@ -526,26 +530,24 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
       start_date,
       due_date,
       weight,
+      answer_correction_reason,
       questions
     } = validated;
 
     const quiz = await prisma.quizzes.findUnique({
       where: { id: quizId },
-      include: { course: true, _count: { select: { attempts: true } } }
+      include: { course: true, questions: true, _count: { select: { attempts: true } } }
     });
 
     if (!quiz) {
       return res.status(404).json({ success: false, message: 'Bài kiểm tra không tồn tại.' });
     }
+    if (quiz.course_id !== id) {
+      return res.status(404).json({ success: false, message: 'Bài kiểm tra không thuộc khóa học này.' });
+    }
 
     if (req.user!.role === Role.INSTRUCTOR && quiz.course?.instructor_id !== req.user!.id) {
       return res.status(403).json({ success: false, message: 'Bạn không có quyền chỉnh sửa bài kiểm tra này.' });
-    }
-
-    // Reject the whole request before updating metadata so a published quiz can
-    // never be left partially updated when its question payload is rejected.
-    if (Array.isArray(questions) && quiz.status !== 'DRAFT') {
-      return res.status(409).json({ success: false, message: 'Nội dung câu hỏi của quiz đã phát hành không thể sửa trực tiếp. Hãy nhân bản quiz hoặc dùng chức năng sửa đáp án.' });
     }
 
     // Kiểm tra ràng buộc khi đổi loại thành MIDTERM hoặc FINAL
@@ -575,6 +577,40 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
       }
     }
 
+    const existingQuestions = new Map(quiz.questions.map((question) => [question.id, question]));
+    const preparedQuestions = questions?.map((question, index) => {
+      const options = normalizeOptions(question.options);
+      const answerKey = question.answer_key || buildLegacyAnswerKey(question.type, question.correct_answer, options) || {};
+      return { question, index, options, answerKey };
+    });
+    const unknownQuestion = preparedQuestions?.find(({ question }) => question.id && !existingQuestions.has(question.id));
+    if (unknownQuestion?.question.id) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_QUIZ_PAYLOAD',
+        message: `Question ${unknownQuestion.question.id} does not belong to this quiz.`,
+      });
+    }
+    const correctedQuestionIds = quiz.status === 'PUBLISHED'
+      ? (preparedQuestions || []).flatMap(({ question, answerKey }) => {
+          if (!question.id) return [];
+          const previous = existingQuestions.get(question.id)!;
+          const previousOptions = normalizeOptions(Array.isArray(previous.options) ? previous.options as any : []);
+          const previousKey = previous.answer_key || buildLegacyAnswerKey(previous.type === 'MCQ' ? 'SINGLE_CHOICE' : previous.type, previous.correct_answer, previousOptions) || {};
+          return answerKeysEqual(previousKey, answerKey) ? [] : [question.id];
+        })
+      : [];
+    if (correctedQuestionIds.length > 0 && !answer_correction_reason) {
+      return res.status(409).json({
+        success: false,
+        code: 'ANSWER_CORRECTION_REASON_REQUIRED',
+        message: 'Bạn phải nhập lý do khi đính chính đáp án của quiz đã phát hành.',
+      });
+    }
+    if (quiz.status === 'PUBLISHED' && Array.isArray(questions)) {
+      await ensureQuizVersion(quizId, req.user!.id);
+    }
+
     const updateData: any = {};
     if (title !== undefined) updateData.title = title;
     if (time_limit !== undefined) updateData.time_limit = Number(time_limit);
@@ -587,44 +623,69 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
     if (start_date !== undefined) updateData.start_date = start_date ? new Date(start_date) : null;
     if (due_date !== undefined) updateData.due_date = due_date ? new Date(due_date) : null;
 
-    const updated = await prisma.quizzes.update({
-      where: { id: quizId },
-      data: updateData
-    });
+    const fullUpdatedQuiz = await prisma.$transaction(async (tx) => {
+      await tx.quizzes.update({
+        where: { id: quizId },
+        data: updateData,
+      });
 
     // Cập nhật lại câu hỏi nếu được cung cấp
-    if (Array.isArray(questions)) {
-      const parsedQuestions = z.array(questionInputSchema).parse(questions);
-      await prisma.questions.deleteMany({ where: { quiz_id: quizId } });
-      if (parsedQuestions.length > 0) {
-        await prisma.questions.createMany({
-          data: parsedQuestions.map((q, index) => {
-            const normalizedOptions = normalizeOptions(q.options);
-            const answerKey = q.answer_key || buildLegacyAnswerKey(q.type, q.correct_answer, normalizedOptions) || {};
-            return {
-              quiz_id: quizId,
-              content: q.content.trim(),
-              content_blocks: q.content_blocks as Prisma.InputJsonValue | undefined,
-              type: q.type,
-              options: normalizedOptions as Prisma.InputJsonValue,
-              interaction_config: (q.interaction_config || {}) as Prisma.InputJsonValue,
-              answer_key: answerKey as Prisma.InputJsonValue,
-              grading_config: (q.grading_config || {}) as Prisma.InputJsonValue,
-              correct_answer: toLegacyCorrectAnswer(answerKey),
-              explanation: q.explanation?.trim() || null,
-              points: q.points,
-              order_index: q.order_index ?? index,
-              bank_revision_id: q.bank_revision_id,
-              topic_id: q.topic_id,
-              learning_outcome_id: q.learning_outcome_id,
-              bloom_level: q.bloom_level,
-              difficulty: q.difficulty,
-              is_ai_generated: false,
-            };
-          })
+    if (preparedQuestions) {
+      const retainedIds: string[] = [];
+      for (const { question, index, options, answerKey } of preparedQuestions) {
+        const data = {
+          content: question.content.trim(),
+          content_blocks: question.content_blocks as Prisma.InputJsonValue | undefined,
+          type: question.type,
+          options: options as Prisma.InputJsonValue,
+          interaction_config: (question.interaction_config || {}) as Prisma.InputJsonValue,
+          answer_key: answerKey as Prisma.InputJsonValue,
+          grading_config: (question.grading_config || {}) as Prisma.InputJsonValue,
+          correct_answer: toLegacyCorrectAnswer(answerKey),
+          explanation: question.explanation?.trim() || null,
+          points: question.points,
+          order_index: question.order_index ?? index,
+          bank_revision_id: question.bank_revision_id,
+          topic_id: question.topic_id,
+          learning_outcome_id: question.learning_outcome_id,
+          bloom_level: question.bloom_level,
+          difficulty: question.difficulty,
+          is_active: true,
+        };
+        if (question.id) {
+          await tx.questions.update({ where: { id: question.id }, data });
+          retainedIds.push(question.id);
+        } else {
+          const created = await tx.questions.create({ data: { ...data, quiz_id: quizId, is_ai_generated: false } });
+          retainedIds.push(created.id);
+        }
+      }
+      await tx.questions.updateMany({
+        where: { quiz_id: quizId, ...(retainedIds.length > 0 ? { id: { notIn: retainedIds } } : {}) },
+        data: { is_active: false },
+      });
+      await tx.quizzes.update({
+        where: { id: quizId },
+        data: { total_points: preparedQuestions.reduce((sum, entry) => sum + entry.question.points, 0) },
+      });
+
+      for (const questionId of correctedQuestionIds) {
+        const previous = existingQuestions.get(questionId)!;
+        const next = preparedQuestions.find((entry) => entry.question.id === questionId)!;
+        const affectedAttempts = await tx.quiz_Attempts.count({
+          where: { quiz_id: quizId, status: { in: ['COMPLETED', 'PENDING_MANUAL', 'FAILED'] }, answers: { some: { question_id: questionId } } },
+        });
+        await tx.answer_Key_Revisions.create({
+          data: {
+            question_id: questionId,
+            changed_by: req.user!.id,
+            previous_key: (previous.answer_key as Prisma.InputJsonValue) || Prisma.JsonNull,
+            new_key: next.answerKey as Prisma.InputJsonValue,
+            reason: answer_correction_reason!,
+            affected_attempts: affectedAttempts,
+          },
         });
       }
-      await prisma.quizzes.update({ where: { id: quizId }, data: { total_points: parsedQuestions.reduce((sum, question) => sum + question.points, 0) } });
     }
 
     // Cập nhật Sổ điểm (Assessments)
@@ -650,7 +711,7 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
     }
 
     if (Object.keys(assessmentUpdate).length > 0) {
-      await prisma.assessments.updateMany({
+      await tx.assessments.updateMany({
         where: { quiz_id: quizId },
         data: assessmentUpdate
       });
@@ -660,13 +721,13 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
     const finalStart = updateData.start_date !== undefined ? updateData.start_date : quiz.start_date;
     const finalEnd = updateData.due_date !== undefined ? updateData.due_date : quiz.due_date;
     if (finalEnd || finalStart) {
-      const existingCal = await prisma.calendar_Events.findFirst({
+      const existingCal = await tx.calendar_Events.findFirst({
         where: { course_id: id, metadata: { path: ['quiz_id'], equals: quizId } }
       });
       const deadlineDate = finalEnd || finalStart;
 
       if (existingCal) {
-        await prisma.calendar_Events.update({
+        await tx.calendar_Events.update({
           where: { id: existingCal.id },
           data: {
             title: `Hạn làm Quiz: ${updateData.title || quiz.title}`,
@@ -676,7 +737,7 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
           }
         });
       } else {
-        await prisma.calendar_Events.create({
+        await tx.calendar_Events.create({
           data: {
             course_id: id,
             created_by: req.user!.id,
@@ -690,14 +751,27 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
           }
         });
       }
+    } else if (start_date !== undefined || due_date !== undefined) {
+      await tx.calendar_Events.deleteMany({
+        where: { course_id: id, metadata: { path: ['quiz_id'], equals: quizId } },
+      });
     }
 
-    const fullUpdatedQuiz = await prisma.quizzes.findUnique({
-      where: { id: quizId },
-      include: { questions: true }
+    if (quiz.status === 'PUBLISHED' && (preparedQuestions || Object.keys(updateData).length > 0)) {
+      await createQuizVersionWithClient(tx, quizId, req.user!.id, answer_correction_reason || 'Published quiz update');
+    }
+
+      return tx.quizzes.findUnique({
+        where: { id: quizId },
+        include: { questions: { where: { is_active: true }, orderBy: { order_index: 'asc' } } },
+      });
     });
 
-    return res.json({ success: true, data: { quiz: fullUpdatedQuiz }, message: 'Cập nhật bài kiểm tra thành công.' });
+    const regrade = correctedQuestionIds.length > 0
+      ? await regradeSubmittedAttempts(quizId, correctedQuestionIds)
+      : { affectedAttempts: 0, regraded: 0, scoreChanged: 0, failures: [] };
+
+    return res.json({ success: true, data: { quiz: fullUpdatedQuiz, regrade }, message: 'Cập nhật bài kiểm tra thành công.' });
   } catch (error: any) {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, code: 'INVALID_QUIZ_PAYLOAD', message: error.errors[0].message, details: error.flatten() });

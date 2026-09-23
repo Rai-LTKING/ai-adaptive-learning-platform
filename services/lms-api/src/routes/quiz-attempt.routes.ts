@@ -3,10 +3,10 @@ import { Prisma, Role } from '@prisma/client';
 import { z } from 'zod';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
-import { finalizeManualGrading, gradeAttempt, saveAttemptAnswers, startQuizAttempt } from '../modules/quiz/attempt.service';
+import { finalizeManualGrading, gradeAttempt, regradeSubmittedAttempts, saveAttemptAnswers, startQuizAttempt } from '../modules/quiz/attempt.service';
 import { answerKeyCorrectionSchema, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
-import { createNotification } from '../services/notification.service';
 import { QuizAccessError } from '../modules/quiz/availability.service';
+import { isAnswerKeyCompatible, parseQuizVersionSnapshot } from '../modules/quiz/quiz-version.service';
 
 export const quizAttemptRouter = Router();
 quizAttemptRouter.use(authenticateToken);
@@ -35,6 +35,38 @@ function legacyPayload(type: string, selectedAnswer: string): unknown {
   return { optionId: selectedAnswer };
 }
 
+function snapshotQuestions(attempt: any) {
+  return new Map((parseQuizVersionSnapshot(attempt?.quiz_version?.snapshot)?.questions || []).map((question) => [question.id, question]));
+}
+
+function reviewDetail(answer: any, versionQuestions: Map<string, any>) {
+  const snapshot = versionQuestions.get(answer.question_id);
+  const question = snapshot || answer.question;
+  const payload: any = answer.answer_payload || {};
+  const liveKey = answer.question.answer_key && typeof answer.question.answer_key === 'object' && !Array.isArray(answer.question.answer_key)
+    ? answer.question.answer_key as Record<string, unknown>
+    : {};
+  const answerKey = snapshot && Object.keys(liveKey).length > 0 && isAnswerKeyCompatible(snapshot, liveKey)
+    ? liveKey
+    : question.answer_key;
+  return {
+    questionId: answer.question_id,
+    content: question.content,
+    contentBlocks: question.content_blocks,
+    type: question.type,
+    options: question.options,
+    interactionConfig: question.interaction_config,
+    answerPayload: answer.answer_payload,
+    selectedAnswer: payload.optionId || payload.value || payload,
+    correctAnswer: toLegacyCorrectAnswer(answerKey as any) || answer.question.correct_answer || question.correct_answer,
+    answerKey,
+    isCorrect: answer.is_correct,
+    explanation: question.explanation,
+    score: answer.final_score,
+    maxScore: question.points,
+  };
+}
+
 quizAttemptRouter.post('/:id/attempts/start', async (req: AuthenticatedRequest, res) => {
   try {
     requireStudent(req);
@@ -55,11 +87,16 @@ quizAttemptRouter.get('/:id/attempts/review', async (req: AuthenticatedRequest, 
       where: { quiz_id: quiz.id, status: { in: ['PENDING_MANUAL', 'FAILED', 'COMPLETED'] } },
       include: {
         user: { select: { id: true, full_name: true, student_code: true, email: true, avatar_url: true } },
+        quiz_version: true,
         answers: { include: { question: true }, orderBy: { question: { order_index: 'asc' } } },
       },
       orderBy: { submitted_at: 'desc' },
     });
-    return res.json({ success: true, data: { quiz: { id: quiz.id, title: quiz.title }, attempts } });
+    const versionedAttempts = attempts.map((attempt) => {
+      const versionQuestions = snapshotQuestions(attempt);
+      return { ...attempt, answers: attempt.answers.map((answer) => ({ ...answer, question: { ...(versionQuestions.get(answer.question_id) || answer.question), answer_key: answer.question.answer_key, correct_answer: answer.question.correct_answer } })) };
+    });
+    return res.json({ success: true, data: { quiz: { id: quiz.id, title: quiz.title }, attempts: versionedAttempts } });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }
@@ -82,23 +119,9 @@ quizAttemptRouter.post('/attempts/:attemptId/submit', async (req: AuthenticatedR
     requireStudent(req);
     if (req.body?.answers) await saveAttemptAnswers(req.params.attemptId, req.user!.id, answersSchema.parse(req.body.answers));
     const result = await gradeAttempt(req.params.attemptId, req.user!.id);
-    const detailed = result.attempt.status === 'COMPLETED' ? await prisma.quiz_Attempts.findUnique({ where: { id: result.attempt.id }, include: { answers: { include: { question: true } } } }) : null;
-    const reviewDetails = (detailed?.answers || []).map((answer) => {
-      const payload: any = answer.answer_payload || {};
-      return {
-        questionId: answer.question_id,
-        content: answer.question.content,
-        type: answer.question.type,
-        options: answer.question.options,
-        selectedAnswer: payload.optionId || payload.value || payload,
-        correctAnswer: toLegacyCorrectAnswer(answer.question.answer_key as any) || answer.question.correct_answer,
-        answerKey: answer.question.answer_key,
-        isCorrect: answer.is_correct,
-        explanation: answer.question.explanation,
-        score: answer.final_score,
-        maxScore: answer.question.points,
-      };
-    });
+    const detailed = result.attempt.status === 'COMPLETED' ? await prisma.quiz_Attempts.findUnique({ where: { id: result.attempt.id }, include: { quiz_version: true, answers: { include: { question: true } } } }) : null;
+    const versionQuestions = snapshotQuestions(detailed);
+    const reviewDetails = (detailed?.answers || []).map((answer) => reviewDetail(answer, versionQuestions));
     return res.json({ success: true, data: { ...result, reviewDetails } });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
@@ -116,18 +139,11 @@ quizAttemptRouter.post('/:id/submit', async (req: AuthenticatedRequest, res) => 
     const attempt = await startQuizAttempt(req.params.id, req.user!.id);
     await saveAttemptAnswers(attempt.id, req.user!.id, legacy.map((answer) => ({ questionId: answer.questionId, answer: legacyPayload(types.get(answer.questionId) || 'SINGLE_CHOICE', answer.selectedAnswer) })));
     const result = await gradeAttempt(attempt.id, req.user!.id);
-    const detailed = await prisma.quiz_Attempts.findUnique({ where: { id: attempt.id }, include: { answers: { include: { question: true } } } });
+    const detailed = await prisma.quiz_Attempts.findUnique({ where: { id: attempt.id }, include: { quiz_version: true, answers: { include: { question: true } } } });
+    const versionQuestions = snapshotQuestions(detailed);
     const reviewDetails = (detailed?.answers || []).map((answer) => ({
-      questionId: answer.question_id,
-      content: answer.question.content,
-      type: answer.question.type,
-      options: answer.question.options,
+      ...reviewDetail(answer, versionQuestions),
       selectedAnswer: legacy.find((item) => item.questionId === answer.question_id)?.selectedAnswer || '',
-      correctAnswer: toLegacyCorrectAnswer(answer.question.answer_key as any) || answer.question.correct_answer,
-      isCorrect: answer.is_correct,
-      explanation: answer.question.explanation,
-      score: answer.final_score,
-      maxScore: answer.question.points,
     }));
     return res.json({
       success: true,
@@ -172,31 +188,23 @@ quizAttemptRouter.patch('/:quizId/questions/:questionId/answer-key', async (req:
     const question = await prisma.questions.findFirst({ where: { id: req.params.questionId, quiz_id: req.params.quizId }, include: { quiz: { include: { course: true } } } });
     if (!question) return res.status(404).json({ success: false, message: 'Question not found.' });
     if (req.user!.role !== Role.ADMIN && question.quiz.course?.instructor_id !== req.user!.id) return res.status(403).json({ success: false, message: 'You do not own this quiz.' });
-    const attempts = await prisma.quiz_Attempts.findMany({ where: { quiz_id: question.quiz_id, status: { not: 'IN_PROGRESS' } }, select: { id: true, user_id: true, score: true } });
+    const affectedAttempts = await prisma.quiz_Attempts.count({
+      where: {
+        quiz_id: question.quiz_id,
+        status: { in: ['COMPLETED', 'PENDING_MANUAL', 'FAILED'] },
+        answers: { some: { question_id: question.id } },
+      },
+    });
     await prisma.$transaction([
-      prisma.answer_Key_Revisions.create({ data: { question_id: question.id, changed_by: req.user!.id, previous_key: (question.answer_key as Prisma.InputJsonValue) || Prisma.JsonNull, new_key: input.answer_key as Prisma.InputJsonValue, reason: input.reason, affected_attempts: attempts.length } }),
+      prisma.answer_Key_Revisions.create({ data: { question_id: question.id, changed_by: req.user!.id, previous_key: (question.answer_key as Prisma.InputJsonValue) || Prisma.JsonNull, new_key: input.answer_key as Prisma.InputJsonValue, reason: input.reason, affected_attempts: affectedAttempts } }),
       prisma.questions.update({ where: { id: question.id }, data: {
         answer_key: input.answer_key as Prisma.InputJsonValue,
         correct_answer: toLegacyCorrectAnswer(input.answer_key),
         ...(input.grading_config ? { grading_config: input.grading_config as Prisma.InputJsonValue } : {}),
       } }),
     ]);
-    const failures: Array<{ attemptId: string; message: string }> = [];
-    for (const attempt of attempts) {
-      try {
-        const result = await gradeAttempt(attempt.id);
-        const newScore = result.attempt.status === 'COMPLETED' ? result.attempt.score : result.attempt.provisional_score;
-        if (newScore !== attempt.score) {
-          await createNotification({
-            userId: attempt.user_id,
-            title: 'Điểm quiz đã được cập nhật',
-            message: `Giảng viên đã sửa đáp án của "${question.quiz.title}". Điểm của bạn được chấm lại từ ${attempt.score} thành ${newScore ?? 'đang chờ chấm'}.`,
-            linkUrl: question.quiz.course_id ? `/courses/${question.quiz.course_id}?tab=grades` : undefined,
-          });
-        }
-      } catch (error: any) { failures.push({ attemptId: attempt.id, message: error.message }); }
-    }
-    return res.json({ success: true, data: { affectedAttempts: attempts.length, regraded: attempts.length - failures.length, failures } });
+    const summary = await regradeSubmittedAttempts(question.quiz_id, [question.id]);
+    return res.json({ success: true, data: summary });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
     return res.status(error.status || 500).json({ success: false, message: error.message });

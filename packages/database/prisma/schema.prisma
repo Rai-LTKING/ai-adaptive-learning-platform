@@ -483,6 +483,7 @@ model Quizzes {
   start_date      DateTime?
   due_date        DateTime?
   status          QuizStatus      @default(DRAFT)
+  current_version Int             @default(0)
   total_points    Float           @default(0)
   created_at      DateTime        @default(now())
   updated_at      DateTime        @updatedAt
@@ -496,6 +497,7 @@ model Quizzes {
   xml_snapshots   Quiz_Xml_Snapshots[]
   shared_templates Shared_Quiz_Templates[]
   template_copies Shared_Quiz_Template_Copies[]
+  versions        Quiz_Versions[]
 
   @@map("quizzes")
 }
@@ -520,6 +522,7 @@ model Questions {
   learning_outcome_id String?
   bloom_level     BloomLevel?
   difficulty      DifficultyLevel?
+  is_active       Boolean       @default(true)
   created_at      DateTime      @default(now())
   updated_at      DateTime      @updatedAt
 
@@ -551,14 +554,34 @@ model Quiz_Attempts {
   total_points  Float     @default(0)
   provisional_score Float?
   grading_error String?   @db.Text
+  quiz_version_id String?
 
   user          Users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
   quiz          Quizzes   @relation(fields: [quiz_id], references: [id], onDelete: Cascade)
+  quiz_version  Quiz_Versions? @relation(fields: [quiz_version_id], references: [id], onDelete: SetNull)
   answers       Quiz_Attempt_Answers[]
 
   @@index([quiz_id, user_id, started_at])
+  @@index([quiz_version_id])
 
   @@map("quiz_attempts")
+}
+
+model Quiz_Versions {
+  id            String   @id @default(uuid())
+  quiz_id       String
+  version       Int
+  snapshot      Json
+  created_by    String?
+  change_reason String?  @db.Text
+  created_at    DateTime @default(now())
+
+  quiz     Quizzes @relation(fields: [quiz_id], references: [id], onDelete: Cascade)
+  attempts Quiz_Attempts[]
+
+  @@unique([quiz_id, version])
+  @@index([quiz_id, created_at])
+  @@map("quiz_versions")
 }
 
 model Course_Question_Topics {

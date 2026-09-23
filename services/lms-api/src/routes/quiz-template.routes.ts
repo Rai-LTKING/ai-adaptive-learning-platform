@@ -126,7 +126,7 @@ quizTemplateRouter.post('/', async (req: AuthenticatedRequest, res) => {
     const input = templateInputSchema.parse(req.body);
     const quiz = await prisma.quizzes.findUnique({
       where: { id: input.quiz_id },
-      include: { course: true, _count: { select: { questions: true } } },
+      include: { course: true, _count: { select: { questions: { where: { is_active: true } } } } },
     });
     if (!quiz || !quiz.course_id) return res.status(404).json({ success: false, message: 'Quiz or its course was not found.' });
     await assertCourseOwner(quiz.course_id, req.user!);
@@ -225,7 +225,7 @@ quizTemplateRouter.patch('/:id', async (req: AuthenticatedRequest, res) => {
 });
 
 quizTemplateRouter.post('/:id/versions', async (req: AuthenticatedRequest, res) => {
-  const template = await prisma.shared_Quiz_Templates.findUnique({ where: { id: req.params.id }, include: { source_quiz: { include: { _count: { select: { questions: true } } } } } });
+  const template = await prisma.shared_Quiz_Templates.findUnique({ where: { id: req.params.id }, include: { source_quiz: { include: { _count: { select: { questions: { where: { is_active: true } } } } } } } });
   if (!template || !template.source_quiz_id || !template.source_quiz) return res.status(404).json({ success: false, message: 'Template source quiz not found.' });
   if (req.user!.role !== Role.ADMIN && template.owner_id !== req.user!.id) return res.status(403).json({ success: false, message: 'Only the owner can publish a new version.' });
   const snapshot = await createQuizXmlSnapshot(template.source_quiz_id, 'QUIZ_PACKAGE');

@@ -14,6 +14,7 @@ export async function loadQuizPackageDocument(quizId: string): Promise<QuizPacka
     include: {
       course: { include: { instructor: { select: { full_name: true } } } },
       questions: {
+        where: { is_active: true },
         include: { topic: true, learning_outcome: true },
         orderBy: { order_index: 'asc' },
       },

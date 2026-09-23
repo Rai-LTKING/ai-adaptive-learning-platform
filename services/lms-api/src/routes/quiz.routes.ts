@@ -6,6 +6,7 @@ import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlew
 import { recalculateCourseProgress } from '../services/course-progress.service';
 import { CloudinaryService } from '../services/cloudinary.service';
 import { evaluateQuizAvailability } from '../modules/quiz/availability.service';
+import { parseQuizVersionSnapshot } from '../modules/quiz/quiz-version.service';
 
 const router = Router();
 
@@ -104,7 +105,7 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
     const quiz = await prisma.quizzes.findUnique({
       where: { id },
       include: {
-        questions: { orderBy: { order_index: 'asc' } },
+        questions: { where: { is_active: true }, orderBy: { order_index: 'asc' } },
         lesson: {
           select: { id: true, title: true, course_id: true }
         },
@@ -133,11 +134,16 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
     // User attempts for this quiz
     const userAttempts = req.user ? await prisma.quiz_Attempts.findMany({
       where: { quiz_id: id, user_id: req.user.id },
+      include: { quiz_version: true },
       orderBy: { started_at: 'desc' }
     }) : [];
 
     // Hide answers if student
-    const sanitizedQuestions = quiz.questions.map((q) => {
+    const activeAttempt = userAttempts.find((attempt) => attempt.status === 'IN_PROGRESS');
+    const attemptSnapshot = parseQuizVersionSnapshot(activeAttempt?.quiz_version?.snapshot);
+    const visibleQuestions: any[] = !isTeacher && attemptSnapshot ? attemptSnapshot.questions : quiz.questions;
+    const visibleAttempts = userAttempts.map(({ quiz_version, ...attempt }) => attempt);
+    const sanitizedQuestions = visibleQuestions.map((q) => {
       if (isTeacher) return q;
       const { correct_answer, answer_key, grading_config, explanation, ...rest } = q;
       return rest;
@@ -150,7 +156,7 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
       allowRetake: quiz.allow_retake,
       maxAttempts: quiz.max_attempts,
       completedAttempts,
-      hasActiveAttempt: userAttempts.some((attempt) => attempt.status === 'IN_PROGRESS'),
+      hasActiveAttempt: Boolean(activeAttempt),
     }) : null;
 
     return res.json({
@@ -158,8 +164,15 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
       data: {
         quiz: {
           ...quiz,
+          ...(!isTeacher && attemptSnapshot ? {
+            title: attemptSnapshot.settings.title,
+            time_limit: attemptSnapshot.settings.time_limit,
+            pass_percentage: attemptSnapshot.settings.pass_percentage,
+            quiz_type: attemptSnapshot.settings.quiz_type,
+            shuffle_options: attemptSnapshot.settings.shuffle_options,
+          } : {}),
           questions: sanitizedQuestions,
-          my_attempts: userAttempts,
+          my_attempts: visibleAttempts,
           my_attempts_count: completedAttempts,
           availability,
         }

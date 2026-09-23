@@ -9,6 +9,7 @@ import { createQuizXmlSnapshot, renderQuizXml } from '../modules/quiz/quiz-snaps
 import { parseQuizPackageXml } from '../modules/quiz/quiz-xml.service';
 import { buildLegacyAnswerKey, normalizeOptions, questionInputSchema, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
 import { validateQuestionsForPublish } from '../modules/quiz/quiz-publish.service';
+import { createQuizVersionWithClient } from '../modules/quiz/quiz-version.service';
 
 export const quizAuthoringRouter = Router();
 const uploadXml = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
@@ -25,7 +26,7 @@ const blueprintRowSchema = z.object({
 });
 
 async function ownedQuiz(quizId: string, req: AuthenticatedRequest) {
-  const quiz = await prisma.quizzes.findUnique({ where: { id: quizId }, include: { course: true, _count: { select: { attempts: true, questions: true } } } });
+  const quiz = await prisma.quizzes.findUnique({ where: { id: quizId }, include: { course: true, _count: { select: { attempts: true, questions: { where: { is_active: true } } } } } });
   if (!quiz) throw Object.assign(new Error('Quiz not found.'), { status: 404 });
   if (req.user!.role !== Role.ADMIN && quiz.course?.instructor_id !== req.user!.id) {
     throw Object.assign(new Error('You do not have permission to manage this quiz.'), { status: 403 });
@@ -204,7 +205,7 @@ quizAuthoringRouter.post('/:id/publish', async (req: AuthenticatedRequest, res) 
     const quiz = await ownedQuiz(req.params.id, req);
     if (!quiz._count.questions) return res.status(400).json({ success: false, message: 'A quiz must contain at least one question before publication.' });
     if (quiz.status !== 'DRAFT') return res.status(409).json({ success: false, code: 'QUIZ_NOT_DRAFT', message: 'Chỉ có thể phát hành quiz đang ở trạng thái bản nháp.' });
-    const questions = await prisma.questions.findMany({ where: { quiz_id: quiz.id }, orderBy: { order_index: 'asc' } });
+    const questions = await prisma.questions.findMany({ where: { quiz_id: quiz.id, is_active: true }, orderBy: { order_index: 'asc' } });
     const questionIssues = validateQuestionsForPublish(questions);
     if (questionIssues.length) {
       return res.status(400).json({
@@ -222,8 +223,12 @@ quizAuthoringRouter.post('/:id/publish', async (req: AuthenticatedRequest, res) 
       createQuizXmlSnapshot(quiz.id, 'BLUEPRINT'),
       createQuizXmlSnapshot(quiz.id, 'QUIZ_PACKAGE'),
     ]);
-    const updated = await prisma.quizzes.update({ where: { id: quiz.id }, data: { status: 'PUBLISHED' } });
-    return res.json({ success: true, data: { quiz: updated, validation, snapshots: [blueprintSnapshot, packageSnapshot] } });
+    const { updated, version } = await prisma.$transaction(async (tx) => {
+      const updatedQuiz = await tx.quizzes.update({ where: { id: quiz.id }, data: { status: 'PUBLISHED' } });
+      const createdVersion = await createQuizVersionWithClient(tx, quiz.id, req.user!.id, 'Initial publication');
+      return { updated: updatedQuiz, version: createdVersion };
+    });
+    return res.json({ success: true, data: { quiz: updated, version, validation, snapshots: [blueprintSnapshot, packageSnapshot] } });
   } catch (error: any) {
     return res.status(error.status || 500).json({ success: false, message: error.message });
   }

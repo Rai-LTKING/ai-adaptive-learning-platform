@@ -14,6 +14,7 @@ export const quizUpdateSchema = z.object({
   start_date: z.string().datetime().nullable().or(z.literal('')).optional(),
   due_date: z.string().datetime().nullable().or(z.literal('')).optional(),
   weight: z.number().min(0).max(100).optional(),
+  answer_correction_reason: z.string().trim().min(10).max(2000).optional(),
   questions: z.array(questionInputSchema).optional(),
 }).strict();
 
@@ -29,4 +30,18 @@ export function canManageCourseQuizzes(
 
 export function quizVisibilityWhere(canManage: boolean): { status?: 'PUBLISHED' } {
   return canManage ? {} : { status: 'PUBLISHED' };
+}
+
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, child]) => [key, canonicalize(child)]),
+  );
+}
+
+export function answerKeysEqual(left: unknown, right: unknown): boolean {
+  return JSON.stringify(canonicalize(left ?? null)) === JSON.stringify(canonicalize(right ?? null));
 }

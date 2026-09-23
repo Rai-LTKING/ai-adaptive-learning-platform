@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Role } from '@prisma/client';
-import { canManageCourseQuizzes, quizUpdateSchema, quizVisibilityWhere } from './quiz-update.validation';
+import { answerKeysEqual, canManageCourseQuizzes, quizUpdateSchema, quizVisibilityWhere } from './quiz-update.validation';
 
 const instructorId = '11111111-1111-4111-8111-111111111111';
 
@@ -33,4 +33,10 @@ test('only the course owner or an administrator can see draft quizzes', () => {
   assert.equal(canManageCourseQuizzes(Role.INSTRUCTOR, 'other-id', instructorId), false);
   assert.deepEqual(quizVisibilityWhere(false), { status: 'PUBLISHED' });
   assert.deepEqual(quizVisibilityWhere(true), {});
+});
+
+test('answer key comparison ignores object key order but preserves array order', () => {
+  assert.equal(answerKeysEqual({ optionId: 'a', metadata: { exact: true, trim: false } }, { metadata: { trim: false, exact: true }, optionId: 'a' }), true);
+  assert.equal(answerKeysEqual({ optionIds: ['a', 'b'] }, { optionIds: ['b', 'a'] }), false);
+  assert.equal(answerKeysEqual({ optionId: 'a' }, { optionId: 'b' }), false);
 });
