@@ -83,7 +83,7 @@ export const questionInputSchema = taxonomySchema.extend({
   }
 
   const needsOptions: ModernQuestionType[] = [
-    'SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'DROPDOWN', 'IMAGE_CHOICE',
+    'SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'IMAGE_CHOICE',
   ];
   if (needsOptions.includes(question.type) && (!question.options || question.options.length < 2)) {
     ctx.addIssue({

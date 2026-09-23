@@ -18,11 +18,12 @@ export default function QuestionResponseInput({ question, value, onChange, disab
   const options: Option[] = question.options || [];
   const config = question.interactionConfig || {};
 
-  if (type === 'MULTIPLE_CHOICE' || type === 'IMAGE_CHOICE') {
-    const selected: string[] = value?.optionIds || [];
+  if (type === 'SINGLE_CHOICE' || type === 'MULTIPLE_CHOICE' || type === 'IMAGE_CHOICE') {
+    const multiple = type === 'MULTIPLE_CHOICE' || (type === 'IMAGE_CHOICE' && config.selectionMode === 'MULTIPLE');
+    const selected: string[] = multiple ? value?.optionIds || [] : value?.optionId ? [value.optionId] : [];
     return <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{options.map((option) => {
       const checked = selected.includes(option.originalLetter);
-      return <button key={option.originalLetter} type="button" disabled={disabled} onClick={() => onChange({ optionIds: checked ? selected.filter((id) => id !== option.originalLetter) : [...selected, option.originalLetter] })} className={`p-3 rounded-2xl border text-left ${checked ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-200' : 'border-slate-200 bg-white'}`}>
+      return <button key={option.originalLetter} type="button" role={multiple ? 'checkbox' : 'radio'} aria-checked={checked} disabled={disabled} onClick={() => onChange(multiple ? { optionIds: checked ? selected.filter((id) => id !== option.originalLetter) : [...selected, option.originalLetter] } : { optionId: option.originalLetter })} className={`p-3 rounded-2xl border text-left ${checked ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-200' : 'border-slate-200 bg-white'}`}>
         {option.imageUrl && <img src={option.imageUrl} alt={option.cleanedText} className="w-full h-32 object-contain rounded-xl mb-2" />}
         <span className="font-bold text-sm">{option.displayLetter}. {option.cleanedText}</span>{checked && <Check className="inline w-4 h-4 ml-2 text-brand-600" />}
       </button>;
@@ -48,13 +49,25 @@ export default function QuestionResponseInput({ question, value, onChange, disab
   }
 
   if (type === 'DROPDOWN') {
+    if (Array.isArray(config.blanks) && config.blanks.length > 0) {
+      return <div className="space-y-3">{config.blanks.map((blank: any, index: number) => <label key={blank.id} className="block text-xs font-bold text-slate-600">{blank.label || `Lựa chọn ${index + 1}`}<select disabled={disabled} value={value?.selections?.[blank.id] || ''} onChange={(event) => onChange({ selections: { ...(value?.selections || {}), [blank.id]: event.target.value } })} className="mt-1 w-full px-4 py-3 border rounded-2xl bg-white"><option value="">-- Chọn đáp án --</option>{(blank.options || []).map((option: any) => <option key={option.id} value={option.id}>{option.text}</option>)}</select></label>)}</div>;
+    }
     return <select disabled={disabled} value={value?.optionId || ''} onChange={(event) => onChange({ optionId: event.target.value })} className="w-full px-4 py-3 border rounded-2xl bg-white"><option value="">-- Chọn đáp án --</option>{options.map((option) => <option key={option.originalLetter} value={option.originalLetter}>{option.cleanedText}</option>)}</select>;
   }
 
-  if (type === 'MATCHING' || type === 'DRAG_DROP') {
-    const pairs = config.pairs || [];
-    const current = new Map<string, string>((value?.pairs || value?.placements || []).map((pair: any) => [String(pair.leftId), String(pair.rightId)]));
-    return <div className="space-y-2">{pairs.map((pair: any) => <div key={pair.leftId} className="grid grid-cols-2 gap-3 items-center"><span className="p-3 bg-slate-50 rounded-xl font-semibold text-sm">{pair.leftText}</span><select disabled={disabled} value={current.get(pair.leftId) || ''} onChange={(event) => { current.set(pair.leftId, event.target.value); onChange({ pairs: Array.from(current.entries()).map(([leftId, rightId]) => ({ leftId, rightId })) }); }} className="p-3 border rounded-xl bg-white"><option value="">-- Ghép với --</option>{pairs.map((target: any) => <option key={target.rightId} value={target.rightId}>{target.rightText}</option>)}</select></div>)}</div>;
+  if (type === 'MATCHING') {
+    const legacyPairs = config.pairs || [];
+    const leftItems = config.leftItems || legacyPairs.map((pair: any) => ({ id: pair.leftId, text: pair.leftText }));
+    const rightItems = config.rightItems || legacyPairs.map((pair: any) => ({ id: pair.rightId, text: pair.rightText }));
+    const current = new Map<string, string>((value?.pairs || []).map((pair: any) => [String(pair.leftId), String(pair.rightId)]));
+    return <div className="space-y-2">{leftItems.map((item: any) => <div key={item.id} className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center"><span className="p-3 bg-slate-50 rounded-xl font-semibold text-sm">{item.text}</span><select aria-label={`Ghép ${item.text}`} disabled={disabled} value={current.get(item.id) || ''} onChange={(event) => { current.set(item.id, event.target.value); onChange({ pairs: Array.from(current.entries()).map(([leftId, rightId]) => ({ leftId, rightId })) }); }} className="p-3 border rounded-xl bg-white"><option value="">-- Ghép với --</option>{rightItems.map((target: any) => <option key={target.id} value={target.id}>{target.text}</option>)}</select></div>)}</div>;
+  }
+
+  if (type === 'DRAG_DROP') {
+    const items = config.items || [];
+    const zones = config.zones || [];
+    const current = new Map<string, string>((value?.placements || []).map((placement: any) => [String(placement.itemId), String(placement.zoneId)]));
+    return <div className="space-y-2">{items.map((item: any) => <div key={item.id} className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center"><span className="p-3 bg-indigo-50 rounded-xl font-semibold text-sm">{item.text}</span><select aria-label={`Vùng thả cho ${item.text}`} disabled={disabled} value={current.get(item.id) || ''} onChange={(event) => { current.set(item.id, event.target.value); onChange({ placements: Array.from(current.entries()).map(([itemId, zoneId]) => ({ itemId, zoneId })) }); }} className="p-3 border rounded-xl bg-white"><option value="">-- Chọn vùng đích --</option>{zones.map((zone: any) => <option key={zone.id} value={zone.id}>{zone.text}</option>)}</select></div>)}</div>;
   }
 
   if (type === 'ORDERING') {
@@ -72,15 +85,18 @@ export default function QuestionResponseInput({ question, value, onChange, disab
 
   if (type === 'LIKERT') {
     const levels = config.levels || ['Rất không đồng ý', 'Không đồng ý', 'Trung lập', 'Đồng ý', 'Rất đồng ý'];
-    return <div className="space-y-4">{(config.statements || [question.content]).map((statement: string, index: number) => { const id = `statement-${index + 1}`; return <div key={id}><p className="text-sm font-semibold mb-2">{statement}</p><div className="flex flex-wrap gap-2">{levels.map((level: string) => <button key={level} type="button" disabled={disabled} onClick={() => onChange({ responses: { ...(value?.responses || {}), [id]: level } })} className={`px-3 py-2 rounded-xl border text-xs ${value?.responses?.[id] === level ? 'bg-brand-50 border-brand-600' : 'border-slate-200'}`}>{level}</button>)}</div></div>; })}</div>;
+    return <div className="space-y-4">{(config.statements || [{ id: 'statement-1', text: question.content }]).map((statement: any, index: number) => { const id = statement.id || `statement-${index + 1}`; const text = typeof statement === 'string' ? statement : statement.text; return <div key={id}><p className="text-sm font-semibold mb-2">{text}</p><div className="flex flex-wrap gap-2">{levels.map((level: any) => { const levelId = typeof level === 'string' ? level : level.id; const levelText = typeof level === 'string' ? level : level.text; return <button key={levelId} type="button" disabled={disabled} onClick={() => onChange({ responses: { ...(value?.responses || {}), [id]: levelId } })} className={`px-3 py-2 rounded-xl border text-xs ${value?.responses?.[id] === levelId ? 'bg-brand-50 border-brand-600' : 'border-slate-200'}`}>{levelText}</button>; })}</div></div>; })}</div>;
   }
 
   if (type === 'HOTSPOT') {
-    return <div><img src={config.imageUrl} alt="Hotspot" className="max-w-full rounded-2xl border cursor-crosshair" onClick={(event) => { if (disabled) return; const rect = event.currentTarget.getBoundingClientRect(); onChange({ point: { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height } }); }} /><p className="mt-2 text-xs text-slate-500">{value?.point ? `Đã chọn vị trí ${(value.point.x * 100).toFixed(1)}%, ${(value.point.y * 100).toFixed(1)}%` : 'Nhấp vào vị trí trả lời trên hình.'}</p></div>;
+    const points = value?.points || (value?.point ? [value.point] : []);
+    return <div><img src={config.imageUrl} alt={config.imageAlt || 'Ảnh chọn vùng trả lời'} className="max-w-full rounded-2xl border cursor-crosshair" onClick={(event) => { if (disabled) return; const rect = event.currentTarget.getBoundingClientRect(); const point = { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height }; onChange(config.selectionMode === 'MULTIPLE' ? { points: [...points, point] } : { point }); }} /><div className="mt-2 flex items-center justify-between text-xs text-slate-500"><span>{points.length ? `Đã chọn ${points.length} vị trí` : 'Nhấp vào vị trí trả lời trên hình.'}</span>{points.length > 0 && <button type="button" disabled={disabled} onClick={() => onChange({ points: [] })} className="font-bold text-rose-600">Xóa lựa chọn</button>}</div></div>;
   }
 
   if (type === 'CODE') {
-    return <div className="space-y-2"><select disabled={disabled} value={value?.language || config.language || 'java'} onChange={(event) => onChange({ ...value, language: event.target.value })} className="px-3 py-2 border rounded-xl bg-white"><option value="java">Java</option><option value="python">Python</option><option value="javascript">JavaScript</option><option value="typescript">TypeScript</option><option value="cpp">C++</option><option value="csharp">C#</option><option value="go">Go</option><option value="rust">Rust</option><option value="kotlin">Kotlin</option></select><textarea disabled={disabled} rows={12} value={value?.code || ''} onChange={(event) => onChange({ ...value, code: event.target.value, language: value?.language || config.language || 'java' })} className="w-full p-4 bg-slate-950 text-emerald-300 rounded-2xl font-mono text-sm" placeholder="Viết code tại đây..." /></div>;
+    const languages = config.languages || [config.language || 'java'];
+    const selectedLanguage = value?.language || languages[0] || 'java';
+    return <div className="space-y-2"><select disabled={disabled} value={selectedLanguage} onChange={(event) => onChange({ ...value, language: event.target.value })} className="px-3 py-2 border rounded-xl bg-white">{languages.map((language: string) => <option key={language} value={language}>{language}</option>)}</select><textarea disabled={disabled} rows={12} value={value?.code ?? config.starterCode ?? ''} onChange={(event) => onChange({ ...value, code: event.target.value, language: selectedLanguage })} className="w-full p-4 bg-slate-950 text-emerald-300 rounded-2xl font-mono text-sm" placeholder="Viết code tại đây..." /></div>;
   }
 
   if (type === 'FILE_UPLOAD') {

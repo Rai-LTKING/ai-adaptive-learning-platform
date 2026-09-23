@@ -60,6 +60,7 @@ test('serializeQuestionDraft preserves structured grading and taxonomy', () => {
 test('questionNeedsOptions only marks option-based interactions', () => {
   assert.equal(questionNeedsOptions('SINGLE_CHOICE'), true);
   assert.equal(questionNeedsOptions('IMAGE_CHOICE'), true);
+  assert.equal(questionNeedsOptions('DROPDOWN'), false);
   assert.equal(questionNeedsOptions('ESSAY'), false);
   assert.equal(questionNeedsOptions('CODE'), false);
 });

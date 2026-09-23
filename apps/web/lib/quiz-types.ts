@@ -175,5 +175,5 @@ export function serializeQuestionDraft(question: QuestionDraft, orderIndex: numb
 }
 
 export function questionNeedsOptions(type: QuestionType) {
-  return ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'DROPDOWN', 'IMAGE_CHOICE'].includes(type);
+  return ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'IMAGE_CHOICE'].includes(type);
 }
