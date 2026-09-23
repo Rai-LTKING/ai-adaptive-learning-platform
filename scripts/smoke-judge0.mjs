@@ -45,6 +45,9 @@ while (Date.now() < deadline) {
 
 if (Number(submission?.status_id) !== 3) {
   const message = decode(submission?.message) || decode(submission?.stderr) || decode(submission?.compile_output);
+  if (Number(submission?.status_id) === 13 && /\/box\//.test(message)) {
+    throw new Error('Judge0 sandbox is unavailable. The /box error usually means the host uses an incompatible cgroup/isolate setup; run Judge0 CE 1.13.1 on a supported Linux host (Ubuntu 22.04 with cgroup v1), not Docker Desktop on Windows.');
+  }
   throw new Error(`Judge0 execution failed: ${submission?.status?.description || 'timeout'}${message ? ` - ${message}` : ''}`);
 }
 const output = decode(submission.stdout).trim();

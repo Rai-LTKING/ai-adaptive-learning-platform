@@ -18,7 +18,10 @@
     "db:push": "prisma db push --schema=./packages/database/prisma/schema.prisma",
     "db:seed": "tsx ./packages/database/prisma/seed.ts",
     "db:studio": "prisma studio --schema=./packages/database/prisma/schema.prisma",
-    "smoke:judge0": "node scripts/smoke-judge0.mjs"
+    "smoke:postgres": "node scripts/smoke-postgres.mjs",
+    "smoke:cloudinary": "node scripts/smoke-cloudinary.mjs",
+    "smoke:judge0": "node scripts/smoke-judge0.mjs",
+    "smoke:quiz-infra": "npm run smoke:postgres && npm run smoke:cloudinary && npm run smoke:judge0"
   },
   "keywords": [
     "lms",
