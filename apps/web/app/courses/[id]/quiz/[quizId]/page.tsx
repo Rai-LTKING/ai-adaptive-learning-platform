@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../../../lib/auth-context';
-import { fetchApi } from '../../../../../lib/api';
+import { ApiError, fetchApi } from '../../../../../lib/api';
 import { useModal } from '../../../../../lib/modal-context';
 import { HelpCircle, Clock, CheckCircle2, XCircle, ArrowLeft, RotateCcw, Award, CheckCheck, AlertTriangle, Shuffle, AlertCircle, Eye, Shield, Play } from 'lucide-react';
 import QuizStartConfirmModal from '../../../../../components/QuizStartConfirmModal';
@@ -68,6 +68,7 @@ export default function QuizTakePage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<{ code: string; message: string } | null>(null);
   const [hasStarted, setHasStarted] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
 
@@ -135,6 +136,7 @@ export default function QuizTakePage() {
 
     async function loadQuiz() {
       try {
+        setLoadError(null);
         const res = await fetchApi(`/quizzes/${quizId}`);
         if (res.success && res.data?.quiz) {
           const qz = res.data.quiz;
@@ -243,6 +245,10 @@ export default function QuizTakePage() {
         }
       } catch (err) {
         console.error(err);
+        setLoadError({
+          code: err instanceof ApiError ? err.code : 'QUIZ_LOAD_FAILED',
+          message: err instanceof Error ? err.message : 'Không thể tải bài kiểm tra.',
+        });
       } finally {
         setLoading(false);
       }
@@ -381,7 +387,15 @@ export default function QuizTakePage() {
   useEffect(() => {
     if (!hasStarted || isTeacherMode || attemptId || result) return;
     fetchApi(`/quizzes/${quizId}/attempts/start`, { method: 'POST' })
-      .then((response) => { if (response.success) setAttemptId(response.data.attempt.id); })
+      .then((response) => {
+        if (!response.success) return;
+        const attempt = response.data.attempt;
+        setAttemptId(attempt.id);
+        if (Array.isArray(attempt.answers) && attempt.answers.length > 0) {
+          const serverAnswers = Object.fromEntries(attempt.answers.map((answer: any) => [answer.question_id, answer.answer_payload]));
+          setSelectedAnswers((current) => Object.keys(current).length ? current : serverAnswers);
+        }
+      })
       .catch((error) => showAlert(error.message || 'Không thể bắt đầu lượt làm bài.', 'error'));
   }, [hasStarted, isTeacherMode, attemptId, result, quizId, showAlert]);
 
@@ -479,7 +493,33 @@ export default function QuizTakePage() {
   }
 
   if (!quiz) {
-    return <div className="text-center py-20 text-slate-500 font-bold">Không tìm thấy bài kiểm tra.</div>;
+    return <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
+      <div className="w-16 h-16 mx-auto rounded-3xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center"><AlertCircle className="w-8 h-8" /></div>
+      <h2 className="text-xl font-black text-slate-900">{loadError?.code === 'QUIZ_NOT_FOUND' ? 'Không tìm thấy bài kiểm tra' : 'Không thể mở bài kiểm tra'}</h2>
+      <p className="text-sm text-slate-600">{loadError?.message || 'Bài kiểm tra không tồn tại hoặc đã bị xóa.'}</p>
+      {loadError?.code && <p className="text-[11px] font-mono text-slate-400">Mã lỗi: {loadError.code}</p>}
+      <Link href={`/courses/${courseId}`} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold"><ArrowLeft className="w-4 h-4" /> Quay lại khóa học</Link>
+    </div>;
+  }
+
+  const availability = quiz.availability as { canStart: boolean; canResume?: boolean; code: string; message: string; attemptsUsed?: number; attemptsRemaining?: number | null; opensAt?: string | null; closesAt?: string | null } | null;
+  if (!isTeacherMode && availability && !availability.canStart && !result) {
+    const lockedTitle: Record<string, string> = {
+      QUIZ_DRAFT: 'Bài kiểm tra chưa được phát hành',
+      QUIZ_NOT_OPEN: 'Bài kiểm tra chưa mở',
+      QUIZ_CLOSED: 'Bài kiểm tra đã đóng',
+      RETAKE_DISABLED: 'Không thể làm lại bài kiểm tra',
+      MAX_ATTEMPTS_REACHED: 'Đã hết lượt làm bài',
+    };
+    return <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
+      <div className="w-16 h-16 mx-auto rounded-3xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center"><Shield className="w-8 h-8" /></div>
+      <h2 className="text-xl font-black text-slate-900">{lockedTitle[availability.code] || 'Bài kiểm tra chưa sẵn sàng'}</h2>
+      <p className="text-sm text-slate-600">{availability.message}</p>
+      {availability.opensAt && availability.code === 'QUIZ_NOT_OPEN' && <p className="font-mono text-sm font-bold">Mở lúc {new Date(availability.opensAt).toLocaleString('vi-VN')}</p>}
+      {availability.closesAt && availability.code === 'QUIZ_CLOSED' && <p className="font-mono text-sm font-bold">Đóng lúc {new Date(availability.closesAt).toLocaleString('vi-VN')}</p>}
+      {typeof availability.attemptsUsed === 'number' && <p className="text-xs text-slate-500">Đã dùng {availability.attemptsUsed} lượt{availability.attemptsRemaining === null ? '' : ` · Còn ${availability.attemptsRemaining} lượt`}</p>}
+      <Link href={`/courses/${courseId}`} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold"><ArrowLeft className="w-4 h-4" /> Quay lại khóa học</Link>
+    </div>;
   }
 
   const now = new Date();

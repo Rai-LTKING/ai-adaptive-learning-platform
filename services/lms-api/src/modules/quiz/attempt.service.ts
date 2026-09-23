@@ -4,6 +4,7 @@ import { recalculateCourseProgress } from '../../services/course-progress.servic
 import { Judge0Service } from '../../services/judge0.service';
 import { gradeQuestion } from './grading.service';
 import { buildLegacyAnswerKey, normalizeOptions } from './question.types';
+import { assertQuizAvailable, evaluateQuizAvailability, QuizAccessError } from './availability.service';
 
 function record(value: unknown): Record<string, any> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {};
@@ -11,27 +12,34 @@ function record(value: unknown): Record<string, any> {
 
 export async function assertStudentQuizAccess(quizId: string, userId: string) {
   const quiz = await prisma.quizzes.findUnique({ where: { id: quizId }, include: { lesson: true, questions: true } });
-  if (!quiz) throw Object.assign(new Error('Quiz not found.'), { status: 404 });
+  if (!quiz) throw new QuizAccessError(404, 'QUIZ_NOT_FOUND', 'Bài kiểm tra không tồn tại.');
   const courseId = quiz.course_id || quiz.lesson?.course_id;
-  if (!courseId) throw Object.assign(new Error('Quiz is not linked to a course.'), { status: 400 });
+  if (!courseId) throw new QuizAccessError(409, 'QUIZ_WITHOUT_COURSE', 'Bài kiểm tra chưa được liên kết với khóa học.');
   const enrollment = await prisma.enrollments.findUnique({ where: { user_id_course_id: { user_id: userId, course_id: courseId } } });
-  if (!enrollment || enrollment.status !== 'ACTIVE') throw Object.assign(new Error('You are not actively enrolled in this course.'), { status: 403 });
-  if (quiz.status !== 'PUBLISHED') throw Object.assign(new Error('Quiz is not available for attempts.'), { status: 409 });
-  const now = new Date();
-  if (quiz.start_date && now < quiz.start_date) throw Object.assign(new Error('Quiz has not opened yet.'), { status: 409 });
-  if (quiz.due_date && now > quiz.due_date) throw Object.assign(new Error('Quiz submission deadline has passed.'), { status: 409 });
-  const previousAttempts = await prisma.quiz_Attempts.count({ where: { quiz_id: quizId, user_id: userId, status: { not: 'IN_PROGRESS' } } });
-  if (!quiz.allow_retake && previousAttempts >= 1) throw Object.assign(new Error('This quiz does not allow retakes.'), { status: 409 });
-  if (quiz.max_attempts > 0 && previousAttempts >= quiz.max_attempts) throw Object.assign(new Error('Maximum attempt count reached.'), { status: 409 });
-  return { quiz, courseId };
+  if (!enrollment || enrollment.status !== 'ACTIVE') throw new QuizAccessError(403, 'ENROLLMENT_REQUIRED', 'Bạn chưa được ghi danh hoặc ghi danh không còn hiệu lực.');
+  const [completedAttempts, activeAttempt] = await Promise.all([
+    prisma.quiz_Attempts.count({ where: { quiz_id: quizId, user_id: userId, status: { not: 'IN_PROGRESS' } } }),
+    prisma.quiz_Attempts.findFirst({ where: { quiz_id: quizId, user_id: userId, status: 'IN_PROGRESS' }, include: { answers: true }, orderBy: { started_at: 'desc' } }),
+  ]);
+  const availability = evaluateQuizAvailability({
+    status: quiz.status,
+    startDate: quiz.start_date,
+    dueDate: quiz.due_date,
+    allowRetake: quiz.allow_retake,
+    maxAttempts: quiz.max_attempts,
+    completedAttempts,
+    hasActiveAttempt: Boolean(activeAttempt),
+  });
+  assertQuizAvailable(availability);
+  return { quiz, courseId, activeAttempt, availability };
 }
 
 export async function startQuizAttempt(quizId: string, userId: string) {
-  const active = await prisma.quiz_Attempts.findFirst({ where: { quiz_id: quizId, user_id: userId, status: 'IN_PROGRESS' }, orderBy: { started_at: 'desc' } });
-  if (active) return active;
-  const { quiz } = await assertStudentQuizAccess(quizId, userId);
+  const { quiz, activeAttempt } = await assertStudentQuizAccess(quizId, userId);
+  if (activeAttempt) return activeAttempt;
   return prisma.quiz_Attempts.create({
     data: { user_id: userId, quiz_id: quizId, score: 0, total_correct: 0, is_passed: false, total_points: quiz.total_points || quiz.questions.reduce((sum, question) => sum + question.points, 0) },
+    include: { answers: true },
   });
 }
 

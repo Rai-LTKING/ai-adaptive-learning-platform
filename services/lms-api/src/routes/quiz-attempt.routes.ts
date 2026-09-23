@@ -6,6 +6,7 @@ import { prisma } from '../prisma';
 import { finalizeManualGrading, gradeAttempt, saveAttemptAnswers, startQuizAttempt } from '../modules/quiz/attempt.service';
 import { answerKeyCorrectionSchema, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
 import { createNotification } from '../services/notification.service';
+import { QuizAccessError } from '../modules/quiz/availability.service';
 
 export const quizAttemptRouter = Router();
 quizAttemptRouter.use(authenticateToken);
@@ -16,7 +17,15 @@ const answersSchema = z.array(z.object({
 })).max(1000);
 
 function requireStudent(req: AuthenticatedRequest) {
-  if (req.user!.role !== Role.STUDENT) throw Object.assign(new Error('Only students can create quiz attempts.'), { status: 403 });
+  if (req.user!.role !== Role.STUDENT) throw new QuizAccessError(403, 'STUDENT_ROLE_REQUIRED', 'Chỉ học viên mới có thể tạo lượt làm bài.');
+}
+
+function sendQuizError(res: any, error: unknown, fallbackCode: string) {
+  if (error instanceof QuizAccessError) {
+    return res.status(error.status).json({ success: false, code: error.code, message: error.message, ...(error.details ? { details: error.details } : {}) });
+  }
+  const candidate = error as { status?: number; message?: string };
+  return res.status(candidate?.status || 500).json({ success: false, code: fallbackCode, message: candidate?.message || 'Đã có lỗi xảy ra.' });
 }
 
 function legacyPayload(type: string, selectedAnswer: string): unknown {
@@ -32,7 +41,7 @@ quizAttemptRouter.post('/:id/attempts/start', async (req: AuthenticatedRequest, 
     const attempt = await startQuizAttempt(req.params.id, req.user!.id);
     return res.status(201).json({ success: true, data: { attempt } });
   } catch (error: any) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendQuizError(res, error, 'QUIZ_ATTEMPT_START_FAILED');
   }
 });
 
@@ -64,7 +73,7 @@ quizAttemptRouter.put('/attempts/:attemptId/answers', async (req: AuthenticatedR
     return res.json({ success: true, data: { attempt } });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendQuizError(res, error, 'QUIZ_ANSWERS_SAVE_FAILED');
   }
 });
 
@@ -93,7 +102,7 @@ quizAttemptRouter.post('/attempts/:attemptId/submit', async (req: AuthenticatedR
     return res.json({ success: true, data: { ...result, reviewDetails } });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendQuizError(res, error, 'QUIZ_SUBMIT_FAILED');
   }
 });
 

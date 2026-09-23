@@ -5,6 +5,7 @@ import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { recalculateCourseProgress } from '../services/course-progress.service';
 import { CloudinaryService } from '../services/cloudinary.service';
+import { evaluateQuizAvailability } from '../modules/quiz/availability.service';
 
 const router = Router();
 
@@ -103,7 +104,7 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
     const quiz = await prisma.quizzes.findUnique({
       where: { id },
       include: {
-        questions: true,
+        questions: { orderBy: { order_index: 'asc' } },
         lesson: {
           select: { id: true, title: true, course_id: true }
         },
@@ -114,17 +115,18 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
     });
 
     if (!quiz) {
-      return res.status(404).json({ success: false, message: 'Bài kiểm tra không tồn tại.' });
+      return res.status(404).json({ success: false, code: 'QUIZ_NOT_FOUND', message: 'Bài kiểm tra không tồn tại.' });
     }
 
     const courseId = quiz.course_id || quiz.lesson?.course_id;
-    if (req.user!.role === Role.INSTRUCTOR && quiz.course?.instructor_id !== req.user!.id) {
-      return res.status(403).json({ success: false, message: 'Bạn không có quyền xem đáp án của quiz này.' });
+    const owningCourse = quiz.course || (courseId ? await prisma.courses.findUnique({ where: { id: courseId }, select: { id: true, title: true, instructor_id: true } }) : null);
+    if (req.user!.role === Role.INSTRUCTOR && owningCourse?.instructor_id !== req.user!.id) {
+      return res.status(403).json({ success: false, code: 'QUIZ_ACCESS_DENIED', message: 'Bạn không có quyền xem bài kiểm tra này.' });
     }
     if (req.user!.role === Role.STUDENT && courseId) {
       const enrollment = await prisma.enrollments.findUnique({ where: { user_id_course_id: { user_id: req.user!.id, course_id: courseId } } });
       if (!enrollment || enrollment.status !== EnrollmentStatus.ACTIVE) {
-        return res.status(403).json({ success: false, message: 'Bạn chưa được ghi danh vào khóa học của quiz này.' });
+        return res.status(403).json({ success: false, code: 'ENROLLMENT_REQUIRED', message: 'Bạn chưa được ghi danh hoặc ghi danh không còn hiệu lực.' });
       }
     }
 
@@ -140,6 +142,16 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
       const { correct_answer, answer_key, grading_config, explanation, ...rest } = q;
       return rest;
     });
+    const completedAttempts = userAttempts.filter((attempt) => attempt.status !== 'IN_PROGRESS').length;
+    const availability = req.user!.role === Role.STUDENT ? evaluateQuizAvailability({
+      status: quiz.status,
+      startDate: quiz.start_date,
+      dueDate: quiz.due_date,
+      allowRetake: quiz.allow_retake,
+      maxAttempts: quiz.max_attempts,
+      completedAttempts,
+      hasActiveAttempt: userAttempts.some((attempt) => attempt.status === 'IN_PROGRESS'),
+    }) : null;
 
     return res.json({
       success: true,
@@ -148,12 +160,13 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
           ...quiz,
           questions: sanitizedQuestions,
           my_attempts: userAttempts,
-          my_attempts_count: userAttempts.length
+          my_attempts_count: completedAttempts,
+          availability,
         }
       }
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, code: 'QUIZ_LOAD_FAILED', message: 'Không thể tải bài kiểm tra.' });
   }
 });
 

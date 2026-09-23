@@ -1,5 +1,24 @@
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details?: unknown;
+
+  constructor(
+    message: string,
+    status: number,
+    code: string = 'API_ERROR',
+    details?: unknown,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
 export async function fetchApi(endpoint: string, options: RequestInit = {}) {
   const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
 
@@ -17,7 +36,7 @@ export async function fetchApi(endpoint: string, options: RequestInit = {}) {
     headers,
   });
 
-  const data = await res.json();
+  const data = await res.json().catch(() => ({ success: false, message: 'Phản hồi máy chủ không hợp lệ.' }));
   if (!res.ok) {
     if (res.status === 403 && data.code === 'ACCOUNT_LOCKED') {
       if (typeof window !== 'undefined') {
@@ -32,7 +51,7 @@ export async function fetchApi(endpoint: string, options: RequestInit = {}) {
     } else {
       dispatchIfSessionExpired(res.status, data);
     }
-    throw new Error(data.message || 'Đã có lỗi xảy ra');
+    throw new ApiError(data.message || 'Đã có lỗi xảy ra', res.status, data.code || 'API_ERROR', data.details);
   }
 
   return data;
