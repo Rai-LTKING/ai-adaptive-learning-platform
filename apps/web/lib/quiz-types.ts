@@ -14,11 +14,22 @@ export type QuestionContentBlock =
   | { id: string; type: 'image'; url: string; alt?: string; width?: number; height?: number }
   | { id: string; type: 'code'; language: string; code: string };
 
+export interface QuizOptionDraft {
+  id: string;
+  text: string;
+  imageUrl?: string;
+}
+
+export function createQuizOptionId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return `option-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export interface QuestionDraft {
   id?: string;
   content: string;
   type: QuestionType;
-  options: string[];
+  options: QuizOptionDraft[];
   correct_answer: string;
   correct_answers: string[];
   answer_key: Record<string, any>;
@@ -75,9 +86,11 @@ export function formatQuestionAnswerSummary(question: Pick<QuestionDraft, 'answe
   const key = question.answer_key || {};
   const optionLabel = (id: unknown) => {
     const value = String(id);
+    const stableOption = question.options.find((option) => option.id === value);
+    if (stableOption) return `${value} — ${stableOption.text}`;
     const index = value.length === 1 ? value.toUpperCase().charCodeAt(0) - 65 : -1;
     return index >= 0 && index < question.options.length && question.options[index]
-      ? `${value.toUpperCase()} — ${question.options[index]}`
+      ? `${value.toUpperCase()} — ${question.options[index].text}`
       : value;
   };
   if (typeof key.optionId === 'string') return optionLabel(key.optionId);
@@ -106,8 +119,9 @@ export function formatQuestionAnswerSummary(question: Pick<QuestionDraft, 'answe
 export function createEmptyQuestion(type: QuestionType = 'SINGLE_CHOICE'): QuestionDraft {
   const contract = defaultQuestionContract(type) as any;
   const options = Array.isArray(contract.interaction?.options)
-    ? contract.interaction.options.map((option: any) => option.text)
-    : type === 'TRUE_FALSE' ? ['Đúng', 'Sai'] : type === 'YES_NO' ? ['Có', 'Không'] : ['', '', '', ''];
+    ? contract.interaction.options.map((option: any, index: number) => ({ id: String(option.id || String.fromCharCode(65 + index)), text: String(option.text || ''), imageUrl: option.imageUrl }))
+    : (type === 'TRUE_FALSE' ? ['Đúng', 'Sai'] : type === 'YES_NO' ? ['Có', 'Không'] : ['', '', '', ''])
+        .map((text, index) => ({ id: String.fromCharCode(65 + index), text }));
   return {
     content: '',
     type,
@@ -126,11 +140,30 @@ export function createEmptyQuestion(type: QuestionType = 'SINGLE_CHOICE'): Quest
 export function normalizeQuestionDraft(input: any): QuestionDraft {
   const type = normalizeQuestionType(input.type);
   const base = createEmptyQuestion(type);
-  const options = Array.isArray(input.options)
-    ? input.options.map((option: any) => typeof option === 'string' ? option : String(option.text || ''))
+  const options: QuizOptionDraft[] = Array.isArray(input.options)
+    ? input.options.map((option: any, index: number) => typeof option === 'string'
+      ? { id: String.fromCharCode(65 + index), text: option, imageUrl: input.interaction_config?.optionImages?.[index] }
+      : { id: String(option.id || String.fromCharCode(65 + index)), text: String(option.text || ''), imageUrl: option.imageUrl })
     : base.options;
-  const answerKey = input.answer_key || base.answer_key;
-  const correctAnswer = input.correct_answer || answerKey.optionId || answerKey.value || base.correct_answer;
+  const resolveOptionId = (value: unknown) => {
+    const candidate = String(value ?? '');
+    const exact = options.find((option) => option.id === candidate);
+    if (exact) return exact.id;
+    const legacyIndex = /^[A-Z]$/i.test(candidate) ? candidate.toUpperCase().charCodeAt(0) - 65 : -1;
+    return legacyIndex >= 0 && legacyIndex < options.length ? options[legacyIndex].id : candidate;
+  };
+  const legacyChoiceKey = input.correct_answer && ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'IMAGE_CHOICE'].includes(type)
+    ? type === 'MULTIPLE_CHOICE'
+      ? { optionIds: String(input.correct_answer).split(/[,;|]/).map((value) => value.trim()).filter(Boolean) }
+      : { optionId: input.correct_answer }
+    : null;
+  const sourceAnswerKey = input.answer_key || legacyChoiceKey || base.answer_key;
+  const answerKey = sourceAnswerKey.optionId !== undefined
+    ? { ...sourceAnswerKey, optionId: resolveOptionId(sourceAnswerKey.optionId) }
+    : Array.isArray(sourceAnswerKey.optionIds)
+      ? { ...sourceAnswerKey, optionIds: sourceAnswerKey.optionIds.map(resolveOptionId) }
+      : sourceAnswerKey;
+  const correctAnswer = answerKey.optionId || answerKey.value || (input.correct_answer ? resolveOptionId(input.correct_answer) : base.correct_answer);
   const content = String(input.content || '');
   return {
     ...base,
@@ -155,10 +188,11 @@ export function serializeQuestionDraft(question: QuestionDraft, orderIndex: numb
     return Boolean(block.url.trim());
   });
   return {
+    id: question.id,
     content: question.content.trim(),
     content_blocks: contentBlocks.length ? contentBlocks : undefined,
     type: question.type,
-    options: question.options.map((text, index) => ({ id: String.fromCharCode(65 + index), text: text.trim(), imageUrl: question.interaction_config?.optionImages?.[index] || undefined })),
+    options: question.options.map((option) => ({ id: option.id, text: option.text.trim(), imageUrl: option.imageUrl || undefined })),
     correct_answer: question.correct_answer,
     answer_key: question.answer_key,
     interaction_config: question.interaction_config,

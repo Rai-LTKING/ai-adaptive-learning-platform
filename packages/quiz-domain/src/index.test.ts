@@ -14,6 +14,8 @@ test('normalizes MCQ and legacy answer formats', () => {
   assert.equal(normalizeQuestionType('MCQ'), 'SINGLE_CHOICE');
   assert.deepEqual(legacyAnswerKey('MCQ', 'Hai', ['Một', 'Hai']), { optionId: 'B' });
   assert.deepEqual(legacyAnswerKey('MULTIPLE_CHOICE', 'A,C', ['Một', 'Hai', 'Ba']), { optionIds: ['A', 'C'] });
+  assert.deepEqual(legacyAnswerKey('MCQ', 'B', [{ id: 'stable-one', text: 'Một' }, { id: 'stable-two', text: 'Hai' }]), { optionId: 'stable-two' });
+  assert.deepEqual(legacyAnswerKey('MULTIPLE_CHOICE', 'A,C', [{ id: 'one', text: 'Một' }, { id: 'two', text: 'Hai' }, { id: 'three', text: 'Ba' }]), { optionIds: ['one', 'three'] });
   assert.equal(legacyCorrectAnswer({ optionIds: ['A', 'C'] }), 'A,C');
 });
 

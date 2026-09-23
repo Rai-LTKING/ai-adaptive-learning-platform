@@ -166,10 +166,15 @@ export function legacyAnswerKey(typeInput: LegacyQuestionType, correctAnswer: un
   const correct = String(correctAnswer ?? '').trim();
   if (!correct) return null;
   const options = normalizeOptions(optionsInput);
-  if (type === 'MULTIPLE_CHOICE') return { optionIds: correct.split(/[,;|]/).map((value) => value.trim()).filter(Boolean) };
+  const resolveOptionId = (value: string) => {
+    const match = options.find((option) => option.id.toLowerCase() === value.toLowerCase() || option.text.trim().toLowerCase() === value.toLowerCase());
+    if (match) return match.id;
+    const legacyIndex = /^[A-Z]$/i.test(value) ? value.toUpperCase().charCodeAt(0) - 65 : -1;
+    return legacyIndex >= 0 && legacyIndex < options.length ? options[legacyIndex].id : value;
+  };
+  if (type === 'MULTIPLE_CHOICE') return { optionIds: correct.split(/[,;|]/).map((value) => resolveOptionId(value.trim())).filter(Boolean) };
   if (['SINGLE_CHOICE', 'DROPDOWN', 'IMAGE_CHOICE'].includes(type)) {
-    const match = options.find((option) => option.id.toLowerCase() === correct.toLowerCase() || option.text.trim().toLowerCase() === correct.toLowerCase());
-    return { optionId: match?.id || correct };
+    return { optionId: resolveOptionId(correct) };
   }
   if (type === 'TRUE_FALSE' || type === 'YES_NO') return { value: correct.toLowerCase() };
   if (type === 'NUMERIC') return Number.isFinite(Number(correct)) ? { value: Number(correct) } : null;

@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, Check, UploadCloud } from 'lucide-react';
 import { uploadFileApi } from '../lib/api';
 
-interface Option { originalLetter: string; displayLetter: string; cleanedText: string; rawText: string; imageUrl?: string }
+interface Option { id: string; originalLetter?: string; displayLetter: string; cleanedText: string; rawText: string; imageUrl?: string }
 interface Props {
   question: any;
   value: any;
@@ -22,8 +22,8 @@ export default function QuestionResponseInput({ question, value, onChange, disab
     const multiple = type === 'MULTIPLE_CHOICE' || (type === 'IMAGE_CHOICE' && config.selectionMode === 'MULTIPLE');
     const selected: string[] = multiple ? value?.optionIds || [] : value?.optionId ? [value.optionId] : [];
     return <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{options.map((option) => {
-      const checked = selected.includes(option.originalLetter);
-      return <button key={option.originalLetter} type="button" role={multiple ? 'checkbox' : 'radio'} aria-checked={checked} disabled={disabled} onClick={() => onChange(multiple ? { optionIds: checked ? selected.filter((id) => id !== option.originalLetter) : [...selected, option.originalLetter] } : { optionId: option.originalLetter })} className={`p-3 rounded-2xl border text-left ${checked ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-200' : 'border-slate-200 bg-white'}`}>
+      const checked = selected.includes(option.id);
+      return <button key={option.id} type="button" role={multiple ? 'checkbox' : 'radio'} aria-checked={checked} disabled={disabled} onClick={() => onChange(multiple ? { optionIds: checked ? selected.filter((id) => id !== option.id) : [...selected, option.id] } : { optionId: option.id })} className={`p-3 rounded-2xl border text-left ${checked ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-200' : 'border-slate-200 bg-white'}`}>
         {option.imageUrl && <img src={option.imageUrl} alt={option.cleanedText} className="w-full h-32 object-contain rounded-xl mb-2" />}
         <span className="font-bold text-sm">{option.displayLetter}. {option.cleanedText}</span>{checked && <Check className="inline w-4 h-4 ml-2 text-brand-600" />}
       </button>;
@@ -52,7 +52,7 @@ export default function QuestionResponseInput({ question, value, onChange, disab
     if (Array.isArray(config.blanks) && config.blanks.length > 0) {
       return <div className="space-y-3">{config.blanks.map((blank: any, index: number) => <label key={blank.id} className="block text-xs font-bold text-slate-600">{blank.label || `Lựa chọn ${index + 1}`}<select disabled={disabled} value={value?.selections?.[blank.id] || ''} onChange={(event) => onChange({ selections: { ...(value?.selections || {}), [blank.id]: event.target.value } })} className="mt-1 w-full px-4 py-3 border rounded-2xl bg-white"><option value="">-- Chọn đáp án --</option>{(blank.options || []).map((option: any) => <option key={option.id} value={option.id}>{option.text}</option>)}</select></label>)}</div>;
     }
-    return <select disabled={disabled} value={value?.optionId || ''} onChange={(event) => onChange({ optionId: event.target.value })} className="w-full px-4 py-3 border rounded-2xl bg-white"><option value="">-- Chọn đáp án --</option>{options.map((option) => <option key={option.originalLetter} value={option.originalLetter}>{option.cleanedText}</option>)}</select>;
+    return <select disabled={disabled} value={value?.optionId || ''} onChange={(event) => onChange({ optionId: event.target.value })} className="w-full px-4 py-3 border rounded-2xl bg-white"><option value="">-- Chọn đáp án --</option>{options.map((option) => <option key={option.id} value={option.id}>{option.cleanedText}</option>)}</select>;
   }
 
   if (type === 'MATCHING') {
@@ -71,7 +71,7 @@ export default function QuestionResponseInput({ question, value, onChange, disab
   }
 
   if (type === 'ORDERING') {
-    const initial = (config.items || options.map((option) => ({ id: option.originalLetter, text: option.cleanedText })));
+    const initial = (config.items || options.map((option) => ({ id: option.id, text: option.cleanedText })));
     const order: string[] = value?.order?.length ? value.order : initial.map((item: any) => item.id);
     const byId = new Map(initial.map((item: any) => [item.id, item.text]));
     const move = (index: number, delta: number) => { const next = [...order]; const target = index + delta; if (target < 0 || target >= next.length) return; [next[index], next[target]] = [next[target], next[index]]; onChange({ order: next }); };

@@ -236,8 +236,8 @@ export default function QuizBlueprintEditor({ quizId, quizTitle, questions, onPu
                 {question.options.length > 0 && (
                   <ol className="grid gap-2 sm:grid-cols-2">
                     {question.options.map((option, optionIndex) => (
-                      <li key={optionIndex} className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
-                        <strong>{String.fromCharCode(65 + optionIndex)}.</strong> {option}
+                      <li key={option.id || optionIndex} className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                        <strong>{String.fromCharCode(65 + optionIndex)}.</strong> {option.text}
                       </li>
                     ))}
                   </ol>

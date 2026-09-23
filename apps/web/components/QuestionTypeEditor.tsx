@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { uploadFileApi } from '../lib/api';
-import { QuestionDraft } from '../lib/quiz-types';
+import { createQuizOptionId, QuestionDraft } from '../lib/quiz-types';
 
 interface Props {
   question: QuestionDraft;
@@ -19,7 +19,7 @@ export default function QuestionTypeEditor({ question, answerOnly = false, onCha
   const fieldId = React.useId();
   const [uploading, setUploading] = useState(false);
   const update = (patch: Partial<QuestionDraft>) => onChange({ ...question, ...patch });
-  const updateOption = (index: number, value: string) => update({ options: question.options.map((option, current) => current === index ? value : option) });
+  const updateOption = (index: number, patch: { text?: string; imageUrl?: string }) => update({ options: question.options.map((option, current) => current === index ? { ...option, ...patch } : option) });
   const choiceType = ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'IMAGE_CHOICE'].includes(question.type);
   const imageMultiple = question.type === 'IMAGE_CHOICE' && question.interaction_config.selectionMode === 'MULTIPLE';
   const multipleChoice = question.type === 'MULTIPLE_CHOICE' || imageMultiple;
@@ -32,6 +32,17 @@ export default function QuestionTypeEditor({ question, answerOnly = false, onCha
     } else {
       update({ correct_answer: id, correct_answers: [], answer_key: { optionId: id } });
     }
+  };
+
+  const removeChoice = (id: string) => {
+    const options = question.options.filter((option) => option.id !== id);
+    if (multipleChoice) {
+      const selected = question.correct_answers.filter((optionId) => optionId !== id);
+      update({ options, correct_answers: selected, correct_answer: selected.join(','), answer_key: { optionIds: selected } });
+      return;
+    }
+    const nextCorrect = question.correct_answer === id ? options[0]?.id || '' : question.correct_answer;
+    update({ options, correct_answer: nextCorrect, answer_key: { optionId: nextCorrect } });
   };
 
   const uploadHotspotImage = async (file?: File) => {
@@ -48,7 +59,7 @@ export default function QuestionTypeEditor({ question, answerOnly = false, onCha
   return <div className="space-y-4">
     {choiceType && <section className="space-y-3">
       {question.type === 'IMAGE_CHOICE' && !answerOnly && <label className="block text-xs font-bold text-slate-700">Chế độ lựa chọn
-        <select value={question.interaction_config.selectionMode || 'SINGLE'} onChange={(event) => update({ interaction_config: { ...question.interaction_config, selectionMode: event.target.value }, answer_key: event.target.value === 'MULTIPLE' ? { optionIds: [] } : { optionId: 'A' }, correct_answers: [], correct_answer: event.target.value === 'MULTIPLE' ? '' : 'A' })} className="mt-1 w-full px-3 py-2 border rounded-xl bg-white">
+        <select value={question.interaction_config.selectionMode || 'SINGLE'} onChange={(event) => update({ interaction_config: { ...question.interaction_config, selectionMode: event.target.value }, answer_key: event.target.value === 'MULTIPLE' ? { optionIds: [] } : { optionId: question.options[0]?.id || '' }, correct_answers: [], correct_answer: event.target.value === 'MULTIPLE' ? '' : question.options[0]?.id || '' })} className="mt-1 w-full px-3 py-2 border rounded-xl bg-white">
           <option value="SINGLE">Chọn một ảnh</option><option value="MULTIPLE">Chọn nhiều ảnh</option>
         </select>
       </label>}
@@ -57,14 +68,15 @@ export default function QuestionTypeEditor({ question, answerOnly = false, onCha
           <option value="ALL_OR_NOTHING">Đúng toàn bộ mới có điểm</option><option value="PARTIAL_NO_PENALTY">Điểm từng phần, không trừ lựa chọn sai</option><option value="PARTIAL_WITH_PENALTY">Điểm từng phần, trừ lựa chọn sai</option>
         </select>
       </label>}
-      <div className="flex items-center justify-between"><span className="text-[11px] font-bold uppercase text-slate-500">Lựa chọn và đáp án</span>{!answerOnly && <button type="button" onClick={() => update({ options: [...question.options, ''] })} className="text-xs font-bold text-brand-600 flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> Thêm lựa chọn</button>}</div>
+      <div className="flex items-center justify-between"><span className="text-[11px] font-bold uppercase text-slate-500">Lựa chọn và đáp án</span>{!answerOnly && <button type="button" onClick={() => update({ options: [...question.options, { id: createQuizOptionId(), text: '' }] })} className="text-xs font-bold text-brand-600 flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> Thêm lựa chọn</button>}</div>
       {question.options.map((option, index) => {
-        const id = optionId(index);
+        const id = option.id;
+        const label = optionId(index);
         const checked = multipleChoice ? question.correct_answers.includes(id) : question.correct_answer === id;
         return <div key={id} className="flex flex-col sm:flex-row gap-2 p-2 rounded-xl border border-slate-200">
-          <label className="flex flex-1 items-center gap-2"><input type={multipleChoice ? 'checkbox' : 'radio'} name={`answer-${fieldId}`} checked={checked} onChange={() => setChoice(id, checked)} /><span className="w-5 font-black text-xs">{id}</span><input disabled={answerOnly} value={option} onChange={(event) => updateOption(index, event.target.value)} placeholder={`Nội dung lựa chọn ${id}`} className="flex-1 px-3 py-2 rounded-lg border bg-white text-xs disabled:bg-slate-100" /></label>
-          {question.type === 'IMAGE_CHOICE' && <input disabled={answerOnly} value={question.interaction_config?.optionImages?.[index] || ''} onChange={(event) => update({ interaction_config: { ...question.interaction_config, optionImages: { ...(question.interaction_config.optionImages || {}), [index]: event.target.value } } })} placeholder="URL ảnh" className="sm:w-48 px-3 py-2 rounded-lg border text-xs disabled:bg-slate-100" />}
-          {!answerOnly && question.options.length > 2 && <button type="button" aria-label={`Xóa lựa chọn ${id}`} onClick={() => update({ options: question.options.filter((_, current) => current !== index) })} className="self-end sm:self-center text-rose-500"><Trash2 className="w-4 h-4" /></button>}
+          <label className="flex flex-1 items-center gap-2"><input type={multipleChoice ? 'checkbox' : 'radio'} name={`answer-${fieldId}`} checked={checked} onChange={() => setChoice(id, checked)} /><span className="w-5 font-black text-xs">{label}</span><textarea disabled={answerOnly} rows={2} value={option.text} onChange={(event) => updateOption(index, { text: event.target.value })} placeholder={`Nội dung lựa chọn ${label}`} className="flex-1 px-3 py-2 rounded-lg border bg-white text-xs disabled:bg-slate-100 resize-y" /></label>
+          {question.type === 'IMAGE_CHOICE' && <input disabled={answerOnly} value={option.imageUrl || ''} onChange={(event) => updateOption(index, { imageUrl: event.target.value })} placeholder="URL ảnh" className="sm:w-48 px-3 py-2 rounded-lg border text-xs disabled:bg-slate-100" />}
+          {!answerOnly && question.options.length > 2 && <button type="button" aria-label={`Xóa lựa chọn ${label}`} onClick={() => removeChoice(id)} className="self-end sm:self-center text-rose-500"><Trash2 className="w-4 h-4" /></button>}
         </div>;
       })}
     </section>}
@@ -89,7 +101,7 @@ export default function QuestionTypeEditor({ question, answerOnly = false, onCha
     {question.type === 'DRAG_DROP' && <PairEditor question={question} answerOnly={answerOnly} mode="DRAG_DROP" update={update} />}
 
     {question.type === 'ORDERING' && <label className="block text-xs font-bold text-slate-700">Các mục theo thứ tự đúng, mỗi dòng một mục
-      <textarea disabled={answerOnly} rows={5} value={(question.interaction_config.items || question.options.map((text, index) => ({ id: optionId(index), text }))).map((item: any) => item.text).join('\n')} onChange={(event) => { const values = lines(event.target.value); const items = values.map((text, index) => ({ id: optionId(index), text })); update({ options: values, interaction_config: { ...question.interaction_config, items }, answer_key: { order: items.map((item) => item.id) } }); }} className="mt-1 w-full px-3 py-2 rounded-xl border disabled:bg-slate-100" />
+      <textarea disabled={answerOnly} rows={5} value={(question.interaction_config.items || question.options).map((item: any) => item.text).join('\n')} onChange={(event) => { const current = question.interaction_config.items || question.options; const values = lines(event.target.value); const items = values.map((text, index) => ({ id: current[index]?.id || createQuizOptionId(), text })); update({ options: items, interaction_config: { ...question.interaction_config, items }, answer_key: { order: items.map((item) => item.id) } }); }} className="mt-1 w-full px-3 py-2 rounded-xl border disabled:bg-slate-100" />
     </label>}
 
     {question.type === 'DROPDOWN' && <DropdownEditor question={question} answerOnly={answerOnly} update={update} />}
@@ -153,10 +165,10 @@ function PairEditor({ question, answerOnly, mode, update }: { question: Question
 }
 
 function DropdownEditor({ question, answerOnly, update }: { question: QuestionDraft; answerOnly: boolean; update: (patch: Partial<QuestionDraft>) => void }) {
-  const blanks = question.interaction_config.blanks || [{ id: 'blank-1', label: 'Lựa chọn 1', options: question.options.map((text, index) => ({ id: optionId(index), text })) }];
-  const selections = question.answer_key.selections || { 'blank-1': question.answer_key.optionId || 'A' };
+  const blanks = question.interaction_config.blanks || [{ id: 'blank-1', label: 'Lựa chọn 1', options: question.options }];
+  const selections = question.answer_key.selections || { 'blank-1': question.answer_key.optionId || question.options[0]?.id || '' };
   const apply = (next: any[], nextSelections = selections) => update({ interaction_config: { ...question.interaction_config, blanks: next }, answer_key: { selections: nextSelections } });
-  return <section className="space-y-3"><div className="flex justify-between"><span className="text-xs font-bold">Các danh sách trong câu</span>{!answerOnly && <button type="button" onClick={() => { const id = `blank-${blanks.length + 1}`; apply([...blanks, { id, label: `Lựa chọn ${blanks.length + 1}`, options: [{ id: 'A', text: '' }, { id: 'B', text: '' }] }], { ...selections, [id]: 'A' }); }} className="text-xs font-bold text-brand-600"><Plus className="inline w-3.5 h-3.5" /> Thêm danh sách</button>}</div>{blanks.map((blank: any, index: number) => <div key={blank.id} className="p-3 border rounded-xl space-y-2"><input disabled={answerOnly} value={blank.label || ''} onChange={(event) => apply(blanks.map((item: any, current: number) => current === index ? { ...item, label: event.target.value } : item))} placeholder="Nhãn vị trí" className="w-full px-3 py-2 border rounded-lg text-xs disabled:bg-slate-100" /><div className="grid sm:grid-cols-2 gap-2"><textarea disabled={answerOnly} rows={3} value={(blank.options || []).map((option: any) => option.text).join('\n')} onChange={(event) => { const options = lines(event.target.value).map((text, optionIndex) => ({ id: optionId(optionIndex), text })); apply(blanks.map((item: any, current: number) => current === index ? { ...item, options } : item)); }} placeholder="Mỗi dòng một lựa chọn" className="px-3 py-2 border rounded-lg text-xs disabled:bg-slate-100" /><select value={selections[blank.id] || ''} onChange={(event) => apply(blanks, { ...selections, [blank.id]: event.target.value })} className="px-3 py-2 border rounded-lg text-xs bg-white"><option value="">Đáp án đúng</option>{(blank.options || []).map((option: any) => <option key={option.id} value={option.id}>{option.text || option.id}</option>)}</select></div></div>)}</section>;
+  return <section className="space-y-3"><div className="flex justify-between"><span className="text-xs font-bold">Các danh sách trong câu</span>{!answerOnly && <button type="button" onClick={() => { const id = `blank-${blanks.length + 1}`; const firstId = createQuizOptionId(); apply([...blanks, { id, label: `Lựa chọn ${blanks.length + 1}`, options: [{ id: firstId, text: '' }, { id: createQuizOptionId(), text: '' }] }], { ...selections, [id]: firstId }); }} className="text-xs font-bold text-brand-600"><Plus className="inline w-3.5 h-3.5" /> Thêm danh sách</button>}</div>{blanks.map((blank: any, index: number) => <div key={blank.id} className="p-3 border rounded-xl space-y-2"><input disabled={answerOnly} value={blank.label || ''} onChange={(event) => apply(blanks.map((item: any, current: number) => current === index ? { ...item, label: event.target.value } : item))} placeholder="Nhãn vị trí" className="w-full px-3 py-2 border rounded-lg text-xs disabled:bg-slate-100" /><div className="grid sm:grid-cols-2 gap-2"><textarea disabled={answerOnly} rows={3} value={(blank.options || []).map((option: any) => option.text).join('\n')} onChange={(event) => { const currentOptions = blank.options || []; const options = lines(event.target.value).map((text, optionIndex) => ({ id: currentOptions[optionIndex]?.id || createQuizOptionId(), text })); apply(blanks.map((item: any, current: number) => current === index ? { ...item, options } : item)); }} placeholder="Mỗi dòng một lựa chọn" className="px-3 py-2 border rounded-lg text-xs disabled:bg-slate-100" /><select value={selections[blank.id] || ''} onChange={(event) => apply(blanks, { ...selections, [blank.id]: event.target.value })} className="px-3 py-2 border rounded-lg text-xs bg-white"><option value="">Đáp án đúng</option>{(blank.options || []).map((option: any) => <option key={option.id} value={option.id}>{option.text || option.id}</option>)}</select></div></div>)}</section>;
 }
 
 function ScoredToggle({ question, update }: { question: QuestionDraft; update: (patch: Partial<QuestionDraft>) => void }) {

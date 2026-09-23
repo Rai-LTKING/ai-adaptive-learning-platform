@@ -28,9 +28,21 @@ test('normalizeQuestionDraft converts legacy MCQ and object options', () => {
   });
 
   assert.equal(actual.type, 'SINGLE_CHOICE');
-  assert.deepEqual(actual.options, ['Hà Nội', 'Huế']);
+  assert.deepEqual(actual.options, [{ id: 'A', text: 'Hà Nội', imageUrl: undefined }, { id: 'B', text: 'Huế', imageUrl: undefined }]);
   assert.equal(actual.correct_answer, 'A');
   assert.equal(actual.points, 2);
+});
+
+test('legacy letters map onto stable option IDs and serialization keeps those IDs', () => {
+  const draft = normalizeQuestionDraft({
+    type: 'MCQ',
+    content: 'Pick one',
+    options: [{ id: 'stable-red', text: 'Red' }, { id: 'stable-blue', text: 'Blue' }],
+    correct_answer: 'B',
+  });
+  assert.equal(draft.answer_key.optionId, 'stable-blue');
+  assert.equal(draft.correct_answer, 'stable-blue');
+  assert.deepEqual(serializeQuestionDraft(draft, 0).options.map((option) => option.id), ['stable-red', 'stable-blue']);
 });
 
 test('serializeQuestionDraft preserves structured grading and taxonomy', () => {
@@ -125,7 +137,7 @@ test('serializeAnswerCorrectionState tracks answer and grading changes only', ()
 
 test('formatQuestionAnswerSummary resolves answer keys to visible option text', () => {
   const draft = createEmptyQuestion('MULTIPLE_CHOICE');
-  draft.options = ['HTTP', 'FTP', 'TCP', 'SMTP'];
+  draft.options = ['HTTP', 'FTP', 'TCP', 'SMTP'].map((text, index) => ({ id: String.fromCharCode(65 + index), text }));
   draft.answer_key = { optionIds: ['A', 'C'] };
 
   assert.equal(formatQuestionAnswerSummary(draft), 'A — HTTP, C — TCP');

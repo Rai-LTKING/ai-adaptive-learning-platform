@@ -117,6 +117,6 @@ function toPreviewQuestion(question: QuestionDraft) {
     interactionConfig: question.interaction_config,
     answerKey: question.answer_key,
     content: question.content,
-    options: question.options.map((text, index) => ({ originalLetter: String.fromCharCode(65 + index), displayLetter: String.fromCharCode(65 + index), rawText: text, cleanedText: text, imageUrl: question.interaction_config.optionImages?.[index] })),
+    options: question.options.map((option, index) => ({ id: option.id, originalLetter: option.id, displayLetter: String.fromCharCode(65 + index), rawText: option.text, cleanedText: option.text, imageUrl: option.imageUrl })),
   };
 }

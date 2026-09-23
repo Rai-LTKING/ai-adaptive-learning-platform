@@ -11,15 +11,9 @@ import QuizStartConfirmModal from '../../../../../components/QuizStartConfirmMod
 import QuestionResponseInput from '../../../../../components/QuestionResponseInput';
 import QuestionContentRenderer from '../../../../../components/QuestionContentRenderer';
 import type { QuestionContentBlock } from '../../../../../lib/quiz-types';
+import { deterministicShuffle, prepareQuizOptions, type PreparedQuizOption } from '../../../../../lib/quiz-options';
 
-interface PreparedOption {
-  originalIndex: number;
-  originalLetter: string;
-  displayLetter: string;
-  rawText: string;
-  cleanedText: string;
-  imageUrl?: string;
-}
+type PreparedOption = PreparedQuizOption;
 
 interface PreparedQuestion {
   id: string;
@@ -32,20 +26,6 @@ interface PreparedQuestion {
   interactionConfig?: Record<string, any>;
   answerKey?: Record<string, any>;
   points?: number;
-}
-
-function cleanOptionText(text: string): string {
-  if (!text) return '';
-  return text.replace(/^[A-Da-d][.)\-:\s]\s*/, '').trim();
-}
-
-function shuffleArray<T>(array: T[]): T[] {
-  const arr = [...array];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
 }
 
 export default function QuizTakePage() {
@@ -77,7 +57,7 @@ export default function QuizTakePage() {
   const activeQuizKey = user && !isTeacherMode ? `lms_active_quiz_${user.id}` : null;
 
   // Helper to build prepared questions with optional shuffle
-  const prepareQuestions = (rawQuestions: any[], shouldShuffle: boolean): PreparedQuestion[] => {
+  const prepareQuestions = (rawQuestions: any[], shouldShuffle: boolean, shuffleSeed = quizId): PreparedQuestion[] => {
     const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
     return (rawQuestions || []).map((q: any) => {
       let rawOpts: any[] = [];
@@ -91,19 +71,9 @@ export default function QuizTakePage() {
         }
       }
 
-      const baseOptions = rawOpts.map((option: any, idx: number) => {
-        const optText = typeof option === 'string' ? option : String(option.text || '');
-        const origLetter = LETTERS[idx] || String(idx);
-        return {
-          originalIndex: idx,
-          originalLetter: origLetter,
-          rawText: optText,
-          cleanedText: cleanOptionText(optText) || optText,
-          imageUrl: typeof option === 'object' ? option.imageUrl : q.interaction_config?.optionImages?.[idx],
-        };
-      });
+      const baseOptions = prepareQuizOptions(rawOpts, q.interaction_config?.optionImages);
 
-      const orderedOptions = shouldShuffle ? shuffleArray(baseOptions) : baseOptions;
+      const orderedOptions = shouldShuffle ? deterministicShuffle(baseOptions, `${shuffleSeed}:${q.id || q.questionId}`) : baseOptions;
 
       const finalOptions: PreparedOption[] = orderedOptions.map((item, displayIdx) => ({
         ...item,
@@ -152,7 +122,8 @@ export default function QuizTakePage() {
             setShowConfirmModal(false);
           } else {
             // Student: Restore or init quiz session from localStorage
-            setQuestionsList(prepareQuestions(qz.questions, Boolean(qz.shuffle_options)));
+            const activeAttempt = qz.my_attempts?.find((attempt: any) => attempt.status === 'IN_PROGRESS');
+            setQuestionsList(prepareQuestions(qz.questions, Boolean(qz.shuffle_options), activeAttempt?.id || `${quizId}:${user?.id || 'student'}`));
             const sKey = user ? `lms_quiz_session_${user.id}_${quizId}` : `lms_quiz_session_${quizId}`;
             const actKey = user ? `lms_active_quiz_${user.id}` : null;
             const savedRaw = typeof window !== 'undefined' ? localStorage.getItem(sKey) : null;
@@ -391,13 +362,14 @@ export default function QuizTakePage() {
         if (!response.success) return;
         const attempt = response.data.attempt;
         setAttemptId(attempt.id);
+        if (quiz?.questions) setQuestionsList(prepareQuestions(quiz.questions, Boolean(quiz.shuffle_options), attempt.id));
         if (Array.isArray(attempt.answers) && attempt.answers.length > 0) {
           const serverAnswers = Object.fromEntries(attempt.answers.map((answer: any) => [answer.question_id, answer.answer_payload]));
           setSelectedAnswers((current) => Object.keys(current).length ? current : serverAnswers);
         }
       })
       .catch((error) => showAlert(error.message || 'Không thể bắt đầu lượt làm bài.', 'error'));
-  }, [hasStarted, isTeacherMode, attemptId, result, quizId, showAlert]);
+  }, [hasStarted, isTeacherMode, attemptId, result, quizId, showAlert, quiz]);
 
   useEffect(() => {
     if (!attemptId || !hasStarted || result || isTeacherMode || Object.keys(selectedAnswers).length === 0) return;
@@ -484,7 +456,7 @@ export default function QuizTakePage() {
         }));
         window.dispatchEvent(new Event('activeQuizUpdated'));
       }
-      setQuestionsList(prepareQuestions(quiz.questions, Boolean(quiz.shuffle_options)));
+      setQuestionsList(prepareQuestions(quiz.questions, Boolean(quiz.shuffle_options), `${quizId}:${user?.id || 'student'}:pending`));
     }
   };
 
@@ -879,27 +851,29 @@ export default function QuizTakePage() {
               {/* Options */}
               {['MCQ', 'SINGLE_CHOICE'].includes(q.type) ? <div className="space-y-3">
                 {q.options.map((opt) => {
-                  const isChecked = selectedChoice === opt.originalLetter;
+                  const isChecked = selectedChoice === opt.id;
+                  const teacherAnswerId = String(q.answerKey?.optionId || q.correctAnswer || '');
+                  const resultAnswerId = String(rev?.answerKey?.optionId || rev?.correctAnswer || '');
 
                   // Teacher mode correct option detection
                   const isCorrectTeacherOption = Boolean(
-                    isTeacherMode && q.correctAnswer && (
-                      q.correctAnswer.toUpperCase() === opt.originalLetter ||
-                      q.correctAnswer.toLowerCase() === opt.rawText.toLowerCase() ||
-                      opt.rawText.toLowerCase().startsWith(q.correctAnswer.toLowerCase() + '.') ||
-                      opt.rawText.toLowerCase().startsWith(q.correctAnswer.toLowerCase() + ':') ||
-                      opt.rawText.toLowerCase().startsWith(q.correctAnswer.toLowerCase() + ' ')
+                    isTeacherMode && teacherAnswerId && (
+                      teacherAnswerId === opt.id ||
+                      teacherAnswerId.toLowerCase() === opt.rawText.toLowerCase() ||
+                      opt.rawText.toLowerCase().startsWith(teacherAnswerId.toLowerCase() + '.') ||
+                      opt.rawText.toLowerCase().startsWith(teacherAnswerId.toLowerCase() + ':') ||
+                      opt.rawText.toLowerCase().startsWith(teacherAnswerId.toLowerCase() + ' ')
                     )
                   );
 
                   // Student submit result correct option detection
                   const isCorrectResultOption = Boolean(
                     result && (
-                      rev?.correctAnswer?.toUpperCase() === opt.originalLetter ||
-                      rev?.correctAnswer?.toLowerCase() === opt.rawText.toLowerCase() ||
-                      opt.rawText.toLowerCase().startsWith(rev?.correctAnswer?.toLowerCase() + '.') ||
-                      opt.rawText.toLowerCase().startsWith(rev?.correctAnswer?.toLowerCase() + ':') ||
-                      opt.rawText.toLowerCase().startsWith(rev?.correctAnswer?.toLowerCase() + ' ')
+                      resultAnswerId === opt.id ||
+                      resultAnswerId.toLowerCase() === opt.rawText.toLowerCase() ||
+                      opt.rawText.toLowerCase().startsWith(resultAnswerId.toLowerCase() + '.') ||
+                      opt.rawText.toLowerCase().startsWith(resultAnswerId.toLowerCase() + ':') ||
+                      opt.rawText.toLowerCase().startsWith(resultAnswerId.toLowerCase() + ' ')
                     )
                   );
 
@@ -925,10 +899,10 @@ export default function QuizTakePage() {
 
                   return (
                     <button
-                      key={opt.originalLetter}
+                      key={opt.id}
                       type="button"
                       disabled={!!result || isTeacherMode}
-                      onClick={() => handleSelectOption(q.id, { optionId: opt.originalLetter })}
+                      onClick={() => handleSelectOption(q.id, { optionId: opt.id })}
                       className={`w-full text-left p-3.5 sm:p-4 rounded-2xl border transition-all flex items-center justify-between gap-3 group ${optionStyle} ${isTeacherMode ? 'cursor-default' : ''}`}
                     >
                       <div className="flex items-center gap-3.5 flex-1">
