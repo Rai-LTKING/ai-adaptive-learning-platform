@@ -11,9 +11,7 @@ import GradebookView from '../../../components/GradebookView';
 import AssignmentSubmissionsModal from '../../../components/AssignmentSubmissionsModal';
 import EditCourseModal from '../../../components/EditCourseModal';
 import AddMaterialModal from '../../../components/AddMaterialModal';
-import CreateQuizModal from '../../../components/CreateQuizModal';
 import LessonModal from '../../../components/LessonModal';
-import EditQuizModal from '../../../components/EditQuizModal';
 import CreateAssignmentModal from '../../../components/CreateAssignmentModal';
 import QuizStartConfirmModal from '../../../components/QuizStartConfirmModal';
 import QuizAttemptsGradingModal from '../../../components/QuizAttemptsGradingModal';
@@ -162,16 +160,10 @@ export default function CourseDetailPage() {
   // Instructor Add Material Modal
   const [showAddMaterialModal, setShowAddMaterialModal] = useState(false);
 
-  // Instructor Create Quiz Modal
-  const [showCreateQuizModal, setShowCreateQuizModal] = useState(false);
-
   // Instructor Lesson Modal (Create / Edit)
   const [showLessonModal, setShowLessonModal] = useState(false);
   const [editingLesson, setEditingLesson] = useState<any | null>(null);
 
-  // Instructor Edit Quiz Modal
-  const [showEditQuizModal, setShowEditQuizModal] = useState(false);
-  const [editingQuiz, setEditingQuiz] = useState<any | null>(null);
   const [gradingQuiz, setGradingQuiz] = useState<any | null>(null);
 
   // Student Quiz Start Confirmation Modal
@@ -1242,14 +1234,13 @@ export default function CourseDetailPage() {
               {canManage && (
                 <div className="flex flex-wrap gap-2">
                   <Link href={`/courses/${courseId}/question-bank`} className="px-4 py-2 border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-bold rounded-2xl flex items-center gap-1.5"><FileText className="w-4 h-4" /> Ngân hàng câu hỏi</Link>
-                  <button
-                    type="button"
-                    onClick={() => setShowCreateQuizModal(true)}
+                  <Link
+                    href={`/courses/${courseId}/quizzes/new`}
                     className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-brand-500/20 flex items-center gap-1.5 transition-all shrink-0"
                   >
                     <Plus className="w-4 h-4" />
                     Tạo quiz mới
-                  </button>
+                  </Link>
                 </div>
               )}
             </div>
@@ -1290,17 +1281,13 @@ export default function CourseDetailPage() {
                           >
                             <FileCheck className="w-4 h-4" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingQuiz(q);
-                              setShowEditQuizModal(true);
-                            }}
+                          <Link
+                            href={`/courses/${courseId}/quizzes/${q.id}/edit`}
                             className="p-2 text-slate-400 hover:text-amber-600 rounded-xl hover:bg-amber-50 transition-colors"
                             title="Chỉnh sửa bài kiểm tra"
                           >
                             <Edit3 className="w-4 h-4" />
-                          </button>
+                          </Link>
                           <button
                             type="button"
                             onClick={() => handleDeleteQuiz(q.id, q.title)}
@@ -1702,20 +1689,6 @@ export default function CourseDetailPage() {
       )}
 
       {/* ========================================================================= */}
-      {/* MODAL: INSTRUCTOR CREATE QUIZ */}
-      {/* ========================================================================= */}
-      {showCreateQuizModal && (
-        <CreateQuizModal
-          isOpen={showCreateQuizModal}
-          onClose={() => setShowCreateQuizModal(false)}
-          courseId={courseId}
-          onQuizCreated={() => {
-            fetchCourse();
-          }}
-        />
-      )}
-
-      {/* ========================================================================= */}
       {/* MODAL: LESSON (CREATE / EDIT) */}
       {/* ========================================================================= */}
       {showLessonModal && (
@@ -1727,24 +1700,6 @@ export default function CourseDetailPage() {
           }}
           courseId={courseId}
           lesson={editingLesson}
-          onSuccess={() => {
-            fetchCourse();
-          }}
-        />
-      )}
-
-      {/* ========================================================================= */}
-      {/* MODAL: EDIT QUIZ */}
-      {/* ========================================================================= */}
-      {showEditQuizModal && editingQuiz && (
-        <EditQuizModal
-          isOpen={showEditQuizModal}
-          onClose={() => {
-            setShowEditQuizModal(false);
-            setEditingQuiz(null);
-          }}
-          courseId={courseId}
-          quiz={editingQuiz}
           onSuccess={() => {
             fetchCourse();
           }}

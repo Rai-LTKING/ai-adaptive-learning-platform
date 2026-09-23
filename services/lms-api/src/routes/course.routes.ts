@@ -350,7 +350,7 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
       weight: z.number().min(0).max(100).optional(),
       is_ai_generated: z.boolean().default(false),
       shuffle_options: z.boolean().default(false),
-      status: z.enum(['DRAFT', 'PUBLISHED']).default('PUBLISHED'),
+      status: z.literal('DRAFT').default('DRAFT'),
       questions: z.array(questionInputSchema).optional()
     });
 
@@ -384,8 +384,9 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
     const startDate = validated.start_date ? new Date(validated.start_date) : null;
     const dueDate = validated.due_date ? new Date(validated.due_date) : null;
 
-    const quiz = await prisma.quizzes.create({
-      data: {
+    const quiz = await prisma.$transaction(async (tx) => {
+      const createdQuiz = await tx.quizzes.create({
+        data: {
         course_id: id,
         lesson_id: validated.lesson_id || null,
         title: validated.title,
@@ -425,46 +426,46 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
             };
           })
         } : undefined
-      },
-      include: {
-        questions: true
-      }
-    });
+        },
+        include: {
+          questions: true
+        }
+      });
 
     // Tự động tạo cột điểm Quiz trong Sổ Điểm theo đúng 4 nhóm chuẩn hóa
-    let assessType: AssessmentType = AssessmentType.REGULAR;
-    let assessWeight = 20;
+      let assessType: AssessmentType = AssessmentType.REGULAR;
+      let assessWeight = 20;
 
-    if (validated.quiz_type === 'PRACTICE') {
-      assessType = AssessmentType.PRACTICE;
-      assessWeight = 0;
-    } else if (validated.quiz_type === 'MIDTERM') {
-      assessType = AssessmentType.MIDTERM;
-      assessWeight = 30;
-    } else if (validated.quiz_type === 'FINAL') {
-      assessType = AssessmentType.FINAL;
-      assessWeight = 50;
-    } else {
-      assessType = AssessmentType.REGULAR;
-      assessWeight = 20;
-    }
+      if (validated.quiz_type === 'PRACTICE') {
+        assessType = AssessmentType.PRACTICE;
+        assessWeight = 0;
+      } else if (validated.quiz_type === 'MIDTERM') {
+        assessType = AssessmentType.MIDTERM;
+        assessWeight = 30;
+      } else if (validated.quiz_type === 'FINAL') {
+        assessType = AssessmentType.FINAL;
+        assessWeight = 50;
+      } else {
+        assessType = AssessmentType.REGULAR;
+        assessWeight = 20;
+      }
 
-    await prisma.assessments.create({
-      data: {
-        course_id: id,
-        title: validated.title,
-        type: assessType,
-        max_score: 10.0,
-        weight: assessWeight,
-        due_date: dueDate,
-        quiz_id: quiz.id,
-      },
-    });
+      await tx.assessments.create({
+        data: {
+          course_id: id,
+          title: validated.title,
+          type: assessType,
+          max_score: 10.0,
+          weight: assessWeight,
+          due_date: dueDate,
+          quiz_id: createdQuiz.id,
+        },
+      });
 
     // Nếu có lịch mở hoặc hạn chót, tự động tạo Sự kiện Lịch học ở ngày hết hạn
-    if (dueDate || startDate) {
-      const deadlineDate = dueDate || startDate;
-      await prisma.calendar_Events.create({
+      if (dueDate || startDate) {
+        const deadlineDate = dueDate || startDate;
+        await tx.calendar_Events.create({
         data: {
           course_id: id,
           created_by: req.user!.id,
@@ -475,13 +476,15 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
           end_time: deadlineDate!,
           is_mandatory: true,
           metadata: {
-            quiz_id: quiz.id,
+            quiz_id: createdQuiz.id,
             time_limit: validated.time_limit,
             due_date: deadlineDate,
           },
         },
-      });
-    }
+        });
+      }
+      return createdQuiz;
+    });
 
     return res.status(201).json({ success: true, data: { quiz }, message: 'Tạo Quiz bài kiểm tra thành công.' });
   } catch (error: any) {

@@ -8,6 +8,7 @@ import { validateQuizBlueprint } from '../modules/quiz/blueprint.service';
 import { createQuizXmlSnapshot, renderQuizXml } from '../modules/quiz/quiz-snapshot.service';
 import { parseQuizPackageXml } from '../modules/quiz/quiz-xml.service';
 import { buildLegacyAnswerKey, normalizeOptions, questionInputSchema, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
+import { validateQuestionsForPublish } from '../modules/quiz/quiz-publish.service';
 
 export const quizAuthoringRouter = Router();
 const uploadXml = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
@@ -202,6 +203,17 @@ quizAuthoringRouter.post('/:id/publish', async (req: AuthenticatedRequest, res) 
   try {
     const quiz = await ownedQuiz(req.params.id, req);
     if (!quiz._count.questions) return res.status(400).json({ success: false, message: 'A quiz must contain at least one question before publication.' });
+    if (quiz.status !== 'DRAFT') return res.status(409).json({ success: false, code: 'QUIZ_NOT_DRAFT', message: 'Chỉ có thể phát hành quiz đang ở trạng thái bản nháp.' });
+    const questions = await prisma.questions.findMany({ where: { quiz_id: quiz.id }, orderBy: { order_index: 'asc' } });
+    const questionIssues = validateQuestionsForPublish(questions);
+    if (questionIssues.length) {
+      return res.status(400).json({
+        success: false,
+        code: 'QUESTION_VALIDATION_FAILED',
+        message: 'Một số câu hỏi chưa đủ dữ liệu để phát hành.',
+        details: { issues: questionIssues },
+      });
+    }
     const validation = await validateQuizBlueprint(quiz.id);
     if (validation.configured && !validation.valid && req.body?.acknowledge_blueprint_mismatch !== true) {
       return res.status(409).json({ success: false, code: 'BLUEPRINT_MISMATCH', message: 'The quiz does not match its blueprint. Confirm the mismatch to publish.', data: { validation } });
@@ -216,4 +228,3 @@ quizAuthoringRouter.post('/:id/publish', async (req: AuthenticatedRequest, res) 
     return res.status(error.status || 500).json({ success: false, message: error.message });
   }
 });
-

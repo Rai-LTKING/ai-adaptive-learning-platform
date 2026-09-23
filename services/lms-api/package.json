@@ -6,7 +6,7 @@
     "dev": "tsx watch src/index.ts",
     "prebuild": "npm run build --workspace=@khoaluanlms/quiz-domain",
     "build": "tsc",
-    "test": "npm run build && node --test dist/modules/quiz/availability.service.test.js dist/modules/quiz/grading.service.test.js dist/modules/quiz/question.types.test.js dist/modules/quiz/quiz-template.service.test.js dist/modules/quiz/quiz-xml.service.test.js dist/routes/question-bank.routes.test.js",
+    "test": "npm run build && node --test dist/modules/quiz/availability.service.test.js dist/modules/quiz/grading.service.test.js dist/modules/quiz/question.types.test.js dist/modules/quiz/quiz-publish.service.test.js dist/modules/quiz/quiz-template.service.test.js dist/modules/quiz/quiz-xml.service.test.js dist/routes/question-bank.routes.test.js",
     "start": "node dist/index.js"
   },
   "dependencies": {
