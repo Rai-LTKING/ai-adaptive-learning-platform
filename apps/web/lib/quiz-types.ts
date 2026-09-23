@@ -177,6 +177,7 @@ export function normalizeQuestionDraft(input: any): QuestionDraft {
     grading_config: input.grading_config || base.grading_config,
     content,
     content_blocks: normalizeQuestionContentBlocks(content, input.content_blocks),
+    explanation: typeof input.explanation === 'string' ? input.explanation : '',
     points: Number(input.points) || 1,
   };
 }

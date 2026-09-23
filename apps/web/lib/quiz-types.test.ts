@@ -33,6 +33,19 @@ test('normalizeQuestionDraft converts legacy MCQ and object options', () => {
   assert.equal(actual.points, 2);
 });
 
+test('legacy null explanation is normalized before serialization', () => {
+  const draft = normalizeQuestionDraft({
+    type: 'SINGLE_CHOICE',
+    content: 'Question with legacy nullable fields',
+    options: [{ id: 'A', text: 'Yes' }, { id: 'B', text: 'No' }],
+    answer_key: { optionId: 'A' },
+    explanation: null,
+  });
+
+  assert.equal(draft.explanation, '');
+  assert.doesNotThrow(() => serializeQuestionDraft(draft, 0));
+});
+
 test('legacy letters map onto stable option IDs and serialization keeps those IDs', () => {
   const draft = normalizeQuestionDraft({
     type: 'MCQ',
