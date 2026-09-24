@@ -7,6 +7,7 @@ import { finalizeManualGrading, gradeAttempt, regradeSubmittedAttempts, saveAtte
 import { answerKeyCorrectionSchema, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
 import { QuizAccessError } from '../modules/quiz/availability.service';
 import { isAnswerKeyCompatible, parseQuizVersionSnapshot } from '../modules/quiz/quiz-version.service';
+import { canReturnAttemptReview } from '../modules/quiz/quiz-review.utils';
 
 export const quizAttemptRouter = Router();
 quizAttemptRouter.use(authenticateToken);
@@ -119,7 +120,9 @@ quizAttemptRouter.post('/attempts/:attemptId/submit', async (req: AuthenticatedR
     requireStudent(req);
     if (req.body?.answers) await saveAttemptAnswers(req.params.attemptId, req.user!.id, answersSchema.parse(req.body.answers));
     const result = await gradeAttempt(req.params.attemptId, req.user!.id);
-    const detailed = result.attempt.status === 'COMPLETED' ? await prisma.quiz_Attempts.findUnique({ where: { id: result.attempt.id }, include: { quiz_version: true, answers: { include: { question: true } } } }) : null;
+    const detailed = canReturnAttemptReview(result.attempt.status)
+      ? await prisma.quiz_Attempts.findUnique({ where: { id: result.attempt.id }, include: { quiz_version: true, answers: { include: { question: true } } } })
+      : null;
     const versionQuestions = snapshotQuestions(detailed);
     const reviewDetails = (detailed?.answers || []).map((answer) => reviewDetail(answer, versionQuestions));
     return res.json({ success: true, data: { ...result, reviewDetails } });
@@ -154,7 +157,7 @@ quizAttemptRouter.post('/:id/submit', async (req: AuthenticatedRequest, res) => 
         totalCorrect: result.attempt.total_correct,
         totalQuestions: questions.length,
         isPassed: result.attempt.is_passed,
-        reviewDetails: result.attempt.status === 'COMPLETED' ? reviewDetails : [],
+        reviewDetails: canReturnAttemptReview(result.attempt.status) ? reviewDetails : [],
         progressPercentage: result.progress?.progressPercentage,
       },
     });

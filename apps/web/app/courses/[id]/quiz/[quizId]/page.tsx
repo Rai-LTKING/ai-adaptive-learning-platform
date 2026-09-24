@@ -10,7 +10,7 @@ import { HelpCircle, Clock, CheckCircle2, XCircle, ArrowLeft, RotateCcw, Award, 
 import QuizStartConfirmModal from '../../../../../components/QuizStartConfirmModal';
 import QuestionResponseInput from '../../../../../components/QuestionResponseInput';
 import QuestionContentRenderer from '../../../../../components/QuestionContentRenderer';
-import type { QuestionContentBlock } from '../../../../../lib/quiz-types';
+import { getQuizQuestionReviewState, type QuestionContentBlock } from '../../../../../lib/quiz-types';
 import { deterministicShuffle, prepareQuizOptions, type PreparedQuizOption } from '../../../../../lib/quiz-options';
 
 type PreparedOption = PreparedQuizOption;
@@ -598,6 +598,8 @@ export default function QuizTakePage() {
     );
   }
 
+  const isPendingManual = result?.status === 'PENDING_MANUAL';
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
       {/* Start Confirmation Modal Gate */}
@@ -719,7 +721,9 @@ export default function QuizTakePage() {
         <div className="mt-6 space-y-4">
           <div
             className={`p-6 rounded-3xl border shadow-lg ${
-              result.isPassed
+              isPendingManual
+                ? 'bg-amber-50/80 border-amber-200 text-amber-950'
+                : result.isPassed
                 ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
                 : 'bg-rose-50/80 border-rose-200 text-rose-950'
             }`}
@@ -728,14 +732,14 @@ export default function QuizTakePage() {
               <div className="flex items-center gap-4">
                 <div
                   className={`w-14 h-14 rounded-2xl flex items-center justify-center text-white ${
-                    result.isPassed ? 'bg-emerald-600' : 'bg-rose-600'
+                    isPendingManual ? 'bg-amber-600' : result.isPassed ? 'bg-emerald-600' : 'bg-rose-600'
                   }`}
                 >
                   <Award className="w-8 h-8" />
                 </div>
                 <div>
                   <h2 className="text-lg font-black">
-                    {result.isPassed ? '🎉 Chúc Mừng Bạn Đã Vượt Qua!' : 'Rất Tiếc, Bạn Chưa Đạt Yêu Cầu'}
+                    {isPendingManual ? 'Bài làm đang chờ giảng viên chấm' : result.isPassed ? '🎉 Chúc Mừng Bạn Đã Vượt Qua!' : 'Rất Tiếc, Bạn Chưa Đạt Yêu Cầu'}
                   </h2>
                   <p className="text-xs opacity-80 mt-0.5">
                     Đúng {result.totalCorrect} / {result.totalQuestions} câu hỏi (Yêu cầu đạt: {result.passPercentage || quiz.pass_percentage}%)
@@ -752,9 +756,9 @@ export default function QuizTakePage() {
             {/* Course Progress & Gradebook info banner */}
             <div className="mt-5 pt-4 border-t border-slate-200/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2">
-                <CheckCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>
-                  <strong className="font-bold">Điểm số {result.score}/10</strong> đã được tự động ghi nhận vào <strong className="font-bold">Sổ Điểm</strong> khóa học.
+                  {isPendingManual ? <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" /> : <CheckCheck className="w-4 h-4 text-emerald-600 shrink-0" />}
+                  <span>
+                    {isPendingManual ? <><strong className="font-bold">Điểm tạm tính {result.score}/10.</strong> Kết quả chính thức sẽ cập nhật sau khi các câu tự luận được chấm.</> : <><strong className="font-bold">Điểm số {result.score}/10</strong> đã được tự động ghi nhận vào <strong className="font-bold">Sổ Điểm</strong> khóa học.</>}
                 </span>
               </div>
 
@@ -798,15 +802,18 @@ export default function QuizTakePage() {
           const selected = rev ? rev.selectedAnswer : selectedAnswers[q.id];
           const selectedChoice = typeof selected === 'string' ? selected : selected?.optionId;
           const isCorrect = rev ? rev.isCorrect : null;
+          const reviewState = getQuizQuestionReviewState(isCorrect);
 
           return (
             <div
               key={q.id}
               className={`bg-white border rounded-3xl p-6 sm:p-7 transition-all shadow-sm ${
                 result
-                  ? isCorrect
+                  ? reviewState === 'correct'
                     ? 'border-emerald-300 ring-2 ring-emerald-200/60'
-                    : 'border-rose-300 ring-2 ring-rose-200/60'
+                    : reviewState === 'incorrect'
+                      ? 'border-rose-300 ring-2 ring-rose-200/60'
+                      : 'border-amber-300 ring-2 ring-amber-200/60'
                   : isTeacherMode
                   ? 'border-indigo-200/80 ring-1 ring-indigo-100'
                   : 'border-slate-200/90'
@@ -835,13 +842,17 @@ export default function QuizTakePage() {
 
                 {result && (
                   <div className="shrink-0">
-                    {isCorrect ? (
+                    {reviewState === 'correct' ? (
                       <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Đúng
                       </span>
-                    ) : (
+                    ) : reviewState === 'incorrect' ? (
                       <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-700 bg-rose-50 px-3 py-1.5 rounded-xl border border-rose-200">
                         <XCircle className="w-4 h-4 text-rose-600" /> Sai
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200">
+                        <Clock className="w-4 h-4 text-amber-600" /> Chờ chấm
                       </span>
                     )}
                   </div>

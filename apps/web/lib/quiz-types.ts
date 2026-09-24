@@ -54,6 +54,14 @@ export function formatDropdownOptionLabel(option: Pick<QuizOptionDraft, 'text'>,
   return option.text.trim() || `Lựa chọn ${index + 1}`;
 }
 
+export type QuizQuestionReviewState = 'correct' | 'incorrect' | 'pending';
+
+export function getQuizQuestionReviewState(isCorrect: unknown): QuizQuestionReviewState {
+  if (isCorrect === true) return 'correct';
+  if (isCorrect === false) return 'incorrect';
+  return 'pending';
+}
+
 function isQuestionContentBlock(value: unknown): value is QuestionContentBlock {
   if (!value || typeof value !== 'object') return false;
   const block = value as Record<string, unknown>;

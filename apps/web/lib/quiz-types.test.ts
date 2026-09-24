@@ -4,6 +4,7 @@ import {
   createEmptyQuestion,
   formatDropdownOptionLabel,
   formatQuestionAnswerSummary,
+  getQuizQuestionReviewState,
   hasQuestionContent,
   mergePersistedQuestionIdentities,
   normalizeQuestionContentBlocks,
@@ -57,6 +58,13 @@ test('multiline list parsing accepts Enter without persisting unfinished rows', 
 test('dropdown labels never expose internal option ids', () => {
   assert.equal(formatDropdownOptionLabel({ text: '' }, 1), 'Lựa chọn 2');
   assert.equal(formatDropdownOptionLabel({ text: '  Đáp án A  ' }, 0), 'Đáp án A');
+});
+
+test('question review keeps manual and missing results out of the incorrect state', () => {
+  assert.equal(getQuizQuestionReviewState(true), 'correct');
+  assert.equal(getQuizQuestionReviewState(false), 'incorrect');
+  assert.equal(getQuizQuestionReviewState(null), 'pending');
+  assert.equal(getQuizQuestionReviewState(undefined), 'pending');
 });
 
 test('autosave identity merge keeps unfinished local questions while assigning server ids', () => {
