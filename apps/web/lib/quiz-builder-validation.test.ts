@@ -35,3 +35,13 @@ test('forward step validation checks only the prerequisite step', () => {
   assert.deepEqual(validateQuizBuilderStep(2, validSettings, [question]), []);
   assert.ok(validateQuizBuilderStep(3, { ...validSettings, title: '' }, [question]).length > 0);
 });
+
+test('ordering validation uses one actionable Vietnamese message', () => {
+  const question = createEmptyQuestion('ORDERING');
+  question.content = 'Sắp xếp quy trình';
+  question.interaction_config.items = [{ id: 'step-1', text: 'Bước một' }];
+  question.answer_key = { order: ['step-1'] };
+
+  const issues = validateQuizQuestions([question]);
+  assert.deepEqual(issues, ['Câu 1: cần ít nhất 2 mục để sắp xếp.']);
+});

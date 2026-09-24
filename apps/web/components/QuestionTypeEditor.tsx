@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { uploadFileApi } from '../lib/api';
-import { createQuizOptionId, QuestionDraft } from '../lib/quiz-types';
+import { createQuizOptionId, formatDropdownOptionLabel, parseMultilineList, QuestionDraft } from '../lib/quiz-types';
 
 interface Props {
   question: QuestionDraft;
@@ -11,7 +11,6 @@ interface Props {
   onChange: (question: QuestionDraft) => void;
 }
 
-const lines = (value: string) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 const optionId = (index: number) => String.fromCharCode(65 + index);
 const textItems = (values: string[], prefix: string) => values.map((text, index) => ({ id: `${prefix}-${index + 1}`, text }));
 
@@ -101,7 +100,7 @@ export default function QuestionTypeEditor({ question, answerOnly = false, onCha
     {question.type === 'DRAG_DROP' && <PairEditor question={question} answerOnly={answerOnly} mode="DRAG_DROP" update={update} />}
 
     {question.type === 'ORDERING' && <label className="block text-xs font-bold text-slate-700">Các mục theo thứ tự đúng, mỗi dòng một mục
-      <textarea disabled={answerOnly} rows={5} value={(question.interaction_config.items || question.options).map((item: any) => item.text).join('\n')} onChange={(event) => { const current = question.interaction_config.items || question.options; const values = lines(event.target.value); const items = values.map((text, index) => ({ id: current[index]?.id || createQuizOptionId(), text })); update({ options: items, interaction_config: { ...question.interaction_config, items }, answer_key: { order: items.map((item) => item.id) } }); }} className="mt-1 w-full px-3 py-2 rounded-xl border disabled:bg-slate-100" />
+      <MultilineListTextarea resetKey={`${question.client_key}-ordering`} disabled={answerOnly} rows={5} values={(question.interaction_config.items || question.options).map((item: any) => item.text)} onValuesChange={(values) => { const current = question.interaction_config.items || question.options; const items = values.map((text, index) => ({ id: current[index]?.id || createQuizOptionId(), text })); update({ options: items, interaction_config: { ...question.interaction_config, items }, answer_key: { order: items.map((item) => item.id) } }); }} className="mt-1 w-full px-3 py-2 rounded-xl border disabled:bg-slate-100" />
     </label>}
 
     {question.type === 'DROPDOWN' && <DropdownEditor question={question} answerOnly={answerOnly} update={update} />}
@@ -121,9 +120,9 @@ export default function QuestionTypeEditor({ question, answerOnly = false, onCha
 
     {question.type === 'CODE' && <CodeEditor question={question} answerOnly={answerOnly} update={update} />}
 
-    {question.type === 'ESSAY' && <label className="block text-xs font-bold">Rubric, mỗi dòng một tiêu chí<textarea rows={4} value={(question.grading_config.rubric || []).join('\n')} onChange={(event) => update({ grading_config: { ...question.grading_config, mode: 'MANUAL', rubric: lines(event.target.value) } })} className="mt-1 w-full px-3 py-2 border rounded-xl" /></label>}
+    {question.type === 'ESSAY' && <label className="block text-xs font-bold">Rubric, mỗi dòng một tiêu chí<MultilineListTextarea resetKey={`${question.client_key}-essay-rubric`} rows={4} values={question.grading_config.rubric || []} onValuesChange={(rubric) => update({ grading_config: { ...question.grading_config, mode: 'MANUAL', rubric } })} className="mt-1 w-full px-3 py-2 border rounded-xl" /></label>}
 
-    {question.type === 'FILE_UPLOAD' && <div className="space-y-2"><div className="grid grid-cols-1 sm:grid-cols-2 gap-2"><label className="text-xs font-bold">Định dạng cho phép<input disabled={answerOnly} value={(question.interaction_config.allowedExtensions || ['pdf']).join(', ')} onChange={(event) => update({ interaction_config: { ...question.interaction_config, allowedExtensions: event.target.value.split(',').map((value) => value.trim().replace(/^\./, '')).filter(Boolean) } })} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100" /></label><NumberField label="Dung lượng tối đa (MB)" disabled={answerOnly} value={question.interaction_config.maxSizeMb || 25} onChange={(value) => update({ interaction_config: { ...question.interaction_config, maxSizeMb: value } })} /></div><label className="block text-xs font-bold">Rubric<textarea rows={3} value={(question.grading_config.rubric || []).join('\n')} onChange={(event) => update({ grading_config: { ...question.grading_config, mode: 'MANUAL', rubric: lines(event.target.value) } })} className="mt-1 w-full px-3 py-2 border rounded-xl" /></label></div>}
+    {question.type === 'FILE_UPLOAD' && <div className="space-y-2"><div className="grid grid-cols-1 sm:grid-cols-2 gap-2"><label className="text-xs font-bold">Định dạng cho phép<input disabled={answerOnly} value={(question.interaction_config.allowedExtensions || ['pdf']).join(', ')} onChange={(event) => update({ interaction_config: { ...question.interaction_config, allowedExtensions: event.target.value.split(',').map((value) => value.trim().replace(/^\./, '')).filter(Boolean) } })} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100" /></label><NumberField label="Dung lượng tối đa (MB)" disabled={answerOnly} value={question.interaction_config.maxSizeMb || 25} onChange={(value) => update({ interaction_config: { ...question.interaction_config, maxSizeMb: value } })} /></div><label className="block text-xs font-bold">Rubric<MultilineListTextarea resetKey={`${question.client_key}-file-rubric`} rows={3} values={question.grading_config.rubric || []} onValuesChange={(rubric) => update({ grading_config: { ...question.grading_config, mode: 'MANUAL', rubric } })} className="mt-1 w-full px-3 py-2 border rounded-xl" /></label></div>}
   </div>;
 }
 
@@ -166,7 +165,7 @@ function DropdownEditor({ question, answerOnly, update }: { question: QuestionDr
   const blanks = question.interaction_config.blanks || [{ id: 'blank-1', label: 'Lựa chọn 1', options: question.options }];
   const selections = question.answer_key.selections || { 'blank-1': question.answer_key.optionId || question.options[0]?.id || '' };
   const apply = (next: any[], nextSelections = selections) => update({ interaction_config: { ...question.interaction_config, blanks: next }, answer_key: { selections: nextSelections } });
-  return <section className="space-y-3"><div className="flex justify-between"><span className="text-xs font-bold">Các danh sách trong câu</span>{!answerOnly && <button type="button" onClick={() => { const id = `blank-${blanks.length + 1}`; const firstId = createQuizOptionId(); apply([...blanks, { id, label: `Lựa chọn ${blanks.length + 1}`, options: [{ id: firstId, text: '' }, { id: createQuizOptionId(), text: '' }] }], { ...selections, [id]: firstId }); }} className="text-xs font-bold text-brand-600"><Plus className="inline w-3.5 h-3.5" /> Thêm danh sách</button>}</div>{blanks.map((blank: any, index: number) => <div key={blank.id} className="p-3 border rounded-xl space-y-2"><input disabled={answerOnly} value={blank.label || ''} onChange={(event) => apply(blanks.map((item: any, current: number) => current === index ? { ...item, label: event.target.value } : item))} placeholder="Nhãn vị trí" className="w-full px-3 py-2 border rounded-lg text-xs disabled:bg-slate-100" /><div className="grid sm:grid-cols-2 gap-2"><textarea disabled={answerOnly} rows={3} value={(blank.options || []).map((option: any) => option.text).join('\n')} onChange={(event) => { const currentOptions = blank.options || []; const options = lines(event.target.value).map((text, optionIndex) => ({ id: currentOptions[optionIndex]?.id || createQuizOptionId(), text })); apply(blanks.map((item: any, current: number) => current === index ? { ...item, options } : item)); }} placeholder="Mỗi dòng một lựa chọn" className="px-3 py-2 border rounded-lg text-xs disabled:bg-slate-100" /><select value={selections[blank.id] || ''} onChange={(event) => apply(blanks, { ...selections, [blank.id]: event.target.value })} className="px-3 py-2 border rounded-lg text-xs bg-white"><option value="">Đáp án đúng</option>{(blank.options || []).map((option: any) => <option key={option.id} value={option.id}>{option.text || option.id}</option>)}</select></div></div>)}</section>;
+  return <section className="space-y-3"><div className="flex justify-between"><span className="text-xs font-bold">Các danh sách trong câu</span>{!answerOnly && <button type="button" onClick={() => { const id = `blank-${blanks.length + 1}`; const firstId = createQuizOptionId(); apply([...blanks, { id, label: `Lựa chọn ${blanks.length + 1}`, options: [{ id: firstId, text: '' }, { id: createQuizOptionId(), text: '' }] }], { ...selections, [id]: firstId }); }} className="text-xs font-bold text-brand-600"><Plus className="inline w-3.5 h-3.5" /> Thêm danh sách</button>}</div>{blanks.map((blank: any, index: number) => <div key={blank.id} className="p-3 border rounded-xl space-y-2"><input disabled={answerOnly} value={blank.label || ''} onChange={(event) => apply(blanks.map((item: any, current: number) => current === index ? { ...item, label: event.target.value } : item))} placeholder="Nhãn vị trí" className="w-full px-3 py-2 border rounded-lg text-xs disabled:bg-slate-100" /><div className="grid sm:grid-cols-2 gap-2"><MultilineListTextarea resetKey={`${question.client_key}-dropdown-${blank.id}`} disabled={answerOnly} rows={3} values={(blank.options || []).map((option: any) => option.text)} onValuesChange={(values) => { const currentOptions = blank.options || []; const options = values.map((text, optionIndex) => ({ id: currentOptions[optionIndex]?.id || createQuizOptionId(), text })); const selectedId = options.some((option) => option.id === selections[blank.id]) ? selections[blank.id] : options[0]?.id || ''; apply(blanks.map((item: any, current: number) => current === index ? { ...item, options } : item), { ...selections, [blank.id]: selectedId }); }} placeholder="Mỗi dòng một lựa chọn" className="px-3 py-2 border rounded-lg text-xs disabled:bg-slate-100" /><select value={selections[blank.id] || ''} onChange={(event) => apply(blanks, { ...selections, [blank.id]: event.target.value })} className="px-3 py-2 border rounded-lg text-xs bg-white"><option value="">Đáp án đúng</option>{(blank.options || []).map((option: any, optionIndex: number) => <option key={option.id} value={option.id}>{formatDropdownOptionLabel(option, optionIndex)}</option>)}</select></div></div>)}</section>;
 }
 
 function ScoredToggle({ question, update }: { question: QuestionDraft; update: (patch: Partial<QuestionDraft>) => void }) {
@@ -176,13 +175,40 @@ function ScoredToggle({ question, update }: { question: QuestionDraft; update: (
 function LikertEditor({ question, answerOnly, update }: { question: QuestionDraft; answerOnly: boolean; update: (patch: Partial<QuestionDraft>) => void }) {
   const statementTexts = (question.interaction_config.statements || []).map((item: any) => typeof item === 'string' ? item : item.text);
   const levelTexts = (question.interaction_config.levels || []).map((item: any) => typeof item === 'string' ? item : item.text);
-  const apply = (statementsText: string, levelsText: string) => {
-    const statements = textItems(lines(statementsText), 'statement');
-    const levels = textItems(lines(levelsText), 'level');
+  const apply = (statementValues: string[], levelValues: string[]) => {
+    const statements = textItems(statementValues, 'statement');
+    const levels = textItems(levelValues, 'level');
     const scores = Object.fromEntries(statements.map((statement) => [statement.id, Object.fromEntries(levels.map((level, index) => [level.id, levels.length > 1 ? index / (levels.length - 1) : 0]))]));
     update({ interaction_config: { ...question.interaction_config, statements, levels }, answer_key: { scores } });
   };
-  return <section className="space-y-2"><ScoredToggle question={question} update={update} /><div className="grid sm:grid-cols-2 gap-2"><label className="text-xs font-bold">Phát biểu<textarea disabled={answerOnly} rows={5} value={statementTexts.join('\n')} onChange={(event) => apply(event.target.value, levelTexts.join('\n'))} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100" /></label><label className="text-xs font-bold">Các mức đánh giá<textarea disabled={answerOnly} rows={5} value={levelTexts.join('\n')} onChange={(event) => apply(statementTexts.join('\n'), event.target.value)} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100" /></label></div></section>;
+  return <section className="space-y-2"><ScoredToggle question={question} update={update} /><div className="grid sm:grid-cols-2 gap-2"><label className="text-xs font-bold">Phát biểu<MultilineListTextarea resetKey={`${question.client_key}-likert-statements`} disabled={answerOnly} rows={5} values={statementTexts} onValuesChange={(values) => apply(values, levelTexts)} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100" /></label><label className="text-xs font-bold">Các mức đánh giá<MultilineListTextarea resetKey={`${question.client_key}-likert-levels`} disabled={answerOnly} rows={5} values={levelTexts} onValuesChange={(values) => apply(statementTexts, values)} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100" /></label></div></section>;
+}
+
+function MultilineListTextarea({ resetKey, values, onValuesChange, ...props }: {
+  resetKey: string;
+  values: string[];
+  onValuesChange: (values: string[]) => void;
+} & Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'>) {
+  const externalText = values.join('\n');
+  const [draft, setDraft] = useState(externalText);
+  const emittedText = useRef(externalText);
+  const previousResetKey = useRef(resetKey);
+
+  useEffect(() => {
+    if (previousResetKey.current !== resetKey || externalText !== emittedText.current) {
+      previousResetKey.current = resetKey;
+      emittedText.current = externalText;
+      setDraft(externalText);
+    }
+  }, [externalText, resetKey]);
+
+  return <textarea {...props} value={draft} onChange={(event) => {
+    const nextDraft = event.target.value;
+    const nextValues = parseMultilineList(nextDraft);
+    setDraft(nextDraft);
+    emittedText.current = nextValues.join('\n');
+    onValuesChange(nextValues);
+  }} />;
 }
 
 function HotspotRegionEditor({ question, update }: { question: QuestionDraft; update: (patch: Partial<QuestionDraft>) => void }) {

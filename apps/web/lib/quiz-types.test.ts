@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   createEmptyQuestion,
+  formatDropdownOptionLabel,
   formatQuestionAnswerSummary,
   hasQuestionContent,
   mergePersistedQuestionIdentities,
   normalizeQuestionContentBlocks,
   normalizeQuestionDraft,
+  parseMultilineList,
   questionNeedsOptions,
   serializeAnswerCorrectionState,
   serializeQuestionDraft,
@@ -45,6 +47,16 @@ test('legacy null explanation is normalized before serialization', () => {
 
   assert.equal(draft.explanation, '');
   assert.doesNotThrow(() => serializeQuestionDraft(draft, 0));
+});
+
+test('multiline list parsing accepts Enter without persisting unfinished rows', () => {
+  assert.deepEqual(parseMultilineList('Mục một\n'), ['Mục một']);
+  assert.deepEqual(parseMultilineList('Mục một\r\n  Mục hai  \n\n'), ['Mục một', 'Mục hai']);
+});
+
+test('dropdown labels never expose internal option ids', () => {
+  assert.equal(formatDropdownOptionLabel({ text: '' }, 1), 'Lựa chọn 2');
+  assert.equal(formatDropdownOptionLabel({ text: '  Đáp án A  ' }, 0), 'Đáp án A');
 });
 
 test('autosave identity merge keeps unfinished local questions while assigning server ids', () => {

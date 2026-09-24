@@ -295,7 +295,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
 
       <div className="flex justify-between"><button type="button" disabled={step === 1} onClick={() => goToStep(Math.max(1, step - 1))} className="px-4 py-2 border bg-white rounded-xl text-sm font-bold disabled:opacity-30"><ArrowLeft className="inline w-4 h-4" /> Quay lại</button>{step < 3 && <button type="button" onClick={() => goToStep(step + 1)} className="px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-bold">Tiếp tục <ArrowRight className="inline w-4 h-4" /></button>}</div>
     </div>
-    <QuizTemplateSaveDialog open={showTemplateDialog} onClose={() => setShowTemplateDialog(false)} quizId={quizId} defaultTitle={settings.title} onSaved={() => { setShowTemplateDialog(false); router.replace(`/courses/${courseId}?tab=quizzes`); router.refresh(); }} onError={(message) => { setSaveState('error'); setSaveMessage(message); }} />
+    <QuizTemplateSaveDialog open={showTemplateDialog} onClose={() => setShowTemplateDialog(false)} quizId={quizId} defaultTitle={settings.title} onSaved={() => { hydrated.current = false; pendingSave.current = false; window.location.assign(`/courses/${courseId}?tab=quizzes`); }} onError={(message) => { setSaveState('error'); setSaveMessage(message); }} />
   </main>;
 }
 

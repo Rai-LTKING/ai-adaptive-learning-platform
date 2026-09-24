@@ -63,7 +63,15 @@ export function validateQuizQuestions(questions: QuestionDraft[]): string[] {
       grading: question.grading_config || {},
     });
     if (!contract.success) {
-      issues.push(...contract.error.issues.map((issue) => `${issue.path.join('.') || 'cấu hình'}: ${issue.message}`));
+      const contractIssues = contract.error.issues.filter((issue) => {
+        if (question.type !== 'ORDERING') return true;
+        const path = issue.path.join('.');
+        return path !== 'interaction.items' && path !== 'answerKey.order';
+      });
+      if (question.type === 'ORDERING' && (question.interaction_config.items || []).length < 2) {
+        issues.push('cần ít nhất 2 mục để sắp xếp');
+      }
+      issues.push(...contractIssues.map((issue) => `${issue.path.join('.') || 'cấu hình'}: ${issue.message}`));
     }
     return Array.from(new Set(issues)).map((issue) => `${prefix}: ${issue}.`);
   });

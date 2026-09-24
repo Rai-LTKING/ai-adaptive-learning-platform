@@ -46,6 +46,14 @@ export interface QuestionDraft {
   bank_revision_id?: string | null;
 }
 
+export function parseMultilineList(value: string): string[] {
+  return value.split(/\r\n|\r|\n/).map((item) => item.trim()).filter(Boolean);
+}
+
+export function formatDropdownOptionLabel(option: Pick<QuizOptionDraft, 'text'>, index: number): string {
+  return option.text.trim() || `Lựa chọn ${index + 1}`;
+}
+
 function isQuestionContentBlock(value: unknown): value is QuestionContentBlock {
   if (!value || typeof value !== 'object') return false;
   const block = value as Record<string, unknown>;
