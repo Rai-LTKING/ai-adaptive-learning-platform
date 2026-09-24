@@ -7,7 +7,7 @@ import { finalizeManualGrading, gradeAttempt, regradeSubmittedAttempts, saveAtte
 import { answerKeyCorrectionSchema, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
 import { QuizAccessError } from '../modules/quiz/availability.service';
 import { isAnswerKeyCompatible, parseQuizVersionSnapshot } from '../modules/quiz/quiz-version.service';
-import { canReturnAttemptReview } from '../modules/quiz/quiz-review.utils';
+import { canReturnAttemptReview, canRetryExternalGrading } from '../modules/quiz/quiz-review.utils';
 
 export const quizAttemptRouter = Router();
 quizAttemptRouter.use(authenticateToken);
@@ -103,6 +103,41 @@ quizAttemptRouter.get('/:id/attempts/review', async (req: AuthenticatedRequest, 
   }
 });
 
+quizAttemptRouter.post('/attempts/:attemptId/retry-grading', async (req: AuthenticatedRequest, res) => {
+  try {
+    if (req.user!.role !== Role.INSTRUCTOR && req.user!.role !== Role.ADMIN) {
+      return res.status(403).json({ success: false, code: 'INSTRUCTOR_ROLE_REQUIRED', message: 'Chỉ giảng viên mới có thể chấm lại bài Code.' });
+    }
+    const attempt = await prisma.quiz_Attempts.findUnique({
+      where: { id: req.params.attemptId },
+      select: {
+        status: true,
+        grading_error: true,
+        quiz: { select: { course: { select: { instructor_id: true } }, lesson: { select: { course: { select: { instructor_id: true } } } } } },
+      },
+    });
+    if (!attempt) return res.status(404).json({ success: false, code: 'ATTEMPT_NOT_FOUND', message: 'Không tìm thấy lượt làm.' });
+    const ownerId = attempt.quiz.course?.instructor_id || attempt.quiz.lesson?.course.instructor_id;
+    if (req.user!.role !== Role.ADMIN && ownerId !== req.user!.id) {
+      return res.status(403).json({ success: false, code: 'QUIZ_OWNER_REQUIRED', message: 'Bạn không có quyền chấm lại quiz này.' });
+    }
+    if (!canRetryExternalGrading(attempt.status, attempt.grading_error)) {
+      return res.status(409).json({ success: false, code: 'ATTEMPT_NOT_RETRIABLE', message: 'Lượt làm này không có lỗi chấm tự động cần thử lại.' });
+    }
+    const claimed = await prisma.quiz_Attempts.updateMany({ where: { id: req.params.attemptId, status: 'FAILED' }, data: { status: 'AUTO_GRADING' } });
+    if (!claimed.count) return res.status(409).json({ success: false, code: 'GRADING_IN_PROGRESS', message: 'Lượt làm đang được chấm.' });
+    try {
+      const result = await gradeAttempt(req.params.attemptId);
+      return res.json({ success: true, data: { attempt: result.attempt } });
+    } catch (error) {
+      await prisma.quiz_Attempts.updateMany({ where: { id: req.params.attemptId, status: 'AUTO_GRADING' }, data: { status: 'FAILED', grading_error: 'Lần chấm lại bị gián đoạn. Vui lòng thử lại.' } });
+      throw error;
+    }
+  } catch (error) {
+    return sendQuizError(res, error, 'QUIZ_RETRY_GRADING_FAILED');
+  }
+});
+
 quizAttemptRouter.put('/attempts/:attemptId/answers', async (req: AuthenticatedRequest, res) => {
   try {
     requireStudent(req);
@@ -174,6 +209,7 @@ quizAttemptRouter.patch('/attempts/:attemptId/answers/:answerId/grade', async (r
     const answer = await prisma.quiz_Attempt_Answers.findUnique({ where: { id: req.params.answerId }, include: { question: { include: { quiz: { include: { course: true } } } } } });
     if (!answer || answer.attempt_id !== req.params.attemptId) return res.status(404).json({ success: false, message: 'Attempt answer not found.' });
     if (req.user!.role !== Role.ADMIN && answer.question.quiz.course?.instructor_id !== req.user!.id) return res.status(403).json({ success: false, message: 'You do not own this quiz.' });
+    if (answer.question.type === 'CODE') return res.status(409).json({ success: false, code: 'CODE_REQUIRES_AUTO_GRADING', message: 'Câu Code cần được chấm tự động. Hãy sửa Judge0 rồi dùng chức năng thử chấm lại.' });
     if (input.score > answer.question.points) return res.status(400).json({ success: false, message: `Score cannot exceed ${answer.question.points}.` });
     const updated = await prisma.quiz_Attempt_Answers.update({ where: { id: answer.id }, data: { manual_score: input.score, final_score: input.score, feedback: input.feedback, graded_by: req.user!.id, graded_at: new Date() } });
     const attempt = await finalizeManualGrading(req.params.attemptId);

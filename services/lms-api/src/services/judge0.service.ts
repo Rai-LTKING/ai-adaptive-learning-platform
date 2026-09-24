@@ -30,7 +30,7 @@ export class Judge0Service {
 
   static async grade(sourceCode: string, language: string, tests: CodeTestCase[], points: number): Promise<GradeResult> {
     const baseUrl = process.env.JUDGE0_URL;
-    if (!baseUrl) throw new Error('JUDGE0_URL is not configured.');
+    if (!baseUrl) throw new Error('LMS API chưa cấu hình JUDGE0_URL. Bài làm đã được lưu và có thể chấm lại sau.');
     if (!tests.length) throw new Error('Code question has no test cases.');
     if (tests.length > MAX_CODE_TEST_CASES) throw new Error(`Code questions support at most ${MAX_CODE_TEST_CASES} Judge0 test cases.`);
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -65,7 +65,7 @@ export class Judge0Service {
 
     let submissions: any[] = [];
     while (Date.now() < deadline) {
-      const resultResponse = await request(`${root}/submissions/batch?tokens=${encodeURIComponent(tokens.join(','))}&base64_encoded=true&fields=token,status_id,status`);
+      const resultResponse = await request(`${root}/submissions/batch?tokens=${encodeURIComponent(tokens.join(','))}&base64_encoded=true&fields=token,status_id,status,message`);
       if (!resultResponse.ok) throw new Error(`Judge0 result request failed (${resultResponse.status}).`);
       const body: any = await resultResponse.json();
       const received = Array.isArray(body) ? body : body.submissions;
@@ -78,6 +78,16 @@ export class Judge0Service {
     }
     if (!submissions.length || submissions.some((submission) => Number(submission.status_id ?? submission.status?.id ?? 0) <= 2)) {
       throw new Error('Judge0 grading timed out before all test cases completed.');
+    }
+    if (submissions.some((submission) => Number(submission.status_id ?? submission.status?.id) === 13)) {
+      const messages = submissions.map((submission) => {
+        if (typeof submission.message !== 'string') return '';
+        try { return Buffer.from(submission.message, 'base64').toString('utf8'); } catch { return ''; }
+      });
+      if (messages.some((message) => /\/box\//.test(message))) {
+        throw new Error('Judge0 sandbox không khả dụng (/box). Kiểm tra host Linux và cgroup, sau đó chạy smoke:judge0.');
+      }
+      throw new Error('Judge0 gặp lỗi nội bộ khi chạy test case. Kiểm tra dịch vụ và thử chấm lại.');
     }
     return gradeCodeTestResults(points, submissions.map((submission: any, index: number) => ({
       passed: Number(submission.status_id ?? submission.status?.id) === 3,

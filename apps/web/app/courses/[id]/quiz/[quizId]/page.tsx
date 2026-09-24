@@ -622,6 +622,8 @@ export default function QuizTakePage() {
   }
 
   const isPendingManual = result?.status === 'PENDING_MANUAL';
+  const isFailedAutoGrading = result?.status === 'FAILED';
+  const isAwaitingGrade = isPendingManual || isFailedAutoGrading;
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
@@ -744,7 +746,7 @@ export default function QuizTakePage() {
         <div className="mt-6 space-y-4">
           <div
             className={`p-6 rounded-3xl border shadow-lg ${
-              isPendingManual
+              isAwaitingGrade
                 ? 'bg-amber-50/80 border-amber-200 text-amber-950'
                 : result.isPassed
                 ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
@@ -755,33 +757,33 @@ export default function QuizTakePage() {
               <div className="flex items-center gap-4">
                 <div
                   className={`w-14 h-14 rounded-2xl flex items-center justify-center text-white ${
-                    isPendingManual ? 'bg-amber-600' : result.isPassed ? 'bg-emerald-600' : 'bg-rose-600'
+                    isAwaitingGrade ? 'bg-amber-600' : result.isPassed ? 'bg-emerald-600' : 'bg-rose-600'
                   }`}
                 >
                   <Award className="w-8 h-8" />
                 </div>
                 <div>
                   <h2 className="text-lg font-black">
-                    {isPendingManual ? 'Bài làm đang chờ giảng viên chấm' : result.isPassed ? '🎉 Chúc Mừng Bạn Đã Vượt Qua!' : 'Rất Tiếc, Bạn Chưa Đạt Yêu Cầu'}
+                    {isFailedAutoGrading ? 'Hệ thống chấm tự động gặp lỗi' : isPendingManual ? 'Bài làm đang chờ giảng viên chấm' : result.isPassed ? '🎉 Chúc Mừng Bạn Đã Vượt Qua!' : 'Rất Tiếc, Bạn Chưa Đạt Yêu Cầu'}
                   </h2>
                   <p className="text-xs opacity-80 mt-0.5">
-                    Đúng {result.totalCorrect} / {result.totalQuestions} câu hỏi (Yêu cầu đạt: {result.passPercentage || quiz.pass_percentage}%)
+                    {isFailedAutoGrading ? 'Bài làm đã được lưu. Giảng viên sẽ thử chấm lại khi dịch vụ hoạt động.' : `Đúng ${result.totalCorrect} / ${result.totalQuestions} câu hỏi (Yêu cầu đạt: ${result.passPercentage || quiz.pass_percentage}%)`}
                   </p>
                 </div>
               </div>
 
               <div className="text-right">
                 <span className="text-3xl font-black font-mono">{result.score}</span>
-                <span className="text-sm font-semibold opacity-70"> / 10 điểm</span>
+                <span className="text-sm font-semibold opacity-70"> / 10 điểm {isAwaitingGrade ? '(tạm tính)' : ''}</span>
               </div>
             </div>
 
             {/* Course Progress & Gradebook info banner */}
             <div className="mt-5 pt-4 border-t border-slate-200/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2">
-                  {isPendingManual ? <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" /> : <CheckCheck className="w-4 h-4 text-emerald-600 shrink-0" />}
+                  {isAwaitingGrade ? <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" /> : <CheckCheck className="w-4 h-4 text-emerald-600 shrink-0" />}
                   <span>
-                    {isPendingManual ? <><strong className="font-bold">Điểm tạm tính {result.score}/10.</strong> Kết quả chính thức sẽ cập nhật sau khi các câu tự luận được chấm.</> : <><strong className="font-bold">Điểm số {result.score}/10</strong> đã được tự động ghi nhận vào <strong className="font-bold">Sổ Điểm</strong> khóa học.</>}
+                    {isFailedAutoGrading ? <>Điểm tạm tính {result.score}/10 chưa phải kết quả cuối. Bài sẽ được chấm lại, bạn không cần nộp lại.</> : isPendingManual ? <><strong className="font-bold">Điểm tạm tính {result.score}/10.</strong> Kết quả chính thức sẽ cập nhật sau khi các câu tự luận được chấm.</> : <><strong className="font-bold">Điểm số {result.score}/10</strong> đã được tự động ghi nhận vào <strong className="font-bold">Sổ Điểm</strong> khóa học.</>}
                 </span>
               </div>
 
@@ -875,7 +877,7 @@ export default function QuizTakePage() {
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200">
-                        <Clock className="w-4 h-4 text-amber-600" /> Chờ chấm
+                        <Clock className="w-4 h-4 text-amber-600" /> {isFailedAutoGrading ? 'Chờ chấm lại' : 'Chờ chấm'}
                       </span>
                     )}
                   </div>

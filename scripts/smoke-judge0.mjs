@@ -1,4 +1,11 @@
-const baseUrl = (process.env.JUDGE0_URL || 'http://localhost:2358').replace(/\/$/, '');
+import dotenv from 'dotenv';
+
+dotenv.config();
+dotenv.config({ path: 'services/lms-api/.env' });
+if (!process.env.JUDGE0_URL) {
+  throw new Error('JUDGE0_URL is missing from LMS API configuration. Set it to a working Judge0 endpoint before accepting Code submissions.');
+}
+const baseUrl = process.env.JUDGE0_URL.replace(/\/$/, '');
 const encode = (value) => Buffer.from(value, 'utf8').toString('base64');
 const decode = (value) => value ? Buffer.from(value, 'base64').toString('utf8') : '';
 

@@ -143,3 +143,24 @@ test('Judge0 grading creates and polls a submission batch', async () => {
     if (originalPoll === undefined) delete process.env.JUDGE0_POLL_INTERVAL_MS; else process.env.JUDGE0_POLL_INTERVAL_MS = originalPoll;
   }
 });
+
+test('Judge0 internal errors are retriable infrastructure failures, not wrong answers', async () => {
+  const originalFetch = global.fetch;
+  const originalUrl = process.env.JUDGE0_URL;
+  process.env.JUDGE0_URL = 'https://judge0.test';
+  global.fetch = (async (url: string | URL | Request) => new Response(
+    JSON.stringify(String(url).includes('tokens=')
+      ? { submissions: [{ token: 'one', status_id: 13, message: Buffer.from('No such file or directory @ rb_sysopen - /box/main.c').toString('base64') }] }
+      : [{ token: 'one' }]),
+    { status: String(url).includes('tokens=') ? 200 : 201, headers: { 'Content-Type': 'application/json' } },
+  )) as typeof fetch;
+  try {
+    await assert.rejects(
+      Judge0Service.grade('int main() { return 0; }', 'c', [{ expectedOutput: 'YES' }], 1),
+      /Judge0.*sandbox/i,
+    );
+  } finally {
+    global.fetch = originalFetch;
+    if (originalUrl === undefined) delete process.env.JUDGE0_URL; else process.env.JUDGE0_URL = originalUrl;
+  }
+});

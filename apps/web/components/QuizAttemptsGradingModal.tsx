@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, ChevronRight, ExternalLink, Loader2, Save, UserRound, X, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronRight, ExternalLink, Loader2, RotateCcw, Save, UserRound, X, XCircle } from 'lucide-react';
 import { fetchApi } from '../lib/api';
 import {
   displayedAttemptScore,
@@ -39,6 +39,7 @@ interface GradingAnswer {
 }
 
 interface GradingAttempt extends GradingAttemptSummary {
+  grading_error: string | null;
   answers: GradingAnswer[];
 }
 
@@ -73,6 +74,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
   const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, { score: string; feedback: string }>>({});
   const [saving, setSaving] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
 
   const load = useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
@@ -157,6 +159,24 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
     }
   };
 
+  const retryAutomaticGrading = async () => {
+    if (!selected || retrying) return;
+    setRetrying(true);
+    try {
+      const response = await fetchApi(`/quizzes/attempts/${selected.id}/retry-grading`, { method: 'POST' });
+      await load(false);
+      if (response.data.attempt.status === 'FAILED') {
+        showAlert(response.data.attempt.grading_error || 'Dịch vụ chấm Code vẫn chưa hoạt động.', 'error');
+      } else {
+        showAlert('Đã chấm lại bài Code và cập nhật điểm.', 'success');
+      }
+    } catch (error) {
+      showAlert(error instanceof Error ? error.message : 'Không thể chấm lại bài Code.', 'error');
+    } finally {
+      setRetrying(false);
+    }
+  };
+
   const responseView = (answer: GradingAnswer) => {
     const payload = answer.answer_payload || {};
     const fileUrl = typeof payload.fileUrl === 'string' ? payload.fileUrl : '';
@@ -183,8 +203,10 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
   const answerCard = (
     answer: GradingAnswer,
     questionNumber: number,
-    needsGrading: boolean,
+    category: 'manual' | 'retry' | 'reviewed',
   ) => {
+    const needsGrading = category === 'manual';
+    const needsRetry = category === 'retry';
     const draft = drafts[answer.id] || {
       score: answer.manual_score?.toString() || '',
       feedback: answer.feedback || '',
@@ -193,14 +215,12 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
       ? answer.question.grading_config.rubric.filter((item): item is string => typeof item === 'string')
       : [];
     const correctResponse = formatCorrectResponse(answer.question);
-    const canAdjustManualScore = needsGrading
-      || answer.manual_score !== null
-      || ['ESSAY', 'FILE_UPLOAD'].includes(answer.question.type);
+    const canAdjustManualScore = ['ESSAY', 'FILE_UPLOAD'].includes(answer.question.type);
 
     return (
       <article
         key={answer.id}
-        className={`border rounded-2xl p-4 space-y-3 ${needsGrading ? 'border-amber-200 bg-amber-50/20' : 'border-slate-200'}`}
+        className={`border rounded-2xl p-4 space-y-3 ${needsGrading ? 'border-amber-200 bg-amber-50/20' : needsRetry ? 'border-rose-200 bg-rose-50/20' : 'border-slate-200'}`}
       >
         <div className="flex flex-wrap justify-between gap-3">
           <div>
@@ -213,7 +233,11 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
             <p className="mt-1 text-xs text-slate-500">Tối đa {answer.question.points} điểm</p>
           </div>
           <div className="flex items-center gap-2">
-            {needsGrading ? (
+            {needsRetry ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-700">
+                <AlertCircle className="w-3.5 h-3.5" /> Lỗi chấm tự động
+              </span>
+            ) : needsGrading ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700">
                 <AlertCircle className="w-3.5 h-3.5" /> Cần chấm
               </span>
@@ -364,7 +388,11 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                       </div>
                       <div className="mt-3 flex items-center justify-between gap-2 text-[11px]">
                         <span className="font-bold text-slate-600">{group.attempts.length} lần làm</span>
-                        {group.pendingCount > 0 ? (
+                        {group.failedCount > 0 ? (
+                          <span className="rounded-full bg-rose-100 px-2 py-1 font-black text-rose-700">
+                            {group.failedCount} cần thử lại
+                          </span>
+                        ) : group.pendingCount > 0 ? (
                           <span className="rounded-full bg-amber-100 px-2 py-1 font-black text-amber-700">
                             {group.pendingCount} cần chấm
                           </span>
@@ -373,7 +401,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                         )}
                       </div>
                       {latestScore !== null && (
-                        <p className="mt-2 text-[11px] text-slate-500">Điểm lượt gần nhất: <strong>{latestScore}/10</strong></p>
+                        <p className="mt-2 text-[11px] text-slate-500">{group.latestAttempt.status === 'COMPLETED' ? 'Điểm lượt gần nhất' : 'Điểm tạm tính'}: <strong>{latestScore}/10</strong></p>
                       )}
                     </button>
                   );
@@ -470,10 +498,20 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                         <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">
                           Cần chấm: {answerGroups.needsGrading.length}
                         </span>
+                        {answerGroups.needsRetry.length > 0 && <span className="rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-700">
+                          Cần thử chấm máy: {answerGroups.needsRetry.length}
+                        </span>}
                         <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
                           Đã chấm / tự động: {answerGroups.reviewed.length}
                         </span>
                       </div>
+
+                      {selected.status === 'FAILED' && <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+                        <div><strong>Chấm Code tự động chưa hoàn tất.</strong><p className="mt-1">{selected.grading_error || 'Dịch vụ chấm tự động gặp lỗi. Bài làm đã được lưu.'}</p></div>
+                        <button type="button" onClick={() => void retryAutomaticGrading()} disabled={retrying} className="shrink-0 inline-flex items-center justify-center gap-2 rounded-lg bg-rose-700 px-3 py-2 font-bold text-white disabled:opacity-60">
+                          {retrying ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />} Thử chấm lại
+                        </button>
+                      </div>}
 
                       {selected.answers.length === 0 ? (
                         <p className="p-6 text-center bg-slate-50 rounded-2xl text-slate-500">
@@ -490,10 +528,15 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                                 </h5>
                               </div>
                               {answerGroups.needsGrading.map(({ answer, questionNumber }) => (
-                                answerCard(answer, questionNumber, true)
+                                answerCard(answer, questionNumber, 'manual')
                               ))}
                             </section>
                           )}
+
+                          {answerGroups.needsRetry.length > 0 && <section className="space-y-3" aria-labelledby="needs-retry-heading">
+                            <div className="flex items-center gap-2 border-b border-rose-200 pb-2"><AlertCircle className="w-4 h-4 text-rose-600" /><h5 id="needs-retry-heading" className="font-black text-sm text-rose-800">Cần thử chấm tự động ({answerGroups.needsRetry.length})</h5></div>
+                            {answerGroups.needsRetry.map(({ answer, questionNumber }) => answerCard(answer, questionNumber, 'retry'))}
+                          </section>}
 
                           <section className="space-y-3" aria-labelledby="reviewed-answers-heading">
                             <div className="flex items-center gap-2 border-b border-emerald-200 pb-2">
@@ -507,7 +550,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                                 Chưa có câu nào được chấm tự động hoặc hoàn tất chấm điểm.
                               </p>
                             ) : answerGroups.reviewed.map(({ answer, questionNumber }) => (
-                              answerCard(answer, questionNumber, false)
+                              answerCard(answer, questionNumber, 'reviewed')
                             ))}
                           </section>
                         </div>

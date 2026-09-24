@@ -36,8 +36,15 @@ test('groups repeated attempts into one student card and sorts newest attempt fi
   assert.equal(groups[0].studentId, 'student-1');
   assert.deepEqual(groups[0].attempts.map((item) => item.id), ['newer', 'older']);
   assert.equal(groups[0].pendingCount, 1);
+  assert.equal(groups[0].failedCount, 0);
   assert.equal(groups[0].completedCount, 1);
   assert.equal(groups[1].studentId, 'student-2');
+});
+
+test('failed auto grading is counted as a retry, not manual grading', () => {
+  const groups = groupAttemptsByStudent([attempt({ id: 'failed-code', status: 'FAILED', provisional_score: 0 })]);
+  assert.equal(groups[0].pendingCount, 0);
+  assert.equal(groups[0].failedCount, 1);
 });
 
 test('uses the final score only for completed attempts and preserves zero scores', () => {

@@ -22,7 +22,17 @@ test('partitions all answers without losing their original question numbers', ()
   const result = partitionAttemptAnswers(answers);
 
   assert.deepEqual(result.needsGrading.map((item) => item.questionNumber), [2]);
+  assert.deepEqual(result.needsRetry.map((item) => item.questionNumber), []);
   assert.deepEqual(result.reviewed.map((item) => item.questionNumber), [1, 3]);
+});
+
+test('failed Code auto grading is separated from manual grading', () => {
+  const result = partitionAttemptAnswers([
+    { final_score: null, answer_payload: { code: 'int main() {}' }, question: { type: 'CODE' } },
+    { final_score: null, answer_payload: { text: 'Bài tự luận' }, question: { type: 'ESSAY' } },
+  ]);
+  assert.deepEqual(result.needsRetry.map((item) => item.questionNumber), [1]);
+  assert.deepEqual(result.needsGrading.map((item) => item.questionNumber), [2]);
 });
 
 test('formats stable option IDs as readable choice text for student and correct answers', () => {

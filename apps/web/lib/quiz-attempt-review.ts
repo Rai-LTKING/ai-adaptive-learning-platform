@@ -19,11 +19,13 @@ export interface IndexedAttemptAnswer<T extends AttemptReviewAnswer> {
 
 export function partitionAttemptAnswers<T extends AttemptReviewAnswer>(answers: T[]): {
   needsGrading: IndexedAttemptAnswer<T>[];
+  needsRetry: IndexedAttemptAnswer<T>[];
   reviewed: IndexedAttemptAnswer<T>[];
 } {
   const indexed = answers.map((answer, index) => ({ answer, questionNumber: index + 1 }));
   return {
-    needsGrading: indexed.filter(({ answer }) => answer.final_score === null),
+    needsGrading: indexed.filter(({ answer }) => answer.final_score === null && ['ESSAY', 'FILE_UPLOAD'].includes(answer.question.type)),
+    needsRetry: indexed.filter(({ answer }) => answer.final_score === null && !['ESSAY', 'FILE_UPLOAD'].includes(answer.question.type)),
     reviewed: indexed.filter(({ answer }) => answer.final_score !== null),
   };
 }

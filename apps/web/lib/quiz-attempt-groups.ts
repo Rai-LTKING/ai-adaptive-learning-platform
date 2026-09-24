@@ -21,6 +21,7 @@ export interface StudentAttemptGroup<T extends GradingAttemptSummary = GradingAt
   user: T['user'];
   attempts: T[];
   pendingCount: number;
+  failedCount: number;
   completedCount: number;
   latestAttempt: T;
 }
@@ -54,7 +55,8 @@ export function groupAttemptsByStudent<T extends GradingAttemptSummary>(attempts
         studentId,
         user: sortedAttempts[0].user,
         attempts: sortedAttempts,
-        pendingCount: sortedAttempts.filter((attempt) => attempt.status !== 'COMPLETED').length,
+        pendingCount: sortedAttempts.filter((attempt) => attempt.status === 'PENDING_MANUAL').length,
+        failedCount: sortedAttempts.filter((attempt) => attempt.status === 'FAILED').length,
         completedCount: sortedAttempts.filter((attempt) => attempt.status === 'COMPLETED').length,
         latestAttempt: sortedAttempts[0],
       };
