@@ -45,3 +45,18 @@ test('ordering validation uses one actionable Vietnamese message', () => {
   const issues = validateQuizQuestions([question]);
   assert.deepEqual(issues, ['Câu 1: cần ít nhất 2 mục để sắp xếp.']);
 });
+
+test('scored Likert questions require a standard level for every statement', () => {
+  const question = createEmptyQuestion('LIKERT');
+  question.content = 'Đánh giá các phát biểu';
+  question.grading_config = { scored: true };
+  question.interaction_config = {
+    statements: [{ id: 's1', text: 'Phát biểu 1' }],
+    levels: [{ id: 'no', text: 'Không đồng ý' }, { id: 'yes', text: 'Đồng ý' }],
+  };
+  question.answer_key = { scores: {} };
+
+  assert.ok(validateQuizQuestions([question]).some((issue) => issue.includes('chưa chọn đáp án chuẩn')));
+  question.answer_key = { scores: { s1: { no: 0, yes: 1 } } };
+  assert.deepEqual(validateQuizQuestions([question]), []);
+});

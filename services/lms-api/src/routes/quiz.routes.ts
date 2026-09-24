@@ -7,6 +7,7 @@ import { recalculateCourseProgress } from '../services/course-progress.service';
 import { CloudinaryService } from '../services/cloudinary.service';
 import { evaluateQuizAvailability } from '../modules/quiz/availability.service';
 import { parseQuizVersionSnapshot } from '../modules/quiz/quiz-version.service';
+import { normalizeMaxAttempts } from '../modules/quiz/quiz-update.validation';
 
 const router = Router();
 
@@ -189,7 +190,7 @@ router.post('/', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), 
     const validated = createQuizSchema.parse(req.body);
 
     const quiz = await prisma.quizzes.create({
-      data: validated
+      data: { ...validated, max_attempts: normalizeMaxAttempts(validated.allow_retake, validated.max_attempts) }
     });
 
     return res.status(201).json({ success: true, data: { quiz } });

@@ -13,16 +13,18 @@ function record(value: unknown): Record<string, any> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {};
 }
 
-export async function assertStudentQuizAccess(quizId: string, userId: string) {
-  const quiz = await prisma.quizzes.findUnique({ where: { id: quizId }, include: { lesson: true, questions: { where: { is_active: true }, orderBy: { order_index: 'asc' } } } });
+type QuizAccessClient = Pick<Prisma.TransactionClient, 'quizzes' | 'enrollments' | 'quiz_Attempts'>;
+
+export async function assertStudentQuizAccess(quizId: string, userId: string, database: QuizAccessClient = prisma) {
+  const quiz = await database.quizzes.findUnique({ where: { id: quizId }, include: { lesson: true, questions: { where: { is_active: true }, orderBy: { order_index: 'asc' } } } });
   if (!quiz) throw new QuizAccessError(404, 'QUIZ_NOT_FOUND', 'Bài kiểm tra không tồn tại.');
   const courseId = quiz.course_id || quiz.lesson?.course_id;
   if (!courseId) throw new QuizAccessError(409, 'QUIZ_WITHOUT_COURSE', 'Bài kiểm tra chưa được liên kết với khóa học.');
-  const enrollment = await prisma.enrollments.findUnique({ where: { user_id_course_id: { user_id: userId, course_id: courseId } } });
+  const enrollment = await database.enrollments.findUnique({ where: { user_id_course_id: { user_id: userId, course_id: courseId } } });
   if (!enrollment || enrollment.status !== 'ACTIVE') throw new QuizAccessError(403, 'ENROLLMENT_REQUIRED', 'Bạn chưa được ghi danh hoặc ghi danh không còn hiệu lực.');
   const [completedAttempts, activeAttempt] = await Promise.all([
-    prisma.quiz_Attempts.count({ where: { quiz_id: quizId, user_id: userId, status: { not: 'IN_PROGRESS' } } }),
-    prisma.quiz_Attempts.findFirst({ where: { quiz_id: quizId, user_id: userId, status: 'IN_PROGRESS' }, include: { answers: true, quiz_version: true }, orderBy: { started_at: 'desc' } }),
+    database.quiz_Attempts.count({ where: { quiz_id: quizId, user_id: userId, status: { not: 'IN_PROGRESS' } } }),
+    database.quiz_Attempts.findFirst({ where: { quiz_id: quizId, user_id: userId, status: 'IN_PROGRESS' }, include: { answers: true, quiz_version: true }, orderBy: { started_at: 'desc' } }),
   ]);
   const availability = evaluateQuizAvailability({
     status: quiz.status,
@@ -38,26 +40,29 @@ export async function assertStudentQuizAccess(quizId: string, userId: string) {
 }
 
 export async function startQuizAttempt(quizId: string, userId: string) {
-  const { quiz, activeAttempt } = await assertStudentQuizAccess(quizId, userId);
-  const version = activeAttempt?.quiz_version || await ensureQuizVersion(quizId);
-  if (activeAttempt) {
-    if (activeAttempt.quiz_version_id) return activeAttempt;
-    return prisma.quiz_Attempts.update({ where: { id: activeAttempt.id }, data: { quiz_version_id: version.id }, include: { answers: true, quiz_version: true } });
-  }
-  const snapshot = parseQuizVersionSnapshot(version.snapshot);
-  return prisma.quiz_Attempts.create({
-    data: {
-      user_id: userId,
-      quiz_id: quizId,
-      quiz_version_id: version.id,
-      score: 0,
-      total_correct: 0,
-      is_passed: false,
-      total_points: snapshot?.questions.reduce((sum, question) => sum + question.points, 0)
-        || quiz.total_points
-        || quiz.questions.reduce((sum, question) => sum + question.points, 0),
-    },
-    include: { answers: true, quiz_version: true },
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${quizId}), hashtext(${userId}))`;
+    const { quiz, activeAttempt } = await assertStudentQuizAccess(quizId, userId, tx);
+    const version = activeAttempt?.quiz_version || await ensureQuizVersion(quizId);
+    if (activeAttempt) {
+      if (activeAttempt.quiz_version_id) return activeAttempt;
+      return tx.quiz_Attempts.update({ where: { id: activeAttempt.id }, data: { quiz_version_id: version.id }, include: { answers: true, quiz_version: true } });
+    }
+    const snapshot = parseQuizVersionSnapshot(version.snapshot);
+    return tx.quiz_Attempts.create({
+      data: {
+        user_id: userId,
+        quiz_id: quizId,
+        quiz_version_id: version.id,
+        score: 0,
+        total_correct: 0,
+        is_passed: false,
+        total_points: snapshot?.questions.reduce((sum, question) => sum + question.points, 0)
+          || quiz.total_points
+          || quiz.questions.reduce((sum, question) => sum + question.points, 0),
+      },
+      include: { answers: true, quiz_version: true },
+    });
   });
 }
 

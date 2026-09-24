@@ -113,7 +113,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
     title: settings.title.trim(), time_limit: settings.timeLimit, pass_percentage: settings.passPercentage,
     quiz_type: settings.quizType, start_date: settings.startDate ? new Date(settings.startDate).toISOString() : null,
     due_date: settings.dueDate ? new Date(settings.dueDate).toISOString() : null, allow_retake: settings.allowRetake,
-    max_attempts: settings.maxAttempts, shuffle_options: settings.shuffleOptions,
+    max_attempts: settings.allowRetake ? settings.maxAttempts : 1, shuffle_options: settings.shuffleOptions,
     questions: meaningfulQuestions.map(serializeQuestionDraft),
     ...(correctionReason.trim() ? { answer_correction_reason: correctionReason.trim() } : {}),
   }), [correctionReason, meaningfulQuestions, settings]);
@@ -279,7 +279,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
         <label className="block text-sm font-bold">Tiêu đề quiz<input autoFocus disabled={isLocked} value={settings.title} onChange={(event) => updateSettings('title', event.target.value)} placeholder="Ví dụ: Ôn tập chương 1" className="mt-1 w-full px-4 py-3 border rounded-xl disabled:bg-slate-100" /></label>
         <div className="grid sm:grid-cols-3 gap-4"><label className="text-sm font-bold">Loại quiz<select disabled={isLocked} value={settings.quizType} onChange={(event) => updateSettings('quizType', event.target.value as QuizType)} className="mt-1 w-full px-3 py-3 border rounded-xl bg-white disabled:bg-slate-100"><option value="PRACTICE">Luyện tập</option><option value="REGULAR">Thường xuyên</option><option value="MIDTERM">Giữa kỳ</option><option value="FINAL">Cuối kỳ</option></select></label><NumberInput label="Thời gian (phút)" value={settings.timeLimit} disabled={isLocked} min={1} onChange={(value) => updateSettings('timeLimit', value)} /><NumberInput label="Điểm đạt (%)" value={settings.passPercentage} disabled={isLocked} min={0} max={100} onChange={(value) => updateSettings('passPercentage', value)} /></div>
         <div className="grid sm:grid-cols-2 gap-4"><DateInput label="Mở từ" value={settings.startDate} disabled={isLocked} onChange={(value) => updateSettings('startDate', value)} /><DateInput label="Đóng lúc" value={settings.dueDate} disabled={isLocked} onChange={(value) => updateSettings('dueDate', value)} /></div>
-        <details className="rounded-2xl border"><summary className="cursor-pointer p-4 font-bold text-sm flex gap-2"><Settings2 className="w-4 h-4" /> Tùy chọn nâng cao</summary><div className="p-4 pt-0 grid sm:grid-cols-3 gap-4"><label className="text-sm font-bold flex items-center gap-2"><input type="checkbox" disabled={isLocked} checked={settings.allowRetake} onChange={(event) => updateSettings('allowRetake', event.target.checked)} /> Cho phép làm lại</label><label className="text-sm font-bold flex items-center gap-2"><input type="checkbox" disabled={isLocked} checked={settings.shuffleOptions} onChange={(event) => updateSettings('shuffleOptions', event.target.checked)} /> Đảo đáp án</label><NumberInput label="Số lượt (0 = không giới hạn)" value={settings.maxAttempts} disabled={isLocked} min={0} onChange={(value) => updateSettings('maxAttempts', value)} /></div></details>
+        <details className="rounded-2xl border"><summary className="cursor-pointer p-4 font-bold text-sm flex gap-2"><Settings2 className="w-4 h-4" /> Tùy chọn nâng cao</summary><div className="p-4 pt-0 grid sm:grid-cols-3 gap-4"><label className="text-sm font-bold flex items-center gap-2"><input type="checkbox" disabled={isLocked} checked={settings.allowRetake} onChange={(event) => updateSettings('allowRetake', event.target.checked)} /> Cho phép làm lại</label><label className="text-sm font-bold flex items-center gap-2"><input type="checkbox" disabled={isLocked} checked={settings.shuffleOptions} onChange={(event) => updateSettings('shuffleOptions', event.target.checked)} /> Đảo đáp án</label><NumberInput label={settings.allowRetake ? 'Số lượt (0 = không giới hạn)' : 'Số lượt (đã khóa còn 1)'} value={settings.allowRetake ? settings.maxAttempts : 1} disabled={isLocked || !settings.allowRetake} min={0} onChange={(value) => updateSettings('maxAttempts', value)} /></div></details>
       </section>}
 
       {step === 2 && <section className="space-y-3">
@@ -295,7 +295,17 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
 
       <div className="flex justify-between"><button type="button" disabled={step === 1} onClick={() => goToStep(Math.max(1, step - 1))} className="px-4 py-2 border bg-white rounded-xl text-sm font-bold disabled:opacity-30"><ArrowLeft className="inline w-4 h-4" /> Quay lại</button>{step < 3 && <button type="button" onClick={() => goToStep(step + 1)} className="px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-bold">Tiếp tục <ArrowRight className="inline w-4 h-4" /></button>}</div>
     </div>
-    <QuizTemplateSaveDialog open={showTemplateDialog} onClose={() => setShowTemplateDialog(false)} quizId={quizId} defaultTitle={settings.title} onSaved={() => { hydrated.current = false; pendingSave.current = false; window.location.assign(`/courses/${courseId}?tab=quizzes`); }} onError={(message) => { setSaveState('error'); setSaveMessage(message); }} />
+    <QuizTemplateSaveDialog
+      open={showTemplateDialog}
+      onClose={() => setShowTemplateDialog(false)}
+      quizId={quizId}
+      defaultTitle={settings.title}
+      onSaved={() => {
+        setLastSavedAt(new Date());
+        setSaveState('saved');
+      }}
+      onError={(message) => { setSaveState('error'); setSaveMessage(message); }}
+    />
   </main>;
 }
 

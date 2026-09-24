@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   createEmptyQuestion,
+  buildLikertAnswerScores,
   formatDropdownOptionLabel,
   formatQuestionAnswerSummary,
   getQuizQuestionReviewState,
+  getLikertCorrectLevelId,
   hasQuestionContent,
   mergePersistedQuestionIdentities,
   normalizeQuestionContentBlocks,
@@ -13,6 +15,7 @@ import {
   questionNeedsOptions,
   serializeAnswerCorrectionState,
   serializeQuestionDraft,
+  setLikertCorrectLevel,
 } from './quiz-types.ts';
 
 test('createEmptyQuestion provides compatible defaults for answer modes', () => {
@@ -208,4 +211,18 @@ test('formatQuestionAnswerSummary resolves answer keys to visible option text', 
   assert.equal(formatQuestionAnswerSummary(draft), 'A — HTTP, C — TCP');
   assert.equal(formatQuestionAnswerSummary({ ...draft, answer_key: { acceptedAnswers: ['Java', 'java'] } }), 'Java / java');
   assert.equal(formatQuestionAnswerSummary({ ...draft, answer_key: { blanks: [{ id: 'blank-1', acceptedAnswers: ['JVM'] }] } }), 'blank-1: JVM');
+});
+
+test('Likert answer helpers preserve and update one standard level per statement', () => {
+  const statements = [{ id: 's1', text: 'Nội dung rõ ràng' }, { id: 's2', text: 'Bài học hữu ích' }];
+  const levels = [{ id: 'low', text: 'Không đồng ý' }, { id: 'high', text: 'Đồng ý' }];
+  const scores = buildLikertAnswerScores(statements, levels, { s1: { low: 1, high: 0 } });
+
+  assert.deepEqual(scores, {
+    s1: { low: 1, high: 0 },
+    s2: { low: 0, high: 1 },
+  });
+  const updated = setLikertCorrectLevel(scores, 's1', levels, 'high');
+  assert.equal(getLikertCorrectLevelId(updated, 's1', levels), 'high');
+  assert.deepEqual(updated.s1, { low: 0, high: 1 });
 });

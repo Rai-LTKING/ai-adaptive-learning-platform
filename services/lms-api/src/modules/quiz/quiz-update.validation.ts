@@ -20,6 +20,10 @@ export const quizUpdateSchema = z.object({
 
 export type QuizUpdateInput = z.infer<typeof quizUpdateSchema>;
 
+export function normalizeMaxAttempts(allowRetake: boolean, maxAttempts: number): number {
+  return allowRetake ? Math.max(0, Math.trunc(maxAttempts)) : 1;
+}
+
 export function canManageCourseQuizzes(
   role: Role,
   userId: string,

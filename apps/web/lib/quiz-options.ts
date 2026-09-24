@@ -37,6 +37,14 @@ export function deterministicShuffle<T>(items: T[], seed: string): T[] {
   return shuffled;
 }
 
+export function deterministicNonIdentityShuffle<T>(items: T[], seed: string): T[] {
+  const shuffled = deterministicShuffle(items, seed);
+  if (items.length > 1 && shuffled.every((item, index) => item === items[index])) {
+    return [...shuffled.slice(1), shuffled[0]];
+  }
+  return shuffled;
+}
+
 export function prepareQuizOptions(rawOptions: unknown, optionImages?: Record<number, string>): PreparedQuizOption[] {
   const source = Array.isArray(rawOptions) ? rawOptions : [];
   return source.map((option, index) => {

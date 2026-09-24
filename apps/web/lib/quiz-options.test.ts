@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { deterministicShuffle, prepareQuizOptions } from './quiz-options.ts';
+import { deterministicNonIdentityShuffle, deterministicShuffle, prepareQuizOptions } from './quiz-options.ts';
 
 test('prepared options preserve stable IDs independently from display letters', () => {
   const options = prepareQuizOptions([{ id: 'answer-red', text: 'A. Red' }, { id: 'answer-blue', text: 'Blue' }]);
@@ -16,4 +16,14 @@ test('shuffle order is deterministic for an attempt and changes only display ord
   const reloaded = deterministicShuffle(options, 'attempt-42').map((option) => option.id);
   assert.deepEqual(first, reloaded);
   assert.deepEqual([...first].sort(), ['A', 'B', 'C', 'D']);
+});
+
+test('ordering questions never start in the exact answer-key order', () => {
+  const items = ['first', 'second', 'third', 'fourth'];
+  const first = deterministicNonIdentityShuffle(items, 'attempt-that-can-produce-any-order');
+  const reloaded = deterministicNonIdentityShuffle(items, 'attempt-that-can-produce-any-order');
+
+  assert.deepEqual(first, reloaded);
+  assert.notDeepEqual(first, items);
+  assert.deepEqual([...first].sort(), [...items].sort());
 });

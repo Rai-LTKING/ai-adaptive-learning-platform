@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { uploadFileApi } from '../lib/api';
-import { createQuizOptionId, formatDropdownOptionLabel, parseMultilineList, QuestionDraft } from '../lib/quiz-types';
+import { buildLikertAnswerScores, createQuizOptionId, formatDropdownOptionLabel, getLikertCorrectLevelId, parseMultilineList, QuestionDraft, setLikertCorrectLevel, type LikertItem } from '../lib/quiz-types';
 
 interface Props {
   question: QuestionDraft;
@@ -17,6 +17,8 @@ const textItems = (values: string[], prefix: string) => values.map((text, index)
 export default function QuestionTypeEditor({ question, answerOnly = false, onChange }: Props) {
   const fieldId = React.useId();
   const [uploading, setUploading] = useState(false);
+  const [uploadingOptionId, setUploadingOptionId] = useState<string | null>(null);
+  const [imageUploadError, setImageUploadError] = useState('');
   const update = (patch: Partial<QuestionDraft>) => onChange({ ...question, ...patch });
   const updateOption = (index: number, patch: { text?: string; imageUrl?: string }) => update({ options: question.options.map((option, current) => current === index ? { ...option, ...patch } : option) });
   const choiceType = ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'IMAGE_CHOICE'].includes(question.type);
@@ -55,6 +57,22 @@ export default function QuestionTypeEditor({ question, answerOnly = false, onCha
     }
   };
 
+  const uploadChoiceImage = async (index: number, file?: File) => {
+    if (!file) return;
+    const option = question.options[index];
+    if (!option) return;
+    setUploadingOptionId(option.id);
+    setImageUploadError('');
+    try {
+      const uploaded = await uploadFileApi(file, { folder: 'quiz-image-choices', type: 'image' });
+      updateOption(index, { imageUrl: uploaded.secure_url });
+    } catch (error: unknown) {
+      setImageUploadError(error instanceof Error ? error.message : 'Không thể tải ảnh lên.');
+    } finally {
+      setUploadingOptionId(null);
+    }
+  };
+
   return <div className="space-y-4">
     {choiceType && <section className="space-y-3">
       {question.type === 'IMAGE_CHOICE' && !answerOnly && <label className="block text-xs font-bold text-slate-700">Chế độ lựa chọn
@@ -74,10 +92,20 @@ export default function QuestionTypeEditor({ question, answerOnly = false, onCha
         const checked = multipleChoice ? question.correct_answers.includes(id) : question.correct_answer === id;
         return <div key={id} className="flex flex-col sm:flex-row gap-2 p-2 rounded-xl border border-slate-200">
           <label className="flex flex-1 items-center gap-2"><input type={multipleChoice ? 'checkbox' : 'radio'} name={`answer-${fieldId}`} checked={checked} onChange={() => setChoice(id, checked)} /><span className="w-5 font-black text-xs">{label}</span><textarea disabled={answerOnly} rows={2} value={option.text} onChange={(event) => updateOption(index, { text: event.target.value })} placeholder={`Nội dung lựa chọn ${label}`} className="flex-1 px-3 py-2 rounded-lg border bg-white text-xs disabled:bg-slate-100 resize-y" /></label>
-          {question.type === 'IMAGE_CHOICE' && <input disabled={answerOnly} value={option.imageUrl || ''} onChange={(event) => updateOption(index, { imageUrl: event.target.value })} placeholder="URL ảnh" className="sm:w-48 px-3 py-2 rounded-lg border text-xs disabled:bg-slate-100" />}
+          {question.type === 'IMAGE_CHOICE' && <div className="sm:w-64 space-y-2">
+            {option.imageUrl && <img src={option.imageUrl} alt={option.text || `Lựa chọn ${label}`} className="h-24 w-full rounded-lg border bg-slate-50 object-contain" />}
+            <div className="flex gap-2">
+              <input disabled={answerOnly || uploadingOptionId === id} value={option.imageUrl || ''} onChange={(event) => updateOption(index, { imageUrl: event.target.value })} placeholder="URL ảnh" className="min-w-0 flex-1 px-3 py-2 rounded-lg border text-xs disabled:bg-slate-100" />
+              {!answerOnly && <label className="shrink-0 px-3 py-2 rounded-lg border text-xs font-bold cursor-pointer flex items-center gap-1 hover:bg-slate-50">
+                <ImagePlus className="w-4 h-4" /> {uploadingOptionId === id ? 'Đang tải...' : 'Tải ảnh'}
+                <input type="file" accept="image/*" disabled={uploadingOptionId !== null} className="hidden" onChange={(event) => { void uploadChoiceImage(index, event.target.files?.[0]); event.currentTarget.value = ''; }} />
+              </label>}
+            </div>
+          </div>}
           {!answerOnly && question.options.length > 2 && <button type="button" aria-label={`Xóa lựa chọn ${label}`} onClick={() => removeChoice(id)} className="self-end sm:self-center text-rose-500"><Trash2 className="w-4 h-4" /></button>}
         </div>;
       })}
+      {question.type === 'IMAGE_CHOICE' && imageUploadError && <p role="alert" className="text-xs font-bold text-rose-600">{imageUploadError}</p>}
     </section>}
 
     {(question.type === 'TRUE_FALSE' || question.type === 'YES_NO') && <label className="block text-xs font-bold text-slate-700">Đáp án đúng
@@ -173,15 +201,28 @@ function ScoredToggle({ question, update }: { question: QuestionDraft; update: (
 }
 
 function LikertEditor({ question, answerOnly, update }: { question: QuestionDraft; answerOnly: boolean; update: (patch: Partial<QuestionDraft>) => void }) {
-  const statementTexts = (question.interaction_config.statements || []).map((item: any) => typeof item === 'string' ? item : item.text);
-  const levelTexts = (question.interaction_config.levels || []).map((item: any) => typeof item === 'string' ? item : item.text);
+  const statements: LikertItem[] = (question.interaction_config.statements || []).map((item: any, index: number) => typeof item === 'string' ? { id: `statement-${index + 1}`, text: item } : item);
+  const levels: LikertItem[] = (question.interaction_config.levels || []).map((item: any, index: number) => typeof item === 'string' ? { id: `level-${index + 1}`, text: item } : item);
+  const statementTexts = statements.map((item) => item.text);
+  const levelTexts = levels.map((item) => item.text);
+  const scores = question.answer_key.scores || {};
   const apply = (statementValues: string[], levelValues: string[]) => {
-    const statements = textItems(statementValues, 'statement');
-    const levels = textItems(levelValues, 'level');
-    const scores = Object.fromEntries(statements.map((statement) => [statement.id, Object.fromEntries(levels.map((level, index) => [level.id, levels.length > 1 ? index / (levels.length - 1) : 0]))]));
-    update({ interaction_config: { ...question.interaction_config, statements, levels }, answer_key: { scores } });
+    const nextStatements = textItems(statementValues, 'statement');
+    const nextLevels = textItems(levelValues, 'level');
+    update({
+      interaction_config: { ...question.interaction_config, statements: nextStatements, levels: nextLevels },
+      answer_key: { scores: buildLikertAnswerScores(nextStatements, nextLevels, scores) },
+    });
   };
-  return <section className="space-y-2"><ScoredToggle question={question} update={update} /><div className="grid sm:grid-cols-2 gap-2"><label className="text-xs font-bold">Phát biểu<MultilineListTextarea resetKey={`${question.client_key}-likert-statements`} disabled={answerOnly} rows={5} values={statementTexts} onValuesChange={(values) => apply(values, levelTexts)} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100" /></label><label className="text-xs font-bold">Các mức đánh giá<MultilineListTextarea resetKey={`${question.client_key}-likert-levels`} disabled={answerOnly} rows={5} values={levelTexts} onValuesChange={(values) => apply(statementTexts, values)} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100" /></label></div></section>;
+  const scored = question.grading_config.scored !== false;
+  return <section className="space-y-3">
+    <label className="text-xs font-bold"><input type="checkbox" checked={scored} onChange={(event) => update({ grading_config: { ...question.grading_config, scored: event.target.checked }, ...(event.target.checked ? { answer_key: { scores: buildLikertAnswerScores(statements, levels, scores) } } : {}) })} /> Tính điểm câu hỏi này</label>
+    <div className="grid sm:grid-cols-2 gap-2"><label className="text-xs font-bold">Phát biểu<MultilineListTextarea resetKey={`${question.client_key}-likert-statements`} disabled={answerOnly} rows={5} values={statementTexts} onValuesChange={(values) => apply(values, levelTexts)} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100" /></label><label className="text-xs font-bold">Các mức đánh giá<MultilineListTextarea resetKey={`${question.client_key}-likert-levels`} disabled={answerOnly} rows={5} values={levelTexts} onValuesChange={(values) => apply(statementTexts, values)} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100" /></label></div>
+    {scored ? <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2">
+      <p className="text-xs font-black text-emerald-800">Đáp án chuẩn theo từng phát biểu</p>
+      {statements.map((statement) => <label key={statement.id} className="grid sm:grid-cols-[1fr_220px] gap-2 items-center text-xs"><span className="font-semibold text-slate-700">{statement.text || 'Phát biểu chưa có nội dung'}</span><select value={getLikertCorrectLevelId(scores, statement.id, levels)} onChange={(event) => update({ answer_key: { scores: setLikertCorrectLevel(scores, statement.id, levels, event.target.value) } })} className="px-3 py-2 border rounded-lg bg-white"><option value="">-- Chọn mức đúng --</option>{levels.map((level) => <option key={level.id} value={level.id}>{level.text}</option>)}</select></label>)}
+    </div> : <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Câu Likert đang ở chế độ khảo sát nên không có đáp án đúng và không tính điểm.</p>}
+  </section>;
 }
 
 function MultilineListTextarea({ resetKey, values, onValuesChange, ...props }: {

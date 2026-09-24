@@ -54,6 +54,20 @@ export function validateQuizQuestions(questions: QuestionDraft[]): string[] {
     const issues: string[] = [];
     if (!Number.isFinite(Number(question.points)) || Number(question.points) <= 0) issues.push('điểm phải lớn hơn 0');
     issues.push(...validateOptionReferences(question));
+    if (question.type === 'LIKERT' && question.grading_config.scored !== false) {
+      const statements = Array.isArray(question.interaction_config.statements) ? question.interaction_config.statements : [];
+      const levels = Array.isArray(question.interaction_config.levels) ? question.interaction_config.levels : [];
+      const scores = question.answer_key.scores && typeof question.answer_key.scores === 'object' ? question.answer_key.scores : {};
+      const missingStandard = statements.some((statement: any, statementIndex: number) => {
+        const statementId = typeof statement === 'string' ? `statement-${statementIndex + 1}` : String(statement.id);
+        const row = scores[statementId];
+        return !row || !levels.some((level: any, levelIndex: number) => {
+          const levelId = typeof level === 'string' ? `level-${levelIndex + 1}` : String(level.id);
+          return Number(row[levelId]) === 1;
+        });
+      });
+      if (missingStandard) issues.push('chưa chọn đáp án chuẩn cho tất cả phát biểu Likert');
+    }
     const interaction = { ...(question.interaction_config || {}) };
     if (['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'IMAGE_CHOICE'].includes(question.type)) interaction.options = question.options;
     const contract = questionContractSchema.safeParse({

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../../../lib/auth-context';
@@ -11,7 +11,7 @@ import QuizStartConfirmModal from '../../../../../components/QuizStartConfirmMod
 import QuestionResponseInput from '../../../../../components/QuestionResponseInput';
 import QuestionContentRenderer from '../../../../../components/QuestionContentRenderer';
 import { getQuizQuestionReviewState, type QuestionContentBlock } from '../../../../../lib/quiz-types';
-import { deterministicShuffle, prepareQuizOptions, type PreparedQuizOption } from '../../../../../lib/quiz-options';
+import { deterministicNonIdentityShuffle, deterministicShuffle, prepareQuizOptions, type PreparedQuizOption } from '../../../../../lib/quiz-options';
 
 type PreparedOption = PreparedQuizOption;
 
@@ -51,13 +51,14 @@ export default function QuizTakePage() {
   const [loadError, setLoadError] = useState<{ code: string; message: string } | null>(null);
   const [hasStarted, setHasStarted] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const startAttemptPromise = useRef<Promise<any> | null>(null);
 
   const isTeacherMode = user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN';
   const sessionKey = user && !isTeacherMode ? `lms_quiz_session_${user.id}_${quizId}` : null;
   const activeQuizKey = user && !isTeacherMode ? `lms_active_quiz_${user.id}` : null;
 
   // Helper to build prepared questions with optional shuffle
-  const prepareQuestions = (rawQuestions: any[], shouldShuffle: boolean, shuffleSeed = quizId): PreparedQuestion[] => {
+  const prepareQuestions = (rawQuestions: any[], shouldShuffle: boolean, shuffleSeed = quizId, shuffleOrdering = false): PreparedQuestion[] => {
     const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
     return (rawQuestions || []).map((q: any) => {
       let rawOpts: any[] = [];
@@ -80,6 +81,12 @@ export default function QuizTakePage() {
         displayLetter: LETTERS[displayIdx] || String(displayIdx),
       }));
 
+      const interactionConfig = q.interaction_config || {};
+      const orderingItems = Array.isArray(interactionConfig.items) ? interactionConfig.items : [];
+      const preparedInteractionConfig = q.type === 'ORDERING' && shuffleOrdering
+        ? { ...interactionConfig, items: deterministicNonIdentityShuffle(orderingItems, `${shuffleSeed}:${q.id || q.questionId}:ordering`) }
+        : interactionConfig;
+
       return {
         id: q.id || q.questionId,
         content: q.content,
@@ -88,7 +95,7 @@ export default function QuizTakePage() {
         explanation: q.explanation,
         correctAnswer: q.correct_answer || q.correctAnswer,
         contentBlocks: Array.isArray(q.content_blocks) ? q.content_blocks : undefined,
-        interactionConfig: q.interaction_config || {},
+        interactionConfig: preparedInteractionConfig,
         answerKey: q.answer_key,
         points: q.points || 1,
       };
@@ -123,7 +130,7 @@ export default function QuizTakePage() {
           } else {
             // Student: Restore or init quiz session from localStorage
             const activeAttempt = qz.my_attempts?.find((attempt: any) => attempt.status === 'IN_PROGRESS');
-            setQuestionsList(prepareQuestions(qz.questions, Boolean(qz.shuffle_options), activeAttempt?.id || `${quizId}:${user?.id || 'student'}`));
+            setQuestionsList(prepareQuestions(qz.questions, Boolean(qz.shuffle_options), activeAttempt?.id || `${quizId}:${user?.id || 'student'}`, true));
             const sKey = user ? `lms_quiz_session_${user.id}_${quizId}` : `lms_quiz_session_${quizId}`;
             const actKey = user ? `lms_active_quiz_${user.id}` : null;
             const savedRaw = typeof window !== 'undefined' ? localStorage.getItem(sKey) : null;
@@ -355,20 +362,36 @@ export default function QuizTakePage() {
   };
 
   // 3. Submit Quiz
-  useEffect(() => {
-    if (!hasStarted || isTeacherMode || attemptId || result) return;
-    fetchApi(`/quizzes/${quizId}/attempts/start`, { method: 'POST' })
+  const ensureStudentAttempt = async () => {
+    if (attemptId) return { id: attemptId };
+    if (startAttemptPromise.current) return startAttemptPromise.current;
+    startAttemptPromise.current = fetchApi(`/quizzes/${quizId}/attempts/start`, { method: 'POST' })
       .then((response) => {
-        if (!response.success) return;
         const attempt = response.data.attempt;
         setAttemptId(attempt.id);
-        if (quiz?.questions) setQuestionsList(prepareQuestions(quiz.questions, Boolean(quiz.shuffle_options), attempt.id));
+        if (quiz?.questions) setQuestionsList(prepareQuestions(quiz.questions, Boolean(quiz.shuffle_options), attempt.id, true));
         if (Array.isArray(attempt.answers) && attempt.answers.length > 0) {
           const serverAnswers = Object.fromEntries(attempt.answers.map((answer: any) => [answer.question_id, answer.answer_payload]));
           setSelectedAnswers((current) => Object.keys(current).length ? current : serverAnswers);
         }
+        return attempt;
       })
-      .catch((error) => showAlert(error.message || 'Không thể bắt đầu lượt làm bài.', 'error'));
+      .finally(() => { startAttemptPromise.current = null; });
+    return startAttemptPromise.current;
+  };
+
+  useEffect(() => {
+    if (!hasStarted || isTeacherMode || attemptId || result) return;
+    void ensureStudentAttempt().catch((error) => {
+      if (sessionKey && typeof window !== 'undefined') localStorage.removeItem(sessionKey);
+      if (activeQuizKey && typeof window !== 'undefined') localStorage.removeItem(activeQuizKey);
+      setHasStarted(false);
+      setShowConfirmModal(false);
+      if (error instanceof ApiError && error.details && typeof error.details === 'object' && 'availability' in error.details) {
+        setQuiz((current: any) => current ? { ...current, availability: (error.details as any).availability } : current);
+      }
+      showAlert(error.message || 'Không thể bắt đầu lượt làm bài.', 'error');
+    });
   }, [hasStarted, isTeacherMode, attemptId, result, quizId, showAlert, quiz]);
 
   useEffect(() => {
@@ -391,8 +414,8 @@ export default function QuizTakePage() {
       const activeAnswers = overrideAnswers || selectedAnswers;
       let activeAttemptId = attemptId;
       if (!activeAttemptId) {
-        const started = await fetchApi(`/quizzes/${quizId}/attempts/start`, { method: 'POST' });
-        activeAttemptId = started.data.attempt.id;
+        const started = await ensureStudentAttempt();
+        activeAttemptId = started.id;
         setAttemptId(activeAttemptId);
       }
       const payload = { answers: Object.entries(activeAnswers).map(([questionId, answer]) => ({ questionId, answer })) };
@@ -456,7 +479,7 @@ export default function QuizTakePage() {
         }));
         window.dispatchEvent(new Event('activeQuizUpdated'));
       }
-      setQuestionsList(prepareQuestions(quiz.questions, Boolean(quiz.shuffle_options), `${quizId}:${user?.id || 'student'}:pending`));
+      setQuestionsList(prepareQuestions(quiz.questions, Boolean(quiz.shuffle_options), `${quizId}:${user?.id || 'student'}:pending`, true));
     }
   };
 

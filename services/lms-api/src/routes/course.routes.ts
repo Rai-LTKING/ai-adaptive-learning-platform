@@ -5,7 +5,7 @@ import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { provisionCourseWorkspace } from '../services/collab-provision.service';
 import { buildLegacyAnswerKey, normalizeOptions, questionInputSchema, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
-import { canManageCourseQuizzes, hasRetroactiveGradingCorrection, quizUpdateSchema, quizVisibilityWhere } from '../modules/quiz/quiz-update.validation';
+import { canManageCourseQuizzes, hasRetroactiveGradingCorrection, normalizeMaxAttempts, quizUpdateSchema, quizVisibilityWhere } from '../modules/quiz/quiz-update.validation';
 import { createQuizVersionWithClient, ensureQuizVersion } from '../modules/quiz/quiz-version.service';
 import { regradeSubmittedAttempts } from '../modules/quiz/attempt.service';
 
@@ -415,7 +415,7 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
         is_ai_generated: validated.is_ai_generated,
         shuffle_options: validated.shuffle_options,
         allow_retake: validated.allow_retake,
-        max_attempts: validated.max_attempts,
+        max_attempts: normalizeMaxAttempts(validated.allow_retake, validated.max_attempts),
         start_date: startDate,
         due_date: dueDate,
         status: validated.status,
@@ -621,7 +621,9 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
     if (lesson_id !== undefined) updateData.lesson_id = lesson_id || null;
     if (shuffle_options !== undefined) updateData.shuffle_options = Boolean(shuffle_options);
     if (allow_retake !== undefined) updateData.allow_retake = Boolean(allow_retake);
-    if (max_attempts !== undefined) updateData.max_attempts = Number(max_attempts);
+    if (max_attempts !== undefined || allow_retake === false) {
+      updateData.max_attempts = normalizeMaxAttempts(allow_retake ?? quiz.allow_retake, max_attempts ?? quiz.max_attempts);
+    }
     if (start_date !== undefined) updateData.start_date = start_date ? new Date(start_date) : null;
     if (due_date !== undefined) updateData.due_date = due_date ? new Date(due_date) : null;
 

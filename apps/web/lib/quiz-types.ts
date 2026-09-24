@@ -62,6 +62,47 @@ export function getQuizQuestionReviewState(isCorrect: unknown): QuizQuestionRevi
   return 'pending';
 }
 
+export interface LikertItem {
+  id: string;
+  text: string;
+}
+
+export type LikertScoreMap = Record<string, Record<string, number>>;
+
+export function getLikertCorrectLevelId(
+  scores: LikertScoreMap | undefined,
+  statementId: string,
+  levels: LikertItem[],
+): string {
+  const row = scores?.[statementId] || {};
+  const valid = levels.filter((level) => Number.isFinite(Number(row[level.id])));
+  if (valid.length === 0) return levels[levels.length - 1]?.id || '';
+  return valid.reduce((best, level) => Number(row[level.id]) > Number(row[best.id]) ? level : best).id;
+}
+
+export function buildLikertAnswerScores(
+  statements: LikertItem[],
+  levels: LikertItem[],
+  currentScores?: LikertScoreMap,
+): LikertScoreMap {
+  return Object.fromEntries(statements.map((statement) => {
+    const correctLevelId = getLikertCorrectLevelId(currentScores, statement.id, levels);
+    return [statement.id, Object.fromEntries(levels.map((level) => [level.id, level.id === correctLevelId ? 1 : 0]))];
+  }));
+}
+
+export function setLikertCorrectLevel(
+  scores: LikertScoreMap | undefined,
+  statementId: string,
+  levels: LikertItem[],
+  correctLevelId: string,
+): LikertScoreMap {
+  return {
+    ...(scores || {}),
+    [statementId]: Object.fromEntries(levels.map((level) => [level.id, level.id === correctLevelId ? 1 : 0])),
+  };
+}
+
 function isQuestionContentBlock(value: unknown): value is QuestionContentBlock {
   if (!value || typeof value !== 'object') return false;
   const block = value as Record<string, unknown>;

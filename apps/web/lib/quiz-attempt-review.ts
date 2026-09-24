@@ -153,6 +153,27 @@ export function formatAttemptResponse(answer: AttemptReviewAnswer): string {
 
 export function formatCorrectResponse(question: AttemptReviewQuestion): string | null {
   const answerKey = record(question.answer_key);
+  if (question.type === 'LIKERT' && Object.keys(record(answerKey.scores)).length > 0) {
+    const interaction = record(question.interaction_config);
+    const statements = Array.isArray(interaction.statements) ? interaction.statements : [];
+    const levels = Array.isArray(interaction.levels) ? interaction.levels : [];
+    const scores = record(answerKey.scores);
+    const levelText = new Map(levels.map((level, index) => {
+      const item = record(level);
+      return [String(item.id ?? `level-${index + 1}`), String(item.text ?? level)];
+    }));
+    const summaries = statements.map((statement, index) => {
+      const item = record(statement);
+      const statementId = String(item.id ?? `statement-${index + 1}`);
+      const statementText = String(item.text ?? statement);
+      const row = record(scores[statementId]);
+      const correctLevelId = Object.keys(row).reduce<string | null>((best, levelId) => (
+        best === null || Number(row[levelId]) > Number(row[best]) ? levelId : best
+      ), null);
+      return correctLevelId ? `${statementText}: ${levelText.get(correctLevelId) || correctLevelId}` : '';
+    }).filter(Boolean);
+    if (summaries.length > 0) return summaries.join('; ');
+  }
   if (Object.keys(answerKey).length > 0) {
     return formatStructuredValue(question, answerLabels(question), answerKey);
   }

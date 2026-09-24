@@ -11,6 +11,7 @@ import { parseQuizPackageXml } from '../modules/quiz/quiz-xml.service';
 import { toLegacyCorrectAnswer } from '../modules/quiz/question.types';
 import { canManageQuizTemplate, quizTemplateScopeWhere } from '../modules/quiz/quiz-template.authorization';
 import { classifyQuizTemplateUploadError } from '../modules/quiz/quiz-template-upload';
+import { normalizeMaxAttempts } from '../modules/quiz/quiz-update.validation';
 
 export const quizTemplateRouter = Router();
 const uploadXml = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
@@ -372,7 +373,7 @@ quizTemplateRouter.post('/:id/copy', async (req: AuthenticatedRequest, res) => {
           quiz_type: settings.quizType || 'REGULAR',
           shuffle_options: Boolean(settings.shuffleOptions),
           allow_retake: settings.allowRetake !== false,
-          max_attempts: Number(settings.maxAttempts) || 0,
+          max_attempts: normalizeMaxAttempts(settings.allowRetake !== false, Number(settings.maxAttempts) || 0),
           status: 'DRAFT',
           total_points: questionData.reduce((sum, question) => sum + question.points, 0),
           questions: { create: questionData },

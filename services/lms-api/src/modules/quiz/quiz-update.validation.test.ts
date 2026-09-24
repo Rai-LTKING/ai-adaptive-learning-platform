@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Role } from '@prisma/client';
-import { answerKeysEqual, canManageCourseQuizzes, hasRetroactiveGradingCorrection, quizUpdateSchema, quizVisibilityWhere } from './quiz-update.validation';
+import { answerKeysEqual, canManageCourseQuizzes, hasRetroactiveGradingCorrection, normalizeMaxAttempts, quizUpdateSchema, quizVisibilityWhere } from './quiz-update.validation';
 
 const instructorId = '11111111-1111-4111-8111-111111111111';
 
@@ -45,4 +45,11 @@ test('published quiz corrections include answer-key and grading-config changes',
   assert.equal(hasRetroactiveGradingCorrection({ optionId: 'a' }, { optionId: 'b' }, {}, {}), true);
   assert.equal(hasRetroactiveGradingCorrection({ optionId: 'a' }, { optionId: 'a' }, { partialCredit: false }, { partialCredit: true }), true);
   assert.equal(hasRetroactiveGradingCorrection({ optionId: 'a' }, { optionId: 'a' }, { trim: true }, { trim: true }), false);
+});
+
+test('disabling retakes always persists a single-attempt limit', () => {
+  assert.equal(normalizeMaxAttempts(false, 0), 1);
+  assert.equal(normalizeMaxAttempts(false, 20), 1);
+  assert.equal(normalizeMaxAttempts(true, 0), 0);
+  assert.equal(normalizeMaxAttempts(true, 3), 3);
 });

@@ -46,3 +46,14 @@ test('formats true-false values and empty responses for review', () => {
     question: { type: 'SINGLE_CHOICE' },
   }), 'Không trả lời');
 });
+
+test('formats Likert score maps as readable standard answers instead of JSON', () => {
+  assert.equal(formatCorrectResponse({
+    type: 'LIKERT',
+    interaction_config: {
+      statements: [{ id: 's1', text: 'Nội dung rõ ràng' }],
+      levels: [{ id: 'no', text: 'Không đồng ý' }, { id: 'yes', text: 'Đồng ý' }],
+    },
+    answer_key: { scores: { s1: { no: 0, yes: 1 } } },
+  }), 'Nội dung rõ ràng: Đồng ý');
+});
