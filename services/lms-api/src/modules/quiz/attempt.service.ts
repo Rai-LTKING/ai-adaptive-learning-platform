@@ -4,7 +4,7 @@ import { recalculateCourseProgress } from '../../services/course-progress.servic
 import { Judge0Service } from '../../services/judge0.service';
 import { gradeQuestion } from './grading.service';
 import { buildLegacyAnswerKey, normalizeOptions } from './question.types';
-import { assertQuizAvailable, evaluateQuizAvailability, QuizAccessError } from './availability.service';
+import { assertQuizAvailable, evaluateQuizAvailability, hasLearningAccess, QuizAccessError } from './availability.service';
 import { ensureQuizVersion, isAnswerKeyCompatible, parseQuizVersionSnapshot, QuizVersionQuestion } from './quiz-version.service';
 import { createNotification } from '../../services/notification.service';
 import { displayedAttemptScore, groupByUser } from './regrade.utils';
@@ -21,7 +21,7 @@ export async function assertStudentQuizAccess(quizId: string, userId: string, da
   const courseId = quiz.course_id || quiz.lesson?.course_id;
   if (!courseId) throw new QuizAccessError(409, 'QUIZ_WITHOUT_COURSE', 'Bài kiểm tra chưa được liên kết với khóa học.');
   const enrollment = await database.enrollments.findUnique({ where: { user_id_course_id: { user_id: userId, course_id: courseId } } });
-  if (!enrollment || enrollment.status !== 'ACTIVE') throw new QuizAccessError(403, 'ENROLLMENT_REQUIRED', 'Bạn chưa được ghi danh hoặc ghi danh không còn hiệu lực.');
+  if (!hasLearningAccess(enrollment?.status)) throw new QuizAccessError(403, 'ENROLLMENT_REQUIRED', 'Bạn chưa được ghi danh hoặc ghi danh không còn hiệu lực.');
   const [completedAttempts, activeAttempt] = await Promise.all([
     database.quiz_Attempts.count({ where: { quiz_id: quizId, user_id: userId, status: { not: 'IN_PROGRESS' } } }),
     database.quiz_Attempts.findFirst({ where: { quiz_id: quizId, user_id: userId, status: 'IN_PROGRESS' }, include: { answers: true, quiz_version: true }, orderBy: { started_at: 'desc' } }),
@@ -198,7 +198,10 @@ export async function gradeAttempt(attemptId: string, userId?: string) {
     },
     include: { answers: true },
   });
-  const progress = completed ? await syncGradebookAndProgress(attempt.user_id, attempt.quiz, score, isPassed) : null;
+  const courseId = attempt.quiz.course_id || attempt.quiz.lesson?.course_id;
+  const progress = completed
+    ? await syncGradebookAndProgress(attempt.user_id, attempt.quiz, score, isPassed)
+    : courseId ? await recalculateCourseProgress(attempt.user_id, courseId) : null;
   return { attempt: updated, progress };
 }
 

@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Role, QuestionType, EnrollmentStatus, AssessmentType } from '@prisma/client';
+import { Role, QuestionType, AssessmentType } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { recalculateCourseProgress } from '../services/course-progress.service';
 import { CloudinaryService } from '../services/cloudinary.service';
-import { evaluateQuizAvailability } from '../modules/quiz/availability.service';
+import { evaluateQuizAvailability, hasLearningAccess } from '../modules/quiz/availability.service';
 import { parseQuizVersionSnapshot } from '../modules/quiz/quiz-version.service';
 import { normalizeMaxAttempts } from '../modules/quiz/quiz-update.validation';
 
@@ -127,7 +127,7 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
     }
     if (req.user!.role === Role.STUDENT && courseId) {
       const enrollment = await prisma.enrollments.findUnique({ where: { user_id_course_id: { user_id: req.user!.id, course_id: courseId } } });
-      if (!enrollment || enrollment.status !== EnrollmentStatus.ACTIVE) {
+      if (!hasLearningAccess(enrollment?.status)) {
         return res.status(403).json({ success: false, code: 'ENROLLMENT_REQUIRED', message: 'Bạn chưa được ghi danh hoặc ghi danh không còn hiệu lực.' });
       }
     }

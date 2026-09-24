@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useAuth } from '../../../lib/auth-context';
 import { useModal } from '../../../lib/modal-context';
 import { fetchApi, uploadFileApi } from '../../../lib/api';
+import { getCourseQuizDisplay, type CourseQuizAvailability } from '../../../lib/course-quiz-status';
 import CalendarView from '../../../components/CalendarView';
 import GradebookView from '../../../components/GradebookView';
 import AssignmentSubmissionsModal from '../../../components/AssignmentSubmissionsModal';
@@ -68,6 +69,7 @@ export default function CourseDetailPage() {
   const [loading, setLoading] = useState(true);
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [enrollment, setEnrollment] = useState<any>(null);
+  const [quizAvailability, setQuizAvailability] = useState<Record<string, CourseQuizAvailability>>({});
   const [enrolling, setEnrolling] = useState(false);
 
   // Assignments tab states
@@ -221,6 +223,7 @@ export default function CourseDetailPage() {
           if (enrollCheck.success) {
             setIsEnrolled(enrollCheck.data.isEnrolled);
             setEnrollment(enrollCheck.data.enrollment || null);
+            setQuizAvailability(enrollCheck.data.quizAvailability || {});
           }
         } catch (e) {}
       }
@@ -347,6 +350,9 @@ export default function CourseDetailPage() {
       if (res.success) {
         handleCloseSubmitModal();
         await loadAssignments();
+        if (typeof res.data?.progress_percentage === 'number') {
+          setEnrollment((current: any) => current ? { ...current, progress_percentage: res.data.progress_percentage } : current);
+        }
         showAlert({
           title: 'Nộp bài tập thành công! 🎉',
           message: res.message || 'Bài làm của bạn đã được ghi nhận trên hệ thống và chuyển đến giảng viên chấm điểm.',
@@ -1260,14 +1266,17 @@ export default function CourseDetailPage() {
                   Khóa học hiện chưa có bài kiểm tra trắc nghiệm.
                 </div>
               ) : (
-                quizzesList.map((q: any) => (
+                quizzesList.map((q: any) => {
+                  const display = getCourseQuizDisplay(quizAvailability[q.id]);
+                  return (
                   <div
                     key={q.id}
-                    className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 flex items-center justify-between hover:border-slate-300 transition-all"
+                    className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${!canManage && display.kind === 'locked' ? 'border-slate-200 bg-slate-100/70' : !canManage && display.kind === 'retake' ? 'border-blue-200 bg-blue-50/40' : !canManage && display.kind === 'resume' ? 'border-amber-200 bg-amber-50/40' : 'border-slate-200 bg-slate-50/50 hover:border-slate-300'}`}
                   >
                     <div>
                       <div className="flex items-center gap-2">
                         <h4 className="text-xs sm:text-sm font-bold text-slate-900">{q.title}</h4>
+                        {!canManage && display.badge && <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${display.kind === 'locked' ? 'bg-slate-200 text-slate-700' : display.kind === 'resume' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-700'}`}>{display.badge}</span>}
                         {q.is_ai_generated && (
                           <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 border border-purple-200 flex items-center gap-1">
                             <Sparkles className="w-2.5 h-2.5" /> AI
@@ -1277,6 +1286,7 @@ export default function CourseDetailPage() {
                       <p className="text-[11px] text-slate-500 mt-0.5">
                         Thời gian: {q.time_limit || 15} phút • Điểm đạt: {q.pass_percentage || 60}% • {q.questions?.length || q._count?.questions || 0} câu hỏi
                       </p>
+                      {!canManage && display.explanation && <p className="text-[11px] text-slate-500 mt-1">{display.explanation}</p>}
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -1318,16 +1328,19 @@ export default function CourseDetailPage() {
                         </button>
                       ) : (
                         <button
-                          onClick={() => setQuizToStart(q)}
-                          className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+                          type="button"
+                          disabled={!display.canStart}
+                          onClick={() => display.kind === 'resume' ? router.push(`/courses/${courseId}/quiz/${q.id}`) : setQuizToStart(q)}
+                          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${display.canStart ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-sm cursor-pointer' : 'bg-slate-200 text-slate-600 cursor-not-allowed'}`}
                         >
-                          <span>Bắt Đầu Làm Quiz</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
+                          <span>{display.action}</span>
+                          {display.canStart && <ArrowRight className="w-3.5 h-3.5" />}
                         </button>
                       )}
                     </div>
                   </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>

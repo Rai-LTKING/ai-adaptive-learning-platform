@@ -1,3 +1,5 @@
+import { AttemptStatus, EnrollmentStatus } from '@prisma/client';
+
 export type QuizAvailabilityCode =
   | 'AVAILABLE'
   | 'QUIZ_DRAFT'
@@ -33,6 +35,21 @@ export class QuizAccessError extends Error {
     super(message);
     this.name = 'QuizAccessError';
   }
+}
+
+export function hasLearningAccess(status: EnrollmentStatus | null | undefined): boolean {
+  return status === EnrollmentStatus.ACTIVE || status === EnrollmentStatus.COMPLETED;
+}
+
+export function availabilityFromAttempts(
+  quiz: Omit<QuizAvailabilityInput, 'completedAttempts' | 'hasActiveAttempt'>,
+  statuses: AttemptStatus[],
+): QuizAvailability {
+  return evaluateQuizAvailability({
+    ...quiz,
+    completedAttempts: statuses.filter((status) => status !== AttemptStatus.IN_PROGRESS).length,
+    hasActiveAttempt: statuses.includes(AttemptStatus.IN_PROGRESS),
+  });
 }
 
 export function evaluateQuizAvailability(input: QuizAvailabilityInput): QuizAvailability {

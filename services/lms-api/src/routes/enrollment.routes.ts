@@ -5,6 +5,7 @@ import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlew
 import { recalculateCourseProgress } from '../services/course-progress.service';
 import { createNotification } from '../services/notification.service';
 import { syncCourseMembership } from '../services/collab-provision.service';
+import { availabilityFromAttempts } from '../modules/quiz/availability.service';
 
 const router = Router();
 
@@ -229,6 +230,7 @@ router.get('/:courseId/status', authenticateToken, async (req: AuthenticatedRequ
 
     let progressInfo = null;
     let currentEnrollment = enrollment;
+    let quizAvailability = {};
     if (enrollment) {
       progressInfo = await recalculateCourseProgress(userId, courseId);
       currentEnrollment = {
@@ -236,6 +238,30 @@ router.get('/:courseId/status', authenticateToken, async (req: AuthenticatedRequ
         progress_percentage: progressInfo.progressPercentage,
         status: progressInfo.isCompleted ? EnrollmentStatus.COMPLETED : enrollment.status,
       };
+      if (req.user!.role === Role.STUDENT) {
+        const quizzes = await prisma.quizzes.findMany({
+          where: {
+            status: 'PUBLISHED',
+            OR: [{ course_id: courseId }, { lesson: { course_id: courseId } }],
+          },
+          select: {
+            id: true,
+            status: true,
+            start_date: true,
+            due_date: true,
+            allow_retake: true,
+            max_attempts: true,
+            attempts: { where: { user_id: userId }, select: { status: true } },
+          },
+        });
+        quizAvailability = Object.fromEntries(quizzes.map((quiz) => [quiz.id, availabilityFromAttempts({
+          status: quiz.status,
+          startDate: quiz.start_date,
+          dueDate: quiz.due_date,
+          allowRetake: quiz.allow_retake,
+          maxAttempts: quiz.max_attempts,
+        }, quiz.attempts.map((attempt) => attempt.status))]));
+      }
     }
 
     return res.json({
@@ -246,6 +272,7 @@ router.get('/:courseId/status', authenticateToken, async (req: AuthenticatedRequ
         canManage,
         enrollment: currentEnrollment,
         progressInfo,
+        quizAvailability,
       },
     });
   } catch (error: any) {
