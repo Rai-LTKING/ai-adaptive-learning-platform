@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, ChevronRight, ExternalLink, Loader2, Save, UserRound, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronRight, ExternalLink, Loader2, Save, UserRound, X, XCircle } from 'lucide-react';
 import { fetchApi } from '../lib/api';
 import {
   displayedAttemptScore,
@@ -9,7 +9,9 @@ import {
   type GradingAttemptSummary,
   type StudentAttemptGroup,
 } from '../lib/quiz-attempt-groups';
+import { formatAttemptResponse, formatCorrectResponse, partitionAttemptAnswers } from '../lib/quiz-attempt-review';
 import { useModal } from '../lib/modal-context';
+import { QUESTION_TYPE_OPTIONS } from '../lib/quiz-types';
 
 interface Props {
   quiz: { id: string; title: string };
@@ -18,14 +20,20 @@ interface Props {
 
 interface GradingAnswer {
   id: string;
+  auto_score: number | null;
   final_score: number | null;
   manual_score: number | null;
+  is_correct: boolean | null;
   feedback: string | null;
   answer_payload: Record<string, unknown> | null;
   question: {
     type: string;
     points: number;
     content: string;
+    options?: unknown;
+    interaction_config?: unknown;
+    answer_key?: unknown;
+    correct_answer?: string | null;
     grading_config?: { rubric?: unknown } | null;
   };
 }
@@ -51,6 +59,10 @@ function initials(name: string | null): string {
     .slice(-2)
     .map((part) => part[0]?.toLocaleUpperCase('vi-VN'))
     .join('');
+}
+
+function questionTypeLabel(type: string): string {
+  return QUESTION_TYPE_OPTIONS.find(([value]) => value === type)?.[1] || type;
 }
 
 export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
@@ -108,10 +120,8 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
     () => selectedGroup?.attempts.find((attempt) => attempt.id === selectedAttemptId) || null,
     [selectedAttemptId, selectedGroup],
   );
-  const manualAnswers = useMemo(
-    () => (selected?.answers || []).filter((answer) => (
-      ['ESSAY', 'FILE_UPLOAD'].includes(answer.question.type) || answer.final_score === null
-    )),
+  const answerGroups = useMemo(
+    () => partitionAttemptAnswers(selected?.answers || []),
     [selected],
   );
 
@@ -152,7 +162,6 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
     const fileUrl = typeof payload.fileUrl === 'string' ? payload.fileUrl : '';
     const fileName = typeof payload.fileName === 'string' ? payload.fileName : '';
     const code = typeof payload.code === 'string' ? payload.code : '';
-    const text = typeof payload.text === 'string' ? payload.text : '';
 
     if (answer.question.type === 'FILE_UPLOAD') {
       return fileUrl ? (
@@ -166,8 +175,131 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
     }
     return (
       <div className="whitespace-pre-wrap p-3 bg-slate-50 border rounded-xl text-sm">
-        {text || JSON.stringify(payload)}
+        {formatAttemptResponse(answer)}
       </div>
+    );
+  };
+
+  const answerCard = (
+    answer: GradingAnswer,
+    questionNumber: number,
+    needsGrading: boolean,
+  ) => {
+    const draft = drafts[answer.id] || {
+      score: answer.manual_score?.toString() || '',
+      feedback: answer.feedback || '',
+    };
+    const rubric = Array.isArray(answer.question.grading_config?.rubric)
+      ? answer.question.grading_config.rubric.filter((item): item is string => typeof item === 'string')
+      : [];
+    const correctResponse = formatCorrectResponse(answer.question);
+    const canAdjustManualScore = needsGrading
+      || answer.manual_score !== null
+      || ['ESSAY', 'FILE_UPLOAD'].includes(answer.question.type);
+
+    return (
+      <article
+        key={answer.id}
+        className={`border rounded-2xl p-4 space-y-3 ${needsGrading ? 'border-amber-200 bg-amber-50/20' : 'border-slate-200'}`}
+      >
+        <div className="flex flex-wrap justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h6 className="font-bold text-sm">Câu {questionNumber}: {answer.question.content}</h6>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                {questionTypeLabel(answer.question.type)}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">Tối đa {answer.question.points} điểm</p>
+          </div>
+          <div className="flex items-center gap-2">
+            {needsGrading ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700">
+                <AlertCircle className="w-3.5 h-3.5" /> Cần chấm
+              </span>
+            ) : answer.is_correct === true ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">
+                <CheckCircle2 className="w-3.5 h-3.5" /> Đúng
+              </span>
+            ) : answer.is_correct === false ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-700">
+                <XCircle className="w-3.5 h-3.5" /> Sai
+              </span>
+            ) : (
+              <span className="rounded-full bg-indigo-100 px-2.5 py-1 text-xs font-bold text-indigo-700">Đã chấm</span>
+            )}
+            <strong className="text-xs text-slate-700">{answer.final_score ?? '—'}/{answer.question.points} điểm</strong>
+          </div>
+        </div>
+
+        {rubric.length > 0 && (
+          <div className="rounded-xl border border-slate-200 bg-white p-3">
+            <p className="mb-1 text-[11px] font-black uppercase text-slate-500">Rubric</p>
+            <ul className="list-disc pl-5 text-xs text-slate-600">
+              {rubric.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          </div>
+        )}
+
+        <div className={`grid gap-3 ${correctResponse ? 'lg:grid-cols-2' : ''}`}>
+          <div>
+            <p className="mb-1 text-[11px] font-black uppercase text-slate-500">Câu trả lời của sinh viên</p>
+            {responseView(answer)}
+          </div>
+          {correctResponse && (
+            <div>
+              <p className="mb-1 text-[11px] font-black uppercase text-emerald-700">Đáp án đúng</p>
+              <div className="whitespace-pre-wrap rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+                {correctResponse}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {!canAdjustManualScore && answer.feedback && (
+          <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+            <strong>Nhận xét:</strong> {answer.feedback}
+          </div>
+        )}
+
+        {canAdjustManualScore && (
+          <div className="grid sm:grid-cols-[120px_1fr_auto] gap-2">
+            <input
+              type="number"
+              min="0"
+              max={answer.question.points}
+              step="0.1"
+              value={draft.score}
+              onChange={(event) => setDrafts((current) => ({
+                ...current,
+                [answer.id]: { ...draft, score: event.target.value },
+              }))}
+              placeholder="Điểm"
+              aria-label={`Điểm câu ${questionNumber}`}
+              className="p-2.5 border rounded-xl bg-white"
+            />
+            <input
+              value={draft.feedback}
+              onChange={(event) => setDrafts((current) => ({
+                ...current,
+                [answer.id]: { ...draft, feedback: event.target.value },
+              }))}
+              placeholder="Nhận xét cho học viên"
+              aria-label={`Nhận xét câu ${questionNumber}`}
+              className="p-2.5 border rounded-xl bg-white"
+            />
+            <button
+              type="button"
+              disabled={saving === answer.id}
+              onClick={() => void grade(answer)}
+              className="px-4 py-2 bg-indigo-600 text-white rounded-xl font-bold flex items-center justify-center gap-1 disabled:opacity-60"
+            >
+              {saving === answer.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              {needsGrading ? 'Lưu điểm' : 'Cập nhật điểm'}
+            </button>
+          </div>
+        )}
+      </article>
     );
   };
 
@@ -331,69 +463,55 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                         )}
                       </div>
 
-                      {manualAnswers.length === 0 ? (
-                        <p className="p-6 text-center bg-slate-50 rounded-2xl text-slate-500">
-                          Lần làm này không còn câu cần chấm thủ công.
-                        </p>
-                      ) : manualAnswers.map((answer, index) => {
-                        const draft = drafts[answer.id] || {
-                          score: answer.manual_score?.toString() || '',
-                          feedback: answer.feedback || '',
-                        };
-                        const rubric = Array.isArray(answer.question.grading_config?.rubric)
-                          ? answer.question.grading_config.rubric.filter((item): item is string => typeof item === 'string')
-                          : [];
+                      <div className="flex flex-wrap gap-2">
+                        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
+                          Tất cả: {selected.answers.length} câu
+                        </span>
+                        <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">
+                          Cần chấm: {answerGroups.needsGrading.length}
+                        </span>
+                        <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
+                          Đã chấm / tự động: {answerGroups.reviewed.length}
+                        </span>
+                      </div>
 
-                        return (
-                          <article key={answer.id} className="border rounded-2xl p-4 space-y-3">
-                            <div className="flex justify-between gap-4">
-                              <h5 className="font-bold text-sm">Câu {index + 1}: {answer.question.content}</h5>
-                              <span className="shrink-0 text-xs font-bold">Tối đa {answer.question.points} điểm</span>
+                      {selected.answers.length === 0 ? (
+                        <p className="p-6 text-center bg-slate-50 rounded-2xl text-slate-500">
+                          Lần làm này chưa có câu trả lời nào.
+                        </p>
+                      ) : (
+                        <div className="space-y-6">
+                          {answerGroups.needsGrading.length > 0 && (
+                            <section className="space-y-3" aria-labelledby="needs-grading-heading">
+                              <div className="flex items-center gap-2 border-b border-amber-200 pb-2">
+                                <AlertCircle className="w-4 h-4 text-amber-600" />
+                                <h5 id="needs-grading-heading" className="font-black text-sm text-amber-800">
+                                  Cần chấm thủ công ({answerGroups.needsGrading.length})
+                                </h5>
+                              </div>
+                              {answerGroups.needsGrading.map(({ answer, questionNumber }) => (
+                                answerCard(answer, questionNumber, true)
+                              ))}
+                            </section>
+                          )}
+
+                          <section className="space-y-3" aria-labelledby="reviewed-answers-heading">
+                            <div className="flex items-center gap-2 border-b border-emerald-200 pb-2">
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                              <h5 id="reviewed-answers-heading" className="font-black text-sm text-emerald-800">
+                                Đã chấm hoặc không cần chấm ({answerGroups.reviewed.length})
+                              </h5>
                             </div>
-                            {rubric.length > 0 && (
-                              <ul className="list-disc pl-5 text-xs text-slate-500">
-                                {rubric.map((item) => <li key={item}>{item}</li>)}
-                              </ul>
-                            )}
-                            {responseView(answer)}
-                            <div className="grid sm:grid-cols-[120px_1fr_auto] gap-2">
-                              <input
-                                type="number"
-                                min="0"
-                                max={answer.question.points}
-                                step="0.1"
-                                value={draft.score}
-                                onChange={(event) => setDrafts((current) => ({
-                                  ...current,
-                                  [answer.id]: { ...draft, score: event.target.value },
-                                }))}
-                                placeholder="Điểm"
-                                aria-label={`Điểm câu ${index + 1}`}
-                                className="p-2.5 border rounded-xl"
-                              />
-                              <input
-                                value={draft.feedback}
-                                onChange={(event) => setDrafts((current) => ({
-                                  ...current,
-                                  [answer.id]: { ...draft, feedback: event.target.value },
-                                }))}
-                                placeholder="Nhận xét cho học viên"
-                                aria-label={`Nhận xét câu ${index + 1}`}
-                                className="p-2.5 border rounded-xl"
-                              />
-                              <button
-                                type="button"
-                                disabled={saving === answer.id}
-                                onClick={() => void grade(answer)}
-                                className="px-4 py-2 bg-indigo-600 text-white rounded-xl font-bold flex items-center justify-center gap-1 disabled:opacity-60"
-                              >
-                                {saving === answer.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                                Lưu điểm
-                              </button>
-                            </div>
-                          </article>
-                        );
-                      })}
+                            {answerGroups.reviewed.length === 0 ? (
+                              <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
+                                Chưa có câu nào được chấm tự động hoặc hoàn tất chấm điểm.
+                              </p>
+                            ) : answerGroups.reviewed.map(({ answer, questionNumber }) => (
+                              answerCard(answer, questionNumber, false)
+                            ))}
+                          </section>
+                        </div>
+                      )}
                     </section>
                   )}
                 </>
