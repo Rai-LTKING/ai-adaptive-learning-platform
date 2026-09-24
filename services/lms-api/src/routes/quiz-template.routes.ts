@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'crypto';
 import { NextFunction, Response, Router } from 'express';
 import multer from 'multer';
-import { AssessmentType, Role } from '@prisma/client';
+import { AssessmentType, Role, TemplateStatus } from '@prisma/client';
 import { z } from 'zod';
 import { authenticateToken, AuthenticatedRequest, requireRole } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
@@ -9,7 +9,7 @@ import { createQuizXmlSnapshot, createUploadedQuizXmlSnapshot, downloadXmlSnapsh
 import { inspectQuizTemplateXml, quizTemplateCopyInputSchema } from '../modules/quiz/quiz-template.service';
 import { parseQuizPackageXml } from '../modules/quiz/quiz-xml.service';
 import { toLegacyCorrectAnswer } from '../modules/quiz/question.types';
-import { canManageQuizTemplate, quizTemplateScopeWhere } from '../modules/quiz/quiz-template.authorization';
+import { canChangeTemplateStatus, canManageQuizTemplate, quizTemplateScopeWhere } from '../modules/quiz/quiz-template.authorization';
 import { classifyQuizTemplateUploadError } from '../modules/quiz/quiz-template-upload';
 import { normalizeMaxAttempts } from '../modules/quiz/quiz-update.validation';
 
@@ -78,8 +78,8 @@ quizTemplateRouter.get('/', async (req: AuthenticatedRequest, res) => {
   const search = String(req.query.search || '').trim();
   const visibility = req.query.visibility ? String(req.query.visibility) : undefined;
   const sort = String(req.query.sort || 'UPDATED_DESC');
-  const normalizedScope = ['mine', 'shared'].includes(scope) ? scope as 'mine' | 'shared' : 'available';
-  const where: any = { status: 'ACTIVE', ...quizTemplateScopeWhere(normalizedScope, user.id) };
+  const normalizedScope = ['mine', 'shared', 'removed'].includes(scope) ? scope as 'mine' | 'shared' | 'removed' : 'available';
+  const where: any = { status: normalizedScope === 'removed' ? TemplateStatus.REMOVED : TemplateStatus.ACTIVE, ...quizTemplateScopeWhere(normalizedScope, user.id) };
   if (visibility && ['PRIVATE', 'RESTRICTED', 'PUBLIC'].includes(visibility)) where.visibility = visibility;
   if (search) {
     const searchFilter = [
@@ -230,6 +230,24 @@ quizTemplateRouter.patch('/:id', async (req: AuthenticatedRequest, res) => {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
     return res.status(500).json({ success: false, message: error.message });
   }
+});
+
+quizTemplateRouter.delete('/:id', async (req: AuthenticatedRequest, res) => {
+  const template = await prisma.shared_Quiz_Templates.findUnique({ where: { id: req.params.id }, select: { owner_id: true, status: true } });
+  if (!template) return res.status(404).json({ success: false, code: 'TEMPLATE_NOT_FOUND', message: 'Không tìm thấy đề trong ngân hàng.' });
+  if (!canManageQuizTemplate(req.user!.role, req.user!.id, template.owner_id)) return res.status(403).json({ success: false, code: 'TEMPLATE_OWNER_REQUIRED', message: 'Chỉ chủ sở hữu mới có thể xóa đề.' });
+  if (!canChangeTemplateStatus(template.status, 'remove')) return res.status(409).json({ success: false, code: 'TEMPLATE_NOT_ACTIVE', message: 'Chỉ có thể xóa đề đang hoạt động.' });
+  await prisma.shared_Quiz_Templates.updateMany({ where: { id: req.params.id, status: TemplateStatus.ACTIVE }, data: { status: TemplateStatus.REMOVED } });
+  return res.json({ success: true, message: 'Đã chuyển đề vào mục đã xóa.' });
+});
+
+quizTemplateRouter.post('/:id/restore', async (req: AuthenticatedRequest, res) => {
+  const template = await prisma.shared_Quiz_Templates.findUnique({ where: { id: req.params.id }, select: { owner_id: true, status: true } });
+  if (!template) return res.status(404).json({ success: false, code: 'TEMPLATE_NOT_FOUND', message: 'Không tìm thấy đề trong ngân hàng.' });
+  if (!canManageQuizTemplate(req.user!.role, req.user!.id, template.owner_id)) return res.status(403).json({ success: false, code: 'TEMPLATE_OWNER_REQUIRED', message: 'Chỉ chủ sở hữu mới có thể khôi phục đề.' });
+  if (!canChangeTemplateStatus(template.status, 'restore')) return res.status(409).json({ success: false, code: 'TEMPLATE_NOT_REMOVED', message: 'Đề này không nằm trong mục đã xóa.' });
+  await prisma.shared_Quiz_Templates.updateMany({ where: { id: req.params.id, status: TemplateStatus.REMOVED }, data: { status: TemplateStatus.ACTIVE } });
+  return res.json({ success: true, message: 'Đã khôi phục đề.' });
 });
 
 quizTemplateRouter.post('/:id/versions', async (req: AuthenticatedRequest, res) => {

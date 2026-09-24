@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Role } from '@prisma/client';
-import { canManageQuizTemplate, quizTemplateScopeWhere } from './quiz-template.authorization';
+import { Role, TemplateStatus } from '@prisma/client';
+import { canChangeTemplateStatus, canManageQuizTemplate, quizTemplateScopeWhere } from './quiz-template.authorization';
 
 test('only the template owner or an administrator can change sharing settings', () => {
   assert.equal(canManageQuizTemplate(Role.INSTRUCTOR, 'owner', 'owner'), true);
@@ -19,4 +19,12 @@ test('shared template scope includes public and explicitly shared templates but 
     ],
   });
   assert.deepEqual(quizTemplateScopeWhere('mine', 'viewer'), { owner_id: 'viewer' });
+  assert.deepEqual(quizTemplateScopeWhere('removed', 'viewer'), { owner_id: 'viewer', status: TemplateStatus.REMOVED });
+});
+
+test('templates can be removed and restored without bypassing moderation', () => {
+  assert.equal(canChangeTemplateStatus(TemplateStatus.ACTIVE, 'remove'), true);
+  assert.equal(canChangeTemplateStatus(TemplateStatus.REMOVED, 'restore'), true);
+  assert.equal(canChangeTemplateStatus(TemplateStatus.HIDDEN, 'remove'), false);
+  assert.equal(canChangeTemplateStatus(TemplateStatus.HIDDEN, 'restore'), false);
 });
