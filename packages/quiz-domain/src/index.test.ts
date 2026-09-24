@@ -24,3 +24,13 @@ test('rejects mismatched structured contracts', () => {
   invalid.answerKey.value = 'not-a-number';
   assert.equal(questionContractSchema.safeParse(invalid).success, false);
 });
+
+test('code questions require runnable test cases within the Judge0 batch limit', () => {
+  const valid = defaultQuestionContract('CODE') as any;
+  valid.grading.testCases[0].expectedOutput = '5';
+  assert.equal(questionContractSchema.safeParse(valid).success, true);
+  valid.grading.testCases[0].expectedOutput = '';
+  assert.equal(questionContractSchema.safeParse(valid).success, false);
+  valid.grading.testCases = Array.from({ length: 21 }, () => ({ stdin: '2 3', expectedOutput: '5', weight: 1, hidden: false }));
+  assert.equal(questionContractSchema.safeParse(valid).success, false);
+});

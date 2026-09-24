@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export const MAX_CODE_TEST_CASES = 20;
+
 export const QUESTION_TYPES = [
   'SINGLE_CHOICE',
   'MULTIPLE_CHOICE',
@@ -108,7 +110,7 @@ const likertSchema = z.object({ type: z.literal('LIKERT'), interaction: z.object
 const imageChoiceSchema = z.object({ type: z.literal('IMAGE_CHOICE'), interaction: z.object({ options: z.array(optionSchema.extend({ imageUrl: z.string().url() })).min(2), selectionMode: z.enum(['SINGLE', 'MULTIPLE']).default('SINGLE') }), answerKey: z.union([z.object({ optionId: z.string().min(1) }), z.object({ optionIds: z.array(z.string().min(1)).min(1) })]), grading: z.object({ mode: z.enum(['ALL_OR_NOTHING', 'PARTIAL_NO_PENALTY', 'PARTIAL_WITH_PENALTY']).default('ALL_OR_NOTHING') }) });
 const hotspotSchema = z.object({ type: z.literal('HOTSPOT'), interaction: z.object({ imageUrl: z.string().url(), selectionMode: z.enum(['SINGLE', 'MULTIPLE']).default('SINGLE') }), answerKey: z.object({ regions: z.array(regionSchema).min(1) }), grading: z.object({ partialCredit: z.boolean().default(true) }) });
 const dragDropSchema = z.object({ type: z.literal('DRAG_DROP'), interaction: z.object({ items: z.array(idTextSchema).min(1), zones: z.array(idTextSchema).min(1) }), answerKey: z.object({ placements: z.array(z.object({ itemId: z.string().min(1), zoneId: z.string().min(1) })).min(1) }), grading: z.object({ partialCredit: z.boolean().default(true) }) });
-const codeSchema = z.object({ type: z.literal('CODE'), interaction: z.object({ languages: z.array(z.string().min(1)).min(1), starterCode: z.string().optional() }), answerKey: z.object({}).passthrough().default({}), grading: z.object({ mode: z.literal('EXTERNAL').default('EXTERNAL'), testCases: z.array(z.object({ stdin: z.string().default(''), expectedOutput: z.string(), weight: z.number().positive().default(1), hidden: z.boolean().default(false) })).min(1), cpuLimitSeconds: z.number().positive().optional(), memoryLimitKb: z.number().int().positive().optional() }) });
+const codeSchema = z.object({ type: z.literal('CODE'), interaction: z.object({ languages: z.array(z.string().min(1)).min(1), starterCode: z.string().optional() }), answerKey: z.object({}).passthrough().default({}), grading: z.object({ mode: z.literal('EXTERNAL').default('EXTERNAL'), testCases: z.array(z.object({ stdin: z.string().default(''), expectedOutput: z.string().min(1), weight: z.number().positive().default(1), hidden: z.boolean().default(false) })).min(1).max(MAX_CODE_TEST_CASES), cpuLimitSeconds: z.number().positive().optional(), memoryLimitKb: z.number().int().positive().optional() }) });
 const fileUploadSchema = z.object({ type: z.literal('FILE_UPLOAD'), interaction: z.object({ allowedExtensions: z.array(z.string().min(1)).min(1), maxSizeMb: z.number().positive().max(100) }), answerKey: z.object({}).passthrough().default({}), grading: z.object({ mode: z.literal('MANUAL').default('MANUAL'), rubric: z.array(z.string()).default([]) }) });
 
 export const questionContractSchema = z.discriminatedUnion('type', [

@@ -7,6 +7,7 @@ test('accepts valid contracts for all 18 question types', () => {
   const questions = QUESTION_TYPES.map((type, index) => {
     const contract = defaultQuestionContract(type) as any;
     if (type === 'MULTIPLE_CHOICE') contract.answerKey.optionIds = ['A'];
+    if (type === 'CODE') contract.grading.testCases[0].expectedOutput = 'sample output';
     return {
       id: `question-${index}`,
       type,

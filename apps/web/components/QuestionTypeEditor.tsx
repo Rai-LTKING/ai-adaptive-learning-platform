@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ImagePlus, Plus, Trash2 } from 'lucide-react';
+import { Download, FileUp, ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { uploadFileApi } from '../lib/api';
+import { CODE_TEST_CSV_TEMPLATE, MAX_CODE_TEST_CASES, MAX_CODE_TEST_CSV_BYTES, parseCodeTestCsv, type CodeTestCaseDraft } from '../lib/code-test-csv';
 import { buildLikertAnswerScores, createQuizOptionId, formatDropdownOptionLabel, getLikertCorrectLevelId, parseMultilineList, QuestionDraft, setLikertCorrectLevel, type LikertItem } from '../lib/quiz-types';
 
 interface Props {
@@ -259,10 +260,51 @@ function HotspotRegionEditor({ question, update }: { question: QuestionDraft; up
 }
 
 function CodeEditor({ question, answerOnly, update }: { question: QuestionDraft; answerOnly: boolean; update: (patch: Partial<QuestionDraft>) => void }) {
-  const languages = question.interaction_config.languages || [question.interaction_config.language || 'java'];
-  const tests = question.grading_config.testCases || [{ stdin: '', expectedOutput: '', weight: 1, hidden: false }];
-  const updateTest = (index: number, patch: Record<string, unknown>) => update({ grading_config: { ...question.grading_config, mode: 'EXTERNAL', testCases: tests.map((testCase: any, current: number) => current === index ? { ...testCase, ...patch } : testCase) } });
-  return <section className="space-y-3"><label className="block text-xs font-bold">Ngôn ngữ cho phép<input disabled={answerOnly} value={languages.join(', ')} onChange={(event) => update({ interaction_config: { ...question.interaction_config, languages: event.target.value.split(',').map((value) => value.trim()).filter(Boolean) } })} className="mt-1 w-full px-3 py-2 border rounded-xl disabled:bg-slate-100" /></label><label className="block text-xs font-bold">Mã khởi tạo<textarea disabled={answerOnly} rows={4} value={question.interaction_config.starterCode || ''} onChange={(event) => update({ interaction_config: { ...question.interaction_config, starterCode: event.target.value } })} className="mt-1 w-full px-3 py-2 border rounded-xl font-mono disabled:bg-slate-100" /></label><div className="flex justify-between"><span className="text-xs font-bold">Test case</span>{!answerOnly && <button type="button" onClick={() => update({ grading_config: { ...question.grading_config, mode: 'EXTERNAL', testCases: [...tests, { stdin: '', expectedOutput: '', weight: 1, hidden: false }] } })} className="text-xs font-bold text-brand-600"><Plus className="inline w-3.5 h-3.5" /> Thêm test</button>}</div>{tests.map((testCase: any, index: number) => <div key={index} className="grid sm:grid-cols-2 gap-2 p-3 border rounded-xl"><textarea rows={2} value={testCase.stdin || ''} onChange={(event) => updateTest(index, { stdin: event.target.value })} placeholder="Dữ liệu vào" className="px-3 py-2 border rounded-lg font-mono text-xs" /><textarea rows={2} value={testCase.expectedOutput || ''} onChange={(event) => updateTest(index, { expectedOutput: event.target.value })} placeholder="Kết quả mong đợi" className="px-3 py-2 border rounded-lg font-mono text-xs" /><NumberField label="Trọng số" value={testCase.weight || 1} onChange={(value) => updateTest(index, { weight: value })} /><label className="text-xs font-bold self-center"><input type="checkbox" checked={Boolean(testCase.hidden)} onChange={(event) => updateTest(index, { hidden: event.target.checked })} /> Ẩn với học viên</label></div>)}</section>;
+  const [importMode, setImportMode] = useState<'replace' | 'append'>('replace');
+  const [importMessage, setImportMessage] = useState('');
+  const [importError, setImportError] = useState('');
+  const languages: string[] = question.interaction_config.languages || [question.interaction_config.language || 'java'];
+  const tests: CodeTestCaseDraft[] = question.grading_config.testCases || [{ stdin: '', expectedOutput: '', weight: 1, hidden: false }];
+  const saveTests = (next: CodeTestCaseDraft[]) => update({ grading_config: { ...question.grading_config, mode: 'EXTERNAL', testCases: next } });
+  const updateTest = (index: number, patch: Partial<CodeTestCaseDraft>) => saveTests(tests.map((testCase, current) => current === index ? { ...testCase, ...patch } : testCase));
+  const downloadTemplate = () => {
+    const url = URL.createObjectURL(new Blob(['\uFEFF', CODE_TEST_CSV_TEMPLATE], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'mau-test-case-code.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+  const importCsv = async (file?: File) => {
+    if (!file) return;
+    setImportError('');
+    setImportMessage('');
+    try {
+      if (!file.name.toLowerCase().endsWith('.csv')) throw new Error('Chỉ nhận file .csv.');
+      if (file.size > MAX_CODE_TEST_CSV_BYTES) throw new Error('File CSV vượt quá 1 MB.');
+      const imported = parseCodeTestCsv(await file.text());
+      const current = tests.length === 1 && !tests[0].stdin && !tests[0].expectedOutput ? [] : tests;
+      const next = importMode === 'append' ? [...current, ...imported] : imported;
+      if (next.length > MAX_CODE_TEST_CASES) throw new Error(`Chỉ hỗ trợ tối đa ${MAX_CODE_TEST_CASES} test case; hiện có ${current.length}, file mới có ${imported.length}.`);
+      saveTests(next);
+      setImportMessage(`Đã ${importMode === 'replace' ? 'thay bằng' : 'thêm'} ${imported.length} test case. Có thể sửa từng test trước khi lưu quiz.`);
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : 'Không thể đọc file CSV.');
+    }
+  };
+
+  return <section className="space-y-4">
+    <div className="rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-xs text-indigo-900">Học viên viết chương trình đọc từ stdin và in kết quả ra stdout. Judge0 chạy từng test case, so sánh kết quả và cộng điểm theo trọng số; tối đa {MAX_CODE_TEST_CASES} test.</div>
+    <fieldset disabled={answerOnly} className="space-y-2"><legend className="text-xs font-bold">Ngôn ngữ cho phép</legend><div className="flex flex-wrap gap-2">{([
+      ['javascript', 'JavaScript'], ['typescript', 'TypeScript'], ['python', 'Python'], ['java', 'Java'], ['c', 'C'], ['cpp', 'C++'], ['csharp', 'C#'], ['go', 'Go'], ['rust', 'Rust'], ['kotlin', 'Kotlin'],
+    ] as const).map(([value, label]) => <label key={value} className="px-2 py-1.5 rounded-lg border bg-white text-xs cursor-pointer"><input type="checkbox" checked={languages.includes(value)} onChange={(event) => update({ interaction_config: { ...question.interaction_config, languages: event.target.checked ? [...languages, value] : languages.filter((language) => language !== value) } })} className="mr-1" />{label}</label>)}</div><p className="text-[11px] text-slate-500">Chọn ít nhất một ngôn ngữ. Tên ngôn ngữ khớp với Judge0 đang cấu hình.</p></fieldset>
+    <label className="block text-xs font-bold">Mã khởi tạo (tùy chọn)<textarea disabled={answerOnly} rows={4} value={question.interaction_config.starterCode || ''} onChange={(event) => update({ interaction_config: { ...question.interaction_config, starterCode: event.target.value } })} placeholder="Mã hiện sẵn khi học viên bắt đầu" className="mt-1 w-full px-3 py-2 border rounded-xl font-mono text-xs disabled:bg-slate-100" /></label>
+    <div className="rounded-xl border p-3 space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-xs font-bold">Test case tự chấm ({tests.length}/{MAX_CODE_TEST_CASES})</h3><p className="text-[11px] text-slate-500">Giữ nguyên xuống dòng trong stdin và expectedOutput. Ô kết quả không được để trống.</p></div><div className="flex gap-2"><button type="button" onClick={downloadTemplate} className="px-2 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1"><Download className="w-3.5 h-3.5" /> Mẫu CSV</button><button type="button" disabled={tests.length >= MAX_CODE_TEST_CASES} onClick={() => saveTests([...tests, { stdin: '', expectedOutput: '', weight: 1, hidden: false }])} className="px-2 py-1.5 rounded-lg border text-xs font-semibold text-brand-600 disabled:opacity-50"><Plus className="inline w-3.5 h-3.5" /> Thêm test</button></div></div>
+      <div className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-50 p-2 text-xs"><label>Nhập CSV sẽ <select value={importMode} onChange={(event) => setImportMode(event.target.value as 'replace' | 'append')} className="ml-1 rounded border bg-white p-1"><option value="replace">thay toàn bộ test</option><option value="append">thêm vào test hiện có</option></select></label><label className="px-3 py-1.5 rounded-lg bg-brand-600 text-white font-semibold cursor-pointer flex items-center gap-1"><FileUp className="w-3.5 h-3.5" /> Chọn file CSV<input type="file" accept=".csv,text/csv" className="sr-only" onChange={(event) => { void importCsv(event.target.files?.[0]); event.currentTarget.value = ''; }} /></label><span className="text-slate-500">Cột: stdin, expectedOutput, weight, hidden</span></div>
+      {importError && <p role="alert" className="text-xs text-rose-600 font-semibold">{importError}</p>}{importMessage && <p role="status" className="text-xs text-emerald-700 font-semibold">{importMessage}</p>}
+      <div className="space-y-3">{tests.map((testCase, index) => <div key={index} className="rounded-xl border p-3 space-y-2"><div className="flex justify-between items-center"><strong className="text-xs">Test {index + 1}</strong>{tests.length > 1 && <button type="button" aria-label={`Xóa test ${index + 1}`} onClick={() => saveTests(tests.filter((_, current) => current !== index))} className="text-rose-600"><Trash2 className="w-4 h-4" /></button>}</div><div className="grid sm:grid-cols-2 gap-2"><label className="text-xs font-semibold">Dữ liệu vào (stdin)<textarea rows={3} value={testCase.stdin ?? ''} onChange={(event) => updateTest(index, { stdin: event.target.value })} placeholder="Ví dụ: 2 3" className="mt-1 block w-full px-3 py-2 border rounded-lg font-mono text-xs" /></label><label className="text-xs font-semibold">Kết quả mong đợi (stdout)<textarea rows={3} value={testCase.expectedOutput ?? ''} onChange={(event) => updateTest(index, { expectedOutput: event.target.value })} placeholder="Ví dụ: 5" className="mt-1 block w-full px-3 py-2 border rounded-lg font-mono text-xs" /></label></div><div className="flex items-end gap-4"><label className="text-xs font-semibold">Trọng số<input type="number" min="0.01" step="any" value={testCase.weight ?? 1} onChange={(event) => updateTest(index, { weight: Number(event.target.value) })} className="mt-1 block w-28 px-3 py-2 border rounded-lg" /></label><label className="text-xs font-semibold pb-2"><input type="checkbox" checked={Boolean(testCase.hidden)} onChange={(event) => updateTest(index, { hidden: event.target.checked })} className="mr-1" />Đánh dấu test ẩn</label></div></div>)}</div>
+    </div>
+  </section>;
 }
 
 function NumberField({ label, value, disabled, onChange }: { label: string; value: number; disabled?: boolean; onChange: (value: number) => void }) {

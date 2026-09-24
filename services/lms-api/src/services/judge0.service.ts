@@ -1,4 +1,5 @@
 import { gradeCodeTestResults, GradeResult } from '../modules/quiz/grading.service';
+import { MAX_CODE_TEST_CASES } from '@khoaluanlms/quiz-domain';
 
 const LANGUAGE_IDS: Record<string, number> = {
   javascript: 63,
@@ -31,7 +32,7 @@ export class Judge0Service {
     const baseUrl = process.env.JUDGE0_URL;
     if (!baseUrl) throw new Error('JUDGE0_URL is not configured.');
     if (!tests.length) throw new Error('Code question has no test cases.');
-    if (tests.length > 20) throw new Error('Code questions support at most 20 Judge0 test cases.');
+    if (tests.length > MAX_CODE_TEST_CASES) throw new Error(`Code questions support at most ${MAX_CODE_TEST_CASES} Judge0 test cases.`);
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (process.env.JUDGE0_API_KEY) headers['X-RapidAPI-Key'] = process.env.JUDGE0_API_KEY;
     if (process.env.JUDGE0_API_HOST) headers['X-RapidAPI-Host'] = process.env.JUDGE0_API_HOST;

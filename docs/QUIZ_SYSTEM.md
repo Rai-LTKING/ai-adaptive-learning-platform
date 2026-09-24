@@ -37,6 +37,8 @@ Hệ thống hỗ trợ Single Choice, Multiple Choice, True/False, Yes/No, Shor
 - XML: chỉ nhận `quizPackage` schema `1.0`; có thể append hoặc replace câu hỏi của quiz nháp.
 - CSV/JSON/TXT: tiếp tục hỗ trợ tương thích với luồng cũ.
 
+Riêng câu Code, nút **Mẫu CSV** trong editor tải file test case mẫu. Có thể nhập file `.csv` UTF-8 (tối đa 1 MB) để thay toàn bộ hoặc thêm vào các test hiện có; dữ liệu được đọc ở trình duyệt rồi lưu cùng `grading_config.testCases`, không tải file CSV lên máy chủ. Dòng đầu phải là `stdin,expectedOutput,weight,hidden`. `stdin` và `expectedOutput` là nội dung nguyên văn; đặt trong dấu nháy kép nếu có dấu phẩy hoặc xuống dòng, và dùng `""` để ghi một dấu nháy kép. `weight` là số dương (để trống mặc định 1), `hidden` nhận `true`/`false` hoặc `1`/`0` (để trống mặc định false). Cần ít nhất một test có `expectedOutput` và tối đa 20 test, tương ứng giới hạn batch của Judge0.
+
 XML bị giới hạn 25 MB và 100.000 element. Parser từ chối `DOCTYPE`/`ENTITY` để chống XXE. XSD tham khảo nằm tại `docs/schemas`, còn validation nghiệp vụ đầy đủ được thực hiện trong API.
 
 ## API chính
