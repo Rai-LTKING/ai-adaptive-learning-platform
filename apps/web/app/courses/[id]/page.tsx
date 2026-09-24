@@ -1243,7 +1243,6 @@ export default function CourseDetailPage() {
 
               {canManage && (
                 <div className="flex flex-wrap gap-2">
-                  <Link href={`/courses/${courseId}/question-bank`} className="px-4 py-2 border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-bold rounded-2xl flex items-center gap-1.5"><FileText className="w-4 h-4" /> Ngân hàng câu hỏi</Link>
                   <Link
                     href={`/courses/${courseId}/quizzes/new`}
                     className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-brand-500/20 flex items-center gap-1.5 transition-all shrink-0"

@@ -43,9 +43,9 @@ XML bị giới hạn 25 MB và 100.000 element. Parser từ chối `DOCTYPE`/`E
 
 - `/api/quizzes/:id/blueprint`, `/validate`, `/publish`
 - `/api/quizzes/:id/export/blueprint`, `/export/package`, `/import-xml`
-- `/api/question-bank`
 - `/api/quiz-templates`
 - `/api/quiz-templates/import-xml`
+- `/api/quiz-templates/:id/copy` (tạo quiz mới hoặc thay toàn bộ quiz nháp bằng một version XML)
 - `/api/quizzes/:id/attempts/start`, `/api/quizzes/attempts/:attemptId/answers`, `/submit`
 - `/api/quizzes/attempts/:attemptId/answers/:answerId/grade`
 - `/api/quizzes/:quizId/questions/:questionId/answer-key`

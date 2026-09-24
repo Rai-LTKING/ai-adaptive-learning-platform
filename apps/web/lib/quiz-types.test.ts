@@ -4,6 +4,7 @@ import {
   createEmptyQuestion,
   formatQuestionAnswerSummary,
   hasQuestionContent,
+  mergePersistedQuestionIdentities,
   normalizeQuestionContentBlocks,
   normalizeQuestionDraft,
   questionNeedsOptions,
@@ -44,6 +45,25 @@ test('legacy null explanation is normalized before serialization', () => {
 
   assert.equal(draft.explanation, '');
   assert.doesNotThrow(() => serializeQuestionDraft(draft, 0));
+});
+
+test('autosave identity merge keeps unfinished local questions while assigning server ids', () => {
+  const savedQuestion = createEmptyQuestion();
+  savedQuestion.content = 'Câu đã hoàn thành';
+  const unfinishedQuestion = createEmptyQuestion();
+  const persisted = normalizeQuestionDraft({ ...serializeQuestionDraft(savedQuestion, 0), id: '11111111-1111-4111-8111-111111111111' });
+
+  const merged = mergePersistedQuestionIdentities(
+    [savedQuestion, unfinishedQuestion],
+    [savedQuestion],
+    [persisted],
+  );
+
+  assert.equal(merged.length, 2);
+  assert.equal(merged[0].id, persisted.id);
+  assert.equal(merged[1].client_key, unfinishedQuestion.client_key);
+  assert.equal(merged[1].content, '');
+  assert.equal('client_key' in serializeQuestionDraft(merged[1], 1), false);
 });
 
 test('legacy letters map onto stable option IDs and serialization keeps those IDs', () => {

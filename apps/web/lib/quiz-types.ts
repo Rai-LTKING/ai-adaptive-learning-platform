@@ -27,6 +27,7 @@ export function createQuizOptionId(): string {
 
 export interface QuestionDraft {
   id?: string;
+  client_key: string;
   content: string;
   type: QuestionType;
   options: QuizOptionDraft[];
@@ -123,6 +124,7 @@ export function createEmptyQuestion(type: QuestionType = 'SINGLE_CHOICE'): Quest
     : (type === 'TRUE_FALSE' ? ['Đúng', 'Sai'] : type === 'YES_NO' ? ['Có', 'Không'] : ['', '', '', ''])
         .map((text, index) => ({ id: String.fromCharCode(65 + index), text }));
   return {
+    client_key: createQuizOptionId(),
     content: '',
     type,
     options,
@@ -135,6 +137,18 @@ export function createEmptyQuestion(type: QuestionType = 'SINGLE_CHOICE'): Quest
     explanation: '',
     points: 1,
   };
+}
+
+export function mergePersistedQuestionIdentities(
+  current: QuestionDraft[],
+  submitted: QuestionDraft[],
+  persisted: QuestionDraft[],
+): QuestionDraft[] {
+  const persistedByClientKey = new Map(submitted.map((question, index) => [question.client_key, persisted[index]]));
+  return current.map((question) => {
+    const saved = persistedByClientKey.get(question.client_key);
+    return saved ? { ...question, id: saved.id, bank_revision_id: saved.bank_revision_id } : question;
+  });
 }
 
 export function normalizeQuestionDraft(input: any): QuestionDraft {

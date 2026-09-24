@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildQuizPackageXml, QuizPackageDocument } from './quiz-xml.service';
-import { inspectQuizTemplateXml } from './quiz-template.service';
+import { inspectQuizTemplateXml, quizTemplateCopyInputSchema } from './quiz-template.service';
 
 const fixture: QuizPackageDocument = {
   schemaVersion: '1.0',
@@ -34,4 +34,13 @@ test('inspectQuizTemplateXml rejects questions without a usable answer key', () 
   invalid.questions[0].answerKey = null;
 
   assert.throws(() => inspectQuizTemplateXml(buildQuizPackageXml(invalid)), /answer key/i);
+});
+
+test('copy input can target an existing draft quiz for full XML replacement', () => {
+  const parsed = quizTemplateCopyInputSchema.parse({
+    course_id: '11111111-1111-4111-8111-111111111111',
+    target_quiz_id: '22222222-2222-4222-8222-222222222222',
+  });
+  assert.equal(parsed.target_quiz_id, '22222222-2222-4222-8222-222222222222');
+  assert.equal(quizTemplateCopyInputSchema.safeParse({ course_id: parsed.course_id, target_quiz_id: 'invalid' }).success, false);
 });

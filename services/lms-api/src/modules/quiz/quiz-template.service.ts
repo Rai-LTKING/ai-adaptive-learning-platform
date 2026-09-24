@@ -1,5 +1,14 @@
 import { buildQuizPackageXml, parseQuizPackageXml, QuizPackageDocument } from './quiz-xml.service';
 import { questionInputSchema } from './question.types';
+import { z } from 'zod';
+
+export const quizTemplateCopyInputSchema = z.object({
+  course_id: z.string().uuid(),
+  target_quiz_id: z.string().uuid().optional(),
+  title: z.string().trim().min(3).optional(),
+  version: z.number().int().positive().optional(),
+  share_token: z.string().optional(),
+});
 
 export interface InspectedQuizTemplateXml {
   document: QuizPackageDocument;

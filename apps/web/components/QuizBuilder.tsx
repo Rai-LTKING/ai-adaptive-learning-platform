@@ -3,11 +3,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, ArrowLeft, ArrowRight, BookCopy, Check, CheckCircle2, FileUp, Loader2, Plus, Save, Send, Settings2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, BookCopy, Check, CheckCircle2, FileUp, Loader2, Plus, Save, Send, Settings2, Trash2 } from 'lucide-react';
 import { ApiError, fetchApi, parseQuizFileApi } from '../lib/api';
 import { validateQuizBuilderStep } from '../lib/quiz-builder-validation';
-import { createEmptyQuestion, hasQuestionContent, normalizeQuestionDraft, QuestionDraft, serializeAnswerCorrectionState, serializeQuestionDraft } from '../lib/quiz-types';
-import QuestionBankPicker from './QuestionBankPicker';
+import { createEmptyQuestion, hasQuestionContent, mergePersistedQuestionIdentities, normalizeQuestionDraft, QuestionDraft, serializeAnswerCorrectionState, serializeQuestionDraft } from '../lib/quiz-types';
+import QuizTemplatePicker from './QuizTemplatePicker';
 import QuestionContentRenderer from './QuestionContentRenderer';
 import QuestionResponseInput from './QuestionResponseInput';
 import QuizQuestionEditorCard from './QuizQuestionEditorCard';
@@ -74,6 +74,8 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
   const hydrated = useRef(!initialQuizId);
   const savedAnswerStates = useRef(new Map<string, string>());
   const saveInFlight = useRef(false);
+  const saveCompletion = useRef<Promise<void> | null>(null);
+  const finishSave = useRef<(() => void) | null>(null);
   const pendingSave = useRef(false);
   const revisionRef = useRef(0);
   const lastSavedRevision = useRef(0);
@@ -128,9 +130,16 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
       if (showValidation) { setSaveState('error'); setSaveMessage('Hãy nhập lý do đính chính đáp án ít nhất 10 ký tự. Các bài đã nộp sẽ được chấm lại.'); }
       return null;
     }
-    if (saveInFlight.current) { pendingSave.current = true; return quizId || null; }
+    if (saveInFlight.current) {
+      if (!showValidation) { pendingSave.current = true; return quizId || null; }
+      await saveCompletion.current;
+      return saveDraftRef.current(true);
+    }
     const submittedRevision = revisionRef.current;
-    saveInFlight.current = true; setSaveState('saving'); setSaveMessage('');
+    const submittedQuestions = meaningfulQuestions;
+    saveInFlight.current = true;
+    saveCompletion.current = new Promise<void>((resolve) => { finishSave.current = resolve; });
+    setSaveState('saving'); setSaveMessage('');
     try {
       let currentId = quizId;
       if (!currentId) {
@@ -143,8 +152,8 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
       const persistedQuestions = (updateResponse.data.quiz?.questions || []).map(normalizeQuestionDraft);
       savedAnswerStates.current = new Map(persistedQuestions.flatMap((question: QuestionDraft) => question.id ? [[question.id, serializeAnswerCorrectionState(question)] as const] : []));
       lastSavedRevision.current = submittedRevision;
+      setQuestions((current) => mergePersistedQuestionIdentities(current, submittedQuestions, persistedQuestions));
       if (revisionRef.current === submittedRevision) {
-        setQuestions(persistedQuestions);
         setCorrectionReason('');
         setLastSavedAt(new Date()); setSaveState('saved');
       } else {
@@ -155,6 +164,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
       setSaveState('error'); setSaveMessage(error.message || 'Không thể lưu bản nháp.'); return null;
     } finally {
       saveInFlight.current = false;
+      finishSave.current?.(); finishSave.current = null; saveCompletion.current = null;
       if (pendingSave.current) { pendingSave.current = false; window.setTimeout(() => { void saveDraftRef.current(false); }, 0); }
     }
   }, [correctionReason, courseId, hasAnswerCorrection, meaningfulQuestions, payload, quizId, settings.title]);
@@ -229,6 +239,24 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
     if (currentId) { router.replace(`/courses/${courseId}?tab=quizzes`); router.refresh(); }
   };
 
+  const useTemplate = async (templateId: string) => {
+    if (isPublished) throw new Error('Không thể thay toàn bộ đề của quiz đã phát hành. Hãy tạo một quiz mới từ ngân hàng đề.');
+    const currentId = await saveDraft(true);
+    if (!currentId) throw new Error('Hãy lưu thiết lập quiz trước khi chọn đề XML.');
+    hydrated.current = false;
+    pendingSave.current = false;
+    try {
+      await fetchApi(`/quiz-templates/${templateId}/copy`, {
+        method: 'POST',
+        body: JSON.stringify({ course_id: courseId, target_quiz_id: currentId }),
+      });
+      window.location.assign(`/courses/${courseId}/quizzes/${currentId}/edit`);
+    } catch (error) {
+      hydrated.current = true;
+      throw error;
+    }
+  };
+
   if (loading) return <main className="min-h-screen grid place-items-center bg-slate-50"><Loader2 className="w-8 h-8 animate-spin text-brand-600" /></main>;
 
   const current = questions[Math.min(selectedIndex, questions.length - 1)] || createEmptyQuestion();
@@ -256,8 +284,8 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
 
       {step === 2 && <section className="space-y-3">
         <div className="flex flex-wrap gap-2"><button type="button" onClick={() => setSource('editor')} className={`px-4 py-2 rounded-xl text-xs font-bold border ${source === 'editor' ? 'bg-slate-900 text-white' : 'bg-white'}`}>Soạn trực tiếp</button><button type="button" onClick={() => setSource('bank')} className={`px-4 py-2 rounded-xl text-xs font-bold border ${source === 'bank' ? 'bg-indigo-600 text-white' : 'bg-white'}`}>Chọn từ ngân hàng</button><button type="button" disabled={isLocked} onClick={() => fileRef.current?.click()} className="px-4 py-2 rounded-xl text-xs font-bold border bg-white flex gap-1"><FileUp className="w-4 h-4" /> Import tệp</button><input ref={fileRef} type="file" accept=".docx,.txt,.csv,.json" className="hidden" onChange={(event) => void importFile(event.target.files?.[0])} /></div>
-        {source === 'bank' ? <div className="rounded-3xl border bg-white overflow-hidden"><QuestionBankPicker courseId={courseId} onAdd={addQuestions} /></div> : <div className="grid lg:grid-cols-[230px_minmax(0,1fr)_minmax(300px,0.8fr)] gap-4 items-start">
-          <aside className="rounded-2xl border bg-white p-3 lg:sticky lg:top-24"><div className="flex items-center justify-between mb-2"><strong className="text-sm">Câu hỏi</strong><button type="button" disabled={isLocked} onClick={() => { setQuestions((items) => [...items, createEmptyQuestion()]); setSelectedIndex(questions.length); markDirty(); }} className="p-1.5 rounded-lg bg-brand-50 text-brand-700 disabled:opacity-40" aria-label="Thêm câu hỏi"><Plus className="w-4 h-4" /></button></div><div className="space-y-1 max-h-[65vh] overflow-y-auto">{questions.map((question, index) => <button type="button" key={question.id || index} onClick={() => setSelectedIndex(index)} className={`w-full p-2.5 rounded-xl text-left text-xs ${selectedIndex === index ? 'bg-brand-600 text-white' : 'hover:bg-slate-100'}`}><strong>Câu {index + 1}</strong><span className="block truncate opacity-75">{question.content || 'Chưa có nội dung'}</span></button>)}</div></aside>
+        {source === 'bank' ? <div className="rounded-3xl border bg-white overflow-hidden"><QuizTemplatePicker onUse={useTemplate} /></div> : <div className="grid lg:grid-cols-[230px_minmax(0,1fr)_minmax(300px,0.8fr)] gap-4 items-start">
+          <aside className="rounded-2xl border bg-white p-3 lg:sticky lg:top-24"><div className="flex items-center justify-between mb-2"><strong className="text-sm">Câu hỏi</strong><button type="button" disabled={isLocked} onClick={() => { setQuestions((items) => [...items, createEmptyQuestion()]); setSelectedIndex(questions.length); markDirty(); }} className="p-1.5 rounded-lg bg-brand-50 text-brand-700 disabled:opacity-40" aria-label="Thêm câu hỏi"><Plus className="w-4 h-4" /></button></div><div className="space-y-1 max-h-[65vh] overflow-y-auto">{questions.map((question, index) => <div key={question.client_key} className={`flex items-stretch rounded-xl ${selectedIndex === index ? 'bg-brand-600 text-white' : 'hover:bg-slate-100'}`}><button type="button" onClick={() => setSelectedIndex(index)} className="min-w-0 flex-1 p-2.5 text-left text-xs"><strong>Câu {index + 1}</strong><span className="block truncate opacity-75">{question.content || 'Chưa có nội dung'}</span></button><button type="button" onClick={() => removeQuestion(index)} className={`px-2.5 rounded-r-xl ${selectedIndex === index ? 'text-white/80 hover:bg-white/15' : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'}`} aria-label={`Xóa câu ${index + 1}`} title="Xóa câu hỏi"><Trash2 className="w-4 h-4" /></button></div>)}</div></aside>
           <div>{questions.length > 0 ? <QuizQuestionEditorCard question={current} index={selectedIndex} totalQuestions={questions.length} layout="create" contentLocked={false} onChange={(question) => updateQuestion(selectedIndex, question)} onRemove={() => removeQuestion(selectedIndex)} /> : <div className="rounded-3xl border-2 border-dashed bg-white p-10 text-center"><p className="font-bold text-slate-700">Quiz chưa có câu hỏi</p><p className="mt-1 text-sm text-slate-500">Bạn có thể tạo câu mới, chọn từ ngân hàng hoặc import.</p><button type="button" onClick={() => { setQuestions([createEmptyQuestion()]); setSelectedIndex(0); markDirty(); }} className="mt-4 px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-bold"><Plus className="inline w-4 h-4" /> Thêm câu hỏi</button></div>}</div>
           <aside className="rounded-2xl border bg-white p-5 lg:sticky lg:top-24"><p className="text-[11px] font-black uppercase tracking-wide text-slate-500 mb-3">Xem trước cho sinh viên</p>{questions.length > 0 ? <><QuestionContentRenderer content={current.content} blocks={current.content_blocks} /><div className="mt-4"><QuestionResponseInput question={previewQuestion(current)} value={previewValue} onChange={setPreviewValue} /></div></> : <p className="text-sm text-slate-400">Thêm câu hỏi để xem trước.</p>}</aside>
         </div>}

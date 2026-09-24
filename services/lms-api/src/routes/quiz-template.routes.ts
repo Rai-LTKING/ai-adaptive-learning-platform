@@ -1,12 +1,12 @@
 import { createHash, randomBytes } from 'crypto';
 import { NextFunction, Response, Router } from 'express';
 import multer from 'multer';
-import { Role } from '@prisma/client';
+import { AssessmentType, Role } from '@prisma/client';
 import { z } from 'zod';
 import { authenticateToken, AuthenticatedRequest, requireRole } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
 import { createQuizXmlSnapshot, createUploadedQuizXmlSnapshot, downloadXmlSnapshot } from '../modules/quiz/quiz-snapshot.service';
-import { inspectQuizTemplateXml } from '../modules/quiz/quiz-template.service';
+import { inspectQuizTemplateXml, quizTemplateCopyInputSchema } from '../modules/quiz/quiz-template.service';
 import { parseQuizPackageXml } from '../modules/quiz/quiz-xml.service';
 import { toLegacyCorrectAnswer } from '../modules/quiz/question.types';
 import { canManageQuizTemplate, quizTemplateScopeWhere } from '../modules/quiz/quiz-template.authorization';
@@ -300,8 +300,14 @@ quizTemplateRouter.delete('/:id/access/:accessId', async (req: AuthenticatedRequ
 
 quizTemplateRouter.post('/:id/copy', async (req: AuthenticatedRequest, res) => {
   try {
-    const input = z.object({ course_id: z.string().uuid(), title: z.string().trim().min(3).optional(), version: z.number().int().positive().optional(), share_token: z.string().optional() }).parse(req.body);
+    const input = quizTemplateCopyInputSchema.parse(req.body);
     await assertCourseOwner(input.course_id, req.user!);
+    const targetQuiz = input.target_quiz_id ? await prisma.quizzes.findFirst({
+      where: { id: input.target_quiz_id, course_id: input.course_id },
+      select: { id: true, status: true },
+    }) : null;
+    if (input.target_quiz_id && !targetQuiz) return res.status(404).json({ success: false, message: 'Quiz đích không tồn tại trong khóa học.' });
+    if (targetQuiz?.status !== 'DRAFT') return res.status(409).json({ success: false, code: 'TARGET_QUIZ_NOT_DRAFT', message: 'Chỉ có thể thay thế toàn bộ một quiz đang ở trạng thái bản nháp.' });
     const template = await findAccessibleTemplate(req.params.id, req.user!.id, req.user!.role, input.share_token);
     if (!template) return res.status(404).json({ success: false, message: 'Template not found or access denied.' });
     const versionNumber = input.version || template.current_version;
@@ -358,10 +364,9 @@ quizTemplateRouter.post('/:id/copy', async (req: AuthenticatedRequest, res) => {
         });
       }
 
-      const quiz = await tx.quizzes.create({
-        data: {
+      const quizData = {
           course_id: input.course_id,
-          title: input.title || `${document.metadata.title} (Copy)`,
+          title: input.title || (targetQuiz ? document.metadata.title : `${document.metadata.title} (Copy)`),
           time_limit: Number(settings.timeLimit) || 15,
           pass_percentage: Number(settings.passPercentage) || 60,
           quiz_type: settings.quizType || 'REGULAR',
@@ -371,8 +376,33 @@ quizTemplateRouter.post('/:id/copy', async (req: AuthenticatedRequest, res) => {
           status: 'DRAFT',
           total_points: questionData.reduce((sum, question) => sum + question.points, 0),
           questions: { create: questionData },
-        },
-      });
+      };
+      let quiz;
+      if (targetQuiz) {
+        await tx.questions.deleteMany({ where: { quiz_id: targetQuiz.id } });
+        await tx.quiz_Blueprints.deleteMany({ where: { quiz_id: targetQuiz.id } });
+        quiz = await tx.quizzes.update({
+          where: { id: targetQuiz.id },
+          data: {
+            title: quizData.title,
+            time_limit: quizData.time_limit,
+            pass_percentage: quizData.pass_percentage,
+            quiz_type: quizData.quiz_type,
+            shuffle_options: quizData.shuffle_options,
+            allow_retake: quizData.allow_retake,
+            max_attempts: quizData.max_attempts,
+            total_points: quizData.total_points,
+            questions: quizData.questions,
+          },
+        });
+        const assessmentType = quiz.quiz_type === 'PRACTICE' ? AssessmentType.PRACTICE
+          : quiz.quiz_type === 'MIDTERM' ? AssessmentType.MIDTERM
+            : quiz.quiz_type === 'FINAL' ? AssessmentType.FINAL : AssessmentType.REGULAR;
+        const assessmentWeight = quiz.quiz_type === 'PRACTICE' ? 0 : quiz.quiz_type === 'MIDTERM' ? 30 : quiz.quiz_type === 'FINAL' ? 50 : 20;
+        await tx.assessments.updateMany({ where: { quiz_id: quiz.id }, data: { title: quiz.title, type: assessmentType, weight: assessmentWeight } });
+      } else {
+        quiz = await tx.quizzes.create({ data: quizData as any });
+      }
 
       if (document.blueprint.rows.length) {
         const rows: any[] = [];
@@ -391,12 +421,16 @@ quizTemplateRouter.post('/:id/copy', async (req: AuthenticatedRequest, res) => {
         await tx.quiz_Blueprints.create({ data: { quiz_id: quiz.id, title: document.blueprint.title, notes: document.blueprint.notes, rows: { create: rows } } });
       }
 
-      await tx.shared_Quiz_Template_Copies.create({ data: { template_id: template.id, template_version_id: version.id, target_quiz_id: quiz.id, copied_by: req.user!.id } });
+      await tx.shared_Quiz_Template_Copies.upsert({
+        where: { template_version_id_target_quiz_id: { template_version_id: version.id, target_quiz_id: quiz.id } },
+        update: { copied_by: req.user!.id },
+        create: { template_id: template.id, template_version_id: version.id, target_quiz_id: quiz.id, copied_by: req.user!.id },
+      });
       await tx.shared_Quiz_Templates.update({ where: { id: template.id }, data: { use_count: { increment: 1 } } });
       return quiz;
     });
 
-    return res.status(201).json({ success: true, data: { quiz: created } });
+    return res.status(targetQuiz ? 200 : 201).json({ success: true, data: { quiz: created, replaced: Boolean(targetQuiz) } });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
     return res.status(error.status || 500).json({ success: false, message: error.message });
