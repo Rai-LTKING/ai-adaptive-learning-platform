@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createEmptyQuestion } from './quiz-types.ts';
+import { validateQuizBuilderStep, validateQuizQuestions, validateQuizSettings } from './quiz-builder-validation.ts';
+
+const validSettings = {
+  title: 'Quiz chương 1', timeLimit: 15, passPercentage: 60,
+  startDate: '2026-01-01T08:00', dueDate: '2026-01-02T08:00', maxAttempts: 1,
+};
+
+test('settings validation blocks incomplete and inverted schedules', () => {
+  assert.deepEqual(validateQuizSettings(validSettings), []);
+  const issues = validateQuizSettings({ ...validSettings, title: 'a', timeLimit: 0, startDate: validSettings.dueDate, dueDate: validSettings.startDate });
+  assert.ok(issues.some((issue) => issue.includes('Tiêu đề')));
+  assert.ok(issues.some((issue) => issue.includes('Thời gian làm bài')));
+  assert.ok(issues.some((issue) => issue.includes('sau thời gian mở')));
+});
+
+test('question validation requires content, completed choices and answer references', () => {
+  assert.ok(validateQuizQuestions([createEmptyQuestion()]).some((issue) => issue.includes('chưa có nội dung')));
+  const question = createEmptyQuestion();
+  question.content = 'Chọn đáp án đúng';
+  assert.ok(validateQuizQuestions([question]).some((issue) => issue.includes('lựa chọn chưa có nội dung')));
+  question.options = [{ id: 'a', text: 'Một' }, { id: 'b', text: 'Hai' }];
+  question.answer_key = { optionId: 'missing' };
+  assert.ok(validateQuizQuestions([question]).some((issue) => issue.includes('không còn tồn tại')));
+  question.answer_key = { optionId: 'a' };
+  assert.deepEqual(validateQuizQuestions([question]), []);
+});
+
+test('forward step validation checks only the prerequisite step', () => {
+  const question = createEmptyQuestion('ESSAY');
+  question.content = 'Trình bày giải pháp';
+  assert.deepEqual(validateQuizBuilderStep(1, validSettings, []), []);
+  assert.deepEqual(validateQuizBuilderStep(2, validSettings, [question]), []);
+  assert.ok(validateQuizBuilderStep(3, { ...validSettings, title: '' }, [question]).length > 0);
+});

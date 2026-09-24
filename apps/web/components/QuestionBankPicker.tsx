@@ -17,17 +17,18 @@ export default function QuestionBankPicker({ courseId, onAdd }: Props) {
   const [type, setType] = useState('');
   const [difficulty, setDifficulty] = useState('');
   const [sort, setSort] = useState('UPDATED_DESC');
+  const [scope, setScope] = useState<'available' | 'mine' | 'shared'>('available');
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const queryString = useMemo(() => {
-    const params = new URLSearchParams({ course_id: courseId, limit: '30', sort });
+    const params = new URLSearchParams({ course_id: courseId, limit: '30', sort, scope });
     if (search.trim()) params.set('search', search.trim());
     if (type) params.set('type', type);
     if (difficulty) params.set('difficulty', difficulty);
     return params.toString();
-  }, [courseId, search, type, difficulty, sort]);
+  }, [courseId, search, type, difficulty, sort, scope]);
 
   const load = async (append = false) => {
     setLoading(true); setError('');
@@ -41,7 +42,7 @@ export default function QuestionBankPicker({ courseId, onAdd }: Props) {
     } finally { setLoading(false); }
   };
 
-  useEffect(() => { load(false); }, [courseId, type, difficulty, sort]);
+  useEffect(() => { load(false); }, [courseId, type, difficulty, sort, scope]);
 
   const toggle = (item: any) => setSelected((current) => {
     const next = new Map(current);
@@ -60,6 +61,7 @@ export default function QuestionBankPicker({ courseId, onAdd }: Props) {
 
   return <section className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 text-xs">
     <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-4"><h4 className="font-black text-indigo-950 text-sm">Ngân hàng câu hỏi của khóa học</h4><p className="mt-1 text-indigo-700">Lọc, xem trước và chọn nhiều câu. Quiz giữ một snapshot nên phiên bản ngân hàng mới không làm thay đổi đề đã soạn.</p></div>
+    <div className="flex flex-wrap gap-2">{([['available', 'Tất cả'], ['mine', 'Của tôi'], ['shared', 'Được chia sẻ']] as const).map(([value, label]) => <button key={value} type="button" onClick={() => setScope(value)} className={`px-3 py-2 rounded-xl font-bold ${scope === value ? 'bg-slate-900 text-white' : 'border bg-white text-slate-600'}`}>{label}</button>)}</div>
     <form onSubmit={(event) => { event.preventDefault(); load(false); }} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
       <div className="relative sm:col-span-2"><Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm trong tiêu đề và nội dung..." className="w-full pl-9 pr-3 py-2.5 border rounded-xl" /></div>
       <select aria-label="Loại câu hỏi" value={type} onChange={(event) => setType(event.target.value)} className="px-3 py-2.5 border rounded-xl bg-white"><option value="">Mọi loại</option>{QUESTION_TYPE_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>

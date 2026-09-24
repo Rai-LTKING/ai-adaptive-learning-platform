@@ -6,7 +6,7 @@
     "dev": "next dev -p 3000",
     "prebuild": "npm run build --workspace=@khoaluanlms/quiz-domain",
     "build": "next build",
-    "test": "node --experimental-strip-types --test lib/api.test.ts lib/quiz-types.test.ts lib/quiz-options.test.ts",
+    "test": "node --experimental-strip-types --test lib/api.test.ts lib/quiz-types.test.ts lib/quiz-options.test.ts lib/quiz-builder-validation.test.ts",
     "start": "next start -p 3000",
     "lint": "next lint"
   },

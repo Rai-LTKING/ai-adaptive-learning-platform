@@ -3,7 +3,8 @@ import { Prisma, Role } from '@prisma/client';
 import { z } from 'zod';
 import { authenticateToken, AuthenticatedRequest, requireRole } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
-import { buildLegacyAnswerKey, normalizeOptions, questionInputSchema, QUESTION_TYPES, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
+import { questionInputSchema, QUESTION_TYPES, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
+import { questionBankRevisionData } from '../modules/quiz/question-bank-sync.service';
 
 export const questionBankRouter = Router();
 questionBankRouter.use(authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]));
@@ -17,6 +18,7 @@ export const questionBankQuerySchema = z.object({
   topic_id: z.string().uuid().optional(),
   learning_outcome_id: z.string().uuid().optional(),
   owner_id: z.string().uuid().optional(),
+  scope: z.enum(['available', 'mine', 'shared']).default('available'),
   cursor: z.string().uuid().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(30),
   sort: z.enum(['UPDATED_DESC', 'CREATED_DESC', 'TITLE_ASC']).default('UPDATED_DESC'),
@@ -36,26 +38,14 @@ async function assertCourseOwner(courseId: string, req: AuthenticatedRequest) {
   }
 }
 
-function revisionData(input: z.infer<typeof questionInputSchema>, version: number) {
-  const options = normalizeOptions(input.options);
-  const answerKey = input.answer_key || buildLegacyAnswerKey(input.type, input.correct_answer, options) || {};
-  return {
-    version,
-    type: input.type,
-    content: input.content,
-    content_blocks: input.content_blocks as Prisma.InputJsonValue | undefined,
-    options: options as Prisma.InputJsonValue,
-    interaction_config: (input.interaction_config || {}) as Prisma.InputJsonValue,
-    answer_key: answerKey as Prisma.InputJsonValue,
-    grading_config: (input.grading_config || {}) as Prisma.InputJsonValue,
-    explanation: input.explanation,
-    points: input.points,
-    topic_id: input.topic_id,
-    learning_outcome_id: input.learning_outcome_id,
-    bloom_level: input.bloom_level,
-    difficulty: input.difficulty,
-    tags: (input.tags || []) as Prisma.InputJsonValue,
-  };
+export function questionBankScopeWhere(scope: 'available' | 'mine' | 'shared', userId: string): Prisma.Question_Bank_ItemsWhereInput {
+  if (scope === 'mine') return { owner_id: userId };
+  if (scope === 'shared') return { owner_id: { not: userId } };
+  return {};
+}
+
+export function canManageQuestionBankItem(role: Role, userId: string, ownerId: string): boolean {
+  return role === Role.ADMIN || userId === ownerId;
 }
 
 questionBankRouter.get('/', async (req: AuthenticatedRequest, res) => {
@@ -73,7 +63,7 @@ questionBankRouter.get('/', async (req: AuthenticatedRequest, res) => {
     const where: Prisma.Question_Bank_ItemsWhereInput = {
       course_id: courseId,
       is_archived: false,
-      ...(query.owner_id ? { owner_id: query.owner_id } : {}),
+      ...(query.owner_id ? { owner_id: query.owner_id } : questionBankScopeWhere(query.scope, req.user!.id)),
       ...(query.search ? { OR: [
         { title: { contains: query.search, mode: 'insensitive' } },
         { revisions: { some: { content: { contains: query.search, mode: 'insensitive' } } } },
@@ -111,6 +101,9 @@ questionBankRouter.post('/bulk', async (req: AuthenticatedRequest, res) => {
       include: { revisions: { orderBy: { version: 'desc' }, take: 1 } },
     });
     if (items.length !== new Set(body.ids).size) return res.status(404).json({ success: false, message: 'Một hoặc nhiều câu hỏi không tồn tại trong khóa học.' });
+    if (items.some((item) => !canManageQuestionBankItem(req.user!.role, req.user!.id, item.owner_id))) {
+      return res.status(403).json({ success: false, message: 'Bạn chỉ có thể thay đổi câu hỏi do mình sở hữu.' });
+    }
     if (body.action === 'ARCHIVE') {
       await prisma.question_Bank_Items.updateMany({ where: { id: { in: body.ids }, course_id: body.course_id }, data: { is_archived: true } });
       return res.json({ success: true, data: { affected: items.length } });
@@ -163,7 +156,7 @@ questionBankRouter.post('/', async (req: AuthenticatedRequest, res) => {
         course_id: body.course_id,
         owner_id: req.user!.id,
         title: body.title,
-        revisions: { create: revisionData(body.question, 1) },
+        revisions: { create: questionBankRevisionData(body.question, 1) },
       },
       include: { revisions: true },
     });
@@ -191,13 +184,14 @@ questionBankRouter.put('/:id', async (req: AuthenticatedRequest, res) => {
     const existing = await prisma.question_Bank_Items.findUnique({ where: { id: req.params.id } });
     if (!existing) return res.status(404).json({ success: false, message: 'Question bank item not found.' });
     await assertCourseOwner(existing.course_id, req);
+    if (!canManageQuestionBankItem(req.user!.role, req.user!.id, existing.owner_id)) return res.status(403).json({ success: false, message: 'Bạn chỉ có thể sửa câu hỏi do mình sở hữu.' });
     const version = existing.current_version + 1;
     const item = await prisma.question_Bank_Items.update({
       where: { id: existing.id },
       data: {
         title: body.title,
         current_version: version,
-        revisions: { create: revisionData(body.question, version) },
+        revisions: { create: questionBankRevisionData(body.question, version) },
       },
       include: { revisions: { orderBy: { version: 'desc' }, take: 1 } },
     });
@@ -213,6 +207,7 @@ questionBankRouter.delete('/:id', async (req: AuthenticatedRequest, res) => {
   if (!existing) return res.status(404).json({ success: false, message: 'Question bank item not found.' });
   try {
     await assertCourseOwner(existing.course_id, req);
+    if (!canManageQuestionBankItem(req.user!.role, req.user!.id, existing.owner_id)) return res.status(403).json({ success: false, message: 'Bạn chỉ có thể lưu trữ câu hỏi do mình sở hữu.' });
     await prisma.question_Bank_Items.update({ where: { id: existing.id }, data: { is_archived: true } });
     return res.json({ success: true });
   } catch (error: any) {

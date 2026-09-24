@@ -8,6 +8,7 @@ import { buildLegacyAnswerKey, normalizeOptions, questionInputSchema, toLegacyCo
 import { canManageCourseQuizzes, hasRetroactiveGradingCorrection, quizUpdateSchema, quizVisibilityWhere } from '../modules/quiz/quiz-update.validation';
 import { createQuizVersionWithClient, ensureQuizVersion } from '../modules/quiz/quiz-version.service';
 import { regradeSubmittedAttempts } from '../modules/quiz/attempt.service';
+import { ensureQuestionBankRevision } from '../modules/quiz/question-bank-sync.service';
 
 const router = Router();
 
@@ -635,6 +636,15 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
     if (preparedQuestions) {
       const retainedIds: string[] = [];
       for (const { question, index, options, answerKey } of preparedQuestions) {
+        const previousQuestion = question.id ? existingQuestions.get(question.id) : undefined;
+        const bankRevisionId = await ensureQuestionBankRevision(tx, {
+          courseId: id,
+          ownerId: req.user!.id,
+          quizTitle: updateData.title || quiz.title,
+          orderIndex: question.order_index ?? index,
+          question,
+          existingRevisionId: question.bank_revision_id || previousQuestion?.bank_revision_id,
+        });
         const data = {
           content: question.content.trim(),
           content_blocks: question.content_blocks as Prisma.InputJsonValue | undefined,
@@ -647,7 +657,7 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
           explanation: question.explanation?.trim() || null,
           points: question.points,
           order_index: question.order_index ?? index,
-          bank_revision_id: question.bank_revision_id,
+          bank_revision_id: bankRevisionId,
           topic_id: question.topic_id,
           learning_outcome_id: question.learning_outcome_id,
           bloom_level: question.bloom_level,

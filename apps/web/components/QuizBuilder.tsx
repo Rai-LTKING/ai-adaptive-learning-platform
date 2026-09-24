@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowLeft, ArrowRight, BookCopy, Check, CheckCircle2, FileUp, Loader2, Plus, Save, Send, Settings2 } from 'lucide-react';
 import { ApiError, fetchApi, parseQuizFileApi } from '../lib/api';
+import { validateQuizBuilderStep } from '../lib/quiz-builder-validation';
 import { createEmptyQuestion, hasQuestionContent, normalizeQuestionDraft, QuestionDraft, serializeAnswerCorrectionState, serializeQuestionDraft } from '../lib/quiz-types';
 import QuestionBankPicker from './QuestionBankPicker';
 import QuestionContentRenderer from './QuestionContentRenderer';
@@ -69,26 +70,21 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
   const [revision, setRevision] = useState(0);
   const [correctionReason, setCorrectionReason] = useState('');
   const [showTemplateDialog, setShowTemplateDialog] = useState(false);
+  const [stepIssues, setStepIssues] = useState<string[]>([]);
   const hydrated = useRef(!initialQuizId);
   const savedAnswerStates = useRef(new Map<string, string>());
   const saveInFlight = useRef(false);
   const pendingSave = useRef(false);
+  const revisionRef = useRef(0);
+  const lastSavedRevision = useRef(0);
+  const saveDraftRef = useRef<(showValidation?: boolean) => Promise<string | null>>(async () => null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const isPublished = status === 'PUBLISHED';
   const isLocked = false;
   const meaningfulQuestions = useMemo(() => questions.filter(hasQuestionContent), [questions]);
   const totalPoints = meaningfulQuestions.reduce((sum, question) => sum + Number(question.points || 0), 0);
-  const reviewIssues = useMemo(() => {
-    const issues: string[] = [];
-    if (settings.title.trim().length < 3) issues.push('Tiêu đề phải có ít nhất 3 ký tự.');
-    if (!meaningfulQuestions.length) issues.push('Quiz phải có ít nhất một câu hỏi.');
-    if (settings.startDate && settings.dueDate && new Date(settings.startDate) >= new Date(settings.dueDate)) issues.push('Thời gian đóng phải sau thời gian mở.');
-    questions.forEach((question, index) => {
-      if (hasQuestionContent(question) && Number(question.points) <= 0) issues.push(`Câu ${index + 1} phải có điểm lớn hơn 0.`);
-    });
-    return issues;
-  }, [meaningfulQuestions.length, questions, settings]);
+  const reviewIssues = useMemo(() => validateQuizBuilderStep(3, settings, questions), [questions, settings]);
 
   useEffect(() => {
     if (!initialQuizId) return;
@@ -133,6 +129,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
       return null;
     }
     if (saveInFlight.current) { pendingSave.current = true; return quizId || null; }
+    const submittedRevision = revisionRef.current;
     saveInFlight.current = true; setSaveState('saving'); setSaveMessage('');
     try {
       let currentId = quizId;
@@ -144,33 +141,54 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
       }
       const updateResponse = await fetchApi(`/courses/${courseId}/quizzes/${currentId}`, { method: 'PUT', body: JSON.stringify(payload()) });
       const persistedQuestions = (updateResponse.data.quiz?.questions || []).map(normalizeQuestionDraft);
-      setQuestions(persistedQuestions);
       savedAnswerStates.current = new Map(persistedQuestions.flatMap((question: QuestionDraft) => question.id ? [[question.id, serializeAnswerCorrectionState(question)] as const] : []));
-      setCorrectionReason('');
-      setLastSavedAt(new Date()); setSaveState('saved');
+      lastSavedRevision.current = submittedRevision;
+      if (revisionRef.current === submittedRevision) {
+        setQuestions(persistedQuestions);
+        setCorrectionReason('');
+        setLastSavedAt(new Date()); setSaveState('saved');
+      } else {
+        setSaveState('idle');
+      }
       return currentId;
     } catch (error: any) {
       setSaveState('error'); setSaveMessage(error.message || 'Không thể lưu bản nháp.'); return null;
     } finally {
       saveInFlight.current = false;
-      if (pendingSave.current) { pendingSave.current = false; setRevision((value) => value + 1); }
+      if (pendingSave.current) { pendingSave.current = false; window.setTimeout(() => { void saveDraftRef.current(false); }, 0); }
     }
   }, [correctionReason, courseId, hasAnswerCorrection, meaningfulQuestions, payload, quizId, settings.title]);
 
-  useEffect(() => {
-    if (!hydrated.current || settings.title.trim().length < 3 || (hasAnswerCorrection && correctionReason.trim().length < 10)) return;
-    const timer = window.setTimeout(() => { void saveDraft(false); }, 1000);
-    return () => window.clearTimeout(timer);
-  }, [revision, settings, questions, correctionReason, hasAnswerCorrection, saveDraft]);
+  saveDraftRef.current = saveDraft;
 
-  const updateSettings = <K extends keyof Settings>(key: K, value: Settings[K]) => setSettings((current) => ({ ...current, [key]: value }));
-  const updateQuestion = (index: number, question: QuestionDraft) => setQuestions((current) => current.map((item, itemIndex) => itemIndex === index ? question : item));
-  const addQuestions = (items: QuestionDraft[]) => { setQuestions((current) => [...current.filter(hasQuestionContent), ...items]); setSource('editor'); setSelectedIndex(Math.max(0, meaningfulQuestions.length)); };
+  useEffect(() => {
+    if (!revision || revision === lastSavedRevision.current || !hydrated.current) return;
+    const timer = window.setTimeout(() => {
+      if (revision !== lastSavedRevision.current) void saveDraftRef.current(false);
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [revision]);
+
+  const markDirty = () => { revisionRef.current += 1; setRevision(revisionRef.current); setStepIssues([]); };
+  const updateSettings = <K extends keyof Settings>(key: K, value: Settings[K]) => { setSettings((current) => ({ ...current, [key]: value })); markDirty(); };
+  const updateQuestion = (index: number, question: QuestionDraft) => { setQuestions((current) => current.map((item, itemIndex) => itemIndex === index ? question : item)); markDirty(); };
+  const addQuestions = (items: QuestionDraft[]) => { setQuestions((current) => [...current.filter(hasQuestionContent), ...items]); setSource('editor'); setSelectedIndex(Math.max(0, meaningfulQuestions.length)); markDirty(); };
   const removeQuestion = (index: number) => {
     const question = questions[index];
     if (question && hasQuestionContent(question) && !window.confirm(isPublished ? 'Câu hỏi sẽ bị loại khỏi version mới. Các lượt làm cũ vẫn giữ câu này. Tiếp tục?' : 'Xóa câu hỏi này?')) return;
     setQuestions((current) => current.filter((_, itemIndex) => itemIndex !== index));
     setSelectedIndex((current) => Math.max(0, Math.min(current, questions.length - 2)));
+    markDirty();
+  };
+
+  const goToStep = (target: number) => {
+    if (target <= step) { setStepIssues([]); setStep(target); return; }
+    const issues = [
+      ...(target > 1 ? validateQuizBuilderStep(1, settings, questions) : []),
+      ...(target > 2 ? validateQuizBuilderStep(2, settings, questions) : []),
+    ];
+    if (issues.length) { setStepIssues(Array.from(new Set(issues))); return; }
+    setStepIssues([]); setStep(target);
   };
 
   const importFile = async (file?: File) => {
@@ -185,13 +203,13 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
   };
 
   const publish = async () => {
-    if (reviewIssues.length) return;
+    if (reviewIssues.length) { setStepIssues(reviewIssues); return; }
     setPublishing(true); setSaveMessage('');
     try {
       const currentId = await saveDraft(true);
       if (!currentId) return;
       await fetchApi(`/quizzes/${currentId}/publish`, { method: 'POST', body: JSON.stringify({}) });
-      setStatus('PUBLISHED'); router.push(`/courses/${courseId}?tab=quizzes`); router.refresh();
+      setStatus('PUBLISHED'); router.replace(`/courses/${courseId}?tab=quizzes`); router.refresh();
     } catch (error: any) {
       const apiError = error as ApiError;
       const details = apiError.details as { issues?: Array<{ questionNumber: number; message: string }> } | undefined;
@@ -200,8 +218,15 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
   };
 
   const openTemplateDialog = async () => {
+    if (reviewIssues.length) { setStepIssues(reviewIssues); return; }
     const currentId = await saveDraft(true);
     if (currentId) setShowTemplateDialog(true);
+  };
+
+  const savePublishedVersion = async () => {
+    if (reviewIssues.length) { setStepIssues(reviewIssues); return; }
+    const currentId = await saveDraft(true);
+    if (currentId) { router.replace(`/courses/${courseId}?tab=quizzes`); router.refresh(); }
   };
 
   if (loading) return <main className="min-h-screen grid place-items-center bg-slate-50"><Loader2 className="w-8 h-8 animate-spin text-brand-600" /></main>;
@@ -216,9 +241,10 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
     </header>
 
     <div className="max-w-[1500px] mx-auto p-4 sm:p-6 space-y-5">
-      <nav aria-label="Các bước tạo quiz" className="grid grid-cols-3 rounded-2xl border bg-white overflow-hidden">{[['1', 'Thiết lập'], ['2', 'Câu hỏi'], ['3', 'Rà soát & phát hành']].map(([number, label], index) => <button key={number} type="button" onClick={() => setStep(index + 1)} className={`p-3 text-xs sm:text-sm font-bold border-r last:border-r-0 ${step === index + 1 ? 'bg-brand-50 text-brand-700' : 'text-slate-500'}`}><span className="hidden sm:inline mr-2">{number}.</span>{label}</button>)}</nav>
+      <nav aria-label="Các bước tạo quiz" className="grid grid-cols-3 rounded-2xl border bg-white overflow-hidden">{[['1', 'Thiết lập'], ['2', 'Câu hỏi'], ['3', 'Rà soát & phát hành']].map(([number, label], index) => <button key={number} type="button" onClick={() => goToStep(index + 1)} className={`p-3 text-xs sm:text-sm font-bold border-r last:border-r-0 ${step === index + 1 ? 'bg-brand-50 text-brand-700' : 'text-slate-500'}`}><span className="hidden sm:inline mr-2">{number}.</span>{label}</button>)}</nav>
+      {stepIssues.length > 0 && <div role="alert" className="p-4 rounded-xl border border-amber-200 bg-amber-50 text-sm text-amber-800"><strong>Hãy hoàn thiện bước hiện tại trước khi tiếp tục:</strong><ul className="mt-2 list-disc pl-5 space-y-1">{stepIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul></div>}
       {saveState === 'error' && saveMessage && <div role="alert" className="p-3 rounded-xl border border-rose-200 bg-rose-50 text-sm text-rose-700 flex gap-2"><AlertCircle className="w-5 h-5 shrink-0" />{saveMessage}</div>}
-      {isPublished && hasAnswerCorrection && <label className="block rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm font-bold text-amber-950">Lý do đính chính đáp án<textarea rows={2} value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} placeholder="Mô tả lỗi đáp án và lý do cần chấm lại các bài đã nộp (ít nhất 10 ký tự)" className="mt-2 w-full rounded-xl border border-amber-300 bg-white px-3 py-2 font-normal" /><span className="mt-1 block text-xs font-normal">Khi lưu, hệ thống sẽ chấm lại các lượt đã nộp và thông báo nếu điểm thay đổi.</span></label>}
+      {isPublished && hasAnswerCorrection && <label className="block rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm font-bold text-amber-950">Lý do đính chính đáp án<textarea rows={2} value={correctionReason} onChange={(event) => { setCorrectionReason(event.target.value); markDirty(); }} placeholder="Mô tả lỗi đáp án và lý do cần chấm lại các bài đã nộp (ít nhất 10 ký tự)" className="mt-2 w-full rounded-xl border border-amber-300 bg-white px-3 py-2 font-normal" /><span className="mt-1 block text-xs font-normal">Khi lưu, hệ thống sẽ chấm lại các lượt đã nộp và thông báo nếu điểm thay đổi.</span></label>}
 
       {step === 1 && <section className="max-w-4xl mx-auto rounded-3xl border bg-white p-5 sm:p-8 space-y-5">
         <div><h2 className="text-xl font-black">Thiết lập cơ bản</h2><p className="text-sm text-slate-500">Các tùy chọn thường dùng được đặt trước; cấu hình nâng cao có thể mở khi cần.</p></div>
@@ -231,17 +257,17 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
       {step === 2 && <section className="space-y-3">
         <div className="flex flex-wrap gap-2"><button type="button" onClick={() => setSource('editor')} className={`px-4 py-2 rounded-xl text-xs font-bold border ${source === 'editor' ? 'bg-slate-900 text-white' : 'bg-white'}`}>Soạn trực tiếp</button><button type="button" onClick={() => setSource('bank')} className={`px-4 py-2 rounded-xl text-xs font-bold border ${source === 'bank' ? 'bg-indigo-600 text-white' : 'bg-white'}`}>Chọn từ ngân hàng</button><button type="button" disabled={isLocked} onClick={() => fileRef.current?.click()} className="px-4 py-2 rounded-xl text-xs font-bold border bg-white flex gap-1"><FileUp className="w-4 h-4" /> Import tệp</button><input ref={fileRef} type="file" accept=".docx,.txt,.csv,.json" className="hidden" onChange={(event) => void importFile(event.target.files?.[0])} /></div>
         {source === 'bank' ? <div className="rounded-3xl border bg-white overflow-hidden"><QuestionBankPicker courseId={courseId} onAdd={addQuestions} /></div> : <div className="grid lg:grid-cols-[230px_minmax(0,1fr)_minmax(300px,0.8fr)] gap-4 items-start">
-          <aside className="rounded-2xl border bg-white p-3 lg:sticky lg:top-24"><div className="flex items-center justify-between mb-2"><strong className="text-sm">Câu hỏi</strong><button type="button" disabled={isLocked} onClick={() => { setQuestions((items) => [...items, createEmptyQuestion()]); setSelectedIndex(questions.length); }} className="p-1.5 rounded-lg bg-brand-50 text-brand-700 disabled:opacity-40" aria-label="Thêm câu hỏi"><Plus className="w-4 h-4" /></button></div><div className="space-y-1 max-h-[65vh] overflow-y-auto">{questions.map((question, index) => <button type="button" key={question.id || index} onClick={() => setSelectedIndex(index)} className={`w-full p-2.5 rounded-xl text-left text-xs ${selectedIndex === index ? 'bg-brand-600 text-white' : 'hover:bg-slate-100'}`}><strong>Câu {index + 1}</strong><span className="block truncate opacity-75">{question.content || 'Chưa có nội dung'}</span></button>)}</div></aside>
-          <div>{questions.length > 0 ? <QuizQuestionEditorCard question={current} index={selectedIndex} totalQuestions={questions.length} layout="create" contentLocked={false} onChange={(question) => updateQuestion(selectedIndex, question)} onRemove={() => removeQuestion(selectedIndex)} /> : <div className="rounded-3xl border-2 border-dashed bg-white p-10 text-center"><p className="font-bold text-slate-700">Quiz chưa có câu hỏi</p><p className="mt-1 text-sm text-slate-500">Bạn có thể tạo câu mới, chọn từ ngân hàng hoặc import.</p><button type="button" onClick={() => { setQuestions([createEmptyQuestion()]); setSelectedIndex(0); }} className="mt-4 px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-bold"><Plus className="inline w-4 h-4" /> Thêm câu hỏi</button></div>}</div>
+          <aside className="rounded-2xl border bg-white p-3 lg:sticky lg:top-24"><div className="flex items-center justify-between mb-2"><strong className="text-sm">Câu hỏi</strong><button type="button" disabled={isLocked} onClick={() => { setQuestions((items) => [...items, createEmptyQuestion()]); setSelectedIndex(questions.length); markDirty(); }} className="p-1.5 rounded-lg bg-brand-50 text-brand-700 disabled:opacity-40" aria-label="Thêm câu hỏi"><Plus className="w-4 h-4" /></button></div><div className="space-y-1 max-h-[65vh] overflow-y-auto">{questions.map((question, index) => <button type="button" key={question.id || index} onClick={() => setSelectedIndex(index)} className={`w-full p-2.5 rounded-xl text-left text-xs ${selectedIndex === index ? 'bg-brand-600 text-white' : 'hover:bg-slate-100'}`}><strong>Câu {index + 1}</strong><span className="block truncate opacity-75">{question.content || 'Chưa có nội dung'}</span></button>)}</div></aside>
+          <div>{questions.length > 0 ? <QuizQuestionEditorCard question={current} index={selectedIndex} totalQuestions={questions.length} layout="create" contentLocked={false} onChange={(question) => updateQuestion(selectedIndex, question)} onRemove={() => removeQuestion(selectedIndex)} /> : <div className="rounded-3xl border-2 border-dashed bg-white p-10 text-center"><p className="font-bold text-slate-700">Quiz chưa có câu hỏi</p><p className="mt-1 text-sm text-slate-500">Bạn có thể tạo câu mới, chọn từ ngân hàng hoặc import.</p><button type="button" onClick={() => { setQuestions([createEmptyQuestion()]); setSelectedIndex(0); markDirty(); }} className="mt-4 px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-bold"><Plus className="inline w-4 h-4" /> Thêm câu hỏi</button></div>}</div>
           <aside className="rounded-2xl border bg-white p-5 lg:sticky lg:top-24"><p className="text-[11px] font-black uppercase tracking-wide text-slate-500 mb-3">Xem trước cho sinh viên</p>{questions.length > 0 ? <><QuestionContentRenderer content={current.content} blocks={current.content_blocks} /><div className="mt-4"><QuestionResponseInput question={previewQuestion(current)} value={previewValue} onChange={setPreviewValue} /></div></> : <p className="text-sm text-slate-400">Thêm câu hỏi để xem trước.</p>}</aside>
         </div>}
       </section>}
 
-      {step === 3 && <section className="max-w-5xl mx-auto grid md:grid-cols-[1fr_320px] gap-5"><div className="rounded-3xl border bg-white p-6 space-y-5"><div><h2 className="text-xl font-black">{isPublished ? 'Rà soát version mới' : 'Rà soát trước khi phát hành'}</h2><p className="text-sm text-slate-500">Kiểm tra cấu hình, câu hỏi và tổng điểm. API sẽ xác thực hợp đồng của cả 18 loại.</p></div>{reviewIssues.length ? <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4"><strong className="text-sm text-amber-900">Cần hoàn thiện</strong><ul className="mt-2 list-disc pl-5 text-sm text-amber-800 space-y-1">{reviewIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul></div> : <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-800 flex gap-2"><CheckCircle2 className="w-5 h-5" /><span className="text-sm font-bold">{isPublished ? 'Version mới hợp lệ để lưu.' : 'Đã sẵn sàng để phát hành.'}</span></div>}<div className="divide-y border rounded-2xl">{meaningfulQuestions.map((question, index) => <button type="button" key={question.id || index} onClick={() => { setSelectedIndex(index); setStep(2); }} className="w-full p-3 flex items-center justify-between text-left hover:bg-slate-50"><span className="text-sm font-bold truncate">{index + 1}. {question.content || question.type}</span><span className="text-xs text-slate-500 shrink-0 ml-2">{question.points} điểm</span></button>)}</div></div><aside className="rounded-3xl border bg-white p-6 h-fit space-y-4"><Summary label="Trạng thái" value={status === 'DRAFT' ? 'Bản nháp' : 'Đã phát hành'} /><Summary label="Số câu" value={String(meaningfulQuestions.length)} /><Summary label="Tổng điểm" value={String(totalPoints)} /><Summary label="Thời gian" value={`${settings.timeLimit} phút`} />{isPublished ? <button type="button" disabled={saveState === 'saving' || reviewIssues.length > 0} onClick={() => void saveDraft(true)} className="w-full px-4 py-3 bg-brand-600 text-white rounded-xl font-black flex items-center justify-center gap-2 disabled:opacity-40"><Save className="w-4 h-4" /> Lưu version mới</button> : <button type="button" disabled={publishing || saveState === 'saving' || reviewIssues.length > 0} onClick={() => void publish()} className="w-full px-4 py-3 bg-emerald-600 text-white rounded-xl font-black flex items-center justify-center gap-2 disabled:opacity-40">{publishing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Phát hành quiz</button>}<button type="button" onClick={() => void openTemplateDialog()} className="w-full px-4 py-3 border rounded-xl font-bold flex items-center justify-center gap-2"><BookCopy className="w-4 h-4" /> Lưu vào ngân hàng đề</button></aside></section>}
+      {step === 3 && <section className="max-w-5xl mx-auto grid md:grid-cols-[1fr_320px] gap-5"><div className="rounded-3xl border bg-white p-6 space-y-5"><div><h2 className="text-xl font-black">{isPublished ? 'Rà soát version mới' : 'Rà soát trước khi phát hành'}</h2><p className="text-sm text-slate-500">Kiểm tra cấu hình, câu hỏi và tổng điểm. API sẽ xác thực hợp đồng của cả 18 loại.</p></div>{reviewIssues.length ? <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4"><strong className="text-sm text-amber-900">Cần hoàn thiện</strong><ul className="mt-2 list-disc pl-5 text-sm text-amber-800 space-y-1">{reviewIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul></div> : <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-800 flex gap-2"><CheckCircle2 className="w-5 h-5" /><span className="text-sm font-bold">{isPublished ? 'Version mới hợp lệ để lưu.' : 'Đã sẵn sàng để phát hành.'}</span></div>}<div className="divide-y border rounded-2xl">{meaningfulQuestions.map((question, index) => <button type="button" key={question.id || index} onClick={() => { setSelectedIndex(index); setStep(2); }} className="w-full p-3 flex items-center justify-between text-left hover:bg-slate-50"><span className="text-sm font-bold truncate">{index + 1}. {question.content || question.type}</span><span className="text-xs text-slate-500 shrink-0 ml-2">{question.points} điểm</span></button>)}</div></div><aside className="rounded-3xl border bg-white p-6 h-fit space-y-4"><Summary label="Trạng thái" value={status === 'DRAFT' ? 'Bản nháp' : 'Đã phát hành'} /><Summary label="Số câu" value={String(meaningfulQuestions.length)} /><Summary label="Tổng điểm" value={String(totalPoints)} /><Summary label="Thời gian" value={`${settings.timeLimit} phút`} />{isPublished ? <button type="button" disabled={saveState === 'saving' || reviewIssues.length > 0} onClick={() => void savePublishedVersion()} className="w-full px-4 py-3 bg-brand-600 text-white rounded-xl font-black flex items-center justify-center gap-2 disabled:opacity-40"><Save className="w-4 h-4" /> Lưu version mới</button> : <button type="button" disabled={publishing || saveState === 'saving' || reviewIssues.length > 0} onClick={() => void publish()} className="w-full px-4 py-3 bg-emerald-600 text-white rounded-xl font-black flex items-center justify-center gap-2 disabled:opacity-40">{publishing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Phát hành quiz</button>}<button type="button" onClick={() => void openTemplateDialog()} className="w-full px-4 py-3 border rounded-xl font-bold flex items-center justify-center gap-2"><BookCopy className="w-4 h-4" /> Lưu vào ngân hàng đề</button></aside></section>}
 
-      <div className="flex justify-between"><button type="button" disabled={step === 1} onClick={() => setStep((value) => Math.max(1, value - 1))} className="px-4 py-2 border bg-white rounded-xl text-sm font-bold disabled:opacity-30"><ArrowLeft className="inline w-4 h-4" /> Quay lại</button><button type="button" disabled={step === 3} onClick={() => setStep((value) => Math.min(3, value + 1))} className="px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-bold disabled:opacity-30">Tiếp tục <ArrowRight className="inline w-4 h-4" /></button></div>
+      <div className="flex justify-between"><button type="button" disabled={step === 1} onClick={() => goToStep(Math.max(1, step - 1))} className="px-4 py-2 border bg-white rounded-xl text-sm font-bold disabled:opacity-30"><ArrowLeft className="inline w-4 h-4" /> Quay lại</button>{step < 3 && <button type="button" onClick={() => goToStep(step + 1)} className="px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-bold">Tiếp tục <ArrowRight className="inline w-4 h-4" /></button>}</div>
     </div>
-    <QuizTemplateSaveDialog open={showTemplateDialog} onClose={() => setShowTemplateDialog(false)} quizId={quizId} defaultTitle={settings.title} onSaved={(_, updated) => { setSaveState('saved'); setSaveMessage(updated ? 'Đã tạo version mới trong ngân hàng đề.' : 'Đã lưu vào ngân hàng đề.'); }} onError={(message) => { setSaveState('error'); setSaveMessage(message); }} />
+    <QuizTemplateSaveDialog open={showTemplateDialog} onClose={() => setShowTemplateDialog(false)} quizId={quizId} defaultTitle={settings.title} onSaved={() => { setShowTemplateDialog(false); router.replace(`/courses/${courseId}?tab=quizzes`); router.refresh(); }} onError={(message) => { setSaveState('error'); setSaveMessage(message); }} />
   </main>;
 }
 

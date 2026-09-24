@@ -9,7 +9,7 @@ import { createQuizXmlSnapshot, createUploadedQuizXmlSnapshot, downloadXmlSnapsh
 import { inspectQuizTemplateXml } from '../modules/quiz/quiz-template.service';
 import { parseQuizPackageXml } from '../modules/quiz/quiz-xml.service';
 import { toLegacyCorrectAnswer } from '../modules/quiz/question.types';
-import { canManageQuizTemplate } from '../modules/quiz/quiz-template.authorization';
+import { canManageQuizTemplate, quizTemplateScopeWhere } from '../modules/quiz/quiz-template.authorization';
 import { classifyQuizTemplateUploadError } from '../modules/quiz/quiz-template-upload';
 
 export const quizTemplateRouter = Router();
@@ -76,11 +76,9 @@ quizTemplateRouter.get('/', async (req: AuthenticatedRequest, res) => {
   const scope = String(req.query.scope || 'available');
   const search = String(req.query.search || '').trim();
   const visibility = req.query.visibility ? String(req.query.visibility) : undefined;
-  const where: any = { status: 'ACTIVE' };
-
-  if (scope === 'mine') where.owner_id = user.id;
-  else if (scope === 'shared') where.access_entries = { some: { grantee_id: user.id, revoked_at: null } };
-  else where.OR = [{ owner_id: user.id }, { visibility: 'PUBLIC' }, { access_entries: { some: { grantee_id: user.id, revoked_at: null } } }];
+  const sort = String(req.query.sort || 'UPDATED_DESC');
+  const normalizedScope = ['mine', 'shared'].includes(scope) ? scope as 'mine' | 'shared' : 'available';
+  const where: any = { status: 'ACTIVE', ...quizTemplateScopeWhere(normalizedScope, user.id) };
   if (visibility && ['PRIVATE', 'RESTRICTED', 'PUBLIC'].includes(visibility)) where.visibility = visibility;
   if (search) {
     const searchFilter = [
@@ -89,7 +87,7 @@ quizTemplateRouter.get('/', async (req: AuthenticatedRequest, res) => {
       { subject: { contains: search, mode: 'insensitive' } },
       { owner: { full_name: { contains: search, mode: 'insensitive' } } },
     ];
-    where.AND = [{ OR: searchFilter }];
+    where.AND = [...(where.AND || []), { OR: searchFilter }];
   }
 
   const templates = await prisma.shared_Quiz_Templates.findMany({
@@ -98,7 +96,7 @@ quizTemplateRouter.get('/', async (req: AuthenticatedRequest, res) => {
       owner: { select: { id: true, full_name: true, avatar_url: true, department: true } },
       versions: { orderBy: { version: 'desc' }, take: 1, select: { id: true, version: true, question_count: true, total_points: true, created_at: true } },
     },
-    orderBy: { updated_at: 'desc' },
+    orderBy: sort === 'TITLE_ASC' ? { title: 'asc' } : sort === 'CREATED_DESC' ? { created_at: 'desc' } : { updated_at: 'desc' },
     take: 100,
   });
   return res.json({ success: true, data: { templates } });
