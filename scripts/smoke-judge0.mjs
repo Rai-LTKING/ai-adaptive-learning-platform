@@ -1,18 +1,21 @@
 import dotenv from 'dotenv';
 
-dotenv.config();
 dotenv.config({ path: 'services/lms-api/.env' });
+dotenv.config();
 if (!process.env.JUDGE0_URL) {
   throw new Error('JUDGE0_URL is missing from LMS API configuration. Set it to a working Judge0 endpoint before accepting Code submissions.');
 }
 const baseUrl = process.env.JUDGE0_URL.replace(/\/$/, '');
+const headers = { 'Content-Type': 'application/json' };
+if (process.env.JUDGE0_API_KEY) headers['X-RapidAPI-Key'] = process.env.JUDGE0_API_KEY;
+if (process.env.JUDGE0_API_HOST) headers['X-RapidAPI-Host'] = process.env.JUDGE0_API_HOST;
 const encode = (value) => Buffer.from(value, 'utf8').toString('base64');
 const decode = (value) => value ? Buffer.from(value, 'base64').toString('utf8') : '';
 
 async function request(path, init) {
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+    headers: { ...headers, ...(init?.headers || {}) },
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) throw new Error(`Judge0 ${path} returned HTTP ${response.status}.`);
