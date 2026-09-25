@@ -1,4 +1,4 @@
-import { EnrollmentStatus } from '@prisma/client';
+import { EnrollmentStatus, Prisma } from '@prisma/client';
 import { prisma } from '../prisma';
 import { submittedQuizStatuses, summarizeCourseProgress } from './course-progress.utils';
 
@@ -20,13 +20,13 @@ export interface CourseProgressResult {
  * Every learning item (lesson, assignment, quiz) has equal weight in progress percentage.
  * Example: 1 lesson, 1 assignment, 1 quiz -> each is 33.3%, total 100%.
  */
-export async function recalculateCourseProgress(userId: string, courseId: string): Promise<CourseProgressResult> {
+export async function recalculateCourseProgress(userId: string, courseId: string, database: Prisma.TransactionClient = prisma): Promise<CourseProgressResult> {
   // 1. Total & completed lessons
-  const totalLessons = await prisma.lessons.count({
+  const totalLessons = await database.lessons.count({
     where: { course_id: courseId },
   });
 
-  const completedLessons = await prisma.lesson_Completions.count({
+  const completedLessons = await database.lesson_Completions.count({
     where: {
       user_id: userId,
       lesson: { course_id: courseId },
@@ -34,11 +34,11 @@ export async function recalculateCourseProgress(userId: string, courseId: string
   });
 
   // 2. Total & completed assignments
-  const totalAssignments = await prisma.assignments.count({
+  const totalAssignments = await database.assignments.count({
     where: { course_id: courseId },
   });
 
-  const completedAssignments = await prisma.assignment_Submissions.count({
+  const completedAssignments = await database.assignment_Submissions.count({
     where: {
       user_id: userId,
       assignment: { course_id: courseId },
@@ -47,7 +47,7 @@ export async function recalculateCourseProgress(userId: string, courseId: string
   });
 
   // 3. Total & completed quizzes
-  const courseQuizzes = await prisma.quizzes.findMany({
+  const courseQuizzes = await database.quizzes.findMany({
     where: {
       status: 'PUBLISHED',
       OR: [
@@ -59,7 +59,7 @@ export async function recalculateCourseProgress(userId: string, courseId: string
   });
   const totalQuizzes = courseQuizzes.length;
 
-  const submittedAttempts = await prisma.quiz_Attempts.findMany({
+  const submittedAttempts = await database.quiz_Attempts.findMany({
     where: {
       user_id: userId,
       status: { in: submittedQuizStatuses },
@@ -78,7 +78,7 @@ export async function recalculateCourseProgress(userId: string, courseId: string
   });
 
   // 5. Update user's enrollment record
-  await prisma.enrollments.updateMany({
+  await database.enrollments.updateMany({
     where: {
       user_id: userId,
       course_id: courseId,

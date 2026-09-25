@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CODE_LANGUAGES, codeSubmissionSchema, defaultQuestionContract, legacyAnswerKey, legacyCorrectAnswer, MAX_CODE_SOURCE_BYTES, MAX_CODE_TEST_INPUT_BYTES, normalizeQuestionType, QUESTION_TYPES, questionContractSchema } from './index';
+import { CODE_LANGUAGES, codeJobSnapshotSchema, codeSubmissionSchema, defaultQuestionContract, legacyAnswerKey, legacyCorrectAnswer, MAX_CODE_SOURCE_BYTES, MAX_CODE_TEST_INPUT_BYTES, normalizeCodeOutput, normalizeQuestionType, QUESTION_TYPES, questionContractSchema } from './index';
 
 test('defines editor defaults for all 18 question types', () => {
   assert.equal(QUESTION_TYPES.length, 18);
@@ -48,4 +48,18 @@ test('Code contract accepts ten supported languages and enforces UTF-8 byte limi
   codeQuestion.grading.testCases[0] = { stdin: '2', expectedOutput: 'OK' };
   codeQuestion.grading.cpuLimitSeconds = 6;
   assert.equal(questionContractSchema.safeParse(codeQuestion).success, false);
+});
+
+test('Code job snapshot keeps source and hidden tests private to the worker contract', () => {
+  const parsed = codeJobSnapshotSchema.parse({ questionId: '00000000-0000-4000-8000-000000000001', points: 2, language: 'c', code: 'int main(){}', testCases: [{ stdin: '2', expectedOutput: 'YES', weight: 1, hidden: true }] });
+  assert.equal(parsed.cpuLimitSeconds, 3);
+  assert.equal(parsed.memoryLimitKb, 1048576);
+  assert.equal(parsed.testCases[0].hidden, true);
+  assert.equal(codeJobSnapshotSchema.safeParse({ ...parsed, language: 'ruby' }).success, false);
+});
+
+test('Code stdout comparison removes trailing whitespace without changing internal whitespace', () => {
+  assert.equal(normalizeCodeOutput('A  B  \r\nC\t\r\n\r\n'), 'A  B\nC');
+  assert.equal(normalizeCodeOutput('  A\n B'), '  A\n B');
+  assert.equal(normalizeCodeOutput('\n'), '');
 });

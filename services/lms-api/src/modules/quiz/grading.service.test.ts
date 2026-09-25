@@ -120,6 +120,7 @@ test('previously finalized Code scores survive unrelated regrading', () => {
   assert.equal(preserved.score, 5);
   assert.equal(preserved.isCorrect, true);
   assert.equal(preserved.requiresExternalGrading, false);
+  assert.equal(preserveFinalizedCodeGrade(pending, 'PENDING_MANUAL', { final_score: 5, is_correct: true }).score, 5);
   assert.equal(preserveFinalizedCodeGrade(pending, 'FAILED', { final_score: 5, is_correct: true }), pending);
   assert.equal(preserveFinalizedCodeGrade(pending, 'COMPLETED', { final_score: null, is_correct: null }), pending);
 });

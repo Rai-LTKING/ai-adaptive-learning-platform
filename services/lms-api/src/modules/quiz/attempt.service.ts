@@ -1,12 +1,13 @@
 import { AssessmentType, Prisma } from '@prisma/client';
 import { prisma } from '../../prisma';
 import { recalculateCourseProgress } from '../../services/course-progress.service';
-import { CODE_GRADING_UNAVAILABLE_MESSAGE, gradeQuestion, preserveFinalizedCodeGrade } from './grading.service';
+import { gradeQuestion, preserveFinalizedCodeGrade } from './grading.service';
 import { buildLegacyAnswerKey, normalizeOptions } from './question.types';
 import { assertQuizAvailable, evaluateQuizAvailability, hasLearningAccess, QuizAccessError } from './availability.service';
 import { ensureQuizVersion, isAnswerKeyCompatible, parseQuizVersionSnapshot, QuizVersionQuestion } from './quiz-version.service';
 import { createNotification } from '../../services/notification.service';
 import { displayedAttemptScore, groupByUser } from './regrade.utils';
+import { buildCodeJobSnapshot, parseCodeSubmission } from './code-grading.contract';
 
 function record(value: unknown): Record<string, any> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {};
@@ -80,9 +81,13 @@ export async function saveAttemptAnswers(attemptId: string, userId: string, answ
   });
   if (!attempt) throw Object.assign(new Error('Attempt not found.'), { status: 404 });
   if (attempt.status !== 'IN_PROGRESS') throw Object.assign(new Error('Only in-progress attempts can be updated.'), { status: 409 });
-  const allowed = new Set(questionsForAttempt(attempt).map((question) => question.id));
+  const allowed = new Map(questionsForAttempt(attempt).map((question) => [question.id, question]));
   const invalid = answers.find((answer) => !allowed.has(answer.questionId));
   if (invalid) throw Object.assign(new Error(`Question ${invalid.questionId} does not belong to this quiz.`), { status: 400 });
+  for (const answer of answers) {
+    const question = allowed.get(answer.questionId);
+    if (question?.type === 'CODE') parseCodeSubmission(answer.answer, question.interaction_config);
+  }
   await prisma.$transaction(answers.map((answer) => prisma.quiz_Attempt_Answers.upsert({
     where: { attempt_id_question_id: { attempt_id: attempt.id, question_id: answer.questionId } },
     update: { answer_payload: answer.answer === undefined ? Prisma.JsonNull : answer.answer as Prisma.InputJsonValue },
@@ -91,10 +96,10 @@ export async function saveAttemptAnswers(attemptId: string, userId: string, answ
   return prisma.quiz_Attempts.findUnique({ where: { id: attempt.id }, include: { answers: true } });
 }
 
-async function syncGradebookAndProgress(userId: string, quiz: any, score: number, isPassed: boolean) {
+export async function syncGradebookAndProgress(userId: string, quiz: any, score: number, isPassed: boolean, database: Prisma.TransactionClient = prisma) {
   const courseId = quiz.course_id || quiz.lesson?.course_id;
   if (!courseId) return null;
-  let assessment = await prisma.assessments.findFirst({ where: { quiz_id: quiz.id, course_id: courseId } });
+  let assessment = await database.assessments.findFirst({ where: { quiz_id: quiz.id, course_id: courseId } });
   if (!assessment) {
     const mapping: Record<string, { type: AssessmentType; weight: number }> = {
       PRACTICE: { type: AssessmentType.PRACTICE, weight: 0 },
@@ -103,39 +108,55 @@ async function syncGradebookAndProgress(userId: string, quiz: any, score: number
       REGULAR: { type: AssessmentType.REGULAR, weight: 20 },
     };
     const mapped = mapping[quiz.quiz_type] || mapping.REGULAR;
-    assessment = await prisma.assessments.create({ data: { course_id: courseId, quiz_id: quiz.id, title: quiz.title, type: mapped.type, weight: mapped.weight, max_score: 10, due_date: quiz.due_date } });
+    assessment = await database.assessments.create({ data: { course_id: courseId, quiz_id: quiz.id, title: quiz.title, type: mapped.type, weight: mapped.weight, max_score: 10, due_date: quiz.due_date } });
   }
-  const best = await prisma.quiz_Attempts.findFirst({ where: { quiz_id: quiz.id, user_id: userId, status: 'COMPLETED' }, orderBy: { score: 'desc' } });
+  const best = await database.quiz_Attempts.findFirst({ where: { quiz_id: quiz.id, user_id: userId, status: 'COMPLETED' }, orderBy: { score: 'desc' } });
   const gradeScore = Math.max(score, best?.score || 0);
-  await prisma.grades.upsert({
+  await database.grades.upsert({
     where: { assessment_id_user_id: { assessment_id: assessment.id, user_id: userId } },
     update: { score: gradeScore, feedback: `Quiz graded: ${gradeScore}/10.`, graded_at: new Date() },
     create: { assessment_id: assessment.id, user_id: userId, score: gradeScore, feedback: `Quiz graded: ${gradeScore}/10.` },
   });
   if (quiz.lesson_id) {
-    const anyPassed = isPassed || Boolean(await prisma.quiz_Attempts.findFirst({ where: { quiz_id: quiz.id, user_id: userId, status: 'COMPLETED', is_passed: true } }));
-    if (anyPassed) await prisma.lesson_Completions.upsert({ where: { user_id_lesson_id: { user_id: userId, lesson_id: quiz.lesson_id } }, update: { completed_at: new Date() }, create: { user_id: userId, lesson_id: quiz.lesson_id } });
-    else await prisma.lesson_Completions.deleteMany({ where: { user_id: userId, lesson_id: quiz.lesson_id } });
+    const anyPassed = isPassed || Boolean(await database.quiz_Attempts.findFirst({ where: { quiz_id: quiz.id, user_id: userId, status: 'COMPLETED', is_passed: true } }));
+    if (anyPassed) await database.lesson_Completions.upsert({ where: { user_id_lesson_id: { user_id: userId, lesson_id: quiz.lesson_id } }, update: { completed_at: new Date() }, create: { user_id: userId, lesson_id: quiz.lesson_id } });
+    else await database.lesson_Completions.deleteMany({ where: { user_id: userId, lesson_id: quiz.lesson_id } });
   }
-  return recalculateCourseProgress(userId, courseId);
+  return recalculateCourseProgress(userId, courseId, database);
 }
 
-export async function gradeAttempt(attemptId: string, userId?: string) {
-  const attempt = await prisma.quiz_Attempts.findFirst({
+export async function gradeAttempt(attemptId: string, userId?: string, inlineAnswers: Array<{ questionId: string; answer?: unknown }> = [], forceCodeRegrade = false, expectedStatus?: 'FAILED') {
+  const graded = await prisma.$transaction(async (tx) => {
+  await tx.$queryRaw`SELECT id FROM quiz_attempts WHERE id = ${attemptId} FOR UPDATE`;
+  const attempt = await tx.quiz_Attempts.findFirst({
     where: { id: attemptId, ...(userId ? { user_id: userId } : {}) },
     include: { answers: true, quiz_version: true, quiz: { include: { questions: true, lesson: true, course: true } } },
   });
   if (!attempt) throw Object.assign(new Error('Attempt not found.'), { status: 404 });
+  if (expectedStatus && attempt.status !== expectedStatus) throw Object.assign(new Error('Lượt làm không còn ở trạng thái cần chấm lại.'), { status: 409, code: 'ATTEMPT_NOT_RETRIABLE' });
+  if (userId && attempt.status !== 'IN_PROGRESS') return { attempt, quiz: attempt.quiz, changed: false };
   const answers = new Map(attempt.answers.map((answer) => [answer.question_id, answer]));
+  const questions = questionsForAttempt(attempt);
+  const questionMap = new Map(questions.map((question) => [question.id, question]));
+  for (const item of inlineAnswers) {
+    const question = questionMap.get(item.questionId);
+    if (!question) throw Object.assign(new Error('Question does not belong to this quiz.'), { status: 400 });
+    if (question.type === 'CODE') parseCodeSubmission(item.answer, question.interaction_config);
+    const answer = await tx.quiz_Attempt_Answers.upsert({
+      where: { attempt_id_question_id: { attempt_id: attempt.id, question_id: question.id } },
+      update: { answer_payload: item.answer === undefined ? Prisma.JsonNull : item.answer as Prisma.InputJsonValue },
+      create: { attempt_id: attempt.id, question_id: question.id, answer_payload: item.answer === undefined ? Prisma.JsonNull : item.answer as Prisma.InputJsonValue },
+    });
+    answers.set(question.id, answer);
+  }
   let earnedPoints = 0;
   let totalPoints = 0;
   let totalCorrect = 0;
   let pendingManual = false;
   let gradingError: string | null = null;
+  let queuedCode = false;
 
-  await prisma.quiz_Attempts.update({ where: { id: attempt.id }, data: { status: 'AUTO_GRADING' } });
   const versionSnapshot = parseQuizVersionSnapshot(attempt.quiz_version?.snapshot);
-  const questions = questionsForAttempt(attempt);
   const liveQuestions = new Map(attempt.quiz.questions.map((question) => [question.id, question]));
   for (const question of questions) {
     const saved = answers.get(question.id);
@@ -154,15 +175,22 @@ export async function gradeAttempt(attemptId: string, userId?: string) {
     // Grading corrections are retroactive just like answer-key corrections.
     // The question content and options remain pinned to the attempt version.
     const config = record(liveQuestion?.grading_config || question.grading_config);
-    const result = preserveFinalizedCodeGrade(
-      gradeQuestion({ type: type as any, points: question.points, answerKey, gradingConfig: config, interactionConfig: record(question.interaction_config) }, saved?.answer_payload),
-      attempt.status,
-      saved,
-    );
+    const ungraded = gradeQuestion({ type: type as any, points: question.points, answerKey, gradingConfig: config, interactionConfig: record(question.interaction_config) }, saved?.answer_payload);
+    let result = forceCodeRegrade ? ungraded : preserveFinalizedCodeGrade(ungraded, attempt.status, saved);
+    let codeSnapshot: ReturnType<typeof buildCodeJobSnapshot> | null = null;
     if (result.requiresExternalGrading) {
-      // Keep the submission and its test cases intact until an execution provider is selected.
-      // Never turn an unavailable judge into a wrong answer or a zero score.
-      gradingError = CODE_GRADING_UNAVAILABLE_MESSAGE;
+      const submission = parseCodeSubmission(saved?.answer_payload, question.interaction_config);
+      if (!submission) {
+        result = { ...result, score: 0, isCorrect: false, requiresExternalGrading: false };
+      } else if (attempt.status === 'FAILED' && !forceCodeRegrade) {
+        gradingError = attempt.grading_error || 'Câu Code chưa được chấm. Giảng viên có thể thử chấm lại.';
+      } else {
+        try {
+          codeSnapshot = buildCodeJobSnapshot(question.id, question.points, submission, config, attempt.status === 'IN_PROGRESS' ? undefined : attempt.status === 'COMPLETED' ? attempt.score : attempt.provisional_score ?? attempt.score);
+        } catch {
+          gradingError = 'Cấu hình test case của câu Code không hợp lệ. Giảng viên cần sửa đề trước khi chấm lại.';
+        }
+      }
     }
     const preservedManualScore = result.requiresManualGrading ? saved?.manual_score ?? null : null;
     if ((result.requiresManualGrading && preservedManualScore === null) || result.requiresExternalGrading) pendingManual = true;
@@ -170,21 +198,31 @@ export async function gradeAttempt(attemptId: string, userId?: string) {
     if (result.score !== null) earnedPoints += result.score;
     else if (preservedManualScore !== null) earnedPoints += preservedManualScore;
     if (result.isCorrect) totalCorrect++;
-    await prisma.quiz_Attempt_Answers.upsert({
+    const answer = await tx.quiz_Attempt_Answers.upsert({
       where: { attempt_id_question_id: { attempt_id: attempt.id, question_id: question.id } },
       update: { auto_score: result.score, final_score: result.score ?? preservedManualScore, is_correct: result.isCorrect },
       create: { attempt_id: attempt.id, question_id: question.id, answer_payload: Prisma.JsonNull, auto_score: result.score, final_score: result.score, is_correct: result.isCorrect },
     });
+    if (codeSnapshot) {
+      const latest = await tx.code_Grading_Jobs.findFirst({ where: { attempt_answer_id: answer.id }, orderBy: { generation: 'desc' }, select: { generation: true } });
+      await tx.code_Grading_Jobs.create({ data: {
+        attempt_id: attempt.id,
+        attempt_answer_id: answer.id,
+        generation: (latest?.generation || 0) + 1,
+        snapshot: codeSnapshot as Prisma.InputJsonValue,
+      } });
+      queuedCode = true;
+    }
   }
 
   const score = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) / 10 : 0;
   const completed = !pendingManual;
   const passPercentage = versionSnapshot?.settings.pass_percentage ?? attempt.quiz.pass_percentage;
   const isPassed = completed && score >= (passPercentage / 10);
-  const updated = await prisma.quiz_Attempts.update({
+  const updated = await tx.quiz_Attempts.update({
     where: { id: attempt.id },
     data: {
-      status: completed ? 'COMPLETED' : gradingError ? 'FAILED' : 'PENDING_MANUAL',
+      status: queuedCode ? 'AUTO_GRADING' : gradingError ? 'FAILED' : completed ? 'COMPLETED' : 'PENDING_MANUAL',
       earned_points: earnedPoints,
       total_points: totalPoints,
       provisional_score: score,
@@ -197,11 +235,13 @@ export async function gradeAttempt(attemptId: string, userId?: string) {
     },
     include: { answers: true },
   });
-  const courseId = attempt.quiz.course_id || attempt.quiz.lesson?.course_id;
-  const progress = completed
-    ? await syncGradebookAndProgress(attempt.user_id, attempt.quiz, score, isPassed)
-    : courseId ? await recalculateCourseProgress(attempt.user_id, courseId) : null;
-  return { attempt: updated, progress };
+  return { attempt: updated, quiz: attempt.quiz, changed: true };
+  }, { timeout: 30000 });
+  const courseId = graded.quiz.course_id || graded.quiz.lesson?.course_id;
+  const progress = graded.changed && graded.attempt.status === 'COMPLETED'
+    ? await syncGradebookAndProgress(graded.attempt.user_id, graded.quiz, graded.attempt.score, graded.attempt.is_passed)
+    : graded.changed && courseId ? await recalculateCourseProgress(graded.attempt.user_id, courseId) : null;
+  return { attempt: graded.attempt, progress };
 }
 
 export async function finalizeManualGrading(attemptId: string) {
@@ -229,7 +269,8 @@ export async function regradeSubmittedAttempts(quizId: string, questionIds: stri
   const attempts = await prisma.quiz_Attempts.findMany({
     where: {
       quiz_id: quizId,
-      status: { in: ['COMPLETED', 'PENDING_MANUAL', 'FAILED'] },
+      // FAILED Code submissions require an explicit instructor retry.
+      status: { in: ['COMPLETED', 'PENDING_MANUAL'] },
       ...(questionIds.length > 0 ? { answers: { some: { question_id: { in: questionIds } } } } : {}),
     },
     select: {
@@ -238,6 +279,7 @@ export async function regradeSubmittedAttempts(quizId: string, questionIds: stri
       status: true,
       score: true,
       provisional_score: true,
+      answers: { where: { question: { type: 'CODE' }, ...(questionIds.length > 0 ? { question_id: { in: questionIds } } : {}) }, select: { id: true } },
       quiz: { select: { title: true, course_id: true } },
     },
   });
@@ -252,9 +294,13 @@ export async function regradeSubmittedAttempts(quizId: string, questionIds: stri
       for (const attempt of userAttempts) {
         try {
           const previousScore = displayedAttemptScore(attempt);
-          const result = await gradeAttempt(attempt.id);
+          const codeCorrection = attempt.answers.length > 0;
+          const result = await gradeAttempt(attempt.id, undefined, [], codeCorrection);
           const nextScore = displayedAttemptScore(result.attempt);
           regraded++;
+          // Code is scored asynchronously. The worker compares against the
+          // persisted previous score and sends the eventual notification.
+          if (codeCorrection) continue;
           if (nextScore !== previousScore) {
             scoreChanged++;
             await createNotification({

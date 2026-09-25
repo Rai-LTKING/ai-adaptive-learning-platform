@@ -17,6 +17,26 @@ export const codeSubmissionSchema = z.object({
   code: limitedUtf8String(MAX_CODE_SOURCE_BYTES, 1),
 });
 
+export const codeJobSnapshotSchema = codeSubmissionSchema.extend({
+  questionId: z.string().uuid(),
+  points: z.number().positive(),
+  testCases: z.array(z.object({
+    stdin: limitedUtf8String(MAX_CODE_TEST_INPUT_BYTES).default(''),
+    expectedOutput: limitedUtf8String(MAX_CODE_TEST_OUTPUT_BYTES, 1),
+    weight: z.number().positive().max(100).default(1),
+    hidden: z.boolean().default(false),
+  })).min(1).max(MAX_CODE_TEST_CASES),
+  cpuLimitSeconds: z.number().positive().max(5).default(3),
+  memoryLimitKb: z.number().int().positive().max(1048576).default(1048576),
+  previousAttemptScore: z.number().min(0).max(10).optional(),
+});
+
+export type CodeJobSnapshot = z.infer<typeof codeJobSnapshotSchema>;
+
+export function normalizeCodeOutput(output: string): string {
+  return output.replace(/\r\n?/g, '\n').split('\n').map((line) => line.replace(/[\t ]+$/g, '')).join('\n').replace(/\n+$/g, '');
+}
+
 export const QUESTION_TYPES = [
   'SINGLE_CHOICE',
   'MULTIPLE_CHOICE',

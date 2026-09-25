@@ -21,7 +21,7 @@ export interface GradeResult {
 }
 
 export function preserveFinalizedCodeGrade(result: GradeResult, status: string, saved?: { final_score: number | null; is_correct: boolean | null }): GradeResult {
-  if (!result.requiresExternalGrading || status !== 'COMPLETED' || saved?.final_score === null || saved?.final_score === undefined) return result;
+  if (!result.requiresExternalGrading || !['COMPLETED', 'PENDING_MANUAL'].includes(status) || saved?.final_score === null || saved?.final_score === undefined) return result;
   return { ...result, score: saved.final_score, isCorrect: saved.is_correct, requiresExternalGrading: false };
 }
 
