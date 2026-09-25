@@ -12,6 +12,7 @@ import QuestionResponseInput from '../../../../../components/QuestionResponseInp
 import QuestionContentRenderer from '../../../../../components/QuestionContentRenderer';
 import { getQuizQuestionReviewState, type QuestionContentBlock } from '../../../../../lib/quiz-types';
 import { deterministicNonIdentityShuffle, deterministicShuffle, prepareQuizOptions, type PreparedQuizOption } from '../../../../../lib/quiz-options';
+import { codeGradingResultUpdate, shouldPollCodeGrading } from '../../../../../lib/code-grading-status';
 
 type PreparedOption = PreparedQuizOption;
 
@@ -131,6 +132,14 @@ export default function QuizTakePage() {
             // Student: Restore or init quiz session from localStorage
             const activeAttempt = qz.my_attempts?.find((attempt: any) => attempt.status === 'IN_PROGRESS');
             setQuestionsList(prepareQuestions(qz.questions, Boolean(qz.shuffle_options), activeAttempt?.id || `${quizId}:${user?.id || 'student'}`, true));
+            const pendingCodeAttempt = qz.my_attempts?.find((attempt: any) => attempt.status === 'AUTO_GRADING');
+            if (pendingCodeAttempt && !activeAttempt) {
+              setAttemptId(pendingCodeAttempt.id);
+              setResult({ ...pendingCodeAttempt, score: pendingCodeAttempt.provisional_score, totalCorrect: pendingCodeAttempt.total_correct, totalQuestions: qz.questions?.length || 0, status: 'AUTO_GRADING', reviewDetails: [] });
+              setHasStarted(true);
+              setShowConfirmModal(false);
+              return;
+            }
             const sKey = user ? `lms_quiz_session_${user.id}_${quizId}` : `lms_quiz_session_${quizId}`;
             const actKey = user ? `lms_active_quiz_${user.id}` : null;
             const savedRaw = typeof window !== 'undefined' ? localStorage.getItem(sKey) : null;
@@ -451,6 +460,26 @@ export default function QuizTakePage() {
     }
   };
 
+  useEffect(() => {
+    if (!shouldPollCodeGrading(result?.status) || !attemptId) return;
+    let active = true;
+    const refresh = async () => {
+      try {
+        const response = await fetchApi(`/quizzes/attempts/${attemptId}/grading-status`);
+        if (!active || !response.success || !response.data?.attempt) return;
+        setResult((current: any) => current?.status === 'AUTO_GRADING' ? {
+          ...current,
+          ...codeGradingResultUpdate(response.data),
+        } : current);
+      } catch {
+        // Transient network errors leave the saved attempt queued; poll again.
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(() => { void refresh(); }, 3000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [attemptId, result?.status]);
+
   const handleRetake = () => {
     setResult(null);
     setSelectedAnswers({});
@@ -623,7 +652,8 @@ export default function QuizTakePage() {
 
   const isPendingManual = result?.status === 'PENDING_MANUAL';
   const isFailedAutoGrading = result?.status === 'FAILED';
-  const isAwaitingGrade = isPendingManual || isFailedAutoGrading;
+  const isAutoGrading = result?.status === 'AUTO_GRADING';
+  const isAwaitingGrade = isPendingManual || isFailedAutoGrading || isAutoGrading;
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
@@ -764,10 +794,10 @@ export default function QuizTakePage() {
                 </div>
                 <div>
                   <h2 className="text-lg font-black">
-                    {isFailedAutoGrading ? 'Hệ thống chấm tự động gặp lỗi' : isPendingManual ? 'Bài làm đang chờ giảng viên chấm' : result.isPassed ? '🎉 Chúc Mừng Bạn Đã Vượt Qua!' : 'Rất Tiếc, Bạn Chưa Đạt Yêu Cầu'}
+                    {isAutoGrading ? 'Đang chấm mã lập trình' : isFailedAutoGrading ? 'Hệ thống chấm tự động gặp lỗi' : isPendingManual ? 'Bài làm đang chờ giảng viên chấm' : result.isPassed ? '🎉 Chúc Mừng Bạn Đã Vượt Qua!' : 'Rất Tiếc, Bạn Chưa Đạt Yêu Cầu'}
                   </h2>
                   <p className="text-xs opacity-80 mt-0.5">
-                    {isFailedAutoGrading ? 'Bài làm đã được lưu. Câu Code sẽ được chấm sau khi hệ thống tích hợp bộ chấm mới.' : `Đúng ${result.totalCorrect} / ${result.totalQuestions} câu hỏi (Yêu cầu đạt: ${result.passPercentage || quiz.pass_percentage}%)`}
+                    {isAutoGrading ? 'Bài làm đã được lưu. Kết quả sẽ tự cập nhật khi worker chấm xong.' : isFailedAutoGrading ? 'Bài làm đã được lưu. Giảng viên có thể yêu cầu chấm lại khi worker hoạt động.' : `Đúng ${result.totalCorrect} / ${result.totalQuestions} câu hỏi (Yêu cầu đạt: ${result.passPercentage || quiz.pass_percentage}%)`}
                   </p>
                 </div>
               </div>
@@ -783,7 +813,7 @@ export default function QuizTakePage() {
               <div className="flex items-center gap-2">
                   {isAwaitingGrade ? <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" /> : <CheckCheck className="w-4 h-4 text-emerald-600 shrink-0" />}
                   <span>
-                    {isFailedAutoGrading ? <>Điểm tạm tính {result.score}/10 chưa phải kết quả cuối. Câu trả lời đã được lưu; bạn không cần nộp lại.</> : isPendingManual ? <><strong className="font-bold">Điểm tạm tính {result.score}/10.</strong> Kết quả chính thức sẽ cập nhật sau khi các câu tự luận được chấm.</> : <><strong className="font-bold">Điểm số {result.score}/10</strong> đã được tự động ghi nhận vào <strong className="font-bold">Sổ Điểm</strong> khóa học.</>}
+                    {isAutoGrading ? <>Điểm tạm tính {result.score}/10 chưa phải kết quả cuối. Vui lòng chờ chấm mã; không cần nộp lại.</> : isFailedAutoGrading ? <>Điểm tạm tính {result.score}/10 chưa phải kết quả cuối. Câu trả lời đã được lưu; bạn không cần nộp lại.</> : isPendingManual ? <><strong className="font-bold">Điểm tạm tính {result.score}/10.</strong> Kết quả chính thức sẽ cập nhật sau khi các câu tự luận được chấm.</> : <><strong className="font-bold">Điểm số {result.score}/10</strong> đã được tự động ghi nhận vào <strong className="font-bold">Sổ Điểm</strong> khóa học.</>}
                 </span>
               </div>
 

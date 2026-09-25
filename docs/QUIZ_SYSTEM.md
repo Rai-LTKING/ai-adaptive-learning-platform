@@ -28,7 +28,7 @@ Hệ thống hỗ trợ Single Choice, Multiple Choice, True/False, Yes/No, Shor
 - Short Answer/Fill Blank có tùy chọn phân biệt hoa thường và dấu tiếng Việt.
 - Numeric hỗ trợ sai số tuyệt đối và tương đối.
 - Rating/Likert có thể được loại khỏi tổng điểm hoặc cấu hình thang điểm.
-- Code lưu chương trình và test case; tạm chưa chấm tự động cho đến khi tích hợp bộ chấm mới. Không thực thi mã sinh viên trong tiến trình LMS API.
+- Code lưu chương trình và test case; LMS API tạo job PostgreSQL, worker riêng chấm trong container Docker bị giới hạn tài nguyên. Không thực thi mã sinh viên trong tiến trình LMS API.
 - Essay/File Upload chuyển sang `PENDING_MANUAL` cho đến khi giảng viên chấm đủ.
 
 ## Nhập dữ liệu
@@ -64,4 +64,4 @@ npm run build --workspace=apps/web
 
 Không dùng `db:push` trên môi trường đã có dữ liệu cho thay đổi này. Migration `202609220001_quiz_redesign` chứa phần backfill quiz, câu hỏi và attempt cũ.
 
-Cloudinary là bắt buộc cho snapshot XML authenticated và ảnh DOCX. Khi chưa có bộ chấm Code, attempt chứa câu Code được lưu và đánh dấu `FAILED` kèm thông báo đang chờ bộ chấm mới; điểm Code không bị tự tính là 0. Sau khi chọn nhà cung cấp hoặc worker phù hợp, cần bổ sung xử lý chấm lại các attempt này.
+Cloudinary là bắt buộc cho snapshot XML authenticated và ảnh DOCX. Bài Code đã nộp ở trạng thái `AUTO_GRADING` cho tới khi worker xử lý xong; lỗi Docker được thử lại, không tính điểm 0 oan. Trên Windows, chạy `npm.cmd run setup:code-worker` để chuẩn bị image, sau đó chạy `npm.cmd run dev:code-worker` trong PowerShell riêng. Xem `docs/QUIZ_SMOKE_TESTS.md` để kiểm tra 10 ngôn ngữ và luồng chấm trên database test.

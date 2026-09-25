@@ -47,6 +47,7 @@ type AttemptGroup = StudentAttemptGroup<GradingAttempt>;
 function statusLabel(status: string): string {
   if (status === 'COMPLETED') return 'Đã hoàn tất';
   if (status === 'PENDING_MANUAL') return 'Chờ chấm';
+  if (status === 'AUTO_GRADING') return 'Đang chấm mã';
   if (status === 'FAILED') return 'Cần xử lý';
   return status;
 }
@@ -73,6 +74,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
   const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, { score: string; feedback: string }>>({});
   const [saving, setSaving] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
 
   const load = useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
@@ -102,6 +104,12 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!attempts.some((attempt) => attempt.status === 'AUTO_GRADING')) return;
+    const timer = window.setInterval(() => { void load(false); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [attempts, load]);
 
   const studentGroups = useMemo(() => groupAttemptsByStudent(attempts), [attempts]);
   const selectedGroup = useMemo(
@@ -154,6 +162,20 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
       showAlert(error instanceof Error ? error.message : 'Không thể lưu điểm.', 'error');
     } finally {
       setSaving(null);
+    }
+  };
+
+  const retryCode = async () => {
+    if (!selected || retrying) return;
+    setRetrying(true);
+    try {
+      await fetchApi(`/quizzes/attempts/${selected.id}/code-grading/retry`, { method: 'POST' });
+      showAlert('Đã đưa bài Code vào hàng đợi chấm lại.', 'success');
+      await load(false);
+    } catch (error: unknown) {
+      showAlert(error instanceof Error ? error.message : 'Không thể chấm lại bài Code.', 'error');
+    } finally {
+      setRetrying(false);
     }
   };
 
@@ -488,8 +510,10 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
 
                       {selected.status === 'FAILED' && <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
                         <strong>Chấm Code tự động chưa hoàn tất.</strong>
-                        <p className="mt-1">Bài làm đã được lưu và đang chờ tích hợp bộ chấm Code mới. Không cần yêu cầu sinh viên nộp lại.</p>
+                        <p className="mt-1">Bài làm đã được lưu. Kiểm tra Docker và worker, sau đó thử chấm lại; sinh viên không cần nộp lại.</p>
+                        <button type="button" onClick={() => { void retryCode(); }} disabled={retrying} className="mt-3 rounded-lg bg-rose-700 px-3 py-2 font-bold text-white disabled:opacity-50">{retrying ? 'Đang gửi...' : 'Chấm lại Code'}</button>
                       </div>}
+                      {selected.status === 'AUTO_GRADING' && <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900" role="status">Worker đang chấm bài Code. Danh sách tự cập nhật khi có kết quả.</div>}
 
                       {selected.answers.length === 0 ? (
                         <p className="p-6 text-center bg-slate-50 rounded-2xl text-slate-500">
