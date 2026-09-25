@@ -71,6 +71,15 @@ enum AttemptStatus {
   FAILED
 }
 
+enum CodeGradingJobStatus {
+  QUEUED
+  RUNNING
+  RETRY_WAIT
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
 enum DifficultyLevel {
   EASY
   MEDIUM
@@ -560,6 +569,7 @@ model Quiz_Attempts {
   quiz          Quizzes   @relation(fields: [quiz_id], references: [id], onDelete: Cascade)
   quiz_version  Quiz_Versions? @relation(fields: [quiz_version_id], references: [id], onDelete: SetNull)
   answers       Quiz_Attempt_Answers[]
+  code_grading_jobs Code_Grading_Jobs[]
 
   @@index([quiz_id, user_id, started_at])
   @@index([quiz_version_id])
@@ -742,9 +752,38 @@ model Quiz_Attempt_Answers {
 
   attempt  Quiz_Attempts @relation(fields: [attempt_id], references: [id], onDelete: Cascade)
   question Questions @relation(fields: [question_id], references: [id], onDelete: Restrict)
+  code_grading_jobs Code_Grading_Jobs[]
 
   @@unique([attempt_id, question_id])
   @@map("quiz_attempt_answers")
+}
+
+model Code_Grading_Jobs {
+  id                String @id @default(uuid())
+  attempt_id        String
+  attempt_answer_id String
+  generation        Int @default(1)
+  status            CodeGradingJobStatus @default(QUEUED)
+  snapshot          Json
+  attempts          Int @default(0)
+  next_run_at       DateTime @default(now())
+  lease_token       String?
+  lease_expires_at  DateTime?
+  error_code        String?
+  error_message     String? @db.Text
+  result            Json?
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+  finished_at       DateTime?
+
+  attempt Quiz_Attempts @relation(fields: [attempt_id], references: [id], onDelete: Cascade)
+  answer  Quiz_Attempt_Answers @relation(fields: [attempt_answer_id], references: [id], onDelete: Cascade)
+
+  @@unique([attempt_answer_id, generation])
+  @@index([status, next_run_at, created_at])
+  @@index([status, lease_expires_at])
+  @@index([attempt_id, status])
+  @@map("code_grading_jobs")
 }
 
 model Answer_Key_Revisions {

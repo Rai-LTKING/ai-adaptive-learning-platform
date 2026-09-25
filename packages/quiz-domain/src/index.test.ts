@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultQuestionContract, legacyAnswerKey, legacyCorrectAnswer, normalizeQuestionType, QUESTION_TYPES, questionContractSchema } from './index';
+import { CODE_LANGUAGES, codeSubmissionSchema, defaultQuestionContract, legacyAnswerKey, legacyCorrectAnswer, MAX_CODE_SOURCE_BYTES, MAX_CODE_TEST_INPUT_BYTES, normalizeQuestionType, QUESTION_TYPES, questionContractSchema } from './index';
 
 test('defines editor defaults for all 18 question types', () => {
   assert.equal(QUESTION_TYPES.length, 18);
@@ -33,4 +33,19 @@ test('code questions require runnable test cases within the configured limit', (
   assert.equal(questionContractSchema.safeParse(valid).success, false);
   valid.grading.testCases = Array.from({ length: 21 }, () => ({ stdin: '2 3', expectedOutput: '5', weight: 1, hidden: false }));
   assert.equal(questionContractSchema.safeParse(valid).success, false);
+});
+
+test('Code contract accepts ten supported languages and enforces UTF-8 byte limits', () => {
+  assert.equal(CODE_LANGUAGES.length, 10);
+  for (const language of CODE_LANGUAGES) {
+    assert.equal(codeSubmissionSchema.safeParse({ language, code: 'print(1)' }).success, true);
+  }
+  assert.equal(codeSubmissionSchema.safeParse({ language: 'brainfuck', code: '+' }).success, false);
+  assert.equal(codeSubmissionSchema.safeParse({ language: 'python', code: 'á'.repeat(MAX_CODE_SOURCE_BYTES / 2 + 1) }).success, false);
+  const codeQuestion = defaultQuestionContract('CODE') as any;
+  codeQuestion.grading.testCases[0] = { stdin: 'á'.repeat(MAX_CODE_TEST_INPUT_BYTES / 2 + 1), expectedOutput: 'OK' };
+  assert.equal(questionContractSchema.safeParse(codeQuestion).success, false);
+  codeQuestion.grading.testCases[0] = { stdin: '2', expectedOutput: 'OK' };
+  codeQuestion.grading.cpuLimitSeconds = 6;
+  assert.equal(questionContractSchema.safeParse(codeQuestion).success, false);
 });
