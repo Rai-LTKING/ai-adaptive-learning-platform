@@ -8,10 +8,11 @@ import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlew
 import { sendOtpEmail } from '../services/mail.service';
 import { createAndStoreOtp, verifyOtpCode } from '../services/otp.service';
 import { generateStudentCode } from '../utils/student-code.util';
+import { jwtSecrets } from '../config/auth-secrets';
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'khoaluanlms_jwt_secret_key_2026_tuantiep';
-const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'khoaluanlms_jwt_refresh_secret_key_2026_tuantiep';
+const JWT_SECRET = jwtSecrets.access;
+const JWT_REFRESH_SECRET = jwtSecrets.refresh;
 
 // Strong password regex: at least 8 chars, 1 uppercase, 1 lowercase, 1 digit, 1 special char
 const strongPasswordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]).{8,}$/;

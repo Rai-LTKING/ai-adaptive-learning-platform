@@ -7,6 +7,10 @@ import dotenv from 'dotenv';
 
 dotenv.config({ path: 'services/lms-api/.env' });
 
+if (!process.env.JWT_SECRET?.trim()) {
+  throw new Error('Set JWT_SECRET in a local ignored .env before running this smoke test.');
+}
+
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl || !decodeURIComponent(new URL(databaseUrl).pathname.slice(1)).endsWith('_test')) {
   throw new Error('This smoke test requires a disposable PostgreSQL database whose name ends in _test.');
@@ -83,8 +87,8 @@ try {
   server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   const address = server.address();
-  const token = jwt.sign({ id: user.id, role: 'INSTRUCTOR' }, process.env.JWT_SECRET || 'khoaluanlms_jwt_secret_key_2026_tuantiep');
-  const guestToken = jwt.sign({ id: guest.id, role: 'INSTRUCTOR' }, process.env.JWT_SECRET || 'khoaluanlms_jwt_secret_key_2026_tuantiep');
+  const token = jwt.sign({ id: user.id, role: 'INSTRUCTOR' }, process.env.JWT_SECRET);
+  const guestToken = jwt.sign({ id: guest.id, role: 'INSTRUCTOR' }, process.env.JWT_SECRET);
   const baseUrl = `http://127.0.0.1:${address.port}/api/quiz-templates`;
   const endpoint = `http://127.0.0.1:${address.port}/api/quiz-templates/${template.id}/copy`;
   const guestGet = (path) => fetch(`${baseUrl}${path}`, { headers: { authorization: `Bearer ${guestToken}` } });
