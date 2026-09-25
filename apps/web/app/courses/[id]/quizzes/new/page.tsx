@@ -1,9 +1,5 @@
-'use client';
-
-import { useParams } from 'next/navigation';
 import QuizBuilder from '../../../../../components/QuizBuilder';
 
-export default function NewQuizPage() {
-  const params = useParams<{ id: string }>();
-  return <QuizBuilder courseId={params.id} />;
+export default function NewQuizPage({ params, searchParams }: { params: { id: string }; searchParams: { draftId?: string } }) {
+  return <QuizBuilder courseId={params.id} quizId={searchParams.draftId} creationMode />;
 }

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, BookCopy, Download, FileUp, Link2, Loader2, Pencil, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react';
 import { API_BASE_URL, fetchApi } from '../../../lib/api';
+import { copiedQuizSetupPath } from '../../../lib/quiz-template-copy';
 import { useAuth } from '../../../lib/auth-context';
 import { useModal } from '../../../lib/modal-context';
 import { QuizTemplateImportDialog, QuizTemplateSaveDialog, TemplateVisibility } from '../../../components/QuizTemplateDialogs';
@@ -35,13 +36,16 @@ export default function QuizTemplateLibraryPage() {
   const [sharedLinkTemplate, setSharedLinkTemplate] = useState<Template | null>(null);
   const [shareTokens, setShareTokens] = useState<Record<string, string>>({});
   const [courses, setCourses] = useState<Course[]>([]);
+  const [coursesLoading, setCoursesLoading] = useState(true);
+  const [coursesError, setCoursesError] = useState(false);
   const [quizzes, setQuizzes] = useState<QuizSource[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [showUpload, setShowUpload] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [targetCourses, setTargetCourses] = useState<Record<string, string>>({});
+  const [usingTemplate, setUsingTemplate] = useState<Template | null>(null);
+  const [selectedCourseId, setSelectedCourseId] = useState('');
   const [detail, setDetail] = useState<Template | null>(null);
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState({ title: '', subject: '', description: '', tags: '' });
@@ -67,9 +71,10 @@ export default function QuizTemplateLibraryPage() {
     fetchApi('/courses/instructor/my-created').then(async (response) => {
       const owned: Course[] = response.data.courses || [];
       setCourses(owned);
+      setCoursesLoading(false);
       const details = await Promise.all(owned.map((course) => fetchApi(`/courses/${course.id}`).catch(() => null)));
       setQuizzes(details.flatMap((item, index) => (item?.data?.course?.quizzes || []).map((quiz: { id: string; title: string }) => ({ ...quiz, courseTitle: owned[index].title }))));
-    }).catch(() => undefined);
+    }).catch(() => setCoursesError(true)).finally(() => setCoursesLoading(false));
   }, [authLoading, user, router]);
 
   useEffect(() => {
@@ -120,14 +125,12 @@ export default function QuizTemplateLibraryPage() {
     finally { setBusy(null); }
   };
 
-  const copyTemplate = async (template: Template) => {
-    const courseId = targetCourses[template.id] || courses[0]?.id;
-    if (!courseId) { void showAlert('Bạn cần có ít nhất một khóa học để sao chép đề.', 'warning'); return; }
+  const copyTemplate = async (template: Template, courseId: string) => {
+    if (!courseId) return;
     setBusy(`copy-${template.id}`);
     try {
-      await fetchApi(`/quiz-templates/${template.id}/copy`, { method: 'POST', body: JSON.stringify({ course_id: courseId, share_token: shareTokens[template.id] }) });
-      void showAlert('Đã tạo quiz nháp độc lập từ đề mẫu.', 'success');
-      router.push(`/courses/${courseId}?tab=quizzes`);
+      const response = await fetchApi(`/quiz-templates/${template.id}/copy`, { method: 'POST', body: JSON.stringify({ course_id: courseId, share_token: shareTokens[template.id] }) });
+      router.push(copiedQuizSetupPath(courseId, response.data.quiz.id));
     } catch (error) { void showAlert(errorMessage(error), 'error'); }
     finally { setBusy(null); }
   };
@@ -205,17 +208,24 @@ export default function QuizTemplateLibraryPage() {
         <div className="flex justify-between gap-2">{isOwner && scope !== 'removed' ? <select aria-label={`Quyền chia sẻ ${template.title}`} value={template.visibility} onChange={(event) => void updateVisibility(template, event.target.value as TemplateVisibility)} className="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold border border-indigo-100">{Object.entries(visibilityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select> : <span className="px-2 py-1 rounded-lg bg-slate-50 text-slate-600 text-xs font-bold">{scope === 'removed' ? 'Đã xóa' : visibilityLabels[template.visibility]}</span>}<span className="text-xs text-slate-400">v{latest?.version || template.current_version}</span></div>
         <div><h2 className="font-black text-slate-900">{template.title}</h2><p className="text-xs text-slate-500 mt-1">{template.subject || 'Chưa phân loại'} · {template.owner?.full_name}</p></div>
         <div className="grid grid-cols-3 gap-2 text-center text-xs"><div className="bg-slate-50 p-2 rounded-xl"><strong className="block">{latest?.question_count ?? 0}</strong>Câu</div><div className="bg-slate-50 p-2 rounded-xl"><strong className="block">{latest?.total_points ?? 0}</strong>Điểm</div><div className="bg-slate-50 p-2 rounded-xl"><strong className="block">{template.download_count}</strong>Lượt tải</div></div>
-        {scope !== 'removed' && <><select aria-label={`Khóa học đích cho ${template.title}`} value={targetCourses[template.id] || courses[0]?.id || ''} onChange={(event) => setTargetCourses((current) => ({ ...current, [template.id]: event.target.value }))} className="w-full px-3 py-2 border rounded-xl text-xs bg-white">{courses.length === 0 && <option value="">Chưa có khóa học</option>}{courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select><div className="grid grid-cols-3 gap-2"><button disabled={disabled} onClick={() => void copyTemplate(template)} className="p-2 rounded-xl bg-brand-600 text-white text-xs font-bold flex justify-center gap-1 disabled:opacity-50"><BookCopy className="w-4 h-4" /> Dùng</button><button disabled={disabled} onClick={() => void downloadTemplate(template)} className="p-2 rounded-xl border text-xs font-bold flex justify-center gap-1 disabled:opacity-50"><Download className="w-4 h-4" /> XML</button><button disabled={disabled} onClick={() => void openDetail(template)} className="p-2 rounded-xl border text-xs font-bold disabled:opacity-50">Chi tiết</button></div></>}
-        {isOwner && <div className="flex justify-end gap-3 border-t pt-3">{scope === 'removed' ? <button disabled={disabled} onClick={() => void changeStatus(template, 'restore')} className="text-sm font-semibold text-emerald-700 flex items-center gap-1 disabled:opacity-50"><RotateCcw className="w-4 h-4" /> Khôi phục</button> : <><button disabled={disabled} onClick={() => void createShareLink(template)} className="text-sm font-semibold text-indigo-700 flex items-center gap-1 disabled:opacity-50"><Link2 className="w-4 h-4" /> Link</button><button disabled={disabled} onClick={() => void changeStatus(template, 'remove')} className="text-sm font-semibold text-red-600 flex items-center gap-1 disabled:opacity-50"><Trash2 className="w-4 h-4" /> Xóa</button></>}</div>}
+        {scope !== 'removed' && <div className="grid grid-cols-2 gap-2"><button disabled={disabled} onClick={() => { setSelectedCourseId(''); setUsingTemplate(template); }} className="p-2 rounded-xl bg-brand-600 text-white text-xs font-bold flex justify-center gap-1 disabled:opacity-50"><BookCopy className="w-4 h-4" /> Dùng đề</button><button disabled={disabled} onClick={() => void openDetail(template)} className="p-2 rounded-xl border text-xs font-bold disabled:opacity-50">Chi tiết · XML</button></div>}
+        {isOwner && scope === 'removed' && <button disabled={disabled} onClick={() => void changeStatus(template, 'restore')} className="text-sm font-semibold text-emerald-700 flex items-center gap-1 disabled:opacity-50"><RotateCcw className="w-4 h-4" /> Khôi phục</button>}
       </article>;
     })}</div>}
     {detail && <div role="dialog" aria-modal="true" aria-labelledby="template-detail-title" className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setDetail(null); }}><div className="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 shadow-xl">
       <div className="flex justify-between gap-3"><div><h2 id="template-detail-title" className="text-xl font-black">{detail.title}</h2><p className="text-sm text-slate-500">{detail.subject || 'Chưa phân loại'} · {detail.owner?.full_name}</p></div><button onClick={() => setDetail(null)} aria-label="Đóng chi tiết"><X className="w-5 h-5" /></button></div>
       {detail.description && <p className="text-sm text-slate-600 whitespace-pre-wrap">{detail.description}</p>}
       {detail.tags?.length > 0 && <div className="flex flex-wrap gap-1">{detail.tags.map((tag) => <span key={tag} className="px-2 py-1 rounded bg-slate-100 text-xs">{tag}</span>)}</div>}
-      {(detail.owner?.id === user?.id || user?.role === 'ADMIN') && !editing && <button onClick={() => setEditing(true)} className="flex items-center gap-1 text-sm text-indigo-700 font-semibold"><Pencil className="w-4 h-4" /> Sửa thông tin đề</button>}
+      {(detail.owner?.id === user?.id || user?.role === 'ADMIN') && !editing && <div className="flex flex-wrap gap-4"><button onClick={() => setEditing(true)} className="flex items-center gap-1 text-sm text-indigo-700 font-semibold"><Pencil className="w-4 h-4" /> Sửa thông tin</button><button onClick={() => void createShareLink(detail)} className="flex items-center gap-1 text-sm text-indigo-700 font-semibold"><Link2 className="w-4 h-4" /> Sao chép link</button><button onClick={() => void changeStatus(detail, 'remove')} className="flex items-center gap-1 text-sm text-red-600 font-semibold"><Trash2 className="w-4 h-4" /> Xóa đề</button></div>}
       {editing && <form onSubmit={(event) => void saveMetadata(event)} className="space-y-3 border rounded-xl p-4"><label className="block text-sm font-semibold">Tên đề<input required minLength={3} maxLength={200} value={editForm.title} onChange={(event) => setEditForm({ ...editForm, title: event.target.value })} className="block w-full border rounded-lg p-2 mt-1" /></label><label className="block text-sm font-semibold">Môn học<input maxLength={200} value={editForm.subject} onChange={(event) => setEditForm({ ...editForm, subject: event.target.value })} className="block w-full border rounded-lg p-2 mt-1" /></label><label className="block text-sm font-semibold">Mô tả<textarea maxLength={5000} value={editForm.description} onChange={(event) => setEditForm({ ...editForm, description: event.target.value })} className="block w-full border rounded-lg p-2 mt-1" /></label><label className="block text-sm font-semibold">Nhãn (ngăn bằng dấu phẩy)<input value={editForm.tags} onChange={(event) => setEditForm({ ...editForm, tags: event.target.value })} className="block w-full border rounded-lg p-2 mt-1" /></label><div className="flex gap-2"><button type="submit" disabled={busy !== null} className="px-3 py-2 rounded-lg bg-brand-600 text-white text-sm">Lưu thay đổi</button><button type="button" onClick={() => setEditing(false)} className="px-3 py-2 rounded-lg border text-sm">Hủy</button></div></form>}
       <div><h3 className="font-bold mb-2">Các phiên bản XML</h3><div className="space-y-2">{detail.versions?.map((version) => <div key={version.version} className="flex items-center justify-between border rounded-xl p-3 text-sm"><div><strong>Phiên bản {version.version}</strong><p className="text-xs text-slate-500">{version.question_count} câu · {version.total_points} điểm · {new Date(version.created_at).toLocaleDateString('vi-VN')}</p></div><button onClick={() => void downloadTemplate(detail, version.version)} disabled={busy !== null} className="flex items-center gap-1 text-indigo-700 font-semibold disabled:opacity-50"><Download className="w-4 h-4" /> Tải XML</button></div>)}</div></div>
+    </div></div>}
+    {usingTemplate && <div role="dialog" aria-modal="true" aria-labelledby="use-template-title" className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setUsingTemplate(null); }}><div className="bg-white rounded-2xl w-full max-w-md p-6 space-y-5 shadow-xl">
+      <div className="flex justify-between gap-3"><div><h2 id="use-template-title" className="text-xl font-black">Tạo quiz từ đề XML</h2><p className="text-sm text-slate-500 mt-1">{usingTemplate.title}</p></div><button type="button" disabled={Boolean(busy)} onClick={() => setUsingTemplate(null)} aria-label="Đóng chọn khóa học"><X className="w-5 h-5" /></button></div>
+      <label className="block text-sm font-bold">Chọn khóa học<select autoFocus value={selectedCourseId} onChange={(event) => setSelectedCourseId(event.target.value)} className="mt-2 block w-full rounded-xl border bg-white px-3 py-3"><option value="">-- Chọn khóa học --</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
+      {coursesLoading ? <p className="text-sm text-slate-500">Đang tải khóa học...</p> : coursesError ? <p role="alert" className="text-sm text-red-700">Không thể tải danh sách khóa học. Vui lòng tải lại trang.</p> : courses.length === 0 ? <p className="text-sm text-amber-700">Bạn cần tạo khóa học trước khi dùng đề này.</p> : null}
+      <p className="text-xs text-slate-500">Hệ thống sẽ tạo bản nháp độc lập và mở bước 1 · Thiết lập. Tên trùng trong khóa học sẽ được thêm số.</p>
+      <div className="flex justify-end gap-2"><button type="button" disabled={Boolean(busy)} onClick={() => setUsingTemplate(null)} className="rounded-xl border px-4 py-2 text-sm font-bold">Hủy</button><button type="button" disabled={!selectedCourseId || Boolean(busy)} onClick={() => void copyTemplate(usingTemplate, selectedCourseId)} className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy ? 'Đang tạo...' : 'Tiếp tục thiết lập'}</button></div>
     </div></div>}
     <QuizTemplateSaveDialog open={showCreate} onClose={() => setShowCreate(false)} sources={quizzes.map((quiz) => ({ id: quiz.id, title: quiz.title, label: `${quiz.courseTitle} · ${quiz.title}` }))} onSaved={async () => { await loadTemplates(); void showAlert('Đã lưu đề XML vào ngân hàng.', 'success'); }} onError={(message) => void showAlert(message, 'error')} />
     <QuizTemplateImportDialog open={showUpload} file={uploadFile} onClose={() => { setShowUpload(false); setUploadFile(null); }} onImported={async () => { await loadTemplates(); void showAlert('Đã import đề XML vào ngân hàng.', 'success'); }} onError={(message) => void showAlert(message, 'error')} />

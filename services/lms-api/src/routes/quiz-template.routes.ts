@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { authenticateToken, AuthenticatedRequest, requireRole } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
 import { createQuizXmlSnapshot, createUploadedQuizXmlSnapshot, downloadXmlSnapshot } from '../modules/quiz/quiz-snapshot.service';
-import { inspectQuizTemplateXml, quizTemplateCopyInputSchema } from '../modules/quiz/quiz-template.service';
+import { inspectQuizTemplateXml, isInvalidTemplateCopyTarget, nextQuizCopyTitle, quizTemplateCopyInputSchema } from '../modules/quiz/quiz-template.service';
 import { parseQuizPackageXml } from '../modules/quiz/quiz-xml.service';
 import { toLegacyCorrectAnswer } from '../modules/quiz/question.types';
 import { canChangeTemplateStatus, canManageQuizTemplate, quizTemplateScopeWhere } from '../modules/quiz/quiz-template.authorization';
@@ -326,7 +326,7 @@ quizTemplateRouter.post('/:id/copy', async (req: AuthenticatedRequest, res) => {
       select: { id: true, status: true },
     }) : null;
     if (input.target_quiz_id && !targetQuiz) return res.status(404).json({ success: false, message: 'Quiz đích không tồn tại trong khóa học.' });
-    if (targetQuiz?.status !== 'DRAFT') return res.status(409).json({ success: false, code: 'TARGET_QUIZ_NOT_DRAFT', message: 'Chỉ có thể thay thế toàn bộ một quiz đang ở trạng thái bản nháp.' });
+    if (isInvalidTemplateCopyTarget(input.target_quiz_id, targetQuiz)) return res.status(409).json({ success: false, code: 'TARGET_QUIZ_NOT_DRAFT', message: 'Chỉ có thể thay thế toàn bộ một quiz đang ở trạng thái bản nháp.' });
     const template = await findAccessibleTemplate(req.params.id, req.user!.id, req.user!.role, input.share_token);
     if (!template) return res.status(404).json({ success: false, message: 'Template not found or access denied.' });
     const versionNumber = input.version || template.current_version;
@@ -383,9 +383,13 @@ quizTemplateRouter.post('/:id/copy', async (req: AuthenticatedRequest, res) => {
         });
       }
 
+      const existingTitles = targetQuiz ? [] : await tx.quizzes.findMany({
+        where: { OR: [{ course_id: input.course_id }, { lesson: { course_id: input.course_id } }] },
+        select: { title: true },
+      });
       const quizData = {
           course_id: input.course_id,
-          title: input.title || (targetQuiz ? document.metadata.title : `${document.metadata.title} (Copy)`),
+          title: targetQuiz ? (input.title || document.metadata.title) : nextQuizCopyTitle(input.title || template.title, existingTitles.map((item) => item.title)),
           time_limit: Number(settings.timeLimit) || 15,
           pass_percentage: Number(settings.passPercentage) || 60,
           quiz_type: settings.quizType || 'REGULAR',

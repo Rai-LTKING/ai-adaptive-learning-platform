@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildQuizPackageXml, QuizPackageDocument } from './quiz-xml.service';
-import { inspectQuizTemplateXml, quizTemplateCopyInputSchema } from './quiz-template.service';
+import { inspectQuizTemplateXml, isInvalidTemplateCopyTarget, nextQuizCopyTitle, quizTemplateCopyInputSchema } from './quiz-template.service';
 
 const fixture: QuizPackageDocument = {
   schemaVersion: '1.0',
@@ -43,4 +43,17 @@ test('copy input can target an existing draft quiz for full XML replacement', ()
   });
   assert.equal(parsed.target_quiz_id, '22222222-2222-4222-8222-222222222222');
   assert.equal(quizTemplateCopyInputSchema.safeParse({ course_id: parsed.course_id, target_quiz_id: 'invalid' }).success, false);
+});
+
+test('a new quiz copy does not require a draft target, but a published target is rejected', () => {
+  assert.equal(isInvalidTemplateCopyTarget(undefined, null), false);
+  assert.equal(isInvalidTemplateCopyTarget('draft-id', { status: 'DRAFT' }), false);
+  assert.equal(isInvalidTemplateCopyTarget('published-id', { status: 'PUBLISHED' }), true);
+});
+
+test('a copied quiz keeps its name unless the course already has it', () => {
+  assert.equal(nextQuizCopyTitle(' TEST FN ', ['Other quiz']), 'TEST FN');
+  assert.equal(nextQuizCopyTitle('TEST FN', ['test fn']), 'TEST FN (2)');
+  assert.equal(nextQuizCopyTitle('TEST FN', ['test fn', 'TEST FN (2)']), 'TEST FN (3)');
+  assert.ok(nextQuizCopyTitle('A'.repeat(200), ['A'.repeat(200)]).length <= 200);
 });

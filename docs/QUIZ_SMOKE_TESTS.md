@@ -78,3 +78,29 @@ For a Code question with several test cases, check that test results retain
 their original CSV order, even though the worker now executes at most two
 isolated test containers at once. Students see a generic processing message
 and no per-Code job diagnostics; instructors still see retry details.
+
+## Reuse a complete XML quiz from the library
+
+First run the automated API/Cloudinary copy check against a disposable database
+whose name ends in `_test` (never a shared or production database):
+
+```powershell
+$env:DATABASE_URL = 'postgresql://.../lms_quiz_feature_test'
+node scripts/smoke-template-copy.mjs
+Remove-Item Env:DATABASE_URL
+```
+
+Run `npm.cmd run build --workspace=services/lms-api` first. The script creates
+and deletes its own instructor, course, template, quiz drafts and XML asset.
+
+With an instructor account and at least two owned courses, open
+`/instructor/quiz-library`. Each active card should show only **Dùng đề** and
+**Chi tiết · XML**; XML download, link sharing and deletion live in the detail
+dialog. Click **Dùng đề** and verify that no course is preselected. Select a
+course, continue, and verify that the new-quiz builder opens at step 1 with
+the copied questions and settings, still in `DRAFT` status. The original
+template and any existing quiz must remain unchanged. Repeat into the same
+course: the title should become `Tên đề (2)`, then `Tên đề (3)` in step 1.
+The first copy should keep the original template title. Verify a different
+course can use the original title. Check the dialog at desktop and narrow
+mobile widths, including the no-course and API-error states.

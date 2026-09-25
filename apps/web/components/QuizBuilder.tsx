@@ -17,7 +17,7 @@ type QuizType = 'PRACTICE' | 'REGULAR' | 'MIDTERM' | 'FINAL';
 type ResultVisibility = 'FULL_REVIEW' | 'SCORE_ONLY' | 'AFTER_DUE_DATE' | 'HIDDEN';
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
-interface Props { courseId: string; quizId?: string }
+interface Props { courseId: string; quizId?: string; creationMode?: boolean }
 
 interface Settings {
   title: string;
@@ -56,7 +56,7 @@ function previewQuestion(question: QuestionDraft) {
   };
 }
 
-export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) {
+export default function QuizBuilder({ courseId, quizId: initialQuizId, creationMode = false }: Props) {
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [quizId, setQuizId] = useState(initialQuizId || '');
@@ -271,7 +271,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId }: Props) 
   return <main className="min-h-screen bg-slate-50 text-slate-900">
     <header className="sticky top-0 z-30 border-b bg-white/95 backdrop-blur px-4 py-3">
       <div className="max-w-[1500px] mx-auto flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3"><Link href={`/courses/${courseId}?tab=quizzes`} aria-label="Quay lại khóa học" className="p-2 rounded-xl border hover:bg-slate-50"><ArrowLeft className="w-4 h-4" /></Link><div><h1 className="font-black">{initialQuizId ? 'Chỉnh sửa quiz' : 'Tạo quiz mới'}</h1><p className="text-xs text-slate-500">{isPublished ? 'Thay đổi nội dung sẽ tạo version mới; lượt cũ giữ nguyên đề đã làm' : quizId ? 'Bản nháp trên máy chủ' : 'Bản nháp sẽ được tạo khi có tiêu đề'}</p></div></div>
+        <div className="flex items-center gap-3"><Link href={`/courses/${courseId}?tab=quizzes`} aria-label="Quay lại khóa học" className="p-2 rounded-xl border hover:bg-slate-50"><ArrowLeft className="w-4 h-4" /></Link><div><h1 className="font-black">{creationMode || !initialQuizId ? 'Tạo quiz mới' : 'Chỉnh sửa quiz'}</h1><p className="text-xs text-slate-500">{isPublished ? 'Thay đổi nội dung sẽ tạo version mới; lượt cũ giữ nguyên đề đã làm' : quizId ? 'Bản nháp trên máy chủ' : 'Bản nháp sẽ được tạo khi có tiêu đề'}</p></div></div>
         <div className="flex items-center gap-2 text-xs">{saveState === 'saving' && <span className="text-amber-700 flex gap-1"><Loader2 className="w-4 h-4 animate-spin" /> Đang lưu</span>}{saveState === 'saved' && <span className="text-emerald-700 flex gap-1"><Check className="w-4 h-4" /> Đã lưu {lastSavedAt?.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span>}<button type="button" disabled={saveState === 'saving'} onClick={() => void openTemplateDialog()} className="px-3 py-2 border rounded-xl font-bold flex gap-1 disabled:opacity-40"><BookCopy className="w-4 h-4" /> Ngân hàng đề</button><button type="button" disabled={saveState === 'saving'} onClick={() => void saveDraft(true)} className="px-3 py-2 border rounded-xl font-bold flex gap-1 disabled:opacity-40"><Save className="w-4 h-4" /> Lưu</button></div>
       </div>
     </header>

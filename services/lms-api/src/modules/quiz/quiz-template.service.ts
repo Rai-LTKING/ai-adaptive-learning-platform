@@ -10,6 +10,21 @@ export const quizTemplateCopyInputSchema = z.object({
   share_token: z.string().optional(),
 });
 
+export function isInvalidTemplateCopyTarget(targetQuizId: string | undefined, targetQuiz: { status: string } | null): boolean {
+  return Boolean(targetQuizId && targetQuiz && targetQuiz.status !== 'DRAFT');
+}
+
+export function nextQuizCopyTitle(title: string, existingTitles: readonly string[]): string {
+  const base = title.trim();
+  const taken = new Set(existingTitles.map((existing) => existing.trim().toLocaleLowerCase()));
+  if (!taken.has(base.toLocaleLowerCase())) return base;
+  for (let number = 2; ; number += 1) {
+    const suffix = ` (${number})`;
+    const candidate = `${base.slice(0, 200 - suffix.length).trimEnd()}${suffix}`;
+    if (!taken.has(candidate.toLocaleLowerCase())) return candidate;
+  }
+}
+
 export interface InspectedQuizTemplateXml {
   document: QuizPackageDocument;
   canonicalXml: string;
