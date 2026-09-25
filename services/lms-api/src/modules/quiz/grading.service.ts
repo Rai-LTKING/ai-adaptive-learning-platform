@@ -1,5 +1,7 @@
 import { ModernQuestionType } from './question.types';
 
+export const CODE_GRADING_UNAVAILABLE_MESSAGE = 'Bộ chấm Code chưa được cấu hình. Bài làm đã được lưu và sẽ được chấm khi có bộ chấm mới.';
+
 export interface GradingQuestion {
   type: ModernQuestionType | 'MCQ';
   points: number;
@@ -16,6 +18,11 @@ export interface GradeResult {
   requiresExternalGrading: boolean;
   excludedFromScore: boolean;
   detail?: Record<string, unknown>;
+}
+
+export function preserveFinalizedCodeGrade(result: GradeResult, status: string, saved?: { final_score: number | null; is_correct: boolean | null }): GradeResult {
+  if (!result.requiresExternalGrading || status !== 'COMPLETED' || saved?.final_score === null || saved?.final_score === undefined) return result;
+  return { ...result, score: saved.final_score, isCorrect: saved.is_correct, requiresExternalGrading: false };
 }
 
 const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));

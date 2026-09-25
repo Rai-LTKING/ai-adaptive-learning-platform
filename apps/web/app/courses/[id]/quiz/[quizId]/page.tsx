@@ -767,7 +767,7 @@ export default function QuizTakePage() {
                     {isFailedAutoGrading ? 'Hệ thống chấm tự động gặp lỗi' : isPendingManual ? 'Bài làm đang chờ giảng viên chấm' : result.isPassed ? '🎉 Chúc Mừng Bạn Đã Vượt Qua!' : 'Rất Tiếc, Bạn Chưa Đạt Yêu Cầu'}
                   </h2>
                   <p className="text-xs opacity-80 mt-0.5">
-                    {isFailedAutoGrading ? 'Bài làm đã được lưu. Giảng viên sẽ thử chấm lại khi dịch vụ hoạt động.' : `Đúng ${result.totalCorrect} / ${result.totalQuestions} câu hỏi (Yêu cầu đạt: ${result.passPercentage || quiz.pass_percentage}%)`}
+                    {isFailedAutoGrading ? 'Bài làm đã được lưu. Câu Code sẽ được chấm sau khi hệ thống tích hợp bộ chấm mới.' : `Đúng ${result.totalCorrect} / ${result.totalQuestions} câu hỏi (Yêu cầu đạt: ${result.passPercentage || quiz.pass_percentage}%)`}
                   </p>
                 </div>
               </div>
@@ -783,7 +783,7 @@ export default function QuizTakePage() {
               <div className="flex items-center gap-2">
                   {isAwaitingGrade ? <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" /> : <CheckCheck className="w-4 h-4 text-emerald-600 shrink-0" />}
                   <span>
-                    {isFailedAutoGrading ? <>Điểm tạm tính {result.score}/10 chưa phải kết quả cuối. Bài sẽ được chấm lại, bạn không cần nộp lại.</> : isPendingManual ? <><strong className="font-bold">Điểm tạm tính {result.score}/10.</strong> Kết quả chính thức sẽ cập nhật sau khi các câu tự luận được chấm.</> : <><strong className="font-bold">Điểm số {result.score}/10</strong> đã được tự động ghi nhận vào <strong className="font-bold">Sổ Điểm</strong> khóa học.</>}
+                    {isFailedAutoGrading ? <>Điểm tạm tính {result.score}/10 chưa phải kết quả cuối. Câu trả lời đã được lưu; bạn không cần nộp lại.</> : isPendingManual ? <><strong className="font-bold">Điểm tạm tính {result.score}/10.</strong> Kết quả chính thức sẽ cập nhật sau khi các câu tự luận được chấm.</> : <><strong className="font-bold">Điểm số {result.score}/10</strong> đã được tự động ghi nhận vào <strong className="font-bold">Sổ Điểm</strong> khóa học.</>}
                 </span>
               </div>
 
@@ -877,7 +877,7 @@ export default function QuizTakePage() {
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200">
-                        <Clock className="w-4 h-4 text-amber-600" /> {isFailedAutoGrading ? 'Chờ chấm lại' : 'Chờ chấm'}
+                        <Clock className="w-4 h-4 text-amber-600" /> {isFailedAutoGrading ? 'Chờ bộ chấm Code' : 'Chờ chấm'}
                       </span>
                     )}
                   </div>

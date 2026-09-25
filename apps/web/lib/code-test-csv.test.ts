@@ -23,7 +23,7 @@ test('CSV import rejects invalid header, missing output, weight and hidden flag'
   assert.throws(() => parseCodeTestCsv('stdin,expectedOutput,weight,hidden\n"a,b,1,false'), /chưa đóng dấu nháy/);
 });
 
-test('CSV import enforces the Judge0 batch limit and file size', () => {
+test('CSV import enforces the Code test-case limit and file size', () => {
   const header = 'stdin,expectedOutput,weight,hidden\n';
   assert.equal(parseCodeTestCsv(header + 'x,y,1,false\n'.repeat(MAX_CODE_TEST_CASES)).length, MAX_CODE_TEST_CASES);
   assert.throws(() => parseCodeTestCsv(header + 'x,y,1,false\n'.repeat(MAX_CODE_TEST_CASES + 1)), /tối đa 20/);

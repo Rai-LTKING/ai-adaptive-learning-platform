@@ -28,7 +28,7 @@ Hệ thống hỗ trợ Single Choice, Multiple Choice, True/False, Yes/No, Shor
 - Short Answer/Fill Blank có tùy chọn phân biệt hoa thường và dấu tiếng Việt.
 - Numeric hỗ trợ sai số tuyệt đối và tương đối.
 - Rating/Likert có thể được loại khỏi tổng điểm hoặc cấu hình thang điểm.
-- Code chạy test case qua Judge0 với network bị tắt, giới hạn CPU, bộ nhớ và timeout.
+- Code lưu chương trình và test case; tạm chưa chấm tự động cho đến khi tích hợp bộ chấm mới. Không thực thi mã sinh viên trong tiến trình LMS API.
 - Essay/File Upload chuyển sang `PENDING_MANUAL` cho đến khi giảng viên chấm đủ.
 
 ## Nhập dữ liệu
@@ -37,7 +37,7 @@ Hệ thống hỗ trợ Single Choice, Multiple Choice, True/False, Yes/No, Shor
 - XML: chỉ nhận `quizPackage` schema `1.0`; có thể append hoặc replace câu hỏi của quiz nháp.
 - CSV/JSON/TXT: tiếp tục hỗ trợ tương thích với luồng cũ.
 
-Riêng câu Code, nút **Mẫu CSV** trong editor tải file test case mẫu. Có thể nhập file `.csv` UTF-8 (tối đa 1 MB) để thay toàn bộ hoặc thêm vào các test hiện có; dữ liệu được đọc ở trình duyệt rồi lưu cùng `grading_config.testCases`, không tải file CSV lên máy chủ. Dòng đầu phải là `stdin,expectedOutput,weight,hidden`. `stdin` và `expectedOutput` là nội dung nguyên văn; đặt trong dấu nháy kép nếu có dấu phẩy hoặc xuống dòng, và dùng `""` để ghi một dấu nháy kép. `weight` là số dương (để trống mặc định 1), `hidden` nhận `true`/`false` hoặc `1`/`0` (để trống mặc định false). Cần ít nhất một test có `expectedOutput` và tối đa 20 test, tương ứng giới hạn batch của Judge0.
+Riêng câu Code, nút **Mẫu CSV** trong editor tải file test case mẫu. Có thể nhập file `.csv` UTF-8 (tối đa 1 MB) để thay toàn bộ hoặc thêm vào các test hiện có; dữ liệu được đọc ở trình duyệt rồi lưu cùng `grading_config.testCases`, không tải file CSV lên máy chủ. Dòng đầu phải là `stdin,expectedOutput,weight,hidden`. `stdin` và `expectedOutput` là nội dung nguyên văn; đặt trong dấu nháy kép nếu có dấu phẩy hoặc xuống dòng, và dùng `""` để ghi một dấu nháy kép. `weight` là số dương (để trống mặc định 1), `hidden` nhận `true`/`false` hoặc `1`/`0` (để trống mặc định false). Cần ít nhất một test có `expectedOutput` và tối đa 20 test theo giới hạn hiện tại của hợp đồng dữ liệu.
 
 XML bị giới hạn 25 MB và 100.000 element. Parser từ chối `DOCTYPE`/`ENTITY` để chống XXE. XSD tham khảo nằm tại `docs/schemas`, còn validation nghiệp vụ đầy đủ được thực hiện trong API.
 
@@ -64,4 +64,4 @@ npm run build --workspace=apps/web
 
 Không dùng `db:push` trên môi trường đã có dữ liệu cho thay đổi này. Migration `202609220001_quiz_redesign` chứa phần backfill quiz, câu hỏi và attempt cũ.
 
-Cloudinary là bắt buộc cho snapshot XML authenticated và ảnh DOCX. Judge0 là bắt buộc nếu có câu Code; khi Judge0 lỗi, attempt được đánh dấu `FAILED` cùng thông báo chấm lỗi thay vì tự cho điểm.
+Cloudinary là bắt buộc cho snapshot XML authenticated và ảnh DOCX. Khi chưa có bộ chấm Code, attempt chứa câu Code được lưu và đánh dấu `FAILED` kèm thông báo đang chờ bộ chấm mới; điểm Code không bị tự tính là 0. Sau khi chọn nhà cung cấp hoặc worker phù hợp, cần bổ sung xử lý chấm lại các attempt này.

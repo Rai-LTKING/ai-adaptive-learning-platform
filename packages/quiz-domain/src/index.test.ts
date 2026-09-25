@@ -25,7 +25,7 @@ test('rejects mismatched structured contracts', () => {
   assert.equal(questionContractSchema.safeParse(invalid).success, false);
 });
 
-test('code questions require runnable test cases within the Judge0 batch limit', () => {
+test('code questions require runnable test cases within the configured limit', () => {
   const valid = defaultQuestionContract('CODE') as any;
   valid.grading.testCases[0].expectedOutput = '5';
   assert.equal(questionContractSchema.safeParse(valid).success, true);

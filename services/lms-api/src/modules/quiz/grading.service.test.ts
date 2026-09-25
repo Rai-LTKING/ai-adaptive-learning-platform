@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { gradeCodeTestResults, gradeQuestion } from './grading.service';
-import { Judge0Service } from '../../services/judge0.service';
+import { CODE_GRADING_UNAVAILABLE_MESSAGE, gradeCodeTestResults, gradeQuestion, preserveFinalizedCodeGrade } from './grading.service';
 
 test('multiple choice awards partial credit and clamps negative scores', () => {
   const question = { type: 'MULTIPLE_CHOICE' as const, points: 4, answerKey: { optionIds: ['A', 'C'] } };
@@ -107,60 +106,20 @@ test('manual and unscored interactions are not auto-finalized', () => {
   assert.equal(gradeQuestion({ type: 'RATING', points: 5, answerKey: {}, gradingConfig: { scored: false } }, { value: 4 }).excludedFromScore, true);
 });
 
-test('Judge0 language mapping rejects unconfigured runtimes', () => {
-  assert.equal(Judge0Service.languageId('java'), 62);
-  assert.equal(Judge0Service.languageId('PYTHON'), 71);
-  assert.throws(() => Judge0Service.languageId('brainfuck'), /Unsupported/);
+test('Code grading remains pending while no execution provider is configured', () => {
+  const result = gradeQuestion({ type: 'CODE', points: 5, answerKey: {} }, { language: 'c', code: 'int main() { return 0; }' });
+  assert.equal(result.score, null);
+  assert.equal(result.isCorrect, null);
+  assert.equal(result.requiresExternalGrading, true);
+  assert.match(CODE_GRADING_UNAVAILABLE_MESSAGE, /Bài làm đã được lưu/);
 });
 
-test('Judge0 grading creates and polls a submission batch', async () => {
-  const originalFetch = global.fetch;
-  const originalUrl = process.env.JUDGE0_URL;
-  const originalPoll = process.env.JUDGE0_POLL_INTERVAL_MS;
-  process.env.JUDGE0_URL = 'https://judge0.test';
-  process.env.JUDGE0_POLL_INTERVAL_MS = '1';
-  let call = 0;
-  global.fetch = (async (url: string | URL | Request) => {
-    call++;
-    if (String(url).includes('tokens=')) {
-      return new Response(JSON.stringify({ submissions: [
-        { token: 'one', status_id: call < 3 ? 2 : 3 },
-        { token: 'two', status_id: call < 3 ? 2 : 4 },
-      ] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-    }
-    return new Response(JSON.stringify([{ token: 'one' }, { token: 'two' }]), { status: 201, headers: { 'Content-Type': 'application/json' } });
-  }) as typeof fetch;
-  try {
-    const result = await Judge0Service.grade('print(1)', 'python', [
-      { expectedOutput: '1', weight: 3 },
-      { expectedOutput: '2', weight: 1 },
-    ], 10);
-    assert.equal(result.score, 7.5);
-    assert.equal(call, 3);
-  } finally {
-    global.fetch = originalFetch;
-    if (originalUrl === undefined) delete process.env.JUDGE0_URL; else process.env.JUDGE0_URL = originalUrl;
-    if (originalPoll === undefined) delete process.env.JUDGE0_POLL_INTERVAL_MS; else process.env.JUDGE0_POLL_INTERVAL_MS = originalPoll;
-  }
-});
-
-test('Judge0 internal errors are retriable infrastructure failures, not wrong answers', async () => {
-  const originalFetch = global.fetch;
-  const originalUrl = process.env.JUDGE0_URL;
-  process.env.JUDGE0_URL = 'https://judge0.test';
-  global.fetch = (async (url: string | URL | Request) => new Response(
-    JSON.stringify(String(url).includes('tokens=')
-      ? { submissions: [{ token: 'one', status_id: 13, message: Buffer.from('No such file or directory @ rb_sysopen - /box/main.c').toString('base64') }] }
-      : [{ token: 'one' }]),
-    { status: String(url).includes('tokens=') ? 200 : 201, headers: { 'Content-Type': 'application/json' } },
-  )) as typeof fetch;
-  try {
-    await assert.rejects(
-      Judge0Service.grade('int main() { return 0; }', 'c', [{ expectedOutput: 'YES' }], 1),
-      /Judge0.*sandbox/i,
-    );
-  } finally {
-    global.fetch = originalFetch;
-    if (originalUrl === undefined) delete process.env.JUDGE0_URL; else process.env.JUDGE0_URL = originalUrl;
-  }
+test('previously finalized Code scores survive unrelated regrading', () => {
+  const pending = gradeQuestion({ type: 'CODE', points: 5, answerKey: {} }, { language: 'c', code: 'puts("OK");' });
+  const preserved = preserveFinalizedCodeGrade(pending, 'COMPLETED', { final_score: 5, is_correct: true });
+  assert.equal(preserved.score, 5);
+  assert.equal(preserved.isCorrect, true);
+  assert.equal(preserved.requiresExternalGrading, false);
+  assert.equal(preserveFinalizedCodeGrade(pending, 'FAILED', { final_score: 5, is_correct: true }), pending);
+  assert.equal(preserveFinalizedCodeGrade(pending, 'COMPLETED', { final_score: null, is_correct: null }), pending);
 });

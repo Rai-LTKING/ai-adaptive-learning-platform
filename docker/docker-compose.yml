@@ -53,81 +53,11 @@ services:
     networks:
       - lms_network
 
-  # 5. Judge0 CE API (code-question sandbox)
-  judge0-server:
-    image: judge0/judge0:1.13.1
-    container_name: lms_judge0_server
-    restart: always
-    privileged: true
-    env_file:
-      - ./judge0/judge0.conf
-    volumes:
-      - ./judge0/judge0.conf:/judge0.conf:ro
-    ports:
-      - "127.0.0.1:2358:2358"
-    depends_on:
-      judge0-db:
-        condition: service_healthy
-      judge0-redis:
-        condition: service_healthy
-    networks:
-      - lms_network
-
-  judge0-worker:
-    image: judge0/judge0:1.13.1
-    container_name: lms_judge0_worker
-    command: ["./scripts/workers"]
-    restart: always
-    privileged: true
-    env_file:
-      - ./judge0/judge0.conf
-    volumes:
-      - ./judge0/judge0.conf:/judge0.conf:ro
-    depends_on:
-      judge0-db:
-        condition: service_healthy
-      judge0-redis:
-        condition: service_healthy
-    networks:
-      - lms_network
-
-  judge0-db:
-    image: postgres:16.2-alpine
-    container_name: lms_judge0_db
-    restart: always
-    env_file:
-      - ./judge0/judge0.conf
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    volumes:
-      - judge0_postgres_data:/var/lib/postgresql/data
-    networks:
-      - lms_network
-
-  judge0-redis:
-    image: redis:7.2.4-alpine
-    container_name: lms_judge0_redis
-    restart: always
-    env_file:
-      - ./judge0/judge0.conf
-    command: ["sh", "-c", "exec redis-server --appendonly no --requirepass \"$$REDIS_PASSWORD\""]
-    healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep PONG"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    networks:
-      - lms_network
-
 volumes:
   postgres_data:
   redis_data:
   rabbitmq_data:
   qdrant_data:
-  judge0_postgres_data:
 
 networks:
   lms_network:

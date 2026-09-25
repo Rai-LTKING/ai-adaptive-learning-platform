@@ -20,8 +20,7 @@
     "db:studio": "prisma studio --schema=./packages/database/prisma/schema.prisma",
     "smoke:postgres": "node scripts/smoke-postgres.mjs",
     "smoke:cloudinary": "node scripts/smoke-cloudinary.mjs",
-    "smoke:judge0": "node scripts/smoke-judge0.mjs",
-    "smoke:quiz-infra": "npm run smoke:postgres && npm run smoke:cloudinary && npm run smoke:judge0"
+    "smoke:quiz-infra": "npm run smoke:postgres && npm run smoke:cloudinary"
   },
   "keywords": [
     "lms",

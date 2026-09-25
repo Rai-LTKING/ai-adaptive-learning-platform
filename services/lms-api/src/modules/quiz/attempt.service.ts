@@ -1,8 +1,7 @@
 import { AssessmentType, Prisma } from '@prisma/client';
 import { prisma } from '../../prisma';
 import { recalculateCourseProgress } from '../../services/course-progress.service';
-import { Judge0Service } from '../../services/judge0.service';
-import { gradeQuestion } from './grading.service';
+import { CODE_GRADING_UNAVAILABLE_MESSAGE, gradeQuestion, preserveFinalizedCodeGrade } from './grading.service';
 import { buildLegacyAnswerKey, normalizeOptions } from './question.types';
 import { assertQuizAvailable, evaluateQuizAvailability, hasLearningAccess, QuizAccessError } from './availability.service';
 import { ensureQuizVersion, isAnswerKeyCompatible, parseQuizVersionSnapshot, QuizVersionQuestion } from './quiz-version.service';
@@ -155,15 +154,15 @@ export async function gradeAttempt(attemptId: string, userId?: string) {
     // Grading corrections are retroactive just like answer-key corrections.
     // The question content and options remain pinned to the attempt version.
     const config = record(liveQuestion?.grading_config || question.grading_config);
-    let result = gradeQuestion({ type: type as any, points: question.points, answerKey, gradingConfig: config, interactionConfig: record(question.interaction_config) }, saved?.answer_payload);
+    const result = preserveFinalizedCodeGrade(
+      gradeQuestion({ type: type as any, points: question.points, answerKey, gradingConfig: config, interactionConfig: record(question.interaction_config) }, saved?.answer_payload),
+      attempt.status,
+      saved,
+    );
     if (result.requiresExternalGrading) {
-      try {
-        const payload = record(saved?.answer_payload);
-        result = await Judge0Service.grade(String(payload.code || ''), String(payload.language || ''), Array.isArray(config.testCases) ? config.testCases : [], question.points);
-      } catch (error: any) {
-        gradingError = error.message;
-        result = { ...result, requiresExternalGrading: true };
-      }
+      // Keep the submission and its test cases intact until an execution provider is selected.
+      // Never turn an unavailable judge into a wrong answer or a zero score.
+      gradingError = CODE_GRADING_UNAVAILABLE_MESSAGE;
     }
     const preservedManualScore = result.requiresManualGrading ? saved?.manual_score ?? null : null;
     if ((result.requiresManualGrading && preservedManualScore === null) || result.requiresExternalGrading) pendingManual = true;
