@@ -10,6 +10,12 @@ test('quiz update rejects null strings instead of reaching trim calls', () => {
   assert.equal(quizUpdateSchema.safeParse({ questions: [{ type: 'SINGLE_CHOICE', content: null }] }).success, false);
 });
 
+test('quiz delivery and result visibility settings reject invalid values', () => {
+  assert.equal(quizUpdateSchema.safeParse({ question_limit: 0 }).success, false);
+  assert.equal(quizUpdateSchema.safeParse({ question_limit: 5, shuffle_questions: true, result_visibility: 'AFTER_DUE_DATE' }).success, true);
+  assert.equal(quizUpdateSchema.safeParse({ result_visibility: 'PUBLIC' }).success, false);
+});
+
 test('quiz update accepts nullable schedules and structured questions', () => {
   const result = quizUpdateSchema.safeParse({
     title: '  Quiz chapter 1  ',

@@ -8,6 +8,8 @@ export interface QuizBuilderSettings {
   startDate: string;
   dueDate: string;
   maxAttempts: number;
+  questionLimit?: number | null;
+  resultVisibility?: 'FULL_REVIEW' | 'SCORE_ONLY' | 'AFTER_DUE_DATE' | 'HIDDEN';
 }
 
 function hasContent(question: QuestionDraft): boolean {
@@ -21,6 +23,8 @@ function hasContent(question: QuestionDraft): boolean {
 
 export function validateQuizSettings(settings: QuizBuilderSettings): string[] {
   const issues: string[] = [];
+  if (settings.questionLimit != null && (!Number.isInteger(settings.questionLimit) || settings.questionLimit < 1)) issues.push('Số câu ra đề phải là số nguyên lớn hơn 0.');
+  if (settings.resultVisibility === 'AFTER_DUE_DATE' && !settings.dueDate) issues.push('Cần đặt hạn đóng để xem điểm sau khi hết hạn.');
   if (settings.title.trim().length < 3) issues.push('Tiêu đề phải có ít nhất 3 ký tự.');
   if (!Number.isInteger(settings.timeLimit) || settings.timeLimit <= 0) issues.push('Thời gian làm bài phải là số phút lớn hơn 0.');
   if (!Number.isFinite(settings.passPercentage) || settings.passPercentage < 0 || settings.passPercentage > 100) issues.push('Điểm đạt phải nằm trong khoảng 0–100%.');
@@ -93,6 +97,8 @@ export function validateQuizQuestions(questions: QuestionDraft[]): string[] {
 
 export function validateQuizBuilderStep(step: number, settings: QuizBuilderSettings, questions: QuestionDraft[]): string[] {
   if (step === 1) return validateQuizSettings(settings);
-  if (step === 2) return validateQuizQuestions(questions);
-  return [...validateQuizSettings(settings), ...validateQuizQuestions(questions)];
+  const questionIssues = validateQuizQuestions(questions);
+  if (settings.questionLimit != null && settings.questionLimit > questions.length) questionIssues.push('Số câu ra đề không được vượt quá số câu hiện có.');
+  if (step === 2) return questionIssues;
+  return [...validateQuizSettings(settings), ...questionIssues];
 }

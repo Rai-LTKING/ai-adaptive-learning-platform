@@ -8,6 +8,8 @@ import { ensureQuizVersion, isAnswerKeyCompatible, parseQuizVersionSnapshot, Qui
 import { createNotification } from '../../services/notification.service';
 import { displayedAttemptScore, groupByUser } from './regrade.utils';
 import { buildCodeJobSnapshot, parseCodeSubmission } from './code-grading.contract';
+import { chooseQuestionIds, selectedQuestions } from './quiz-delivery.service';
+import { resultAccess } from './result-visibility.service';
 
 function record(value: unknown): Record<string, any> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {};
@@ -49,15 +51,18 @@ export async function startQuizAttempt(quizId: string, userId: string) {
       return tx.quiz_Attempts.update({ where: { id: activeAttempt.id }, data: { quiz_version_id: version.id }, include: { answers: true, quiz_version: true } });
     }
     const snapshot = parseQuizVersionSnapshot(version.snapshot);
+    const selectedIds = snapshot ? chooseQuestionIds(snapshot) : quiz.questions.map((question) => question.id);
+    const selected = snapshot ? selectedQuestions(snapshot.questions, selectedIds) : quiz.questions;
     return tx.quiz_Attempts.create({
       data: {
         user_id: userId,
         quiz_id: quizId,
         quiz_version_id: version.id,
+        selected_question_ids: selectedIds,
         score: 0,
         total_correct: 0,
         is_passed: false,
-        total_points: snapshot?.questions.reduce((sum, question) => sum + question.points, 0)
+        total_points: selected.reduce((sum, question) => sum + question.points, 0)
           || quiz.total_points
           || quiz.questions.reduce((sum, question) => sum + question.points, 0),
       },
@@ -68,7 +73,7 @@ export async function startQuizAttempt(quizId: string, userId: string) {
 
 function questionsForAttempt(attempt: any): QuizVersionQuestion[] {
   const snapshot = parseQuizVersionSnapshot(attempt.quiz_version?.snapshot);
-  if (snapshot) return snapshot.questions;
+  if (snapshot) return selectedQuestions(snapshot.questions, attempt.selected_question_ids);
   return (attempt.quiz?.questions || [])
     .filter((question: any) => question.is_active !== false)
     .map((question: any) => ({ ...question, type: question.type === 'MCQ' ? 'SINGLE_CHOICE' : question.type }));
@@ -280,7 +285,7 @@ export async function regradeSubmittedAttempts(quizId: string, questionIds: stri
       score: true,
       provisional_score: true,
       answers: { where: { question: { type: 'CODE' }, ...(questionIds.length > 0 ? { question_id: { in: questionIds } } : {}) }, select: { id: true } },
-      quiz: { select: { title: true, course_id: true } },
+      quiz: { select: { title: true, course_id: true, result_visibility: true, due_date: true, grades_released_at: true } },
     },
   });
   const failures: RegradeSummary['failures'] = [];
@@ -306,7 +311,9 @@ export async function regradeSubmittedAttempts(quizId: string, questionIds: stri
             await createNotification({
               userId: attempt.user_id,
               title: 'Điểm quiz đã được cập nhật',
-              message: `Giảng viên đã đính chính đáp án của "${attempt.quiz.title}". Điểm của bạn được chấm lại từ ${previousScore ?? 0} thành ${nextScore ?? 0}.`,
+              message: resultAccess(attempt.quiz).showScore
+                ? `Giảng viên đã đính chính đáp án của "${attempt.quiz.title}". Điểm của bạn được chấm lại từ ${previousScore ?? 0} thành ${nextScore ?? 0}.`
+                : `Giảng viên đã cập nhật kết quả của "${attempt.quiz.title}". Điểm sẽ hiển thị khi được công bố.`,
               linkUrl: attempt.quiz.course_id ? `/courses/${attempt.quiz.course_id}?tab=grades` : undefined,
             });
           }

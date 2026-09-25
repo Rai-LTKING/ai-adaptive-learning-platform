@@ -7,6 +7,7 @@ import { syncGradebookAndProgress } from './attempt.service';
 import { gradeCodeTestResults } from './grading.service';
 import { parseQuizVersionSnapshot } from './quiz-version.service';
 import { CodeRunResult, CodeRunnerInfrastructureError, runCodeJob } from './code-runner.service';
+import { resultAccess } from './result-visibility.service';
 import { codeAttemptStatus } from './code-grading.state';
 
 const MAX_JOB_ATTEMPTS = 3;
@@ -77,7 +78,7 @@ async function recomputeAttempt(tx: Prisma.TransactionClient, attemptId: string)
   if (status === 'COMPLETED') await syncGradebookAndProgress(attempt.user_id, attempt.quiz, score, isPassed, tx);
   else if (courseId) await recalculateCourseProgress(attempt.user_id, courseId, tx);
   if (status === 'COMPLETED' && wasRegrade && previousVisibleScore !== undefined && previousVisibleScore !== score) {
-    await tx.notifications.create({ data: { user_id: attempt.user_id, title: 'Điểm quiz đã được cập nhật', message: `Điểm bài "${attempt.quiz.title}" đã đổi từ ${previousVisibleScore} thành ${score}/10 sau khi chấm Code.`, link_url: courseId ? `/courses/${courseId}?tab=grades` : null } });
+    await tx.notifications.create({ data: { user_id: attempt.user_id, title: 'Điểm quiz đã được cập nhật', message: resultAccess(attempt.quiz).showScore ? `Điểm bài "${attempt.quiz.title}" đã đổi từ ${previousVisibleScore} thành ${score}/10.` : `Kết quả bài "${attempt.quiz.title}" đã được cập nhật. Điểm sẽ hiển thị khi được công bố.`, link_url: courseId ? `/courses/${courseId}?tab=grades` : null } });
   }
   return { id: attempt.id, status, score };
 }

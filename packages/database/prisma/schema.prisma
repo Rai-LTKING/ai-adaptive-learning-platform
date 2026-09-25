@@ -487,6 +487,10 @@ model Quizzes {
   is_ai_generated Boolean         @default(false)
   quiz_type       QuizType        @default(REGULAR)
   shuffle_options Boolean         @default(false)
+  shuffle_questions Boolean       @default(false)
+  question_limit  Int?
+  result_visibility String        @default("FULL_REVIEW")
+  grades_released_at DateTime?
   allow_retake    Boolean         @default(true)
   max_attempts    Int             @default(0) // 0 = không giới hạn, > 0 = số lần tối đa
   start_date      DateTime?
@@ -564,6 +568,7 @@ model Quiz_Attempts {
   provisional_score Float?
   grading_error String?   @db.Text
   quiz_version_id String?
+  selected_question_ids String[] @default([])
 
   user          Users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
   quiz          Quizzes   @relation(fields: [quiz_id], references: [id], onDelete: Cascade)

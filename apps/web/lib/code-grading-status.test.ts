@@ -16,3 +16,9 @@ test('use final score only after Code grading is complete', () => {
     status: 'COMPLETED', score: 9, totalCorrect: 2, isPassed: true, reviewDetails: [{ questionId: 'q' }],
   });
 });
+
+test('polling preserves a hidden-score policy', () => {
+  assert.deepEqual(codeGradingResultUpdate({ attempt: { status: 'COMPLETED', score: null, provisionalScore: null, totalCorrect: null, isPassed: null }, resultAccess: { showScore: false, showReview: false } }), {
+    status: 'COMPLETED', score: null, totalCorrect: null, isPassed: null, reviewDetails: [], resultAccess: { showScore: false, showReview: false },
+  });
+});

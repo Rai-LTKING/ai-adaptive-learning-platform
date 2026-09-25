@@ -9,6 +9,8 @@ import { QuizAccessError } from '../modules/quiz/availability.service';
 import { isAnswerKeyCompatible, parseQuizVersionSnapshot } from '../modules/quiz/quiz-version.service';
 import { canReturnAttemptReview } from '../modules/quiz/quiz-review.utils';
 import { canRetryCodeGrading, canViewCodeGradingStatus, isRetriableCodeAttempt } from '../modules/quiz/code-grading.access';
+import { selectedQuestions } from '../modules/quiz/quiz-delivery.service';
+import { resultAccess, studentAttemptResult } from '../modules/quiz/result-visibility.service';
 
 export const quizAttemptRouter = Router();
 quizAttemptRouter.use(authenticateToken);
@@ -73,7 +75,10 @@ quizAttemptRouter.post('/:id/attempts/start', async (req: AuthenticatedRequest, 
   try {
     requireStudent(req);
     const attempt = await startQuizAttempt(req.params.id, req.user!.id);
-    return res.status(201).json({ success: true, data: { attempt } });
+    const snapshot = parseQuizVersionSnapshot(attempt.quiz_version?.snapshot);
+    const questions = selectedQuestions(snapshot?.questions || [], attempt.selected_question_ids).map(({ answer_key, correct_answer, grading_config, explanation, ...question }) => question);
+    const { quiz_version, ...safeAttempt } = attempt;
+    return res.status(201).json({ success: true, data: { attempt: safeAttempt, questions } });
   } catch (error: any) {
     return sendQuizError(res, error, 'QUIZ_ATTEMPT_START_FAILED');
   }
@@ -121,10 +126,17 @@ quizAttemptRouter.get('/attempts/:attemptId/grading-status', async (req: Authent
       return res.status(403).json({ success: false, code: 'ATTEMPT_ACCESS_DENIED', message: 'Bạn không có quyền xem lượt làm này.' });
     }
     const versionQuestions = snapshotQuestions(attempt);
+    const instructorView = req.user!.role !== Role.STUDENT;
+    const access = instructorView ? { showScore: true, showReview: true } : resultAccess(attempt.quiz);
     return res.json({ success: true, data: {
-      attempt: { id: attempt.id, status: attempt.status, score: attempt.score, provisionalScore: attempt.provisional_score, totalCorrect: attempt.total_correct, isPassed: attempt.is_passed, gradingError: attempt.status === 'FAILED' ? 'Chấm Code chưa hoàn tất. Giảng viên có thể thử lại.' : null },
-      jobs: attempt.code_grading_jobs.map((job) => ({ id: job.id, status: job.status, attempts: job.attempts, errorCode: job.error_code, createdAt: job.created_at, finishedAt: job.finished_at })),
-      reviewDetails: canReturnAttemptReview(attempt.status) ? attempt.answers.map((answer) => reviewDetail(answer, versionQuestions)) : [],
+      attempt: { id: attempt.id, status: attempt.status, score: access.showScore ? attempt.score : null, provisionalScore: access.showScore ? attempt.provisional_score : null, totalCorrect: access.showReview ? attempt.total_correct : null, isPassed: access.showScore ? attempt.is_passed : null, gradingError: attempt.status === 'FAILED' ? (instructorView ? 'Chấm Code chưa hoàn tất. Giảng viên có thể thử lại.' : 'Kết quả đang được xử lý. Giảng viên sẽ kiểm tra.') : null },
+      jobs: instructorView ? attempt.code_grading_jobs.map((job) => ({ id: job.id, status: job.status, attempts: job.attempts, errorCode: job.error_code, createdAt: job.created_at, finishedAt: job.finished_at })) : [],
+      reviewDetails: access.showReview && canReturnAttemptReview(attempt.status) ? attempt.answers.map((answer) => reviewDetail(answer, versionQuestions)) : [],
+      questions: access.showReview && canReturnAttemptReview(attempt.status)
+        ? selectedQuestions(parseQuizVersionSnapshot(attempt.quiz_version?.snapshot)?.questions || [], attempt.selected_question_ids)
+            .map(({ answer_key, correct_answer, grading_config, explanation, ...question }) => question)
+        : [],
+      resultAccess: access,
     } });
   } catch (error) {
     return sendQuizError(res, error, 'QUIZ_GRADING_STATUS_FAILED');
@@ -169,12 +181,14 @@ quizAttemptRouter.post('/attempts/:attemptId/submit', async (req: AuthenticatedR
     requireStudent(req);
     const answers = req.body?.answers === undefined ? [] : answersSchema.parse(req.body.answers);
     const result = await gradeAttempt(req.params.attemptId, req.user!.id, answers);
-    const detailed = canReturnAttemptReview(result.attempt.status)
+    const quiz = await prisma.quizzes.findUniqueOrThrow({ where: { id: result.attempt.quiz_id } });
+    const access = resultAccess(quiz);
+    const detailed = access.showReview && canReturnAttemptReview(result.attempt.status)
       ? await prisma.quiz_Attempts.findUnique({ where: { id: result.attempt.id }, include: { quiz_version: true, answers: { include: { question: true } } } })
       : null;
     const versionQuestions = snapshotQuestions(detailed);
     const reviewDetails = (detailed?.answers || []).map((answer) => reviewDetail(answer, versionQuestions));
-    return res.json({ success: true, data: { ...result, reviewDetails } });
+    return res.json({ success: true, data: { ...result, attempt: studentAttemptResult(result.attempt, access.showScore, access.showReview), reviewDetails, resultAccess: access } });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
     return sendQuizError(res, error, 'QUIZ_SUBMIT_FAILED');
@@ -190,7 +204,9 @@ quizAttemptRouter.post('/:id/submit', async (req: AuthenticatedRequest, res) => 
     const types = new Map(questions.map((question) => [question.id, question.type]));
     const attempt = await startQuizAttempt(req.params.id, req.user!.id);
     const result = await gradeAttempt(attempt.id, req.user!.id, legacy.map((answer) => ({ questionId: answer.questionId, answer: legacyPayload(types.get(answer.questionId) || 'SINGLE_CHOICE', answer.selectedAnswer) })));
-    const detailed = await prisma.quiz_Attempts.findUnique({ where: { id: attempt.id }, include: { quiz_version: true, answers: { include: { question: true } } } });
+    const quiz = await prisma.quizzes.findUniqueOrThrow({ where: { id: req.params.id } });
+    const access = resultAccess(quiz);
+    const detailed = access.showReview ? await prisma.quiz_Attempts.findUnique({ where: { id: attempt.id }, include: { quiz_version: true, answers: { include: { question: true } } } }) : null;
     const versionQuestions = snapshotQuestions(detailed);
     const reviewDetails = (detailed?.answers || []).map((answer) => ({
       ...reviewDetail(answer, versionQuestions),
@@ -201,11 +217,12 @@ quizAttemptRouter.post('/:id/submit', async (req: AuthenticatedRequest, res) => 
       data: {
         attemptId: result.attempt.id,
         status: result.attempt.status,
-        score: result.attempt.status === 'COMPLETED' ? result.attempt.score : result.attempt.provisional_score,
-        totalCorrect: result.attempt.total_correct,
-        totalQuestions: questions.length,
-        isPassed: result.attempt.is_passed,
-        reviewDetails: canReturnAttemptReview(result.attempt.status) ? reviewDetails : [],
+        score: access.showScore ? (result.attempt.status === 'COMPLETED' ? result.attempt.score : result.attempt.provisional_score) : null,
+        totalCorrect: access.showReview ? result.attempt.total_correct : null,
+        totalQuestions: attempt.selected_question_ids.length || questions.length,
+        isPassed: access.showScore ? result.attempt.is_passed : null,
+        reviewDetails: access.showReview && canReturnAttemptReview(result.attempt.status) ? reviewDetails : [],
+        resultAccess: access,
         progressPercentage: result.progress?.progressPercentage,
       },
     });

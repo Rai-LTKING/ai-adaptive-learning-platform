@@ -3,6 +3,15 @@ import { z } from 'zod';
 import { Role, AssessmentType, EnrollmentStatus } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
+import { resultAccess } from '../modules/quiz/result-visibility.service';
+
+async function hiddenQuizAssessmentIds(assessments: Array<{ id: string; quiz_id: string | null }>): Promise<Set<string>> {
+  const quizIds = assessments.flatMap((assessment) => assessment.quiz_id ? [assessment.quiz_id] : []);
+  if (!quizIds.length) return new Set();
+  const quizzes = await prisma.quizzes.findMany({ where: { id: { in: quizIds } }, select: { id: true, result_visibility: true, due_date: true, grades_released_at: true } });
+  const hiddenQuizzes = new Set(quizzes.filter((quiz) => !resultAccess(quiz).showScore).map((quiz) => quiz.id));
+  return new Set(assessments.filter((assessment) => assessment.quiz_id && hiddenQuizzes.has(assessment.quiz_id)).map((assessment) => assessment.id));
+}
 
 export const gradeRouter = Router({ mergeParams: true });
 
@@ -241,18 +250,20 @@ gradeRouter.get(
         });
 
         const gradesMap = new Map<string, number>();
+        const hiddenAssessments = user.role === Role.STUDENT ? await hiddenQuizAssessmentIds(assessments) : new Set<string>();
+        const hasHiddenGrade = grades.some((grade) => hiddenAssessments.has(grade.assessment_id));
         for (const g of grades) {
-          gradesMap.set(g.assessment_id, g.score);
+          if (!hiddenAssessments.has(g.assessment_id)) gradesMap.set(g.assessment_id, g.score);
         }
 
         const calc = computeWeightedFinalScore(assessments, gradesMap);
-        const conversion = getGradeConversion(calc.finalScore);
+        const conversion = getGradeConversion(hasHiddenGrade ? null : calc.finalScore);
 
         if (conversion.isPassed) {
           totalPassedCredits += DEFAULT_CREDITS_PER_COURSE;
         }
 
-        if (calc.finalScore !== null) {
+        if (calc.finalScore !== null && !hasHiddenGrade) {
           totalScoreSum10 += calc.finalScore;
           if (conversion.gpa4 !== null) totalGpaSum4 += conversion.gpa4;
           gradedCoursesCount++;
@@ -272,19 +283,19 @@ gradeRouter.get(
           progress_percentage: enr.progress_percentage,
           status: enr.status,
           enrolled_at: enr.enrolled_at,
-          regular_score: calc.regularAvg,
-          midterm_score: calc.midtermScore,
-          final_score: calc.finalExamScore,
-          weighted_final: calc.finalScore,
+          regular_score: hasHiddenGrade ? null : calc.regularAvg,
+          midterm_score: hasHiddenGrade ? null : calc.midtermScore,
+          final_score: hasHiddenGrade ? null : calc.finalExamScore,
+          weighted_final: hasHiddenGrade ? null : calc.finalScore,
           letter_grade: conversion.letter,
           gpa4: conversion.gpa4,
           is_passed: conversion.isPassed,
           calculation: {
-            regularAvg: calc.regularAvg,
+            regularAvg: hasHiddenGrade ? null : calc.regularAvg,
             regularCount: calc.regularCount,
-            midtermScore: calc.midtermScore,
-            finalExamScore: calc.finalExamScore,
-            finalScore: calc.finalScore,
+            midtermScore: hasHiddenGrade ? null : calc.midtermScore,
+            finalExamScore: hasHiddenGrade ? null : calc.finalExamScore,
+            finalScore: hasHiddenGrade ? null : calc.finalScore,
             isPendingFinal: calc.isPendingFinal,
             totalWeightWithGrades: calc.totalWeightWithGrades,
           },
@@ -296,6 +307,7 @@ gradeRouter.get(
             max_score: a.max_score,
             weight: a.weight,
             score: gradesMap.get(a.id) ?? null,
+            hidden: hiddenAssessments.has(a.id),
           })),
         });
       }
@@ -608,8 +620,14 @@ gradeRouter.get(
 
         const gradesMap = new Map<string, number>();
         const gradeDetails: Record<string, any> = {};
+        const hiddenAssessments = await hiddenQuizAssessmentIds(assessments);
+        const hasHiddenGrade = grades.some((grade) => hiddenAssessments.has(grade.assessment_id));
 
         for (const g of grades) {
+          if (hiddenAssessments.has(g.assessment_id)) {
+            gradeDetails[g.assessment_id] = { score: null, feedback: null, graded_at: null, status: 'HIDDEN' };
+            continue;
+          }
           gradesMap.set(g.assessment_id, g.score);
           gradeDetails[g.assessment_id] = {
             score: g.score,
@@ -639,7 +657,7 @@ gradeRouter.get(
             feedback: g?.feedback || null,
             graded_at: g?.graded_at || null,
             due_date: a.due_date,
-            status: score !== null ? 'GRADED' : 'PENDING',
+            status: hiddenAssessments.has(a.id) && g ? 'HIDDEN' : score !== null ? 'GRADED' : 'PENDING',
           };
         });
 
@@ -652,12 +670,12 @@ gradeRouter.get(
             course_code: course.course_code,
             assessments: formattedAssessments,
             studentGrades: gradeDetails,
-            final_score: calculation.finalScore,
-            finalScore: calculation.finalScore,
-            regularAvg: calculation.regularAvg,
+            final_score: hasHiddenGrade ? null : calculation.finalScore,
+            finalScore: hasHiddenGrade ? null : calculation.finalScore,
+            regularAvg: hasHiddenGrade ? null : calculation.regularAvg,
             regularCount: calculation.regularCount,
-            midtermScore: calculation.midtermScore,
-            finalExamScore: calculation.finalExamScore,
+            midtermScore: hasHiddenGrade ? null : calculation.midtermScore,
+            finalExamScore: hasHiddenGrade ? null : calculation.finalExamScore,
             isPendingFinal: calculation.isPendingFinal,
             totalWeightWithGrades: calculation.totalWeightWithGrades,
             totalWeightConfigured: calculation.totalWeightConfigured,

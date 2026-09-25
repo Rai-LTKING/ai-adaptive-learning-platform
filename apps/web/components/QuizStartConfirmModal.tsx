@@ -29,6 +29,8 @@ export interface QuizStartInfo {
   start_date?: string;
   due_date?: string;
   questions?: any[];
+  question_count?: number;
+  shuffle_questions?: boolean;
   _count?: { questions: number };
   courseTitle?: string;
 }
@@ -52,7 +54,7 @@ export default function QuizStartConfirmModal({
 }: QuizStartConfirmModalProps) {
   if (!isOpen || !quiz) return null;
 
-  const totalQuestions = quiz.questions?.length ?? quiz._count?.questions ?? 0;
+  const totalQuestions = quiz.question_count ?? quiz.questions?.length ?? quiz._count?.questions ?? 0;
   const timeLimit = quiz.time_limit || 15;
   const passPercentage = quiz.pass_percentage || 60;
 
@@ -114,9 +116,10 @@ export default function QuizStartConfirmModal({
               </span>
               {quiz.shuffle_options && (
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200 flex items-center gap-1">
-                  <Shuffle className="w-3 h-3" /> Đảo câu hỏi & đáp án
+                  <Shuffle className="w-3 h-3" /> Đảo đáp án
                 </span>
               )}
+              {quiz.shuffle_questions && <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200"><Shuffle className="inline w-3 h-3" /> Đảo câu hỏi</span>}
             </div>
             <h4 className="text-base font-black text-slate-900 leading-snug">
               {quiz.title}

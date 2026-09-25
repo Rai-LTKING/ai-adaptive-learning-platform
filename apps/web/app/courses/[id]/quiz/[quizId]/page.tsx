@@ -135,7 +135,22 @@ export default function QuizTakePage() {
             const pendingCodeAttempt = qz.my_attempts?.find((attempt: any) => attempt.status === 'AUTO_GRADING');
             if (pendingCodeAttempt && !activeAttempt) {
               setAttemptId(pendingCodeAttempt.id);
-              setResult({ ...pendingCodeAttempt, score: pendingCodeAttempt.provisional_score, totalCorrect: pendingCodeAttempt.total_correct, totalQuestions: qz.questions?.length || 0, status: 'AUTO_GRADING', reviewDetails: [] });
+              setResult({ ...pendingCodeAttempt, score: pendingCodeAttempt.provisional_score, totalCorrect: pendingCodeAttempt.total_correct, totalQuestions: qz.question_count || 0, status: 'AUTO_GRADING', reviewDetails: [], resultAccess: qz.result_access });
+              setHasStarted(true);
+              setShowConfirmModal(false);
+              return;
+            }
+            const latestSubmitted = qz.my_attempts?.find((attempt: any) => attempt.status !== 'IN_PROGRESS');
+            if (latestSubmitted && !activeAttempt && !isPreConfirmed) {
+              const statusResponse = await fetchApi(`/quizzes/attempts/${latestSubmitted.id}/grading-status`);
+              const statusData = statusResponse.data;
+              setAttemptId(latestSubmitted.id);
+              setResult({ ...latestSubmitted, ...codeGradingResultUpdate(statusData), totalQuestions: latestSubmitted.selected_question_ids?.length || qz.question_count || 0 });
+              if (statusData.resultAccess?.showReview && statusData.questions?.length) {
+                setQuestionsList(prepareQuestions(statusData.questions, Boolean(qz.shuffle_options), latestSubmitted.id, true));
+              }
+              const savedSessionKey = user ? `lms_quiz_session_${user.id}_${quizId}` : `lms_quiz_session_${quizId}`;
+              localStorage.removeItem(savedSessionKey);
               setHasStarted(true);
               setShowConfirmModal(false);
               return;
@@ -175,7 +190,7 @@ export default function QuizTakePage() {
                       startTime: session.startTime,
                       durationSeconds: session.durationSeconds,
                       answers: session.answers || {},
-                      totalQuestions: qz.questions?.length || 0,
+                      totalQuestions: qz.question_count || qz.questions?.length || 0,
                     }));
                     window.dispatchEvent(new Event('activeQuizUpdated'));
                   }
@@ -212,7 +227,7 @@ export default function QuizTakePage() {
                     startTime: now,
                     durationSeconds: defaultDuration,
                     answers: {},
-                    totalQuestions: qz.questions?.length || 0,
+                    totalQuestions: qz.question_count || qz.questions?.length || 0,
                   }));
                   window.dispatchEvent(new Event('activeQuizUpdated'));
                 }
@@ -270,7 +285,7 @@ export default function QuizTakePage() {
           startTime: now,
           durationSeconds: defaultDuration,
           answers: {},
-          totalQuestions: quiz.questions?.length || 0,
+          totalQuestions: quiz.question_count || quiz.questions?.length || 0,
         }));
         window.dispatchEvent(new Event('activeQuizUpdated'));
       }
@@ -378,7 +393,7 @@ export default function QuizTakePage() {
       .then((response) => {
         const attempt = response.data.attempt;
         setAttemptId(attempt.id);
-        if (quiz?.questions) setQuestionsList(prepareQuestions(quiz.questions, Boolean(quiz.shuffle_options), attempt.id, true));
+        if (response.data.questions) setQuestionsList(prepareQuestions(response.data.questions, Boolean(quiz?.shuffle_options), attempt.id, true));
         if (Array.isArray(attempt.answers) && attempt.answers.length > 0) {
           const serverAnswers = Object.fromEntries(attempt.answers.map((answer: any) => [answer.question_id, answer.answer_payload]));
           setSelectedAnswers((current) => Object.keys(current).length ? current : serverAnswers);
@@ -451,6 +466,7 @@ export default function QuizTakePage() {
           isPassed: attempt.is_passed,
           status: attempt.status,
           reviewDetails: res.data.reviewDetails || [],
+          resultAccess: res.data.resultAccess,
         });
       }
     } catch (err: any) {
@@ -504,11 +520,11 @@ export default function QuizTakePage() {
           startTime: now,
           durationSeconds: duration,
           answers: {},
-          totalQuestions: quiz.questions?.length || 0,
+          totalQuestions: quiz.question_count || quiz.questions?.length || 0,
         }));
         window.dispatchEvent(new Event('activeQuizUpdated'));
       }
-      setQuestionsList(prepareQuestions(quiz.questions, Boolean(quiz.shuffle_options), `${quizId}:${user?.id || 'student'}:pending`, true));
+      setQuestionsList([]); // The next attempt receives its own subset from the server.
     }
   };
 
@@ -654,6 +670,8 @@ export default function QuizTakePage() {
   const isFailedAutoGrading = result?.status === 'FAILED';
   const isAutoGrading = result?.status === 'AUTO_GRADING';
   const isAwaitingGrade = isPendingManual || isFailedAutoGrading || isAutoGrading;
+  const showScore = result?.resultAccess?.showScore ?? quiz?.result_access?.showScore ?? true;
+  const showReview = result?.resultAccess?.showReview ?? quiz?.result_access?.showReview ?? true;
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
@@ -703,7 +721,7 @@ export default function QuizTakePage() {
           <div>
             <h2 className="text-lg sm:text-xl font-black text-slate-900">{quiz.title}</h2>
             <p className="text-xs text-slate-500 mt-1">
-              Thời gian làm bài: <strong>{quiz.time_limit || 10} phút</strong> • Điểm đạt: <strong>{quiz.pass_percentage}%</strong> • {questionsList.length} câu hỏi
+              Thời gian làm bài: <strong>{quiz.time_limit || 10} phút</strong> • Điểm đạt: <strong>{quiz.pass_percentage}%</strong> • {questionsList.length || quiz.question_count || 0} câu hỏi
             </p>
           </div>
           <p className="text-xs text-slate-600 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 leading-relaxed max-w-md mx-auto">
@@ -752,7 +770,7 @@ export default function QuizTakePage() {
             )}
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Điểm đạt yêu cầu: {quiz.pass_percentage}% • Tổng số câu: {questionsList.length || quiz.questions?.length || 0}
+            Điểm đạt yêu cầu: {quiz.pass_percentage}% • Tổng số câu: {questionsList.length || quiz.question_count || quiz.questions?.length || 0}
             {quiz.due_date && ` • Hạn nộp: ${new Date(quiz.due_date).toLocaleString('vi-VN')}`}
           </p>
         </div>
@@ -776,7 +794,9 @@ export default function QuizTakePage() {
         <div className="mt-6 space-y-4">
           <div
             className={`p-6 rounded-3xl border shadow-lg ${
-              isAwaitingGrade
+              !showScore
+                ? 'bg-slate-50 border-slate-200 text-slate-900'
+                : isAwaitingGrade
                 ? 'bg-amber-50/80 border-amber-200 text-amber-950'
                 : result.isPassed
                 ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
@@ -787,24 +807,24 @@ export default function QuizTakePage() {
               <div className="flex items-center gap-4">
                 <div
                   className={`w-14 h-14 rounded-2xl flex items-center justify-center text-white ${
-                    isAwaitingGrade ? 'bg-amber-600' : result.isPassed ? 'bg-emerald-600' : 'bg-rose-600'
+                    !showScore ? 'bg-slate-600' : isAwaitingGrade ? 'bg-amber-600' : result.isPassed ? 'bg-emerald-600' : 'bg-rose-600'
                   }`}
                 >
                   <Award className="w-8 h-8" />
                 </div>
                 <div>
                   <h2 className="text-lg font-black">
-                    {isAutoGrading ? 'Đang chấm mã lập trình' : isFailedAutoGrading ? 'Hệ thống chấm tự động gặp lỗi' : isPendingManual ? 'Bài làm đang chờ giảng viên chấm' : result.isPassed ? '🎉 Chúc Mừng Bạn Đã Vượt Qua!' : 'Rất Tiếc, Bạn Chưa Đạt Yêu Cầu'}
+                    {isAutoGrading ? 'Đang xử lý kết quả' : isFailedAutoGrading ? 'Kết quả cần được kiểm tra lại' : isPendingManual ? 'Bài làm đang chờ giảng viên chấm' : !showScore ? 'Đã nộp bài thành công' : result.isPassed ? '🎉 Chúc Mừng Bạn Đã Vượt Qua!' : 'Rất Tiếc, Bạn Chưa Đạt Yêu Cầu'}
                   </h2>
                   <p className="text-xs opacity-80 mt-0.5">
-                    {isAutoGrading ? 'Bài làm đã được lưu. Kết quả sẽ tự cập nhật khi worker chấm xong.' : isFailedAutoGrading ? 'Bài làm đã được lưu. Giảng viên có thể yêu cầu chấm lại khi worker hoạt động.' : `Đúng ${result.totalCorrect} / ${result.totalQuestions} câu hỏi (Yêu cầu đạt: ${result.passPercentage || quiz.pass_percentage}%)`}
+                    {isAutoGrading ? 'Bài làm đã được lưu. Kết quả sẽ tự cập nhật khi xử lý xong.' : isFailedAutoGrading ? 'Bài làm đã được lưu. Giảng viên sẽ kiểm tra kết quả.' : !showScore ? 'Điểm hiện chưa được công bố.' : !showReview ? 'Điểm đã được ghi nhận.' : `Đúng ${result.totalCorrect} / ${result.totalQuestions} câu hỏi (Yêu cầu đạt: ${result.passPercentage || quiz.pass_percentage}%)`}
                   </p>
                 </div>
               </div>
 
               <div className="text-right">
-                <span className="text-3xl font-black font-mono">{result.score}</span>
-                <span className="text-sm font-semibold opacity-70"> / 10 điểm {isAwaitingGrade ? '(tạm tính)' : ''}</span>
+                <span className="text-3xl font-black font-mono">{showScore && !isAwaitingGrade ? result.score : '??'}</span>
+                <span className="text-sm font-semibold opacity-70"> / 10 điểm</span>
               </div>
             </div>
 
@@ -813,7 +833,7 @@ export default function QuizTakePage() {
               <div className="flex items-center gap-2">
                   {isAwaitingGrade ? <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" /> : <CheckCheck className="w-4 h-4 text-emerald-600 shrink-0" />}
                   <span>
-                    {isAutoGrading ? <>Điểm tạm tính {result.score}/10 chưa phải kết quả cuối. Vui lòng chờ chấm mã; không cần nộp lại.</> : isFailedAutoGrading ? <>Điểm tạm tính {result.score}/10 chưa phải kết quả cuối. Câu trả lời đã được lưu; bạn không cần nộp lại.</> : isPendingManual ? <><strong className="font-bold">Điểm tạm tính {result.score}/10.</strong> Kết quả chính thức sẽ cập nhật sau khi các câu tự luận được chấm.</> : <><strong className="font-bold">Điểm số {result.score}/10</strong> đã được tự động ghi nhận vào <strong className="font-bold">Sổ Điểm</strong> khóa học.</>}
+                    {isAwaitingGrade ? 'Bài làm đã được lưu. Kết quả đang được xử lý; bạn không cần nộp lại.' : !showScore ? 'Điểm chưa được công bố. Bảng điểm sẽ hiển thị ?? cho đến khi được phép xem.' : <><strong className="font-bold">Điểm số {result.score}/10</strong> đã được ghi nhận vào <strong className="font-bold">Sổ Điểm</strong> khóa học.</>}
                 </span>
               </div>
 
@@ -851,7 +871,7 @@ export default function QuizTakePage() {
       )}
 
       {/* Questions List */}
-      <div className="mt-8 space-y-6">
+      {(!result || isTeacherMode || showReview) && <div className="mt-8 space-y-6">
         {questionsList.map((q, qIndex) => {
           const rev = result?.reviewDetails?.find((r: any) => r.questionId === q.id);
           const selected = rev ? rev.selectedAnswer : selectedAnswers[q.id];
@@ -1049,7 +1069,7 @@ export default function QuizTakePage() {
             </div>
           );
         })}
-      </div>
+      </div>}
 
       {/* Bottom Submit / Action Bar */}
       <div className="mt-8 pt-6 border-t border-slate-200 flex items-center justify-between">
@@ -1079,7 +1099,7 @@ export default function QuizTakePage() {
             className="px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-brand-500/20 transition-all disabled:opacity-50 flex items-center gap-2 cursor-pointer"
           >
             <CheckCheck className="w-4 h-4" />
-            {isSubmitting ? 'Đang chấm điểm...' : `Nộp bài kiểm tra (${Object.keys(selectedAnswers).length}/${questionsList.length})`}
+            {isSubmitting ? 'Đang nộp bài...' : `Nộp bài kiểm tra (${Object.keys(selectedAnswers).length}/${questionsList.length})`}
           </button>
         ) : (
           <div className="flex items-center gap-3">

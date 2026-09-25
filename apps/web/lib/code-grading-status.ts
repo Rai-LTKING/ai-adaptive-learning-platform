@@ -1,12 +1,13 @@
 export interface CodeGradingStatusResponse {
   attempt: {
     status: string;
-    score: number;
+    score: number | null;
     provisionalScore: number | null;
-    totalCorrect: number;
-    isPassed: boolean;
+    totalCorrect: number | null;
+    isPassed: boolean | null;
   };
   reviewDetails?: unknown[];
+  resultAccess?: { showScore: boolean; showReview: boolean };
 }
 
 export function shouldPollCodeGrading(status: string | null | undefined): boolean {
@@ -20,5 +21,6 @@ export function codeGradingResultUpdate(data: CodeGradingStatusResponse) {
     totalCorrect: data.attempt.totalCorrect,
     isPassed: data.attempt.isPassed,
     reviewDetails: data.reviewDetails || [],
+    ...(data.resultAccess ? { resultAccess: data.resultAccess } : {}),
   };
 }

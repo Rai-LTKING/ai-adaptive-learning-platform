@@ -7,6 +7,8 @@ import { recalculateCourseProgress } from '../services/course-progress.service';
 import { CloudinaryService } from '../services/cloudinary.service';
 import { evaluateQuizAvailability, hasLearningAccess } from '../modules/quiz/availability.service';
 import { parseQuizVersionSnapshot } from '../modules/quiz/quiz-version.service';
+import { selectedQuestions } from '../modules/quiz/quiz-delivery.service';
+import { resultAccess, studentAttemptResult } from '../modules/quiz/result-visibility.service';
 import { normalizeMaxAttempts } from '../modules/quiz/quiz-update.validation';
 
 const router = Router();
@@ -17,6 +19,9 @@ const createQuizSchema = z.object({
   time_limit: z.number().int().min(1).default(15),
   pass_percentage: z.number().min(0).max(100).default(60.0),
   shuffle_options: z.boolean().default(false),
+  shuffle_questions: z.boolean().default(false),
+  question_limit: z.number().int().positive().nullable().optional(),
+  result_visibility: z.enum(['FULL_REVIEW', 'SCORE_ONLY', 'AFTER_DUE_DATE', 'HIDDEN']).default('FULL_REVIEW'),
   allow_retake: z.boolean().default(true),
   max_attempts: z.number().int().min(0).default(0),
   start_date: z.string().datetime().optional().nullable().or(z.literal('')),
@@ -142,8 +147,11 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
     // Hide answers if student
     const activeAttempt = userAttempts.find((attempt) => attempt.status === 'IN_PROGRESS');
     const attemptSnapshot = parseQuizVersionSnapshot(activeAttempt?.quiz_version?.snapshot);
-    const visibleQuestions: any[] = !isTeacher && attemptSnapshot ? attemptSnapshot.questions : quiz.questions;
-    const visibleAttempts = userAttempts.map(({ quiz_version, ...attempt }) => attempt);
+    const visibleQuestions: any[] = isTeacher ? quiz.questions : attemptSnapshot ? selectedQuestions(attemptSnapshot.questions, activeAttempt?.selected_question_ids) : [];
+    const visibleAttempts = userAttempts.map(({ quiz_version, ...attempt }) => {
+      const access = resultAccess(quiz);
+      return isTeacher ? attempt : studentAttemptResult(attempt, access.showScore, access.showReview);
+    });
     const sanitizedQuestions = visibleQuestions.map((q) => {
       if (isTeacher) return q;
       const { correct_answer, answer_key, grading_config, explanation, ...rest } = q;
@@ -173,6 +181,8 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
             shuffle_options: attemptSnapshot.settings.shuffle_options,
           } : {}),
           questions: sanitizedQuestions,
+          result_access: resultAccess(quiz),
+          question_count: quiz.question_limit ? Math.min(quiz.question_limit, quiz.questions.length) : quiz.questions.length,
           my_attempts: visibleAttempts,
           my_attempts_count: completedAttempts,
           availability,

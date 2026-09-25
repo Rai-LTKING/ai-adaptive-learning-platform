@@ -435,6 +435,16 @@ export default function CourseDetailPage() {
     }
   };
 
+  const handleReleaseQuizResults = async (quizId: string, title: string) => {
+    const confirmed = await showConfirm({ title: 'Công bố điểm quiz', message: `Công bố điểm bài "${title}" cho sinh viên? Đáp án chi tiết vẫn được giữ kín.`, confirmText: 'Công bố điểm' });
+    if (!confirmed) return;
+    try {
+      await fetchApi(`/quizzes/${quizId}/results/release`, { method: 'POST' });
+      await fetchCourse();
+      showAlert('Đã công bố điểm quiz cho sinh viên.', 'success');
+    } catch (error: any) { showAlert(error.message || 'Không thể công bố điểm.', 'error'); }
+  };
+
   // Add student by student code
   const handleAddStudent = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1284,7 +1294,7 @@ export default function CourseDetailPage() {
                         )}
                       </div>
                       <p className="text-[11px] text-slate-500 mt-0.5">
-                        Thời gian: {q.time_limit || 15} phút • Điểm đạt: {q.pass_percentage || 60}% • {q.questions?.length || q._count?.questions || 0} câu hỏi
+                        Thời gian: {q.time_limit || 15} phút • Điểm đạt: {q.pass_percentage || 60}% • {q.question_limit ? Math.min(q.question_limit, q._count?.questions || q.question_limit) : q.questions?.length || q._count?.questions || 0} câu hỏi
                       </p>
                       {!canManage && display.explanation && <p className="text-[11px] text-slate-500 mt-1">{display.explanation}</p>}
                     </div>
@@ -1292,6 +1302,7 @@ export default function CourseDetailPage() {
                     <div className="flex items-center gap-2">
                       {canManage && (
                         <>
+                          {q.status === 'PUBLISHED' && q.result_visibility === 'HIDDEN' && !q.grades_released_at && <button type="button" onClick={() => void handleReleaseQuizResults(q.id, q.title)} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] font-bold text-indigo-700">Công bố điểm</button>}
                           <button
                             type="button"
                             onClick={() => setGradingQuiz(q)}

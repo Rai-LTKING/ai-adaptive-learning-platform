@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CODE_LANGUAGES, CodeJobSnapshot, CodeLanguage, MAX_CODE_TEST_OUTPUT_BYTES, normalizeCodeOutput } from '@khoaluanlms/quiz-domain';
+import { mapLimited } from './limited-map';
 
 const COMPILE_TIMEOUT_MS = 90000;
 const RUN_TIMEOUT_MS = 10000;
@@ -135,13 +136,12 @@ export async function runCodeJob(snapshot: CodeJobSnapshot, jobId: string): Prom
         return { compileError: compile.timedOut ? 'Biên dịch quá thời gian.' : compile.outputLimited ? 'Thông báo biên dịch quá dài.' : compile.stderr.slice(0, 4000), tests: snapshot.testCases.map((test) => ({ passed: false, reason: 'RUNTIME_ERROR', weight: test.weight, hidden: test.hidden })) };
       }
     }
-    const tests: CodeTestOutcome[] = [];
-    for (const testCase of snapshot.testCases) {
+    const tests = await mapLimited(snapshot.testCases, 2, async (testCase): Promise<CodeTestOutcome> => {
       const name = `lms-code-${randomUUID()}`;
       const run = await runDocker(sandboxArgs({ name, image, workspace, writable: false, memoryMb: Math.ceil(snapshot.memoryLimitKb / 1024), jobId, env: plan.env, command: plan.execute }), name, testCase.stdin, Math.min(RUN_TIMEOUT_MS, snapshot.cpuLimitSeconds * 2000), MAX_CODE_TEST_OUTPUT_BYTES);
       const reason: CodeTestOutcome['reason'] = run.timedOut ? 'TIMEOUT' : run.outputLimited ? 'OUTPUT_LIMIT' : run.exitCode !== 0 ? 'RUNTIME_ERROR' : normalizeCodeOutput(run.stdout) === normalizeCodeOutput(testCase.expectedOutput) ? 'PASSED' : 'WRONG_ANSWER';
-      tests.push({ passed: reason === 'PASSED', reason, weight: testCase.weight, hidden: testCase.hidden });
-    }
+      return { passed: reason === 'PASSED', reason, weight: testCase.weight, hidden: testCase.hidden };
+    });
     return { tests };
   } finally {
     await rm(workspace, { recursive: true, force: true });

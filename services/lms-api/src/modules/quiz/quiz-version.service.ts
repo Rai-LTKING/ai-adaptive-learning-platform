@@ -27,6 +27,8 @@ export interface QuizVersionSnapshot {
     pass_percentage: number;
     quiz_type: string;
     shuffle_options: boolean;
+    shuffle_questions?: boolean;
+    question_limit?: number | null;
   };
   questions: QuizVersionQuestion[];
 }
@@ -44,6 +46,8 @@ export function buildQuizVersionSnapshot(quiz: any): QuizVersionSnapshot {
       pass_percentage: Number(quiz.pass_percentage) || 0,
       quiz_type: String(quiz.quiz_type || 'REGULAR'),
       shuffle_options: Boolean(quiz.shuffle_options),
+      shuffle_questions: Boolean(quiz.shuffle_questions),
+      question_limit: quiz.question_limit ?? null,
     },
     questions: (quiz.questions || [])
       .filter((question: any) => question.is_active !== false)

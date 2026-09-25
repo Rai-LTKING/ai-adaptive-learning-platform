@@ -16,6 +16,12 @@ test('settings validation blocks incomplete and inverted schedules', () => {
   assert.ok(issues.some((issue) => issue.includes('sau thời gian mở')));
 });
 
+test('result release schedule and random question limit are validated', () => {
+  assert.ok(validateQuizSettings({ ...validSettings, resultVisibility: 'AFTER_DUE_DATE', dueDate: '' }).some((issue) => issue.includes('hạn đóng')));
+  assert.ok(validateQuizSettings({ ...validSettings, questionLimit: 0 }).some((issue) => issue.includes('Số câu ra đề')));
+  assert.ok(validateQuizBuilderStep(3, { ...validSettings, questionLimit: 2 }, [createEmptyQuestion()]).some((issue) => issue.includes('vượt quá')));
+});
+
 test('question validation requires content, completed choices and answer references', () => {
   assert.ok(validateQuizQuestions([createEmptyQuestion()]).some((issue) => issue.includes('chưa có nội dung')));
   const question = createEmptyQuestion();

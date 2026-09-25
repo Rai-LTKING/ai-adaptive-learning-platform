@@ -8,6 +8,7 @@ import { buildLegacyAnswerKey, normalizeOptions, questionInputSchema, toLegacyCo
 import { canManageCourseQuizzes, hasRetroactiveGradingCorrection, normalizeMaxAttempts, quizUpdateSchema, quizVisibilityWhere } from '../modules/quiz/quiz-update.validation';
 import { createQuizVersionWithClient, ensureQuizVersion } from '../modules/quiz/quiz-version.service';
 import { regradeSubmittedAttempts } from '../modules/quiz/attempt.service';
+import { hasLearningAccess } from '../modules/quiz/availability.service';
 
 const router = Router();
 
@@ -132,10 +133,6 @@ router.get('/:id', async (req, res) => {
         quizzes: {
           where: { status: 'PUBLISHED' },
           include: {
-            questions: {
-              where: { is_active: true },
-              select: { id: true, content: true, content_blocks: true, type: true, options: true, interaction_config: true, points: true, order_index: true }
-            },
             _count: {
               select: { attempts: true, questions: { where: { is_active: true } } }
             }
@@ -325,17 +322,17 @@ router.get('/:id/quizzes', authenticateToken, async (req: AuthenticatedRequest, 
     }
     if (req.user!.role === Role.STUDENT) {
       const enrollment = await prisma.enrollments.findUnique({ where: { user_id_course_id: { user_id: req.user!.id, course_id: id } } });
-      if (!enrollment || enrollment.status !== 'ACTIVE') {
+      if (!hasLearningAccess(enrollment?.status)) {
         return res.status(403).json({ success: false, message: 'Bạn chưa được ghi danh vào khóa học này.' });
       }
     }
     const quizzes = await prisma.quizzes.findMany({
       where: { course_id: id, ...quizVisibilityWhere(canManage) },
       include: {
-        questions: {
+        ...(canManage ? { questions: {
           where: { is_active: true },
           select: { id: true, content: true, content_blocks: true, type: true, options: true, interaction_config: true, points: true, order_index: true }
-        },
+        } } : {}),
         _count: {
           select: { attempts: true, questions: { where: { is_active: true } } }
         }
@@ -369,6 +366,9 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
       weight: z.number().min(0).max(100).optional(),
       is_ai_generated: z.boolean().default(false),
       shuffle_options: z.boolean().default(false),
+      shuffle_questions: z.boolean().default(false),
+      question_limit: z.number().int().positive().nullable().optional(),
+      result_visibility: z.enum(['FULL_REVIEW', 'SCORE_ONLY', 'AFTER_DUE_DATE', 'HIDDEN']).default('FULL_REVIEW'),
       status: z.literal('DRAFT').default('DRAFT'),
       questions: z.array(questionInputSchema).optional()
     });
@@ -402,6 +402,7 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
 
     const startDate = validated.start_date ? new Date(validated.start_date) : null;
     const dueDate = validated.due_date ? new Date(validated.due_date) : null;
+    if (validated.result_visibility === 'AFTER_DUE_DATE' && !dueDate) return res.status(400).json({ success: false, code: 'DUE_DATE_REQUIRED', message: 'Cần đặt hạn làm bài để công bố điểm sau khi hết hạn.' });
 
     const quiz = await prisma.$transaction(async (tx) => {
       const createdQuiz = await tx.quizzes.create({
@@ -414,6 +415,9 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
         quiz_type: validated.quiz_type,
         is_ai_generated: validated.is_ai_generated,
         shuffle_options: validated.shuffle_options,
+        shuffle_questions: validated.shuffle_questions,
+        question_limit: validated.question_limit,
+        result_visibility: validated.result_visibility,
         allow_retake: validated.allow_retake,
         max_attempts: normalizeMaxAttempts(validated.allow_retake, validated.max_attempts),
         start_date: startDate,
@@ -525,6 +529,9 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
       quiz_type,
       lesson_id,
       shuffle_options,
+      shuffle_questions,
+      question_limit,
+      result_visibility,
       allow_retake,
       max_attempts,
       start_date,
@@ -584,6 +591,10 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
       return { question, index, options, answerKey };
     });
     const unknownQuestion = preparedQuestions?.find(({ question }) => question.id && !existingQuestions.has(question.id));
+    const futureQuestionCount = preparedQuestions?.length ?? quiz.questions.filter((question) => question.is_active).length;
+    if (quiz.status === 'PUBLISHED' && (question_limit === null ? 0 : question_limit ?? quiz.question_limit ?? 0) > futureQuestionCount) {
+      return res.status(400).json({ success: false, code: 'INVALID_QUESTION_LIMIT', message: 'Số câu ra đề vượt quá số câu có trong quiz.' });
+    }
     if (unknownQuestion?.question.id) {
       return res.status(400).json({
         success: false,
@@ -620,6 +631,15 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
     if (quiz_type !== undefined) updateData.quiz_type = quiz_type;
     if (lesson_id !== undefined) updateData.lesson_id = lesson_id || null;
     if (shuffle_options !== undefined) updateData.shuffle_options = Boolean(shuffle_options);
+    if (shuffle_questions !== undefined) updateData.shuffle_questions = shuffle_questions;
+    if (question_limit !== undefined) updateData.question_limit = question_limit;
+    if (result_visibility !== undefined) {
+      updateData.result_visibility = result_visibility;
+      if (result_visibility === 'HIDDEN' && quiz.result_visibility !== 'HIDDEN') updateData.grades_released_at = null;
+    }
+    if ((result_visibility ?? quiz.result_visibility) === 'AFTER_DUE_DATE' && !(due_date === undefined ? quiz.due_date : due_date)) {
+      return res.status(400).json({ success: false, code: 'DUE_DATE_REQUIRED', message: 'Cần đặt hạn làm bài để công bố điểm sau khi hết hạn.' });
+    }
     if (allow_retake !== undefined) updateData.allow_retake = Boolean(allow_retake);
     if (max_attempts !== undefined || allow_retake === false) {
       updateData.max_attempts = normalizeMaxAttempts(allow_retake ?? quiz.allow_retake, max_attempts ?? quiz.max_attempts);

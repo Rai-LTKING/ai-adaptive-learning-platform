@@ -26,9 +26,9 @@ const blueprintRowSchema = z.object({
 });
 
 async function ownedQuiz(quizId: string, req: AuthenticatedRequest) {
-  const quiz = await prisma.quizzes.findUnique({ where: { id: quizId }, include: { course: true, _count: { select: { attempts: true, questions: { where: { is_active: true } } } } } });
+  const quiz = await prisma.quizzes.findUnique({ where: { id: quizId }, include: { course: true, lesson: { include: { course: true } }, _count: { select: { attempts: true, questions: { where: { is_active: true } } } } } });
   if (!quiz) throw Object.assign(new Error('Quiz not found.'), { status: 404 });
-  if (req.user!.role !== Role.ADMIN && quiz.course?.instructor_id !== req.user!.id) {
+  if (req.user!.role !== Role.ADMIN && (quiz.course?.instructor_id || quiz.lesson?.course.instructor_id) !== req.user!.id) {
     throw Object.assign(new Error('You do not have permission to manage this quiz.'), { status: 403 });
   }
   return quiz;
@@ -200,12 +200,25 @@ quizAuthoringRouter.post('/:id/import-xml', uploadXml.single('file'), async (req
   }
 });
 
+quizAuthoringRouter.post('/:id/results/release', async (req: AuthenticatedRequest, res) => {
+  try {
+    const quiz = await ownedQuiz(req.params.id, req);
+    if (quiz.status !== 'PUBLISHED' || quiz.result_visibility !== 'HIDDEN') return res.status(409).json({ success: false, code: 'RESULT_RELEASE_NOT_ALLOWED', message: 'Chỉ quiz đã phát hành ở chế độ ẩn điểm mới có thể công bố.' });
+    const updated = await prisma.quizzes.update({ where: { id: quiz.id }, data: { grades_released_at: quiz.grades_released_at || new Date() } });
+    return res.json({ success: true, data: { gradesReleasedAt: updated.grades_released_at } });
+  } catch (error: any) {
+    return res.status(error.status || 500).json({ success: false, message: error.message });
+  }
+});
+
 quizAuthoringRouter.post('/:id/publish', async (req: AuthenticatedRequest, res) => {
   try {
     const quiz = await ownedQuiz(req.params.id, req);
     if (!quiz._count.questions) return res.status(400).json({ success: false, message: 'A quiz must contain at least one question before publication.' });
     if (quiz.status !== 'DRAFT') return res.status(409).json({ success: false, code: 'QUIZ_NOT_DRAFT', message: 'Chỉ có thể phát hành quiz đang ở trạng thái bản nháp.' });
     const questions = await prisma.questions.findMany({ where: { quiz_id: quiz.id, is_active: true }, orderBy: { order_index: 'asc' } });
+    if (quiz.question_limit && quiz.question_limit > questions.length) return res.status(400).json({ success: false, code: 'INVALID_QUESTION_LIMIT', message: 'Số câu ra đề vượt quá số câu có trong quiz.' });
+    if (quiz.result_visibility === 'AFTER_DUE_DATE' && !quiz.due_date) return res.status(400).json({ success: false, code: 'DUE_DATE_REQUIRED', message: 'Cần đặt hạn làm bài để công bố điểm sau khi hết hạn.' });
     const questionIssues = validateQuestionsForPublish(questions);
     if (questionIssues.length) {
       return res.status(400).json({
