@@ -91,7 +91,10 @@ Remove-Item Env:DATABASE_URL
 ```
 
 Run `npm.cmd run build --workspace=services/lms-api` first. The script creates
-and deletes its own instructor, course, template, quiz drafts and XML asset.
+and deletes its own two instructors, courses, template, quiz drafts and XML asset.
+It verifies that `PRIVATE` is owner-only even with a previously issued link,
+`RESTRICTED` requires a valid link (direct account grants are insufficient),
+and `PUBLIC` appears in another instructor's library.
 
 With an instructor account and at least two owned courses, open
 `/instructor/quiz-library`. Each active card should show only **Dùng đề** and
@@ -104,3 +107,10 @@ course: the title should become `Tên đề (2)`, then `Tên đề (3)` in step 
 The first copy should keep the original template title. Verify a different
 course can use the original title. Check the dialog at desktop and narrow
 mobile widths, including the no-course and API-error states.
+
+For visibility, set a template to **Theo link** and open its share URL in a
+different instructor account: it should appear and be usable. Without that URL,
+it must not appear in either **Khám phá** or **Được chia sẻ**. Switch the template
+to **Riêng tư** while keeping the old URL; reloading it must show an access
+error, and XML download/copy must also fail. **Công khai** should appear in the
+other account's library without a URL. Only **Theo link** offers the link button.

@@ -16,7 +16,7 @@ Phiên bản schema hiện tại là `1.0`. Các JSON có cấu trúc được �
 3. Hệ thống so sánh đề thực tế với ma trận. Sai lệch được cảnh báo; giảng viên vẫn có thể xác nhận để phát hành.
 4. Khi phát hành, hệ thống khóa nội dung câu hỏi và lưu snapshot XML có checksum SHA-256 trên Cloudinary ở chế độ authenticated.
 5. Muốn sửa đáp án của đề đã phát hành, giảng viên phải dùng API sửa đáp án. Hệ thống lưu audit revision, chấm lại toàn bộ bài liên quan và thông báo cho học viên nếu điểm thay đổi.
-6. Giảng viên có thể đưa package vào ngân hàng ma trận với quyền `PRIVATE`, `RESTRICTED` hoặc `PUBLIC`. Người nhận tải XML hoặc sao chép thành một quiz độc lập trong khóa học của họ.
+6. Giảng viên có thể đưa package vào ngân hàng đề XML với ba mức quyền: `PRIVATE` chỉ chủ sở hữu xem/dùng; `RESTRICTED` chỉ người có link hợp lệ xem/tải/dùng và không hiện trong danh sách khám phá; `PUBLIC` hiện với giảng viên/admin đã đăng nhập. Chuyển đề về `PRIVATE` vô hiệu hóa quyền truy cập của mọi link đã tạo. Quyền chia sẻ trực tiếp theo tài khoản cũ không thay thế được link.
 7. Khi tạo quiz, giảng viên có thể chọn chia sẻ ngay vào ngân hàng chung (`PUBLIC`). Với quiz đã có, tab Ma trận & XML cho phép xuất package hoặc phát hành một phiên bản mới lên ngân hàng.
 8. Ngân hàng nhận trực tiếp file `quizPackage` XML. File được kiểm tra cấu trúc, phiên bản schema, câu hỏi và đáp án trước khi lưu thành snapshot để các giảng viên khác tải hoặc sao chép.
 
