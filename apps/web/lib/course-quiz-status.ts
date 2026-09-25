@@ -17,6 +17,29 @@ export interface CourseQuizDisplay {
   explanation: string | null;
 }
 
+export function completedQuizAttempts(
+  attemptsAtLoad: Array<{ id: string; status: string }> | undefined,
+  completedAtLoad: number,
+  result?: { id?: string } | null,
+): number {
+  const submittedNow = Boolean(result?.id && !attemptsAtLoad?.some(
+    (attempt) => attempt.id === result.id && attempt.status !== 'IN_PROGRESS',
+  ));
+  return completedAtLoad + (submittedNow ? 1 : 0);
+}
+
+export function canRetakeQuiz(allowRetake: boolean, maxAttempts: number, completedAttempts: number): boolean {
+  return allowRetake && (maxAttempts === 0 || completedAttempts < maxAttempts);
+}
+
+export function quizOverviewHref(courseId: string, quizId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/quiz/${encodeURIComponent(quizId)}`;
+}
+
+export function quizTakeHref(courseId: string, quizId: string): string {
+  return `${quizOverviewHref(courseId, quizId)}/take?start=1`;
+}
+
 export function getCourseQuizDisplay(availability?: CourseQuizAvailability): CourseQuizDisplay {
   if (!availability) return { kind: 'new', badge: null, action: 'Bắt đầu làm Quiz', canStart: true, explanation: null };
   if (availability.canResume) return { kind: 'resume', badge: 'Đang làm', action: 'Tiếp tục làm bài', canStart: true, explanation: availability.message };

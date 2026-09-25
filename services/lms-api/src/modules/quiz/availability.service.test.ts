@@ -34,6 +34,14 @@ test('course quiz status distinguishes submitted, resumable and exhausted attemp
   assert.equal(availabilityFromAttempts(base, []).attemptsUsed, 0);
 });
 
+test('two submitted attempts out of three leave exactly one new attempt', () => {
+  const availability = availabilityFromAttempts({ ...base, maxAttempts: 3 }, [AttemptStatus.COMPLETED, AttemptStatus.COMPLETED]);
+  assert.equal(availability.canStart, true);
+  assert.equal(availability.canResume, false);
+  assert.equal(availability.attemptsUsed, 2);
+  assert.equal(availability.attemptsRemaining, 1);
+});
+
 test('course completion preserves learner access to quizzes', () => {
   assert.equal(hasLearningAccess(EnrollmentStatus.ACTIVE), true);
   assert.equal(hasLearningAccess(EnrollmentStatus.COMPLETED), true);

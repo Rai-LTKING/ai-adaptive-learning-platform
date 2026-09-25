@@ -1,6 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getCourseQuizDisplay, type CourseQuizAvailability } from './course-quiz-status.ts';
+import { canRetakeQuiz, completedQuizAttempts, getCourseQuizDisplay, quizOverviewHref, quizTakeHref, type CourseQuizAvailability } from './course-quiz-status.ts';
+
+test('a newly submitted second attempt still leaves one of three attempts available', () => {
+  const used = completedQuizAttempts([
+    { id: 'first', status: 'COMPLETED' },
+    { id: 'second', status: 'IN_PROGRESS' },
+  ], 1, { id: 'second' });
+  assert.equal(used, 2);
+  assert.equal(canRetakeQuiz(true, 3, used), true);
+  assert.equal(canRetakeQuiz(true, 2, used), false);
+  assert.equal(canRetakeQuiz(false, 3, used), false);
+  assert.equal(completedQuizAttempts([{ id: 'second', status: 'COMPLETED' }], 2, { id: 'second' }), 2);
+});
+
+test('quiz entry and explicit start use separate routes', () => {
+  assert.equal(quizOverviewHref('course-id', 'quiz-id'), '/courses/course-id/quiz/quiz-id');
+  assert.equal(quizTakeHref('course-id', 'quiz-id'), '/courses/course-id/quiz/quiz-id/take?start=1');
+});
 
 const available: CourseQuizAvailability = {
   canStart: true,

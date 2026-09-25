@@ -14,7 +14,6 @@ import EditCourseModal from '../../../components/EditCourseModal';
 import AddMaterialModal from '../../../components/AddMaterialModal';
 import LessonModal from '../../../components/LessonModal';
 import CreateAssignmentModal from '../../../components/CreateAssignmentModal';
-import QuizStartConfirmModal from '../../../components/QuizStartConfirmModal';
 import QuizAttemptsGradingModal from '../../../components/QuizAttemptsGradingModal';
 import {
   BookOpen,
@@ -169,7 +168,6 @@ export default function CourseDetailPage() {
   const [gradingQuiz, setGradingQuiz] = useState<any | null>(null);
 
   // Student Quiz Start Confirmation Modal
-  const [quizToStart, setQuizToStart] = useState<any | null>(null);
 
   // Students tab states (Instructor/Admin)
   const [studentsList, setStudentsList] = useState<any[]>([]);
@@ -1340,12 +1338,11 @@ export default function CourseDetailPage() {
                       ) : (
                         <button
                           type="button"
-                          disabled={!display.canStart}
-                          onClick={() => display.kind === 'resume' ? router.push(`/courses/${courseId}/quiz/${q.id}`) : setQuizToStart(q)}
-                          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${display.canStart ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-sm cursor-pointer' : 'bg-slate-200 text-slate-600 cursor-not-allowed'}`}
+                          onClick={() => router.push(`/courses/${courseId}/quiz/${q.id}`)}
+                          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${display.canStart ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
                         >
-                          <span>{display.action}</span>
-                          {display.canStart && <ArrowRight className="w-3.5 h-3.5" />}
+                          <span>{display.canStart ? display.action : 'Xem thông tin'}</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>
@@ -1741,29 +1738,6 @@ export default function CourseDetailPage() {
 
       {gradingQuiz && <QuizAttemptsGradingModal quiz={gradingQuiz} onClose={() => setGradingQuiz(null)} />}
 
-      {/* ========================================================================= */}
-      {/* MODAL: QUIZ START CONFIRMATION */}
-      {/* ========================================================================= */}
-      <QuizStartConfirmModal
-        isOpen={Boolean(quizToStart)}
-        onClose={() => setQuizToStart(null)}
-        onConfirm={() => {
-          if (quizToStart) {
-            const qId = quizToStart.id;
-            setQuizToStart(null);
-            if (typeof window !== 'undefined') {
-              try {
-                sessionStorage.setItem('pre_confirmed_quiz', qId);
-              } catch {
-                // ignore
-              }
-            }
-            router.push(`/courses/${courseId}/quiz/${qId}?confirmed=true`);
-          }
-        }}
-        quiz={quizToStart}
-        courseTitle={course?.title}
-      />
     </div>
   );
 }
