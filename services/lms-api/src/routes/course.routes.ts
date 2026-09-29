@@ -362,6 +362,7 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
       due_date: z.string().datetime().optional().nullable().or(z.literal('')),
       allow_retake: z.boolean().default(true),
       max_attempts: z.number().int().min(0).default(0),
+      max_tab_switches: z.number().int().min(0).max(50).default(0),
       lesson_id: z.string().uuid().optional().nullable(),
       weight: z.number().min(0).max(100).optional(),
       is_ai_generated: z.boolean().default(false),
@@ -420,6 +421,7 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
         result_visibility: validated.result_visibility,
         allow_retake: validated.allow_retake,
         max_attempts: normalizeMaxAttempts(validated.allow_retake, validated.max_attempts),
+        max_tab_switches: validated.max_tab_switches,
         start_date: startDate,
         due_date: dueDate,
         status: validated.status,
@@ -534,6 +536,7 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
       result_visibility,
       allow_retake,
       max_attempts,
+      max_tab_switches,
       start_date,
       due_date,
       weight,
@@ -644,6 +647,7 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
     if (max_attempts !== undefined || allow_retake === false) {
       updateData.max_attempts = normalizeMaxAttempts(allow_retake ?? quiz.allow_retake, max_attempts ?? quiz.max_attempts);
     }
+    if (max_tab_switches !== undefined) updateData.max_tab_switches = max_tab_switches;
     if (start_date !== undefined) updateData.start_date = start_date ? new Date(start_date) : null;
     if (due_date !== undefined) updateData.due_date = due_date ? new Date(due_date) : null;
 

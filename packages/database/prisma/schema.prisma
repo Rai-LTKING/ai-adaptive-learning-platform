@@ -493,6 +493,7 @@ model Quizzes {
   grades_released_at DateTime?
   allow_retake    Boolean         @default(true)
   max_attempts    Int             @default(0) // 0 = không giới hạn, > 0 = số lần tối đa
+  max_tab_switches Int            @default(0) // Giám sát rời trang: 0 = chỉ cảnh báo, > 0 = tự nộp bài khi vượt số lần này
   start_date      DateTime?
   due_date        DateTime?
   status          QuizStatus      @default(DRAFT)
@@ -569,6 +570,8 @@ model Quiz_Attempts {
   grading_error String?   @db.Text
   quiz_version_id String?
   selected_question_ids String[] @default([])
+  tab_switch_count Int      @default(0)    // Số lần rời khỏi trang làm bài (chuyển tab / cửa sổ)
+  integrity_events Json     @default("[]") // Nhật ký giám sát: [{ type, at, duration_ms? }]
 
   user          Users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
   quiz          Quizzes   @relation(fields: [quiz_id], references: [id], onDelete: Cascade)

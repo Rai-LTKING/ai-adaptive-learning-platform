@@ -24,6 +24,7 @@ const createQuizSchema = z.object({
   result_visibility: z.enum(['FULL_REVIEW', 'SCORE_ONLY', 'AFTER_DUE_DATE', 'HIDDEN']).default('FULL_REVIEW'),
   allow_retake: z.boolean().default(true),
   max_attempts: z.number().int().min(0).default(0),
+  max_tab_switches: z.number().int().min(0).max(50).default(0),
   start_date: z.string().datetime().optional().nullable().or(z.literal('')),
   due_date: z.string().datetime().optional().nullable().or(z.literal(''))
 });
