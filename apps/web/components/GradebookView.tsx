@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { fetchApi } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
 import { useModal } from '../lib/modal-context';
+import GradeImportModal from './GradeImportModal';
 import {
   Award,
   BookOpen,
@@ -22,6 +23,7 @@ import {
   Percent,
   Pencil,
   Trash2,
+  Sheet,
 } from 'lucide-react';
 
 interface AssessmentItem {
@@ -32,6 +34,7 @@ interface AssessmentItem {
   weight: number;
   due_date?: string | null;
   assignment_id?: string | null;
+  quiz_id?: string | null;
 }
 
 interface StudentGradeDetail {
@@ -100,6 +103,9 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
   const [inputScore, setInputScore] = useState<number | string>('');
   const [inputFeedback, setInputFeedback] = useState<string>('');
   const [savingGrade, setSavingGrade] = useState(false);
+
+  // Excel Import Modal
+  const [showImportModal, setShowImportModal] = useState(false);
 
   const loadGradebook = async () => {
     setLoading(true);
@@ -621,19 +627,29 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
               Ma Trận Sổ Điểm Học Viên (Gradebook Matrix)
             </h4>
             <p className="text-xs text-slate-500 mt-0.5">
-              Nhấp vào ô điểm của bất kỳ học viên nào để nhập điểm và gửi lời nhận xét trực tiếp.
+              Nhấp vào ô điểm để nhập từng điểm, hoặc dán cả bảng điểm từ Excel để nhập hàng loạt.
             </p>
           </div>
 
-          <div className="relative w-full sm:w-64">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Tìm theo Tên hoặc MSSV..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
-            />
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setShowImportModal(true)}
+              className="px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <Sheet className="w-4 h-4" />
+              Nhập từ Excel
+            </button>
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Tìm theo Tên hoặc MSSV..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+              />
+            </div>
           </div>
         </div>
 
@@ -1044,7 +1060,20 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
       )}
 
       {/* ========================================================================= */}
-      {/* 3. GRADE ENTRY MODAL */}
+      {/* 3. EXCEL IMPORT MODAL */}
+      {/* ========================================================================= */}
+      {showImportModal && (
+        <GradeImportModal
+          courseId={courseId}
+          assessments={assessments}
+          students={(data?.students || []) as InstructorStudentRow[]}
+          onClose={() => setShowImportModal(false)}
+          onImported={loadGradebook}
+        />
+      )}
+
+      {/* ========================================================================= */}
+      {/* 4. GRADE ENTRY MODAL */}
       {/* ========================================================================= */}
       {showGradeModal && gradeTargetStudent && gradeTargetAssessment && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
