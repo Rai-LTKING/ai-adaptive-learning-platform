@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:complexType name="JsonNode" mixed="true">
+    <xs:attribute name="encoding" type="xs:string" use="required" fixed="json"/>
+  </xs:complexType>
+  <xs:element name="quizPackage">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="metadata">
+          <xs:complexType><xs:sequence>
+            <xs:element name="id" type="xs:string" minOccurs="0"/>
+            <xs:element name="title" type="xs:string"/>
+            <xs:element name="description" type="xs:string" minOccurs="0"/>
+            <xs:element name="subject" type="xs:string" minOccurs="0"/>
+            <xs:element name="author" type="xs:string" minOccurs="0"/>
+          </xs:sequence></xs:complexType>
+        </xs:element>
+        <xs:element name="settings" type="JsonNode"/>
+        <xs:element name="blueprint">
+          <xs:complexType><xs:sequence>
+            <xs:element name="title" type="xs:string" minOccurs="0"/>
+            <xs:element name="notes" type="xs:string" minOccurs="0"/>
+            <xs:element name="rows"><xs:complexType><xs:sequence>
+              <xs:element name="row" minOccurs="0" maxOccurs="unbounded"><xs:complexType><xs:sequence><xs:element name="data" type="JsonNode"/></xs:sequence><xs:attribute name="index" type="xs:nonNegativeInteger" use="required"/></xs:complexType></xs:element>
+            </xs:sequence></xs:complexType></xs:element>
+          </xs:sequence></xs:complexType>
+        </xs:element>
+        <xs:element name="questions"><xs:complexType><xs:sequence>
+          <xs:element name="question" minOccurs="1" maxOccurs="unbounded"><xs:complexType><xs:sequence>
+            <xs:element name="content"><xs:complexType><xs:sequence><xs:element name="text" type="xs:string"/><xs:element name="blocks" type="JsonNode" minOccurs="0"/></xs:sequence></xs:complexType></xs:element>
+            <xs:element name="options" type="JsonNode" minOccurs="0"/>
+            <xs:element name="interaction" type="JsonNode" minOccurs="0"/>
+            <xs:element name="answerKey" type="JsonNode" minOccurs="0"/>
+            <xs:element name="grading" type="JsonNode" minOccurs="0"/>
+            <xs:element name="explanation" type="xs:string" minOccurs="0"/>
+            <xs:element name="taxonomy" type="JsonNode" minOccurs="0"/>
+          </xs:sequence><xs:attribute name="id" type="xs:string"/><xs:attribute name="type" type="xs:string" use="required"/><xs:attribute name="orderIndex" type="xs:nonNegativeInteger" use="required"/><xs:attribute name="points" type="xs:decimal" use="required"/></xs:complexType></xs:element>
+        </xs:sequence></xs:complexType></xs:element>
+        <xs:element name="media"><xs:complexType><xs:sequence>
+          <xs:element name="asset" minOccurs="0" maxOccurs="unbounded"><xs:complexType><xs:attribute name="url" type="xs:anyURI" use="required"/><xs:attribute name="kind" type="xs:string" use="required"/><xs:attribute name="alt" type="xs:string"/></xs:complexType></xs:element>
+        </xs:sequence></xs:complexType></xs:element>
+      </xs:sequence>
+      <xs:attribute name="schemaVersion" type="xs:string" use="required" fixed="1.0"/>
+      <xs:attribute name="generatedAt" type="xs:dateTime" use="required"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>
+

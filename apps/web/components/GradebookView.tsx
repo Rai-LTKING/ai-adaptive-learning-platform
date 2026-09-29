@@ -491,7 +491,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                           )}
                         </td>
                         <td className="py-4 px-4 text-center font-bold text-slate-700 whitespace-nowrap">
-                          {isGraded ? `${g.score} / ${g.max_score}` : '--'}
+                          {g.status === 'HIDDEN' ? '??' : isGraded ? `${g.score} / ${g.max_score}` : '--'}
                         </td>
                         <td className="py-4 px-4 text-center whitespace-nowrap">
                           {isGraded ? (
@@ -507,11 +507,11 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                               {g.score_on_10?.toFixed(2)}
                             </span>
                           ) : (
-                            <span className="text-slate-400 font-medium">--</span>
+                            <span className="text-slate-400 font-medium">{g.status === 'HIDDEN' ? '??' : '--'}</span>
                           )}
                         </td>
                         <td className="py-4 px-4 text-center whitespace-nowrap">
-                          {isGraded ? (
+                          {g.status === 'HIDDEN' ? <span className="text-xs font-bold text-amber-700">Chưa công bố</span> : isGraded ? (
                             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full whitespace-nowrap shadow-2xs">
                               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Đã chấm
                             </span>

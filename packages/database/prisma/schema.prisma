@@ -36,9 +36,86 @@ enum ParsedStatus {
 }
 
 enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
   MCQ
   TRUE_FALSE
+  YES_NO
   SHORT_ANSWER
+  FILL_BLANK
+  ESSAY
+  NUMERIC
+  MATCHING
+  ORDERING
+  DROPDOWN
+  RATING
+  LIKERT
+  IMAGE_CHOICE
+  HOTSPOT
+  DRAG_DROP
+  CODE
+  FILE_UPLOAD
+}
+
+enum QuizStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  AUTO_GRADING
+  PENDING_MANUAL
+  COMPLETED
+  FAILED
+}
+
+enum CodeGradingJobStatus {
+  QUEUED
+  RUNNING
+  RETRY_WAIT
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum DifficultyLevel {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum BloomLevel {
+  REMEMBER
+  UNDERSTAND
+  APPLY
+  ANALYZE
+  EVALUATE
+  CREATE
+}
+
+enum XmlSnapshotKind {
+  BLUEPRINT
+  QUIZ_PACKAGE
+}
+
+enum TemplateVisibility {
+  PRIVATE
+  RESTRICTED
+  PUBLIC
+}
+
+enum TemplateStatus {
+  ACTIVE
+  HIDDEN
+  REMOVED
+}
+
+enum TemplateReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
 }
 
 enum EnrollmentStatus {
@@ -233,6 +310,11 @@ model Users {
   poll_votes                Poll_Votes[]
   created_direct_conversations Direct_Conversations[]   @relation("CreatedDirectConversations")
   direct_memberships        Direct_Conversation_Members[] @relation("DirectConversationMemberships")
+  question_bank_items       Question_Bank_Items[]          @relation("QuestionBankOwner")
+  answer_key_revisions      Answer_Key_Revisions[]         @relation("AnswerKeyChangedBy")
+  owned_quiz_templates      Shared_Quiz_Templates[]        @relation("QuizTemplateOwner")
+  quiz_template_access      Shared_Quiz_Template_Access[]  @relation("QuizTemplateGrantee")
+  quiz_template_reports     Shared_Quiz_Template_Reports[] @relation("QuizTemplateReporter")
 
   @@map("users")
 }
@@ -327,6 +409,10 @@ model Courses {
   ai_conversations AI_Tutor_Conversations[]
   virtual_classes Virtual_Classes[]
   workspaces    Workspaces[]
+  question_topics Course_Question_Topics[]
+  learning_outcomes Course_Learning_Outcomes[]
+  question_bank_items Question_Bank_Items[]
+  shared_quiz_templates Shared_Quiz_Templates[]
 
   @@map("courses")
 }
@@ -401,17 +487,30 @@ model Quizzes {
   is_ai_generated Boolean         @default(false)
   quiz_type       QuizType        @default(REGULAR)
   shuffle_options Boolean         @default(false)
+  shuffle_questions Boolean       @default(false)
+  question_limit  Int?
+  result_visibility String        @default("FULL_REVIEW")
+  grades_released_at DateTime?
   allow_retake    Boolean         @default(true)
   max_attempts    Int             @default(0) // 0 = không giới hạn, > 0 = số lần tối đa
   start_date      DateTime?
   due_date        DateTime?
+  status          QuizStatus      @default(DRAFT)
+  current_version Int             @default(0)
+  total_points    Float           @default(0)
   created_at      DateTime        @default(now())
+  updated_at      DateTime        @updatedAt
 
   course          Courses?        @relation(fields: [course_id], references: [id], onDelete: Cascade)
   lesson          Lessons?        @relation(fields: [lesson_id], references: [id], onDelete: Cascade)
   questions       Questions[]
   attempts        Quiz_Attempts[]
   assessments     Assessments[]
+  blueprint       Quiz_Blueprints?
+  xml_snapshots   Quiz_Xml_Snapshots[]
+  shared_templates Shared_Quiz_Templates[]
+  template_copies Shared_Quiz_Template_Copies[]
+  versions        Quiz_Versions[]
 
   @@map("quizzes")
 }
@@ -422,11 +521,33 @@ model Questions {
   content         String        @db.Text
   type            QuestionType  @default(MCQ)
   options         Json?         // JSON array: ["A. ...", "B. ...", ...]
-  correct_answer  String        // e.g. "A" or "True"
+  correct_answer  String?       // Legacy answer, kept during API migration
   explanation     String?       @db.Text
   is_ai_generated Boolean       @default(false)
+  content_blocks  Json?
+  interaction_config Json?
+  answer_key      Json?
+  grading_config  Json?
+  points          Float         @default(1)
+  order_index     Int           @default(0)
+  bank_revision_id String?
+  topic_id        String?
+  learning_outcome_id String?
+  bloom_level     BloomLevel?
+  difficulty      DifficultyLevel?
+  is_active       Boolean       @default(true)
+  created_at      DateTime      @default(now())
+  updated_at      DateTime      @updatedAt
 
   quiz            Quizzes       @relation(fields: [quiz_id], references: [id], onDelete: Cascade)
+  bank_revision   Question_Bank_Revisions? @relation(fields: [bank_revision_id], references: [id], onDelete: SetNull)
+  topic           Course_Question_Topics? @relation(fields: [topic_id], references: [id], onDelete: SetNull)
+  learning_outcome Course_Learning_Outcomes? @relation(fields: [learning_outcome_id], references: [id], onDelete: SetNull)
+  attempt_answers Quiz_Attempt_Answers[]
+  answer_revisions Answer_Key_Revisions[]
+
+  @@index([quiz_id, order_index])
+  @@index([bank_revision_id])
 
   @@map("questions")
 }
@@ -440,11 +561,347 @@ model Quiz_Attempts {
   is_passed     Boolean
   started_at    DateTime  @default(now())
   finished_at   DateTime?
+  submitted_at  DateTime?
+  status        AttemptStatus @default(IN_PROGRESS)
+  earned_points Float     @default(0)
+  total_points  Float     @default(0)
+  provisional_score Float?
+  grading_error String?   @db.Text
+  quiz_version_id String?
+  selected_question_ids String[] @default([])
 
   user          Users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
   quiz          Quizzes   @relation(fields: [quiz_id], references: [id], onDelete: Cascade)
+  quiz_version  Quiz_Versions? @relation(fields: [quiz_version_id], references: [id], onDelete: SetNull)
+  answers       Quiz_Attempt_Answers[]
+  code_grading_jobs Code_Grading_Jobs[]
+
+  @@index([quiz_id, user_id, started_at])
+  @@index([quiz_version_id])
 
   @@map("quiz_attempts")
+}
+
+model Quiz_Versions {
+  id            String   @id @default(uuid())
+  quiz_id       String
+  version       Int
+  snapshot      Json
+  created_by    String?
+  change_reason String?  @db.Text
+  created_at    DateTime @default(now())
+
+  quiz     Quizzes @relation(fields: [quiz_id], references: [id], onDelete: Cascade)
+  attempts Quiz_Attempts[]
+
+  @@unique([quiz_id, version])
+  @@index([quiz_id, created_at])
+  @@map("quiz_versions")
+}
+
+model Course_Question_Topics {
+  id          String   @id @default(uuid())
+  course_id   String
+  parent_id   String?
+  name        String
+  code        String?
+  order_index Int      @default(0)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  course         Courses @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  parent         Course_Question_Topics? @relation("QuestionTopicTree", fields: [parent_id], references: [id], onDelete: SetNull)
+  children       Course_Question_Topics[] @relation("QuestionTopicTree")
+  bank_revisions Question_Bank_Revisions[]
+  questions      Questions[]
+  blueprint_rows Quiz_Blueprint_Rows[]
+
+  @@unique([course_id, code])
+  @@map("course_question_topics")
+}
+
+model Course_Learning_Outcomes {
+  id          String   @id @default(uuid())
+  course_id   String
+  code        String
+  description String   @db.Text
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  course         Courses @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  bank_revisions Question_Bank_Revisions[]
+  questions      Questions[]
+  blueprint_rows Quiz_Blueprint_Rows[]
+
+  @@unique([course_id, code])
+  @@map("course_learning_outcomes")
+}
+
+model Question_Bank_Items {
+  id              String   @id @default(uuid())
+  course_id       String
+  owner_id        String
+  title           String
+  current_version Int      @default(1)
+  is_archived     Boolean  @default(false)
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  course    Courses @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  owner     Users @relation("QuestionBankOwner", fields: [owner_id], references: [id], onDelete: Cascade)
+  revisions Question_Bank_Revisions[]
+
+  @@index([course_id, is_archived])
+  @@map("question_bank_items")
+}
+
+model Question_Bank_Revisions {
+  id                  String          @id @default(uuid())
+  item_id             String
+  version             Int
+  type                QuestionType
+  content             String          @db.Text
+  content_blocks      Json?
+  options             Json?
+  interaction_config  Json?
+  answer_key          Json
+  grading_config      Json
+  explanation         String?         @db.Text
+  explanation_blocks  Json?
+  points              Float           @default(1)
+  topic_id            String?
+  learning_outcome_id String?
+  bloom_level         BloomLevel?
+  difficulty          DifficultyLevel?
+  tags                Json?
+  created_at          DateTime        @default(now())
+
+  item             Question_Bank_Items @relation(fields: [item_id], references: [id], onDelete: Cascade)
+  topic            Course_Question_Topics? @relation(fields: [topic_id], references: [id], onDelete: SetNull)
+  learning_outcome Course_Learning_Outcomes? @relation(fields: [learning_outcome_id], references: [id], onDelete: SetNull)
+  quiz_questions   Questions[]
+
+  @@unique([item_id, version])
+  @@index([type, difficulty, bloom_level])
+  @@map("question_bank_revisions")
+}
+
+model Quiz_Blueprints {
+  id         String   @id @default(uuid())
+  quiz_id    String   @unique
+  version    Int      @default(1)
+  title      String?
+  notes      String?  @db.Text
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  quiz Quizzes @relation(fields: [quiz_id], references: [id], onDelete: Cascade)
+  rows Quiz_Blueprint_Rows[]
+
+  @@map("quiz_blueprints")
+}
+
+model Quiz_Blueprint_Rows {
+  id                  String          @id @default(uuid())
+  blueprint_id        String
+  topic_id            String?
+  learning_outcome_id String?
+  bloom_level         BloomLevel?
+  difficulty          DifficultyLevel?
+  question_type       QuestionType?
+  target_count        Int
+  points_per_question Float
+  order_index         Int             @default(0)
+
+  blueprint        Quiz_Blueprints @relation(fields: [blueprint_id], references: [id], onDelete: Cascade)
+  topic            Course_Question_Topics? @relation(fields: [topic_id], references: [id], onDelete: SetNull)
+  learning_outcome Course_Learning_Outcomes? @relation(fields: [learning_outcome_id], references: [id], onDelete: SetNull)
+
+  @@index([blueprint_id, order_index])
+  @@map("quiz_blueprint_rows")
+}
+
+model Quiz_Xml_Snapshots {
+  id                String          @id @default(uuid())
+  quiz_id           String?
+  kind              XmlSnapshotKind
+  schema_version    String          @default("1.0")
+  version           Int
+  storage_url       String
+  storage_public_id String
+  checksum          String
+  byte_size         Int
+  created_at        DateTime        @default(now())
+
+  quiz              Quizzes? @relation(fields: [quiz_id], references: [id], onDelete: SetNull)
+  template_versions Shared_Quiz_Template_Versions[]
+
+  @@unique([quiz_id, kind, version])
+  @@map("quiz_xml_snapshots")
+}
+
+model Quiz_Attempt_Answers {
+  id             String   @id @default(uuid())
+  attempt_id     String
+  question_id    String
+  answer_payload Json?
+  auto_score     Float?
+  manual_score   Float?
+  final_score    Float?
+  is_correct     Boolean?
+  feedback       String?  @db.Text
+  graded_by      String?
+  graded_at      DateTime?
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  attempt  Quiz_Attempts @relation(fields: [attempt_id], references: [id], onDelete: Cascade)
+  question Questions @relation(fields: [question_id], references: [id], onDelete: Restrict)
+  code_grading_jobs Code_Grading_Jobs[]
+
+  @@unique([attempt_id, question_id])
+  @@map("quiz_attempt_answers")
+}
+
+model Code_Grading_Jobs {
+  id                String @id @default(uuid())
+  attempt_id        String
+  attempt_answer_id String
+  generation        Int @default(1)
+  status            CodeGradingJobStatus @default(QUEUED)
+  snapshot          Json
+  attempts          Int @default(0)
+  next_run_at       DateTime @default(now())
+  lease_token       String?
+  lease_expires_at  DateTime?
+  error_code        String?
+  error_message     String? @db.Text
+  result            Json?
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+  finished_at       DateTime?
+
+  attempt Quiz_Attempts @relation(fields: [attempt_id], references: [id], onDelete: Cascade)
+  answer  Quiz_Attempt_Answers @relation(fields: [attempt_answer_id], references: [id], onDelete: Cascade)
+
+  @@unique([attempt_answer_id, generation])
+  @@index([status, next_run_at, created_at])
+  @@index([status, lease_expires_at])
+  @@index([attempt_id, status])
+  @@map("code_grading_jobs")
+}
+
+model Answer_Key_Revisions {
+  id                String   @id @default(uuid())
+  question_id       String
+  changed_by        String
+  previous_key      Json?
+  new_key           Json
+  reason            String   @db.Text
+  affected_attempts Int      @default(0)
+  created_at        DateTime @default(now())
+
+  question Questions @relation(fields: [question_id], references: [id], onDelete: Cascade)
+  actor    Users @relation("AnswerKeyChangedBy", fields: [changed_by], references: [id], onDelete: Restrict)
+
+  @@index([question_id, created_at])
+  @@map("answer_key_revisions")
+}
+
+model Shared_Quiz_Templates {
+  id              String             @id @default(uuid())
+  owner_id        String
+  course_id       String?
+  source_quiz_id  String?
+  title           String
+  description     String?            @db.Text
+  subject         String?
+  tags            Json?
+  visibility      TemplateVisibility @default(PRIVATE)
+  status          TemplateStatus     @default(ACTIVE)
+  current_version Int                @default(1)
+  view_count      Int                @default(0)
+  download_count  Int                @default(0)
+  use_count       Int                @default(0)
+  created_at      DateTime           @default(now())
+  updated_at      DateTime           @updatedAt
+
+  owner          Users @relation("QuizTemplateOwner", fields: [owner_id], references: [id], onDelete: Cascade)
+  course         Courses? @relation(fields: [course_id], references: [id], onDelete: SetNull)
+  source_quiz    Quizzes? @relation(fields: [source_quiz_id], references: [id], onDelete: SetNull)
+  versions       Shared_Quiz_Template_Versions[]
+  access_entries Shared_Quiz_Template_Access[]
+  reports        Shared_Quiz_Template_Reports[]
+  copies         Shared_Quiz_Template_Copies[]
+
+  @@index([visibility, status, updated_at])
+  @@map("shared_quiz_templates")
+}
+
+model Shared_Quiz_Template_Versions {
+  id              String   @id @default(uuid())
+  template_id     String
+  version         Int
+  xml_snapshot_id String
+  question_count  Int
+  total_points    Float
+  created_at      DateTime @default(now())
+
+  template     Shared_Quiz_Templates @relation(fields: [template_id], references: [id], onDelete: Cascade)
+  xml_snapshot Quiz_Xml_Snapshots @relation(fields: [xml_snapshot_id], references: [id], onDelete: Restrict)
+  copies       Shared_Quiz_Template_Copies[]
+
+  @@unique([template_id, version])
+  @@map("shared_quiz_template_versions")
+}
+
+model Shared_Quiz_Template_Access {
+  id              String   @id @default(uuid())
+  template_id     String
+  grantee_id      String?
+  link_token_hash String?  @unique
+  expires_at      DateTime?
+  revoked_at      DateTime?
+  created_at      DateTime @default(now())
+
+  template Shared_Quiz_Templates @relation(fields: [template_id], references: [id], onDelete: Cascade)
+  grantee  Users? @relation("QuizTemplateGrantee", fields: [grantee_id], references: [id], onDelete: Cascade)
+
+  @@unique([template_id, grantee_id])
+  @@map("shared_quiz_template_access")
+}
+
+model Shared_Quiz_Template_Reports {
+  id          String               @id @default(uuid())
+  template_id String
+  reporter_id String
+  reason      String               @db.Text
+  status      TemplateReportStatus @default(OPEN)
+  resolution  String?              @db.Text
+  created_at  DateTime             @default(now())
+  resolved_at DateTime?
+
+  template Shared_Quiz_Templates @relation(fields: [template_id], references: [id], onDelete: Cascade)
+  reporter Users @relation("QuizTemplateReporter", fields: [reporter_id], references: [id], onDelete: Cascade)
+
+  @@unique([template_id, reporter_id])
+  @@map("shared_quiz_template_reports")
+}
+
+model Shared_Quiz_Template_Copies {
+  id                  String   @id @default(uuid())
+  template_id         String
+  template_version_id String
+  target_quiz_id      String
+  copied_by           String
+  created_at          DateTime @default(now())
+
+  template         Shared_Quiz_Templates @relation(fields: [template_id], references: [id], onDelete: Restrict)
+  template_version Shared_Quiz_Template_Versions @relation(fields: [template_version_id], references: [id], onDelete: Restrict)
+  target_quiz      Quizzes @relation(fields: [target_quiz_id], references: [id], onDelete: Cascade)
+
+  @@unique([template_version_id, target_quiz_id])
+  @@map("shared_quiz_template_copies")
 }
 
 // -------------------------------------------------------------

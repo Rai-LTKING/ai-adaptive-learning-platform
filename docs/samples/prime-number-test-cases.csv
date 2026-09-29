@@ -1,0 +1,8 @@
+stdin,expectedOutput,weight,hidden
+1,NO,1,false
+2,YES,1,false
+3,YES,1,false
+4,NO,1,false
+17,YES,1,false
+25,NO,1,true
+97,YES,1,true

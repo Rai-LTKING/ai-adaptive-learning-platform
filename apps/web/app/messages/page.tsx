@@ -63,7 +63,7 @@ const normalizeSearchText = (s: string) =>
     .replace(/Đ/g, 'D')
     .toLowerCase();
 
-export default function MessagesPage() {
+function MessagesPageContent() {
   const { user } = useAuth();
   const { showConfirm } = useModal();
   const searchParams = useSearchParams();
@@ -3024,5 +3024,13 @@ export default function MessagesPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function MessagesPage() {
+  return (
+    <React.Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Đang tải tin nhắn...</div>}>
+      <MessagesPageContent />
+    </React.Suspense>
   );
 }

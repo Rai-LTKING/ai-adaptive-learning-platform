@@ -1,5 +1,6 @@
-import { EnrollmentStatus } from '@prisma/client';
+import { EnrollmentStatus, Prisma } from '@prisma/client';
 import { prisma } from '../prisma';
+import { submittedQuizStatuses, summarizeCourseProgress } from './course-progress.utils';
 
 export interface CourseProgressResult {
   progressPercentage: number;
@@ -19,13 +20,13 @@ export interface CourseProgressResult {
  * Every learning item (lesson, assignment, quiz) has equal weight in progress percentage.
  * Example: 1 lesson, 1 assignment, 1 quiz -> each is 33.3%, total 100%.
  */
-export async function recalculateCourseProgress(userId: string, courseId: string): Promise<CourseProgressResult> {
+export async function recalculateCourseProgress(userId: string, courseId: string, database: Prisma.TransactionClient = prisma): Promise<CourseProgressResult> {
   // 1. Total & completed lessons
-  const totalLessons = await prisma.lessons.count({
+  const totalLessons = await database.lessons.count({
     where: { course_id: courseId },
   });
 
-  const completedLessons = await prisma.lesson_Completions.count({
+  const completedLessons = await database.lesson_Completions.count({
     where: {
       user_id: userId,
       lesson: { course_id: courseId },
@@ -33,11 +34,11 @@ export async function recalculateCourseProgress(userId: string, courseId: string
   });
 
   // 2. Total & completed assignments
-  const totalAssignments = await prisma.assignments.count({
+  const totalAssignments = await database.assignments.count({
     where: { course_id: courseId },
   });
 
-  const completedAssignments = await prisma.assignment_Submissions.count({
+  const completedAssignments = await database.assignment_Submissions.count({
     where: {
       user_id: userId,
       assignment: { course_id: courseId },
@@ -46,8 +47,9 @@ export async function recalculateCourseProgress(userId: string, courseId: string
   });
 
   // 3. Total & completed quizzes
-  const courseQuizzes = await prisma.quizzes.findMany({
+  const courseQuizzes = await database.quizzes.findMany({
     where: {
+      status: 'PUBLISHED',
       OR: [
         { course_id: courseId },
         { lesson: { course_id: courseId } },
@@ -57,56 +59,48 @@ export async function recalculateCourseProgress(userId: string, courseId: string
   });
   const totalQuizzes = courseQuizzes.length;
 
-  const passedAttempts = await prisma.quiz_Attempts.findMany({
+  const submittedAttempts = await database.quiz_Attempts.findMany({
     where: {
       user_id: userId,
-      is_passed: true,
+      status: { in: submittedQuizStatuses },
       quiz_id: { in: courseQuizzes.map((q) => q.id) },
     },
     select: { quiz_id: true },
     distinct: ['quiz_id'],
   });
-  const completedQuizzes = passedAttempts.length;
+  const completedQuizzes = submittedAttempts.length;
 
   // 4. Equal weighting calculation across all components
-  const totalItems = totalLessons + totalAssignments + totalQuizzes;
-  const validCompletedLessons = Math.min(totalLessons, completedLessons);
-  const validCompletedAssignments = Math.min(totalAssignments, completedAssignments);
-  const validCompletedQuizzes = Math.min(totalQuizzes, completedQuizzes);
-
-  const completedItems = validCompletedLessons + validCompletedAssignments + validCompletedQuizzes;
-
-  let progressPercentage = 0;
-  if (totalItems > 0) {
-    progressPercentage = Math.min(100, Math.round((completedItems / totalItems) * 100));
-  }
-
-  const isCompleted = totalItems > 0 && completedItems >= totalItems;
+  const summary = summarizeCourseProgress({
+    totalLessons, completedLessons,
+    totalAssignments, completedAssignments,
+    totalQuizzes, completedQuizzes,
+  });
 
   // 5. Update user's enrollment record
-  await prisma.enrollments.updateMany({
+  await database.enrollments.updateMany({
     where: {
       user_id: userId,
       course_id: courseId,
     },
     data: {
-      progress_percentage: progressPercentage,
-      status: isCompleted ? EnrollmentStatus.COMPLETED : EnrollmentStatus.ACTIVE,
-      completed_at: isCompleted ? new Date() : undefined,
+      progress_percentage: summary.progressPercentage,
+      status: summary.isCompleted ? EnrollmentStatus.COMPLETED : EnrollmentStatus.ACTIVE,
+      completed_at: summary.isCompleted ? new Date() : undefined,
       last_accessed_at: new Date(),
     },
   });
 
   return {
-    progressPercentage,
-    totalItems,
-    completedItems,
+    progressPercentage: summary.progressPercentage,
+    totalItems: summary.totalItems,
+    completedItems: summary.completedItems,
     totalLessons,
-    completedLessons: validCompletedLessons,
+    completedLessons: summary.completedLessons,
     totalAssignments,
-    completedAssignments: validCompletedAssignments,
+    completedAssignments: summary.completedAssignments,
     totalQuizzes,
-    completedQuizzes: validCompletedQuizzes,
-    isCompleted,
+    completedQuizzes: summary.completedQuizzes,
+    isCompleted: summary.isCompleted,
   };
 }

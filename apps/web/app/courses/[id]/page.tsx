@@ -6,16 +6,15 @@ import Link from 'next/link';
 import { useAuth } from '../../../lib/auth-context';
 import { useModal } from '../../../lib/modal-context';
 import { fetchApi, uploadFileApi } from '../../../lib/api';
+import { getCourseQuizDisplay, type CourseQuizAvailability } from '../../../lib/course-quiz-status';
 import CalendarView from '../../../components/CalendarView';
 import GradebookView from '../../../components/GradebookView';
 import AssignmentSubmissionsModal from '../../../components/AssignmentSubmissionsModal';
 import EditCourseModal from '../../../components/EditCourseModal';
 import AddMaterialModal from '../../../components/AddMaterialModal';
-import CreateQuizModal from '../../../components/CreateQuizModal';
 import LessonModal from '../../../components/LessonModal';
-import EditQuizModal from '../../../components/EditQuizModal';
 import CreateAssignmentModal from '../../../components/CreateAssignmentModal';
-import QuizStartConfirmModal from '../../../components/QuizStartConfirmModal';
+import QuizAttemptsGradingModal from '../../../components/QuizAttemptsGradingModal';
 import {
   BookOpen,
   Users,
@@ -69,6 +68,7 @@ export default function CourseDetailPage() {
   const [loading, setLoading] = useState(true);
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [enrollment, setEnrollment] = useState<any>(null);
+  const [quizAvailability, setQuizAvailability] = useState<Record<string, CourseQuizAvailability>>({});
   const [enrolling, setEnrolling] = useState(false);
 
   // Assignments tab states
@@ -161,19 +161,13 @@ export default function CourseDetailPage() {
   // Instructor Add Material Modal
   const [showAddMaterialModal, setShowAddMaterialModal] = useState(false);
 
-  // Instructor Create Quiz Modal
-  const [showCreateQuizModal, setShowCreateQuizModal] = useState(false);
-
   // Instructor Lesson Modal (Create / Edit)
   const [showLessonModal, setShowLessonModal] = useState(false);
   const [editingLesson, setEditingLesson] = useState<any | null>(null);
 
-  // Instructor Edit Quiz Modal
-  const [showEditQuizModal, setShowEditQuizModal] = useState(false);
-  const [editingQuiz, setEditingQuiz] = useState<any | null>(null);
+  const [gradingQuiz, setGradingQuiz] = useState<any | null>(null);
 
   // Student Quiz Start Confirmation Modal
-  const [quizToStart, setQuizToStart] = useState<any | null>(null);
 
   // Students tab states (Instructor/Admin)
   const [studentsList, setStudentsList] = useState<any[]>([]);
@@ -206,7 +200,17 @@ export default function CourseDetailPage() {
     try {
       const res = await fetchApi(`/courses/${courseId}`);
       if (res.success) {
-        setCourse(res.data.course);
+        const loadedCourse = res.data.course;
+        const ownsCourse = user?.role === 'ADMIN' || (user?.role === 'INSTRUCTOR' && loadedCourse.instructor_id === user.id);
+        if (ownsCourse) {
+          try {
+            const quizResponse = await fetchApi(`/courses/${courseId}/quizzes`);
+            loadedCourse.quizzes = quizResponse.data.quizzes || [];
+          } catch {
+            // Course details remain usable even if the management-only quiz request fails.
+          }
+        }
+        setCourse(loadedCourse);
       }
 
       loadAssignments();
@@ -217,6 +221,7 @@ export default function CourseDetailPage() {
           if (enrollCheck.success) {
             setIsEnrolled(enrollCheck.data.isEnrolled);
             setEnrollment(enrollCheck.data.enrollment || null);
+            setQuizAvailability(enrollCheck.data.quizAvailability || {});
           }
         } catch (e) {}
       }
@@ -343,6 +348,9 @@ export default function CourseDetailPage() {
       if (res.success) {
         handleCloseSubmitModal();
         await loadAssignments();
+        if (typeof res.data?.progress_percentage === 'number') {
+          setEnrollment((current: any) => current ? { ...current, progress_percentage: res.data.progress_percentage } : current);
+        }
         showAlert({
           title: 'Nộp bài tập thành công! 🎉',
           message: res.message || 'Bài làm của bạn đã được ghi nhận trên hệ thống và chuyển đến giảng viên chấm điểm.',
@@ -423,6 +431,16 @@ export default function CourseDetailPage() {
     } catch (err: any) {
       showAlert(err.message || 'Không thể xóa bài kiểm tra.', 'error');
     }
+  };
+
+  const handleReleaseQuizResults = async (quizId: string, title: string) => {
+    const confirmed = await showConfirm({ title: 'Công bố điểm quiz', message: `Công bố điểm bài "${title}" cho sinh viên? Đáp án chi tiết vẫn được giữ kín.`, confirmText: 'Công bố điểm' });
+    if (!confirmed) return;
+    try {
+      await fetchApi(`/quizzes/${quizId}/results/release`, { method: 'POST' });
+      await fetchCourse();
+      showAlert('Đã công bố điểm quiz cho sinh viên.', 'success');
+    } catch (error: any) { showAlert(error.message || 'Không thể công bố điểm.', 'error'); }
   };
 
   // Add student by student code
@@ -1238,14 +1256,15 @@ export default function CourseDetailPage() {
               </div>
 
               {canManage && (
-                <button
-                  type="button"
-                  onClick={() => setShowCreateQuizModal(true)}
-                  className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-brand-500/20 flex items-center gap-1.5 transition-all shrink-0"
-                >
-                  <Plus className="w-4 h-4" />
-                  + Tạo Quiz Mới
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href={`/courses/${courseId}/quizzes/new`}
+                    className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-brand-500/20 flex items-center gap-1.5 transition-all shrink-0"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Tạo quiz mới
+                  </Link>
+                </div>
               )}
             </div>
 
@@ -1255,14 +1274,17 @@ export default function CourseDetailPage() {
                   Khóa học hiện chưa có bài kiểm tra trắc nghiệm.
                 </div>
               ) : (
-                quizzesList.map((q: any) => (
+                quizzesList.map((q: any) => {
+                  const display = getCourseQuizDisplay(quizAvailability[q.id]);
+                  return (
                   <div
                     key={q.id}
-                    className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 flex items-center justify-between hover:border-slate-300 transition-all"
+                    className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${!canManage && display.kind === 'locked' ? 'border-slate-200 bg-slate-100/70' : !canManage && display.kind === 'retake' ? 'border-blue-200 bg-blue-50/40' : !canManage && display.kind === 'resume' ? 'border-amber-200 bg-amber-50/40' : 'border-slate-200 bg-slate-50/50 hover:border-slate-300'}`}
                   >
                     <div>
                       <div className="flex items-center gap-2">
                         <h4 className="text-xs sm:text-sm font-bold text-slate-900">{q.title}</h4>
+                        {!canManage && display.badge && <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${display.kind === 'locked' ? 'bg-slate-200 text-slate-700' : display.kind === 'resume' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-700'}`}>{display.badge}</span>}
                         {q.is_ai_generated && (
                           <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 border border-purple-200 flex items-center gap-1">
                             <Sparkles className="w-2.5 h-2.5" /> AI
@@ -1270,24 +1292,30 @@ export default function CourseDetailPage() {
                         )}
                       </div>
                       <p className="text-[11px] text-slate-500 mt-0.5">
-                        Thời gian: {q.time_limit || 15} phút • Điểm đạt: {q.pass_percentage || 60}% • {q.questions?.length || q._count?.questions || 0} câu hỏi
+                        Thời gian: {q.time_limit || 15} phút • Điểm đạt: {q.pass_percentage || 60}% • {q.question_limit ? Math.min(q.question_limit, q._count?.questions || q.question_limit) : q.questions?.length || q._count?.questions || 0} câu hỏi
                       </p>
+                      {!canManage && display.explanation && <p className="text-[11px] text-slate-500 mt-1">{display.explanation}</p>}
                     </div>
 
                     <div className="flex items-center gap-2">
                       {canManage && (
                         <>
+                          {q.status === 'PUBLISHED' && q.result_visibility === 'HIDDEN' && !q.grades_released_at && <button type="button" onClick={() => void handleReleaseQuizResults(q.id, q.title)} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] font-bold text-indigo-700">Công bố điểm</button>}
                           <button
                             type="button"
-                            onClick={() => {
-                              setEditingQuiz(q);
-                              setShowEditQuizModal(true);
-                            }}
+                            onClick={() => setGradingQuiz(q)}
+                            className="p-2 text-slate-400 hover:text-indigo-600 rounded-xl hover:bg-indigo-50 transition-colors"
+                            title="Xem và chấm bài làm"
+                          >
+                            <FileCheck className="w-4 h-4" />
+                          </button>
+                          <Link
+                            href={`/courses/${courseId}/quizzes/${q.id}/edit`}
                             className="p-2 text-slate-400 hover:text-amber-600 rounded-xl hover:bg-amber-50 transition-colors"
                             title="Chỉnh sửa bài kiểm tra"
                           >
                             <Edit3 className="w-4 h-4" />
-                          </button>
+                          </Link>
                           <button
                             type="button"
                             onClick={() => handleDeleteQuiz(q.id, q.title)}
@@ -1309,16 +1337,18 @@ export default function CourseDetailPage() {
                         </button>
                       ) : (
                         <button
-                          onClick={() => setQuizToStart(q)}
-                          className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+                          type="button"
+                          onClick={() => router.push(`/courses/${courseId}/quiz/${q.id}`)}
+                          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${display.canStart ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
                         >
-                          <span>Bắt Đầu Làm Quiz</span>
+                          <span>{display.canStart ? display.action : 'Xem thông tin'}</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>
                   </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
@@ -1689,20 +1719,6 @@ export default function CourseDetailPage() {
       )}
 
       {/* ========================================================================= */}
-      {/* MODAL: INSTRUCTOR CREATE QUIZ */}
-      {/* ========================================================================= */}
-      {showCreateQuizModal && (
-        <CreateQuizModal
-          isOpen={showCreateQuizModal}
-          onClose={() => setShowCreateQuizModal(false)}
-          courseId={courseId}
-          onQuizCreated={() => {
-            fetchCourse();
-          }}
-        />
-      )}
-
-      {/* ========================================================================= */}
       {/* MODAL: LESSON (CREATE / EDIT) */}
       {/* ========================================================================= */}
       {showLessonModal && (
@@ -1720,47 +1736,8 @@ export default function CourseDetailPage() {
         />
       )}
 
-      {/* ========================================================================= */}
-      {/* MODAL: EDIT QUIZ */}
-      {/* ========================================================================= */}
-      {showEditQuizModal && editingQuiz && (
-        <EditQuizModal
-          isOpen={showEditQuizModal}
-          onClose={() => {
-            setShowEditQuizModal(false);
-            setEditingQuiz(null);
-          }}
-          courseId={courseId}
-          quiz={editingQuiz}
-          onSuccess={() => {
-            fetchCourse();
-          }}
-        />
-      )}
+      {gradingQuiz && <QuizAttemptsGradingModal quiz={gradingQuiz} onClose={() => setGradingQuiz(null)} />}
 
-      {/* ========================================================================= */}
-      {/* MODAL: QUIZ START CONFIRMATION */}
-      {/* ========================================================================= */}
-      <QuizStartConfirmModal
-        isOpen={Boolean(quizToStart)}
-        onClose={() => setQuizToStart(null)}
-        onConfirm={() => {
-          if (quizToStart) {
-            const qId = quizToStart.id;
-            setQuizToStart(null);
-            if (typeof window !== 'undefined') {
-              try {
-                sessionStorage.setItem('pre_confirmed_quiz', qId);
-              } catch {
-                // ignore
-              }
-            }
-            router.push(`/courses/${courseId}/quiz/${qId}?confirmed=true`);
-          }
-        }}
-        quiz={quizToStart}
-        courseTitle={course?.title}
-      />
     </div>
   );
 }

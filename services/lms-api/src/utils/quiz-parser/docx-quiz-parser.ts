@@ -43,6 +43,14 @@ interface ParsedParagraph {
   isBold: boolean;
   isUnderline: boolean;
   isNumberedList?: boolean;
+  images?: EmbeddedImage[];
+}
+
+interface EmbeddedImage {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  dataBase64: string;
 }
 
 interface RawOptionItem {
@@ -60,6 +68,7 @@ interface RawQuestionBlock {
   rawOptions: RawOptionItem[];
   explicitAnswer?: string;
   explanation?: string;
+  images: EmbeddedImage[];
 }
 
 export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<QuizParseResult> {
@@ -70,6 +79,32 @@ export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<Q
   try {
     const zip = new AdmZip(buffer);
     const xml = zip.readAsText('word/document.xml');
+    const relationshipsXml = zip.readAsText('word/_rels/document.xml.rels');
+    const mediaByRelationship = new Map<string, EmbeddedImage>();
+    const relationshipRegex = /<Relationship\b([^>]+)\/?\s*>/gi;
+    let relationshipMatch: RegExpExecArray | null;
+    while ((relationshipMatch = relationshipRegex.exec(relationshipsXml)) !== null) {
+      const attributes = relationshipMatch[1];
+      const id = attributes.match(/\bId="([^"]+)"/i)?.[1];
+      const target = attributes.match(/\bTarget="([^"]+)"/i)?.[1];
+      if (!id || !target || !/media\//i.test(target)) continue;
+      const normalizedTarget = target.replace(/^\.\.\//, '').replace(/\\/g, '/');
+      const entryPath = normalizedTarget.startsWith('word/') ? normalizedTarget : `word/${normalizedTarget}`;
+      const entry = zip.getEntry(entryPath);
+      if (!entry) continue;
+      const extension = entry.entryName.split('.').pop()?.toLowerCase() || 'png';
+      const mimeType = extension === 'jpg' || extension === 'jpeg' ? 'image/jpeg'
+        : extension === 'gif' ? 'image/gif'
+        : extension === 'webp' ? 'image/webp'
+        : extension === 'svg' ? 'image/svg+xml'
+        : 'image/png';
+      mediaByRelationship.set(id, {
+        id,
+        fileName: entry.entryName.split('/').pop() || `${id}.${extension}`,
+        mimeType,
+        dataBase64: entry.getData().toString('base64'),
+      });
+    }
 
     if (xml && xml.length > 0) {
       answerKeyMap = extractAnswerKeyMap(stripXml(xml));
@@ -88,6 +123,9 @@ export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<Q
         let isHighlight = false;
         let isBold = false;
         let isUnderline = false;
+        const images = [...pContent.matchAll(/<a:blip\b[^>]*r:embed="([^"]+)"[^>]*\/?\s*>/gi)]
+          .map((match) => mediaByRelationship.get(match[1]))
+          .filter((image): image is EmbeddedImage => Boolean(image));
 
         while ((rMatch = rRegex.exec(pContent)) !== null) {
           const rContent = rMatch[1];
@@ -126,7 +164,9 @@ export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<Q
 
         pText = pText.trim();
         if (pText) {
-          paragraphs.push({ text: pText, isRed, isHighlight, isBold, isUnderline, isNumberedList });
+          paragraphs.push({ text: pText, isRed, isHighlight, isBold, isUnderline, isNumberedList, images });
+        } else if (images.length) {
+          paragraphs.push({ text: '', isRed, isHighlight, isBold, isUnderline, isNumberedList, images });
         }
       }
     }
@@ -196,6 +236,7 @@ export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<Q
   let currentOptions: RawOptionItem[] = [];
   let explicitAns: string | undefined = undefined;
   let currentExplanation: string | undefined = undefined;
+  let currentImages: EmbeddedImage[] = [];
 
   function commitQuestion() {
     if (!pendingQuestion && currentOptions.length === 0) return;
@@ -211,7 +252,8 @@ export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<Q
         questionLines: [content],
         rawOptions: [...currentOptions],
         explicitAnswer: explicitAns,
-        explanation: currentExplanation
+        explanation: currentExplanation,
+        images: [...currentImages]
       });
     }
 
@@ -219,11 +261,13 @@ export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<Q
     currentOptions = [];
     explicitAns = undefined;
     currentExplanation = undefined;
+    currentImages = [];
   }
 
   for (let i = 0; i < cleanParas.length; i++) {
     const p = cleanParas[i];
     const text = p.text;
+    if (p.images?.length) currentImages.push(...p.images);
 
     // Check Answer Key section header at end of document
     if (/^(?:bảng\s*đáp\s*án|đáp\s*án\s*tham\s*khảo|answer\s*key)\b/i.test(text)) {
@@ -477,6 +521,12 @@ export async function parseDocxQuiz(buffer: Buffer, fileName: string): Promise<Q
       detectionMethod,
       status: isValid ? 'VALID' : 'WARNING',
       warnings: itemWarnings
+      ,
+      content_blocks: [
+        { id: `text-${qIndex}`, type: 'text', text: decodeHtmlEntities(fullQuestionText) },
+        ...qb.images.map((image) => ({ id: image.id, type: 'image', url: `data:${image.mimeType};base64,${image.dataBase64}`, alt: image.fileName })),
+      ],
+      embedded_images: qb.images
     });
   }
 

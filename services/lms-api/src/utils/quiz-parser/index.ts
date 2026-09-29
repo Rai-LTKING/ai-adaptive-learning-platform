@@ -1,6 +1,7 @@
 import { parseDocxQuiz } from './docx-quiz-parser';
 import { parseTextQuiz } from './text-quiz-parser';
 import { QuizParseResult, ParsedQuestionItem, decodeHtmlEntities } from './types';
+import { parseQuizPackageXml } from '../../modules/quiz/quiz-xml.service';
 
 export * from './types';
 
@@ -195,6 +196,41 @@ function parseJsonQuiz(jsonContent: string, fileName: string): QuizParseResult {
 export async function parseQuizFile(buffer: Buffer, originalname: string, mimetype?: string): Promise<QuizParseResult> {
   const lowerName = originalname.toLowerCase();
 
+  // Versioned internal XML preserves all question types, answer keys and media references.
+  if (lowerName.endsWith('.xml') || ['application/xml', 'text/xml'].includes(mimetype || '')) {
+    const document = parseQuizPackageXml(buffer);
+    return {
+      fileName: originalname,
+      fileType: 'XML',
+      totalDetected: document.questions.length,
+      validCount: document.questions.length,
+      warningCount: 0,
+      questions: document.questions.map((question, index) => ({
+        id: question.id || `xml-q-${index + 1}`,
+        index: index + 1,
+        content: question.content,
+        options: Array.isArray(question.options)
+          ? question.options.map((option: any) => typeof option === 'string' ? option : String(option.text || ''))
+          : [],
+        correct_answer: toLegacyPreviewAnswer(question.answerKey),
+        explanation: question.explanation || '',
+        detectionMethod: 'KEYWORD_SYNTAX',
+        status: 'VALID',
+        warnings: [],
+        type: question.type,
+        content_blocks: Array.isArray(question.contentBlocks) ? question.contentBlocks : undefined,
+        interaction_config: question.interactionConfig as Record<string, unknown>,
+        answer_key: question.answerKey as Record<string, unknown>,
+        grading_config: question.gradingConfig as Record<string, unknown>,
+        points: question.points,
+        taxonomy: question.taxonomy as Record<string, unknown>,
+      })),
+      generalWarnings: [],
+      metadata: document.metadata,
+      blueprint: document.blueprint,
+    };
+  }
+
   // 1. DOCX
   if (lowerName.endsWith('.docx') || mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
     return await parseDocxQuiz(buffer, originalname);
@@ -236,4 +272,14 @@ export async function parseQuizFile(buffer: Buffer, originalname: string, mimety
   // 5. TXT / Default fallback
   const textContent = buffer.toString('utf-8');
   return parseTextQuiz(textContent, originalname, 'TXT');
+}
+
+function toLegacyPreviewAnswer(answerKey: unknown): string | null {
+  if (!answerKey || typeof answerKey !== 'object') return null;
+  const key = answerKey as Record<string, any>;
+  if (key.optionId !== undefined) return String(key.optionId);
+  if (Array.isArray(key.optionIds)) return key.optionIds.map(String).join(',');
+  if (key.value !== undefined) return String(key.value);
+  if (Array.isArray(key.acceptedAnswers) && key.acceptedAnswers.length) return String(key.acceptedAnswers[0]);
+  return null;
 }

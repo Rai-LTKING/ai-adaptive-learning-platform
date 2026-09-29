@@ -13,11 +13,18 @@
     "dev:api": "npm run dev --workspace=services/lms-api",
     "dev:collab": "npm run dev --workspace=services/collab-service",
     "dev:web": "npm run dev --workspace=apps/web",
+    "dev:code-worker": "npm run worker:code --workspace=services/lms-api",
     "build": "npm run build --workspaces",
     "db:generate": "prisma generate --schema=./packages/database/prisma/schema.prisma",
     "db:push": "prisma db push --schema=./packages/database/prisma/schema.prisma",
     "db:seed": "tsx ./packages/database/prisma/seed.ts",
-    "db:studio": "prisma studio --schema=./packages/database/prisma/schema.prisma"
+    "db:studio": "prisma studio --schema=./packages/database/prisma/schema.prisma",
+    "smoke:postgres": "node scripts/smoke-postgres.mjs",
+    "smoke:cloudinary": "node scripts/smoke-cloudinary.mjs",
+    "smoke:code-worker": "npm run build --workspace=services/lms-api && node scripts/smoke-code-worker.mjs",
+    "setup:code-worker": "npm run build --workspace=services/lms-api && node scripts/setup-code-worker.mjs",
+    "smoke:code-flow": "npm run build --workspace=services/lms-api && node scripts/smoke-code-grading-flow.mjs",
+    "smoke:quiz-infra": "npm run smoke:postgres && npm run smoke:cloudinary"
   },
   "keywords": [
     "lms",

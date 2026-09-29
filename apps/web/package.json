@@ -4,11 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000",
+    "prebuild": "npm run build --workspace=@khoaluanlms/quiz-domain",
     "build": "next build",
+    "test": "node --experimental-strip-types --test lib/api.test.ts lib/quiz-types.test.ts lib/quiz-options.test.ts lib/quiz-builder-validation.test.ts lib/quiz-attempt-groups.test.ts lib/quiz-attempt-review.test.ts lib/course-quiz-status.test.ts lib/code-test-csv.test.ts lib/code-grading-status.test.ts lib/quiz-template-copy.test.ts",
     "start": "next start -p 3000",
     "lint": "next lint"
   },
   "dependencies": {
+    "@khoaluanlms/quiz-domain": "1.0.0",
     "clsx": "^2.1.1",
     "lucide-react": "^0.439.0",
     "next": "^14.2.8",
@@ -23,6 +26,7 @@
     "autoprefixer": "^10.4.20",
     "postcss": "^8.4.45",
     "tailwindcss": "^3.4.10",
+    "tsx": "^4.23.13",
     "typescript": "^5.4.5"
   }
 }

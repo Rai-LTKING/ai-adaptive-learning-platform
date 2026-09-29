@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useAuth } from '../../../../lib/auth-context';
 import { useModal } from '../../../../lib/modal-context';
 import { fetchApi } from '../../../../lib/api';
+import { getCourseQuizDisplay, type CourseQuizAvailability } from '../../../../lib/course-quiz-status';
 import {
   BookOpen,
   CheckCircle,
@@ -25,6 +26,12 @@ import {
   Eye,
 } from 'lucide-react';
 
+interface CourseQuizSummary {
+  id: string;
+  title: string;
+  time_limit?: number;
+}
+
 export default function CourseLearnPage() {
   const params = useParams();
   const router = useRouter();
@@ -38,12 +45,21 @@ export default function CourseLearnPage() {
   const [activeLesson, setActiveLesson] = useState<any>(null);
   const [completedLessonIds, setCompletedLessonIds] = useState<Set<string>>(new Set());
   const [progress, setProgress] = useState<number>(0);
+  const [quizAvailability, setQuizAvailability] = useState<Record<string, CourseQuizAvailability>>({});
   const [loading, setLoading] = useState(true);
   const [completing, setCompleting] = useState(false);
   const [isEnrolled, setIsEnrolled] = useState<boolean>(false);
   const [canManage, setCanManage] = useState<boolean>(false);
   const [enrolling, setEnrolling] = useState<boolean>(false);
   const [previewAlertMsg, setPreviewAlertMsg] = useState<string | null>(null);
+  const allQuizzes = React.useMemo(() => {
+    const byId = new Map<string, CourseQuizSummary>();
+    for (const quiz of course?.quizzes || []) byId.set(quiz.id, quiz);
+    for (const lesson of course?.lessons || []) {
+      for (const quiz of lesson.quizzes || []) if (!byId.has(quiz.id)) byId.set(quiz.id, quiz);
+    }
+    return Array.from(byId.values());
+  }, [course]);
 
   // 1. Fetch Course & Enrollments
   useEffect(() => {
@@ -75,6 +91,7 @@ export default function CourseLearnPage() {
           if (enrollRes.success && enrollRes.data?.enrollment) {
             setProgress(enrollRes.data.enrollment.progress_percentage || 0);
           }
+          setQuizAvailability(enrollRes.data?.quizAvailability || {});
 
           const lessons = c.lessons || [];
           const previewLessons = lessons.filter((l: any) => l.is_preview);
@@ -366,28 +383,32 @@ export default function CourseLearnPage() {
             </div>
 
             {/* Quizzes Section on Sidebar */}
-            {course.quizzes && course.quizzes.length > 0 && (
+            {allQuizzes.length > 0 && (
               <div className="p-3 border-t border-slate-200 bg-amber-50/30 shrink-0">
                 <div className="px-2 py-1 text-[11px] font-extrabold uppercase tracking-wider text-amber-800 flex items-center justify-between">
-                  <span>Bài kiểm tra trắc nghiệm ({course.quizzes.length})</span>
+                  <span>Bài kiểm tra trắc nghiệm ({allQuizzes.length})</span>
                   <HelpCircle className="w-3.5 h-3.5 text-amber-600" />
                 </div>
                 <div className="space-y-1.5 mt-1.5 max-h-36 overflow-y-auto">
-                  {course.quizzes.map((qz: any) =>
-                    hasFullAccess ? (
+                  {allQuizzes.map((qz) => {
+                    const display = getCourseQuizDisplay(quizAvailability[qz.id]);
+                    return hasFullAccess && display.canStart ? (
                       <Link
                         key={qz.id}
                         href={`/courses/${courseId}/quiz/${qz.id}`}
-                        className="flex items-center justify-between p-2 rounded-xl text-xs font-bold text-slate-800 bg-white hover:bg-amber-100/60 border border-amber-200/80 shadow-2xs transition-all group"
+                        className={`flex items-center justify-between p-2 rounded-xl text-xs font-bold text-slate-800 border shadow-2xs transition-all group ${display.kind === 'retake' ? 'bg-blue-50 hover:bg-blue-100 border-blue-200' : 'bg-white hover:bg-amber-100/60 border-amber-200/80'}`}
                       >
                         <div className="flex items-center gap-2 truncate pr-2">
                           <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
                           <span className="truncate">{qz.title}</span>
                         </div>
-                        <span className="text-[10px] text-amber-700 font-bold px-2 py-0.5 rounded-lg bg-amber-100 shrink-0 group-hover:bg-amber-600 group-hover:text-white transition-colors">
-                          Vào thi
-                        </span>
+                        <span className="text-[10px] text-amber-700 font-bold px-2 py-0.5 rounded-lg bg-amber-100 shrink-0 group-hover:bg-amber-600 group-hover:text-white transition-colors">{display.kind === 'resume' ? 'Tiếp tục' : display.kind === 'retake' ? 'Làm lại' : 'Vào thi'}</span>
                       </Link>
+                    ) : hasFullAccess ? (
+                      <div key={qz.id} className="flex items-center justify-between gap-2 p-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 border border-slate-200" title={display.explanation || undefined}>
+                        <span className="truncate">{qz.title}</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-lg bg-slate-200 shrink-0">{display.badge ? `${display.badge} · ${display.action}` : display.action}</span>
+                      </div>
                     ) : (
                       <button
                         key={qz.id}
@@ -404,8 +425,8 @@ export default function CourseLearnPage() {
                           Cần đăng ký
                         </span>
                       </button>
-                    )
-                  )}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -573,8 +594,9 @@ export default function CourseLearnPage() {
                 {/* Show current lesson quiz OR first available course quiz */}
                 {(() => {
                   const targetQuiz =
-                    currentQuiz || (course?.quizzes && course.quizzes.length > 0 ? course.quizzes[0] : null);
+                    currentQuiz || allQuizzes[0] || null;
                   if (!targetQuiz) return null;
+                  const display = getCourseQuizDisplay(quizAvailability[targetQuiz.id]);
 
                   return canManage ? (
                     <Link
@@ -584,14 +606,18 @@ export default function CourseLearnPage() {
                       <Eye className="w-4 h-4 text-slate-300" />
                       Xem trước đề thi: {targetQuiz.title} ({targetQuiz.time_limit || 15} phút)
                     </Link>
-                  ) : hasFullAccess ? (
+                  ) : hasFullAccess && display.canStart ? (
                     <Link
                       href={`/courses/${courseId}/quiz/${targetQuiz.id}`}
                       className="px-5 py-2.5 rounded-xl font-bold text-xs bg-amber-500 hover:bg-amber-600 text-white shadow-md shadow-amber-500/20 flex items-center gap-2 transition-all"
                     >
                       <HelpCircle className="w-4 h-4" />
-                      Làm bài kiểm tra: {targetQuiz.title} ({targetQuiz.time_limit || 15} phút)
+                      {display.kind === 'resume' ? 'Tiếp tục' : display.kind === 'retake' ? 'Làm lại' : 'Làm bài kiểm tra'}: {targetQuiz.title} ({targetQuiz.time_limit || 15} phút)
                     </Link>
+                  ) : hasFullAccess ? (
+                    <span className="px-5 py-2.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-600 border border-slate-200 flex items-center gap-2" title={display.explanation || undefined}>
+                      <Lock className="w-4 h-4" /> {targetQuiz.title}: {display.badge ? `${display.badge} · ${display.action}` : display.action}
+                    </span>
                   ) : (
                     <button
                       type="button"

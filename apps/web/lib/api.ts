@@ -1,5 +1,24 @@
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details?: unknown;
+
+  constructor(
+    message: string,
+    status: number,
+    code: string = 'API_ERROR',
+    details?: unknown,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
 export async function fetchApi(endpoint: string, options: RequestInit = {}) {
   const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
 
@@ -17,7 +36,7 @@ export async function fetchApi(endpoint: string, options: RequestInit = {}) {
     headers,
   });
 
-  const data = await res.json();
+  const data = await res.json().catch(() => ({ success: false, message: 'Phản hồi máy chủ không hợp lệ.' }));
   if (!res.ok) {
     if (res.status === 403 && data.code === 'ACCOUNT_LOCKED') {
       if (typeof window !== 'undefined') {
@@ -32,7 +51,7 @@ export async function fetchApi(endpoint: string, options: RequestInit = {}) {
     } else {
       dispatchIfSessionExpired(res.status, data);
     }
-    throw new Error(data.message || 'Đã có lỗi xảy ra');
+    throw new ApiError(data.message || 'Đã có lỗi xảy ra', res.status, data.code || 'API_ERROR', data.details);
   }
 
   return data;
@@ -111,6 +130,48 @@ export async function parseQuizFileApi(file: File) {
   }
 
   return data;
+}
+
+export async function uploadQuizTemplateXmlApi(file: File, metadata: {
+  title?: string;
+  description?: string;
+  subject?: string;
+  visibility: 'PRIVATE' | 'RESTRICTED' | 'PUBLIC';
+}) {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
+  const formData = new FormData();
+  formData.append('file', file);
+  Object.entries(metadata).forEach(([key, value]) => {
+    if (value) formData.append(key, value);
+  });
+  const response = await fetch(`${API_BASE_URL}/quiz-templates/import-xml`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData,
+  });
+  const data = await response.json();
+  if (!response.ok || !data.success) throw new Error(data.message || 'Không thể đưa XML vào ngân hàng đề.');
+  return data;
+}
+
+export async function downloadQuizXmlApi(quizId: string, kind: 'blueprint' | 'package') {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
+  const response = await fetch(`${API_BASE_URL}/quizzes/${quizId}/export/${kind}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+
+  if (!response.ok) {
+    let message = 'Không thể xuất XML.';
+    try {
+      const data = await response.json();
+      message = data.message || message;
+    } catch {
+      // The export endpoint may return a non-JSON proxy error.
+    }
+    throw new Error(message);
+  }
+
+  return response.blob();
 }
 
 export const COLLAB_BASE_URL = process.env.NEXT_PUBLIC_COLLAB_URL || 'http://localhost:5002';

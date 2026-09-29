@@ -1,9 +1,15 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Role, QuestionType, EnrollmentStatus, AssessmentType } from '@prisma/client';
+import { Role, QuestionType, AssessmentType } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { recalculateCourseProgress } from '../services/course-progress.service';
+import { CloudinaryService } from '../services/cloudinary.service';
+import { evaluateQuizAvailability, hasLearningAccess } from '../modules/quiz/availability.service';
+import { parseQuizVersionSnapshot } from '../modules/quiz/quiz-version.service';
+import { selectedQuestions } from '../modules/quiz/quiz-delivery.service';
+import { resultAccess, studentAttemptResult } from '../modules/quiz/result-visibility.service';
+import { normalizeMaxAttempts } from '../modules/quiz/quiz-update.validation';
 
 const router = Router();
 
@@ -13,6 +19,9 @@ const createQuizSchema = z.object({
   time_limit: z.number().int().min(1).default(15),
   pass_percentage: z.number().min(0).max(100).default(60.0),
   shuffle_options: z.boolean().default(false),
+  shuffle_questions: z.boolean().default(false),
+  question_limit: z.number().int().positive().nullable().optional(),
+  result_visibility: z.enum(['FULL_REVIEW', 'SCORE_ONLY', 'AFTER_DUE_DATE', 'HIDDEN']).default('FULL_REVIEW'),
   allow_retake: z.boolean().default(true),
   max_attempts: z.number().int().min(0).default(0),
   start_date: z.string().datetime().optional().nullable().or(z.literal('')),
@@ -44,7 +53,7 @@ const submitQuizSchema = z.object({
   )
 });
 
-// 0. Parse Quiz File (.docx, .pdf, .txt, .csv, .json)
+// 0. Parse Quiz File (.docx, .xml, .pdf, .txt, .csv, .json)
 router.post(
   '/parse-file',
   authenticateToken,
@@ -60,6 +69,23 @@ router.post(
       }
 
       const parsedResult = await parseQuizFile(req.file.buffer, req.file.originalname, req.file.mimetype);
+      const uploadedImages = new Map<string, string>();
+      for (const question of parsedResult.questions) {
+        for (const image of question.embedded_images || []) {
+          let url = uploadedImages.get(image.id);
+          if (!url) {
+            const upload = await CloudinaryService.uploadBuffer(Buffer.from(image.dataBase64, 'base64'), {
+              folder: `quiz-imports/${req.user!.id}`,
+              resource_type: 'image',
+              overwrite: false,
+            });
+            url = upload.secure_url;
+            uploadedImages.set(image.id, url);
+          }
+          question.content_blocks = (question.content_blocks || []).map((block: any) => block.id === image.id ? { ...block, url } : block);
+        }
+        delete question.embedded_images;
+      }
 
       return res.json({
         success: true,
@@ -85,7 +111,7 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
     const quiz = await prisma.quizzes.findUnique({
       where: { id },
       include: {
-        questions: true,
+        questions: { where: { is_active: true }, orderBy: { order_index: 'asc' } },
         lesson: {
           select: { id: true, title: true, course_id: true }
         },
@@ -96,35 +122,75 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
     });
 
     if (!quiz) {
-      return res.status(404).json({ success: false, message: 'Bài kiểm tra không tồn tại.' });
+      return res.status(404).json({ success: false, code: 'QUIZ_NOT_FOUND', message: 'Bài kiểm tra không tồn tại.' });
+    }
+
+    const courseId = quiz.course_id || quiz.lesson?.course_id;
+    const owningCourse = quiz.course || (courseId ? await prisma.courses.findUnique({ where: { id: courseId }, select: { id: true, title: true, instructor_id: true } }) : null);
+    if (req.user!.role === Role.INSTRUCTOR && owningCourse?.instructor_id !== req.user!.id) {
+      return res.status(403).json({ success: false, code: 'QUIZ_ACCESS_DENIED', message: 'Bạn không có quyền xem bài kiểm tra này.' });
+    }
+    if (req.user!.role === Role.STUDENT && courseId) {
+      const enrollment = await prisma.enrollments.findUnique({ where: { user_id_course_id: { user_id: req.user!.id, course_id: courseId } } });
+      if (!hasLearningAccess(enrollment?.status)) {
+        return res.status(403).json({ success: false, code: 'ENROLLMENT_REQUIRED', message: 'Bạn chưa được ghi danh hoặc ghi danh không còn hiệu lực.' });
+      }
     }
 
     // User attempts for this quiz
     const userAttempts = req.user ? await prisma.quiz_Attempts.findMany({
       where: { quiz_id: id, user_id: req.user.id },
+      include: { quiz_version: true },
       orderBy: { started_at: 'desc' }
     }) : [];
 
     // Hide answers if student
-    const sanitizedQuestions = quiz.questions.map((q) => {
+    const activeAttempt = userAttempts.find((attempt) => attempt.status === 'IN_PROGRESS');
+    const attemptSnapshot = parseQuizVersionSnapshot(activeAttempt?.quiz_version?.snapshot);
+    const visibleQuestions: any[] = isTeacher ? quiz.questions : attemptSnapshot ? selectedQuestions(attemptSnapshot.questions, activeAttempt?.selected_question_ids) : [];
+    const visibleAttempts = userAttempts.map(({ quiz_version, ...attempt }) => {
+      const access = resultAccess(quiz);
+      return isTeacher ? attempt : studentAttemptResult(attempt, access.showScore, access.showReview);
+    });
+    const sanitizedQuestions = visibleQuestions.map((q) => {
       if (isTeacher) return q;
-      const { correct_answer, explanation, ...rest } = q;
+      const { correct_answer, answer_key, grading_config, explanation, ...rest } = q;
       return rest;
     });
+    const completedAttempts = userAttempts.filter((attempt) => attempt.status !== 'IN_PROGRESS').length;
+    const availability = req.user!.role === Role.STUDENT ? evaluateQuizAvailability({
+      status: quiz.status,
+      startDate: quiz.start_date,
+      dueDate: quiz.due_date,
+      allowRetake: quiz.allow_retake,
+      maxAttempts: quiz.max_attempts,
+      completedAttempts,
+      hasActiveAttempt: Boolean(activeAttempt),
+    }) : null;
 
     return res.json({
       success: true,
       data: {
         quiz: {
           ...quiz,
+          ...(!isTeacher && attemptSnapshot ? {
+            title: attemptSnapshot.settings.title,
+            time_limit: attemptSnapshot.settings.time_limit,
+            pass_percentage: attemptSnapshot.settings.pass_percentage,
+            quiz_type: attemptSnapshot.settings.quiz_type,
+            shuffle_options: attemptSnapshot.settings.shuffle_options,
+          } : {}),
           questions: sanitizedQuestions,
-          my_attempts: userAttempts,
-          my_attempts_count: userAttempts.length
+          result_access: resultAccess(quiz),
+          question_count: quiz.question_limit ? Math.min(quiz.question_limit, quiz.questions.length) : quiz.questions.length,
+          my_attempts: visibleAttempts,
+          my_attempts_count: completedAttempts,
+          availability,
         }
       }
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, code: 'QUIZ_LOAD_FAILED', message: 'Không thể tải bài kiểm tra.' });
   }
 });
 
@@ -134,7 +200,7 @@ router.post('/', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), 
     const validated = createQuizSchema.parse(req.body);
 
     const quiz = await prisma.quizzes.create({
-      data: validated
+      data: { ...validated, max_attempts: normalizeMaxAttempts(validated.allow_retake, validated.max_attempts) }
     });
 
     return res.status(201).json({ success: true, data: { quiz } });
@@ -313,7 +379,7 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
 
     const reviewDetails = quiz.questions.map((q) => {
       const selected = answersMap.get(q.id) || '';
-      const isCorrect = evaluateAnswer(q.options, q.correct_answer, selected);
+      const isCorrect = evaluateAnswer(q.options, q.correct_answer || '', selected);
 
       if (isCorrect) {
         totalCorrect += 1;
