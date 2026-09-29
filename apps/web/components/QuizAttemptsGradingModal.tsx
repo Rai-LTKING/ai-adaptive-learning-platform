@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, ChevronRight, ExternalLink, Loader2, Save, UserRound, X, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronRight, ExternalLink, Loader2, Save, ShieldAlert, UserRound, X, XCircle } from 'lucide-react';
 import { fetchApi } from '../lib/api';
 import {
   displayedAttemptScore,
@@ -12,6 +12,7 @@ import {
 import { formatAttemptResponse, formatCorrectResponse, partitionAttemptAnswers } from '../lib/quiz-attempt-review';
 import { useModal } from '../lib/modal-context';
 import { QUESTION_TYPE_OPTIONS } from '../lib/quiz-types';
+import { formatAwayDuration, integrityEventLabel, summarizeIntegrityEvents, type IntegrityLogEvent } from '../lib/quiz-integrity';
 
 interface Props {
   quiz: { id: string; title: string };
@@ -40,6 +41,8 @@ interface GradingAnswer {
 
 interface GradingAttempt extends GradingAttemptSummary {
   answers: GradingAnswer[];
+  tab_switch_count?: number;
+  integrity_events?: IntegrityLogEvent[];
 }
 
 type AttemptGroup = StudentAttemptGroup<GradingAttempt>;
@@ -64,6 +67,34 @@ function initials(name: string | null): string {
 
 function questionTypeLabel(type: string): string {
   return QUESTION_TYPE_OPTIONS.find(([value]) => value === type)?.[1] || type;
+}
+
+function IntegrityLog({ attempt }: { attempt: GradingAttempt }) {
+  const events = (attempt.integrity_events || []).filter((event) => event.type !== 'RETURN');
+  const summary = summarizeIntegrityEvents(events);
+  if (!events.length && !attempt.tab_switch_count) {
+    return <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">Giám sát: không ghi nhận rời trang hay sao chép trong lượt làm này.</p>;
+  }
+  return (
+    <details className="rounded-xl border border-rose-200 bg-rose-50/60 p-3 text-sm" open={(attempt.tab_switch_count || 0) > 0}>
+      <summary className="cursor-pointer font-black text-rose-800 flex flex-wrap items-center gap-2">
+        <ShieldAlert className="w-4 h-4" />
+        Giám sát làm bài: rời trang {attempt.tab_switch_count || summary.leaves} lần
+        {summary.totalAwayMs > 0 && <span className="font-semibold text-rose-700">· tổng {formatAwayDuration(summary.totalAwayMs)}</span>}
+        {summary.copies > 0 && <span className="font-semibold text-rose-700">· {summary.copies} lần cố sao chép</span>}
+        {summary.pastes > 0 && <span className="font-semibold text-rose-700">· {summary.pastes} lần dán</span>}
+      </summary>
+      <ol className="mt-3 space-y-1.5 text-xs text-slate-700">
+        {events.map((event, index) => (
+          <li key={`${event.at}-${index}`} className="flex flex-wrap gap-x-2">
+            <span className="font-mono text-slate-500">{new Date(event.at).toLocaleTimeString('vi-VN')}</span>
+            <span className="font-semibold">{integrityEventLabel(event.type)}</span>
+            {event.duration_ms !== undefined && <span className="text-rose-700">— rời đi {formatAwayDuration(event.duration_ms)}</span>}
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
 }
 
 export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
@@ -402,6 +433,11 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                           <span className="rounded-full bg-emerald-100 px-2 py-1 font-black text-emerald-700">Đã chấm xong</span>
                         )}
                       </div>
+                      {(group.latestAttempt.tab_switch_count || 0) > 0 && (
+                        <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2 py-0.5 text-[11px] font-bold text-rose-700">
+                          <ShieldAlert className="w-3 h-3" /> Lượt gần nhất rời trang {group.latestAttempt.tab_switch_count} lần
+                        </p>
+                      )}
                       {latestScore !== null && (
                         <p className="mt-2 text-[11px] text-slate-500">{group.latestAttempt.status === 'COMPLETED' ? 'Điểm lượt gần nhất' : 'Điểm tạm tính'}: <strong>{latestScore}/10</strong></p>
                       )}
@@ -470,6 +506,9 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                                 {attempt.submitted_at ? new Date(attempt.submitted_at).toLocaleString('vi-VN') : 'Chưa có thời gian nộp'}
                               </p>
                               <p className="mt-2 text-xs font-bold text-slate-700">Điểm: {score ?? '—'}/10</p>
+                              {(attempt.tab_switch_count || 0) > 0 && (
+                                <p className="mt-1 text-[11px] font-bold text-rose-600">Rời trang {attempt.tab_switch_count} lần</p>
+                              )}
                             </button>
                           );
                         })}
@@ -507,6 +546,8 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                           Đã chấm / tự động: {answerGroups.reviewed.length}
                         </span>
                       </div>
+
+                      <IntegrityLog attempt={selected} />
 
                       {selected.status === 'FAILED' && <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
                         <strong>Chấm Code tự động chưa hoàn tất.</strong>

@@ -4,6 +4,16 @@ import { Role, EnrollmentStatus } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { recalculateCourseProgress } from '../services/course-progress.service';
+import {
+  applyVideoHeartbeat,
+  isVideoRequirementMet,
+  lessonHasVideo,
+  summarizeVideoProgress,
+  toVideoProgressState,
+  VIDEO_REQUIRED_RATIO,
+  videoHeartbeatSchema,
+} from '../modules/lesson/video-progress';
+import { loadVideoProgress } from '../modules/lesson/video-progress.service';
 
 const router = Router({ mergeParams: true });
 
@@ -76,13 +86,17 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
     });
 
     const isCompleted = lesson.completions.length > 0;
+    const videoProgress = req.user!.role === Role.STUDENT && lessonHasVideo(lesson)
+      ? summarizeVideoProgress(await loadVideoProgress(req.user!.id, lesson))
+      : null;
 
     return res.json({
       success: true,
       data: {
         lesson: {
           ...lesson,
-          isCompleted
+          isCompleted,
+          video_progress: videoProgress
         }
       }
     });
@@ -161,6 +175,22 @@ router.post('/:id/complete', authenticateToken, async (req: AuthenticatedRequest
       });
     }
 
+    // Bài học có video: phải xem đủ thời lượng yêu cầu (trình phát không cho tua).
+    if (lessonHasVideo(lesson)) {
+      const progress = await loadVideoProgress(userId, lesson);
+      if (!isVideoRequirementMet(progress)) {
+        const watchedPercent = progress && progress.durationSeconds > 0
+          ? Math.floor((progress.watchedSeconds / progress.durationSeconds) * 100)
+          : 0;
+        return res.status(400).json({
+          success: false,
+          code: 'VIDEO_WATCH_REQUIRED',
+          message: `Bạn cần xem tối thiểu ${VIDEO_REQUIRED_RATIO * 100}% video bài học trước khi hoàn thành (hiện đã xem ${watchedPercent}%).`,
+          data: { video_progress: summarizeVideoProgress(progress) },
+        });
+      }
+    }
+
     // 1. Check or create completion record
     await prisma.lesson_Completions.upsert({
       where: {
@@ -208,6 +238,56 @@ router.post('/:id/complete', authenticateToken, async (req: AuthenticatedRequest
       },
     });
   } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Ghi nhận thời gian xem video bài học (trình phát gửi định kỳ khi đang phát)
+router.post('/:id/video-progress', authenticateToken, async (req: AuthenticatedRequest, res) => {
+  try {
+    if (req.user!.role !== Role.STUDENT) {
+      return res.status(403).json({ success: false, message: 'Chỉ ghi nhận tiến độ xem video của học viên.' });
+    }
+    const input = videoHeartbeatSchema.parse(req.body);
+    const userId = req.user!.id;
+    const lesson = await prisma.lessons.findUnique({ where: { id: req.params.id }, select: { id: true, course_id: true, video_url: true } });
+    if (!lesson) {
+      return res.status(404).json({ success: false, message: 'Bài học không tồn tại.' });
+    }
+    if (!lessonHasVideo(lesson)) {
+      return res.status(400).json({ success: false, message: 'Bài học này không có video.' });
+    }
+    const enrollment = await prisma.enrollments.findUnique({
+      where: { user_id_course_id: { user_id: userId, course_id: lesson.course_id } },
+    });
+    if (!enrollment || enrollment.status === EnrollmentStatus.DROPPED) {
+      return res.status(403).json({ success: false, message: 'Vui lòng ghi danh khóa học để lưu tiến độ xem video.' });
+    }
+
+    const videoUrl = lesson.video_url!.trim();
+    const state = await prisma.$transaction(async (tx) => {
+      const row = await tx.lesson_Video_Progress.findUnique({ where: { user_id_lesson_id: { user_id: userId, lesson_id: lesson.id } } });
+      const next = applyVideoHeartbeat(toVideoProgressState(row, videoUrl), videoUrl, input, new Date());
+      const data = {
+        video_url: next.videoUrl,
+        duration_seconds: next.durationSeconds,
+        watched_seconds: next.watchedSeconds,
+        last_position: next.lastPosition,
+        last_heartbeat_at: next.lastHeartbeatAt!,
+      };
+      await tx.lesson_Video_Progress.upsert({
+        where: { user_id_lesson_id: { user_id: userId, lesson_id: lesson.id } },
+        create: { user_id: userId, lesson_id: lesson.id, ...data },
+        update: data,
+      });
+      return next;
+    });
+
+    return res.json({ success: true, data: { video_progress: summarizeVideoProgress(state) } });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ success: false, message: error.errors[0].message });
+    }
     return res.status(500).json({ success: false, message: error.message });
   }
 });

@@ -10,6 +10,7 @@ import { displayedAttemptScore, groupByUser } from './regrade.utils';
 import { buildCodeJobSnapshot, parseCodeSubmission } from './code-grading.contract';
 import { chooseQuestionIds, selectedQuestions } from './quiz-delivery.service';
 import { resultAccess } from './result-visibility.service';
+import { hasWatchedRequiredVideo } from '../lesson/video-progress.service';
 
 function record(value: unknown): Record<string, any> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {};
@@ -124,8 +125,11 @@ export async function syncGradebookAndProgress(userId: string, quiz: any, score:
   });
   if (quiz.lesson_id) {
     const anyPassed = isPassed || Boolean(await database.quiz_Attempts.findFirst({ where: { quiz_id: quiz.id, user_id: userId, status: 'COMPLETED', is_passed: true } }));
-    if (anyPassed) await database.lesson_Completions.upsert({ where: { user_id_lesson_id: { user_id: userId, lesson_id: quiz.lesson_id } }, update: { completed_at: new Date() }, create: { user_id: userId, lesson_id: quiz.lesson_id } });
-    else await database.lesson_Completions.deleteMany({ where: { user_id: userId, lesson_id: quiz.lesson_id } });
+    // Đạt quiz chưa đủ nếu bài học có video: sinh viên vẫn phải xem đủ thời lượng yêu cầu.
+    const lesson = anyPassed ? await database.lessons.findUnique({ where: { id: quiz.lesson_id }, select: { id: true, video_url: true } }) : null;
+    if (anyPassed) {
+      if (lesson && await hasWatchedRequiredVideo(userId, lesson, database)) await database.lesson_Completions.upsert({ where: { user_id_lesson_id: { user_id: userId, lesson_id: quiz.lesson_id } }, update: { completed_at: new Date() }, create: { user_id: userId, lesson_id: quiz.lesson_id } });
+    } else await database.lesson_Completions.deleteMany({ where: { user_id: userId, lesson_id: quiz.lesson_id } });
   }
   return recalculateCourseProgress(userId, courseId, database);
 }

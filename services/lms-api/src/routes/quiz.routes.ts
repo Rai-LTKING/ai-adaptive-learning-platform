@@ -10,6 +10,7 @@ import { parseQuizVersionSnapshot } from '../modules/quiz/quiz-version.service';
 import { selectedQuestions } from '../modules/quiz/quiz-delivery.service';
 import { resultAccess, studentAttemptResult } from '../modules/quiz/result-visibility.service';
 import { normalizeMaxAttempts } from '../modules/quiz/quiz-update.validation';
+import { hasWatchedRequiredVideo } from '../modules/lesson/video-progress.service';
 
 const router = Router();
 
@@ -24,6 +25,7 @@ const createQuizSchema = z.object({
   result_visibility: z.enum(['FULL_REVIEW', 'SCORE_ONLY', 'AFTER_DUE_DATE', 'HIDDEN']).default('FULL_REVIEW'),
   allow_retake: z.boolean().default(true),
   max_attempts: z.number().int().min(0).default(0),
+  max_tab_switches: z.number().int().min(0).max(50).default(0),
   start_date: z.string().datetime().optional().nullable().or(z.literal('')),
   due_date: z.string().datetime().optional().nullable().or(z.literal(''))
 });
@@ -478,8 +480,11 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
       });
     }
 
-    // 2. Nếu Quiz liên kết với Bài học (lesson_id) và Đạt, đánh dấu hoàn thành bài học
-    if (quiz.lesson_id && isPassed) {
+    // 2. Nếu Quiz liên kết với Bài học (lesson_id) và Đạt, đánh dấu hoàn thành bài học (bài có video phải xem đủ video)
+    const quizLesson = quiz.lesson_id && isPassed
+      ? await prisma.lessons.findUnique({ where: { id: quiz.lesson_id }, select: { id: true, video_url: true } })
+      : null;
+    if (quiz.lesson_id && quizLesson && await hasWatchedRequiredVideo(userId, quizLesson)) {
       await prisma.lesson_Completions.upsert({
         where: {
           user_id_lesson_id: {

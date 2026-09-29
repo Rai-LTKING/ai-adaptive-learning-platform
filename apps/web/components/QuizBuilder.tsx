@@ -28,13 +28,14 @@ interface Settings {
   dueDate: string;
   allowRetake: boolean;
   maxAttempts: number;
+  maxTabSwitches: number;
   shuffleOptions: boolean;
   shuffleQuestions: boolean;
   questionLimit: number | null;
   resultVisibility: ResultVisibility;
 }
 
-const initialSettings: Settings = { title: '', timeLimit: 15, passPercentage: 60, quizType: 'REGULAR', startDate: '', dueDate: '', allowRetake: true, maxAttempts: 0, shuffleOptions: false, shuffleQuestions: false, questionLimit: null, resultVisibility: 'FULL_REVIEW' };
+const initialSettings: Settings = { title: '', timeLimit: 15, passPercentage: 60, quizType: 'REGULAR', startDate: '', dueDate: '', allowRetake: true, maxAttempts: 0, maxTabSwitches: 0, shuffleOptions: false, shuffleQuestions: false, questionLimit: null, resultVisibility: 'FULL_REVIEW' };
 
 function toLocalDate(value?: string | null) {
   return value ? new Date(value).toISOString().slice(0, 16) : '';
@@ -104,7 +105,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
         setSettings({
           title: quiz.title || '', timeLimit: quiz.time_limit || 15, passPercentage: quiz.pass_percentage ?? 60,
           quizType: quiz.quiz_type || 'REGULAR', startDate: toLocalDate(quiz.start_date), dueDate: toLocalDate(quiz.due_date),
-          allowRetake: quiz.allow_retake !== false, maxAttempts: quiz.max_attempts || 0, shuffleOptions: Boolean(quiz.shuffle_options),
+          allowRetake: quiz.allow_retake !== false, maxAttempts: quiz.max_attempts || 0, maxTabSwitches: quiz.max_tab_switches || 0, shuffleOptions: Boolean(quiz.shuffle_options),
           shuffleQuestions: Boolean(quiz.shuffle_questions), questionLimit: quiz.question_limit ?? null, resultVisibility: quiz.result_visibility || 'FULL_REVIEW',
         });
         const normalizedQuestions = quiz.questions?.length ? quiz.questions.map(normalizeQuestionDraft) : [];
@@ -120,7 +121,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
     title: settings.title.trim(), time_limit: settings.timeLimit, pass_percentage: settings.passPercentage,
     quiz_type: settings.quizType, start_date: settings.startDate ? new Date(settings.startDate).toISOString() : null,
     due_date: settings.dueDate ? new Date(settings.dueDate).toISOString() : null, allow_retake: settings.allowRetake,
-    max_attempts: settings.allowRetake ? settings.maxAttempts : 1, shuffle_options: settings.shuffleOptions,
+    max_attempts: settings.allowRetake ? settings.maxAttempts : 1, max_tab_switches: settings.maxTabSwitches, shuffle_options: settings.shuffleOptions,
     shuffle_questions: settings.shuffleQuestions, question_limit: settings.questionLimit, result_visibility: settings.resultVisibility,
     questions: meaningfulQuestions.map(serializeQuestionDraft),
     ...(correctionReason.trim() ? { answer_correction_reason: correctionReason.trim() } : {}),
@@ -287,7 +288,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
         <label className="block text-sm font-bold">Tiêu đề quiz<input autoFocus disabled={isLocked} value={settings.title} onChange={(event) => updateSettings('title', event.target.value)} placeholder="Ví dụ: Ôn tập chương 1" className="mt-1 w-full px-4 py-3 border rounded-xl disabled:bg-slate-100" /></label>
         <div className="grid sm:grid-cols-3 gap-4"><label className="text-sm font-bold">Loại quiz<select disabled={isLocked} value={settings.quizType} onChange={(event) => updateSettings('quizType', event.target.value as QuizType)} className="mt-1 w-full px-3 py-3 border rounded-xl bg-white disabled:bg-slate-100"><option value="PRACTICE">Luyện tập</option><option value="REGULAR">Thường xuyên</option><option value="MIDTERM">Giữa kỳ</option><option value="FINAL">Cuối kỳ</option></select></label><NumberInput label="Thời gian (phút)" value={settings.timeLimit} disabled={isLocked} min={1} onChange={(value) => updateSettings('timeLimit', value)} /><NumberInput label="Điểm đạt (%)" value={settings.passPercentage} disabled={isLocked} min={0} max={100} onChange={(value) => updateSettings('passPercentage', value)} /></div>
         <div className="grid sm:grid-cols-2 gap-4"><DateInput label="Mở từ" value={settings.startDate} disabled={isLocked} onChange={(value) => updateSettings('startDate', value)} /><DateInput label="Đóng lúc" value={settings.dueDate} disabled={isLocked} onChange={(value) => updateSettings('dueDate', value)} /></div>
-        <details className="rounded-2xl border"><summary className="cursor-pointer p-4 font-bold text-sm flex gap-2"><Settings2 className="w-4 h-4" /> Tùy chọn nâng cao</summary><div className="p-4 pt-0 grid sm:grid-cols-3 gap-4"><label className="text-sm font-bold flex items-center gap-2"><input type="checkbox" disabled={isLocked} checked={settings.allowRetake} onChange={(event) => updateSettings('allowRetake', event.target.checked)} /> Cho phép làm lại</label><label className="text-sm font-bold flex items-center gap-2"><input type="checkbox" disabled={isLocked} checked={settings.shuffleOptions} onChange={(event) => updateSettings('shuffleOptions', event.target.checked)} /> Đảo đáp án</label><NumberInput label={settings.allowRetake ? 'Số lượt (0 = không giới hạn)' : 'Số lượt (đã khóa còn 1)'} value={settings.allowRetake ? settings.maxAttempts : 1} disabled={isLocked || !settings.allowRetake} min={0} onChange={(value) => updateSettings('maxAttempts', value)} /></div></details>
+        <details className="rounded-2xl border"><summary className="cursor-pointer p-4 font-bold text-sm flex gap-2"><Settings2 className="w-4 h-4" /> Tùy chọn nâng cao</summary><div className="p-4 pt-0 grid sm:grid-cols-3 gap-4"><label className="text-sm font-bold flex items-center gap-2"><input type="checkbox" disabled={isLocked} checked={settings.allowRetake} onChange={(event) => updateSettings('allowRetake', event.target.checked)} /> Cho phép làm lại</label><label className="text-sm font-bold flex items-center gap-2"><input type="checkbox" disabled={isLocked} checked={settings.shuffleOptions} onChange={(event) => updateSettings('shuffleOptions', event.target.checked)} /> Đảo đáp án</label><NumberInput label={settings.allowRetake ? 'Số lượt (0 = không giới hạn)' : 'Số lượt (đã khóa còn 1)'} value={settings.allowRetake ? settings.maxAttempts : 1} disabled={isLocked || !settings.allowRetake} min={0} onChange={(value) => updateSettings('maxAttempts', value)} /><NumberInput label="Tự nộp bài khi rời trang quá (lần, 0 = chỉ cảnh báo)" value={settings.maxTabSwitches} disabled={isLocked} min={0} max={50} onChange={(value) => updateSettings('maxTabSwitches', Math.min(50, Math.max(0, Math.trunc(value) || 0)))} /></div></details>
       </section>}
 
       {step === 1 && <section className="max-w-4xl mx-auto rounded-3xl border bg-white p-5 sm:p-8 space-y-4">

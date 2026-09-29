@@ -1,9 +1,17 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
-import { Role, AssessmentType, EnrollmentStatus } from '@prisma/client';
+import { Prisma, Role, AssessmentType, EnrollmentStatus } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { resultAccess } from '../modules/quiz/result-visibility.service';
+import {
+  DEFAULT_WEIGHT_BY_TYPE,
+  GradeImportRejectedError,
+  gradeImportSchema,
+  gradeKey,
+  groupUpdatesByScore,
+  planGradeImport,
+} from '../modules/gradebook/grade-import';
 
 async function hiddenQuizAssessmentIds(assessments: Array<{ id: string; quiz_id: string | null }>): Promise<Set<string>> {
   const quizIds = assessments.flatMap((assessment) => assessment.quiz_id ? [assessment.quiz_id] : []);
@@ -1069,6 +1077,131 @@ gradeRouter.post(
       if (error instanceof z.ZodError) {
         return res.status(400).json({ success: false, message: error.errors[0].message });
       }
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  }
+);
+
+/**
+ * POST /api/courses/:courseId/grades/import
+ * Nhập điểm hàng loạt (dán từ Excel) vào nhiều cột của ma trận điểm, có thể tạo cột mới.
+ * Toàn bộ lô được kiểm tra lại ở server và ghi trong một transaction: lỗi một ô thì không ghi gì.
+ */
+gradeRouter.post(
+  '/:courseId/grades/import',
+  authenticateToken,
+  requireRole([Role.INSTRUCTOR, Role.ADMIN]),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const user = req.user!;
+      const { courseId } = req.params;
+      const input = gradeImportSchema.parse(req.body);
+
+      const course = await prisma.courses.findUnique({
+        where: { id: courseId },
+        select: { instructor_id: true },
+      });
+
+      if (!course) {
+        return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
+      }
+
+      if (user.role === Role.INSTRUCTOR && course.instructor_id !== user.id) {
+        return res.status(403).json({
+          success: false,
+          message: 'Bạn không có quyền nhập điểm cho khóa học này.',
+        });
+      }
+
+      const assessmentIds = input.columns.flatMap((column) => (column.assessment_id ? [column.assessment_id] : []));
+      const studentIds = Array.from(new Set(input.columns.flatMap((column) => column.scores.map((entry) => entry.student_id))));
+
+      const result = await prisma.$transaction(async (tx) => {
+        const [assessments, enrollments, existingGrades] = await Promise.all([
+          tx.assessments.findMany({ where: { course_id: courseId }, select: { id: true, title: true, max_score: true } }),
+          tx.enrollments.findMany({
+            where: {
+              course_id: courseId,
+              user_id: { in: studentIds },
+              status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] },
+            },
+            select: { user_id: true },
+          }),
+          tx.grades.findMany({
+            where: { assessment_id: { in: assessmentIds }, user_id: { in: studentIds } },
+            select: { assessment_id: true, user_id: true, score: true },
+          }),
+        ]);
+
+        const plan = planGradeImport(input, {
+          assessments,
+          enrolledStudentIds: new Set(enrollments.map((enrollment) => enrollment.user_id)),
+          existingScores: new Map(existingGrades.map((grade) => [gradeKey(grade.assessment_id, grade.user_id), grade.score])),
+        });
+        if (plan.errors.length) throw new GradeImportRejectedError(plan.errors);
+
+        const now = new Date();
+        const createdAssessments: Array<{ id: string; title: string; type: AssessmentType; max_score: number }> = [];
+        for (const column of plan.columns) {
+          let assessmentId = column.assessmentId;
+          if (!assessmentId && column.create) {
+            const created = await tx.assessments.create({
+              data: {
+                course_id: courseId,
+                title: column.create.title,
+                type: column.create.type as AssessmentType,
+                max_score: column.create.max_score,
+                weight: DEFAULT_WEIGHT_BY_TYPE[column.create.type],
+              },
+              select: { id: true, title: true, type: true, max_score: true },
+            });
+            createdAssessments.push(created);
+            assessmentId = created.id;
+          }
+          if (!assessmentId) continue;
+
+          if (column.creates.length) {
+            await tx.grades.createMany({
+              data: column.creates.map((entry) => ({
+                assessment_id: assessmentId!,
+                user_id: entry.student_id,
+                score: entry.score,
+                graded_at: now,
+                graded_by: user.id,
+              })),
+            });
+          }
+          for (const group of groupUpdatesByScore(column.updates)) {
+            await tx.grades.updateMany({
+              where: { assessment_id: assessmentId, user_id: { in: group.studentIds } },
+              data: { score: group.score, graded_at: now, graded_by: user.id },
+            });
+          }
+        }
+
+        return { summary: plan.summary, createdAssessments };
+      }, { timeout: 30_000 });
+
+      const { summary } = result;
+      return res.json({
+        success: true,
+        message: `Đã nhập ${summary.created + summary.updated} điểm (${summary.created} mới, ${summary.updated} cập nhật).`,
+        data: { ...summary, created_assessments: result.createdAssessments },
+      });
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ success: false, message: error.errors[0].message });
+      }
+      if (error instanceof GradeImportRejectedError) {
+        return res.status(400).json({ success: false, message: error.message, details: error.errors });
+      }
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        return res.status(409).json({
+          success: false,
+          message: 'Sổ điểm vừa được cập nhật bởi thao tác khác. Vui lòng tải lại và nhập lại.',
+        });
+      }
+      console.error('Error importing grades:', error);
       return res.status(500).json({ success: false, message: error.message });
     }
   }

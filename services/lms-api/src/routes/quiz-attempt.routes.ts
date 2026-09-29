@@ -11,6 +11,7 @@ import { canReturnAttemptReview } from '../modules/quiz/quiz-review.utils';
 import { canRetryCodeGrading, canViewCodeGradingStatus, isRetriableCodeAttempt } from '../modules/quiz/code-grading.access';
 import { selectedQuestions } from '../modules/quiz/quiz-delivery.service';
 import { resultAccess, studentAttemptResult } from '../modules/quiz/result-visibility.service';
+import { applyIntegrityEvent, integrityEventSchema, parseStoredEvents } from '../modules/quiz/integrity.service';
 
 export const quizAttemptRouter = Router();
 quizAttemptRouter.use(authenticateToken);
@@ -69,6 +70,18 @@ function reviewDetail(answer: any, versionQuestions: Map<string, any>) {
     score: answer.final_score,
     maxScore: question.points,
   };
+}
+
+async function submitAttempt(attemptId: string, userId: string, answers: Array<{ questionId: string; answer?: unknown }>) {
+  const result = await gradeAttempt(attemptId, userId, answers);
+  const quiz = await prisma.quizzes.findUniqueOrThrow({ where: { id: result.attempt.quiz_id } });
+  const access = resultAccess(quiz);
+  const detailed = access.showReview && canReturnAttemptReview(result.attempt.status)
+    ? await prisma.quiz_Attempts.findUnique({ where: { id: result.attempt.id }, include: { quiz_version: true, answers: { include: { question: true } } } })
+    : null;
+  const versionQuestions = snapshotQuestions(detailed);
+  const reviewDetails = (detailed?.answers || []).map((answer) => reviewDetail(answer, versionQuestions));
+  return { ...result, attempt: studentAttemptResult(result.attempt, access.showScore, access.showReview), reviewDetails, resultAccess: access };
 }
 
 quizAttemptRouter.post('/:id/attempts/start', async (req: AuthenticatedRequest, res) => {
@@ -180,18 +193,48 @@ quizAttemptRouter.post('/attempts/:attemptId/submit', async (req: AuthenticatedR
   try {
     requireStudent(req);
     const answers = req.body?.answers === undefined ? [] : answersSchema.parse(req.body.answers);
-    const result = await gradeAttempt(req.params.attemptId, req.user!.id, answers);
-    const quiz = await prisma.quizzes.findUniqueOrThrow({ where: { id: result.attempt.quiz_id } });
-    const access = resultAccess(quiz);
-    const detailed = access.showReview && canReturnAttemptReview(result.attempt.status)
-      ? await prisma.quiz_Attempts.findUnique({ where: { id: result.attempt.id }, include: { quiz_version: true, answers: { include: { question: true } } } })
-      : null;
-    const versionQuestions = snapshotQuestions(detailed);
-    const reviewDetails = (detailed?.answers || []).map((answer) => reviewDetail(answer, versionQuestions));
-    return res.json({ success: true, data: { ...result, attempt: studentAttemptResult(result.attempt, access.showScore, access.showReview), reviewDetails, resultAccess: access } });
+    return res.json({ success: true, data: await submitAttempt(req.params.attemptId, req.user!.id, answers) });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
     return sendQuizError(res, error, 'QUIZ_SUBMIT_FAILED');
+  }
+});
+
+// Giám sát khi làm bài: ghi nhận rời trang / sao chép; vượt giới hạn rời trang của quiz thì tự nộp bài.
+quizAttemptRouter.post('/attempts/:attemptId/integrity-events', async (req: AuthenticatedRequest, res) => {
+  try {
+    requireStudent(req);
+    const input = integrityEventSchema.parse(req.body);
+    const attemptId = req.params.attemptId;
+    const update = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM quiz_attempts WHERE id = ${attemptId} FOR UPDATE`;
+      const attempt = await tx.quiz_Attempts.findUnique({
+        where: { id: attemptId },
+        select: { user_id: true, status: true, tab_switch_count: true, integrity_events: true, quiz: { select: { max_tab_switches: true } } },
+      });
+      if (!attempt || attempt.user_id !== req.user!.id) throw new QuizAccessError(404, 'ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt làm.');
+      if (attempt.status !== 'IN_PROGRESS') return null;
+      const next = applyIntegrityEvent(
+        { tabSwitchCount: attempt.tab_switch_count, events: parseStoredEvents(attempt.integrity_events) },
+        input,
+        attempt.quiz.max_tab_switches,
+        new Date(),
+      );
+      await tx.quiz_Attempts.update({
+        where: { id: attemptId },
+        data: { tab_switch_count: next.tabSwitchCount, integrity_events: next.events as unknown as Prisma.InputJsonValue },
+      });
+      return { ...next, maxTabSwitches: attempt.quiz.max_tab_switches };
+    });
+    if (!update) return res.status(409).json({ success: false, code: 'ATTEMPT_NOT_IN_PROGRESS', message: 'Lượt làm bài đã kết thúc.' });
+
+    const summary = { tab_switch_count: update.tabSwitchCount, max_tab_switches: update.maxTabSwitches, auto_submitted: false };
+    if (!update.limitExceeded) return res.json({ success: true, data: summary });
+    const submission = await submitAttempt(attemptId, req.user!.id, input.answers ?? []);
+    return res.json({ success: true, data: { ...summary, auto_submitted: true, submission } });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
+    return sendQuizError(res, error, 'QUIZ_INTEGRITY_EVENT_FAILED');
   }
 });
 

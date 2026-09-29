@@ -14,6 +14,7 @@ export const quizUpdateSchema = z.object({
   result_visibility: z.enum(['FULL_REVIEW', 'SCORE_ONLY', 'AFTER_DUE_DATE', 'HIDDEN']).optional(),
   allow_retake: z.boolean().optional(),
   max_attempts: z.number().int().min(0).optional(),
+  max_tab_switches: z.number().int().min(0).max(50).optional(),
   start_date: z.string().datetime().nullable().or(z.literal('')).optional(),
   due_date: z.string().datetime().nullable().or(z.literal('')).optional(),
   weight: z.number().min(0).max(100).optional(),

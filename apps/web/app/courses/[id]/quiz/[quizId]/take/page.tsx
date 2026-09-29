@@ -13,6 +13,8 @@ import { getQuizQuestionReviewState, type QuestionContentBlock } from '../../../
 import { deterministicNonIdentityShuffle, deterministicShuffle, prepareQuizOptions, type PreparedQuizOption } from '../../../../../../lib/quiz-options';
 import { codeGradingResultUpdate, shouldPollCodeGrading } from '../../../../../../lib/code-grading-status';
 import { canRetakeQuiz, completedQuizAttempts, quizOverviewHref } from '../../../../../../lib/course-quiz-status';
+import { integrityRuleText } from '../../../../../../lib/quiz-integrity';
+import { QuizIntegrityBadge, QuizIntegrityWarningDialog, useQuizIntegrity } from '../../../../../../components/QuizIntegrityGuard';
 
 type PreparedOption = PreparedQuizOption;
 
@@ -393,32 +395,46 @@ export default function QuizTakePage() {
         body: JSON.stringify(payload)
       });
 
-      if (res.success) {
-        if (sessionKey && typeof window !== 'undefined') {
-          localStorage.removeItem(sessionKey);
-        }
-        if (activeQuizKey && typeof window !== 'undefined') {
-          localStorage.removeItem(activeQuizKey);
-          window.dispatchEvent(new Event('activeQuizUpdated'));
-        }
-        const attempt = res.data.attempt;
-        setResult({
-          ...attempt,
-          score: attempt.status === 'COMPLETED' ? attempt.score : attempt.provisional_score,
-          totalCorrect: attempt.total_correct,
-          totalQuestions: questionsList.length,
-          isPassed: attempt.is_passed,
-          status: attempt.status,
-          reviewDetails: res.data.reviewDetails || [],
-          resultAccess: res.data.resultAccess,
-        });
-      }
+      if (res.success) applySubmission(res.data);
     } catch (err: any) {
       showAlert(err.message || 'Lỗi khi nộp bài', 'error');
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  // Kết quả nộp bài (do sinh viên bấm nộp hoặc hệ thống tự nộp khi rời trang quá giới hạn).
+  function applySubmission(data: any) {
+    if (sessionKey && typeof window !== 'undefined') {
+      localStorage.removeItem(sessionKey);
+    }
+    if (activeQuizKey && typeof window !== 'undefined') {
+      localStorage.removeItem(activeQuizKey);
+      window.dispatchEvent(new Event('activeQuizUpdated'));
+    }
+    const attempt = data.attempt;
+    setResult({
+      ...attempt,
+      score: attempt.status === 'COMPLETED' ? attempt.score : attempt.provisional_score,
+      totalCorrect: attempt.total_correct,
+      totalQuestions: questionsList.length,
+      isPassed: attempt.is_passed,
+      status: attempt.status,
+      reviewDetails: data.reviewDetails || [],
+      resultAccess: data.resultAccess,
+    });
+  }
+
+  const answersRef = useRef(selectedAnswers);
+  answersRef.current = selectedAnswers;
+  const integrity = useQuizIntegrity({
+    attemptId,
+    active: !isTeacherMode && hasStarted && !result && !isSubmitting && Boolean(attemptId),
+    maxTabSwitches: quiz?.max_tab_switches || 0,
+    initialCount: quiz?.my_attempts?.find((attempt: any) => attempt.id === attemptId)?.tab_switch_count || 0,
+    getAnswers: () => answersRef.current,
+    onAutoSubmitted: applySubmission,
+  });
 
   useEffect(() => {
     if (!shouldPollCodeGrading(result?.status) || !attemptId) return;
@@ -635,6 +651,9 @@ export default function QuizTakePage() {
           <p className="text-xs text-slate-600 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 leading-relaxed max-w-md mx-auto">
             Hệ thống đã chuẩn bị xong đề thi. Vui lòng bấm <strong>"Bắt Đầu Làm Bài Ngay"</strong> để mở đề thi và bắt đầu tính giờ làm bài.
           </p>
+          <p className="text-xs text-rose-700 bg-rose-50 p-3 rounded-2xl border border-rose-200 leading-relaxed max-w-md mx-auto">
+            {integrityRuleText(quiz.max_tab_switches || 0)}
+          </p>
           <div className="pt-2 flex items-center justify-center gap-3">
             <Link
               href={`/courses/${courseId}`}
@@ -674,6 +693,7 @@ export default function QuizTakePage() {
                 Lần làm: {result ? myAttemptsCount : myAttemptsCount + 1} / {allowRetake ? (maxAttempts > 0 ? maxAttempts : 'Không giới hạn') : '1 lần'}
               </span>
             )}
+            {!isTeacherMode && !result && <QuizIntegrityBadge count={integrity.count} max={quiz.max_tab_switches || 0} />}
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
             Điểm đạt yêu cầu: {quiz.pass_percentage}% • Tổng số câu: {questionsList.length || quiz.question_count || quiz.questions?.length || 0}
@@ -1032,6 +1052,7 @@ export default function QuizTakePage() {
       </div>
         </>
       )}
+      {integrity.warning && <QuizIntegrityWarningDialog warning={integrity.warning} onDismiss={integrity.dismissWarning} />}
     </div>
   );
 }
