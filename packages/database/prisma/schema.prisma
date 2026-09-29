@@ -287,6 +287,7 @@ model Users {
   instructed_courses        Courses[]                  @relation("InstructorCourses")
   enrollments               Enrollments[]
   lesson_completions        Lesson_Completions[]
+  lesson_video_progress     Lesson_Video_Progress[]
   quiz_attempts             Quiz_Attempts[]
   activity_logs             Activity_Logs[]
   created_events            Calendar_Events[]          @relation("CreatedCalendarEvents")
@@ -438,6 +439,7 @@ model Lessons {
   assignments  Assignments[]
   flashcards   Flashcards[]
   completions  Lesson_Completions[]
+  video_progress Lesson_Video_Progress[]
   recommended_in Adaptive_Learning_Paths[] @relation("RecommendedLesson")
 
   @@map("lessons")
@@ -941,6 +943,26 @@ model Lesson_Completions {
 
   @@unique([user_id, lesson_id])
   @@map("lesson_completions")
+}
+
+// Thời lượng sinh viên đã thực sự xem video bài học (trình phát không cho tua).
+model Lesson_Video_Progress {
+  id                String   @id @default(uuid())
+  user_id           String
+  lesson_id         String
+  video_url         String   // Giảng viên đổi video thì tiến độ được tính lại từ đầu
+  duration_seconds  Float    @default(0)
+  watched_seconds   Float    @default(0)
+  last_position     Float    @default(0)
+  last_heartbeat_at DateTime @default(now())
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+
+  user   Users   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  lesson Lessons @relation(fields: [lesson_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, lesson_id])
+  @@map("lesson_video_progress")
 }
 
 // -------------------------------------------------------------

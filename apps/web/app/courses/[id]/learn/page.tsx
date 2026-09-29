@@ -7,6 +7,8 @@ import { useAuth } from '../../../../lib/auth-context';
 import { useModal } from '../../../../lib/modal-context';
 import { fetchApi } from '../../../../lib/api';
 import { getCourseQuizDisplay, type CourseQuizAvailability } from '../../../../lib/course-quiz-status';
+import { watchedPercent, type VideoProgressSummary } from '../../../../lib/lesson-video';
+import LessonVideoPlayer from '../../../../components/LessonVideoPlayer';
 import {
   BookOpen,
   CheckCircle,
@@ -48,6 +50,7 @@ export default function CourseLearnPage() {
   const [quizAvailability, setQuizAvailability] = useState<Record<string, CourseQuizAvailability>>({});
   const [loading, setLoading] = useState(true);
   const [completing, setCompleting] = useState(false);
+  const [videoProgress, setVideoProgress] = useState<VideoProgressSummary | null>(null);
   const [isEnrolled, setIsEnrolled] = useState<boolean>(false);
   const [canManage, setCanManage] = useState<boolean>(false);
   const [enrolling, setEnrolling] = useState<boolean>(false);
@@ -149,6 +152,7 @@ export default function CourseLearnPage() {
         const res = await fetchApi(`/lessons/${activeLessonId}`);
         if (res.success) {
           setActiveLesson(res.data.lesson);
+          setVideoProgress(res.data.lesson.video_progress || null);
           if (res.data.lesson.isCompleted) {
             setCompletedLessonIds((prev) => new Set(prev).add(activeLessonId));
           }
@@ -224,6 +228,8 @@ export default function CourseLearnPage() {
 
   const hasFullAccess = isEnrolled || canManage;
   const isCurrentCompleted = completedLessonIds.has(activeLessonId);
+  // Sinh viên phải xem đủ thời lượng video yêu cầu mới được bấm hoàn thành (server cũng kiểm tra lại).
+  const videoLocksCompletion = Boolean(activeLesson?.video_url?.trim()) && !canManage && isEnrolled && !isCurrentCompleted && !videoProgress?.requirement_met;
   const currentQuiz = activeLesson?.quizzes && activeLesson.quizzes.length > 0 ? activeLesson.quizzes[0] : null;
 
   return (
@@ -491,7 +497,18 @@ export default function CourseLearnPage() {
               </div>
 
               {/* Dynamic Video Player: Cloudinary Video, Direct MP4, or YouTube */}
-              {activeLesson.video_url && (() => {
+              {activeLesson.video_url?.trim() && !canManage && (
+                <LessonVideoPlayer
+                  key={`${activeLesson.id}:${activeLesson.video_url}`}
+                  lessonId={activeLesson.id}
+                  url={activeLesson.video_url.trim()}
+                  title={activeLesson.title}
+                  trackProgress={isEnrolled}
+                  initialProgress={activeLesson.video_progress || null}
+                  onProgressChange={setVideoProgress}
+                />
+              )}
+              {activeLesson.video_url && canManage && (() => {
                 const url = activeLesson.video_url.trim();
                 const ytRegExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
                 const ytMatch = url.match(ytRegExp);
@@ -559,13 +576,14 @@ export default function CourseLearnPage() {
                       <span>Chế độ xem trước bài giảng (Giảng viên)</span>
                     </div>
                   ) : hasFullAccess ? (
+                    <div className="flex flex-col gap-1.5">
                     <button
                       onClick={handleMarkComplete}
-                      disabled={completing || isCurrentCompleted}
+                      disabled={completing || isCurrentCompleted || videoLocksCompletion}
                       className={`px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all ${
                         isCurrentCompleted
                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
-                          : 'bg-brand-600 hover:bg-brand-700 text-white shadow-md shadow-brand-500/20 cursor-pointer'
+                          : 'bg-brand-600 hover:bg-brand-700 text-white shadow-md shadow-brand-500/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-brand-600'
                       }`}
                     >
                       {isCurrentCompleted ? (
@@ -578,6 +596,12 @@ export default function CourseLearnPage() {
                         </>
                       )}
                     </button>
+                    {videoLocksCompletion && (
+                      <span className="text-[11px] font-semibold text-amber-700">
+                        Xem tối thiểu {Math.round((videoProgress?.required_ratio ?? 0.5) * 100)}% video để mở khóa (đã xem {watchedPercent(videoProgress)}%).
+                      </span>
+                    )}
+                    </div>
                   ) : !course.is_private ? (
                     <button
                       type="button"

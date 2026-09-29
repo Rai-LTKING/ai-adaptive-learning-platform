@@ -607,9 +607,14 @@ export default function LessonModal({
               <div className="text-center space-y-1 pb-2">
                 <h4 className="text-base font-black text-slate-900">Cấu Hình Video Bài Giảng</h4>
                 <p className="text-xs text-slate-500">
-                  Liên kết video từ YouTube, Vimeo hoặc tải lên trực tiếp tệp video bài học (.mp4, .mov, .webm)
+                  Liên kết video YouTube, đường dẫn trực tiếp tới tệp video, hoặc tải lên tệp video bài học (.mp4, .mov, .webm)
                 </p>
               </div>
+
+              <p className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
+                Sinh viên xem video bằng trình phát <strong>không cho tua</strong> (chỉ phát/dừng và chỉnh âm lượng) và phải xem
+                tối thiểu <strong>50% thời lượng</strong> mới hoàn thành được bài học.
+              </p>
 
               <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
                 {/* Toggle Mode */}
@@ -662,13 +667,13 @@ export default function LessonModal({
                     </label>
                     <input
                       type="url"
-                      placeholder="https://www.youtube.com/watch?v=... hoặc Vimeo, direct MP4 link"
+                      placeholder="https://www.youtube.com/watch?v=... hoặc link trực tiếp tới tệp .mp4"
                       value={videoUrl}
                       onChange={(e) => setVideoUrl(e.target.value)}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs"
                     />
                     <p className="text-[11px] text-slate-500">
-                      Hệ thống tự động nhúng trình phát YouTube/Vimeo tương thích mọi thiết bị cho sinh viên.
+                      Hỗ trợ YouTube và link trực tiếp tới tệp video (.mp4, .webm). Link trang xem video khác (VD: Vimeo) sẽ không phát được.
                     </p>
                   </div>
                 )}
