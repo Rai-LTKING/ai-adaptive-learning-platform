@@ -47,6 +47,7 @@ import {
 
 interface GradeImportModalProps {
   courseId: string;
+  courseTitle?: string;
   assessments: GradebookAssessment[];
   students: GradebookStudent[];
   onClose: () => void;
@@ -156,7 +157,7 @@ function ScoreCell({ cell }: { cell: CellPreview }) {
   }
 }
 
-export default function GradeImportModal({ courseId, assessments, students, onClose, onImported }: GradeImportModalProps) {
+export default function GradeImportModal({ courseId, courseTitle, assessments, students, onClose, onImported }: GradeImportModalProps) {
   const { showAlert, showConfirm } = useModal();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -345,7 +346,7 @@ export default function GradeImportModal({ courseId, assessments, students, onCl
   const canSubmit = Boolean(preview && !preview.configErrors.length && (writes > 0 || totals.newColumns > 0) && !submitting);
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4">
+    <div className="fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4">
       <div className="bg-white w-full h-full sm:h-[92vh] sm:max-w-7xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in duration-150">
         {/* Header */}
         <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4 shrink-0">
@@ -354,7 +355,10 @@ export default function GradeImportModal({ courseId, assessments, students, onCl
               <Sheet className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-base font-black text-slate-900">Nhập điểm từ Excel</h3>
+              <h3 className="text-base font-black text-slate-900 truncate">
+                Nhập điểm từ Excel
+                {courseTitle && <span className="font-semibold text-slate-500"> · {courseTitle}</span>}
+              </h3>
               <div className="flex items-center gap-2 text-[11px] font-bold mt-0.5">
                 <span className={step === 1 ? 'text-brand-600' : 'text-slate-400'}>1. Dán dữ liệu</span>
                 <ArrowRight className="w-3 h-3 text-slate-300" />

@@ -1065,6 +1065,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
       {showImportModal && (
         <GradeImportModal
           courseId={courseId}
+          courseTitle={courseTitle}
           assessments={assessments}
           students={(data?.students || []) as InstructorStudentRow[]}
           onClose={() => setShowImportModal(false)}

@@ -31,12 +31,12 @@ import {
   UploadCloud,
   CheckCheck,
   Pencil,
-  FileCode2,
 } from 'lucide-react';
 import MediaUploadInput from '../../components/MediaUploadInput';
 import CalendarView from '../../components/CalendarView';
 import LessonModal from '../../components/LessonModal';
 import EditCourseModal from '../../components/EditCourseModal';
+import InstructorQuickTools from '../../components/InstructorQuickTools';
 import { parseStudentCodesFromCsv } from '../../lib/csv-parser';
 
 interface EnrolledStudentItem {
@@ -471,9 +471,6 @@ export default function InstructorDashboard() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <a href="/instructor/quiz-library" className="px-4 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-xl transition-all flex items-center gap-3">
-            <span className="w-9 h-9 rounded-lg bg-indigo-600 text-white grid place-items-center"><FileCode2 className="w-4 h-4" /></span><span><strong className="block text-xs sm:text-sm">Thư viện đề XML</strong><small className="block text-[10px] font-medium text-indigo-600">Import · chia sẻ · dùng lại</small></span>
-          </a>
           <button
             onClick={() => setShowCreateModal(true)}
             className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-brand-500/20 transition-all flex items-center gap-2"
@@ -482,6 +479,16 @@ export default function InstructorDashboard() {
           </button>
         </div>
       </div>
+
+      <InstructorQuickTools
+        courses={courses}
+        onBulkEnroll={(course) => {
+          openManageStudents(course);
+          openImportModal();
+        }}
+        onAddLesson={(course) => setSelectedCourseId(course.id)}
+        onOpenCalendar={() => setCurrentTab('calendar')}
+      />
 
       {/* Navigation Tabs */}
       <div className="flex items-center gap-2 my-6 border-b border-slate-200 pb-3">
