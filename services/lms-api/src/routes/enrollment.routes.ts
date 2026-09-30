@@ -231,7 +231,13 @@ router.get('/:courseId/status', authenticateToken, async (req: AuthenticatedRequ
     let progressInfo = null;
     let currentEnrollment = enrollment;
     let quizAvailability = {};
+    let completedLessonIds: string[] = [];
     if (enrollment) {
+      const completions = await prisma.lesson_Completions.findMany({
+        where: { user_id: userId, lesson: { course_id: courseId } },
+        select: { lesson_id: true },
+      });
+      completedLessonIds = completions.map((completion) => completion.lesson_id);
       progressInfo = await recalculateCourseProgress(userId, courseId);
       currentEnrollment = {
         ...enrollment,
@@ -273,6 +279,7 @@ router.get('/:courseId/status', authenticateToken, async (req: AuthenticatedRequ
         enrollment: currentEnrollment,
         progressInfo,
         quizAvailability,
+        completedLessonIds,
       },
     });
   } catch (error: any) {

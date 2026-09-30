@@ -17,6 +17,8 @@ import {
 import { useAuth } from '../lib/auth-context';
 import { useModal } from '../lib/modal-context';
 import { fetchApi } from '../lib/api';
+import { submissionTimeline } from '../lib/course-structure';
+import SubmissionTimelineInfo from './course/SubmissionTimelineInfo';
 
 interface StudentSubmission {
   student: {
@@ -32,6 +34,10 @@ interface StudentSubmission {
     content: string | null;
     file_url: string | null;
     submitted_at: string;
+    first_submitted_at?: string | null;
+    last_edited_at?: string | null;
+    edit_count?: number | null;
+    graded_at?: string | null;
     score: number | null;
     feedback: string | null;
     status: string;
@@ -56,7 +62,7 @@ export default function AssignmentSubmissionsModal({
   const [submissions, setSubmissions] = useState<StudentSubmission[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'all' | 'submitted' | 'graded' | 'pending'>('all');
+  const [filter, setFilter] = useState<'all' | 'submitted' | 'graded' | 'pending' | 'edited'>('all');
 
   // Grading states per student: studentId -> { score, feedback, saving }
   const [gradingState, setGradingState] = useState<Record<string, { score: string; feedback: string; saving: boolean }>>({});
@@ -163,7 +169,7 @@ export default function AssignmentSubmissionsModal({
               return {
                 ...s,
                 submission: s.submission
-                  ? { ...s.submission, score: numScore, feedback: current.feedback, status: 'GRADED' }
+                  ? { ...s.submission, score: numScore, feedback: current.feedback, status: 'GRADED', graded_at: new Date().toISOString() }
                   : {
                       id: 'new',
                       content: null,
@@ -197,6 +203,7 @@ export default function AssignmentSubmissionsModal({
   const submittedCount = submissions.filter(s => s.has_submitted).length;
   const gradedCount = submissions.filter(s => s.submission?.score !== null && s.submission?.score !== undefined).length;
   const pendingCount = submittedCount - gradedCount;
+  const editedCount = submissions.filter(s => (s.submission?.edit_count || 0) > 0).length;
 
   const filteredList = submissions.filter(item => {
     const matchQuery =
@@ -209,6 +216,7 @@ export default function AssignmentSubmissionsModal({
     if (filter === 'submitted') return item.has_submitted;
     if (filter === 'graded') return item.submission?.score !== null && item.submission?.score !== undefined;
     if (filter === 'pending') return item.has_submitted && (item.submission?.score === null || item.submission?.score === undefined);
+    if (filter === 'edited') return (item.submission?.edit_count || 0) > 0;
     return true;
   });
 
@@ -297,6 +305,15 @@ export default function AssignmentSubmissionsModal({
             >
               Đã chấm ({gradedCount})
             </button>
+            <button
+              onClick={() => setFilter('edited')}
+              className={`px-3 py-1.5 rounded-xl font-bold transition-colors ${
+                filter === 'edited' ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+              }`}
+              title="Sinh viên đã sửa bài sau lần nộp đầu tiên"
+            >
+              Đã sửa sau khi nộp ({editedCount})
+            </button>
           </div>
         </div>
 
@@ -324,6 +341,7 @@ export default function AssignmentSubmissionsModal({
               const sub = item.submission;
               const isSubmitted = item.has_submitted && !!sub;
               const isGraded = sub && sub.score !== null && sub.score !== undefined;
+              const timeline = submissionTimeline(sub, assignment.due_date);
               const state = gradingState[item.student.id] || { score: '', feedback: '', saving: false };
 
               return (
@@ -348,7 +366,12 @@ export default function AssignmentSubmissionsModal({
                       </div>
                     </div>
 
-                    <div>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {timeline.editCount > 0 && (
+                        <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                          Đã sửa {timeline.editCount} lần
+                        </span>
+                      )}
                       {isGraded ? (
                         <span className="px-3 py-1 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
                           <Award className="w-3.5 h-3.5" />
@@ -370,8 +393,8 @@ export default function AssignmentSubmissionsModal({
                   {/* Submission Content Box */}
                   {isSubmitted && (
                     <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 text-xs space-y-2">
-                      <div className="flex items-center justify-between text-[11px] text-slate-500">
-                        <span>Nộp lúc: {new Date(sub.submitted_at).toLocaleString('vi-VN')}</span>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <SubmissionTimelineInfo submission={sub} dueDate={assignment.due_date} showGradingWarning />
                         {sub.file_url && (() => {
                           const fileName = (() => {
                             try {

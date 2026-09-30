@@ -9,6 +9,7 @@ import { canManageCourseQuizzes, hasRetroactiveGradingCorrection, normalizeMaxAt
 import { createQuizVersionWithClient, ensureQuizVersion } from '../modules/quiz/quiz-version.service';
 import { regradeSubmittedAttempts } from '../modules/quiz/attempt.service';
 import { hasLearningAccess } from '../modules/quiz/availability.service';
+import { lessonLinkError } from '../modules/course/lesson-link';
 
 const router = Router();
 
@@ -280,6 +281,10 @@ router.post('/:id/materials', authenticateToken, requireRole([Role.INSTRUCTOR, R
     });
 
     const validated = materialSchema.parse(req.body);
+    const lessonError = await lessonLinkError(validated.lesson_id, id);
+    if (lessonError) {
+      return res.status(400).json({ success: false, message: lessonError });
+    }
 
     const material = await prisma.course_Materials.create({
       data: {
@@ -292,6 +297,32 @@ router.post('/:id/materials', authenticateToken, requireRole([Role.INSTRUCTOR, R
     });
 
     return res.status(201).json({ success: true, data: { material }, message: 'Thêm tài liệu thành công.' });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ success: false, message: error.errors[0].message });
+    }
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Gắn tài liệu vào một bài học của khóa (lesson_id = null: tài liệu chung của khóa)
+router.patch('/:id/materials/:materialId', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id, materialId } = req.params;
+    const { lesson_id } = z.object({ lesson_id: z.string().uuid().nullable() }).parse(req.body);
+    const material = await prisma.course_Materials.findUnique({ where: { id: materialId }, include: { course: { select: { instructor_id: true } } } });
+    if (!material || material.course_id !== id) {
+      return res.status(404).json({ success: false, message: 'Tài liệu không tồn tại trong khóa học này.' });
+    }
+    if (req.user!.role === Role.INSTRUCTOR && material.course?.instructor_id !== req.user!.id) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền chỉnh sửa tài liệu của khóa học này.' });
+    }
+    const lessonError = await lessonLinkError(lesson_id, id);
+    if (lessonError) {
+      return res.status(400).json({ success: false, message: lessonError });
+    }
+    const updated = await prisma.course_Materials.update({ where: { id: materialId }, data: { lesson_id } });
+    return res.json({ success: true, message: lesson_id ? 'Đã gắn tài liệu vào bài học.' : 'Đã chuyển tài liệu về mục chung của khóa học.', data: { material: updated } });
   } catch (error: any) {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
@@ -375,6 +406,10 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
     });
 
     const validated = quizSchema.parse(req.body);
+    const quizLessonError = await lessonLinkError(validated.lesson_id, id);
+    if (quizLessonError) {
+      return res.status(400).json({ success: false, message: quizLessonError });
+    }
 
     // Kiểm tra ràng buộc: Mỗi môn học chỉ có tối đa 1 bài Giữa kỳ và 1 bài Cuối kỳ
     if (validated.quiz_type === 'MIDTERM') {
@@ -625,6 +660,11 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
     }
     if (quiz.status === 'PUBLISHED' && Array.isArray(questions)) {
       await ensureQuizVersion(quizId, req.user!.id);
+    }
+
+    const updateLessonError = await lessonLinkError(lesson_id, id);
+    if (updateLessonError) {
+      return res.status(400).json({ success: false, message: updateLessonError });
     }
 
     const updateData: any = {};
