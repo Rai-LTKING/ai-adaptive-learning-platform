@@ -17,12 +17,15 @@ import {
 } from 'lucide-react';
 import { fetchApi, uploadFileApi } from '../lib/api';
 import { useModal } from '../lib/modal-context';
+import LessonPicker, { type LessonOption } from './course/LessonPicker';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   courseId: string;
   onAssignmentCreated: () => void;
+  lessons?: LessonOption[];
+  defaultLessonId?: string | null;
 }
 
 export type AssignmentType = 'PRACTICE' | 'REGULAR' | 'MIDTERM' | 'FINAL';
@@ -32,6 +35,8 @@ export default function CreateAssignmentModal({
   onClose,
   courseId,
   onAssignmentCreated,
+  lessons = [],
+  defaultLessonId = null,
 }: Props) {
   const { showAlert, showConfirm } = useModal();
   const draftKey = `lms_draft_assignment_${courseId}_new`;
@@ -42,6 +47,7 @@ export default function CreateAssignmentModal({
   const [assignmentType, setAssignmentType] = useState<AssignmentType>('REGULAR');
   const [maxScore, setMaxScore] = useState(10);
   const [dueDate, setDueDate] = useState('');
+  const [lessonId, setLessonId] = useState<string | null>(defaultLessonId);
 
   // Attachment upload states
   const [attachmentUrl, setAttachmentUrl] = useState('');
@@ -239,6 +245,7 @@ export default function CreateAssignmentModal({
           title: title.trim(),
           description: description.trim() || undefined,
           assignment_type: assignmentType,
+          lesson_id: lessonId,
           weight: calculatedWeight,
           max_score: Number(maxScore),
           due_date: selectedDue.toISOString(),
@@ -336,6 +343,10 @@ export default function CreateAssignmentModal({
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs"
             />
           </div>
+
+          {lessons.length > 0 && (
+            <LessonPicker lessons={lessons} value={lessonId} onChange={setLessonId} hint="Gắn vào bài học để sinh viên thấy ngay trong bài; để trống nếu dùng chung cho cả khóa." />
+          )}
 
           {/* Classification & Weight Selector (Matching Quiz) */}
           <div>

@@ -4,25 +4,31 @@ import React, { useState, useRef } from 'react';
 import { X, Upload, Plus, FileText, Loader2, Link as LinkIcon, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 import { uploadFileApi, fetchApi } from '../lib/api';
+import LessonPicker, { type LessonOption } from './course/LessonPicker';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   courseId: string;
   onMaterialAdded: () => void;
+  lessons?: LessonOption[];
+  defaultLessonId?: string | null;
 }
 
 export default function AddMaterialModal({
   isOpen,
   onClose,
   courseId,
-  onMaterialAdded
+  onMaterialAdded,
+  lessons = [],
+  defaultLessonId = null,
 }: Props) {
   const { token } = useAuth();
   const [mode, setMode] = useState<'upload' | 'url'>('upload');
   const [fileName, setFileName] = useState('');
   const [fileUrl, setFileUrl] = useState('');
   const [fileType, setFileType] = useState('pdf');
+  const [lessonId, setLessonId] = useState<string | null>(defaultLessonId);
   const [isUploading, setIsUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -108,6 +114,7 @@ export default function AddMaterialModal({
           file_name: fileName.trim(),
           file_url: fileUrl.trim(),
           file_type: fileType,
+          lesson_id: lessonId,
         }),
       });
 
@@ -189,6 +196,10 @@ export default function AddMaterialModal({
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
             />
           </div>
+
+          {lessons.length > 0 && (
+            <LessonPicker lessons={lessons} value={lessonId} onChange={setLessonId} hint="Gắn vào bài học để sinh viên thấy ngay trong bài; để trống nếu dùng chung cho cả khóa." />
+          )}
 
           <div>
             <label className="block font-bold text-slate-700 mb-1.5">Loại tệp</label>
