@@ -42,15 +42,19 @@ export async function notifyAssignmentSubmitted(params: {
   courseTitle: string;
   assignmentId: string;
   assignmentTitle: string;
+  /** Sinh viên sửa lại bài đã nộp. */
+  isEdit?: boolean;
 }) {
-  const { studentId, studentName, instructorId, courseId, courseTitle, assignmentId, assignmentTitle } = params;
+  const { studentId, studentName, instructorId, courseId, courseTitle, assignmentId, assignmentTitle, isEdit } = params;
 
   // 1. Thông báo cho Giảng viên
   if (instructorId && instructorId !== studentId) {
     await createNotification({
       userId: instructorId,
-      title: 'Học viên vừa nộp bài tập mới',
-      message: `Sinh viên ${studentName} đã nộp bài tập "${assignmentTitle}" trong khóa học "${courseTitle}".`,
+      title: isEdit ? 'Học viên vừa sửa bài đã nộp' : 'Học viên vừa nộp bài tập mới',
+      message: isEdit
+        ? `Sinh viên ${studentName} đã sửa bài nộp "${assignmentTitle}" trong khóa học "${courseTitle}".`
+        : `Sinh viên ${studentName} đã nộp bài tập "${assignmentTitle}" trong khóa học "${courseTitle}".`,
       type: NotificationType.ASSIGNMENT_SUBMITTED,
       linkUrl: `/courses/${courseId}?tab=assignments&action=view_submissions&assignmentId=${assignmentId}`,
     });
@@ -59,8 +63,10 @@ export async function notifyAssignmentSubmitted(params: {
   // 2. Xác nhận nộp bài cho Sinh viên
   await createNotification({
     userId: studentId,
-    title: 'Nộp bài tập thành công!',
-    message: `Bạn đã nộp thành công bài tập "${assignmentTitle}" trong môn học "${courseTitle}". Vui lòng chờ Giảng viên chấm điểm.`,
+    title: isEdit ? 'Đã cập nhật bài nộp' : 'Nộp bài tập thành công!',
+    message: isEdit
+      ? `Bạn đã sửa bài nộp "${assignmentTitle}" trong môn học "${courseTitle}". Giảng viên sẽ thấy thời gian sửa bài.`
+      : `Bạn đã nộp thành công bài tập "${assignmentTitle}" trong môn học "${courseTitle}". Vui lòng chờ Giảng viên chấm điểm.`,
     type: NotificationType.ASSIGNMENT_SUBMITTED,
     linkUrl: `/courses/${courseId}?tab=assignments`,
   });

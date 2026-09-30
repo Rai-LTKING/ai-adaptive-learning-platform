@@ -1443,7 +1443,10 @@ model Assignment_Submissions {
   status        SubmissionStatus @default(SUBMITTED)
   score         Float?
   feedback      String?          @db.Text
-  submitted_at  DateTime         @default(now())
+  submitted_at  DateTime         @default(now()) // Lần nộp gần nhất
+  first_submitted_at DateTime?   // Lần nộp đầu tiên (không đổi khi sinh viên sửa bài)
+  last_edited_at DateTime?       // Lần sửa gần nhất sau khi đã nộp
+  edit_count    Int              @default(0) // Số lần sửa bài sau lần nộp đầu
   graded_at     DateTime?
   graded_by     String?
 

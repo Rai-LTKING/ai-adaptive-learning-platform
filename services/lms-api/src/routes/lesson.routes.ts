@@ -346,9 +346,15 @@ router.delete('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMI
       return res.status(403).json({ success: false, message: 'Bạn không có quyền xóa bài học này.' });
     }
 
-    await prisma.lessons.delete({ where: { id } });
+    // Quiz và tài liệu gắn với bài học được chuyển về mục chung của khóa thay vì bị xóa dây chuyền
+    // (quiz còn lượt làm và điểm của sinh viên). Bài tập đã tự chuyển nhờ onDelete: SetNull.
+    await prisma.$transaction([
+      prisma.quizzes.updateMany({ where: { lesson_id: id }, data: { lesson_id: null, course_id: lesson.course_id } }),
+      prisma.course_Materials.updateMany({ where: { lesson_id: id }, data: { lesson_id: null, course_id: lesson.course_id } }),
+      prisma.lessons.delete({ where: { id } }),
+    ]);
 
-    return res.json({ success: true, message: 'Đã xóa bài học thành công.' });
+    return res.json({ success: true, message: 'Đã xóa bài học. Bài kiểm tra, tài liệu và bài tập của bài được chuyển về mục chung của khóa học.' });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }

@@ -5,6 +5,8 @@ import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { notifyAssignmentSubmitted, notifyAssignmentGraded } from '../services/notification.service';
 import { recalculateCourseProgress } from '../services/course-progress.service';
+import { planSubmission } from '../modules/assignment/submission';
+import { lessonLinkError } from '../modules/course/lesson-link';
 
 export const assignmentRouter = Router();
 
@@ -56,6 +58,9 @@ assignmentRouter.get(
                 content: true,
                 user_id: true,
                 submitted_at: true,
+                first_submitted_at: true,
+                last_edited_at: true,
+                edit_count: true,
                 graded_at: true,
               },
             },
@@ -135,6 +140,11 @@ assignmentRouter.post(
           success: false,
           message: 'Bạn chỉ có quyền tạo bài tập cho khóa học do mình phụ trách.',
         });
+      }
+
+      const lessonError = await lessonLinkError(validated.lesson_id, courseId);
+      if (lessonError) {
+        return res.status(400).json({ success: false, message: lessonError });
       }
 
       const dueDate = new Date(validated.due_date);
@@ -298,8 +308,19 @@ assignmentRouter.post('/assignments/:id/submit', authenticateToken, async (req: 
     }
 
     const now = new Date();
-    const isLate = now > new Date(assignment.due_date);
-    const submissionStatus: SubmissionStatus = isLate ? 'LATE' : 'SUBMITTED';
+    const existing = await prisma.assignment_Submissions.findUnique({
+      where: { assignment_id_user_id: { assignment_id: id, user_id: user.id } },
+    });
+    const plan = planSubmission(existing, validated, now, new Date(assignment.due_date));
+    if (plan.kind === 'unchanged') {
+      return res.json({
+        success: true,
+        message: 'Bài nộp không có thay đổi so với lần nộp trước.',
+        data: { submission: existing, unchanged: true },
+      });
+    }
+    const isLate = plan.data.status === SubmissionStatus.LATE;
+    const isEdit = plan.kind === 'edit';
 
     const submission = await prisma.assignment_Submissions.upsert({
       where: {
@@ -308,19 +329,11 @@ assignmentRouter.post('/assignments/:id/submit', authenticateToken, async (req: 
           user_id: user.id,
         },
       },
-      update: {
-        content: validated.content || null,
-        file_url: validated.file_url || null,
-        status: submissionStatus,
-        submitted_at: now,
-      },
+      update: plan.data,
       create: {
         assignment_id: id,
         user_id: user.id,
-        content: validated.content || null,
-        file_url: validated.file_url || null,
-        status: submissionStatus,
-        submitted_at: now,
+        ...plan.data,
       },
     });
 
@@ -328,12 +341,13 @@ assignmentRouter.post('/assignments/:id/submit', authenticateToken, async (req: 
     await prisma.activity_Logs.create({
       data: {
         user_id: user.id,
-        event_type: 'ASSIGNMENT_SUBMIT',
+        event_type: isEdit ? 'ASSIGNMENT_EDIT' : 'ASSIGNMENT_SUBMIT',
         entity_type: 'ASSIGNMENT',
         entity_id: id,
         metadata: {
           course_id: assignment.course_id,
           is_late: isLate,
+          edit_count: plan.data.edit_count,
         },
       },
     });
@@ -347,14 +361,18 @@ assignmentRouter.post('/assignments/:id/submit', authenticateToken, async (req: 
       courseTitle: assignment.course.title,
       assignmentId: assignment.id,
       assignmentTitle: assignment.title,
+      isEdit,
     }).catch(console.error);
 
     // Recalculate unified course progress across lessons, assignments, and quizzes
     const progressResult = await recalculateCourseProgress(user.id, assignment.course_id);
 
+    const baseMessage = isEdit
+      ? `Đã cập nhật bài nộp (lần sửa thứ ${plan.data.edit_count}). Giảng viên sẽ thấy thời gian bạn sửa bài.`
+      : 'Nộp bài tập thành công!';
     return res.json({
       success: true,
-      message: isLate ? 'Nộp bài tập thành công (Ghi nhận nộp muộn).' : 'Nộp bài tập thành công!',
+      message: isLate ? `${baseMessage} (Ghi nhận nộp muộn.)` : baseMessage,
       data: {
         submission,
         progress_percentage: progressResult.progressPercentage,
@@ -585,6 +603,9 @@ assignmentRouter.get(
           score: sub?.score ?? null,
           feedback: sub?.feedback ?? null,
           submitted_at: sub?.submitted_at ?? null,
+          first_submitted_at: sub?.first_submitted_at ?? null,
+          last_edited_at: sub?.last_edited_at ?? null,
+          edit_count: sub?.edit_count ?? 0,
           content: sub?.content ?? null,
           file_url: sub?.file_url ?? null,
         };
@@ -608,6 +629,49 @@ assignmentRouter.get(
         },
       });
     } catch (error: any) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  }
+);
+
+/**
+ * PATCH /api/assignments/:id/lesson
+ * Gắn bài tập vào một bài học của khóa (hoặc bỏ gắn với lesson_id = null)
+ */
+assignmentRouter.patch(
+  '/assignments/:id/lesson',
+  authenticateToken,
+  requireRole([Role.INSTRUCTOR, Role.ADMIN]),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const user = req.user!;
+      const { lesson_id } = z.object({ lesson_id: z.string().uuid().nullable() }).parse(req.body);
+      const assignment = await prisma.assignments.findUnique({
+        where: { id: req.params.id },
+        include: { course: { select: { instructor_id: true } } },
+      });
+
+      if (!assignment) {
+        return res.status(404).json({ success: false, message: 'Bài tập không tồn tại.' });
+      }
+      if (user.role === Role.INSTRUCTOR && assignment.course.instructor_id !== user.id) {
+        return res.status(403).json({ success: false, message: 'Bạn không có quyền chỉnh sửa bài tập của khóa học này.' });
+      }
+      const lessonError = await lessonLinkError(lesson_id, assignment.course_id);
+      if (lessonError) {
+        return res.status(400).json({ success: false, message: lessonError });
+      }
+
+      const updated = await prisma.assignments.update({ where: { id: assignment.id }, data: { lesson_id } });
+      return res.json({
+        success: true,
+        message: lesson_id ? 'Đã gắn bài tập vào bài học.' : 'Đã chuyển bài tập về mục chung của khóa học.',
+        data: { assignment: updated },
+      });
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ success: false, message: error.errors[0].message });
+      }
       return res.status(500).json({ success: false, message: error.message });
     }
   }
