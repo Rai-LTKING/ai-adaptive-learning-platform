@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Code2, Image as ImageIcon, Loader2, Plus, Trash2, T
 import { uploadFileApi } from '../lib/api';
 import { normalizeQuestionContentBlocks, QuestionContentBlock, QuestionDraft, withQuestionContentBlocks } from '../lib/quiz-types';
 import QuestionContentRenderer from './QuestionContentRenderer';
+import { compactFieldClass, fieldClass, iconBtn, iconBtnDanger, SubHeading } from './quiz-builder/ui';
 
 interface Props {
   question: QuestionDraft;
@@ -13,6 +14,17 @@ interface Props {
 }
 
 const newId = (prefix: string) => `${prefix}-${typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+
+const CODE_LANGUAGES = [
+  ['javascript', 'JavaScript'], ['typescript', 'TypeScript'], ['python', 'Python'], ['java', 'Java'], ['c', 'C'], ['cpp', 'C++'],
+  ['csharp', 'C#'], ['go', 'Go'], ['rust', 'Rust'], ['kotlin', 'Kotlin'], ['sql', 'SQL'], ['text', 'Văn bản thuần'],
+] as const;
+
+const BLOCK_META = {
+  text: { label: 'Văn bản', icon: Type },
+  image: { label: 'Hình ảnh', icon: ImageIcon },
+  code: { label: 'Mã nguồn', icon: Code2 },
+} as const;
 
 export default function QuestionContentEditor({ question, disabled = false, onChange }: Props) {
   const blocks = normalizeQuestionContentBlocks(question.content, question.content_blocks);
@@ -36,25 +48,51 @@ export default function QuestionContentEditor({ question, disabled = false, onCh
     commit([...blocks, block]);
   };
 
-  if (disabled) return <QuestionContentRenderer content={question.content} blocks={question.content_blocks} className="rounded-2xl bg-white p-4 border" />;
+  if (disabled) return <QuestionContentRenderer content={question.content} blocks={question.content_blocks} className="rounded-2xl bg-white p-4 border border-slate-200/80" />;
 
-  return <div className="space-y-3">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <span className="text-[11px] font-black uppercase tracking-wide text-slate-500">Nội dung câu hỏi</span>
-      <div className="flex flex-wrap gap-1.5">
-        <button type="button" onClick={() => add('text')} className="px-2.5 py-1.5 rounded-lg border bg-white text-[11px] font-bold flex items-center gap-1"><Type className="w-3.5 h-3.5" /> Văn bản</button>
-        <button type="button" onClick={() => add('image')} className="px-2.5 py-1.5 rounded-lg border bg-white text-[11px] font-bold flex items-center gap-1"><ImageIcon className="w-3.5 h-3.5" /> Ảnh</button>
-        <button type="button" onClick={() => add('code')} className="px-2.5 py-1.5 rounded-lg border bg-white text-[11px] font-bold flex items-center gap-1"><Code2 className="w-3.5 h-3.5" /> Mã nguồn</button>
-      </div>
-    </div>
+  const addButton = (type: QuestionContentBlock['type']) => {
+    const { label, icon: Icon } = BLOCK_META[type];
+    return <button key={type} type="button" onClick={() => add(type)} className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-[11px] font-bold text-slate-600 flex items-center gap-1.5 transition-colors"><Plus className="w-3 h-3 text-slate-400" /><Icon className="w-3.5 h-3.5" /> {label}</button>;
+  };
 
-    {blocks.length === 0 && <button type="button" onClick={() => add('text')} className="w-full py-8 border-2 border-dashed rounded-2xl text-slate-500 hover:border-brand-300 hover:text-brand-700"><Plus className="w-5 h-5 mx-auto mb-1" />Thêm nội dung</button>}
-    {blocks.map((block, index) => <div key={block.id} className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2">
-      <div className="flex items-center justify-between"><span className="text-[10px] font-black uppercase text-slate-400">{block.type === 'text' ? 'Văn bản' : block.type === 'image' ? 'Hình ảnh' : 'Mã nguồn'}</span><div className="flex items-center gap-1"><button type="button" disabled={index === 0} onClick={() => move(index, -1)} className="p-1 text-slate-400 disabled:opacity-30" aria-label="Đưa khối lên"><ArrowUp className="w-3.5 h-3.5" /></button><button type="button" disabled={index === blocks.length - 1} onClick={() => move(index, 1)} className="p-1 text-slate-400 disabled:opacity-30" aria-label="Đưa khối xuống"><ArrowDown className="w-3.5 h-3.5" /></button><button type="button" onClick={() => commit(blocks.filter((_, blockIndex) => blockIndex !== index))} className="p-1 text-rose-500" aria-label="Xóa khối"><Trash2 className="w-3.5 h-3.5" /></button></div></div>
-      {block.type === 'text' && <textarea rows={3} autoFocus={!block.text} value={block.text} onChange={(event) => update(index, { ...block, text: event.target.value })} placeholder="Nhập nội dung câu hỏi..." className="w-full resize-y px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-200" />}
-      {block.type === 'image' && <div className="space-y-2">{block.url && <img src={block.url} alt={block.alt || 'Xem trước'} className="max-h-56 rounded-xl border object-contain" />}<div className="grid sm:grid-cols-[1fr_auto] gap-2"><input type="url" value={block.url} onChange={(event) => update(index, { ...block, url: event.target.value })} placeholder="Dán URL ảnh hoặc tải ảnh lên" className="px-3 py-2 rounded-xl border text-xs" /><label className="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5">{uploadingId === block.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <UploadCloud className="w-4 h-4" />} Tải ảnh<input type="file" accept="image/*" className="hidden" disabled={uploadingId === block.id} onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; if (file.size > 10 * 1024 * 1024) { setError('Ảnh không được vượt quá 10 MB.'); return; } setUploadingId(block.id); setError(''); try { const uploaded = await uploadFileApi(file, { folder: 'quiz-content', type: 'image' }); update(index, { ...block, url: uploaded.secure_url || uploaded.url, alt: block.alt || file.name }); } catch (uploadError: any) { setError(uploadError.message || 'Không thể tải ảnh.'); } finally { setUploadingId(null); } }} /></label></div><input value={block.alt || ''} onChange={(event) => update(index, { ...block, alt: event.target.value })} placeholder="Mô tả ảnh (hỗ trợ người dùng đọc màn hình)" className="w-full px-3 py-2 rounded-xl border text-xs" /></div>}
-      {block.type === 'code' && <div className="space-y-2"><select value={block.language} onChange={(event) => update(index, { ...block, language: event.target.value })} className="px-3 py-2 rounded-xl border bg-white text-xs"><option value="javascript">JavaScript</option><option value="typescript">TypeScript</option><option value="java">Java</option><option value="python">Python</option><option value="cpp">C++</option><option value="csharp">C#</option><option value="go">Go</option><option value="sql">SQL</option><option value="text">Plain text</option></select><textarea rows={7} value={block.code} onChange={(event) => update(index, { ...block, code: event.target.value })} placeholder="Dán đoạn mã dùng trong đề bài..." spellCheck={false} className="w-full resize-y rounded-xl bg-slate-950 p-3 font-mono text-xs text-emerald-300 focus:outline-none focus:ring-2 focus:ring-brand-300" /></div>}
-    </div>)}
+  return <section className="space-y-3">
+    <SubHeading action={<div className="flex flex-wrap gap-1.5">{(['text', 'image', 'code'] as const).map(addButton)}</div>}>Nội dung câu hỏi</SubHeading>
+
+    {blocks.length === 0 && <button type="button" onClick={() => add('text')} className="w-full py-8 border-2 border-dashed border-slate-200 rounded-2xl text-xs font-bold text-slate-500 hover:border-brand-300 hover:text-brand-700 hover:bg-brand-50/40 transition-colors"><Plus className="w-5 h-5 mx-auto mb-1" />Thêm nội dung câu hỏi</button>}
+    {blocks.map((block, index) => {
+      const { label, icon: Icon } = BLOCK_META[block.type];
+      return <div key={block.id} className="rounded-2xl border border-slate-200/80 bg-white focus-within:border-brand-300 focus-within:ring-2 focus-within:ring-brand-500/10 transition-shadow">
+        <div className="flex items-center justify-between gap-2 px-3 pt-2">
+          <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400"><Icon className="w-3.5 h-3.5" /> {label}{blocks.length > 1 && ` ${index + 1}`}</span>
+          <div className="flex items-center">
+            <button type="button" disabled={index === 0} onClick={() => move(index, -1)} className={iconBtn} aria-label="Đưa khối lên"><ArrowUp className="w-3.5 h-3.5" /></button>
+            <button type="button" disabled={index === blocks.length - 1} onClick={() => move(index, 1)} className={iconBtn} aria-label="Đưa khối xuống"><ArrowDown className="w-3.5 h-3.5" /></button>
+            <button type="button" onClick={() => commit(blocks.filter((_, blockIndex) => blockIndex !== index))} className={iconBtnDanger} aria-label="Xóa khối"><Trash2 className="w-3.5 h-3.5" /></button>
+          </div>
+        </div>
+        <div className="p-3 pt-2">
+          {block.type === 'text' && <textarea rows={3} autoFocus={!block.text} value={block.text} onChange={(event) => update(index, { ...block, text: event.target.value })} placeholder="Nhập nội dung câu hỏi..." className={`${fieldClass} resize-y leading-relaxed`} />}
+          {block.type === 'image' && <div className="space-y-2">
+            {block.url && <div className="rounded-xl border border-slate-200 bg-slate-50 p-2"><img src={block.url} alt={block.alt || 'Xem trước'} className="max-h-56 mx-auto rounded-lg object-contain" /></div>}
+            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <input type="url" value={block.url} onChange={(event) => update(index, { ...block, url: event.target.value })} placeholder="Dán URL ảnh (https://...) hoặc tải ảnh lên" className={compactFieldClass} />
+              <label className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5">{uploadingId === block.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <UploadCloud className="w-4 h-4" />} Tải ảnh<input type="file" accept="image/*" className="hidden" disabled={uploadingId === block.id} onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; if (file.size > 10 * 1024 * 1024) { setError('Ảnh không được vượt quá 10 MB.'); return; } setUploadingId(block.id); setError(''); try { const uploaded = await uploadFileApi(file, { folder: 'quiz-content', type: 'image' }); update(index, { ...block, url: uploaded.secure_url || uploaded.url, alt: block.alt || file.name }); } catch (uploadError: any) { setError(uploadError.message || 'Không thể tải ảnh.'); } finally { setUploadingId(null); } }} /></label>
+            </div>
+            <input value={block.alt || ''} onChange={(event) => update(index, { ...block, alt: event.target.value })} placeholder="Mô tả ảnh (hỗ trợ người dùng đọc màn hình)" className={compactFieldClass} />
+          </div>}
+          {block.type === 'code' && <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-3 py-1.5">
+              <select aria-label="Ngôn ngữ của đoạn mã" value={block.language} onChange={(event) => update(index, { ...block, language: event.target.value })} className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-bold text-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+                {CODE_LANGUAGES.some(([value]) => value === block.language) ? null : <option value={block.language}>{block.language}</option>}
+                {CODE_LANGUAGES.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+              </select>
+              <span className="text-[10px] font-semibold text-slate-500">Giữ nguyên thụt lề và xuống dòng</span>
+            </div>
+            <textarea rows={8} value={block.code} onChange={(event) => update(index, { ...block, code: event.target.value })} placeholder="Dán đoạn mã dùng trong đề bài..." spellCheck={false} className="block w-full resize-y bg-transparent p-3 font-mono text-xs leading-relaxed text-emerald-300 placeholder:text-slate-600 focus:outline-none" />
+          </div>}
+        </div>
+      </div>;
+    })}
     {error && <p role="alert" className="text-xs font-semibold text-rose-600">{error}</p>}
-  </div>;
+  </section>;
 }

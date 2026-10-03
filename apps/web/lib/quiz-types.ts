@@ -272,10 +272,11 @@ export function serializeQuestionDraft(question: QuestionDraft, orderIndex: numb
     explanation: question.explanation.trim() || undefined,
     points: Number(question.points) || 1,
     order_index: orderIndex,
-    bloom_level: question.bloom_level || undefined,
-    difficulty: question.difficulty || undefined,
-    topic_id: question.topic_id || undefined,
-    learning_outcome_id: question.learning_outcome_id || undefined,
+    // null clears a classification on the server; undefined leaves it unchanged.
+    bloom_level: question.bloom_level || (question.bloom_level === null ? null : undefined),
+    difficulty: question.difficulty || (question.difficulty === null ? null : undefined),
+    topic_id: question.topic_id || (question.topic_id === null ? null : undefined),
+    learning_outcome_id: question.learning_outcome_id || (question.learning_outcome_id === null ? null : undefined),
     bank_revision_id: question.bank_revision_id || undefined,
   };
 }
