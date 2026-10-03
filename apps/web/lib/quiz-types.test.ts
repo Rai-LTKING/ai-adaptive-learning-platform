@@ -125,6 +125,15 @@ test('serializeQuestionDraft preserves structured grading and taxonomy', () => {
   assert.equal(actual.order_index, 3);
 });
 
+test('serializeQuestionDraft sends null to clear taxonomy and omits untouched fields', () => {
+  const draft = { ...createEmptyQuestion('SINGLE_CHOICE'), content: 'Câu hỏi', bloom_level: null, difficulty: 'HARD', topic_id: null };
+  const actual = serializeQuestionDraft(draft, 0);
+  assert.equal(actual.bloom_level, null);
+  assert.equal(actual.difficulty, 'HARD');
+  assert.equal(actual.topic_id, null);
+  assert.equal(actual.learning_outcome_id, undefined);
+});
+
 test('questionNeedsOptions only marks option-based interactions', () => {
   assert.equal(questionNeedsOptions('SINGLE_CHOICE'), true);
   assert.equal(questionNeedsOptions('IMAGE_CHOICE'), true);
