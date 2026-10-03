@@ -1,0 +1,42 @@
+{
+  "questions": [
+    {
+      "content": "Thuật toán nào sau đây thuộc nhóm học có giám sát (supervised learning)?",
+      "options": ["K-Means", "Hồi quy tuyến tính (Linear Regression)", "PCA", "DBSCAN"],
+      "correct_answer": "B",
+      "explanation": "Hồi quy tuyến tính học từ dữ liệu có nhãn; K-Means, PCA, DBSCAN là học không giám sát."
+    },
+    {
+      "content": "Hiện tượng overfitting (quá khớp) là gì?",
+      "options": [
+        "Mô hình khớp rất tốt dữ liệu huấn luyện nhưng dự đoán kém trên dữ liệu mới",
+        "Mô hình quá đơn giản nên dự đoán kém trên cả dữ liệu huấn luyện",
+        "Dữ liệu huấn luyện có quá nhiều đặc trưng bị thiếu",
+        "Mô hình huấn luyện quá nhanh"
+      ],
+      "correct_answer": "A",
+      "explanation": "Overfitting: sai số huấn luyện thấp nhưng sai số kiểm tra cao."
+    },
+    {
+      "content": "Hàm kích hoạt nào cho đầu ra nằm trong khoảng (0, 1)?",
+      "options": ["ReLU", "Tanh", "Linear", "Sigmoid"],
+      "correct_answer": "D",
+      "explanation": "sigmoid(x) = 1 / (1 + e^(-x)) luôn nằm trong (0, 1); tanh nằm trong (-1, 1)."
+    },
+    {
+      "content": "Chỉ số nào phù hợp nhất để đánh giá mô hình phân loại khi dữ liệu mất cân bằng nhãn?",
+      "options": ["Accuracy", "MSE", "F1-score", "R²"],
+      "correct_answer": "C",
+      "explanation": "F1-score cân bằng precision và recall, không bị lớp đa số chi phối như accuracy."
+    },
+    {
+      "question": "Khi chia dữ liệu, tập nào được dùng để chọn siêu tham số (hyperparameter)?",
+      "optionA": "Tập huấn luyện (train)",
+      "optionB": "Tập kiểm định (validation)",
+      "optionC": "Tập kiểm tra (test)",
+      "optionD": "Toàn bộ dữ liệu",
+      "answer": "B",
+      "giaiThich": "Tập validation dùng để tinh chỉnh; tập test chỉ dùng một lần để báo cáo kết quả cuối. Câu này minh họa cách đặt tên trường thay thế."
+    }
+  ]
+}

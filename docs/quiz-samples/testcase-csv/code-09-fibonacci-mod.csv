@@ -1,0 +1,11 @@
+stdin,expectedOutput,weight,hidden
+"10
+",55,1,false
+"0
+",0,1,false
+"1
+",1,1,true
+"50
+",586268941,1,true
+"1000000
+",918091266,2,true

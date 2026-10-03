@@ -1,0 +1,7 @@
+﻿Câu hỏi,A,B,C,D,Đáp án,Giải thích
+Hệ điều hành nào sau đây là mã nguồn mở?,Windows 11,macOS,Linux,iOS,C,Nhân Linux được phát hành theo giấy phép GPL.
+Lệnh nào liệt kê các tệp trong thư mục hiện tại trên Linux?,cd,ls,pwd,mkdir,B,ls là viết tắt của list.
+Thuật toán lập lịch CPU nào có thể gây đói (starvation) cho tiến trình dài?,FCFS,Round Robin,SJF (Shortest Job First),"FIFO, không ưu tiên",C,SJF luôn ưu tiên tiến trình ngắn nên tiến trình dài có thể phải chờ mãi.
+Deadlock xảy ra khi thỏa mãn đồng thời bao nhiêu điều kiện Coffman?,2,3,4,5,C,"Loại trừ tương hỗ, giữ và chờ, không thu hồi, chờ vòng tròn."
+Bộ nhớ ảo (virtual memory) thường được hiện thực bằng kỹ thuật nào?,Phân trang (paging),Ép xung CPU,RAID 0,Bộ nhớ đệm L1,A,
+"Trong Linux, lệnh chmod 755 cấp cho chủ sở hữu những quyền gì?","Đọc, ghi và thực thi",Chỉ đọc,Đọc và thực thi,Chỉ ghi,A,7 = 4 (r) + 2 (w) + 1 (x).

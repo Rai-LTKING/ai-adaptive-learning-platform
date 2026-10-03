@@ -1,0 +1,56 @@
+ĐỀ TRẮC NGHIỆM MẪU – LẬP TRÌNH WEB (định dạng TXT)
+Mỗi câu có 4 phương án. Đánh dấu phương án đúng bằng * hoặc [x] ở đầu dòng (trừ phương án A), hoặc ghi vào bảng ở cuối tệp.
+
+Câu 1. HTML là viết tắt của cụm từ nào?
+A. High Transfer Machine Language
+B. Hyperlink and Text Management Language
+C. Home Tool Markup Language
+*D. HyperText Markup Language
+
+Câu 2: Thuộc tính CSS nào dùng để đổi màu chữ?
+a) background-color
+b) font-color
+*c) color
+d) text-style
+
+3. Phương thức HTTP nào thường dùng để tạo mới tài nguyên trong REST API?
+A: GET
+B: PUT
+C: POST
+D: DELETE
+
+Question 4. Trong JavaScript, từ khóa nào khai báo biến có phạm vi khối và không thể gán lại?
+A. var
+B. const
+C. let
+D. static
+
+Câu 5. Cho đoạn mã Python sau:
+print(2 ** 3 ** 2)
+Kết quả in ra là gì?
+A. 64
+*B. 512
+C. 36
+D. Báo lỗi cú pháp
+
+Câu 6. Mã trạng thái HTTP nào cho biết tài nguyên không tồn tại?
+Chọn một đáp án:
+a. 200
+b. 301
+c. 500
+d. 404
+
+Câu 7. Thẻ HTML nào dùng để tạo liên kết (hyperlink)?
+A. <link>
+[x] B. <a>
+C. <href>
+D. <url>
+
+Câu 8. Cơ chế nào cho phép trình duyệt gọi API ở một domain khác một cách hợp lệ?
+A. CORS
+B. CSRF
+C. XSS
+D. SQL Injection
+
+BẢNG ĐÁP ÁN
+3.C   4.B   6.D   8.A

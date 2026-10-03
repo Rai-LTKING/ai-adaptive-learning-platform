@@ -1,0 +1,15 @@
+stdin,expectedOutput,weight,hidden
+"racecar
+",YES,1,false
+"A man, a plan, a canal: Panama
+",YES,1,false
+"hello
+",NO,1,false
+"No 'x' in Nixon
+",YES,1,true
+"""Never odd or even""
+",YES,1,true
+"ab
+",NO,1,true
+"12321
+",YES,1,true

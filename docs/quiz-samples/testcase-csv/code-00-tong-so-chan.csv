@@ -1,0 +1,16 @@
+stdin,expectedOutput,weight,hidden
+"5
+1 2 3 4 5
+",6,1,false
+"4
+-2 -3 7 10
+",8,1,false
+"3
+1 3 5
+",0,2,true
+"6
+1000000 999999 2 4 6 8
+",1000020,2,true
+"1
+-8
+",-8,1,true

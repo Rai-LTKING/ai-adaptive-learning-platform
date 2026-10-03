@@ -1,0 +1,9 @@
+stdin,expectedOutput,weight,hidden
+"Hello World
+",3,1,false
+"rhythm
+",0,1,false
+"AEIOU aeiou
+",10,1,true
+"Programming in Kotlin is fun
+",8,1,true

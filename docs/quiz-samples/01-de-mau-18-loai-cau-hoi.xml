@@ -1,0 +1,800 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Đề mẫu đủ 18 loại câu hỏi – import tại Ngân hàng đề XML (Import XML) hoặc API POST /api/quizzes/:id/import-xml -->
+<quizPackage schemaVersion="1.0" generatedAt="2026-10-03T00:00:00.000Z">
+  <metadata>
+    <title>Đề mẫu tổng hợp – Đủ 18 loại câu hỏi</title>
+    <description>Đề mẫu minh họa đầy đủ 18 loại câu hỏi của hệ thống: có đáp án, quy tắc chấm, ma trận đề, hình ảnh, mã nguồn và test case cho câu Code.</description>
+    <subject>Nhập môn Công nghệ thông tin</subject>
+    <author>Giảng viên mẫu</author>
+  </metadata>
+  <settings encoding="json"><![CDATA[
+    {
+      "timeLimit": 60,
+      "passPercentage": 50,
+      "quizType": "REGULAR",
+      "shuffleOptions": true,
+      "allowRetake": true,
+      "maxAttempts": 3
+    }
+  ]]></settings>
+  <blueprint>
+    <title>Ma trận đề mẫu 18 loại câu hỏi</title>
+    <notes>Mỗi dòng ứng với một loại câu hỏi; số câu và điểm khớp chính xác với đề.</notes>
+    <rows>
+      <row index="0">
+        <data encoding="json"><![CDATA[{"questionType":"SINGLE_CHOICE","targetCount":1,"pointsPerQuestion":1}]]></data>
+      </row>
+      <row index="1">
+        <data encoding="json"><![CDATA[{"questionType":"MULTIPLE_CHOICE","targetCount":1,"pointsPerQuestion":2}]]></data>
+      </row>
+      <row index="2">
+        <data encoding="json"><![CDATA[{"questionType":"TRUE_FALSE","targetCount":1,"pointsPerQuestion":1}]]></data>
+      </row>
+      <row index="3">
+        <data encoding="json"><![CDATA[{"questionType":"YES_NO","targetCount":1,"pointsPerQuestion":1}]]></data>
+      </row>
+      <row index="4">
+        <data encoding="json"><![CDATA[{"questionType":"SHORT_ANSWER","targetCount":1,"pointsPerQuestion":1}]]></data>
+      </row>
+      <row index="5">
+        <data encoding="json"><![CDATA[{"questionType":"FILL_BLANK","targetCount":1,"pointsPerQuestion":2}]]></data>
+      </row>
+      <row index="6">
+        <data encoding="json"><![CDATA[{"questionType":"ESSAY","targetCount":1,"pointsPerQuestion":3}]]></data>
+      </row>
+      <row index="7">
+        <data encoding="json"><![CDATA[{"questionType":"NUMERIC","targetCount":1,"pointsPerQuestion":1}]]></data>
+      </row>
+      <row index="8">
+        <data encoding="json"><![CDATA[{"questionType":"MATCHING","targetCount":1,"pointsPerQuestion":2}]]></data>
+      </row>
+      <row index="9">
+        <data encoding="json"><![CDATA[{"questionType":"ORDERING","targetCount":1,"pointsPerQuestion":2}]]></data>
+      </row>
+      <row index="10">
+        <data encoding="json"><![CDATA[{"questionType":"DROPDOWN","targetCount":1,"pointsPerQuestion":2}]]></data>
+      </row>
+      <row index="11">
+        <data encoding="json"><![CDATA[{"questionType":"RATING","targetCount":1,"pointsPerQuestion":1}]]></data>
+      </row>
+      <row index="12">
+        <data encoding="json"><![CDATA[{"questionType":"LIKERT","targetCount":1,"pointsPerQuestion":1}]]></data>
+      </row>
+      <row index="13">
+        <data encoding="json"><![CDATA[{"questionType":"IMAGE_CHOICE","targetCount":1,"pointsPerQuestion":1}]]></data>
+      </row>
+      <row index="14">
+        <data encoding="json"><![CDATA[{"questionType":"HOTSPOT","targetCount":1,"pointsPerQuestion":2}]]></data>
+      </row>
+      <row index="15">
+        <data encoding="json"><![CDATA[{"questionType":"DRAG_DROP","targetCount":1,"pointsPerQuestion":2}]]></data>
+      </row>
+      <row index="16">
+        <data encoding="json"><![CDATA[{"questionType":"CODE","targetCount":1,"pointsPerQuestion":5}]]></data>
+      </row>
+      <row index="17">
+        <data encoding="json"><![CDATA[{"questionType":"FILE_UPLOAD","targetCount":1,"pointsPerQuestion":3}]]></data>
+      </row>
+    </rows>
+  </blueprint>
+  <questions>
+
+    <!-- Câu 1 · SINGLE_CHOICE · Một lựa chọn · 1 điểm -->
+    <question type="SINGLE_CHOICE" orderIndex="0" points="1">
+      <content>
+        <text>Trong Java, từ khóa nào được dùng để một lớp kế thừa (inherit) từ một lớp khác?</text>
+        <blocks encoding="json"><![CDATA[
+          [
+            {
+              "id": "text-1",
+              "type": "text",
+              "text": "Trong Java, từ khóa nào được dùng để một lớp kế thừa (inherit) từ một lớp khác?"
+            }
+          ]
+        ]]></blocks>
+      </content>
+      <options encoding="json"><![CDATA[
+        [
+          {"id":"A","text":"extends"},
+          {"id":"B","text":"implements"},
+          {"id":"C","text":"inherits"},
+          {"id":"D","text":"super"}
+        ]
+      ]]></options>
+      <interaction encoding="json"><![CDATA[{}]]></interaction>
+      <answerKey encoding="json"><![CDATA[{"optionId":"A"}]]></answerKey>
+      <grading encoding="json"><![CDATA[{}]]></grading>
+      <explanation>extends dùng để kế thừa lớp; implements dùng để hiện thực interface; inherits không phải từ khóa Java.</explanation>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "OOP",
+          "topicName": "Lập trình hướng đối tượng",
+          "outcomeCode": "CLO1",
+          "outcomeDescription": "Trình bày được các khái niệm nền tảng của công nghệ thông tin",
+          "bloomLevel": "REMEMBER",
+          "difficulty": "EASY"
+        }
+      ]]></taxonomy>
+    </question>
+
+    <!-- Câu 2 · MULTIPLE_CHOICE · Nhiều lựa chọn · 2 điểm -->
+    <question type="MULTIPLE_CHOICE" orderIndex="1" points="2">
+      <content>
+        <text>Chọn TẤT CẢ các tính chất cốt lõi của lập trình hướng đối tượng.</text>
+        <blocks encoding="json"><![CDATA[[{"id":"text-1","type":"text","text":"Chọn TẤT CẢ các tính chất cốt lõi của lập trình hướng đối tượng."}]]]></blocks>
+      </content>
+      <options encoding="json"><![CDATA[
+        [
+          {"id":"A","text":"Đóng gói (Encapsulation)"},
+          {"id":"B","text":"Kế thừa (Inheritance)"},
+          {"id":"C","text":"Đa hình (Polymorphism)"},
+          {"id":"D","text":"Đệ quy (Recursion)"},
+          {"id":"E","text":"Trừu tượng (Abstraction)"},
+          {"id":"F","text":"Biên dịch (Compilation)"}
+        ]
+      ]]></options>
+      <interaction encoding="json"><![CDATA[{}]]></interaction>
+      <answerKey encoding="json"><![CDATA[{"optionIds":["A","B","C","E"]}]]></answerKey>
+      <grading encoding="json"><![CDATA[{"mode":"PARTIAL_NO_PENALTY"}]]></grading>
+      <explanation>OOP có 4 tính chất: đóng gói, kế thừa, đa hình, trừu tượng. Chế độ PARTIAL_NO_PENALTY: mỗi đáp án đúng được 1/4 số điểm, chọn sai không bị trừ.</explanation>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "OOP",
+          "topicName": "Lập trình hướng đối tượng",
+          "outcomeCode": "CLO1",
+          "outcomeDescription": "Trình bày được các khái niệm nền tảng của công nghệ thông tin",
+          "bloomLevel": "UNDERSTAND",
+          "difficulty": "MEDIUM"
+        }
+      ]]></taxonomy>
+    </question>
+
+    <!-- Câu 3 · TRUE_FALSE · Đúng / Sai · 1 điểm -->
+    <question type="TRUE_FALSE" orderIndex="2" points="1">
+      <content>
+        <text>Trong cơ sở dữ liệu quan hệ, cột khóa chính (PRIMARY KEY) được phép chứa giá trị NULL.</text>
+        <blocks encoding="json"><![CDATA[
+          [
+            {
+              "id": "text-1",
+              "type": "text",
+              "text": "Trong cơ sở dữ liệu quan hệ, cột khóa chính (PRIMARY KEY) được phép chứa giá trị NULL."
+            }
+          ]
+        ]]></blocks>
+      </content>
+      <interaction encoding="json"><![CDATA[{}]]></interaction>
+      <answerKey encoding="json"><![CDATA[{"value":"false"}]]></answerKey>
+      <grading encoding="json"><![CDATA[{}]]></grading>
+      <explanation>Sai. Khóa chính phải duy nhất và NOT NULL.</explanation>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "CSDL",
+          "topicName": "Cơ sở dữ liệu",
+          "outcomeCode": "CLO3",
+          "outcomeDescription": "Thiết kế và truy vấn cơ sở dữ liệu quan hệ",
+          "bloomLevel": "REMEMBER",
+          "difficulty": "EASY"
+        }
+      ]]></taxonomy>
+    </question>
+
+    <!-- Câu 4 · YES_NO · Có / Không · 1 điểm -->
+    <question type="YES_NO" orderIndex="3" points="1">
+      <content>
+        <text>Giao thức HTTP có phải là giao thức phi trạng thái (stateless) không?</text>
+        <blocks encoding="json"><![CDATA[[{"id":"text-1","type":"text","text":"Giao thức HTTP có phải là giao thức phi trạng thái (stateless) không?"}]]]></blocks>
+      </content>
+      <interaction encoding="json"><![CDATA[{}]]></interaction>
+      <answerKey encoding="json"><![CDATA[{"value":"yes"}]]></answerKey>
+      <grading encoding="json"><![CDATA[{}]]></grading>
+      <explanation>Có. Mỗi request HTTP độc lập; trạng thái đăng nhập được duy trì bằng cookie, session hoặc token.</explanation>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "MMT",
+          "topicName": "Mạng máy tính",
+          "outcomeCode": "CLO1",
+          "outcomeDescription": "Trình bày được các khái niệm nền tảng của công nghệ thông tin",
+          "bloomLevel": "UNDERSTAND",
+          "difficulty": "EASY"
+        }
+      ]]></taxonomy>
+    </question>
+
+    <!-- Câu 5 · SHORT_ANSWER · Trả lời ngắn · 1 điểm -->
+    <question type="SHORT_ANSWER" orderIndex="4" points="1">
+      <content>
+        <text>Cấu trúc dữ liệu hoạt động theo nguyên tắc LIFO (vào sau – ra trước) có tên tiếng Việt là gì?</text>
+        <blocks encoding="json"><![CDATA[
+          [
+            {
+              "id": "text-1",
+              "type": "text",
+              "text": "Cấu trúc dữ liệu hoạt động theo nguyên tắc LIFO (vào sau – ra trước) có tên tiếng Việt là gì?"
+            }
+          ]
+        ]]></blocks>
+      </content>
+      <interaction encoding="json"><![CDATA[{}]]></interaction>
+      <answerKey encoding="json"><![CDATA[{"acceptedAnswers":["Ngăn xếp","Stack"]}]]></answerKey>
+      <grading encoding="json"><![CDATA[{"caseSensitive":false,"accentSensitive":false,"collapseWhitespace":true}]]></grading>
+      <explanation>Chấp nhận “Ngăn xếp”, “ngan xep” hoặc “stack” vì câu này không phân biệt hoa thường và không phân biệt dấu.</explanation>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "CTDL",
+          "topicName": "Cấu trúc dữ liệu và giải thuật",
+          "outcomeCode": "CLO1",
+          "outcomeDescription": "Trình bày được các khái niệm nền tảng của công nghệ thông tin",
+          "bloomLevel": "REMEMBER",
+          "difficulty": "EASY"
+        }
+      ]]></taxonomy>
+    </question>
+
+    <!-- Câu 6 · FILL_BLANK · Điền vào chỗ trống · 2 điểm -->
+    <question type="FILL_BLANK" orderIndex="5" points="2">
+      <content>
+        <text>Điền độ phức tạp thời gian (ký hiệu Big-O) vào các chỗ trống.</text>
+        <blocks encoding="json"><![CDATA[
+          [
+            {"id":"text-1","type":"text","text":"Điền độ phức tạp thời gian (ký hiệu Big-O) vào các chỗ trống."},
+            {
+              "id": "text-2",
+              "type": "text",
+              "text": "(1) Tìm kiếm nhị phân trên mảng n phần tử đã sắp xếp: ______\n(2) Sắp xếp nổi bọt (Bubble Sort) trong trường hợp xấu nhất: ______"
+            }
+          ]
+        ]]></blocks>
+      </content>
+      <interaction encoding="json"><![CDATA[
+        {
+          "blanks": [
+            {"id":"blank-1","text":"","label":"(1) Tìm kiếm nhị phân"},
+            {"id":"blank-2","text":"","label":"(2) Bubble Sort – trường hợp xấu nhất"}
+          ]
+        }
+      ]]></interaction>
+      <answerKey encoding="json"><![CDATA[
+        {
+          "blanks": [
+            {"id":"blank-1","acceptedAnswers":["O(log n)","O(logn)","O(log2 n)","O(log₂ n)","O(lg n)"]},
+            {"id":"blank-2","acceptedAnswers":["O(n^2)","O(n²)","O(n*n)","O(n2)"]}
+          ]
+        }
+      ]]></answerKey>
+      <grading encoding="json"><![CDATA[{"caseSensitive":false,"accentSensitive":true,"collapseWhitespace":true}]]></grading>
+      <explanation>Mỗi chỗ trống đúng được 1/2 số điểm.</explanation>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "CTDL",
+          "topicName": "Cấu trúc dữ liệu và giải thuật",
+          "outcomeCode": "CLO2",
+          "outcomeDescription": "Vận dụng cấu trúc dữ liệu và giải thuật để giải quyết bài toán",
+          "bloomLevel": "UNDERSTAND",
+          "difficulty": "MEDIUM"
+        }
+      ]]></taxonomy>
+    </question>
+
+    <!-- Câu 7 · ESSAY · Tự luận · 3 điểm -->
+    <question type="ESSAY" orderIndex="6" points="3">
+      <content>
+        <text>So sánh giao thức TCP và UDP theo các tiêu chí: kết nối, độ tin cậy, thứ tự gói tin và tốc độ. Cho mỗi giao thức một ví dụ ứng dụng thực tế.</text>
+        <blocks encoding="json"><![CDATA[
+          [
+            {
+              "id": "text-1",
+              "type": "text",
+              "text": "So sánh giao thức TCP và UDP theo các tiêu chí: kết nối, độ tin cậy, thứ tự gói tin và tốc độ. Cho mỗi giao thức một ví dụ ứng dụng thực tế."
+            }
+          ]
+        ]]></blocks>
+      </content>
+      <interaction encoding="json"><![CDATA[{"minWords":80,"maxWords":400}]]></interaction>
+      <answerKey encoding="json"><![CDATA[{}]]></answerKey>
+      <grading encoding="json"><![CDATA[
+        {
+          "mode": "MANUAL",
+          "rubric": [
+            "Nêu đúng TCP hướng kết nối (bắt tay 3 bước), UDP không kết nối – 0.75 điểm",
+            "So sánh độ tin cậy: TCP có ACK và truyền lại, UDP không đảm bảo – 0.75 điểm",
+            "So sánh thứ tự gói tin và tốc độ/độ trễ – 0.75 điểm",
+            "Ví dụ ứng dụng phù hợp cho mỗi giao thức – 0.75 điểm"
+          ]
+        }
+      ]]></grading>
+      <explanation>Gợi ý: TCP – web, email, truyền tệp; UDP – game trực tuyến, gọi video, DNS.</explanation>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "MMT",
+          "topicName": "Mạng máy tính",
+          "outcomeCode": "CLO1",
+          "outcomeDescription": "Trình bày được các khái niệm nền tảng của công nghệ thông tin",
+          "bloomLevel": "ANALYZE",
+          "difficulty": "HARD"
+        }
+      ]]></taxonomy>
+    </question>
+
+    <!-- Câu 8 · NUMERIC · Trả lời bằng số · 1 điểm -->
+    <question type="NUMERIC" orderIndex="7" points="1">
+      <content>
+        <text>Một mạng con IPv4 có subnet mask /26. Mạng này có tối đa bao nhiêu địa chỉ host khả dụng?</text>
+        <blocks encoding="json"><![CDATA[
+          [
+            {
+              "id": "text-1",
+              "type": "text",
+              "text": "Một mạng con IPv4 có subnet mask /26. Mạng này có tối đa bao nhiêu địa chỉ host khả dụng?"
+            }
+          ]
+        ]]></blocks>
+      </content>
+      <interaction encoding="json"><![CDATA[{}]]></interaction>
+      <answerKey encoding="json"><![CDATA[{"value":62}]]></answerKey>
+      <grading encoding="json"><![CDATA[{"absoluteTolerance":0,"relativeTolerance":0}]]></grading>
+      <explanation>2^(32 − 26) − 2 = 64 − 2 = 62 (trừ địa chỉ mạng và địa chỉ broadcast).</explanation>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "MMT",
+          "topicName": "Mạng máy tính",
+          "outcomeCode": "CLO2",
+          "outcomeDescription": "Vận dụng cấu trúc dữ liệu và giải thuật để giải quyết bài toán",
+          "bloomLevel": "APPLY",
+          "difficulty": "MEDIUM"
+        }
+      ]]></taxonomy>
+    </question>
+
+    <!-- Câu 9 · MATCHING · Ghép cặp · 2 điểm -->
+    <question type="MATCHING" orderIndex="8" points="2">
+      <content>
+        <text>Ghép mỗi giao thức với cổng (port) mặc định của nó.</text>
+        <blocks encoding="json"><![CDATA[[{"id":"text-1","type":"text","text":"Ghép mỗi giao thức với cổng (port) mặc định của nó."}]]]></blocks>
+      </content>
+      <interaction encoding="json"><![CDATA[
+        {
+          "leftItems": [
+            {"id":"http","text":"HTTP"},
+            {"id":"https","text":"HTTPS"},
+            {"id":"ssh","text":"SSH"},
+            {"id":"dns","text":"DNS"}
+          ],
+          "rightItems": [
+            {"id":"p443","text":"443"},
+            {"id":"p22","text":"22"},
+            {"id":"p80","text":"80"},
+            {"id":"p21","text":"21"},
+            {"id":"p53","text":"53"}
+          ]
+        }
+      ]]></interaction>
+      <answerKey encoding="json"><![CDATA[
+        {
+          "pairs": [
+            {"leftId":"http","rightId":"p80"},
+            {"leftId":"https","rightId":"p443"},
+            {"leftId":"ssh","rightId":"p22"},
+            {"leftId":"dns","rightId":"p53"}
+          ]
+        }
+      ]]></answerKey>
+      <grading encoding="json"><![CDATA[{"partialCredit":true}]]></grading>
+      <explanation>Cổng 21 (FTP) là phương án gây nhiễu. Mỗi cặp ghép đúng được 1/4 số điểm.</explanation>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "MMT",
+          "topicName": "Mạng máy tính",
+          "outcomeCode": "CLO1",
+          "outcomeDescription": "Trình bày được các khái niệm nền tảng của công nghệ thông tin",
+          "bloomLevel": "REMEMBER",
+          "difficulty": "MEDIUM"
+        }
+      ]]></taxonomy>
+    </question>
+
+    <!-- Câu 10 · ORDERING · Sắp xếp thứ tự · 2 điểm -->
+    <question type="ORDERING" orderIndex="9" points="2">
+      <content>
+        <text>Sắp xếp 7 tầng của mô hình OSI theo thứ tự từ tầng thấp nhất (1) đến tầng cao nhất (7).</text>
+        <blocks encoding="json"><![CDATA[
+          [
+            {
+              "id": "text-1",
+              "type": "text",
+              "text": "Sắp xếp 7 tầng của mô hình OSI theo thứ tự từ tầng thấp nhất (1) đến tầng cao nhất (7)."
+            }
+          ]
+        ]]></blocks>
+      </content>
+      <interaction encoding="json"><![CDATA[
+        {
+          "items": [
+            {"id":"transport","text":"Giao vận (Transport)"},
+            {"id":"physical","text":"Vật lý (Physical)"},
+            {"id":"application","text":"Ứng dụng (Application)"},
+            {"id":"network","text":"Mạng (Network)"},
+            {"id":"session","text":"Phiên (Session)"},
+            {"id":"datalink","text":"Liên kết dữ liệu (Data Link)"},
+            {"id":"presentation","text":"Trình diễn (Presentation)"}
+          ]
+        }
+      ]]></interaction>
+      <answerKey encoding="json"><![CDATA[{"order":["physical","datalink","network","transport","session","presentation","application"]}]]></answerKey>
+      <grading encoding="json"><![CDATA[{"partialCredit":true}]]></grading>
+      <explanation>Vật lý → Liên kết dữ liệu → Mạng → Giao vận → Phiên → Trình diễn → Ứng dụng. Điểm tính theo số vị trí đặt đúng.</explanation>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "MMT",
+          "topicName": "Mạng máy tính",
+          "outcomeCode": "CLO1",
+          "outcomeDescription": "Trình bày được các khái niệm nền tảng của công nghệ thông tin",
+          "bloomLevel": "UNDERSTAND",
+          "difficulty": "MEDIUM"
+        }
+      ]]></taxonomy>
+    </question>
+
+    <!-- Câu 11 · DROPDOWN · Danh sách lựa chọn · 2 điểm -->
+    <question type="DROPDOWN" orderIndex="10" points="2">
+      <content>
+        <text>Chọn mệnh đề phù hợp cho các vị trí (1) và (2) để câu truy vấn liệt kê các lớp có hơn 30 sinh viên.</text>
+        <blocks encoding="json"><![CDATA[
+          [
+            {
+              "id": "text-1",
+              "type": "text",
+              "text": "Chọn mệnh đề phù hợp cho các vị trí (1) và (2) để câu truy vấn liệt kê các lớp có hơn 30 sinh viên."
+            },
+            {
+              "id": "code-1",
+              "type": "code",
+              "language": "sql",
+              "code": "SELECT ma_lop, COUNT(*) AS si_so\nFROM sinh_vien\n(1) ______ ma_lop\n(2) ______ COUNT(*) > 30;"
+            }
+          ]
+        ]]></blocks>
+      </content>
+      <interaction encoding="json"><![CDATA[
+        {
+          "blanks": [
+            {
+              "id": "blank-1",
+              "label": "Vị trí (1)",
+              "options": [
+                {"id":"GROUP_BY","text":"GROUP BY"},
+                {"id":"ORDER_BY","text":"ORDER BY"},
+                {"id":"WHERE","text":"WHERE"},
+                {"id":"PARTITION_BY","text":"PARTITION BY"}
+              ]
+            },
+            {
+              "id": "blank-2",
+              "label": "Vị trí (2)",
+              "options": [
+                {"id":"WHERE","text":"WHERE"},
+                {"id":"HAVING","text":"HAVING"},
+                {"id":"LIMIT","text":"LIMIT"},
+                {"id":"ON","text":"ON"}
+              ]
+            }
+          ]
+        }
+      ]]></interaction>
+      <answerKey encoding="json"><![CDATA[{"selections":{"blank-1":"GROUP_BY","blank-2":"HAVING"}}]]></answerKey>
+      <grading encoding="json"><![CDATA[{"partialCredit":true}]]></grading>
+      <explanation>Điều kiện trên hàm gộp (COUNT) phải đặt trong HAVING, đứng sau GROUP BY.</explanation>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "CSDL",
+          "topicName": "Cơ sở dữ liệu",
+          "outcomeCode": "CLO3",
+          "outcomeDescription": "Thiết kế và truy vấn cơ sở dữ liệu quan hệ",
+          "bloomLevel": "APPLY",
+          "difficulty": "MEDIUM"
+        }
+      ]]></taxonomy>
+    </question>
+
+    <!-- Câu 12 · RATING · Thang đánh giá · 1 điểm -->
+    <question type="RATING" orderIndex="11" points="1">
+      <content>
+        <text>Bạn tự đánh giá mức độ thành thạo kỹ năng gỡ lỗi (debug) chương trình của mình ở mức nào?</text>
+        <blocks encoding="json"><![CDATA[
+          [
+            {
+              "id": "text-1",
+              "type": "text",
+              "text": "Bạn tự đánh giá mức độ thành thạo kỹ năng gỡ lỗi (debug) chương trình của mình ở mức nào?"
+            }
+          ]
+        ]]></blocks>
+      </content>
+      <interaction encoding="json"><![CDATA[{"min":1,"max":5,"minLabel":"Chưa thành thạo","maxLabel":"Rất thành thạo"}]]></interaction>
+      <answerKey encoding="json"><![CDATA[{"scores":{"1":1,"2":1,"3":1,"4":1,"5":1}}]]></answerKey>
+      <grading encoding="json"><![CDATA[{"scored":false}]]></grading>
+      <explanation>Câu khảo sát: scored = false nên không tính vào tổng điểm.</explanation>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "KTLT",
+          "topicName": "Kỹ thuật lập trình",
+          "outcomeCode": "CLO4",
+          "outcomeDescription": "Đọc hiểu và viết chương trình đúng đặc tả",
+          "bloomLevel": "EVALUATE",
+          "difficulty": "EASY"
+        }
+      ]]></taxonomy>
+    </question>
+
+    <!-- Câu 13 · LIKERT · Thang Likert · 1 điểm -->
+    <question type="LIKERT" orderIndex="12" points="1">
+      <content>
+        <text>Cho biết mức độ đồng ý của bạn với các nhận định sau về học phần Cơ sở dữ liệu.</text>
+        <blocks encoding="json"><![CDATA[
+          [
+            {
+              "id": "text-1",
+              "type": "text",
+              "text": "Cho biết mức độ đồng ý của bạn với các nhận định sau về học phần Cơ sở dữ liệu."
+            }
+          ]
+        ]]></blocks>
+      </content>
+      <interaction encoding="json"><![CDATA[
+        {
+          "statements": [
+            {"id":"s1","text":"Tôi tự tin viết truy vấn JOIN nhiều bảng."},
+            {"id":"s2","text":"Tôi hiểu cách chuẩn hóa lược đồ về dạng chuẩn 3 (3NF)."},
+            {"id":"s3","text":"Tôi biết khi nào nên tạo chỉ mục (index)."}
+          ],
+          "levels": [
+            {"id":"1","text":"Rất không đồng ý"},
+            {"id":"2","text":"Không đồng ý"},
+            {"id":"3","text":"Trung lập"},
+            {"id":"4","text":"Đồng ý"},
+            {"id":"5","text":"Rất đồng ý"}
+          ]
+        }
+      ]]></interaction>
+      <answerKey encoding="json"><![CDATA[{"scores":{}}]]></answerKey>
+      <grading encoding="json"><![CDATA[{"scored":false}]]></grading>
+      <explanation>Câu khảo sát: scored = false nên không tính vào tổng điểm.</explanation>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "CSDL",
+          "topicName": "Cơ sở dữ liệu",
+          "outcomeCode": "CLO3",
+          "outcomeDescription": "Thiết kế và truy vấn cơ sở dữ liệu quan hệ",
+          "bloomLevel": "EVALUATE",
+          "difficulty": "EASY"
+        }
+      ]]></taxonomy>
+    </question>
+
+    <!-- Câu 14 · IMAGE_CHOICE · Lựa chọn bằng hình ảnh · 1 điểm -->
+    <question type="IMAGE_CHOICE" orderIndex="13" points="1">
+      <content>
+        <text>Logo nào dưới đây là logo của ngôn ngữ lập trình Python?</text>
+        <blocks encoding="json"><![CDATA[[{"id":"text-1","type":"text","text":"Logo nào dưới đây là logo của ngôn ngữ lập trình Python?"}]]]></blocks>
+      </content>
+      <options encoding="json"><![CDATA[
+        [
+          {
+            "id": "A",
+            "text": "Logo 1",
+            "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/99/Unofficial_JavaScript_logo_2.svg/330px-Unofficial_JavaScript_logo_2.svg.png"
+          },
+          {
+            "id": "B",
+            "text": "Logo 2",
+            "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Python-logo-notext.svg/330px-Python-logo-notext.svg.png"
+          },
+          {
+            "id": "C",
+            "text": "Logo 3",
+            "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/18/ISO_C%2B%2B_Logo.svg/330px-ISO_C%2B%2B_Logo.svg.png"
+          },
+          {
+            "id": "D",
+            "text": "Logo 4",
+            "imageUrl": "https://upload.wikimedia.org/wikipedia/en/thumb/3/30/Java_programming_language_logo.svg/330px-Java_programming_language_logo.svg.png"
+          }
+        ]
+      ]]></options>
+      <interaction encoding="json"><![CDATA[{"selectionMode":"SINGLE"}]]></interaction>
+      <answerKey encoding="json"><![CDATA[{"optionId":"B"}]]></answerKey>
+      <grading encoding="json"><![CDATA[{"mode":"ALL_OR_NOTHING"}]]></grading>
+      <explanation>Logo 2 (hai con rắn xanh – vàng) là logo Python.</explanation>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "KTLT",
+          "topicName": "Kỹ thuật lập trình",
+          "outcomeCode": "CLO1",
+          "outcomeDescription": "Trình bày được các khái niệm nền tảng của công nghệ thông tin",
+          "bloomLevel": "REMEMBER",
+          "difficulty": "EASY"
+        }
+      ]]></taxonomy>
+    </question>
+
+    <!-- Câu 15 · HOTSPOT · Chọn vùng trên ảnh · 2 điểm -->
+    <question type="HOTSPOT" orderIndex="14" points="2">
+      <content>
+        <text>Cho cây nhị phân tìm kiếm (BST) trong hình. Khi chèn thêm giá trị 5, nút mới sẽ trở thành con của nút nào? Hãy nhấp vào nút đó trên hình.</text>
+        <blocks encoding="json"><![CDATA[
+          [
+            {
+              "id": "text-1",
+              "type": "text",
+              "text": "Cho cây nhị phân tìm kiếm (BST) trong hình. Khi chèn thêm giá trị 5, nút mới sẽ trở thành con của nút nào? Hãy nhấp vào nút đó trên hình."
+            }
+          ]
+        ]]></blocks>
+      </content>
+      <interaction encoding="json"><![CDATA[
+        {
+          "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Binary_search_tree.svg/330px-Binary_search_tree.svg.png",
+          "imageAlt": "Cây nhị phân tìm kiếm gồm các nút 8, 3, 10, 1, 6, 14, 4, 7, 13",
+          "selectionMode": "SINGLE"
+        }
+      ]]></interaction>
+      <answerKey encoding="json"><![CDATA[{"regions":[{"id":"node-4","shape":"rect","x":0.2061,"y":0.8036,"width":0.1455,"height":0.1745}]}]]></answerKey>
+      <grading encoding="json"><![CDATA[{"partialCredit":true}]]></grading>
+      <explanation>5 &lt; 8 → sang trái (3); 5 &gt; 3 → sang phải (6); 5 &lt; 6 → sang trái (4); 5 &gt; 4 → trở thành con phải của nút 4.</explanation>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "CTDL",
+          "topicName": "Cấu trúc dữ liệu và giải thuật",
+          "outcomeCode": "CLO2",
+          "outcomeDescription": "Vận dụng cấu trúc dữ liệu và giải thuật để giải quyết bài toán",
+          "bloomLevel": "APPLY",
+          "difficulty": "MEDIUM"
+        }
+      ]]></taxonomy>
+    </question>
+
+    <!-- Câu 16 · DRAG_DROP · Kéo và thả · 2 điểm -->
+    <question type="DRAG_DROP" orderIndex="15" points="2">
+      <content>
+        <text>Kéo mỗi câu lệnh SQL vào đúng nhóm lệnh của nó.</text>
+        <blocks encoding="json"><![CDATA[[{"id":"text-1","type":"text","text":"Kéo mỗi câu lệnh SQL vào đúng nhóm lệnh của nó."}]]]></blocks>
+      </content>
+      <interaction encoding="json"><![CDATA[
+        {
+          "items": [
+            {"id":"create","text":"CREATE TABLE"},
+            {"id":"insert","text":"INSERT INTO"},
+            {"id":"grant","text":"GRANT"},
+            {"id":"alter","text":"ALTER TABLE"},
+            {"id":"update","text":"UPDATE"},
+            {"id":"revoke","text":"REVOKE"}
+          ],
+          "zones": [
+            {"id":"ddl","text":"DDL – Định nghĩa dữ liệu"},
+            {"id":"dml","text":"DML – Thao tác dữ liệu"},
+            {"id":"dcl","text":"DCL – Phân quyền"}
+          ]
+        }
+      ]]></interaction>
+      <answerKey encoding="json"><![CDATA[
+        {
+          "placements": [
+            {"itemId":"create","zoneId":"ddl"},
+            {"itemId":"alter","zoneId":"ddl"},
+            {"itemId":"insert","zoneId":"dml"},
+            {"itemId":"update","zoneId":"dml"},
+            {"itemId":"grant","zoneId":"dcl"},
+            {"itemId":"revoke","zoneId":"dcl"}
+          ]
+        }
+      ]]></answerKey>
+      <grading encoding="json"><![CDATA[{"partialCredit":true}]]></grading>
+      <explanation>DDL: CREATE, ALTER; DML: INSERT, UPDATE; DCL: GRANT, REVOKE.</explanation>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "CSDL",
+          "topicName": "Cơ sở dữ liệu",
+          "outcomeCode": "CLO3",
+          "outcomeDescription": "Thiết kế và truy vấn cơ sở dữ liệu quan hệ",
+          "bloomLevel": "UNDERSTAND",
+          "difficulty": "MEDIUM"
+        }
+      ]]></taxonomy>
+    </question>
+
+    <!-- Câu 17 · CODE · Lập trình · 5 điểm -->
+    <question type="CODE" orderIndex="16" points="5">
+      <content>
+        <text>Viết chương trình Python tính tổng các số chẵn trong một dãy số nguyên.</text>
+        <blocks encoding="json"><![CDATA[
+          [
+            {"id":"text-1","type":"text","text":"Viết chương trình Python tính tổng các số chẵn trong một dãy số nguyên."},
+            {
+              "id": "text-2",
+              "type": "text",
+              "text": "Dòng 1: số nguyên n (1 ≤ n ≤ 10^5). Dòng 2: n số nguyên a_i (|a_i| ≤ 10^9). In ra tổng các số chẵn trong dãy (in 0 nếu không có số chẵn)."
+            },
+            {"id":"code-1","type":"code","language":"text","code":"Input:\n5\n1 2 3 4 5\n\nOutput:\n6"}
+          ]
+        ]]></blocks>
+      </content>
+      <interaction encoding="json"><![CDATA[
+        {
+          "languages": ["python"],
+          "starterCode": "import sys\n\ndata = sys.stdin.read().split()\nn = int(data[0])\na = list(map(int, data[1:1 + n]))\n\n# TODO: tính tổng các số chẵn trong a và in kết quả\n"
+        }
+      ]]></interaction>
+      <answerKey encoding="json"><![CDATA[{}]]></answerKey>
+      <grading encoding="json"><![CDATA[
+        {
+          "mode": "EXTERNAL",
+          "testCases": [
+            {"stdin":"5\n1 2 3 4 5\n","expectedOutput":"6","weight":1,"hidden":false},
+            {"stdin":"4\n-2 -3 7 10\n","expectedOutput":"8","weight":1,"hidden":false},
+            {"stdin":"3\n1 3 5\n","expectedOutput":"0","weight":2,"hidden":true},
+            {"stdin":"6\n1000000 999999 2 4 6 8\n","expectedOutput":"1000020","weight":2,"hidden":true},
+            {"stdin":"1\n-8\n","expectedOutput":"-8","weight":1,"hidden":true}
+          ],
+          "cpuLimitSeconds": 3,
+          "memoryLimitKb": 262144
+        }
+      ]]></grading>
+      <explanation>Có 5 test (2 test công khai, 3 test ẩn). Điểm = tổng trọng số test đạt / tổng trọng số.</explanation>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "KTLT",
+          "topicName": "Kỹ thuật lập trình",
+          "outcomeCode": "CLO4",
+          "outcomeDescription": "Đọc hiểu và viết chương trình đúng đặc tả",
+          "bloomLevel": "APPLY",
+          "difficulty": "MEDIUM"
+        }
+      ]]></taxonomy>
+    </question>
+
+    <!-- Câu 18 · FILE_UPLOAD · Nộp tệp · 3 điểm -->
+    <question type="FILE_UPLOAD" orderIndex="17" points="3">
+      <content>
+        <text>Thiết kế sơ đồ thực thể – liên kết (ERD) cho hệ thống quản lý thư viện gồm Sách, Độc giả và Phiếu mượn. Nộp một tệp PDF, DOCX, PNG hoặc ZIP.</text>
+        <blocks encoding="json"><![CDATA[
+          [
+            {
+              "id": "text-1",
+              "type": "text",
+              "text": "Thiết kế sơ đồ thực thể – liên kết (ERD) cho hệ thống quản lý thư viện gồm Sách, Độc giả và Phiếu mượn. Nộp một tệp PDF, DOCX, PNG hoặc ZIP."
+            }
+          ]
+        ]]></blocks>
+      </content>
+      <interaction encoding="json"><![CDATA[{"allowedExtensions":["pdf","docx","png","zip"],"maxSizeMb":20}]]></interaction>
+      <answerKey encoding="json"><![CDATA[{}]]></answerKey>
+      <grading encoding="json"><![CDATA[
+        {
+          "mode": "MANUAL",
+          "rubric": [
+            "Xác định đủ thực thể và khóa chính – 1 điểm",
+            "Xác định đúng mối liên kết và bản số (1-n, n-n) – 1 điểm",
+            "Chuẩn hóa hợp lý, trình bày rõ ràng – 1 điểm"
+          ]
+        }
+      ]]></grading>
+      <taxonomy encoding="json"><![CDATA[
+        {
+          "topicCode": "CSDL",
+          "topicName": "Cơ sở dữ liệu",
+          "outcomeCode": "CLO3",
+          "outcomeDescription": "Thiết kế và truy vấn cơ sở dữ liệu quan hệ",
+          "bloomLevel": "CREATE",
+          "difficulty": "HARD"
+        }
+      ]]></taxonomy>
+    </question>
+  </questions>
+  <media>
+    <asset url="https://upload.wikimedia.org/wikipedia/commons/thumb/9/99/Unofficial_JavaScript_logo_2.svg/330px-Unofficial_JavaScript_logo_2.svg.png" kind="image" alt="Logo 1"/>
+    <asset url="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Python-logo-notext.svg/330px-Python-logo-notext.svg.png" kind="image" alt="Logo 2"/>
+    <asset url="https://upload.wikimedia.org/wikipedia/commons/thumb/1/18/ISO_C%2B%2B_Logo.svg/330px-ISO_C%2B%2B_Logo.svg.png" kind="image" alt="Logo 3"/>
+    <asset url="https://upload.wikimedia.org/wikipedia/en/thumb/3/30/Java_programming_language_logo.svg/330px-Java_programming_language_logo.svg.png" kind="image" alt="Logo 4"/>
+    <asset url="https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Binary_search_tree.svg/330px-Binary_search_tree.svg.png" kind="image" alt="Cây nhị phân tìm kiếm gồm các nút 8, 3, 10, 1, 6, 14, 4, 7, 13"/>
+  </media>
+</quizPackage>
