@@ -36,6 +36,15 @@
         "dev:analytics"
       ],
       "port": 5003
+    },
+    {
+      "name": "ai-service",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:ai"
+      ],
+      "port": 8000
     }
   ]
 }

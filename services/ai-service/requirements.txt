@@ -1,0 +1,37 @@
+# Web / runtime
+fastapi>=0.115
+uvicorn[standard]>=0.32
+pydantic>=2.9
+pydantic-settings>=2.6
+httpx>=0.27
+
+# Dữ liệu & hạ tầng
+sqlalchemy[asyncio]>=2.0.36
+asyncpg>=0.30
+redis>=5.2
+aio-pika>=9.5
+pyjwt>=2.10
+
+# RAG: vector DB, embedding, trích văn bản
+qdrant-client>=1.12
+fastembed>=0.5
+langchain-text-splitters>=0.3
+pymupdf>=1.25
+python-docx>=1.1
+python-pptx>=1.0
+beautifulsoup4>=4.12
+
+# LLM (OpenAI-compatible: proxy Gemini CLI hoặc Gemini trực tiếp)
+openai>=1.55
+langchain-core>=0.3
+langchain-openai>=0.2
+
+# Machine Learning (OULAD, mô hình nguy cơ)
+pandas>=2.2
+pyarrow>=18
+scikit-learn>=1.5
+joblib>=1.4
+
+# Kiểm thử
+pytest>=8.3
+pytest-asyncio>=0.24
