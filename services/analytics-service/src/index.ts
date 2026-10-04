@@ -5,6 +5,7 @@ import { prisma } from './prisma';
 import { connectRedis } from './redis';
 import { startConsumer, stopConsumer } from './consumer';
 import { bootstrap, scheduleNightly } from './jobs/nightly';
+import analyticsRoutes from './routes/analytics.routes';
 
 const app = express();
 app.use(cors({ origin: '*' }));
@@ -19,6 +20,8 @@ app.get('/health', async (_req: Request, res: Response) => {
   }
   res.json({ status: database === 'ok' ? 'ok' : 'degraded', service: 'analytics-service', database, timestamp: new Date().toISOString() });
 });
+
+app.use('/api/analytics', analyticsRoutes);
 
 app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   console.error('Unhandled analytics error:', err);
