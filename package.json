@@ -20,6 +20,8 @@
     "db:push": "prisma db push --schema=./packages/database/prisma/schema.prisma",
     "db:seed": "tsx ./packages/database/prisma/seed.ts",
     "db:studio": "prisma studio --schema=./packages/database/prisma/schema.prisma",
+    "seed:analytics-demo": "node scripts/seed-analytics-demo.mjs",
+    "seed:analytics-demo:reset": "node scripts/seed-analytics-demo.mjs --reset",
     "smoke:postgres": "node scripts/smoke-postgres.mjs",
     "smoke:cloudinary": "node scripts/smoke-cloudinary.mjs",
     "smoke:code-worker": "npm run build --workspace=services/lms-api && node scripts/smoke-code-worker.mjs",
