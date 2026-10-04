@@ -5,6 +5,7 @@ import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlew
 import { recalculateCourseProgress } from '../services/course-progress.service';
 import { createNotification } from '../services/notification.service';
 import { syncCourseMembership } from '../services/collab-provision.service';
+import { trackEvent } from '../services/learning-events.service';
 import { availabilityFromAttempts } from '../modules/quiz/availability.service';
 
 const router = Router();
@@ -80,6 +81,11 @@ router.post('/:courseId', authenticateToken, async (req: AuthenticatedRequest, r
       });
     }
 
+    const previousEnrollment = await prisma.enrollments.findUnique({
+      where: { user_id_course_id: { user_id: userId, course_id: courseId } },
+      select: { id: true },
+    });
+
     const enrollment = await prisma.enrollments.upsert({
       where: {
         user_id_course_id: {
@@ -104,15 +110,17 @@ router.post('/:courseId', authenticateToken, async (req: AuthenticatedRequest, r
       },
     });
 
-    await prisma.activity_Logs.create({
-      data: {
-        user_id: userId,
+    if (!previousEnrollment) {
+      void trackEvent({
         event_type: 'COURSE_ENROLL',
+        user_id: userId,
+        actor_role: req.user!.role,
+        course_id: courseId,
         entity_type: 'COURSE',
         entity_id: courseId,
-        metadata: { course_title: course.title },
-      },
-    });
+        metadata: { course_title: course.title, enrollment_source: 'SELF' },
+      });
+    }
 
     // Notify student about successful enrollment
     await createNotification({
@@ -441,6 +449,16 @@ router.post(
         },
       });
 
+      void trackEvent({
+        event_type: 'COURSE_ENROLL',
+        user_id: studentUser.id,
+        actor_role: Role.STUDENT,
+        course_id: courseId,
+        entity_type: 'COURSE',
+        entity_id: courseId,
+        metadata: { enrollment_source: newEnrollment.enrollment_source, enrolled_by: req.user!.id },
+      });
+
       // Thông báo cho sinh viên
       await createNotification({
         userId: studentUser.id,
@@ -546,7 +564,7 @@ router.post(
         }
 
         // Tạo Enrollment
-        await prisma.enrollments.create({
+        const importedEnrollment = await prisma.enrollments.create({
           data: {
             user_id: studentUser.id,
             course_id: courseId,
@@ -555,6 +573,16 @@ router.post(
             enrollment_source: req.user!.role === Role.ADMIN ? 'ADMIN' : 'INSTRUCTOR',
             enrolled_by: req.user!.id,
           },
+        });
+
+        void trackEvent({
+          event_type: 'COURSE_ENROLL',
+          user_id: studentUser.id,
+          actor_role: Role.STUDENT,
+          course_id: courseId,
+          entity_type: 'COURSE',
+          entity_id: courseId,
+          metadata: { enrollment_source: importedEnrollment.enrollment_source, enrolled_by: req.user!.id, imported: true },
         });
 
         // Auto-join the course's Collaborative Workspace + class group chat, if any.
@@ -618,6 +646,16 @@ router.delete(
       }
 
       await prisma.enrollments.delete({ where: { id: enrollment.id } });
+
+      void trackEvent({
+        event_type: 'COURSE_DROP',
+        user_id: enrollment.user_id,
+        actor_role: Role.STUDENT,
+        course_id: courseId,
+        entity_type: 'COURSE',
+        entity_id: courseId,
+        metadata: { removed_by: req.user!.id },
+      });
 
       // Remove them from the course's Collaborative Workspace + class group chat, if any.
       syncCourseMembership({ courseId, userId: enrollment.user_id, action: 'remove' }).catch((err) => console.error('Collab sync failed:', err));

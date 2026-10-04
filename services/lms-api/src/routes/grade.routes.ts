@@ -4,6 +4,7 @@ import { Prisma, Role, AssessmentType, EnrollmentStatus } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { resultAccess } from '../modules/quiz/result-visibility.service';
+import { trackEvent } from '../services/learning-events.service';
 import {
   DEFAULT_WEIGHT_BY_TYPE,
   GradeImportRejectedError,
@@ -1068,6 +1069,16 @@ gradeRouter.post(
         },
       });
 
+      void trackEvent({
+        event_type: 'GRADE_RECORDED',
+        user_id: validated.student_id,
+        actor_role: 'STUDENT',
+        course_id: courseId,
+        entity_type: 'COURSE',
+        entity_id: courseId,
+        metadata: { assessment_id: assessment.id, assessment_type: assessment.type, score: validated.score, max_score: assessment.max_score, graded_by: user.id },
+      });
+
       return res.json({
         success: true,
         message: 'Lưu điểm vào Sổ điểm thành công!',
@@ -1179,8 +1190,21 @@ gradeRouter.post(
           }
         }
 
-        return { summary: plan.summary, createdAssessments };
+        const affectedStudentIds = Array.from(new Set(plan.columns.flatMap((column) => [...column.creates, ...column.updates].map((entry) => entry.student_id))));
+        return { summary: plan.summary, createdAssessments, affectedStudentIds };
       }, { timeout: 30_000 });
+
+      for (const studentId of result.affectedStudentIds) {
+        void trackEvent({
+          event_type: 'GRADE_RECORDED',
+          user_id: studentId,
+          actor_role: 'STUDENT',
+          course_id: courseId,
+          entity_type: 'COURSE',
+          entity_id: courseId,
+          metadata: { imported: true, graded_by: user.id },
+        });
+      }
 
       const { summary } = result;
       return res.json({
