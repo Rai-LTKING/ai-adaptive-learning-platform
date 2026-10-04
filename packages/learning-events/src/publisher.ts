@@ -8,6 +8,7 @@ import {
   buildLearningEvent,
   isMetricOnlyEvent,
 } from './events';
+import { assertLearningTopology } from './topology';
 
 export type PublishOutcome = 'published' | 'fallback' | 'dropped';
 
@@ -51,7 +52,7 @@ export class LearningEventPublisher {
       try {
         const connection = await amqp.connect(this.options.url);
         const channel = await connection.createConfirmChannel();
-        await channel.assertExchange(LEARNING_EVENTS_EXCHANGE, 'topic', { durable: true });
+        await assertLearningTopology(channel);
         const reset = () => {
           this.connection = null;
           this.channel = null;
