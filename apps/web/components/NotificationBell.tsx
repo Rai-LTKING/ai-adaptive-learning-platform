@@ -35,7 +35,7 @@ interface NotificationItem {
 
 export default function NotificationBell() {
   const { user, token } = useAuth();
-  const { socket } = useSocket();
+  const { socket, isConnected } = useSocket();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -59,22 +59,23 @@ export default function NotificationBell() {
     }
   };
 
+  // Đồng bộ lại toàn bộ khi mở trang, khi socket (re)connect và khi cửa sổ được focus.
+  // Thông báo mới đến qua socket ('notification:new'); chỉ hỏi định kỳ khi mất socket.
   useEffect(() => {
     if (user && token) {
       fetchNotifications();
-      // Poll every 15s for updates
-      const interval = setInterval(fetchNotifications, 15000);
+      const interval = isConnected ? null : setInterval(fetchNotifications, 15000);
       const onFocus = () => fetchNotifications();
       const onCustomRefresh = () => fetchNotifications();
       window.addEventListener('focus', onFocus);
       window.addEventListener('refresh-notifications', onCustomRefresh);
       return () => {
-        clearInterval(interval);
+        if (interval) clearInterval(interval);
         window.removeEventListener('focus', onFocus);
         window.removeEventListener('refresh-notifications', onCustomRefresh);
       };
     }
-  }, [user, token]);
+  }, [user, token, isConnected]);
 
   // Realtime: prepend newly created notifications pushed by collab-service over the socket
   useEffect(() => {

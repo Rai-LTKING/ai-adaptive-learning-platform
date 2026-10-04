@@ -442,13 +442,12 @@ router.post(
       });
 
       // Thông báo cho sinh viên
-      await prisma.notifications.create({
-        data: {
-          user_id: studentUser.id,
-          title: 'Bạn vừa được ghi danh vào khóa học mới!',
-          message: `Giảng viên đã thêm bạn vào khóa học "${check.course?.title}". Hãy bắt đầu học ngay!`,
-          type: 'SYSTEM',
-        },
+      await createNotification({
+        userId: studentUser.id,
+        title: 'Bạn vừa được ghi danh vào khóa học mới!',
+        message: `Giảng viên đã thêm bạn vào khóa học "${check.course?.title}". Hãy bắt đầu học ngay!`,
+        type: 'SYSTEM',
+        linkUrl: `/courses/${courseId}`,
       });
 
       // Auto-join the course's Collaborative Workspace + class group chat, if any.

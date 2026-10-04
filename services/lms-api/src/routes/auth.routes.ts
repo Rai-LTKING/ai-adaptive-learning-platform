@@ -7,6 +7,7 @@ import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { sendOtpEmail } from '../services/mail.service';
 import { createAndStoreOtp, verifyOtpCode } from '../services/otp.service';
+import { createNotification } from '../services/notification.service';
 import { generateStudentCode } from '../utils/student-code.util';
 import { jwtSecrets } from '../config/auth-secrets';
 
@@ -1448,13 +1449,11 @@ router.put('/instructors/:id/approve', authenticateToken, requireRole([Role.ADMI
       select: { id: true, email: true, full_name: true, role: true, instructor_status: true },
     });
 
-    await prisma.notifications.create({
-      data: {
-        user_id: id,
-        title: 'Hồ sơ Giảng viên đã được phê duyệt! 🎉',
-        message: 'Chúc mừng bạn! Quản trị viên đã chính thức phê duyệt quyền Giảng viên của bạn.',
-        type: 'SYSTEM',
-      },
+    await createNotification({
+      userId: id,
+      title: 'Hồ sơ Giảng viên đã được phê duyệt! 🎉',
+      message: 'Chúc mừng bạn! Quản trị viên đã chính thức phê duyệt quyền Giảng viên của bạn.',
+      type: 'SYSTEM',
     });
 
     return res.json({
