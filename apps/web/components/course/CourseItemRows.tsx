@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { trackClientEvent } from '../../lib/learning-tracker';
 import {
   ArrowRight,
   Award,
@@ -81,8 +82,10 @@ export interface MaterialItem {
   uploaded_at?: string | null;
 }
 
-export function MaterialRow({ material, canManage, lessons = [], onLink, onDelete }: {
+export function MaterialRow({ material, courseId, canManage, lessons = [], onLink, onDelete }: {
   material: MaterialItem;
+  /** Có courseId thì ghi nhận MATERIAL_OPEN khi người học mở tài liệu. */
+  courseId?: string;
   canManage?: boolean;
   lessons?: LessonOption[];
   onLink?: (lessonId: string | null) => void;
@@ -90,13 +93,16 @@ export function MaterialRow({ material, canManage, lessons = [], onLink, onDelet
 }) {
   const style = MATERIAL_STYLES[materialKind(material.file_type, material.file_name, material.file_url)];
   const Icon = style.icon;
+  const trackOpen = () => {
+    if (courseId && !canManage) trackClientEvent({ event_type: 'MATERIAL_OPEN', course_id: courseId, entity_id: material.id, metadata: { file_type: style.label } });
+  };
   return (
     <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 p-3 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 transition-colors">
       <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${style.tone}`}>
         <Icon className="w-4 h-4" />
       </span>
       <div className="min-w-0 flex-1">
-        <a href={material.file_url} target="_blank" rel="noopener noreferrer" className="block text-xs font-bold text-slate-900 hover:text-brand-700 truncate" title={material.file_name}>
+        <a href={material.file_url} target="_blank" rel="noopener noreferrer" onClick={trackOpen} className="block text-xs font-bold text-slate-900 hover:text-brand-700 truncate" title={material.file_name}>
           {material.file_name}
         </a>
         <p className="text-[11px] text-slate-500">
@@ -109,6 +115,7 @@ export function MaterialRow({ material, canManage, lessons = [], onLink, onDelet
           href={material.file_url}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={trackOpen}
           className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1"
         >
           <Download className="w-3.5 h-3.5" /> Mở / tải

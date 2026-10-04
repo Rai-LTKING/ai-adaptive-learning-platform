@@ -132,6 +132,7 @@ export default function CourseCurriculum({
             <MaterialRow
               key={material.id}
               material={material}
+              courseId={courseId}
               canManage={canManage}
               lessons={lessonOptions}
               onLink={canManage ? (lessonId) => actions.onLinkMaterial(material, lessonId) : undefined}

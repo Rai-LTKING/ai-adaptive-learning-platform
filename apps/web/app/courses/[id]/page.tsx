@@ -4,6 +4,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../lib/auth-context';
+import { trackClientEvent } from '../../../lib/learning-tracker';
 import { useModal } from '../../../lib/modal-context';
 import { fetchApi } from '../../../lib/api';
 import { quizOverviewHref, type CourseQuizAvailability } from '../../../lib/course-quiz-status';
@@ -141,6 +142,9 @@ export default function CourseDetailPage() {
           if (enrollCheck.success) {
             setIsEnrolled(enrollCheck.data.isEnrolled);
             setEnrollment(enrollCheck.data.enrollment || null);
+            if (enrollCheck.data.isEnrolled && !enrollCheck.data.canManage) {
+              trackClientEvent({ event_type: 'COURSE_VIEW', course_id: courseId, entity_id: courseId });
+            }
             setQuizAvailability(enrollCheck.data.quizAvailability || {});
             setCompletedLessonIds(new Set(enrollCheck.data.completedLessonIds || []));
           }
