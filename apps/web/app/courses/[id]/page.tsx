@@ -28,6 +28,7 @@ import AssignmentSubmitModal from '../../../components/course/AssignmentSubmitMo
 import { AssignmentRow, QuizRow, type AssignmentItem, type MaterialItem, type QuizItem } from '../../../components/course/CourseItemRows';
 import type { LessonOption } from '../../../components/course/LessonPicker';
 import {
+  BarChart3,
   BookOpen,
   Users,
   PlayCircle,
@@ -51,15 +52,16 @@ import {
   CalendarClock,
   ArrowRight,
 } from 'lucide-react';
+import CourseAnalyticsTab from '../../../components/analytics/CourseAnalyticsTab';
 
-type TabKey = 'overview' | 'content' | 'tasks' | 'students' | 'grades' | 'calendar';
+type TabKey = 'overview' | 'content' | 'tasks' | 'students' | 'analytics' | 'grades' | 'calendar';
 
 /** Giữ tương thích link cũ (?tab=lessons|materials|assignments|quizzes) sau khi gộp tab. */
 function normalizeTab(value: string | null): TabKey | null {
   if (!value) return null;
   if (value === 'lessons' || value === 'materials') return 'content';
   if (value === 'assignments' || value === 'quizzes') return 'tasks';
-  return ['overview', 'content', 'tasks', 'students', 'grades', 'calendar'].includes(value) ? (value as TabKey) : null;
+  return ['overview', 'content', 'tasks', 'students', 'analytics', 'grades', 'calendar'].includes(value) ? (value as TabKey) : null;
 }
 
 const ASSIGNMENT_ACTIONS = ['submit', 'grade', 'submissions', 'view_submissions'];
@@ -389,6 +391,7 @@ export default function CourseDetailPage() {
     { key: 'content' as TabKey, label: `Nội dung khóa học (${counts.lessons} bài)`, icon: Layers },
     { key: 'tasks' as TabKey, label: `Bài tập & kiểm tra (${counts.assignments + counts.quizzes})`, icon: ClipboardCheck },
     ...(canManage ? [{ key: 'students' as TabKey, label: `Học viên (${course._count?.enrollments || 0})`, icon: Users }] : []),
+    ...(canManage ? [{ key: 'analytics' as TabKey, label: 'Phân tích học tập', icon: BarChart3 }] : []),
     ...(canManage
       ? [{ key: 'grades' as TabKey, label: 'Sổ điểm lớp học', icon: Award }]
       : isEnrolled
@@ -862,6 +865,8 @@ export default function CourseDetailPage() {
             </div>
           </div>
         )}
+
+        {activeTab === 'analytics' && canManage && <CourseAnalyticsTab courseId={courseId} />}
 
         {activeTab === 'grades' && <GradebookView courseId={courseId} courseTitle={course?.title} />}
 
