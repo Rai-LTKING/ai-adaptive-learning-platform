@@ -4,20 +4,38 @@
     {
       "name": "web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:web"],
+      "runtimeArgs": [
+        "run",
+        "dev:web"
+      ],
       "port": 3000
     },
     {
       "name": "lms-api",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:api"],
+      "runtimeArgs": [
+        "run",
+        "dev:api"
+      ],
       "port": 4000
     },
     {
       "name": "collab-service",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:collab"],
+      "runtimeArgs": [
+        "run",
+        "dev:collab"
+      ],
       "port": 5002
+    },
+    {
+      "name": "analytics-service",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:analytics"
+      ],
+      "port": 5003
     }
   ]
 }

@@ -295,6 +295,8 @@ model Users {
   grades                    Grades[]
   notifications             Notifications[]
   ai_predictions            AI_Analytics_Predictions[]
+  learning_daily_stats      Learning_Daily_Stats[]
+  course_metrics            Student_Course_Metrics[]
   adaptive_learning_paths   Adaptive_Learning_Paths[]
   flashcards                Flashcards[]
   ai_tutor_conversations    AI_Tutor_Conversations[]
@@ -406,6 +408,8 @@ model Courses {
   materials     Course_Materials[]
   quizzes       Quizzes[]
   ai_predictions AI_Analytics_Predictions[]
+  learning_daily_stats Learning_Daily_Stats[]
+  student_metrics Student_Course_Metrics[]
   adaptive_paths Adaptive_Learning_Paths[]
   ai_conversations AI_Tutor_Conversations[]
   virtual_classes Virtual_Classes[]
@@ -991,6 +995,64 @@ model Activity_Logs {
   @@index([course_id, created_at])
   @@index([user_id, course_id, created_at])
   @@map("activity_logs")
+}
+
+// Thống kê học tập theo ngày (giờ Việt Nam) của 1 sinh viên trong 1 khóa. Do analytics-service
+// cộng dồn từ sự kiện; các cột nghiệp vụ có thể dựng lại từ Activity_Logs (đối soát ban đêm),
+// riêng active_minutes và video_seconds đến từ sự kiện đo lường (ping, heartbeat).
+model Learning_Daily_Stats {
+  id                 String   @id @default(uuid())
+  user_id            String
+  course_id          String
+  date               DateTime @db.Date
+  events             Int      @default(0)
+  active_minutes     Int      @default(0)
+  video_seconds      Int      @default(0)
+  lesson_views       Int      @default(0)
+  lessons_completed  Int      @default(0)
+  materials_opened   Int      @default(0)
+  quiz_starts        Int      @default(0)
+  quiz_submits       Int      @default(0)
+  assignment_submits Int      @default(0)
+  collab_actions     Int      @default(0)
+  ai_questions       Int      @default(0)
+  updated_at         DateTime @updatedAt
+
+  user               Users    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  course             Courses  @relation(fields: [course_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, course_id, date])
+  @@index([course_id, date])
+  @@map("learning_daily_stats")
+}
+
+// Bản chụp chỉ số hiện tại của 1 sinh viên trong 1 khóa (dashboard đọc bảng này).
+model Student_Course_Metrics {
+  id                   String    @id @default(uuid())
+  user_id              String
+  course_id            String
+  engagement_score     Float     @default(0)
+  engagement_level     String    @default("LOW") @db.VarChar(10) // HIGH | MEDIUM | LOW
+  engagement_breakdown Json?
+  progress_percentage  Float     @default(0)
+  expected_progress    Float?
+  avg_score            Float?    // Điểm TB đã chấm (thang 10), giảng viên xem
+  visible_avg_score    Float?    // Chỉ gồm điểm sinh viên đã được công bố
+  on_time_rate         Float?    // Tỷ lệ nộp đúng hạn trên các bài đã tới hạn (0-1)
+  submitted_count      Int       @default(0)
+  due_count            Int       @default(0)
+  active_days_14d      Int       @default(0)
+  active_minutes_14d   Int       @default(0)
+  last_active_at       DateTime?
+  computed_at          DateTime  @default(now())
+  updated_at           DateTime  @updatedAt
+
+  user                 Users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  course               Courses   @relation(fields: [course_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, course_id])
+  @@index([course_id, engagement_score])
+  @@map("student_course_metrics")
 }
 
 model AI_Analytics_Predictions {

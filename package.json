@@ -12,6 +12,7 @@
     "dev": "npm run dev --workspaces",
     "dev:api": "npm run dev --workspace=services/lms-api",
     "dev:collab": "npm run dev --workspace=services/collab-service",
+    "dev:analytics": "npm run dev --workspace=services/analytics-service",
     "dev:web": "npm run dev --workspace=apps/web",
     "dev:code-worker": "npm run worker:code --workspace=services/lms-api",
     "build": "npm run build --workspaces",

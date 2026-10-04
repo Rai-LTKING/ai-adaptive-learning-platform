@@ -1,0 +1,45 @@
+import { config } from './env';
+import express, { NextFunction, Request, Response } from 'express';
+import cors from 'cors';
+import { prisma } from './prisma';
+import { connectRedis } from './redis';
+import { startConsumer, stopConsumer } from './consumer';
+import { bootstrap, scheduleNightly } from './jobs/nightly';
+
+const app = express();
+app.use(cors({ origin: '*' }));
+app.use(express.json({ limit: '1mb' }));
+
+app.get('/health', async (_req: Request, res: Response) => {
+  let database = 'ok';
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+  } catch {
+    database = 'unavailable';
+  }
+  res.json({ status: database === 'ok' ? 'ok' : 'degraded', service: 'analytics-service', database, timestamp: new Date().toISOString() });
+});
+
+app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  console.error('Unhandled analytics error:', err);
+  res.status(err.status || 500).json({ success: false, message: err.message || 'Lỗi máy chủ phân tích.' });
+});
+
+const server = app.listen(config.port, async () => {
+  console.log(`📊 [Analytics Service] listening on http://localhost:${config.port}`);
+  await connectRedis();
+  await bootstrap();
+  await startConsumer();
+  scheduleNightly();
+});
+
+async function shutdown() {
+  server.close();
+  await stopConsumer();
+  await prisma.$disconnect();
+  process.exit(0);
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+
+export { app };
