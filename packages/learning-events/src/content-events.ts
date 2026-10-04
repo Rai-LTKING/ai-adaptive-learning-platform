@@ -9,6 +9,7 @@ export const CONTENT_EVENT_KEYS = {
   MATERIAL_REINDEX: 'content.material.reindex',
   LESSON_UPDATED: 'content.lesson.updated',
   LESSON_DELETED: 'content.lesson.deleted',
+  COURSE_DELETED: 'content.course.deleted',
 } as const;
 export type ContentEventKey = (typeof CONTENT_EVENT_KEYS)[keyof typeof CONTENT_EVENT_KEYS];
 

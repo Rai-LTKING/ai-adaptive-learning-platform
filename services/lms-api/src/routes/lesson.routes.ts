@@ -14,7 +14,8 @@ import {
   videoHeartbeatSchema,
 } from '../modules/lesson/video-progress';
 import { loadVideoProgress } from '../modules/lesson/video-progress.service';
-import { isFirstWithin, trackEvent } from '../services/learning-events.service';
+import { isFirstWithin, publishContentEvent, trackEvent } from '../services/learning-events.service';
+import { CONTENT_EVENT_KEYS } from '@khoaluanlms/learning-events';
 
 const router = Router({ mergeParams: true });
 
@@ -129,6 +130,7 @@ router.post('/course/:courseId', authenticateToken, requireRole([Role.INSTRUCTOR
         course_id: courseId
       }
     });
+    if (lesson.content?.trim()) void publishContentEvent(CONTENT_EVENT_KEYS.LESSON_UPDATED, { course_id: courseId, lesson_id: lesson.id });
 
     return res.status(201).json({ success: true, data: { lesson } });
   } catch (error: any) {
@@ -347,6 +349,10 @@ router.put('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN])
       where: { id },
       data: updateData
     });
+    // Nội dung hoặc tiêu đề bài đổi thì đưa lại vào Qdrant (tiêu đề nằm trong ngữ cảnh của mỗi đoạn).
+    if ((content !== undefined && content !== lesson.content) || (title !== undefined && updateData.title !== lesson.title)) {
+      void publishContentEvent(CONTENT_EVENT_KEYS.LESSON_UPDATED, { course_id: lesson.course_id, lesson_id: id });
+    }
 
     return res.json({ success: true, data: { lesson: updated }, message: 'Cập nhật bài học thành công.' });
   } catch (error: any) {
@@ -373,11 +379,16 @@ router.delete('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMI
 
     // Quiz và tài liệu gắn với bài học được chuyển về mục chung của khóa thay vì bị xóa dây chuyền
     // (quiz còn lượt làm và điểm của sinh viên). Bài tập đã tự chuyển nhờ onDelete: SetNull.
+    const movedMaterials = await prisma.course_Materials.findMany({ where: { lesson_id: id }, select: { id: true } });
     await prisma.$transaction([
       prisma.quizzes.updateMany({ where: { lesson_id: id }, data: { lesson_id: null, course_id: lesson.course_id } }),
       prisma.course_Materials.updateMany({ where: { lesson_id: id }, data: { lesson_id: null, course_id: lesson.course_id } }),
       prisma.lessons.delete({ where: { id } }),
     ]);
+    void publishContentEvent(CONTENT_EVENT_KEYS.LESSON_DELETED, { course_id: lesson.course_id, lesson_id: id });
+    for (const material of movedMaterials) {
+      void publishContentEvent(CONTENT_EVENT_KEYS.MATERIAL_LESSON_CHANGED, { course_id: lesson.course_id, material_id: material.id, lesson_id: null });
+    }
 
     return res.json({ success: true, message: 'Đã xóa bài học. Bài kiểm tra, tài liệu và bài tập của bài được chuyển về mục chung của khóa học.' });
   } catch (error: any) {

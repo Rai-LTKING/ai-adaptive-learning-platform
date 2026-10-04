@@ -24,7 +24,8 @@ const port = process.env.AI_SERVICE_PORT || '8000';
 const args = ['-m', 'uvicorn', 'app.main:app', '--host', '0.0.0.0', '--port', port];
 if (!process.argv.includes('--no-reload')) args.push('--reload', '--reload-dir', 'app');
 
-const child = spawn(python, args, { cwd: serviceDir, stdio: 'inherit' });
+// Log tiếng Việt không lỗi trên console Windows dùng code page khác UTF-8.
+const child = spawn(python, args, { cwd: serviceDir, stdio: 'inherit', env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' } });
 child.on('exit', (code) => process.exit(code ?? 0));
 process.on('SIGINT', () => child.kill('SIGINT'));
 process.on('SIGTERM', () => child.kill('SIGTERM'));

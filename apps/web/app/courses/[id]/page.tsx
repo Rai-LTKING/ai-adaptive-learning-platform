@@ -360,6 +360,13 @@ export default function CourseDetailPage() {
       loadAssignments,
     ),
     onDeleteMaterial: handleDeleteMaterial,
+    onReindexMaterial: async (material) => {
+      try {
+        await fetchApi(`/courses/${courseId}/materials/${material.id}/reindex`, { method: 'POST' });
+      } catch (err: any) {
+        showAlert(err.message || 'Không thể gửi yêu cầu xử lý lại tài liệu.', 'error');
+      }
+    },
     onDeleteQuiz: handleDeleteQuiz,
     onDeleteAssignment: handleDeleteAssignment,
     onReleaseQuiz: handleReleaseQuizResults,

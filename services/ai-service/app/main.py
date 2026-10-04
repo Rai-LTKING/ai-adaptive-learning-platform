@@ -19,6 +19,8 @@ from .llm.client import llm
 from .rag import store
 from .rag.embeddings import embedder
 from .state import ModelState
+from .consumers.content_consumer import run_content_consumer
+from .routes import internal
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 log = logging.getLogger("ai-service")
@@ -40,7 +42,7 @@ async def _warm_up_models() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    background: list[asyncio.Task[Any]] = [asyncio.create_task(_warm_up_models())]
+    background: list[asyncio.Task[Any]] = [asyncio.create_task(_warm_up_models()), asyncio.create_task(run_content_consumer())]
     app.state.background = background
     yield
     for task in background:
@@ -52,6 +54,9 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="AI Service", version="0.1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+
+app.include_router(internal.router)
 
 
 @app.exception_handler(HTTPException)

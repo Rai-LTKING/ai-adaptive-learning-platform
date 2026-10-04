@@ -31,6 +31,7 @@ enum CourseLevel {
 
 enum ParsedStatus {
   PENDING
+  PROCESSING
   PROCESSED
   FAILED
 }
@@ -457,6 +458,9 @@ model Course_Materials {
   file_url      String
   file_type     String
   parsed_status ParsedStatus        @default(PENDING)
+  chunk_count   Int                 @default(0)  // Số đoạn đã đưa vào Qdrant (AI)
+  parse_error   String?             @db.Text     // Lý do không xử lý được, hiển thị cho giảng viên
+  indexed_at    DateTime?
   uploaded_at   DateTime            @default(now())
 
   course        Courses?            @relation(fields: [course_id], references: [id], onDelete: Cascade)
@@ -466,16 +470,26 @@ model Course_Materials {
   @@map("course_materials")
 }
 
+// Bản ghi các đoạn đã đưa vào Qdrant (do ai-service ghi). Nguồn là tài liệu (MATERIAL) hoặc
+// nội dung HTML của bài học (LESSON_CONTENT, material_id = null).
 model Vector_Store_Chunks {
-  id              String           @id @default(uuid())
-  material_id     String
-  qdrant_point_id String           @db.VarChar(64)
-  content_chunk   String           @db.Text
+  id              String            @id @default(uuid())
+  material_id     String?
+  lesson_id       String?
+  course_id       String?
+  source_type     String            @default("MATERIAL") @db.VarChar(20)
+  qdrant_point_id String            @db.VarChar(64)
+  content_chunk   String            @db.Text
   chunk_index     Int
+  page            Int?
+  embedding_model String?           @db.VarChar(120)
   metadata        Json?
 
-  material        Course_Materials @relation(fields: [material_id], references: [id], onDelete: Cascade)
+  material        Course_Materials? @relation(fields: [material_id], references: [id], onDelete: Cascade)
 
+  @@index([material_id])
+  @@index([lesson_id, source_type])
+  @@index([course_id])
   @@map("vector_store_chunks")
 }
 

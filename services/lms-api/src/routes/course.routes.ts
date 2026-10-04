@@ -10,6 +10,8 @@ import { createQuizVersionWithClient, ensureQuizVersion } from '../modules/quiz/
 import { regradeSubmittedAttempts } from '../modules/quiz/attempt.service';
 import { hasLearningAccess } from '../modules/quiz/availability.service';
 import { lessonLinkError } from '../modules/course/lesson-link';
+import { CONTENT_EVENT_KEYS } from '@khoaluanlms/learning-events';
+import { publishContentEvent } from '../services/learning-events.service';
 
 const router = Router();
 
@@ -249,6 +251,7 @@ router.delete('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMI
     }
 
     await prisma.courses.delete({ where: { id } });
+    void publishContentEvent(CONTENT_EVENT_KEYS.COURSE_DELETED, { course_id: id, requested_by: req.user!.id });
 
     return res.json({ success: true, message: 'Đã xóa khóa học thành công.' });
   } catch (error: any) {
@@ -295,6 +298,8 @@ router.post('/:id/materials', authenticateToken, requireRole([Role.INSTRUCTOR, R
         file_type: validated.file_type
       }
     });
+    // ai-service đưa tài liệu vào Qdrant (RAG) và báo trạng thái realtime.
+    void publishContentEvent(CONTENT_EVENT_KEYS.MATERIAL_CREATED, { course_id: id, material_id: material.id, lesson_id: material.lesson_id, requested_by: req.user!.id });
 
     return res.status(201).json({ success: true, data: { material }, message: 'Thêm tài liệu thành công.' });
   } catch (error: any) {
@@ -322,6 +327,7 @@ router.patch('/:id/materials/:materialId', authenticateToken, requireRole([Role.
       return res.status(400).json({ success: false, message: lessonError });
     }
     const updated = await prisma.course_Materials.update({ where: { id: materialId }, data: { lesson_id } });
+    void publishContentEvent(CONTENT_EVENT_KEYS.MATERIAL_LESSON_CHANGED, { course_id: id, material_id: materialId, lesson_id });
     return res.json({ success: true, message: lesson_id ? 'Đã gắn tài liệu vào bài học.' : 'Đã chuyển tài liệu về mục chung của khóa học.', data: { material: updated } });
   } catch (error: any) {
     if (error instanceof z.ZodError) {
@@ -331,11 +337,37 @@ router.patch('/:id/materials/:materialId', authenticateToken, requireRole([Role.
   }
 });
 
+async function findManagedMaterial(courseId: string, materialId: string, user: NonNullable<AuthenticatedRequest['user']>) {
+  const material = await prisma.course_Materials.findUnique({ where: { id: materialId }, include: { course: { select: { instructor_id: true } } } });
+  if (!material || material.course_id !== courseId) return { error: 404 as const };
+  if (user.role === Role.INSTRUCTOR && material.course?.instructor_id !== user.id) return { error: 403 as const };
+  return { material };
+}
+
 router.delete('/:id/materials/:materialId', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
   try {
-    const { materialId } = req.params;
+    const { id, materialId } = req.params;
+    const found = await findManagedMaterial(id, materialId, req.user!);
+    if (found.error === 404) return res.status(404).json({ success: false, message: 'Tài liệu không tồn tại trong khóa học này.' });
+    if (found.error === 403) return res.status(403).json({ success: false, message: 'Bạn không có quyền xóa tài liệu của khóa học này.' });
     await prisma.course_Materials.delete({ where: { id: materialId } });
+    void publishContentEvent(CONTENT_EVENT_KEYS.MATERIAL_DELETED, { course_id: id, material_id: materialId });
     return res.json({ success: true, message: 'Đã xóa tài liệu.' });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Xử lý lại tài liệu cho AI (ví dụ sau khi lỗi tải file hoặc đổi model embedding)
+router.post('/:id/materials/:materialId/reindex', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id, materialId } = req.params;
+    const found = await findManagedMaterial(id, materialId, req.user!);
+    if (found.error === 404) return res.status(404).json({ success: false, message: 'Tài liệu không tồn tại trong khóa học này.' });
+    if (found.error === 403) return res.status(403).json({ success: false, message: 'Bạn không có quyền xử lý tài liệu của khóa học này.' });
+    const material = await prisma.course_Materials.update({ where: { id: materialId }, data: { parsed_status: 'PENDING', parse_error: null } });
+    void publishContentEvent(CONTENT_EVENT_KEYS.MATERIAL_REINDEX, { course_id: id, material_id: materialId, lesson_id: material.lesson_id, requested_by: req.user!.id });
+    return res.status(202).json({ success: true, message: 'Đã gửi yêu cầu xử lý lại tài liệu.', data: { material } });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }
