@@ -37,6 +37,18 @@ sau đó đặt `LLM_MODEL_CHAT` / `LLM_MODEL_FAST` trong `.env`.
 
 > Proxy là dịch vụ công cộng của bên thứ ba: ai-service không gửi họ tên, email, MSSV của sinh viên lên LLM.
 
+## Dữ liệu OULAD (mô hình dự đoán nguy cơ)
+
+```bash
+.venv/Scripts/python -m ml.download_oulad     # tải từ UCI ML Repository #349 vào ml/data/raw (gitignore)
+.venv/Scripts/python -m ml.build_dataset      # feature tại mốc 28/56/84 ngày -> ml/data/processed/*.parquet
+```
+
+- `ml/features.py`: bộ feature dùng chung cho OULAD và LMS (cùng công thức lúc huấn luyện và lúc dự đoán).
+- `ml/oulad.py`: dựng số liệu tại mỗi mốc, chỉ dùng dữ liệu trước mốc; loại sinh viên đã rút trước mốc.
+- `ml/reports/oulad_dataset.md`: báo cáo thống kê, tỷ lệ nhãn, tín hiệu từng feature (đưa vào khóa luận).
+- Không dùng thông tin nhân khẩu học (đạo đức + LMS không thu thập).
+
 ## Kiểm thử
 
 ```bash
