@@ -99,6 +99,20 @@ npm run dev:web
 
 ---
 
+### Bước 6 (Tuần 10): Collab, Learning Analytics và AI Service
+Hạ tầng Redis, RabbitMQ, Qdrant khởi động cùng PostgreSQL bằng `docker/docker-compose.yml`
+(`docker compose -f docker/docker-compose.yml --env-file .env up -d`). Mỗi service một Terminal:
+```powershell
+npm run dev:collab      # Socket.IO realtime, cổng 5002
+npm run dev:analytics   # Learning Analytics (RabbitMQ consumer + API dashboard), cổng 5003
+npm run dev:ai          # FastAPI ai-service, cổng 8000 (cài đặt lần đầu: services/ai-service/README.md)
+```
+- Dữ liệu demo cho dashboard: `npm run seed:analytics-demo` (khóa `DEMO-LA`, 24 sinh viên ảo; xóa: `npm run seed:analytics-demo:reset`).
+- Đưa toàn bộ tài liệu, bài học hiện có vào Qdrant: `POST http://127.0.0.1:8000/internal/reindex` với header `X-Internal-Token` = `INTERNAL_SERVICE_TOKEN`.
+- Chọn model LLM qua proxy: `cd services/ai-service && .venv/Scripts/python -m scripts.check_llm`.
+
+---
+
 ## 🎯 4. KỊCH BẢN THỰC HÀNH & THUYẾT MINH DEMO (TESTING SCENARIOS)
 
 ### Kịch bản 1: Thử nghiệm Sinh viên học bài và làm Quiz (Tuần 4 - 6)
