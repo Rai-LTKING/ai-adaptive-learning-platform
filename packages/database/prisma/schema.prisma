@@ -969,9 +969,15 @@ model Lesson_Video_Progress {
 // 6. LEARNING ANALYTICS & AI PREDICTIONS
 // -------------------------------------------------------------
 
+// Nhật ký hành vi học tập (rút gọn từ xAPI). Được analytics-service ghi theo lô từ
+// RabbitMQ; event_id là khóa chống trùng khi publisher phải ghi thẳng DB (fallback).
 model Activity_Logs {
   id          String   @id @default(uuid())
+  event_id    String?  @unique
   user_id     String
+  course_id   String?
+  actor_role  String?  @db.VarChar(20)
+  source      String?  @db.VarChar(30)
   event_type  String   @db.VarChar(50)
   entity_type String   @db.VarChar(50)
   entity_id   String?
@@ -982,6 +988,8 @@ model Activity_Logs {
 
   @@index([user_id, created_at])
   @@index([event_type, created_at])
+  @@index([course_id, created_at])
+  @@index([user_id, course_id, created_at])
   @@map("activity_logs")
 }
 
