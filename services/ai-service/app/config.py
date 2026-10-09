@@ -74,6 +74,12 @@ class Settings(BaseSettings):
     embedding_cache_dir: str | None = None
     embedding_batch_size: int = 16
 
+    # Ngưỡng "có nguồn liên quan" của RAG (hiệu chỉnh bằng `python -m eval.eval_retrieval`).
+    rag_min_dense: float = 0.78
+    rag_strong_dense: float = 0.805
+    rag_min_bm25: float = 9.0
+    rag_tail_gap: float = 0.03
+
     # Giới hạn xử lý tài liệu
     ingest_max_file_mb: int = 30
     ingest_max_pages: int = 300

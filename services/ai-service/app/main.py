@@ -13,17 +13,20 @@ from fastapi.responses import JSONResponse
 from fastapi.exceptions import HTTPException
 from sqlalchemy import text
 
-from . import db, realtime
+from . import db, events, realtime
 from .config import get_settings
 from .llm.client import llm
 from .rag import store
 from .rag.embeddings import embedder
 from .state import ModelState
 from .consumers.content_consumer import run_content_consumer
-from .routes import internal
+from .routes import internal, search
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 log = logging.getLogger("ai-service")
+# Thư viện HTTP (Qdrant, HuggingFace, OpenAI) log mọi request ở mức INFO: chỉ giữ cảnh báo.
+for noisy in ("httpx", "httpcore", "huggingface_hub"):
+    logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
 async def _warm_up_models() -> None:
@@ -49,6 +52,7 @@ async def lifespan(app: FastAPI):
         task.cancel()
     await store.close()
     await realtime.close()
+    await events.close()
     await db.dispose()
 
 
@@ -57,6 +61,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 
 
 app.include_router(internal.router)
+app.include_router(search.router)
 
 
 @app.exception_handler(HTTPException)
