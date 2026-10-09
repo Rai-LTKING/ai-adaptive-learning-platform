@@ -6,7 +6,7 @@
     "dev": "next dev -p 3000",
     "prebuild": "npm run build --workspace=@khoaluanlms/quiz-domain",
     "build": "next build",
-    "test": "node --experimental-strip-types --test lib/api.test.ts lib/quiz-types.test.ts lib/quiz-options.test.ts lib/quiz-builder-validation.test.ts lib/quiz-attempt-groups.test.ts lib/quiz-attempt-review.test.ts lib/course-quiz-status.test.ts lib/code-test-csv.test.ts lib/code-grading-status.test.ts lib/quiz-template-copy.test.ts lib/grade-import.test.ts lib/quiz-integrity.test.ts lib/lesson-video.test.ts lib/course-structure.test.ts lib/learning-presence.test.ts lib/analytics-format.test.ts lib/ai-format.test.ts",
+    "test": "node --experimental-strip-types --test lib/api.test.ts lib/quiz-types.test.ts lib/quiz-options.test.ts lib/quiz-builder-validation.test.ts lib/quiz-attempt-groups.test.ts lib/quiz-attempt-review.test.ts lib/course-quiz-status.test.ts lib/code-test-csv.test.ts lib/code-grading-status.test.ts lib/quiz-template-copy.test.ts lib/grade-import.test.ts lib/quiz-integrity.test.ts lib/lesson-video.test.ts lib/course-structure.test.ts lib/learning-presence.test.ts lib/analytics-format.test.ts lib/ai-format.test.ts lib/ai-tutor.test.ts",
     "start": "next start -p 3000",
     "lint": "next lint"
   },

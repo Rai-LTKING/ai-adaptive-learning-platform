@@ -35,6 +35,8 @@ export default function FloatingChatBubble() {
   const [isTyping, setIsTyping] = useState(false);
   const [typingUser, setTypingUser] = useState<string | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
+  // Panel AI Tutor chiếm cạnh phải trang học: ẩn bong bóng để không che ô nhập câu hỏi.
+  const [aiTutorOpen, setAiTutorOpen] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<any>(null);
@@ -232,9 +234,15 @@ export default function FloatingChatBubble() {
   // page (/workspaces) has no chat of its own, so the bubble stays there.
   // Checked after all hooks have run, so hook call order stays stable across route
   // changes while this component remains mounted in the root layout.
+  useEffect(() => {
+    const onTutor = (event: Event) => setAiTutorOpen(Boolean((event as CustomEvent<boolean>).detail));
+    window.addEventListener('lms:ai-tutor-open', onTutor);
+    return () => window.removeEventListener('lms:ai-tutor-open', onTutor);
+  }, []);
+
   const isOnMessagesPage = pathname?.startsWith('/messages');
   const isOnWorkspaceDetailPage = /^\/workspaces\/[^/]+/.test(pathname || '');
-  if (!user || isOnMessagesPage || isOnWorkspaceDetailPage) return null;
+  if (!user || isOnMessagesPage || isOnWorkspaceDetailPage || aiTutorOpen) return null;
 
   return (
     <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">

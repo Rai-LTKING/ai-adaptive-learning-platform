@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useAuth } from '../../../../lib/auth-context';
 import { useLearningPresence } from '../../../../lib/learning-tracker';
 import CourseSearchBox from '../../../../components/ai/CourseSearchBox';
+import AiTutorPanel from '../../../../components/ai/AiTutorPanel';
 import { useModal } from '../../../../lib/modal-context';
 import { fetchApi } from '../../../../lib/api';
 import { getCourseQuizDisplay, quizOverviewHref, type CourseQuizAvailability } from '../../../../lib/course-quiz-status';
@@ -656,6 +657,18 @@ export default function CourseLearnPage() {
             )}
           </div>
         </main>
+
+        {hasFullAccess && (
+          <AiTutorPanel
+            courseId={courseId}
+            lessonId={activeLessonId || null}
+            lessonTitle={activeLesson?.title ?? null}
+            onOpenLesson={(id) => {
+              const lesson = lessons.find((item: any) => item.id === id);
+              if (lesson) selectLesson(lesson);
+            }}
+          />
+        )}
       </div>
 
       {submitTarget && (

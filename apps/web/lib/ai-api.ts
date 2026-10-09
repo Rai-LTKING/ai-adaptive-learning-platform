@@ -4,12 +4,12 @@ export const AI_BASE_URL = process.env.NEXT_PUBLIC_AI_URL || 'http://localhost:8
 
 const SESSION_EXPIRED_MESSAGE = 'Token không hợp lệ hoặc đã hết hạn.';
 
-function authHeaders(extra?: HeadersInit): Record<string, string> {
+export function authHeaders(extra?: HeadersInit): Record<string, string> {
   const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
   return { 'Content-Type': 'application/json', ...(extra as Record<string, string>), ...(token ? { Authorization: `Bearer ${token}` } : {}) };
 }
 
-function handleSessionExpiry(status: number, message?: string) {
+export function handleSessionExpiry(status: number, message?: string) {
   if (status === 403 && message === SESSION_EXPIRED_MESSAGE && typeof window !== 'undefined') {
     localStorage.removeItem('lms_token');
     localStorage.removeItem('lms_refresh');
