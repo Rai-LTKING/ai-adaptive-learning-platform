@@ -880,7 +880,7 @@ export default function CourseDetailPage() {
           </div>
         )}
 
-        {activeTab === 'analytics' && canManage && <CourseAnalyticsTab courseId={courseId} />}
+        {activeTab === 'analytics' && canManage && <CourseAnalyticsTab courseId={courseId} courseTitle={course?.title ?? ''} />}
 
         {activeTab === 'grades' && <GradebookView courseId={courseId} courseTitle={course?.title} />}
 

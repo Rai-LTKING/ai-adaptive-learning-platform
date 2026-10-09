@@ -9,6 +9,7 @@ import type { DailyPoint, FeedItem, ScorePoint, StudentInfo, StudentMetrics } fr
 import { EngagementBadge, EngagementBreakdown, ProgressMeter } from './AnalyticsParts';
 import { DailyMinutesChart, ScoreTrendChart } from './AnalyticsCharts';
 import LiveActivityFeed from './LiveActivityFeed';
+import StudentRiskPanel from './StudentRiskPanel';
 
 interface StudentDetail {
   student: StudentInfo;
@@ -20,10 +21,13 @@ interface StudentDetail {
 }
 
 /** Chi tiết 1 sinh viên cho giảng viên. `version` đổi khi có cập nhật realtime để tải lại. */
-export default function StudentAnalyticsDrawer({ courseId, studentId, version, online, onClose }: {
+export default function StudentAnalyticsDrawer({ courseId, courseTitle, studentId, version, riskVersion, online, onClose }: {
   courseId: string;
+  courseTitle: string;
   studentId: string;
   version: string | undefined;
+  /** Đổi khi có can thiệp mới (kể cả của giảng viên khác) để tải lại lịch sử xử lý. */
+  riskVersion: string;
   online: boolean;
   onClose: () => void;
 }) {
@@ -74,6 +78,15 @@ export default function StudentAnalyticsDrawer({ courseId, studentId, version, o
         {error && <p className="m-5 p-4 rounded-2xl bg-white border border-slate-200 text-xs text-slate-600">{error}</p>}
         {detail && (
           <div className="p-5 space-y-4">
+            <StudentRiskPanel
+              courseId={courseId}
+              courseTitle={courseTitle}
+              studentId={studentId}
+              studentName={detail.student.full_name}
+              metrics={m ?? null}
+              version={riskVersion}
+            />
+
             <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-black text-slate-900 flex items-center gap-1.5"><Gauge className="w-4 h-4 text-brand-600" /> Engagement 14 ngày</h3>

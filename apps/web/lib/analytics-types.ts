@@ -9,6 +9,15 @@ export interface EngagementComponent {
   detail: string;
 }
 
+export type RiskLevel = 'HIGH' | 'MEDIUM' | 'LOW';
+
+export interface RiskFactor {
+  code: string;
+  feature: string | null;
+  text: string;
+  severity: number;
+}
+
 export interface StudentMetrics {
   id: string;
   user_id: string;
@@ -27,6 +36,13 @@ export interface StudentMetrics {
   last_active_at: string | null;
   computed_at: string;
   updated_at: string;
+  /** Chỉ có trong API của giảng viên / admin (sinh viên không bao giờ nhận các trường nguy cơ). */
+  dropout_risk?: number | null;
+  performance_risk?: number | null;
+  risk_level?: RiskLevel | null;
+  risk_factors?: RiskFactor[] | null;
+  risk_updated_at?: string | null;
+  projected_completion?: number | null;
 }
 
 export interface StudentInfo {
@@ -55,6 +71,7 @@ export interface CourseKpi {
   completionRate: number;
   avgEngagement: number;
   engagementDistribution: Record<EngagementLevel, number>;
+  riskDistribution?: Record<RiskLevel | 'INSUFFICIENT', number>;
   behindSchedule: number;
   onTimeRate: number | null;
   avgScore: number | null;
@@ -102,3 +119,45 @@ export interface ScorePoint { title: string; type: string; graded_at: string; sc
 export interface DeadlineItem { type: 'ASSIGNMENT' | 'QUIZ'; id: string; title: string; due_date: string }
 
 export interface ClassAverage { students: number; progress_percentage: number; engagement_score: number; active_minutes_14d: number }
+
+export interface RiskStudentUpdate {
+  user_id: string;
+  risk_level: RiskLevel | null;
+  previous_level: RiskLevel | null;
+  dropout_risk: number | null;
+  performance_risk: number | null;
+  risk_factors: RiskFactor[];
+  projected_completion: number | null;
+  prediction_id: string | null;
+  risk_updated_at: string;
+}
+
+/** Sự kiện `risk:updated` từ ai-service (room giảng viên của khóa). */
+export interface RiskUpdateEvent {
+  courseId: string;
+  computed_at: string;
+  model_version: string;
+  partial: boolean;
+  summary: Record<RiskLevel | 'INSUFFICIENT', number>;
+  students: RiskStudentUpdate[];
+}
+
+export type InterventionAction = 'REMINDER_SENT' | 'CONTACTED' | 'DISMISSED' | 'NOTE';
+
+export interface RiskIntervention {
+  id: string;
+  action: InterventionAction;
+  note: string | null;
+  created_at: string;
+  instructor: { id: string; full_name: string };
+}
+
+export interface RiskHistoryPoint {
+  id: string;
+  computed_at: string;
+  risk_level: RiskLevel;
+  dropout_risk_score: number;
+  performance_risk_score: number | null;
+  cutoff_day: number | null;
+  top_factors: RiskFactor[] | null;
+}

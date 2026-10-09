@@ -1,10 +1,11 @@
 'use client';
 
 import React from 'react';
-import { AlertTriangle, Clock3, type LucideIcon } from 'lucide-react';
+import { AlertOctagon, AlertTriangle, Clock3, HelpCircle, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { CHART, ENGAGEMENT_LEVEL_COLOR } from './chart-theme';
 import { ENGAGEMENT_COMPONENT_LABEL, ENGAGEMENT_LEVEL_LABEL } from '../../lib/analytics-format';
-import type { EngagementComponent, EngagementLevel } from '../../lib/analytics-types';
+import type { EngagementComponent, EngagementLevel, RiskFactor, RiskLevel } from '../../lib/analytics-types';
+import { RISK_LABEL, visibleFactors } from '../../lib/risk-format';
 
 export function Card({ title, icon: Icon, action, children, className = '' }: {
   title?: React.ReactNode;
@@ -149,5 +150,29 @@ export function ChartTooltipBox({ title, rows }: { title: React.ReactNode; rows:
         </p>
       ))}
     </div>
+  );
+}
+
+const RISK_STYLE: Record<RiskLevel, { icon: LucideIcon; color: string }> = {
+  HIGH: { icon: AlertOctagon, color: CHART.status.critical },
+  MEDIUM: { icon: AlertTriangle, color: CHART.status.warning },
+  LOW: { icon: ShieldCheck, color: CHART.status.good },
+};
+
+/** Mức nguy cơ: màu trạng thái luôn đi kèm biểu tượng + nhãn; rê chuột xem lý do. */
+export function RiskBadge({ level, factors, compact }: { level: RiskLevel | null | undefined; factors?: RiskFactor[] | null; compact?: boolean }) {
+  if (!level) {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400 whitespace-nowrap" title="Sinh viên học dưới 7 ngày hoặc chưa được tính">
+        <HelpCircle className="w-3.5 h-3.5" /> {compact ? '—' : 'Chưa đủ dữ liệu'}
+      </span>
+    );
+  }
+  const { icon: Icon, color } = RISK_STYLE[level];
+  const reasons = visibleFactors(factors).map((f) => `• ${f.text}`).join('\n');
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-800 whitespace-nowrap" title={reasons || undefined}>
+      <Icon className="w-3.5 h-3.5" style={{ color }} /> {RISK_LABEL[level]}
+    </span>
   );
 }

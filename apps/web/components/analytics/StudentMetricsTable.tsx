@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Search } from 'lucide-react';
 import { CHART } from './chart-theme';
-import { EngagementBadge, ProgressMeter, WarningTag } from './AnalyticsParts';
+import { EngagementBadge, ProgressMeter, RiskBadge, WarningTag } from './AnalyticsParts';
 import {
   INACTIVE_DAYS_THRESHOLD, StudentFilter, StudentSortKey, filterStudentRows, formatMinutes, formatRelativeTime, sortStudentRows,
 } from '../../lib/analytics-format';
@@ -12,20 +12,27 @@ import type { StudentRow } from '../../lib/analytics-types';
 const FILTERS: Array<{ key: StudentFilter; label: string }> = [
   { key: 'all', label: 'Tất cả' },
   { key: 'online', label: 'Đang học' },
+  { key: 'risk', label: 'Cần chú ý' },
+  { key: 'risk_high', label: 'Nguy cơ cao' },
   { key: 'low', label: 'Engagement thấp' },
   { key: 'behind', label: 'Chậm tiến độ' },
   { key: 'inactive', label: `Không học ≥ ${INACTIVE_DAYS_THRESHOLD} ngày` },
 ];
 
-export default function StudentMetricsTable({ rows, onlineIds, flashing, onSelect }: {
+export default function StudentMetricsTable({ rows, onlineIds, flashing, onSelect, filter, onFilterChange }: {
   rows: StudentRow[];
   onlineIds: Set<string>;
   flashing: Set<string>;
   onSelect: (studentId: string) => void;
+  /** Bộ lọc do trang cha điều khiển (ví dụ mở từ thông báo cảnh báo nguy cơ). */
+  filter: StudentFilter;
+  onFilterChange: (filter: StudentFilter) => void;
 }) {
-  const [filter, setFilter] = useState<StudentFilter>('all');
+  const setFilter = onFilterChange;
   const [search, setSearch] = useState('');
-  const [sort, setSort] = useState<{ key: StudentSortKey; direction: 'asc' | 'desc' }>({ key: 'engagement', direction: 'asc' });
+  const [sort, setSort] = useState<{ key: StudentSortKey; direction: 'asc' | 'desc' }>(
+    filter === 'risk' || filter === 'risk_high' ? { key: 'risk', direction: 'desc' } : { key: 'engagement', direction: 'asc' },
+  );
 
   const visible = useMemo(
     () => sortStudentRows(filterStudentRows(rows, filter, onlineIds, search), sort.key, sort.direction),
@@ -77,6 +84,7 @@ export default function StudentMetricsTable({ rows, onlineIds, flashing, onSelec
           <thead className="bg-slate-50 text-slate-600 font-bold text-[11px] border-b border-slate-200 whitespace-nowrap">
             <tr>
               {header('name', 'Sinh viên')}
+              {header('risk', 'Nguy cơ')}
               {header('progress', 'Tiến độ')}
               {header('engagement', 'Engagement')}
               <th className="py-3 px-3 text-right">Học 14 ngày</th>
@@ -88,7 +96,7 @@ export default function StudentMetricsTable({ rows, onlineIds, flashing, onSelec
           </thead>
           <tbody className="divide-y divide-slate-100">
             {visible.length === 0 ? (
-              <tr><td colSpan={8} className="py-10 text-center text-slate-400">Không có sinh viên phù hợp.</td></tr>
+              <tr><td colSpan={9} className="py-10 text-center text-slate-400">Không có sinh viên phù hợp.</td></tr>
             ) : visible.map((row) => {
               const m = row.metrics;
               const online = onlineIds.has(row.student.id);
@@ -113,6 +121,7 @@ export default function StudentMetricsTable({ rows, onlineIds, flashing, onSelec
                       </span>
                     </div>
                   </td>
+                  <td className="py-2.5 px-3"><RiskBadge level={m?.risk_level} factors={m?.risk_factors} compact /></td>
                   <td className="py-2.5 px-3">
                     <div className="flex items-center gap-2">
                       <ProgressMeter value={row.progress_percentage} expected={m?.expected_progress} compact />

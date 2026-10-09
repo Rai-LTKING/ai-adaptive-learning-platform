@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSocket } from './socket-context';
 import { fetchAnalytics } from './analytics-api';
 import { mergeStudentRow, prependFeed } from './analytics-format';
-import type { CourseKpi, FeedItem, HeatmapCell, LessonFunnelRow, PresenceState, StudentMetrics, StudentRow } from './analytics-types';
+import { applyRiskUpdate } from './risk-format';
+import type { CourseKpi, FeedItem, HeatmapCell, LessonFunnelRow, PresenceState, RiskUpdateEvent, StudentMetrics, StudentRow } from './analytics-types';
 
 const FLASH_MS = 2500;
 const FUNNEL_REFRESH_MS = 15_000;
@@ -23,6 +24,7 @@ export function useCourseAnalytics(courseId: string, enabled: boolean) {
   const [heatmap, setHeatmap] = useState<HeatmapCell[]>([]);
   const [presence, setPresence] = useState<PresenceState | null>(null);
   const [flashing, setFlashing] = useState<Set<string>>(new Set());
+  const [interventionTick, setInterventionTick] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const funnelTimer = useRef<number | null>(null);
@@ -93,6 +95,16 @@ export function useCourseAnalytics(courseId: string, enabled: boolean) {
       if (data.courseId !== courseId) return;
       setKpi((prev) => (prev && new Date(prev.updated_at) > new Date(data.updated_at) ? prev : data));
     };
+    // ai-service tính lại nguy cơ (ban đêm, nút "Tính lại", sau khi chấm điểm).
+    // Thẻ KPI nguy cơ suy ra từ bảng nên chỉ cần vá bảng.
+    const onRisk = (data: RiskUpdateEvent) => {
+      if (data.courseId !== courseId) return;
+      setStudents((rows) => applyRiskUpdate(rows, data).rows);
+      data.students.filter((s) => s.risk_level !== s.previous_level).forEach((s) => flash(s.user_id));
+    };
+    const onIntervention = (data: { courseId: string; userId: string }) => {
+      if (data.courseId === courseId) setInterventionTick((tick) => ({ ...tick, [data.userId]: (tick[data.userId] ?? 0) + 1 }));
+    };
     const onActivity = (data: FeedItem) => {
       if (data.courseId !== courseId) return;
       setFeed((items) => prependFeed(items, data));
@@ -103,6 +115,8 @@ export function useCourseAnalytics(courseId: string, enabled: boolean) {
     socket.on('analytics:student_updated', onStudent);
     socket.on('analytics:student_removed', onRemoved);
     socket.on('analytics:course_kpi', onKpi);
+    socket.on('risk:updated', onRisk);
+    socket.on('risk:intervention', onIntervention);
     socket.on('analytics:activity', onActivity);
     socket.emit('join_course_analytics', { courseId }, (res: { success: boolean; presence?: PresenceState }) => {
       if (res?.success && res.presence) setPresence(res.presence);
@@ -114,6 +128,8 @@ export function useCourseAnalytics(courseId: string, enabled: boolean) {
       socket.off('analytics:student_updated', onStudent);
       socket.off('analytics:student_removed', onRemoved);
       socket.off('analytics:course_kpi', onKpi);
+      socket.off('risk:updated', onRisk);
+      socket.off('risk:intervention', onIntervention);
       socket.off('analytics:activity', onActivity);
       if (funnelTimer.current) {
         window.clearTimeout(funnelTimer.current);
@@ -130,10 +146,10 @@ export function useCourseAnalytics(courseId: string, enabled: boolean) {
   }, [isConnected, enabled, load]);
 
   const recompute = useCallback(async () => {
-    const result = await fetchAnalytics<{ recomputed: number }>(`/courses/${courseId}/recompute`, { method: 'POST' });
+    const result = await fetchAnalytics<{ recomputed: number; risk: { summary?: Record<string, number> } | null }>(`/courses/${courseId}/recompute`, { method: 'POST' });
     await load();
     return result;
   }, [courseId, load]);
 
-  return { kpi, students, feed, lessons, heatmap, presence, flashing, loading, error, isLive: isConnected, reload: load, recompute };
+  return { kpi, students, feed, lessons, heatmap, presence, flashing, loading, error, isLive: isConnected, reload: load, recompute, interventionTick };
 }

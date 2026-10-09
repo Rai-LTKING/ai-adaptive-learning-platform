@@ -1,4 +1,5 @@
 import type { EngagementLevel, FeedItem, StudentRow } from './analytics-types';
+import { riskScore } from './risk-format.ts';
 
 export const ENGAGEMENT_LEVEL_LABEL: Record<EngagementLevel, string> = { HIGH: 'Cao', MEDIUM: 'Trung bình', LOW: 'Thấp' };
 
@@ -76,8 +77,8 @@ export function prependFeed(items: FeedItem[], item: FeedItem, cap = 50): FeedIt
     .slice(0, cap);
 }
 
-export type StudentSortKey = 'name' | 'progress' | 'engagement' | 'last_active' | 'score';
-export type StudentFilter = 'all' | 'online' | 'low' | 'behind' | 'inactive';
+export type StudentSortKey = 'name' | 'progress' | 'engagement' | 'last_active' | 'score' | 'risk';
+export type StudentFilter = 'all' | 'online' | 'risk' | 'risk_high' | 'low' | 'behind' | 'inactive';
 
 export const INACTIVE_DAYS_THRESHOLD = 7;
 
@@ -87,6 +88,8 @@ export function filterStudentRows(rows: StudentRow[], filter: StudentFilter, onl
     if (query && !`${row.student.full_name} ${row.student.student_code ?? ''}`.toLowerCase().includes(query)) return false;
     switch (filter) {
       case 'online': return onlineIds.has(row.student.id);
+      case 'risk': return row.metrics?.risk_level === 'HIGH' || row.metrics?.risk_level === 'MEDIUM';
+      case 'risk_high': return row.metrics?.risk_level === 'HIGH';
       case 'low': return (row.metrics?.engagement_level ?? 'LOW') === 'LOW';
       case 'behind': return row.behind_schedule;
       case 'inactive': return row.inactive_days === null || row.inactive_days >= INACTIVE_DAYS_THRESHOLD;
@@ -103,6 +106,7 @@ export function sortStudentRows(rows: StudentRow[], key: StudentSortKey, directi
       case 'engagement': return row.metrics?.engagement_score ?? -1;
       case 'last_active': return timestamp(row.metrics?.last_active_at);
       case 'score': return row.metrics?.avg_score ?? -1;
+      case 'risk': return riskScore(row);
     }
   };
   const sign = direction === 'asc' ? 1 : -1;
