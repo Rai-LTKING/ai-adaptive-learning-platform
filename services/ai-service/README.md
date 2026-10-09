@@ -78,8 +78,12 @@ npm run ai:check                                   # kiểm tra provider, model 
 ### Bước 6 — Chạy service
 
 ```bash
-npm run dev:ai        # ở thư mục gốc, cổng 8000, tự reload khi sửa code trong app/
+npm run dev:ai        # ở thư mục gốc, cổng 8000
 ```
+
+Sửa code Python trong `app/`: Linux/macOS tự reload; **Windows mặc định không reload** (uvicorn reload bị treo với
+Python bản Microsoft Store) — nhấn Ctrl+C rồi chạy lại, hoặc thử `npm run dev:ai -- --reload`.
+Đổi model / key trong `.env` thì luôn có hiệu lực ngay, không cần chạy lại.
 
 Lần chạy đầu sẽ tải model embedding vào `EMBEDDING_CACHE_DIR` (vài phút). Kiểm tra:
 

@@ -18,7 +18,15 @@ export function aiPython() {
   return python;
 }
 
-/** Chạy Python của ai-service; log tiếng Việt không lỗi trên console Windows dùng code page khác UTF-8. */
+/**
+ * Chạy Python của ai-service (dùng chung console); log tiếng Việt không lỗi trên console Windows
+ * dùng code page khác UTF-8.
+ *
+ * Ctrl+C: Python ở cùng console / process group nên tự nhận tín hiệu — Node không chuyển tiếp hay
+ * kill tiến trình con. Quan trọng với `uvicorn --reload` trên Windows: khi reload, uvicorn phát
+ * CTRL_C_EVENT cho cả console để dừng worker cũ; nếu Node kill tiến trình con khi nhận tín hiệu này,
+ * cả service sẽ tắt hẳn thay vì khởi động lại.
+ */
 export function runAiPython(args) {
   const child = spawn(aiPython(), args, {
     cwd: serviceDir,
@@ -26,7 +34,7 @@ export function runAiPython(args) {
     env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
   });
   child.on('exit', (code) => process.exit(code ?? 0));
-  process.on('SIGINT', () => child.kill('SIGINT'));
+  process.on('SIGINT', () => {});
   process.on('SIGTERM', () => child.kill('SIGTERM'));
   return child;
 }
