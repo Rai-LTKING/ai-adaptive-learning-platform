@@ -19,7 +19,7 @@ from ..config import get_settings
 from ..deps.access import accessible_course_ids, course_titles, require_course_access
 from ..deps.auth import CurrentUser, current_user
 from ..rag.retrieve import Hit, relevant_hits, retrieve
-from ..rag.snippets import make_snippet, query_terms
+from ..rag.snippets import highlight_terms, make_snippet, query_terms
 from ..state import ModelState
 from ..usage import log_usage
 
@@ -96,7 +96,7 @@ async def search(
         results = json.loads(cached)
     else:
         hits = await retrieve(query, course_ids, lesson_id=lesson_id, limit=limit * 4, candidates=40)
-        results = group_results(hits, query_terms(query), await course_titles(course_ids), limit)
+        results = group_results(hits, highlight_terms(query), await course_titles(course_ids), limit)
         try:
             await _cache().set(cache_key, json.dumps(results), ex=CACHE_TTL_S)
         except Exception:  # noqa: BLE001

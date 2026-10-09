@@ -9,6 +9,8 @@ STOPWORDS = {
     "là", "gì", "của", "và", "các", "những", "cho", "trong", "với", "được", "có", "không", "thì", "này", "đó",
     "một", "như", "về", "để", "khi", "nào", "sao", "bao", "nhiêu", "hãy", "giúp", "em", "tôi", "mình", "bạn",
     "ra", "vào", "từ", "theo", "nên", "cần", "làm", "thế", "vậy", "hay", "hoặc", "the", "a", "an", "of", "is", "what",
+    "bởi", "quá", "nhiều", "bị", "rất", "lại", "đã", "sẽ", "đang", "cũng", "hơn", "mỗi", "phải", "sự", "việc", "điều",
+    "người", "khác", "thể", "dùng", "trên", "dưới", "cách", "ai", "đâu", "nhau", "mà", "nếu", "vì",
 }
 _WORD = re.compile(r"[\w\-\.\+#]+", re.UNICODE)
 
@@ -32,6 +34,28 @@ def query_terms(query: str) -> list[str]:
         if len(word) >= 2 and word not in STOPWORDS and word not in terms:
             terms.append(word)
     return terms
+
+
+def highlight_terms(query: str) -> list[str]:
+    """Cụm để tô sáng. Âm tiết tiếng Việt ngắn ("báo", "viên") xuất hiện khắp nơi nên ưu tiên cụm
+    2 từ liên tiếp của câu hỏi; từ đơn chỉ tô khi đủ đặc trưng (>= 4 ký tự, có số hoặc viết hoa như LRS)."""
+    words = [w.strip(".-") for w in _WORD.findall(unicodedata.normalize("NFC", query))]
+    words = [w for w in words if w]
+    phrases: list[str] = []
+    for first, second in zip(words, words[1:]):
+        if first.lower() in STOPWORDS or second.lower() in STOPWORDS:
+            continue
+        phrase = f"{first} {second}".lower()
+        if phrase not in phrases:
+            phrases.append(phrase)
+    for word in words:
+        lower = word.lower()
+        acronym = word.isupper() and len(word) >= 2
+        latin_term = lower.isascii() and len(lower) >= 5  # thuật ngữ không dấu: engagement, heatmap, xapi...
+        distinctive = acronym or latin_term or any(ch.isdigit() for ch in word)
+        if distinctive and lower not in STOPWORDS and lower not in phrases:
+            phrases.append(lower)
+    return phrases
 
 
 def find_matches(text: str, terms: list[str]) -> list[tuple[int, int]]:

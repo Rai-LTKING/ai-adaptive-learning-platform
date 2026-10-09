@@ -1,5 +1,5 @@
 from app.rag.retrieve import Hit, has_relevant_source, relevant_hits
-from app.rag.snippets import find_matches, fold, make_snippet, query_terms
+from app.rag.snippets import find_matches, fold, highlight_terms, make_snippet, query_terms
 from app.routes.search import group_results
 
 
@@ -18,7 +18,7 @@ def test_fold_keeps_length_and_removes_vietnamese_accents():
 
 def test_query_terms_drop_stopwords_and_duplicates():
     assert query_terms("Engagement là gì và engagement tính thế nào?") == ["engagement", "tính"]
-    assert query_terms("LRS dùng để làm gì?") == ["lrs", "dùng"]
+    assert query_terms("LRS dùng để làm gì?") == ["lrs"]
 
 
 def test_matches_ignore_accents_and_case():
@@ -61,3 +61,12 @@ def test_search_groups_one_result_per_source():
     assert [r["lesson_id"] for r in results] == ["l1", "l2"]
     assert results[0]["matches"] == 2 and results[0]["course_title"] == "Khóa demo"
     assert results[0]["snippet"][results[0]["highlights"][0][0]:results[0]["highlights"][0][1]] == "Engagement"
+
+
+def test_highlight_prefers_phrases_and_distinctive_words():
+    terms = highlight_terms("làm sao để giảng viên không bị làm phiền bởi quá nhiều cảnh báo")
+    assert "giảng viên" in terms and "cảnh báo" in terms
+    assert "báo" not in terms and "viên" not in terms
+    assert "phiền bởi" not in terms
+    assert highlight_terms("LRS dùng để làm gì?") == ["lrs"]
+    assert "engagement" in highlight_terms("Engagement Score tính thế nào")
