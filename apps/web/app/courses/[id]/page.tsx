@@ -53,6 +53,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import CourseAnalyticsTab from '../../../components/analytics/CourseAnalyticsTab';
+import CourseSearchBox from '../../../components/ai/CourseSearchBox';
 
 type TabKey = 'overview' | 'content' | 'tasks' | 'students' | 'analytics' | 'grades' | 'calendar';
 
@@ -526,6 +527,12 @@ export default function CourseDetailPage() {
           )}
         </div>
       </div>
+
+      {(isEnrolled || canManage) && (
+        <div className="max-w-xl">
+          <CourseSearchBox courseId={courseId} />
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-slate-200">

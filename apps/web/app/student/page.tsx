@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import CalendarView from '../../components/CalendarView';
 import StudentAnalyticsView from '../../components/analytics/StudentAnalyticsView';
+import CourseSearchBox from '../../components/ai/CourseSearchBox';
 
 interface EnrolledCourse {
   id: string;
@@ -276,6 +277,9 @@ export default function StudentDashboardPage() {
                   Khóa Học Đang Theo Học
                 </h2>
                 <p className="text-xs text-slate-500">Các chương trình học bạn đã ghi danh hoặc được Giảng viên phân công</p>
+                <div className="mt-3 max-w-md">
+                  <CourseSearchBox placeholder="Tìm trong tài liệu của mọi khóa đang học..." compact />
+                </div>
               </div>
               <Link
                 href="/"

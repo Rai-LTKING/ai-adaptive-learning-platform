@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../../lib/auth-context';
 import { useLearningPresence } from '../../../../lib/learning-tracker';
+import CourseSearchBox from '../../../../components/ai/CourseSearchBox';
 import { useModal } from '../../../../lib/modal-context';
 import { fetchApi } from '../../../../lib/api';
 import { getCourseQuizDisplay, quizOverviewHref, type CourseQuizAvailability } from '../../../../lib/course-quiz-status';
@@ -317,6 +318,11 @@ export default function CourseLearnPage() {
           <X className="w-4 h-4" />
         </button>
       </div>
+      {hasFullAccess && (
+        <div className="p-3 border-b border-slate-100">
+          <CourseSearchBox courseId={courseId} lessonId={activeLessonId} compact placeholder="Tìm trong tài liệu khóa học..." />
+        </div>
+      )}
 
       <nav className="flex-1 overflow-y-auto p-2 space-y-1" aria-label="Danh sách bài học">
         {grouped.sections.map(({ lesson, position, quizzes: lessonQuizzes, assignments: lessonAssignments, materials }) => {
