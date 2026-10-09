@@ -1,0 +1,99 @@
+"""ai-service (FastAPI): RAG, Semantic Search, mô hình nguy cơ, Adaptive Learning, sinh nội dung AI."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+from typing import Any
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.exceptions import HTTPException
+from sqlalchemy import text
+
+from . import db, events, realtime
+from .config import get_settings
+from .llm.client import llm
+from .risk.model import load_models
+from .rag import store
+from .rag.embeddings import embedder
+from .state import ModelState
+from .consumers.content_consumer import run_content_consumer
+from .routes import internal, risk, search, tutor
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
+log = logging.getLogger("ai-service")
+# Thư viện HTTP (Qdrant, HuggingFace, OpenAI) log mọi request ở mức INFO: chỉ giữ cảnh báo.
+for noisy in ("httpx", "httpcore", "huggingface_hub"):
+    logging.getLogger(noisy).setLevel(logging.WARNING)
+
+
+async def _warm_up_models() -> None:
+    try:
+        dimension = await asyncio.to_thread(lambda: embedder().dimension)
+        await asyncio.to_thread(lambda: embedder().sparse)
+        await store.ensure_collection(dimension)
+        ModelState.status = "ready"
+        ModelState.ready.set()
+        log.info("Embedding model ready (%s, %s dims)", embedder().model_name, dimension)
+    except Exception as exc:  # noqa: BLE001
+        ModelState.status = "error"
+        ModelState.error = str(exc)
+        log.exception("Embedding warm-up failed")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    background: list[asyncio.Task[Any]] = [asyncio.create_task(_warm_up_models()), asyncio.create_task(run_content_consumer())]
+    app.state.background = background
+    yield
+    for task in background:
+        task.cancel()
+    await store.close()
+    await realtime.close()
+    await events.close()
+    await db.dispose()
+
+
+app = FastAPI(title="AI Service", version="0.1.0", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+
+app.include_router(internal.router)
+app.include_router(search.router)
+app.include_router(tutor.router)
+app.include_router(risk.router)
+
+
+@app.exception_handler(HTTPException)
+async def http_error(_request, exc: HTTPException):
+    # Cùng định dạng lỗi với các service Node: { success: false, message }
+    return JSONResponse(status_code=exc.status_code, content={"success": False, "message": exc.detail})
+
+
+@app.get("/health")
+async def health() -> dict[str, Any]:
+    settings = get_settings()
+    database = "ok"
+    try:
+        async with db.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+    except Exception:  # noqa: BLE001
+        database = "unavailable"
+    qdrant_status = "ok"
+    try:
+        await store.qdrant().get_collections()
+    except Exception:  # noqa: BLE001
+        qdrant_status = "unavailable"
+    ok = database == "ok" and qdrant_status == "ok" and ModelState.status == "ready"
+    return {
+        "status": "ok" if ok else "degraded",
+        "service": "ai-service",
+        "database": database,
+        "qdrant": qdrant_status,
+        "embedding": {"model": settings.embedding_model, "status": ModelState.status, "error": ModelState.error},
+        "llm": llm().status(),
+        "risk_model": (risk_models.version if (risk_models := load_models()) else None),
+    }

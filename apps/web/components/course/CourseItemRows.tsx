@@ -2,7 +2,9 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { trackClientEvent } from '../../lib/learning-tracker';
 import {
+  AlertTriangle,
   ArrowRight,
   Award,
   CalendarClock,
@@ -18,6 +20,7 @@ import {
   HelpCircle,
   Image as ImageIcon,
   Link2,
+  Loader2,
   Lock,
   Megaphone,
   Presentation,
@@ -79,10 +82,45 @@ export interface MaterialItem {
   file_url: string;
   file_type?: string | null;
   uploaded_at?: string | null;
+  parsed_status?: 'PENDING' | 'PROCESSING' | 'PROCESSED' | 'FAILED';
+  chunk_count?: number;
+  parse_error?: string | null;
 }
 
-export function MaterialRow({ material, canManage, lessons = [], onLink, onDelete }: {
+/** Trạng thái tài liệu trong kho tri thức AI (chỉ giảng viên thấy). */
+export function MaterialAiBadge({ status, chunkCount, error, onReindex }: {
+  status?: MaterialItem['parsed_status'];
+  chunkCount?: number | null;
+  error?: string | null;
+  onReindex?: () => void;
+}) {
+  if (!status) return null;
+  const base = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap border';
+  if (status === 'PROCESSED') {
+    return <span className={`${base} bg-emerald-50 text-emerald-700 border-emerald-200`} title="AI Tutor và tìm kiếm có thể dùng tài liệu này"><Sparkles className="w-3 h-3" /> Sẵn sàng cho AI{chunkCount ? ` · ${chunkCount} đoạn` : ''}</span>;
+  }
+  if (status === 'FAILED') {
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <span className={`${base} bg-rose-50 text-rose-700 border-rose-200`} title={error || undefined}><AlertTriangle className="w-3 h-3" /> AI chưa đọc được</span>
+        {onReindex && <button type="button" onClick={onReindex} className="text-[10px] font-bold text-slate-500 hover:text-slate-900 underline">Xử lý lại</button>}
+      </span>
+    );
+  }
+  return (
+    <span className={`${base} bg-slate-50 text-slate-600 border-slate-200`}>
+      <Loader2 className={`w-3 h-3 ${status === 'PROCESSING' ? 'animate-spin' : ''}`} /> {status === 'PROCESSING' ? 'Đang xử lý cho AI' : 'Chờ xử lý cho AI'}
+    </span>
+  );
+}
+
+export function MaterialRow({ material, courseId, canManage, lessons = [], onLink, onDelete, aiStatus, onReindex }: {
   material: MaterialItem;
+  /** Trạng thái realtime ghi đè giá trị đọc từ API (giảng viên). */
+  aiStatus?: { status: NonNullable<MaterialItem['parsed_status']>; chunk_count?: number | null; error?: string | null };
+  onReindex?: () => void;
+  /** Có courseId thì ghi nhận MATERIAL_OPEN khi người học mở tài liệu. */
+  courseId?: string;
   canManage?: boolean;
   lessons?: LessonOption[];
   onLink?: (lessonId: string | null) => void;
@@ -90,18 +128,31 @@ export function MaterialRow({ material, canManage, lessons = [], onLink, onDelet
 }) {
   const style = MATERIAL_STYLES[materialKind(material.file_type, material.file_name, material.file_url)];
   const Icon = style.icon;
+  const trackOpen = () => {
+    if (courseId && !canManage) trackClientEvent({ event_type: 'MATERIAL_OPEN', course_id: courseId, entity_id: material.id, metadata: { file_type: style.label } });
+  };
   return (
     <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 p-3 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 transition-colors">
       <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${style.tone}`}>
         <Icon className="w-4 h-4" />
       </span>
       <div className="min-w-0 flex-1">
-        <a href={material.file_url} target="_blank" rel="noopener noreferrer" className="block text-xs font-bold text-slate-900 hover:text-brand-700 truncate" title={material.file_name}>
+        <a href={material.file_url} target="_blank" rel="noopener noreferrer" onClick={trackOpen} className="block text-xs font-bold text-slate-900 hover:text-brand-700 truncate" title={material.file_name}>
           {material.file_name}
         </a>
-        <p className="text-[11px] text-slate-500">
-          {style.label}
-          {material.uploaded_at && ` · ${new Date(material.uploaded_at).toLocaleDateString('vi-VN')}`}
+        <p className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>
+            {style.label}
+            {material.uploaded_at && ` · ${new Date(material.uploaded_at).toLocaleDateString('vi-VN')}`}
+          </span>
+          {canManage && (
+            <MaterialAiBadge
+              status={aiStatus?.status ?? material.parsed_status}
+              chunkCount={aiStatus ? aiStatus.chunk_count : material.chunk_count}
+              error={aiStatus ? aiStatus.error : material.parse_error}
+              onReindex={onReindex}
+            />
+          )}
         </p>
       </div>
       <div className="flex items-center gap-1.5 shrink-0">
@@ -109,6 +160,7 @@ export function MaterialRow({ material, canManage, lessons = [], onLink, onDelet
           href={material.file_url}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={trackOpen}
           className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1"
         >
           <Download className="w-3.5 h-3.5" /> Mở / tải

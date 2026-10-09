@@ -31,6 +31,7 @@ enum CourseLevel {
 
 enum ParsedStatus {
   PENDING
+  PROCESSING
   PROCESSED
   FAILED
 }
@@ -295,6 +296,11 @@ model Users {
   grades                    Grades[]
   notifications             Notifications[]
   ai_predictions            AI_Analytics_Predictions[]
+  learning_daily_stats      Learning_Daily_Stats[]
+  course_metrics            Student_Course_Metrics[]
+  risk_interventions_received Risk_Interventions[]     @relation("RiskInterventionStudent")
+  risk_interventions_made   Risk_Interventions[]       @relation("RiskInterventionInstructor")
+  ai_usage_logs             AI_Usage_Logs[]
   adaptive_learning_paths   Adaptive_Learning_Paths[]
   flashcards                Flashcards[]
   ai_tutor_conversations    AI_Tutor_Conversations[]
@@ -391,6 +397,7 @@ model Courses {
   status        CourseStatus  @default(DRAFT)
   level         CourseLevel   @default(BEGINNER)
   is_private    Boolean       @default(false)
+  ai_enabled    Boolean       @default(true) // Giảng viên tắt được AI Tutor / tìm kiếm AI cho khóa (ví dụ tuần thi)
   start_date    DateTime?
   end_date      DateTime?
   created_at    DateTime      @default(now())
@@ -406,6 +413,10 @@ model Courses {
   materials     Course_Materials[]
   quizzes       Quizzes[]
   ai_predictions AI_Analytics_Predictions[]
+  learning_daily_stats Learning_Daily_Stats[]
+  student_metrics Student_Course_Metrics[]
+  risk_interventions Risk_Interventions[]
+  ai_usage_logs  AI_Usage_Logs[]
   adaptive_paths Adaptive_Learning_Paths[]
   ai_conversations AI_Tutor_Conversations[]
   virtual_classes Virtual_Classes[]
@@ -441,6 +452,7 @@ model Lessons {
   completions  Lesson_Completions[]
   video_progress Lesson_Video_Progress[]
   recommended_in Adaptive_Learning_Paths[] @relation("RecommendedLesson")
+  ai_conversations AI_Tutor_Conversations[]
 
   @@map("lessons")
 }
@@ -453,6 +465,9 @@ model Course_Materials {
   file_url      String
   file_type     String
   parsed_status ParsedStatus        @default(PENDING)
+  chunk_count   Int                 @default(0)  // Số đoạn đã đưa vào Qdrant (AI)
+  parse_error   String?             @db.Text     // Lý do không xử lý được, hiển thị cho giảng viên
+  indexed_at    DateTime?
   uploaded_at   DateTime            @default(now())
 
   course        Courses?            @relation(fields: [course_id], references: [id], onDelete: Cascade)
@@ -462,16 +477,26 @@ model Course_Materials {
   @@map("course_materials")
 }
 
+// Bản ghi các đoạn đã đưa vào Qdrant (do ai-service ghi). Nguồn là tài liệu (MATERIAL) hoặc
+// nội dung HTML của bài học (LESSON_CONTENT, material_id = null).
 model Vector_Store_Chunks {
-  id              String           @id @default(uuid())
-  material_id     String
-  qdrant_point_id String           @db.VarChar(64)
-  content_chunk   String           @db.Text
+  id              String            @id @default(uuid())
+  material_id     String?
+  lesson_id       String?
+  course_id       String?
+  source_type     String            @default("MATERIAL") @db.VarChar(20)
+  qdrant_point_id String            @db.VarChar(64)
+  content_chunk   String            @db.Text
   chunk_index     Int
+  page            Int?
+  embedding_model String?           @db.VarChar(120)
   metadata        Json?
 
-  material        Course_Materials @relation(fields: [material_id], references: [id], onDelete: Cascade)
+  material        Course_Materials? @relation(fields: [material_id], references: [id], onDelete: Cascade)
 
+  @@index([material_id])
+  @@index([lesson_id, source_type])
+  @@index([course_id])
   @@map("vector_store_chunks")
 }
 
@@ -969,9 +994,15 @@ model Lesson_Video_Progress {
 // 6. LEARNING ANALYTICS & AI PREDICTIONS
 // -------------------------------------------------------------
 
+// Nhật ký hành vi học tập (rút gọn từ xAPI). Được analytics-service ghi theo lô từ
+// RabbitMQ; event_id là khóa chống trùng khi publisher phải ghi thẳng DB (fallback).
 model Activity_Logs {
   id          String   @id @default(uuid())
+  event_id    String?  @unique
   user_id     String
+  course_id   String?
+  actor_role  String?  @db.VarChar(20)
+  source      String?  @db.VarChar(30)
   event_type  String   @db.VarChar(50)
   entity_type String   @db.VarChar(50)
   entity_id   String?
@@ -982,23 +1013,147 @@ model Activity_Logs {
 
   @@index([user_id, created_at])
   @@index([event_type, created_at])
+  @@index([course_id, created_at])
+  @@index([user_id, course_id, created_at])
   @@map("activity_logs")
 }
 
+// Thống kê học tập theo ngày (giờ Việt Nam) của 1 sinh viên trong 1 khóa. Do analytics-service
+// cộng dồn từ sự kiện; các cột nghiệp vụ có thể dựng lại từ Activity_Logs (đối soát ban đêm),
+// riêng active_minutes và video_seconds đến từ sự kiện đo lường (ping, heartbeat).
+model Learning_Daily_Stats {
+  id                 String   @id @default(uuid())
+  user_id            String
+  course_id          String
+  date               DateTime @db.Date
+  events             Int      @default(0)
+  active_minutes     Int      @default(0)
+  video_seconds      Int      @default(0)
+  lesson_views       Int      @default(0)
+  lessons_completed  Int      @default(0)
+  materials_opened   Int      @default(0)
+  quiz_starts        Int      @default(0)
+  quiz_submits       Int      @default(0)
+  assignment_submits Int      @default(0)
+  collab_actions     Int      @default(0)
+  ai_questions       Int      @default(0)
+  updated_at         DateTime @updatedAt
+
+  user               Users    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  course             Courses  @relation(fields: [course_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, course_id, date])
+  @@index([course_id, date])
+  @@map("learning_daily_stats")
+}
+
+// Bản chụp chỉ số hiện tại của 1 sinh viên trong 1 khóa (dashboard đọc bảng này).
+model Student_Course_Metrics {
+  id                   String    @id @default(uuid())
+  user_id              String
+  course_id            String
+  engagement_score     Float     @default(0)
+  engagement_level     String    @default("LOW") @db.VarChar(10) // HIGH | MEDIUM | LOW
+  engagement_breakdown Json?
+  progress_percentage  Float     @default(0)
+  expected_progress    Float?
+  avg_score            Float?    // Điểm TB đã chấm (thang 10), giảng viên xem
+  visible_avg_score    Float?    // Chỉ gồm điểm sinh viên đã được công bố
+  on_time_rate         Float?    // Tỷ lệ nộp đúng hạn trên các bài đã tới hạn (0-1)
+  submitted_count      Int       @default(0)
+  due_count            Int       @default(0)
+  active_days_14d      Int       @default(0)
+  active_minutes_14d   Int       @default(0)
+  last_active_at       DateTime?
+  // Nguy cơ (ai-service ghi, tuần 11). Sinh viên không bao giờ thấy các cột này.
+  dropout_risk         Float?
+  performance_risk     Float?
+  risk_level           RiskLevel?  // null = chưa đủ dữ liệu
+  risk_factors         Json?       // top lý do bằng tiếng Việt
+  risk_model_version   String?     @db.VarChar(40)
+  risk_updated_at      DateTime?
+  risk_below_count     Int         @default(0) // số lần liên tiếp dưới ngưỡng (chống đổi mức liên tục)
+  risk_alerted_level   RiskLevel?  // mức đã cảnh báo giảng viên gần nhất
+  risk_alerted_at      DateTime?
+  projected_completion Float?      // dự báo % hoàn thành khi khóa kết thúc
+  computed_at          DateTime  @default(now())
+  updated_at           DateTime  @updatedAt
+
+  user                 Users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  course               Courses   @relation(fields: [course_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, course_id])
+  @@index([course_id, engagement_score])
+  @@map("student_course_metrics")
+}
+
+// Lịch sử mỗi lần dự đoán nguy cơ (để vẽ diễn biến và đánh giá mô hình).
 model AI_Analytics_Predictions {
-  id                    String    @id @default(uuid())
-  user_id               String
-  course_id             String
-  dropout_risk_score    Float
-  predicted_performance Float
-  engagement_score      Float
-  risk_level            RiskLevel @default(LOW)
-  computed_at           DateTime  @default(now())
+  id                     String    @id @default(uuid())
+  user_id                String
+  course_id              String
+  dropout_risk_score     Float
+  performance_risk_score Float?
+  predicted_performance  Float     // xác suất qua môn = 1 - performance_risk
+  engagement_score       Float
+  risk_level             RiskLevel @default(LOW)
+  model_version          String?   @db.VarChar(40)
+  cutoff_day             Int?      // mô hình của mốc nào (28 / 56 / 84 ngày)
+  features               Json?
+  top_factors            Json?
+  computed_at            DateTime  @default(now())
 
-  user                  Users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  course                Courses   @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  user                   Users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  course                 Courses   @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  interventions          Risk_Interventions[]
 
+  @@index([course_id, computed_at])
+  @@index([user_id, course_id, computed_at])
   @@map("ai_analytics_predictions")
+}
+
+// Giảng viên xử lý cảnh báo nguy cơ: gửi nhắc nhở, đánh dấu đã liên hệ, bỏ qua (kèm lý do).
+model Risk_Interventions {
+  id            String    @id @default(uuid())
+  course_id     String
+  student_id    String
+  instructor_id String
+  prediction_id String?
+  action        String    @db.VarChar(20) // REMINDER_SENT | CONTACTED | DISMISSED | NOTE
+  note          String?   @db.Text
+  created_at    DateTime  @default(now())
+
+  course        Courses   @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  student       Users     @relation("RiskInterventionStudent", fields: [student_id], references: [id], onDelete: Cascade)
+  instructor    Users     @relation("RiskInterventionInstructor", fields: [instructor_id], references: [id], onDelete: Cascade)
+  prediction    AI_Analytics_Predictions? @relation(fields: [prediction_id], references: [id], onDelete: SetNull)
+
+  @@index([course_id, student_id, created_at])
+  @@map("risk_interventions")
+}
+
+// Nhật ký mỗi lần gọi chức năng AI (thống kê cho Admin, đánh giá ở tuần 14). Không lưu nội dung câu hỏi.
+model AI_Usage_Logs {
+  id                String    @id @default(uuid())
+  user_id           String?
+  course_id         String?
+  feature           String    @db.VarChar(30) // TUTOR | TUTOR_CONDENSE | SEARCH | ...
+  provider          String?   @db.VarChar(20)
+  model             String?   @db.VarChar(80)
+  status            String    @db.VarChar(20) // OK | ERROR | REFUSED | NO_SOURCE | BLOCKED
+  prompt_tokens     Int?
+  completion_tokens Int?
+  latency_ms        Int?
+  error             String?   @db.Text
+  created_at        DateTime  @default(now())
+
+  user              Users?    @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  course            Courses?  @relation(fields: [course_id], references: [id], onDelete: SetNull)
+
+  @@index([created_at])
+  @@index([feature, created_at])
+  @@index([user_id, created_at])
+  @@map("ai_usage_logs")
 }
 
 model Adaptive_Learning_Paths {
@@ -1048,13 +1203,17 @@ model AI_Tutor_Conversations {
   id         String              @id @default(uuid())
   user_id    String
   course_id  String
+  lesson_id  String?             // bài đang học khi mở hội thoại (ưu tiên tài liệu của bài này)
   title      String
   created_at DateTime            @default(now())
+  updated_at DateTime            @default(now()) @updatedAt
 
   user       Users               @relation(fields: [user_id], references: [id], onDelete: Cascade)
   course     Courses             @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  lesson     Lessons?            @relation(fields: [lesson_id], references: [id], onDelete: SetNull)
   messages   AI_Tutor_Messages[]
 
+  @@index([user_id, course_id, updated_at])
   @@map("ai_tutor_conversations")
 }
 
@@ -1064,10 +1223,17 @@ model AI_Tutor_Messages {
   sender            MessageSender
   message           String                 @db.Text
   retrieved_sources Json?
+  mode              String?                @db.VarChar(20) // ANSWER | HINT | NO_SOURCE | BLOCKED
+  status            String                 @default("COMPLETED") @db.VarChar(20) // STREAMING | COMPLETED | FAILED
+  model             String?                @db.VarChar(80)
+  latency_ms        Int?
+  feedback          Int?                   // 1 = hữu ích, -1 = chưa tốt (sinh viên đánh giá)
+  feedback_comment  String?                @db.Text
   created_at        DateTime               @default(now())
 
   conversation      AI_Tutor_Conversations @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
 
+  @@index([conversation_id, created_at])
   @@map("ai_tutor_messages")
 }
 

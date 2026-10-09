@@ -40,6 +40,7 @@ const createQuestionSchema = z.object({
 
 import multer from 'multer';
 import { parseQuizFile } from '../utils/quiz-parser';
+import { trackEvent } from '../services/learning-events.service';
 
 const uploadMemory = multer({
   storage: multer.memoryStorage(),
@@ -515,24 +516,21 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
       progressResult = await recalculateCourseProgress(userId, courseId);
     }
 
-    // Log Activity Event
-    await prisma.activity_Logs.create({
-      data: {
-        user_id: userId,
-        event_type: 'QUIZ_SUBMIT',
-        entity_type: 'QUIZ',
-        entity_id: id,
-        metadata: {
-          course_id: courseId,
-          score,
-          total_correct: totalCorrect,
-          total_questions: totalQuestions,
-          is_passed: isPassed,
-          progress_percentage: progressResult.progressPercentage,
-          total_items: progressResult.totalItems,
-          completed_items: progressResult.completedItems,
-        }
-      }
+    // Sự kiện học tập (route cũ, giữ tương thích)
+    void trackEvent({
+      event_type: 'QUIZ_SUBMIT',
+      user_id: userId,
+      actor_role: req.user!.role,
+      course_id: courseId ?? null,
+      entity_type: 'QUIZ',
+      entity_id: id,
+      metadata: {
+        score,
+        total_correct: totalCorrect,
+        total_questions: totalQuestions,
+        is_passed: isPassed,
+        progress_percentage: progressResult.progressPercentage,
+      },
     });
 
     return res.json({

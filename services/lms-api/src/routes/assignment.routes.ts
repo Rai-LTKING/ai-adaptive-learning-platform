@@ -4,6 +4,7 @@ import { Role, SubmissionStatus, EnrollmentStatus } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { notifyAssignmentSubmitted, notifyAssignmentGraded } from '../services/notification.service';
+import { trackEvent } from '../services/learning-events.service';
 import { recalculateCourseProgress } from '../services/course-progress.service';
 import { planSubmission } from '../modules/assignment/submission';
 import { lessonLinkError } from '../modules/course/lesson-link';
@@ -337,18 +338,18 @@ assignmentRouter.post('/assignments/:id/submit', authenticateToken, async (req: 
       },
     });
 
-    // Log Activity
-    await prisma.activity_Logs.create({
-      data: {
-        user_id: user.id,
-        event_type: isEdit ? 'ASSIGNMENT_EDIT' : 'ASSIGNMENT_SUBMIT',
-        entity_type: 'ASSIGNMENT',
-        entity_id: id,
-        metadata: {
-          course_id: assignment.course_id,
-          is_late: isLate,
-          edit_count: plan.data.edit_count,
-        },
+    // Sự kiện học tập
+    void trackEvent({
+      event_type: isEdit ? 'ASSIGNMENT_EDIT' : 'ASSIGNMENT_SUBMIT',
+      user_id: user.id,
+      actor_role: user.role,
+      course_id: assignment.course_id,
+      entity_type: 'ASSIGNMENT',
+      entity_id: id,
+      metadata: {
+        is_late: isLate,
+        edit_count: plan.data.edit_count,
+        due_date: new Date(assignment.due_date).toISOString(),
       },
     });
 
@@ -489,6 +490,16 @@ assignmentRouter.post(
           graded_at: new Date(),
           graded_by: user.id,
         },
+      });
+
+      void trackEvent({
+        event_type: 'ASSIGNMENT_GRADED',
+        user_id: validated.student_id,
+        actor_role: 'STUDENT',
+        course_id: assignment.course_id,
+        entity_type: 'ASSIGNMENT',
+        entity_id: assignment.id,
+        metadata: { score: validated.score, max_score: assignment.max_score, graded_by: user.id },
       });
 
       // Trigger notification for Student

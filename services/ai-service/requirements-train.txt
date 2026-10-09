@@ -1,0 +1,3 @@
+# Chỉ cần khi huấn luyện lại mô hình nguy cơ (python -m ml.train): vẽ biểu đồ cho báo cáo.
+-r requirements.txt
+matplotlib>=3.9

@@ -22,6 +22,8 @@ import {
   Calendar as CalendarIcon,
 } from 'lucide-react';
 import CalendarView from '../../components/CalendarView';
+import StudentAnalyticsView from '../../components/analytics/StudentAnalyticsView';
+import CourseSearchBox from '../../components/ai/CourseSearchBox';
 
 interface EnrolledCourse {
   id: string;
@@ -53,7 +55,7 @@ export default function StudentDashboardPage() {
 
   const [enrollments, setEnrollments] = useState<EnrolledCourse[]>([]);
   const [loading, setLoading] = useState(true);
-  const [dashboardTab, setDashboardTab] = useState<'calendar' | 'courses'>('calendar');
+  const [dashboardTab, setDashboardTab] = useState<'calendar' | 'courses' | 'analytics'>('calendar');
 
   // Route Guard
   useEffect(() => {
@@ -247,9 +249,23 @@ export default function StudentDashboardPage() {
             <BookOpen className="w-4 h-4" />
             Khóa Học Của Tôi ({enrollments.length})
           </button>
+
+          <button
+            onClick={() => setDashboardTab('analytics')}
+            className={`px-5 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 ${
+              dashboardTab === 'analytics'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
+            }`}
+          >
+            <TrendingUp className="w-4 h-4" />
+            Phân Tích Học Tập
+          </button>
         </div>
 
-        {dashboardTab === 'calendar' ? (
+        {dashboardTab === 'analytics' ? (
+          <StudentAnalyticsView />
+        ) : dashboardTab === 'calendar' ? (
           <div className="mb-12">
             <CalendarView />
           </div>
@@ -261,6 +277,9 @@ export default function StudentDashboardPage() {
                   Khóa Học Đang Theo Học
                 </h2>
                 <p className="text-xs text-slate-500">Các chương trình học bạn đã ghi danh hoặc được Giảng viên phân công</p>
+                <div className="mt-3 max-w-md">
+                  <CourseSearchBox placeholder="Tìm trong tài liệu của mọi khóa đang học..." compact />
+                </div>
               </div>
               <Link
                 href="/"

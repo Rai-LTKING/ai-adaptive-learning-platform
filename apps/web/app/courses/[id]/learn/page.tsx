@@ -4,6 +4,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../../lib/auth-context';
+import { useLearningPresence } from '../../../../lib/learning-tracker';
+import CourseSearchBox from '../../../../components/ai/CourseSearchBox';
+import AiTutorPanel from '../../../../components/ai/AiTutorPanel';
 import { useModal } from '../../../../lib/modal-context';
 import { fetchApi } from '../../../../lib/api';
 import { getCourseQuizDisplay, quizOverviewHref, type CourseQuizAvailability } from '../../../../lib/course-quiz-status';
@@ -248,6 +251,9 @@ export default function CourseLearnPage() {
     }
   };
 
+  // Hook phải gọi trước các lệnh return sớm bên dưới.
+  useLearningPresence(courseId, activeLessonId, isEnrolled && !canManage && user?.role === 'STUDENT');
+
   if (loading) {
     return <div className="text-center py-20 text-slate-400">Đang khởi tạo không gian học tập...</div>;
   }
@@ -313,6 +319,11 @@ export default function CourseLearnPage() {
           <X className="w-4 h-4" />
         </button>
       </div>
+      {hasFullAccess && (
+        <div className="p-3 border-b border-slate-100">
+          <CourseSearchBox courseId={courseId} lessonId={activeLessonId} compact placeholder="Tìm trong tài liệu khóa học..." />
+        </div>
+      )}
 
       <nav className="flex-1 overflow-y-auto p-2 space-y-1" aria-label="Danh sách bài học">
         {grouped.sections.map(({ lesson, position, quizzes: lessonQuizzes, assignments: lessonAssignments, materials }) => {
@@ -543,7 +554,7 @@ export default function CourseLearnPage() {
                   <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 space-y-3">
                     <h2 className="text-sm font-black text-slate-900 flex items-center gap-2"><FolderOpen className="w-4 h-4 text-slate-500" /> Tài liệu của bài ({section.materials.length})</h2>
                     <div className="space-y-2">
-                      {section.materials.map((material) => <MaterialRow key={material.id} material={material} />)}
+                      {section.materials.map((material) => <MaterialRow key={material.id} material={material} courseId={courseId} />)}
                     </div>
                   </section>
                 )}
@@ -646,6 +657,18 @@ export default function CourseLearnPage() {
             )}
           </div>
         </main>
+
+        {hasFullAccess && (
+          <AiTutorPanel
+            courseId={courseId}
+            lessonId={activeLessonId || null}
+            lessonTitle={activeLesson?.title ?? null}
+            onOpenLesson={(id) => {
+              const lesson = lessons.find((item: any) => item.id === id);
+              if (lesson) selectLesson(lesson);
+            }}
+          />
+        )}
       </div>
 
       {submitTarget && (

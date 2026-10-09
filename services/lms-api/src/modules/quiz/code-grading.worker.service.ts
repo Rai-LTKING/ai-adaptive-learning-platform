@@ -9,6 +9,8 @@ import { parseQuizVersionSnapshot } from './quiz-version.service';
 import { CodeRunResult, CodeRunnerInfrastructureError, runCodeJob } from './code-runner.service';
 import { resultAccess } from './result-visibility.service';
 import { codeAttemptStatus } from './code-grading.state';
+import { emitQuizGraded } from './quiz-events';
+import { publishToUser } from '../../services/realtime-bridge.service';
 
 const MAX_JOB_ATTEMPTS = 3;
 const LEASE_SECONDS = 90;
@@ -43,7 +45,7 @@ export async function heartbeatCodeJob(job: ClaimedCodeJob): Promise<boolean> {
   return result.count === 1;
 }
 
-interface FinalizedAttempt { id: string; status: string; score: number }
+interface FinalizedAttempt { id: string; status: string; score: number; wasRegrade: boolean; notification: { user_id: string } | null }
 
 async function recomputeAttempt(tx: Prisma.TransactionClient, attemptId: string): Promise<FinalizedAttempt> {
   const attempt = await tx.quiz_Attempts.findUniqueOrThrow({ where: { id: attemptId }, include: {
@@ -77,10 +79,18 @@ async function recomputeAttempt(tx: Prisma.TransactionClient, attemptId: string)
   } });
   if (status === 'COMPLETED') await syncGradebookAndProgress(attempt.user_id, attempt.quiz, score, isPassed, tx);
   else if (courseId) await recalculateCourseProgress(attempt.user_id, courseId, tx);
+  let notification: FinalizedAttempt['notification'] = null;
   if (status === 'COMPLETED' && wasRegrade && previousVisibleScore !== undefined && previousVisibleScore !== score) {
-    await tx.notifications.create({ data: { user_id: attempt.user_id, title: 'Điểm quiz đã được cập nhật', message: resultAccess(attempt.quiz).showScore ? `Điểm bài "${attempt.quiz.title}" đã đổi từ ${previousVisibleScore} thành ${score}/10.` : `Kết quả bài "${attempt.quiz.title}" đã được cập nhật. Điểm sẽ hiển thị khi được công bố.`, link_url: courseId ? `/courses/${courseId}?tab=grades` : null } });
+    notification = await tx.notifications.create({ data: { user_id: attempt.user_id, title: 'Điểm quiz đã được cập nhật', message: resultAccess(attempt.quiz).showScore ? `Điểm bài "${attempt.quiz.title}" đã đổi từ ${previousVisibleScore} thành ${score}/10.` : `Kết quả bài "${attempt.quiz.title}" đã được cập nhật. Điểm sẽ hiển thị khi được công bố.`, link_url: courseId ? `/courses/${courseId}?tab=grades` : null } });
   }
-  return { id: attempt.id, status, score };
+  return { id: attempt.id, status, score, wasRegrade, notification };
+}
+
+/** Sau khi transaction commit: đẩy thông báo realtime và phát QUIZ_GRADED. */
+function afterFinalized(finalized: FinalizedAttempt | null): void {
+  if (!finalized) return;
+  if (finalized.notification) void publishToUser(finalized.notification.user_id, 'notification:new', finalized.notification);
+  if (finalized.status === 'COMPLETED') void emitQuizGraded(finalized.id, { regrade: finalized.wasRegrade });
 }
 
 export async function completeCodeJob(job: ClaimedCodeJob, result: CodeRunResult): Promise<boolean> {
@@ -107,11 +117,12 @@ export async function completeCodeJob(job: ClaimedCodeJob, result: CodeRunResult
     } });
     return recomputeAttempt(tx, current.attempt_id);
   }, { timeout: 15000 });
+  afterFinalized(finalized);
   return Boolean(finalized);
 }
 
 export async function failCodeJob(job: ClaimedCodeJob, error: unknown): Promise<void> {
-  await prisma.$transaction(async (tx) => {
+  const finalized = await prisma.$transaction(async (tx) => {
     const current = await tx.code_Grading_Jobs.findUnique({ where: { id: job.id } });
     if (!current || current.status !== 'RUNNING' || current.lease_token !== job.leaseToken) return null;
     await tx.$queryRaw`SELECT id FROM quiz_attempts WHERE id = ${current.attempt_id} FOR UPDATE`;
@@ -131,6 +142,7 @@ export async function failCodeJob(job: ClaimedCodeJob, error: unknown): Promise<
     if (updated.count !== 1) return null;
     return recomputeAttempt(tx, current.attempt_id);
   }, { timeout: 15000 });
+  afterFinalized(finalized);
 }
 
 export async function failExpiredCodeJobs(): Promise<number> {

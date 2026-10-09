@@ -14,6 +14,8 @@ import {
   videoHeartbeatSchema,
 } from '../modules/lesson/video-progress';
 import { loadVideoProgress } from '../modules/lesson/video-progress.service';
+import { isFirstWithin, publishContentEvent, trackEvent } from '../services/learning-events.service';
+import { CONTENT_EVENT_KEYS } from '@khoaluanlms/learning-events';
 
 const router = Router({ mergeParams: true });
 
@@ -74,16 +76,18 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
       }
     }
 
-    // Log Activity (Tuần 6 & 8)
-    await prisma.activity_Logs.create({
-      data: {
-        user_id: req.user!.id,
+    // Mở lại cùng bài trong 30 phút (F5, chuyển qua lại) chỉ tính là một lượt xem.
+    if (await isFirstWithin(`evt:dedupe:LESSON_VIEW:${req.user!.id}:${lesson.id}`, 30 * 60)) {
+      void trackEvent({
         event_type: 'LESSON_VIEW',
+        user_id: req.user!.id,
+        actor_role: req.user!.role,
+        course_id: lesson.course_id,
         entity_type: 'LESSON',
         entity_id: lesson.id,
-        metadata: { course_id: lesson.course_id, title: lesson.title }
-      }
-    });
+        metadata: { title: lesson.title },
+      });
+    }
 
     const isCompleted = lesson.completions.length > 0;
     const videoProgress = req.user!.role === Role.STUDENT && lessonHasVideo(lesson)
@@ -126,6 +130,7 @@ router.post('/course/:courseId', authenticateToken, requireRole([Role.INSTRUCTOR
         course_id: courseId
       }
     });
+    if (lesson.content?.trim()) void publishContentEvent(CONTENT_EVENT_KEYS.LESSON_UPDATED, { course_id: courseId, lesson_id: lesson.id });
 
     return res.status(201).json({ success: true, data: { lesson } });
   } catch (error: any) {
@@ -192,6 +197,10 @@ router.post('/:id/complete', authenticateToken, async (req: AuthenticatedRequest
     }
 
     // 1. Check or create completion record
+    const alreadyCompleted = await prisma.lesson_Completions.findUnique({
+      where: { user_id_lesson_id: { user_id: userId, lesson_id: id } },
+      select: { id: true },
+    });
     await prisma.lesson_Completions.upsert({
       where: {
         user_id_lesson_id: {
@@ -209,21 +218,22 @@ router.post('/:id/complete', authenticateToken, async (req: AuthenticatedRequest
     // 2. Recalculate unified course progress across lessons, assignments, and quizzes
     const progressResult = await recalculateCourseProgress(userId, lesson.course_id);
 
-    // 3. Activity Log
-    await prisma.activity_Logs.create({
-      data: {
-        user_id: userId,
+    // 3. Sự kiện học tập (chỉ lần hoàn thành đầu tiên)
+    if (!alreadyCompleted) {
+      void trackEvent({
         event_type: 'LESSON_COMPLETE',
+        user_id: userId,
+        actor_role: req.user!.role,
+        course_id: lesson.course_id,
         entity_type: 'LESSON',
         entity_id: id,
         metadata: {
-          course_id: lesson.course_id,
           progress: progressResult.progressPercentage,
           total_items: progressResult.totalItems,
           completed_items: progressResult.completedItems,
         },
-      },
-    });
+      });
+    }
 
     return res.json({
       success: true,
@@ -265,9 +275,12 @@ router.post('/:id/video-progress', authenticateToken, async (req: AuthenticatedR
     }
 
     const videoUrl = lesson.video_url!.trim();
+    let previousWatched = 0;
     const state = await prisma.$transaction(async (tx) => {
       const row = await tx.lesson_Video_Progress.findUnique({ where: { user_id_lesson_id: { user_id: userId, lesson_id: lesson.id } } });
-      const next = applyVideoHeartbeat(toVideoProgressState(row, videoUrl), videoUrl, input, new Date());
+      const previous = toVideoProgressState(row, videoUrl);
+      previousWatched = previous?.watchedSeconds ?? 0;
+      const next = applyVideoHeartbeat(previous, videoUrl, input, new Date());
       const data = {
         video_url: next.videoUrl,
         duration_seconds: next.durationSeconds,
@@ -282,6 +295,20 @@ router.post('/:id/video-progress', authenticateToken, async (req: AuthenticatedR
       });
       return next;
     });
+
+    // Chỉ cộng phần thời gian xem thực sự mới (trình phát không cho tua), dùng cho thống kê theo ngày.
+    const deltaSeconds = Math.round(Math.max(0, state.watchedSeconds - previousWatched));
+    if (deltaSeconds > 0) {
+      void trackEvent({
+        event_type: 'VIDEO_WATCH',
+        user_id: userId,
+        actor_role: req.user!.role,
+        course_id: lesson.course_id,
+        entity_type: 'LESSON',
+        entity_id: lesson.id,
+        metadata: { delta_seconds: deltaSeconds },
+      });
+    }
 
     return res.json({ success: true, data: { video_progress: summarizeVideoProgress(state) } });
   } catch (error: any) {
@@ -322,6 +349,10 @@ router.put('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN])
       where: { id },
       data: updateData
     });
+    // Nội dung hoặc tiêu đề bài đổi thì đưa lại vào Qdrant (tiêu đề nằm trong ngữ cảnh của mỗi đoạn).
+    if ((content !== undefined && content !== lesson.content) || (title !== undefined && updateData.title !== lesson.title)) {
+      void publishContentEvent(CONTENT_EVENT_KEYS.LESSON_UPDATED, { course_id: lesson.course_id, lesson_id: id });
+    }
 
     return res.json({ success: true, data: { lesson: updated }, message: 'Cập nhật bài học thành công.' });
   } catch (error: any) {
@@ -348,11 +379,16 @@ router.delete('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMI
 
     // Quiz và tài liệu gắn với bài học được chuyển về mục chung của khóa thay vì bị xóa dây chuyền
     // (quiz còn lượt làm và điểm của sinh viên). Bài tập đã tự chuyển nhờ onDelete: SetNull.
+    const movedMaterials = await prisma.course_Materials.findMany({ where: { lesson_id: id }, select: { id: true } });
     await prisma.$transaction([
       prisma.quizzes.updateMany({ where: { lesson_id: id }, data: { lesson_id: null, course_id: lesson.course_id } }),
       prisma.course_Materials.updateMany({ where: { lesson_id: id }, data: { lesson_id: null, course_id: lesson.course_id } }),
       prisma.lessons.delete({ where: { id } }),
     ]);
+    void publishContentEvent(CONTENT_EVENT_KEYS.LESSON_DELETED, { course_id: lesson.course_id, lesson_id: id });
+    for (const material of movedMaterials) {
+      void publishContentEvent(CONTENT_EVENT_KEYS.MATERIAL_LESSON_CHANGED, { course_id: lesson.course_id, material_id: material.id, lesson_id: null });
+    }
 
     return res.json({ success: true, message: 'Đã xóa bài học. Bài kiểm tra, tài liệu và bài tập của bài được chuyển về mục chung của khóa học.' });
   } catch (error: any) {

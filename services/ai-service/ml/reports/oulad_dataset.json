@@ -1,0 +1,310 @@
+{
+  "cutoffs": {
+    "28": {
+      "rows": 27535,
+      "students": 24841,
+      "module_presentations": 22,
+      "dropout_rate": 0.1859,
+      "performance_rows": 22416,
+      "fail_rate": 0.3139,
+      "final_result": {
+        "Pass": 12356,
+        "Fail": 7037,
+        "Withdrawn": 5119,
+        "Distinction": 3023
+      },
+      "split_rows": {
+        "train": 18321,
+        "test": 9214
+      },
+      "missing_rate": {
+        "submission_rate": 0.182,
+        "late_rate": 0.273,
+        "avg_score": 0.264,
+        "score_trend": 0.886,
+        "pct_avg_score": 0.264
+      },
+      "mean_by_dropout": {
+        "0": {
+          "active_days_ratio": 0.393,
+          "events_per_active_day": 21.918,
+          "activity_trend": 0.062,
+          "days_since_last_activity": 5.184,
+          "submission_rate": 0.914,
+          "late_rate": 0.206,
+          "avg_score": 74.725,
+          "score_trend": -0.617,
+          "registration_lead_days": 60.784,
+          "resource_diversity": 0.599,
+          "has_due_assessments": 0.801,
+          "has_scores": 0.744,
+          "pct_events": 0.519,
+          "pct_active_days": 0.519,
+          "pct_recency": 0.516,
+          "pct_avg_score": 0.524
+        },
+        "1": {
+          "active_days_ratio": 0.332,
+          "events_per_active_day": 20.314,
+          "activity_trend": 0.152,
+          "days_since_last_activity": 6.331,
+          "submission_rate": 0.772,
+          "late_rate": 0.346,
+          "avg_score": 65.394,
+          "score_trend": -0.872,
+          "registration_lead_days": 64.68,
+          "resource_diversity": 0.572,
+          "has_due_assessments": 0.895,
+          "has_scores": 0.7,
+          "pct_events": 0.419,
+          "pct_active_days": 0.419,
+          "pct_recency": 0.43,
+          "pct_avg_score": 0.389
+        }
+      },
+      "auc_dropout": {
+        "active_days_ratio": 0.434,
+        "events_per_active_day": 0.468,
+        "activity_trend": 0.517,
+        "days_since_last_activity": 0.56,
+        "submission_rate": 0.43,
+        "late_rate": 0.546,
+        "avg_score": 0.397,
+        "score_trend": 0.496,
+        "registration_lead_days": 0.529,
+        "resource_diversity": 0.467,
+        "has_due_assessments": 0.547,
+        "has_scores": 0.478,
+        "pct_events": 0.4,
+        "pct_active_days": 0.399,
+        "pct_recency": 0.414,
+        "pct_avg_score": 0.394
+      },
+      "auc_performance": {
+        "active_days_ratio": 0.301,
+        "events_per_active_day": 0.384,
+        "activity_trend": 0.513,
+        "days_since_last_activity": 0.66,
+        "submission_rate": 0.417,
+        "late_rate": 0.506,
+        "avg_score": 0.366,
+        "score_trend": 0.496,
+        "registration_lead_days": 0.477,
+        "resource_diversity": 0.353,
+        "has_due_assessments": 0.511,
+        "has_scores": 0.429,
+        "pct_events": 0.293,
+        "pct_active_days": 0.283,
+        "pct_recency": 0.329,
+        "pct_avg_score": 0.359
+      }
+    },
+    "56": {
+      "rows": 26523,
+      "students": 24118,
+      "module_presentations": 22,
+      "dropout_rate": 0.1547,
+      "performance_rows": 22421,
+      "fail_rate": 0.3139,
+      "final_result": {
+        "Pass": 12358,
+        "Fail": 7039,
+        "Withdrawn": 4102,
+        "Distinction": 3024
+      },
+      "split_rows": {
+        "train": 17644,
+        "test": 8879
+      },
+      "missing_rate": {
+        "submission_rate": 0.091,
+        "late_rate": 0.153,
+        "avg_score": 0.127,
+        "score_trend": 0.353,
+        "pct_avg_score": 0.127
+      },
+      "mean_by_dropout": {
+        "0": {
+          "active_days_ratio": 0.375,
+          "events_per_active_day": 19.878,
+          "activity_trend": -0.04,
+          "days_since_last_activity": 7.793,
+          "submission_rate": 0.842,
+          "late_rate": 0.192,
+          "avg_score": 76.013,
+          "score_trend": 2.054,
+          "registration_lead_days": 60.761,
+          "resource_diversity": 0.665,
+          "has_due_assessments": 0.9,
+          "has_scores": 0.879,
+          "pct_events": 0.517,
+          "pct_active_days": 0.518,
+          "pct_recency": 0.516,
+          "pct_avg_score": 0.523
+        },
+        "1": {
+          "active_days_ratio": 0.31,
+          "events_per_active_day": 18.63,
+          "activity_trend": -0.309,
+          "days_since_last_activity": 10.871,
+          "submission_rate": 0.715,
+          "late_rate": 0.314,
+          "avg_score": 66.897,
+          "score_trend": 1.378,
+          "registration_lead_days": 63.373,
+          "resource_diversity": 0.639,
+          "has_due_assessments": 0.959,
+          "has_scores": 0.841,
+          "pct_events": 0.409,
+          "pct_active_days": 0.406,
+          "pct_recency": 0.415,
+          "pct_avg_score": 0.374
+        }
+      },
+      "auc_dropout": {
+        "active_days_ratio": 0.427,
+        "events_per_active_day": 0.467,
+        "activity_trend": 0.456,
+        "days_since_last_activity": 0.587,
+        "submission_rate": 0.4,
+        "late_rate": 0.562,
+        "avg_score": 0.371,
+        "score_trend": 0.491,
+        "registration_lead_days": 0.519,
+        "resource_diversity": 0.466,
+        "has_due_assessments": 0.53,
+        "has_scores": 0.481,
+        "pct_events": 0.392,
+        "pct_active_days": 0.388,
+        "pct_recency": 0.399,
+        "pct_avg_score": 0.368
+      },
+      "auc_performance": {
+        "active_days_ratio": 0.27,
+        "events_per_active_day": 0.387,
+        "activity_trend": 0.481,
+        "days_since_last_activity": 0.712,
+        "submission_rate": 0.345,
+        "late_rate": 0.525,
+        "avg_score": 0.312,
+        "score_trend": 0.466,
+        "registration_lead_days": 0.477,
+        "resource_diversity": 0.336,
+        "has_due_assessments": 0.498,
+        "has_scores": 0.411,
+        "pct_events": 0.262,
+        "pct_active_days": 0.247,
+        "pct_recency": 0.283,
+        "pct_avg_score": 0.303
+      }
+    },
+    "84": {
+      "rows": 25729,
+      "students": 23511,
+      "module_presentations": 22,
+      "dropout_rate": 0.1284,
+      "performance_rows": 22426,
+      "fail_rate": 0.314,
+      "final_result": {
+        "Pass": 12360,
+        "Fail": 7042,
+        "Withdrawn": 3303,
+        "Distinction": 3024
+      },
+      "split_rows": {
+        "train": 17158,
+        "test": 8571
+      },
+      "missing_rate": {
+        "submission_rate": 0.0,
+        "late_rate": 0.069,
+        "avg_score": 0.069,
+        "score_trend": 0.194,
+        "pct_avg_score": 0.069
+      },
+      "mean_by_dropout": {
+        "0": {
+          "active_days_ratio": 0.334,
+          "events_per_active_day": 18.928,
+          "activity_trend": -0.674,
+          "days_since_last_activity": 13.968,
+          "submission_rate": 0.879,
+          "late_rate": 0.242,
+          "avg_score": 76.285,
+          "score_trend": 3.171,
+          "registration_lead_days": 60.734,
+          "resource_diversity": 0.683,
+          "has_due_assessments": 1.0,
+          "has_scores": 0.938,
+          "pct_events": 0.514,
+          "pct_active_days": 0.515,
+          "pct_recency": 0.513,
+          "pct_avg_score": 0.519
+        },
+        "1": {
+          "active_days_ratio": 0.272,
+          "events_per_active_day": 18.041,
+          "activity_trend": -0.834,
+          "days_since_last_activity": 18.481,
+          "submission_rate": 0.768,
+          "late_rate": 0.373,
+          "avg_score": 67.222,
+          "score_trend": 0.683,
+          "registration_lead_days": 62.994,
+          "resource_diversity": 0.659,
+          "has_due_assessments": 1.0,
+          "has_scores": 0.888,
+          "pct_events": 0.407,
+          "pct_active_days": 0.403,
+          "pct_recency": 0.413,
+          "pct_avg_score": 0.365
+        }
+      },
+      "auc_dropout": {
+        "active_days_ratio": 0.426,
+        "events_per_active_day": 0.475,
+        "activity_trend": 0.479,
+        "days_since_last_activity": 0.578,
+        "submission_rate": 0.412,
+        "late_rate": 0.57,
+        "avg_score": 0.362,
+        "score_trend": 0.473,
+        "registration_lead_days": 0.516,
+        "resource_diversity": 0.468,
+        "has_due_assessments": 0.5,
+        "has_scores": 0.475,
+        "pct_events": 0.393,
+        "pct_active_days": 0.389,
+        "pct_recency": 0.399,
+        "pct_avg_score": 0.358
+      },
+      "auc_performance": {
+        "active_days_ratio": 0.251,
+        "events_per_active_day": 0.393,
+        "activity_trend": 0.535,
+        "days_since_last_activity": 0.733,
+        "submission_rate": 0.304,
+        "late_rate": 0.52,
+        "avg_score": 0.293,
+        "score_trend": 0.459,
+        "registration_lead_days": 0.477,
+        "resource_diversity": 0.327,
+        "has_due_assessments": 0.5,
+        "has_scores": 0.408,
+        "pct_events": 0.244,
+        "pct_active_days": 0.227,
+        "pct_recency": 0.245,
+        "pct_avg_score": 0.28
+      }
+    }
+  },
+  "train_presentations": [
+    "2013B",
+    "2013J",
+    "2014B"
+  ],
+  "test_presentations": [
+    "2014J"
+  ],
+  "elapsed_seconds": 12.2
+}

@@ -1,5 +1,6 @@
 import { NotificationType } from '@prisma/client';
 import { prisma } from '../prisma';
+import { publishToUser } from './realtime-bridge.service';
 
 export interface CreateNotificationParams {
   userId: string;
@@ -10,11 +11,12 @@ export interface CreateNotificationParams {
 }
 
 /**
- * Tạo một thông báo mới cho người dùng
+ * Tạo một thông báo mới cho người dùng và đẩy realtime tới chuông thông báo
+ * (room `user:<id>` của collab-service).
  */
 export async function createNotification(params: CreateNotificationParams) {
   try {
-    return await prisma.notifications.create({
+    const notification = await prisma.notifications.create({
       data: {
         user_id: params.userId,
         title: params.title,
@@ -24,6 +26,8 @@ export async function createNotification(params: CreateNotificationParams) {
         is_read: false,
       },
     });
+    void publishToUser(params.userId, 'notification:new', notification);
+    return notification;
   } catch (error: any) {
     console.error('Lỗi khi tạo thông báo:', error.message);
     return null;

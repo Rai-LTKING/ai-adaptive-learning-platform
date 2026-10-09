@@ -3,6 +3,7 @@ import { Server } from 'socket.io';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
 import { createNotification } from '../services/notification.service';
+import { publishCollabEvent } from '../rabbitmq';
 
 const router = Router();
 router.use(authenticateToken);
@@ -1293,6 +1294,10 @@ router.post('/polls/:pollId/vote', async (req: AuthenticatedRequest, res: Respon
         creator: { select: { id: true, full_name: true } },
       },
     });
+
+    if (updatedPoll && !existingVote && updatedPoll.workspace_id) {
+      void publishCollabEvent('POLL_VOTED', { userId, workspaceId: updatedPoll.workspace_id, entityId: updatedPoll.id });
+    }
 
     if (updatedPoll) {
       const room = updatedPoll.workspace_id

@@ -6,7 +6,8 @@ import { verifyJwtToken } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
 import { createNotification } from '../services/notification.service';
 import { addContributionPoints } from '../services/contribution.service';
-import { publishActivityEvent } from '../rabbitmq';
+import { publishCollabEvent } from '../rabbitmq';
+import { registerLearningAnalyticsHandlers, startPresenceSweeper } from './learning-analytics';
 
 export interface SocketUser {
   id: string;
@@ -46,6 +47,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
   subscribeToCollabSync(({ room, event, data }) => {
     io.to(room).emit(event, data);
   });
+  startPresenceSweeper(io);
 
   // ─────────────────────────────────────────────
   // JWT Auth Middleware
@@ -101,6 +103,9 @@ export function initSocketIO(httpServer: HttpServer): Server {
 
     // Join personal room for 1-1 notifications
     socket.join(`user:${user.id}`);
+
+    // Learning Analytics: room course:<id>:staff + theo dõi sinh viên đang học
+    registerLearningAnalyticsHandlers(io, socket, user);
 
     // Auto-join all conversation rooms the user belongs to (so they receive
     // messages even if they haven't manually called join_conversation)
@@ -388,13 +393,12 @@ export function initSocketIO(httpServer: HttpServer): Server {
           // messages-page side of a synced group still counts toward workspace contribution.
           if (finalWorkspaceId && message && message.trim().length > 10) {
             await addContributionPoints(finalWorkspaceId, user.id, 1);
-            publishActivityEvent('activity.workspace', {
-              event_type: 'MESSAGE_SENT',
-              user_id: user.id,
-              workspace_id: finalWorkspaceId,
-              channel_id: finalChannelId,
-              message_id: newMsg.id,
-            }).catch(() => {});
+            void publishCollabEvent('MESSAGE_SENT', {
+              userId: user.id,
+              workspaceId: finalWorkspaceId,
+              entityId: newMsg.id,
+              metadata: { channel_id: finalChannelId },
+            });
           }
 
           // @mention detection: notify members whose full name is mentioned in the message text
@@ -682,6 +686,9 @@ export function initSocketIO(httpServer: HttpServer): Server {
             // FIX: wrap in { poll } object so frontend can destructure `data.poll`
             io.to(room).emit('poll_results_updated', { poll });
           }
+          if (!existingVote && poll?.workspace_id) {
+            void publishCollabEvent('POLL_VOTED', { userId: user.id, workspaceId: poll.workspace_id, entityId: poll.id });
+          }
         } catch (err: any) {
           console.error('Error casting vote:', err);
         }
@@ -753,11 +760,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
 
           // Contribution: +5 for whiteboard contribution
           await addContributionPoints(data.workspaceId, user.id, 5);
-          publishActivityEvent('activity.workspace', {
-            event_type: 'WHITEBOARD_SAVED',
-            user_id: user.id,
-            workspace_id: data.workspaceId,
-          }).catch(() => {});
+          void publishCollabEvent('WHITEBOARD_SAVED', { userId: user.id, workspaceId: data.workspaceId });
 
           if (ack) ack({ success: true, data: updatedCanvas });
         } catch (err: any) {
@@ -856,12 +859,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
           if (data.newStatus === 'DONE') {
             const assigneeId = updatedTask.assignee?.id || user.id;
             await addContributionPoints(data.workspaceId, assigneeId, 15);
-            publishActivityEvent('activity.workspace', {
-              event_type: 'TASK_COMPLETED',
-              user_id: assigneeId,
-              workspace_id: data.workspaceId,
-              task_id: data.taskId,
-            }).catch(() => {});
+            void publishCollabEvent('TASK_COMPLETED', { userId: assigneeId, workspaceId: data.workspaceId, entityId: data.taskId });
           }
 
           if (ack) ack({ success: true, data: updatedTask });
@@ -948,6 +946,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
 
       // Notify all members in the workspace room (in-app banner for connected sockets)
       socket.to(`workspace:${data.workspaceId}`).emit('meeting_incoming_banner', payload);
+      void publishCollabEvent('MEETING_JOINED', { userId: user.id, workspaceId: data.workspaceId, metadata: { initiator: true } });
 
       // Persist a notification for every member so offline/inactive members see it on reconnect too
       try {

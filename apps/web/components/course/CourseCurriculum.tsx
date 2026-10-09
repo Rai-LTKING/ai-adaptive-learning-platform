@@ -24,6 +24,7 @@ import type { CourseQuizAvailability } from '../../lib/course-quiz-status';
 import type { CourseLessonLike, GroupedCourseContent } from '../../lib/course-structure';
 import type { LessonOption } from './LessonPicker';
 import { AssignmentRow, MaterialRow, QuizRow, type AssignmentItem, type MaterialItem, type QuizItem } from './CourseItemRows';
+import { useMaterialIndexStatus } from '../../lib/use-material-index-status';
 
 export interface CurriculumActions {
   onEnroll: () => void;
@@ -42,6 +43,7 @@ export interface CurriculumActions {
   onGradeQuiz: (quiz: QuizItem) => void;
   onGradeAssignment: (assignment: AssignmentItem) => void;
   onSubmitAssignment: (assignment: AssignmentItem) => void;
+  onReindexMaterial?: (material: MaterialItem) => Promise<void> | void;
 }
 
 interface CourseCurriculumProps {
@@ -97,6 +99,7 @@ export default function CourseCurriculum({
   actions,
 }: CourseCurriculumProps) {
   const lessonOptions: LessonOption[] = useMemo(() => lessons.map((lesson) => ({ id: lesson.id, title: lesson.title })), [lessons]);
+  const materialIndex = useMaterialIndexStatus(courseId, canManage);
   const [openIds, setOpenIds] = useState<Set<string>>(() => {
     if (lessons.length <= 3) return new Set(lessons.map((lesson) => lesson.id));
     const focus = nextLessonId || lessons[0]?.id;
@@ -132,7 +135,10 @@ export default function CourseCurriculum({
             <MaterialRow
               key={material.id}
               material={material}
+              courseId={courseId}
               canManage={canManage}
+              aiStatus={materialIndex.live[material.id]}
+              onReindex={canManage && actions.onReindexMaterial ? () => { materialIndex.markPending(material.id); void actions.onReindexMaterial?.(material); } : undefined}
               lessons={lessonOptions}
               onLink={canManage ? (lessonId) => actions.onLinkMaterial(material, lessonId) : undefined}
               onDelete={canManage ? () => actions.onDeleteMaterial(material) : undefined}

@@ -11,6 +11,7 @@ import { buildCodeJobSnapshot, parseCodeSubmission } from './code-grading.contra
 import { chooseQuestionIds, selectedQuestions } from './quiz-delivery.service';
 import { resultAccess } from './result-visibility.service';
 import { hasWatchedRequiredVideo } from '../lesson/video-progress.service';
+import { emitQuizGraded, emitQuizStarted, emitQuizSubmitted } from './quiz-events';
 
 function record(value: unknown): Record<string, any> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {};
@@ -43,9 +44,10 @@ export async function assertStudentQuizAccess(quizId: string, userId: string, da
 }
 
 export async function startQuizAttempt(quizId: string, userId: string) {
-  return prisma.$transaction(async (tx) => {
+  let startedCourseId: string | null = null;
+  const attempt = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${quizId}), hashtext(${userId}))`;
-    const { quiz, activeAttempt } = await assertStudentQuizAccess(quizId, userId, tx);
+    const { quiz, courseId, activeAttempt } = await assertStudentQuizAccess(quizId, userId, tx);
     const version = activeAttempt?.quiz_version || await ensureQuizVersion(quizId);
     if (activeAttempt) {
       if (activeAttempt.quiz_version_id) return activeAttempt;
@@ -54,6 +56,7 @@ export async function startQuizAttempt(quizId: string, userId: string) {
     const snapshot = parseQuizVersionSnapshot(version.snapshot);
     const selectedIds = snapshot ? chooseQuestionIds(snapshot) : quiz.questions.map((question) => question.id);
     const selected = snapshot ? selectedQuestions(snapshot.questions, selectedIds) : quiz.questions;
+    startedCourseId = courseId;
     return tx.quiz_Attempts.create({
       data: {
         user_id: userId,
@@ -70,6 +73,9 @@ export async function startQuizAttempt(quizId: string, userId: string) {
       include: { answers: true, quiz_version: true },
     });
   });
+  // Chỉ tính lượt làm mới; tiếp tục lượt đang dở (resume) không phải QUIZ_START.
+  if (startedCourseId) emitQuizStarted(attempt, startedCourseId);
+  return attempt;
 }
 
 function questionsForAttempt(attempt: any): QuizVersionQuestion[] {
@@ -143,7 +149,7 @@ export async function gradeAttempt(attemptId: string, userId?: string, inlineAns
   });
   if (!attempt) throw Object.assign(new Error('Attempt not found.'), { status: 404 });
   if (expectedStatus && attempt.status !== expectedStatus) throw Object.assign(new Error('Lượt làm không còn ở trạng thái cần chấm lại.'), { status: 409, code: 'ATTEMPT_NOT_RETRIABLE' });
-  if (userId && attempt.status !== 'IN_PROGRESS') return { attempt, quiz: attempt.quiz, changed: false };
+  if (userId && attempt.status !== 'IN_PROGRESS') return { attempt, quiz: attempt.quiz, changed: false, previousStatus: attempt.status };
   const answers = new Map(attempt.answers.map((answer) => [answer.question_id, answer]));
   const questions = questionsForAttempt(attempt);
   const questionMap = new Map(questions.map((question) => [question.id, question]));
@@ -244,12 +250,17 @@ export async function gradeAttempt(attemptId: string, userId?: string, inlineAns
     },
     include: { answers: true },
   });
-  return { attempt: updated, quiz: attempt.quiz, changed: true };
+  return { attempt: updated, quiz: attempt.quiz, changed: true, previousStatus: attempt.status };
   }, { timeout: 30000 });
   const courseId = graded.quiz.course_id || graded.quiz.lesson?.course_id;
   const progress = graded.changed && graded.attempt.status === 'COMPLETED'
     ? await syncGradebookAndProgress(graded.attempt.user_id, graded.quiz, graded.attempt.score, graded.attempt.is_passed)
     : graded.changed && courseId ? await recalculateCourseProgress(graded.attempt.user_id, courseId) : null;
+  if (graded.changed && courseId) {
+    const isSubmission = graded.previousStatus === 'IN_PROGRESS';
+    if (isSubmission) emitQuizSubmitted(graded.attempt, courseId);
+    if (graded.attempt.status === 'COMPLETED') void emitQuizGraded(graded.attempt.id, { regrade: !isSubmission });
+  }
   return { attempt: graded.attempt, progress };
 }
 
@@ -264,6 +275,7 @@ export async function finalizeManualGrading(attemptId: string) {
   const isPassed = score >= (snapshot?.settings.pass_percentage ?? attempt.quiz.pass_percentage) / 10;
   const updated = await prisma.quiz_Attempts.update({ where: { id: attempt.id }, data: { earned_points: earned, score, provisional_score: score, is_passed: isPassed, status: 'COMPLETED', finished_at: new Date() } });
   await syncGradebookAndProgress(attempt.user_id, attempt.quiz, score, isPassed);
+  void emitQuizGraded(updated.id);
   return updated;
 }
 

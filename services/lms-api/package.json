@@ -4,13 +4,15 @@
   "private": true,
   "scripts": {
     "dev": "tsx watch src/index.ts",
+    "predev": "npm run build --workspace=@khoaluanlms/learning-events",
     "worker:code": "tsx src/workers/code-grading.worker.ts",
-    "prebuild": "npm run build --workspace=@khoaluanlms/quiz-domain",
+    "prebuild": "npm run build --workspace=@khoaluanlms/quiz-domain && npm run build --workspace=@khoaluanlms/learning-events",
     "build": "tsc",
     "test": "npm run build && node --test dist/config/auth-secrets.test.js dist/modules/assignment/submission.test.js dist/modules/lesson/video-progress.test.js dist/modules/gradebook/grade-import.test.js dist/modules/quiz/availability.service.test.js dist/modules/quiz/code-grading.access.test.js dist/modules/quiz/code-grading.contract.test.js dist/modules/quiz/code-grading.state.test.js dist/modules/quiz/code-runner.service.test.js dist/modules/quiz/grading.service.test.js dist/modules/quiz/integrity.service.test.js dist/modules/quiz/limited-map.test.js dist/modules/quiz/question.types.test.js dist/modules/quiz/quiz-delivery.service.test.js dist/modules/quiz/quiz-publish.service.test.js dist/modules/quiz/quiz-review.utils.test.js dist/modules/quiz/quiz-template.authorization.test.js dist/modules/quiz/quiz-template.service.test.js dist/modules/quiz/quiz-template-upload.test.js dist/modules/quiz/quiz-update.validation.test.js dist/modules/quiz/quiz-version.service.test.js dist/modules/quiz/regrade.utils.test.js dist/modules/quiz/result-visibility.service.test.js dist/modules/quiz/quiz-xml.service.test.js dist/services/course-progress.utils.test.js",
     "start": "node dist/index.js"
   },
   "dependencies": {
+    "@khoaluanlms/learning-events": "1.0.0",
     "@khoaluanlms/quiz-domain": "1.0.0",
     "@prisma/client": "^5.19.0",
     "adm-zip": "^0.6.0",

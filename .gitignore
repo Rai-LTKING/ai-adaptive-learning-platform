@@ -45,3 +45,11 @@ Thumbs.db
 
 # Local coding-agent instructions
 /AGENTS.md
+
+# Python (ai-service)
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+services/ai-service/ml/data/
+services/ai-service/.cache/

@@ -7,6 +7,8 @@ import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { sendOtpEmail } from '../services/mail.service';
 import { createAndStoreOtp, verifyOtpCode } from '../services/otp.service';
+import { createNotification } from '../services/notification.service';
+import { trackEvent } from '../services/learning-events.service';
 import { generateStudentCode } from '../utils/student-code.util';
 import { jwtSecrets } from '../config/auth-secrets';
 
@@ -353,6 +355,7 @@ router.post('/login', async (req, res) => {
       where: { id: user.id },
       data: { last_login_at: new Date() },
     });
+    void trackEvent({ event_type: 'LOGIN', user_id: user.id, actor_role: user.role, entity_type: 'SYSTEM', metadata: { method: 'PASSWORD' } });
 
     // Tạo JWT Token chính thức
     const { accessToken, refreshToken } = generateTokens(user);
@@ -576,6 +579,7 @@ router.post('/first-login/verify-otp', async (req: AuthenticatedRequest, res) =>
     });
 
     const { accessToken, refreshToken } = generateTokens(updatedUser);
+    void trackEvent({ event_type: 'LOGIN', user_id: updatedUser.id, actor_role: updatedUser.role, entity_type: 'SYSTEM', metadata: { method: 'FIRST_LOGIN' } });
 
     return res.json({
       success: true,
@@ -1448,13 +1452,11 @@ router.put('/instructors/:id/approve', authenticateToken, requireRole([Role.ADMI
       select: { id: true, email: true, full_name: true, role: true, instructor_status: true },
     });
 
-    await prisma.notifications.create({
-      data: {
-        user_id: id,
-        title: 'Hồ sơ Giảng viên đã được phê duyệt! 🎉',
-        message: 'Chúc mừng bạn! Quản trị viên đã chính thức phê duyệt quyền Giảng viên của bạn.',
-        type: 'SYSTEM',
-      },
+    await createNotification({
+      userId: id,
+      title: 'Hồ sơ Giảng viên đã được phê duyệt! 🎉',
+      message: 'Chúc mừng bạn! Quản trị viên đã chính thức phê duyệt quyền Giảng viên của bạn.',
+      type: 'SYSTEM',
     });
 
     return res.json({
