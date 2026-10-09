@@ -12,6 +12,7 @@ import { hasLearningAccess } from '../modules/quiz/availability.service';
 import { lessonLinkError } from '../modules/course/lesson-link';
 import { CONTENT_EVENT_KEYS } from '@khoaluanlms/learning-events';
 import { publishContentEvent } from '../services/learning-events.service';
+import { publishToUser } from '../services/realtime-bridge.service';
 
 const router = Router();
 
@@ -24,9 +25,23 @@ const courseSchema = z.object({
   level: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']).default('BEGINNER'),
   status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).default('DRAFT'),
   is_private: z.boolean().default(false),
+  ai_enabled: z.boolean().default(true), // giảng viên tắt AI Tutor cho khóa (ví dụ trong tuần thi)
   start_date: z.string().datetime().optional().nullable().or(z.literal('')),
   end_date: z.string().datetime().optional().nullable().or(z.literal(''))
 });
+
+/** Panel AI Tutor đang mở của sinh viên khóa / mở lại ngay khi giảng viên đổi cài đặt. */
+async function notifyAiTutorToggle(courseId: string, aiEnabled: boolean) {
+  try {
+    const learners = await prisma.enrollments.findMany({
+      where: { course_id: courseId, status: { in: ['ACTIVE', 'COMPLETED'] } },
+      select: { user_id: true },
+    });
+    await Promise.all(learners.map((l) => publishToUser(l.user_id, 'ai:tutor-status', { course_id: courseId, ai_enabled: aiEnabled })));
+  } catch (error) {
+    console.warn('[ai] notify tutor toggle failed:', (error as Error).message);
+  }
+}
 
 // 1. Get all courses (Public catalog)
 router.get('/', async (req, res) => {
@@ -229,6 +244,9 @@ router.put('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN])
       where: { id },
       data: updateData
     });
+    if (typeof validated.ai_enabled === 'boolean' && validated.ai_enabled !== existingCourse.ai_enabled) {
+      void notifyAiTutorToggle(id, validated.ai_enabled);
+    }
 
     return res.json({ success: true, data: { course: updatedCourse } });
   } catch (error: any) {

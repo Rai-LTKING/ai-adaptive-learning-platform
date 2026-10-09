@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, Save, Loader2, BookOpen, Sparkles, Lock, Globe } from 'lucide-react';
+import { X, Save, Loader2, BookOpen, Sparkles, Lock, Globe, Bot } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 import { fetchApi } from '../lib/api';
 import MediaUploadInput from './MediaUploadInput';
@@ -27,6 +27,7 @@ export default function EditCourseModal({
   const [status, setStatus] = useState<'DRAFT' | 'PUBLISHED' | 'ARCHIVED'>('PUBLISHED');
   const [thumbnailUrl, setThumbnailUrl] = useState('');
   const [isPrivate, setIsPrivate] = useState(false);
+  const [aiEnabled, setAiEnabled] = useState(true);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [saving, setSaving] = useState(false);
@@ -41,6 +42,7 @@ export default function EditCourseModal({
       setStatus(course.status || 'PUBLISHED');
       setThumbnailUrl(course.thumbnail_url || '');
       setIsPrivate(!!course.is_private);
+      setAiEnabled(course.ai_enabled !== false);
       setStartDate(course.start_date ? course.start_date.slice(0, 10) : '');
       setEndDate(course.end_date ? course.end_date.slice(0, 10) : '');
     }
@@ -67,6 +69,7 @@ export default function EditCourseModal({
           level,
           status,
           is_private: isPrivate,
+          ai_enabled: aiEnabled,
           thumbnail_url: thumbnailUrl.trim() || undefined,
           start_date: startDate ? new Date(startDate).toISOString() : null,
           end_date: endDate ? new Date(endDate).toISOString() : null
@@ -234,6 +237,39 @@ export default function EditCourseModal({
                 🔒 <strong>Khóa học riêng tư</strong>: Sẽ không xuất hiện tại trang chủ hoặc danh mục tìm kiếm. Sinh viên không thể tự đăng ký mà chỉ có thể tham gia khi được giảng viên thêm vào danh sách lớp.
               </p>
             )}
+          </div>
+
+          {/* Toggle AI Tutor */}
+          <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/80 text-xs">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
+                    aiEnabled ? 'bg-violet-100 text-violet-700' : 'bg-slate-200 text-slate-600'
+                  }`}
+                >
+                  <Bot className="w-4 h-4" />
+                </div>
+                <div>
+                  <span className="font-bold text-slate-800 text-xs block">AI Tutor cho sinh viên</span>
+                  <span className="text-[11px] text-slate-500 block">
+                    {aiEnabled
+                      ? 'Sinh viên được hỏi AI Tutor; câu trả lời chỉ dựa trên tài liệu của khóa và có trích dẫn nguồn.'
+                      : 'Đã tắt: sinh viên không dùng được AI Tutor trong khóa này (ví dụ trong tuần thi).'}
+                  </span>
+                </div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                <input
+                  type="checkbox"
+                  checked={aiEnabled}
+                  onChange={(e) => setAiEnabled(e.target.checked)}
+                  className="sr-only peer"
+                  aria-label="Bật AI Tutor cho sinh viên"
+                />
+                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-violet-600"></div>
+              </label>
+            </div>
           </div>
 
           {/* Actions */}
