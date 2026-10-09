@@ -111,6 +111,14 @@ npm run dev:ai          # FastAPI ai-service, cổng 8000 (cài đặt lần đ�
 - Đưa toàn bộ tài liệu, bài học hiện có vào Qdrant: `POST http://127.0.0.1:8000/internal/reindex` với header `X-Internal-Token` = `INTERNAL_SERVICE_TOKEN`.
 - Chọn model LLM qua proxy: `cd services/ai-service && .venv/Scripts/python -m scripts.check_llm`.
 
+### Bước 7 (Tuần 11): AI Tutor, tìm kiếm ngữ nghĩa và cảnh báo nguy cơ
+- Điền `PROXY_API_KEY` trong `services/ai-service/.env`, chọn model bằng `npm run ai:model` (đổi model không cần khởi động lại).
+- Nội dung bài học và đề bài tập thật cho khóa demo + đưa lại vào Qdrant: `node scripts/seed-analytics-demo.mjs --refresh-content`.
+- AI Tutor: nút "Hỏi AI Tutor" trên trang học bài (sinh viên đã ghi danh, giảng viên phụ trách). Giảng viên tắt / bật trong "Chỉnh sửa khóa học".
+- Mô hình nguy cơ đã có sẵn trong `services/ai-service/ml/models/`; huấn luyện lại: `cd services/ai-service && .venv/Scripts/python -m pip install -r requirements-train.txt && .venv/Scripts/python -m ml.train`.
+- Tính nguy cơ ngay: bấm "Tính lại" trong tab "Phân tích học tập" của khóa, hoặc `POST http://127.0.0.1:8000/internal/risk/recompute` (body `{"course_id": "..."}`, header `X-Internal-Token`). Job ban đêm của analytics-service tự tính cho mọi khóa.
+- Kịch bản demo: mở tab "Phân tích học tập" của khóa `DEMO-LA` bằng tài khoản giảng viên → panel "Cần chú ý", bấm "Xử lý" một sinh viên → "Gửi nhắc nhở"; sinh viên đó nhận thông báo ngay trên chuông.
+
 ---
 
 ## 🎯 4. KỊCH BẢN THỰC HÀNH & THUYẾT MINH DEMO (TESTING SCENARIOS)

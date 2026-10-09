@@ -94,3 +94,29 @@ analytics-service consume và ghi `Activity_Logs` theo lô; `event_id` là khóa
 Đánh giá (0.20, tỷ lệ nộp đúng hạn bài tới hạn trong cửa sổ) · Cộng tác (0.10, 5 hoạt động nhóm).
 Thành phần không áp dụng (không có bài tới hạn, lớp không dùng workspace) bị bỏ khỏi cả tử và mẫu.
 Mức: ≥ 70 Cao, 40–69 Trung bình, < 40 Thấp. Chỉ số được tính lại khi có sự kiện và mỗi đêm (để sinh viên ngừng học bị giảm điểm).
+
+## 5. AI TUTOR, TÌM KIẾM NGỮ NGHĨA, CẢNH BÁO SỚM — cập nhật Tuần 11
+
+### 5.1. Tìm kiếm ngữ nghĩa (không dùng LLM)
+- Hybrid search trên Qdrant: vector `multilingual-e5-large` (ngữ nghĩa) + BM25 (từ khóa), gộp RRF; luôn lọc theo các khóa người dùng được phép xem.
+- Cổng "có tài liệu liên quan": cosine ≥ 0.805, hoặc cosine ≥ 0.78 kèm BM25 ≥ 9 hoặc mọi từ khóa đặc trưng của câu hỏi có trong một đoạn đủ gần. Bộ đánh giá `services/ai-service/eval`: nhận 20/20 câu trong phạm vi, từ chối 8/8 câu ngoài phạm vi.
+
+### 5.2. AI Tutor (RAG, trả lời dạng stream)
+- Trả lời chỉ dựa trên tài liệu của khóa, trích dẫn `[n]` bấm được (mở bài học / tài liệu đúng trang). Câu hỏi không có tài liệu liên quan nhận câu trả lời cố định, không gọi LLM.
+- Được dùng khi: sinh viên đang học khóa (giảng viên phụ trách và admin luôn dùng được để kiểm tra); khóa bật `ai_enabled` (giảng viên tắt được, panel của sinh viên khóa ngay qua realtime `ai:tutor-status`).
+- Bị khóa khi sinh viên đang làm quiz của khóa (lượt làm bỏ dở quá thời gian làm bài + 5 phút không tính).
+- Hạn mức sinh viên: 20 câu / 10 phút, 50 câu / ngày (giờ Việt Nam); câu trả lời lỗi do hệ thống không tính lượt; câu hỏi tối đa 2000 ký tự; mỗi hội thoại chỉ một câu trả lời đang tạo (409).
+- Chế độ gợi ý: câu hỏi gần như chép đề một bài tập chưa tới hạn (cosine ≥ 0.895 và ≥ 8 từ khóa đặc trưng) thì chỉ gợi ý hướng làm, không giải hộ.
+- Câu trả lời được tạo ở tác vụ nền: đóng panel hay mất mạng giữa chừng vẫn được lưu. Không gửi họ tên / email / MSSV lên LLM; nội dung tài liệu được coi là dữ liệu, không phải mệnh lệnh.
+- Mỗi lượt hỏi ghi `AI_Usage_Logs` (không lưu nội dung câu hỏi) và sự kiện `AI_TUTOR_ASK`.
+
+### 5.3. Cảnh báo sớm nguy cơ bỏ học / trượt môn
+- Mô hình Logistic Regression đã hiệu chỉnh xác suất, huấn luyện trên OULAD tại mốc 28 / 56 / 84 ngày (`ml/reports/risk_models.md`), dùng cùng bộ feature cho OULAD và LMS; không dùng thông tin nhân khẩu học.
+- Ngưỡng từ model card: MEDIUM giữ Recall ≥ 0.80, HIGH giữ Recall ≥ 0.50. Mức HIGH nếu một trong hai xác suất vượt ngưỡng high.
+- Chưa đủ dữ liệu (sinh viên hoặc khóa dưới 7 ngày): không đưa ra mức nguy cơ.
+- Chống đổi mức liên tục: tăng mức cập nhật ngay; giảm mức chỉ sau 2 lần tính liên tiếp thấp hơn ngưỡng − 0.05.
+- Tính lại: mỗi đêm (sau Engagement), khi giảng viên bấm "Tính lại", và 10 phút sau đợt chấm điểm cuối cùng của khóa (chỉ các sinh viên vừa có điểm).
+- Cảnh báo giảng viên (`AI_ALERT`) chỉ khi mức tăng, gộp một thông báo cho cả lớp mỗi lần tính; cùng một sinh viên 7 ngày mới báo lại trừ khi mức tiếp tục tăng. Bảng dashboard nhận `risk:updated` realtime.
+- Kèm tối đa 3 lý do tiếng Việt (ví dụ "9 ngày chưa vào học", "Nộp trễ 2/3 bài", "Điểm TB 4,2/10, thấp hơn 75% lớp") và dự báo % hoàn thành khi khóa kết thúc.
+- Can thiệp của giảng viên (`Risk_Interventions`): gửi nhắc nhở (sinh viên nhận thông báo `REMINDER` realtime, tối đa 1 lần / 24 giờ), đã liên hệ, ghi chú, bỏ qua (bắt buộc lý do, tắt cảnh báo lại trong 7 ngày trừ khi mức tăng).
+- Sinh viên không bao giờ thấy mức hay xác suất nguy cơ của mình (mọi API và sự kiện realtime của sinh viên đều bỏ các trường này); sinh viên chỉ nhận lời nhắc mang tính hỗ trợ.
