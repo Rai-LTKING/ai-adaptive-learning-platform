@@ -116,3 +116,25 @@ export const LESSONS = [
 </ul>`,
   },
 ];
+
+/** Đề bài tập của khóa demo (thứ tự khớp với hạn nộp trong seed). Bài 3 còn hạn: dùng để demo chế độ gợi ý của AI Tutor. */
+export const ASSIGNMENTS = [
+  {
+    title: 'Bài tập 1: Thiết kế sự kiện học tập',
+    description:
+      'Chọn một hoạt động học tập trên LMS (xem video, làm quiz hoặc nộp bài) và thiết kế 3 sự kiện học tập cho hoạt động đó theo mô hình actor – verb – object của xAPI. '
+      + 'Với mỗi sự kiện, nêu các trường cần lưu (thời điểm, khóa học, ngữ cảnh) và giải thích vì sao hệ thống phải gắn mã sự kiện duy nhất để tránh ghi trùng.',
+  },
+  {
+    title: 'Bài tập 2: Tính Engagement Score',
+    description:
+      'Cho số liệu 14 ngày của một sinh viên: học 6/14 ngày, mở 8/12 bài học, thời gian học thực 210 phút (mục tiêu 420 phút), nộp đúng hạn 2/3 bài tập, tham gia 1 buổi học nhóm (mục tiêu 2). '
+      + 'Hãy tính Engagement Score theo công thức trong bài giảng, trình bày từng thành phần và nhận xét mức độ tham gia của sinh viên.',
+  },
+  {
+    title: 'Bài tập 3: Đề xuất can thiệp',
+    description:
+      'Một sinh viên có Engagement Score giảm từ 72 xuống 38 trong ba tuần, hai lần nộp bài trễ và không tham gia nhóm học. '
+      + 'Hãy phân tích các dấu hiệu nguy cơ, đề xuất hai biện pháp can thiệp phù hợp cho giảng viên và giải thích cách đo hiệu quả của từng biện pháp.',
+  },
+];

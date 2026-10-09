@@ -15,7 +15,7 @@
  *   node scripts/seed-analytics-demo.mjs --students 40    # số sinh viên khác
  *   node scripts/seed-analytics-demo.mjs --instructor giangvien@lms.edu.vn
  *   node scripts/seed-analytics-demo.mjs --reset          # xóa toàn bộ dữ liệu demo
- *   node scripts/seed-analytics-demo.mjs --refresh-content  # chỉ cập nhật nội dung bài giảng + đưa lại vào AI
+ *   node scripts/seed-analytics-demo.mjs --refresh-content  # chỉ cập nhật nội dung bài giảng, đề bài tập + đưa lại vào AI
  *
  * Nội dung bài giảng: scripts/demo-content/learning-analytics.mjs (dùng cho AI Tutor / tìm kiếm).
  */
@@ -23,7 +23,7 @@ import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { PrismaClient } from '@prisma/client';
-import { LESSONS } from './demo-content/learning-analytics.mjs';
+import { ASSIGNMENTS, LESSONS } from './demo-content/learning-analytics.mjs';
 
 const require = createRequire(import.meta.url);
 const bcrypt = require('bcryptjs');
@@ -102,7 +102,10 @@ async function refreshContent() {
     const content = LESSONS[index];
     if (content) await prisma.lessons.update({ where: { id: lesson.id }, data: { title: content.title, content: content.html.trim() } });
   }
-  console.log(`Đã cập nhật nội dung ${Math.min(course.lessons.length, LESSONS.length)} bài của khóa demo.`);
+  for (const spec of ASSIGNMENTS) {
+    await prisma.assignments.updateMany({ where: { course_id: course.id, title: spec.title }, data: { description: spec.description } });
+  }
+  console.log(`Đã cập nhật nội dung ${Math.min(course.lessons.length, LESSONS.length)} bài và ${ASSIGNMENTS.length} đề bài tập của khóa demo.`);
   await reindexForAi(course.id);
 }
 
@@ -148,16 +151,12 @@ async function main() {
     lessons.push(await prisma.lessons.create({ data: { course_id: course.id, title: lesson.title, order_index: index + 1, content: lesson.html.trim() } }));
   }
 
-  const assignmentSpecs = [
-    { title: 'Bài tập 1: Thiết kế sự kiện học tập', dueOffsetDays: -18 },
-    { title: 'Bài tập 2: Tính Engagement Score', dueOffsetDays: -8 },
-    { title: 'Bài tập 3: Đề xuất can thiệp', dueOffsetDays: 5 },
-  ];
+  const assignmentSpecs = [-18, -8, 5].map((dueOffsetDays, index) => ({ ...ASSIGNMENTS[index], dueOffsetDays }));
   const assignments = [];
   for (const spec of assignmentSpecs) {
     const dueDate = new Date(todayVn + spec.dueOffsetDays * DAY + 23 * 3_600_000 - VN_OFFSET_MS);
     const assignment = await prisma.assignments.create({
-      data: { course_id: course.id, title: spec.title, description: 'Bài tập demo.', due_date: dueDate, max_score: 10, weight: 10, created_at: new Date(now - 30 * DAY) },
+      data: { course_id: course.id, title: spec.title, description: spec.description, due_date: dueDate, max_score: 10, weight: 10, created_at: new Date(now - 30 * DAY) },
     });
     const assessment = await prisma.assessments.create({
       data: { course_id: course.id, title: spec.title, type: 'ASSIGNMENT', max_score: 10, weight: 10, due_date: dueDate, assignment_id: assignment.id },
