@@ -1,189 +1,279 @@
-# HƯỚNG DẪN CÀI ĐẶT & VẬN HÀNH HỆ THỐNG SMART LMS (TUẦN 1 - TUẦN 6)
+# HƯỚNG DẪN CÀI ĐẶT VÀ CHẠY HỆ THỐNG SMART LMS
 ## Đề tài: AI-Driven Adaptive Learning Platform with Learning Analytics and Collaborative Workspace
-**Sinh viên thực hiện**: Lê Minh Tuấn & Lê Huỳnh Công Tiếp
+**Sinh viên thực hiện**: Lê Minh Tuấn & Lê Huỳnh Công Tiếp · *Cập nhật đến tuần 11*
+
+Tài liệu kỹ thuật chi tiết của Learning Analytics, AI Service và mô hình dự báo: [`docs/TaiLieu_Tuan10-11.md`](./docs/TaiLieu_Tuan10-11.md).
 
 ---
 
-## 📌 1. TỔNG QUAN KẾT QUẢ ĐÃ HOÀN THIỆN (TUẦN 1 - TUẦN 6)
+## 1. Hệ thống gồm những gì?
 
-| Tuần | Nội dung đã hoàn thành | Vị trí mã nguồn / Tài liệu |
-| :--- | :--- | :--- |
-| **Tuần 1 & 2** | • Đặc tả yêu cầu phần mềm SRS (3 vai trò Admin - Instructor - Student)<br>• Thiết kế kiến trúc Microservices, Event-driven RabbitMQ<br>• Lược đồ cơ sở dữ liệu ERD chuẩn hóa 22 thực thể | [`docs/SRS.md`](./docs/SRS.md)<br>[`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)<br>[`erd.png`](./erd.png) |
-| **Tuần 3** | • Khởi tạo kiến trúc Monorepo (npm workspaces)<br>• Cấu hình Docker Compose (PostgreSQL, Redis, RabbitMQ, Qdrant)<br>• Viết Prisma ORM Schema 22 thực thể và script Seed dữ liệu mẫu | [`package.json`](./package.json)<br>[`docker/docker-compose.yml`](./docker/docker-compose.yml)<br>[`packages/database/prisma/schema.prisma`](./packages/database/prisma/schema.prisma) |
-| **Tuần 4** | • Microservice Xác thực: Đăng ký, Đăng nhập, JWT Access Token & Refresh Token, phân quyền RBAC<br>• Giao diện Web: Đăng nhập, Đăng ký, Profile, Quick Login 1-click cho demo | [`services/lms-api/src/routes/auth.routes.ts`](./services/lms-api/src/routes/auth.routes.ts)<br>[`apps/web/app/login/page.tsx`](./apps/web/app/login/page.tsx) |
-| **Tuần 5** | • Microservice Khóa học & Bài học: CRUD Danh mục, Khóa học, Bài giảng, Học liệu, Ghi danh (Enrollment)<br>• Giao diện Web: Khám phá khóa học (Catalog), Bộ lọc danh mục, Chi tiết khóa học & nút Ghi danh | [`services/lms-api/src/routes/course.routes.ts`](./services/lms-api/src/routes/course.routes.ts)<br>[`apps/web/app/page.tsx`](./apps/web/app/page.tsx)<br>[`apps/web/app/courses/[id]/page.tsx`](./apps/web/app/courses/[id]/page.tsx) |
-| **Tuần 6** | • Microservice Đánh giá & Tiến độ: Tạo Quiz, Câu hỏi trắc nghiệm, Nộp bài chấm điểm tự động, tính % tiến độ<br>• Giao diện Web: LMS Course Player học bài, đánh dấu hoàn thành, Quiz tương tác đếm ngược thời gian, chấm điểm tức thì kèm lời giải chi tiết | [`services/lms-api/src/routes/quiz.routes.ts`](./services/lms-api/src/routes/quiz.routes.ts)<br>[`apps/web/app/courses/[id]/learn/page.tsx`](./apps/web/app/courses/[id]/learn/page.tsx)<br>[`apps/web/app/courses/[id]/quiz/[quizId]/page.tsx`](./apps/web/app/courses/[id]/quiz/[quizId]/page.tsx) |
+| Thành phần | Công nghệ | Cổng | Lệnh chạy | Vai trò |
+| :-- | :-- | --: | :-- | :-- |
+| `apps/web` | Next.js 14, React, Tailwind | 3000 | `npm run dev:web` | Giao diện cho sinh viên, giảng viên, admin |
+| `services/lms-api` | Express, Prisma | 4000 | `npm run dev:api` | Tài khoản, khóa học, bài học, quiz, bài tập, điểm, thông báo |
+| `services/collab-service` | Socket.IO, Redis | 5002 | `npm run dev:collab` | Realtime: chat, workspace, Kanban, thông báo, đẩy sự kiện tới trình duyệt |
+| `services/analytics-service` | Express, RabbitMQ consumer | 5003 | `npm run dev:analytics` | Thu thập sự kiện học tập, Engagement Score, dashboard, can thiệp |
+| `services/ai-service` | FastAPI (Python), Qdrant, scikit-learn | 8000 | `npm run dev:ai` | Tìm kiếm ngữ nghĩa, AI Tutor (RAG), mô hình dự đoán nguy cơ |
+| PostgreSQL 16 | Docker | 5432 | Docker Compose | Cơ sở dữ liệu chính (Prisma schema) |
+| Redis 7 | Docker | 6379 | Docker Compose | Cache, giới hạn tần suất, kênh `collab:sync` cho realtime |
+| RabbitMQ 3 | Docker | 5672 / 15672 | Docker Compose | Hàng đợi sự kiện học tập (`learning.events`), trang quản trị ở cổng 15672 |
+| Qdrant | Docker | 6333 | Docker Compose | Cơ sở dữ liệu vector cho tìm kiếm ngữ nghĩa và AI Tutor |
+
+```mermaid
+flowchart LR
+  Web[apps/web :3000] -->|REST| API[lms-api :4000]
+  Web -->|REST| AN[analytics-service :5003]
+  Web -->|REST + SSE| AI[ai-service :8000]
+  Web <-->|Socket.IO| CO[collab-service :5002]
+  API -->|sự kiện| MQ[(RabbitMQ)]
+  AI -->|sự kiện| MQ
+  MQ --> AN
+  MQ -->|content.*| AI
+  API & AN & AI -->|collab:sync| R[(Redis)]
+  R --> CO
+  API & AN & AI --> PG[(PostgreSQL)]
+  AI --> Q[(Qdrant)]
+```
 
 ---
 
-## ⚙️ 2. YÊU CẦU MÔI TRƯỜNG
+## 2. Yêu cầu máy
 
-1. **Node.js**: Phiên bản 18+ hoặc 20+ (Máy bạn hiện đang có Node `v22.12.0` và npm `11.6.2` - hoàn toàn tương thích).
-2. **Cơ sở dữ liệu (PostgreSQL)**:
-   - **Cách 1 (Khuyên dùng khi có Docker Desktop)**: Khởi chạy file `docker/docker-compose.yml` để có trọn bộ PostgreSQL, Redis, RabbitMQ và Qdrant.
-   - **Cách 2 (Dễ nhất khi chưa cài Docker)**: Sử dụng PostgreSQL Database miễn phí trên [Supabase](https://supabase.com) hoặc [Neon.tech](https://neon.tech), chỉ cần dán chuỗi kết nối vào file `.env` ở dòng `DATABASE_URL`.
+| Thành phần | Phiên bản / ghi chú |
+| :-- | :-- |
+| Node.js | 20 trở lên (đã chạy với 22.12) và npm 10 trở lên |
+| Docker Desktop | Chạy PostgreSQL, Redis, RabbitMQ, Qdrant |
+| Python | 3.12 hoặc 3.13 cho ai-service (Windows: `py -0` để xem bản đã cài; 3.14 có thể thiếu thư viện) |
+| Ổ đĩa | ~6 GB trống cho thư viện Python và model embedding `multilingual-e5-large` (~4 GB) |
+| RAM | Tối thiểu 8 GB; khuyên dùng 16 GB khi chạy đủ 5 service (ai-service chiếm ~1,2 GB, Next.js dev ~1 GB) |
+| Khóa LLM | `PROXY_API_KEY` (proxy Gemini CLI) cho AI Tutor; không có thì tìm kiếm và mọi chức năng khác vẫn chạy |
 
 ---
 
-## 🚀 3. HƯỚNG DẪN TỪNG BƯỚC KHỞI CHẠY (STEP-BY-STEP)
+## 3. Cài đặt lần đầu
 
-### Bước 1: Cài đặt toàn bộ thư viện dependencies
-Mở Terminal (PowerShell hoặc Command Prompt) tại thư mục dự án `e:\HOC\KHOALUAN\khoaluanlms` và chạy:
-```powershell
+### Bước 1. Cài thư viện Node
+```bash
 npm install
 ```
-*(Lệnh này sẽ tự động cài đặt gói cho cả Monorepo root, `packages/database`, `services/lms-api` và `apps/web`)*.
+Một lệnh cài cho mọi workspace (`apps/*`, `services/*`, `packages/*`).
 
----
+### Bước 2. Tạo file `.env` ở thư mục gốc
+```bash
+cp .env.example .env        # PowerShell: Copy-Item .env.example .env
+```
+Bắt buộc sửa các dòng sau (các dòng còn lại để mặc định là chạy được ở máy cá nhân):
 
-### Bước 2: Cấu hình Cơ sở dữ liệu & Biến môi trường
-Mở file `.env` tại thư mục gốc:
-```env
-# Nếu dùng PostgreSQL cục bộ hoặc Docker:
-DATABASE_URL="postgresql://postgres:postgres123@localhost:5432/lms_db?schema=public"
+| Biến | Điền gì |
+| :-- | :-- |
+| `POSTGRES_PASSWORD` | Mật khẩu PostgreSQL trong Docker (tự đặt) |
+| `DATABASE_URL` | `postgresql://postgres:<POSTGRES_PASSWORD>@localhost:5432/lms_db?schema=public` |
+| `JWT_SECRET`, `JWT_REFRESH_SECRET` | Hai chuỗi ngẫu nhiên dài, khác nhau |
+| `INTERNAL_SERVICE_TOKEN` | Chuỗi ngẫu nhiên dài, dùng chung giữa các service khi gọi nhau |
+| `ADMIN_SECRET_KEY` | Mã bí mật khi đăng ký tài khoản admin |
 
-# Nếu bạn dùng Cloud Database (Neon / Supabase), chỉ cần thay thế chuỗi trên:
-# DATABASE_URL="postgresql://username:password@ep-cool-xyz.us-east-2.aws.neon.tech/neondb?sslmode=require"
+Không bắt buộc: `SMTP_*` (gửi OTP quên mật khẩu qua email), `CLOUDINARY_*` (tải ảnh/video, xuất XML quiz).
+Tạo chuỗi ngẫu nhiên: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+**Không commit file `.env`** (đã có trong `.gitignore`).
 
-PORT=4000
-NEXT_PUBLIC_API_URL="http://localhost:4000/api"
+### Bước 3. Bật hạ tầng bằng Docker
+```bash
+docker compose -f docker/docker-compose.yml --env-file .env up -d
+docker ps        # phải thấy lms_postgres, lms_redis, lms_rabbitmq, lms_qdrant
 ```
 
-Nếu bạn có Docker Desktop, khởi động hạ tầng bằng lệnh:
-```powershell
-cd docker
-docker-compose up -d
-cd ..
+### Bước 4. Tạo bảng và dữ liệu nền
+```bash
+npm run db:generate     # sinh Prisma Client
+npm run db:push         # tạo / cập nhật bảng theo packages/database/prisma/schema.prisma
+npm run db:seed         # tài khoản admin, giảng viên, sinh viên mẫu, 3 khóa học, workspace demo
 ```
+> `db:seed` **xóa toàn bộ dữ liệu cũ** rồi tạo lại. Chỉ chạy khi muốn làm mới cơ sở dữ liệu.
 
----
-
-### Bước 3: Đồng bộ Lược đồ Database & Nạp Dữ liệu mẫu (Seed Data)
-Chạy lệnh đẩy 22 bảng trong file `schema.prisma` lên cơ sở dữ liệu:
-```powershell
-# 1. Tạo Prisma Client
-npm run db:generate
-
-# 2. Đẩy cấu trúc 22 bảng lên PostgreSQL
-npm run db:push
-
-# 3. Nạp dữ liệu mẫu (Users, Categories, Courses, Lessons, Quizzes, Questions)
-npm run db:seed
+### Bước 5. Cài ai-service (Python)
+```bash
+cd services/ai-service
+py -3.13 -m venv .venv                                   # macOS/Linux: python3.13 -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt  # macOS/Linux: .venv/bin/python ...
+cp .env.example .env                                     # điền PROXY_API_KEY, EMBEDDING_CACHE_DIR
+cd ../..
+npm run ai:model -- gemini-3.8-flash --test              # chọn model LLM và gửi thử 1 câu
 ```
+Chi tiết từng biến và cách đổi model: [`services/ai-service/README.md`](./services/ai-service/README.md).
+Lần chạy đầu ai-service tải model embedding (~4 GB) nên mất vài phút; các lần sau dùng bản đã lưu.
 
-> **Sau khi seed xong, hệ thống đã sẵn sàng với:**
-> - Tài khoản **Admin**: `admin@lms.edu.vn` (Mật khẩu: `Admin@123456`)
-> - Tài khoản **Giảng viên**: `giangvien@lms.edu.vn` (Mật khẩu: `Giangvien@123456`)
-> - Tài khoản **Sinh viên**: Mã SV `22692271` hoặc email `sinhvien@lms.edu.vn` (Mật khẩu: `Sinhvien@123456`)
-> - Tài khoản **First Login**: Mã SV `22692272` (Mật khẩu mặc định: `123456789`)
-> - Đầy đủ khóa học mẫu về Microservices & AI RAG kèm bài giảng và bài thi trắc nghiệm trọn gói!
-
----
-
-### Bước 4: Khởi động Backend API Service
-Mở một cửa sổ Terminal và chạy:
-```powershell
+### Bước 6. Chạy các service (mỗi lệnh một cửa sổ terminal)
+```bash
 npm run dev:api
-```
-Backend API sẽ khởi động tại: **`http://localhost:4000`**  
-Kiểm tra tình trạng service tại: **`http://localhost:4000/api/health`**
-
----
-
-### Bước 5: Khởi động Frontend Web Next.js
-Mở một cửa sổ Terminal thứ 2 và chạy:
-```powershell
+npm run dev:collab
+npm run dev:analytics
+npm run dev:ai
 npm run dev:web
 ```
-Ứng dụng Web sẽ khởi động tại: **`http://localhost:3000`**
+Không bắt buộc: `npm run dev:code-worker` (chấm câu hỏi lập trình trong Docker, chuẩn bị bằng `npm run setup:code-worker`).
 
----
+Kiểm tra:
 
-### Bước 6 (Tuần 10): Collab, Learning Analytics và AI Service
-Hạ tầng Redis, RabbitMQ, Qdrant khởi động cùng PostgreSQL bằng `docker/docker-compose.yml`
-(`docker compose -f docker/docker-compose.yml --env-file .env up -d`). Mỗi service một Terminal:
-```powershell
-npm run dev:collab      # Socket.IO realtime, cổng 5002
-npm run dev:analytics   # Learning Analytics (RabbitMQ consumer + API dashboard), cổng 5003
-npm run dev:ai          # FastAPI ai-service, cổng 8000 (cài đặt lần đầu: services/ai-service/README.md)
+| Service | Địa chỉ kiểm tra |
+| :-- | :-- |
+| Web | http://localhost:3000 |
+| lms-api | http://localhost:4000/api/health |
+| collab-service | http://localhost:5002/health |
+| analytics-service | http://localhost:5003/health |
+| ai-service | http://localhost:8000/health (`embedding.status` phải là `ready`, `risk_model` là `oulad-v1`) |
+| RabbitMQ | http://localhost:15672 (guest / guest) |
+| Qdrant | http://localhost:6333/dashboard |
+
+### Bước 7. Nạp dữ liệu mẫu cho học kỳ (nên chạy khi các service đã bật)
+```bash
+npm run seed:sample
 ```
-- Dữ liệu demo cho dashboard: `npm run seed:analytics-demo` (khóa `DEMO-LA`, 24 sinh viên ảo; xóa: `npm run seed:analytics-demo:reset`).
-- Đưa toàn bộ tài liệu, bài học hiện có vào Qdrant: `POST http://127.0.0.1:8000/internal/reindex` với header `X-Internal-Token` = `INTERNAL_SERVICE_TOKEN`.
-- Chọn model LLM qua proxy: `cd services/ai-service && .venv/Scripts/python -m scripts.check_llm`.
-
-### Bước 7 (Tuần 11): AI Tutor, tìm kiếm ngữ nghĩa và cảnh báo nguy cơ
-- Điền `PROXY_API_KEY` trong `services/ai-service/.env`, chọn model bằng `npm run ai:model` (đổi model không cần khởi động lại).
-- Nội dung bài học và đề bài tập thật cho khóa demo + đưa lại vào Qdrant: `node scripts/seed-analytics-demo.mjs --refresh-content`.
-- AI Tutor: nút "Hỏi AI Tutor" trên trang học bài (sinh viên đã ghi danh, giảng viên phụ trách). Giảng viên tắt / bật trong "Chỉnh sửa khóa học".
-- Mô hình nguy cơ đã có sẵn trong `services/ai-service/ml/models/`; huấn luyện lại: `cd services/ai-service && .venv/Scripts/python -m pip install -r requirements-train.txt && .venv/Scripts/python -m ml.train`.
-- Tính nguy cơ ngay: bấm "Tính lại" trong tab "Phân tích học tập" của khóa, hoặc `POST http://127.0.0.1:8000/internal/risk/recompute` (body `{"course_id": "..."}`, header `X-Internal-Token`). Job ban đêm của analytics-service tự tính cho mọi khóa.
-- Kịch bản demo: mở tab "Phân tích học tập" của khóa `DEMO-LA` bằng tài khoản giảng viên → panel "Cần chú ý", bấm "Xử lý" một sinh viên → "Gửi nhắc nhở"; sinh viên đó nhận thông báo ngay trên chuông.
+Script thêm 4 khóa học có nội dung thật, 2 giảng viên, 36 sinh viên và khoảng 6 tuần lịch sử học tập (mục 5).
+Nếu ai-service và analytics-service đang chạy, script tự đưa nội dung vào Qdrant và tính Engagement + nguy cơ.
+Nếu chưa chạy, bật service rồi bấm "Tính lại" trong tab Phân tích học tập của từng khóa.
 
 ---
 
-## 🎯 4. KỊCH BẢN THỰC HÀNH & THUYẾT MINH DEMO (TESTING SCENARIOS)
+## 4. Tài khoản đăng nhập
 
-### Kịch bản 1: Thử nghiệm Sinh viên học bài và làm Quiz (Tuần 4 - 6)
-1. Truy cập `http://localhost:3000`.
-2. Ở thanh Navbar, bấm nút **Demo: Sinh viên** (hệ thống tự động đăng nhập tài khoản sinh viên `student@lms.edu.vn`).
-3. Kéo xuống mục **Khóa học của tôi**:
-   - Thấy khóa học *"Kiến Trúc Microservices & Fullstack E-Learning với Next.js & NestJS"*.
-   - Bấm **"Vào học ngay"** để mở không gian học tập LMS Player (`/courses/[id]/learn`).
-4. Tại giao diện học bài:
-   - Xem video bài giảng, đọc tóm tắt kiến thức.
-   - Bấm nút **"Hoàn thành bài này"**: Thanh tiến độ (Progress Bar) sẽ lập tức tăng tỷ lệ % trực quan!
-   - Bấm nút **"Làm bài kiểm tra Quiz (10 phút)"** để chuyển sang phòng thi.
-5. Tại giao diện thi Quiz (`/courses/[id]/quiz/[quizId]`):
-   - Quan sát đồng hồ đếm ngược thời gian thực.
-   - Chọn các phương án trả lời cho các câu hỏi trắc nghiệm Microservices, RabbitMQ, Next.js.
-   - Bấm **"Nộp bài kiểm tra"**:
-     - Hệ thống tự động tính điểm theo thang 10, hiển thị kết quả Đạt / Chưa đạt.
-     - Hiển thị bảng giải thích đáp án chi tiết từng câu hỏi (màu xanh là đúng, màu đỏ là sai kèm lời giải của giảng viên).
+Sinh viên đăng nhập bằng **MSSV hoặc email**. Trang đăng nhập có nút "Điền mẫu" cho các tài khoản đầu bảng.
 
-### Kịch bản 2: Thử nghiệm Giảng viên tạo khóa học & quản lý bài giảng (Tuần 5)
-1. Ở thanh Navbar, bấm nút **Demo: Giảng viên**.
-2. Bấm vào menu **"Quản lý Giảng viên"** trên thanh điều hướng (`/instructor`).
-3. Giảng viên có thể:
-   - Bấm **"Tạo Khóa Học Mới"**: Điền tiêu đề, cấp độ, danh mục và mô tả để xuất bản khóa học mới.
-   - Bấm **"Thêm bài học"** vào khóa học có sẵn: Nhập tiêu đề bài giảng và link video Youtube.
-
-### Kịch bản 3: Thử nghiệm Quản trị viên (Admin)
-1. Ở thanh Navbar, bấm nút **Demo: Admin**.
-2. Có toàn quyền quản lý hệ thống, duyệt khóa học và phân quyền người dùng.
+| Vai trò | Tài khoản | Mật khẩu | Ghi chú |
+| :-- | :-- | :-- | :-- |
+| Admin | `admin@lms.edu.vn` | `Admin@123456` | Quản trị hệ thống |
+| Giảng viên | `giangvien@lms.edu.vn` | `Giangvien@123456` | Phụ trách khóa DS1010 (Python) và các khóa của `db:seed` |
+| Giảng viên | `triettran@lms.edu.vn` | `Giangvien@123456` | Phụ trách SE2020 (Công nghệ phần mềm) |
+| Giảng viên | `gv.hoa@lms.edu.vn` | `Giangvien@123456` | Phụ trách IT3090 (Cơ sở dữ liệu) — tạo bởi `seed:sample` |
+| Giảng viên | `gv.khoa@lms.edu.vn` | `Giangvien@123456` | Phụ trách NT1050 (Mạng máy tính) — tạo bởi `seed:sample` |
+| Sinh viên | `22692271` (Nguyễn Văn An) | `Sinhvien@123456` | Tài khoản demo chính, học IT3090 và DS1010 |
+| Sinh viên | `23110001` … `23110036` | `Sinhvien@123456` | Sinh viên mẫu, email `<MSSV>@sv.lms.edu.vn` |
+| Sinh viên | `22692272` | `123456789` | Bắt buộc đổi mật khẩu ở lần đăng nhập đầu |
 
 ---
 
-## 📁 5. CẤU TRÚC THƯ MỤC MONOREPO
+## 5. Dữ liệu mẫu
+
+### 5.1. Khóa học (`npm run seed:sample`)
+
+| Mã | Khóa học | Giảng viên | Nội dung |
+| :-- | :-- | :-- | :-- |
+| IT3090 | Cơ sở dữ liệu | ThS. Phạm Thị Hoa | Mô hình quan hệ, SQL, chuẩn hóa (có đoạn đọc tiếng Anh), giao dịch ACID, chỉ mục, NoSQL |
+| DS1010 | Lập trình Python cho Khoa học dữ liệu | TS. Nguyễn Văn Giảng | Python cơ bản, hàm, list/dict, NumPy, Pandas, Matplotlib |
+| NT1050 | Mạng máy tính | ThS. Lê Đăng Khoa | OSI/TCP-IP, địa chỉ IP và chia mạng con, TCP/UDP, DNS/HTTP, định tuyến, bảo mật |
+| SE2020 | Nhập môn Công nghệ phần mềm | TS. Trần Minh Triết | Quy trình, yêu cầu, UML, kiểm thử, Agile/Scrum, Git |
+
+Mỗi khóa: 6 bài học mở dần theo tuần, chủ đề câu hỏi theo bài, **Quiz 1 đã hết hạn**, **Quiz 2 đang mở** (còn 3 ngày),
+**Bài tập 1 đã chấm**, **Bài tập 2 còn hạn** (còn khoảng 6 ngày, dùng để thử chế độ gợi ý của AI Tutor), lịch học
+hằng tuần, workspace của lớp (kênh chat, nhóm chat, Kanban). Khóa học bắt đầu khoảng 6 tuần trước ngày chạy script.
+
+### 5.2. Kiểu hành vi của sinh viên mẫu
+
+| Kiểu | Mô tả | Kết quả thường thấy trên dashboard |
+| :-- | :-- | :-- |
+| GIOI | Học đều 5 ngày/tuần, nộp sớm, điểm cao | Engagement cao, nguy cơ LOW |
+| KHA | Học 3–4 ngày/tuần, nộp đúng hạn | Engagement trung bình, đa số LOW, một số MEDIUM |
+| NUOC_RUT | Gần như không học, dồn sát hạn, có bài nộp muộn | Nguy cơ MEDIUM/HIGH, lý do "Nộp trễ…" |
+| GIAM_DAN | Học tốt 2 tuần đầu rồi bỏ dần | Nguy cơ HIGH, lý do "… ngày chưa vào học", "Hoạt động giảm …%" |
+| BO_HOC | Chỉ vào tuần đầu | Nguy cơ HIGH, không nộp bài |
+| MOI_VAO | Ghi danh 4 ngày trước | "Chưa đủ dữ liệu" (chưa đánh giá nguy cơ) |
+
+Mỗi sinh viên có một thói quen chung; ở từng môn có thể lệch một bậc. Dữ liệu sinh bằng số ngẫu nhiên có seed nên
+chạy lại cho cùng kết quả (ngày tháng tính theo ngày chạy).
+
+### 5.3. Lệnh dữ liệu
+
+| Lệnh | Tác dụng |
+| :-- | :-- |
+| `npm run db:seed` | Làm mới toàn bộ cơ sở dữ liệu với dữ liệu nền (xóa hết dữ liệu cũ) |
+| `npm run seed:sample` / `seed:sample:reset` | Thêm / xóa học kỳ mẫu (4 khóa, 36 sinh viên) |
+| `npm run seed:analytics-demo` / `:reset` | Khóa `DEMO-LA` với 24 sinh viên ảo (không đăng nhập được), dùng minh họa dashboard |
+| `node scripts/seed-analytics-demo.mjs --refresh-content` | Cập nhật nội dung bài và đề bài tập của `DEMO-LA`, đưa lại vào Qdrant |
+
+Dữ liệu mẫu chỉ dùng để demo, không dùng để huấn luyện hay đánh giá mô hình dự đoán (mô hình huấn luyện trên OULAD).
+
+---
+
+## 6. Kịch bản demo
+
+Mở hai trình duyệt (hoặc một cửa sổ ẩn danh) để thấy realtime giữa giảng viên và sinh viên.
+
+### Sinh viên (`22692271`)
+1. **Học bài và tìm kiếm**: vào khóa *Cơ sở dữ liệu* → "Vào học". Ô tìm kiếm ở cột trái: thử "chuẩn hóa dữ liệu để làm gì" hoặc "What is third normal form?" (câu tiếng Anh vẫn ra bài tiếng Việt).
+2. **AI Tutor**: bấm "Hỏi AI Tutor" ở góc phải → hỏi "3NF khác 2NF ở điểm nào?". Câu trả lời hiện dần, có trích dẫn [1]; bấm vào số trích dẫn để xem đoạn tài liệu. Hỏi "công thức nấu phở" → AI từ chối vì không có trong tài liệu. Dán đề *Bài tập 2* vào → AI chỉ gợi ý, không giải hộ.
+3. **Quiz đang mở**: mở *Kiểm tra: Chuẩn hóa và giao dịch* → bắt đầu làm. Trong lúc làm, panel AI Tutor báo đang bị khóa; nộp bài xong thì dùng lại được.
+4. **Tiến độ cá nhân**: trang sinh viên hiển thị Engagement, hạn nộp sắp tới, điểm (sinh viên không thấy mức nguy cơ).
+
+### Giảng viên (`gv.hoa@lms.edu.vn` hoặc `giangvien@lms.edu.vn`)
+1. **Dashboard**: trang khóa học → tab "Phân tích học tập": thẻ KPI (đang học, nguy cơ cao, cần theo dõi…), panel "Cần chú ý", bảng sinh viên lọc theo nguy cơ, heatmap giờ học, phễu hoàn thành bài.
+2. **Realtime**: trong lúc sinh viên học / nộp bài ở trình duyệt kia, luồng "Hoạt động mới" và bảng sinh viên cập nhật ngay.
+3. **Cảnh báo và can thiệp**: bấm "Xử lý" ở một sinh viên nguy cơ cao → xem xác suất, lý do, biểu đồ diễn biến → "Gửi nhắc nhở" (mẫu tin đã soạn sẵn, sửa được) → sinh viên nhận thông báo ngay trên chuông. "Bỏ qua" bắt buộc nhập lý do.
+4. **Tính lại**: nút "Tính lại" chạy lại Engagement và nguy cơ; sinh viên chuyển lên mức cao hơn sẽ sinh thông báo `AI_ALERT` cho giảng viên.
+5. **Tắt AI Tutor**: "Chỉnh sửa khóa học" → tắt "AI Tutor cho sinh viên" → panel của sinh viên đang mở bị khóa ngay.
+
+### Admin (`admin@lms.edu.vn`)
+Quản lý người dùng, duyệt giảng viên, danh mục và tổng quan toàn hệ thống.
+
+---
+
+## 7. Lệnh thường dùng
+
+| Lệnh | Tác dụng |
+| :-- | :-- |
+| `npm run dev:api` / `dev:web` / `dev:collab` / `dev:analytics` / `dev:ai` | Chạy từng service ở chế độ phát triển |
+| `npm run db:studio` | Xem / sửa dữ liệu bằng Prisma Studio |
+| `npm run ai:model` | Xem model LLM đang dùng và đổi model (không cần khởi động lại ai-service) |
+| `npm run ai:check` | Kiểm tra kết nối LLM |
+| `POST http://127.0.0.1:8000/internal/reindex` | Đưa lại toàn bộ bài học / tài liệu vào Qdrant (header `X-Internal-Token`, body `{"course_id": "..."}` hoặc rỗng) |
+| `POST http://127.0.0.1:8000/internal/risk/recompute` | Tính nguy cơ ngay cho một khóa hoặc mọi khóa (header `X-Internal-Token`) |
+| `cd services/ai-service && .venv/Scripts/python -m ml.train` | Huấn luyện lại mô hình nguy cơ (cần `requirements-train.txt`, dữ liệu OULAD) |
+
+## 8. Chạy kiểm thử
+
+```bash
+npm test --workspace=apps/web                     # hàm thuần của giao diện (định dạng, SSE, Markdown, nguy cơ)
+npm test --workspace=services/lms-api             # quiz, chấm điểm, tiến độ
+npm test --workspace=services/analytics-service   # Engagement Score, múi giờ
+npm test --workspace=packages/learning-events     # định dạng sự kiện
+cd services/ai-service && .venv/Scripts/python -m pytest      # RAG, AI Tutor, mô hình nguy cơ
+cd services/ai-service && .venv/Scripts/python -m eval.eval_retrieval   # đánh giá truy xuất (cần khóa DEMO-LA)
+```
+
+---
+
+## 9. Xử lý sự cố
+
+| Hiện tượng | Cách xử lý |
+| :-- | :-- |
+| `Can't reach database server` | Docker Desktop chưa chạy hoặc container chưa bật: mở Docker Desktop rồi chạy lại lệnh `docker compose … up -d` |
+| `db:push` / `db:generate` báo `EPERM … query_engine` | Windows đang khóa file Prisma: dừng lms-api, collab-service, analytics-service rồi chạy lại |
+| ai-service báo 503 "đang khởi động" | Model embedding đang nạp (lần đầu còn tải về); chờ `/health` báo `ready` |
+| Sửa code Python nhưng ai-service không đổi | Trên Windows chế độ tự nạp lại bị tắt (lỗi của uvicorn): dừng và chạy lại `npm run dev:ai`, hoặc dùng `npm run dev:ai -- --reload` |
+| Lỗi `UnicodeEncodeError` / chữ Việt bị lỗi khi chạy Python | Chạy qua `npm run dev:ai` (đã bật UTF-8) hoặc đặt `PYTHONUTF8=1` |
+| Node gọi ai-service bị `ECONNREFUSED ::1` | Dùng `http://127.0.0.1:8000` thay vì `localhost` cho lời gọi nội bộ |
+| AI Tutor trả lời rất chậm (30–60 giây) | Proxy LLM miễn phí đang quá tải; thử lại sau hoặc đổi model bằng `npm run ai:model` |
+| AI Tutor báo chưa cấu hình | Chưa điền `PROXY_API_KEY` trong `services/ai-service/.env` |
+| Dashboard không có số liệu nguy cơ | Bấm "Tính lại" trong tab Phân tích học tập (cần ai-service đang chạy) |
+| Next.js dev bị "JavaScript heap out of memory" | Máy thiếu RAM: tắt bớt service không dùng tới, đóng bớt ứng dụng |
+| Cổng đã bị chiếm (`EADDRINUSE`) | Một bản service cũ vẫn chạy: tắt cửa sổ terminal cũ hoặc dừng tiến trình chiếm cổng |
+
+---
+
+## 10. Cấu trúc thư mục
 
 ```text
-khoaluanlms/
-├── docs/                       # Tài liệu SRS & Thiết kế kiến trúc kỹ thuật
-│   ├── SRS.md                  # Đặc tả yêu cầu phần mềm Tuần 1
-│   └── ARCHITECTURE.md         # Kiến trúc Microservices & Data flow Tuần 2
-├── docker/
-│   └── docker-compose.yml      # Cấu hình Postgres, Redis, RabbitMQ, Qdrant
-├── packages/
-│   └── database/               # Prisma ORM & Database Layer
-│       ├── prisma/
-│       │   ├── schema.prisma   # 22 Bảng chuẩn theo file erd.png
-│       │   └── seed.ts         # Script nạp dữ liệu mẫu có sẵn
-│       └── src/index.ts        # Prisma client dùng chung
+ai-adaptive-learning-platform/
+├── apps/web/                    # Next.js: trang học, quiz, dashboard, AI Tutor, tìm kiếm
 ├── services/
-│   └── lms-api/                # Backend Microservice chính (Express + TypeScript)
-│       └── src/
-│           ├── middlewares/    # Xác thực JWT & phân quyền RBAC
-│           ├── routes/         # Auth, Course, Lesson, Quiz, Enrollment, Activity Log
-│           └── index.ts        # Entrypoint máy chủ cổng 4000
-├── apps/
-│   └── web/                    # Frontend Web Portal (Next.js 14 + Tailwind CSS)
-│       ├── app/                # Pages: Catalog, Learn, Quiz, Instructor Dashboard
-│       ├── components/         # Navbar, Layout components
-│       └── lib/                # AuthContext & API client
-├── .env                        # File cấu hình biến môi trường
-├── package.json                # Monorepo root cấu hình npm workspaces
-└── RUN_GUIDE.md                # File hướng dẫn bạn đang đọc
+│   ├── lms-api/                 # REST API chính (Express + Prisma)
+│   ├── collab-service/          # Socket.IO: chat, workspace, realtime bridge
+│   ├── analytics-service/       # Consumer RabbitMQ, Engagement Score, dashboard, can thiệp
+│   └── ai-service/              # FastAPI: RAG (app/rag), AI Tutor (app/tutor), nguy cơ (app/risk), ML (ml/)
+├── packages/
+│   ├── database/                # Prisma schema + seed nền
+│   ├── learning-events/         # Định nghĩa sự kiện học tập dùng chung, publisher RabbitMQ
+│   └── quiz-domain/             # Kiểu câu hỏi, đáp án dùng chung
+├── scripts/                     # seed-sample-data, seed-analytics-demo, chạy ai-service, smoke test
+├── docker/docker-compose.yml    # PostgreSQL, Redis, RabbitMQ, Qdrant
+└── docs/                        # SRS, kiến trúc, quiz, kế hoạch, tài liệu tuần 10–11
 ```
-
----
-
-🎉 **Chúc hai bạn Lê Minh Tuấn và Lê Huỳnh Công Tiếp hoàn thành xuất sắc khóa luận tốt nghiệp!**
