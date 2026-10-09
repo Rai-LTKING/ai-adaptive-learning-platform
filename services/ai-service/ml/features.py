@@ -61,6 +61,12 @@ FEATURE_COLUMNS = [
 ]
 
 
+# Feature cho mô hình chạy thật trên LMS: bỏ `events_per_active_day` vì phụ thuộc thang đo
+# (OULAD đếm click, LMS đếm sự kiện) — giữ lại sẽ gây lệch giữa lúc huấn luyện và lúc dự đoán.
+# Mức hoạt động vẫn được thể hiện qua phân vị trong lớp (pct_events).
+MODEL_FEATURES = [col for col in FEATURE_COLUMNS if col != "events_per_active_day"]
+
+
 def _safe_div(numerator: pd.Series, denominator: pd.Series) -> pd.Series:
     return numerator / denominator.where(denominator > 0)
 

@@ -128,6 +128,19 @@ Trạng thái từng tài liệu hiện trên trang khóa học (badge "Sẵn s�
 - `ml/reports/oulad_dataset.md`: báo cáo thống kê, tỷ lệ nhãn, tín hiệu từng feature (đưa vào khóa luận).
 - Không dùng thông tin nhân khẩu học (đạo đức + LMS không thu thập).
 
+Huấn luyện mô hình nguy cơ (khoảng 3 phút; mô hình đã huấn luyện được commit sẵn trong `ml/models/`):
+
+```bash
+.venv/Scripts/python -m pip install -r requirements-train.txt
+.venv/Scripts/python -m ml.train
+```
+
+- So sánh Logistic Regression / Random Forest / HistGradientBoosting cho 2 nhãn (bỏ học, trượt môn) × 3 mốc;
+  tune bằng GroupKFold theo học phần, chọn theo quy tắc 1-SE, hiệu chỉnh xác suất (isotonic).
+- Ngưỡng MEDIUM / HIGH = ngưỡng cao nhất còn giữ Recall ≥ 0.80 / ≥ 0.50 trên dự đoán out-of-fold.
+- Kết quả: `ml/models/{dropout,performance}_v1.joblib`, `ml/models/model_card.json`,
+  báo cáo `ml/reports/risk_models.md` và biểu đồ `ml/reports/figures/`.
+
 ## Kiểm thử
 
 ```bash
