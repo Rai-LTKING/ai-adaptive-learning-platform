@@ -15,4 +15,9 @@ export const config = {
   courseKpiDelayMs: parseInt(process.env.ANALYTICS_KPI_DELAY_MS || '2000', 10),
   /** Giờ chạy job ban đêm (giờ địa phương), dạng HH:mm. */
   nightlyAt: process.env.ANALYTICS_NIGHTLY_AT || '00:30',
+  /** ai-service tính nguy cơ (gọi nội bộ bằng X-Internal-Token). IPv4 vì uvicorn chỉ nghe 127.0.0.1. */
+  aiServiceUrl: (process.env.AI_SERVICE_INTERNAL_URL || 'http://127.0.0.1:8000').replace(/\/$/, ''),
+  internalToken: process.env.INTERNAL_SERVICE_TOKEN || '',
+  /** Gom các lần chấm điểm của một khóa rồi mới tính lại nguy cơ (giảng viên thường chấm cả loạt). */
+  riskDebounceMs: parseInt(process.env.ANALYTICS_RISK_DEBOUNCE_MS || '600000', 10),
 };

@@ -11,6 +11,7 @@ import { prisma } from './prisma';
 import { setLastSeen } from './redis';
 import { applyDailyIncrements, collectDailyIncrements, persistActivity } from './store/activity';
 import { pushActivityFeed, scheduleCourseKpi, scheduleStudentRecompute } from './realtime';
+import { scheduleRiskRecompute } from './risk';
 
 const BATCH_SIZE = 100;
 const BATCH_WAIT_MS = 1000;
@@ -19,6 +20,8 @@ const RECONNECT_MS = 5000;
 
 /** Sự kiện làm đổi chỉ số dù không cộng vào thống kê ngày (điểm, ghi danh). */
 const METRIC_CHANGING_EVENTS = new Set(['QUIZ_GRADED', 'ASSIGNMENT_GRADED', 'GRADE_RECORDED', 'COURSE_ENROLL', 'COURSE_DROP']);
+/** Điểm mới làm thay đổi nguy cơ trượt môn: tính lại nguy cơ (đã debounce theo khóa). */
+const RISK_CHANGING_EVENTS = new Set(['QUIZ_GRADED', 'ASSIGNMENT_GRADED', 'GRADE_RECORDED']);
 
 interface Pending { message: ConsumeMessage; event: LearningEvent | null }
 
@@ -77,6 +80,7 @@ async function processBatch(batch: Pending[], ch: Channel): Promise<void> {
     if (isMetricOnlyEvent(event.event_type) || inserted.has(event.event_id) || METRIC_CHANGING_EVENTS.has(event.event_type)) {
       scheduleStudentRecompute(event.user_id, event.course_id);
     }
+    if (inserted.has(event.event_id) && RISK_CHANGING_EVENTS.has(event.event_type)) scheduleRiskRecompute(event.course_id, event.user_id);
   }
   for (const [key, at] of lastSeen) {
     const [userId, courseId] = key.split('|');

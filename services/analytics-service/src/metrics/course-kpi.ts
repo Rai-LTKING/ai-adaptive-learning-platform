@@ -13,6 +13,8 @@ export interface CourseKpi {
   completionRate: number;
   avgEngagement: number;
   engagementDistribution: { HIGH: number; MEDIUM: number; LOW: number };
+  /** Mức nguy cơ do ai-service tính; INSUFFICIENT = chưa đủ dữ liệu hoặc chưa tính. */
+  riskDistribution: { HIGH: number; MEDIUM: number; LOW: number; INSUFFICIENT: number };
   behindSchedule: number;
   onTimeRate: number | null;
   avgScore: number | null;
@@ -34,6 +36,7 @@ export async function computeCourseKpi(courseId: string, now = new Date()): Prom
   const weekAgo = now.getTime() - 7 * 86_400_000;
 
   const distribution = { HIGH: 0, MEDIUM: 0, LOW: 0 };
+  const risk = { HIGH: 0, MEDIUM: 0, LOW: 0, INSUFFICIENT: 0 };
   let active7d = 0;
   let notStarted = 0;
   let behind = 0;
@@ -41,6 +44,7 @@ export async function computeCourseKpi(courseId: string, now = new Date()): Prom
     const row = byUser.get(enrollment.user_id);
     const level = (row?.engagement_level as keyof typeof distribution) || 'LOW';
     distribution[level] = (distribution[level] ?? 0) + 1;
+    risk[(row?.risk_level as keyof typeof risk) || 'INSUFFICIENT'] += 1;
     if (row?.last_active_at && row.last_active_at.getTime() >= weekAgo) active7d++;
     if (!row?.last_active_at && enrollment.progress_percentage === 0) notStarted++;
     if (row && isBehindSchedule(enrollment.progress_percentage, row.expected_progress)) behind++;
@@ -58,6 +62,7 @@ export async function computeCourseKpi(courseId: string, now = new Date()): Prom
     completionRate: total ? round1((enrollments.filter((e) => e.status === 'COMPLETED').length / total) * 100) : 0,
     avgEngagement: total ? round1(enrollments.reduce((sum, e) => sum + (byUser.get(e.user_id)?.engagement_score ?? 0), 0) / total) : 0,
     engagementDistribution: distribution,
+    riskDistribution: risk,
     behindSchedule: behind,
     onTimeRate: onTime === null ? null : Math.round(onTime * 1000) / 10,
     avgScore: score === null ? null : Math.round(score * 100) / 100,

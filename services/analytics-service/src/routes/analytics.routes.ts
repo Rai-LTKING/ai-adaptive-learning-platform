@@ -2,7 +2,8 @@ import { Response, Router } from 'express';
 import { z } from 'zod';
 import { Role } from '@prisma/client';
 import { prisma } from '../prisma';
-import { cacheGet, cacheSet, firstTime } from '../redis';
+import { cacheGet, cacheSet, firstTime, publishRealtime, staffRoom, userRoom } from '../redis';
+import { requestRiskRecompute } from '../risk';
 import { asyncHandler, authenticate, AuthedRequest, canManageCourse, requireRole } from '../middlewares/auth';
 import { computeCourseKpi } from '../metrics/course-kpi';
 import { recomputeStudentCourse, studentSafeMetrics } from '../metrics/recompute';
@@ -107,7 +108,7 @@ router.get('/courses/:courseId/students/:userId', asyncHandler(async (req: Authe
   });
 }));
 
-/** Giảng viên tính lại ngay toàn bộ chỉ số của khóa (tối đa 1 lần/phút). */
+/** Giảng viên tính lại ngay toàn bộ chỉ số và nguy cơ của khóa (tối đa 1 lần/phút). */
 router.post('/courses/:courseId/recompute', asyncHandler(async (req: AuthedRequest, res) => {
   const courseId = await requireCourseStaff(req, res);
   if (!courseId) return;
@@ -115,7 +116,119 @@ router.post('/courses/:courseId/recompute', asyncHandler(async (req: AuthedReque
     return res.status(429).json({ success: false, message: 'Chỉ số vừa được tính lại, vui lòng thử lại sau 1 phút.' });
   }
   const count = await recomputeAll(courseId);
-  res.json({ success: true, message: `Đã tính lại chỉ số cho ${count} sinh viên.`, data: { recomputed: count } });
+  const risk = await requestRiskRecompute({ course_id: courseId });
+  const riskText = risk?.summary ? ` Nguy cơ: ${risk.summary.HIGH} cao, ${risk.summary.MEDIUM} trung bình.` : ' (Chưa tính được nguy cơ: dịch vụ AI chưa sẵn sàng.)';
+  res.json({ success: true, message: `Đã tính lại chỉ số cho ${count} sinh viên.${riskText}`, data: { recomputed: count, risk } });
+}));
+
+// ── Nguy cơ & can thiệp (chỉ giảng viên / admin) ────────────────────────────
+
+const INTERVENTION_ACTIONS = ['REMINDER_SENT', 'CONTACTED', 'DISMISSED', 'NOTE'] as const;
+const interventionSchema = z.object({
+  action: z.enum(INTERVENTION_ACTIONS),
+  note: z.string().trim().max(1000).optional(),
+  message: z.string().trim().max(1000).optional(),
+}).superRefine((body, ctx) => {
+  if (body.action === 'REMINDER_SENT' && (body.message?.length ?? 0) < 10) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['message'], message: 'Nội dung nhắc nhở cần ít nhất 10 ký tự.' });
+  }
+  if ((body.action === 'DISMISSED' || body.action === 'NOTE') && (body.note?.length ?? 0) < 5) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['note'], message: body.action === 'DISMISSED' ? 'Vui lòng nhập lý do bỏ qua cảnh báo.' : 'Vui lòng nhập ghi chú.' });
+  }
+});
+
+async function requireStudentOfCourse(req: AuthedRequest, res: Response): Promise<{ courseId: string; userId: string } | null> {
+  const courseId = await requireCourseStaff(req, res);
+  if (!courseId) return null;
+  const userId = uuid.safeParse(req.params.userId);
+  if (!userId.success) {
+    badId(res);
+    return null;
+  }
+  const enrollment = await prisma.enrollments.findUnique({ where: { user_id_course_id: { user_id: userId.data, course_id: courseId } }, select: { status: true } });
+  if (!enrollment) {
+    res.status(404).json({ success: false, message: 'Sinh viên không thuộc khóa học này.' });
+    return null;
+  }
+  return { courseId, userId: userId.data };
+}
+
+/** Diễn biến nguy cơ và lịch sử can thiệp của 1 sinh viên. */
+router.get('/courses/:courseId/students/:userId/risk', asyncHandler(async (req: AuthedRequest, res) => {
+  const target = await requireStudentOfCourse(req, res);
+  if (!target) return;
+  const where = { user_id: target.userId, course_id: target.courseId };
+  const [history, interventions] = await Promise.all([
+    prisma.aI_Analytics_Predictions.findMany({
+      where,
+      orderBy: { computed_at: 'desc' },
+      take: 60,
+      select: { id: true, computed_at: true, risk_level: true, dropout_risk_score: true, performance_risk_score: true, cutoff_day: true, top_factors: true, model_version: true },
+    }),
+    prisma.risk_Interventions.findMany({
+      where: { course_id: target.courseId, student_id: target.userId },
+      orderBy: { created_at: 'desc' },
+      take: 50,
+      include: { instructor: { select: { id: true, full_name: true } } },
+    }),
+  ]);
+  res.json({ success: true, data: { history: history.reverse(), interventions } });
+}));
+
+/**
+ * Giảng viên xử lý cảnh báo: gửi nhắc nhở (SV nhận thông báo REMINDER realtime, tối đa 1 lần/ngày),
+ * đánh dấu đã liên hệ, bỏ qua (bắt buộc lý do; không báo lại trong 7 ngày trừ khi mức tăng) hoặc ghi chú.
+ */
+router.post('/courses/:courseId/students/:userId/interventions', asyncHandler(async (req: AuthedRequest, res) => {
+  const target = await requireStudentOfCourse(req, res);
+  if (!target) return;
+  const parsed = interventionSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ success: false, message: parsed.error.issues[0].message });
+  const body = parsed.data;
+  const { courseId, userId } = target;
+
+  if (body.action === 'REMINDER_SENT' && !(await firstTime(`analytics:reminder:${courseId}:${userId}`, 86_400))) {
+    return res.status(429).json({ success: false, message: 'Sinh viên này đã nhận nhắc nhở trong 24 giờ qua.' });
+  }
+  const [course, latest, metrics] = await Promise.all([
+    prisma.courses.findUnique({ where: { id: courseId }, select: { title: true } }),
+    prisma.aI_Analytics_Predictions.findFirst({ where: { user_id: userId, course_id: courseId }, orderBy: { computed_at: 'desc' }, select: { id: true } }),
+    prisma.student_Course_Metrics.findUnique({ where: { user_id_course_id: { user_id: userId, course_id: courseId } }, select: { risk_level: true } }),
+  ]);
+
+  const intervention = await prisma.risk_Interventions.create({
+    data: {
+      course_id: courseId,
+      student_id: userId,
+      instructor_id: req.user!.id,
+      prediction_id: latest?.id ?? null,
+      action: body.action,
+      note: body.action === 'REMINDER_SENT' ? body.message! : body.note || null,
+    },
+    include: { instructor: { select: { id: true, full_name: true } } },
+  });
+
+  if (body.action === 'REMINDER_SENT') {
+    // Sinh viên chỉ thấy lời nhắc mang tính hỗ trợ, không thấy mức / xác suất nguy cơ.
+    const notification = await prisma.notifications.create({
+      data: {
+        user_id: userId,
+        title: `Nhắc nhở từ giảng viên — ${course?.title ?? 'khóa học'}`.slice(0, 255),
+        message: body.message!,
+        type: 'REMINDER',
+        link_url: `/courses/${courseId}/learn`,
+      },
+    });
+    await publishRealtime(userRoom(userId), 'notification:new', notification);
+  }
+  if (body.action === 'DISMISSED' && metrics?.risk_level) {
+    await prisma.student_Course_Metrics.update({
+      where: { user_id_course_id: { user_id: userId, course_id: courseId } },
+      data: { risk_alerted_level: metrics.risk_level, risk_alerted_at: new Date() },
+    });
+  }
+  await publishRealtime(staffRoom(courseId), 'risk:intervention', { courseId, userId, intervention });
+  res.status(201).json({ success: true, data: { intervention } });
 }));
 
 // ── Sinh viên: số liệu của bản thân ─────────────────────────────────────────

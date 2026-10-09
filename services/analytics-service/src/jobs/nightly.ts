@@ -5,6 +5,7 @@ import { recomputeStudentCourse } from '../metrics/recompute';
 import { computeCourseKpi } from '../metrics/course-kpi';
 import { ANALYTICS_TIMEZONE, msUntilNext } from '../time';
 import { backfillLegacyCourseIds, reconcileDailyStats } from './reconcile';
+import { requestRiskRecompute } from '../risk';
 
 const CONCURRENCY = 8;
 
@@ -36,7 +37,9 @@ export async function runNightly(): Promise<void> {
     const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000);
     await reconcileDailyStats(twoDaysAgo);
     const count = await recomputeAll();
-    console.log(`🌙 [Analytics] Nightly job: ${count} enrollments recomputed in ${Date.now() - started}ms.`);
+    // Nguy cơ dùng chỉ số vừa tính (số ngày chưa học tăng lên mỗi đêm dù SV không có sự kiện nào).
+    const risk = await requestRiskRecompute({}, 15 * 60_000);
+    console.log(`🌙 [Analytics] Nightly job: ${count} enrollments recomputed, risk ${risk ? `${risk.students} students / ${risk.alerts} alerts` : 'skipped'} in ${Date.now() - started}ms.`);
   } catch (error: any) {
     console.error('❌ [Analytics] Nightly job failed:', error.message);
   }

@@ -149,7 +149,14 @@ export async function recomputeStudentCourse(userId: string, courseId: string, n
 }
 
 /** Chỉ số sinh viên được xem: ẩn điểm của các quiz chưa công bố. */
+/**
+ * Bản chụp an toàn cho chính sinh viên: điểm chỉ gồm bài đã công bố, và bỏ mọi cột nguy cơ
+ * (sinh viên không bao giờ thấy xác suất / mức nguy cơ của mình; dự báo tiến độ thì vẫn xem được).
+ */
 export function studentSafeMetrics(metrics: Student_Course_Metrics) {
-  const { avg_score, ...rest } = metrics;
+  const {
+    avg_score, dropout_risk, performance_risk, risk_level, risk_factors, risk_model_version, risk_updated_at,
+    risk_below_count, risk_alerted_level, risk_alerted_at, ...rest
+  } = metrics;
   return { ...rest, avg_score: metrics.visible_avg_score };
 }
