@@ -39,7 +39,7 @@ cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
 | :-- | :-- | :-- |
 | `PROXY_API_KEY` | Có (từ tuần 11) | Key của proxy Gemini CLI (trang quản lý tài khoản của https://gcli.ggchan.dev). |
 | `GEMINI_API_KEY` | Không | Key Gemini trực tiếp (https://aistudio.google.com/apikey), dùng khi proxy lỗi / hết lượt. |
-| `LLM_MODEL_CHAT`, `LLM_MODEL_FAST` | Có (từ tuần 11) | Tên model lấy ở Bước 5. |
+| `LLM_MODEL_CHAT`, `LLM_MODEL_FAST`, … | Có sẵn giá trị đề xuất | Đổi bằng `npm run ai:model` (Bước 5). |
 | `EMBEDDING_CACHE_DIR` | Nên điền | Thư mục lưu model (~4GB), ví dụ `F:/AI_Cache/fastembed`. Để trống = thư mục tạm (có thể bị dọn). |
 | `EMBEDDING_MODEL` | Không | Mặc định `intfloat/multilingual-e5-large`. Máy yếu: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`. |
 | Mục 4 (DATABASE_URL, …) | Không | Để trống để dùng `.env` gốc; chỉ điền khi chạy ai-service tách riêng (Docker). |
@@ -49,14 +49,31 @@ Dòng để trống không đè lên giá trị đã có. File `.env` đã đư�
 
 > Proxy là dịch vụ công cộng của bên thứ ba: ai-service không gửi họ tên, email, MSSV của sinh viên lên LLM.
 
-### Bước 5 — Kiểm tra key và chọn model LLM
+### Bước 5 — Chọn model LLM (đổi được bất cứ lúc nào)
+
+Chạy ở thư mục gốc:
 
 ```bash
-.venv/Scripts/python -m scripts.check_llm
+npm run ai:model                                   # model đang dùng + mọi model proxy cho phép
+npm run ai:model -- gemini-3.8-flash --test        # đổi model chính rồi gửi thử 1 câu
+npm run ai:model -- --fast gemini-3.8-flash --fast-reasoning none
+npm run ai:model -- --fallbacks gemini-3-flash-preview,gemini-2.5-pro
+npm run ai:check                                   # kiểm tra provider, model và gửi thử cho từng vai trò
 ```
 
-Lần chạy đầu (mới có key) script liệt kê model của từng provider → điền `LLM_MODEL_CHAT` (bản "flash" hoặc "pro")
-và `LLM_MODEL_FAST` (bản "flash" / "flash-lite") → chạy lại, script gửi thử 1 câu hỏi và in câu trả lời + độ trễ.
+| Biến (services/ai-service/.env) | Ý nghĩa | Mặc định đề xuất |
+| :-- | :-- | :-- |
+| `LLM_MODEL_CHAT` | Model chính: AI Tutor, tóm tắt, sinh quiz | `gemini-3.8-flash` |
+| `LLM_MODEL_FAST` | Tác vụ phụ (viết lại câu hỏi theo ngữ cảnh); trống = dùng model chính | `gemini-3.8-flash` |
+| `LLM_MODEL_FALLBACKS` | Model dự phòng, thử lần lượt khi model chính lỗi / hết lượt / bị gỡ | `gemini-3-flash-preview,gemini-2.5-pro` |
+| `LLM_REASONING_CHAT` / `LLM_REASONING_FAST` | Mức suy nghĩ `none` / `low` / `medium` / `high` | `low` / `none` |
+
+- `ai:model` kiểm tra tên model với danh sách của proxy (gõ sai sẽ được gợi ý tên đúng) và **chặn bản `-search`**
+  (tự tìm Google → AI Tutor trả lời ngoài tài liệu môn học). Tiền tố `假流式-` (giả streaming) và `抗截断-`
+  (chống cắt cụt) là biến thể riêng của proxy, chỉ dùng khi cần.
+- Có thể sửa trực tiếp file `.env`. **Service đang chạy tự nạp lại ở request kế tiếp, không cần khởi động lại.**
+- Model thinking (họ Gemini 2.5+/3.x) tính cả phần suy nghĩ ẩn vào `max_tokens`: mức suy nghĩ cao làm chậm và dễ cắt câu
+  (`finish_reason=length`). Mức `low` cho model chính là cân bằng tốt (~1,5–2 giây/câu ngắn qua proxy).
 
 ### Bước 6 — Chạy service
 
@@ -91,7 +108,9 @@ Trạng thái từng tài liệu hiện trên trang khóa học (badge "Sẵn s�
 | `qdrant: "unavailable"` / `database: "unavailable"` | Docker chưa chạy (Bước 2). |
 | Log tiếng Việt lỗi `UnicodeEncodeError` | Chạy qua `npm run dev:ai` (đã bật UTF-8), hoặc đặt `PYTHONUTF8=1`. |
 | Gọi `http://localhost:8000` từ Node bị `ECONNREFUSED ::1` | Dùng `http://127.0.0.1:8000` (uvicorn nghe IPv4). |
-| `check_llm` báo 401 | Sai `PROXY_API_KEY` hoặc key hết hạn. |
+| `ai:check` báo 401 | Sai `PROXY_API_KEY` hoặc key hết hạn. |
+| Câu trả lời bị cắt giữa chừng | Model thinking hết `max_tokens` vì suy nghĩ: giảm `LLM_REASONING_*` hoặc tăng `max_tokens`. |
+| Proxy báo model không tồn tại | Proxy đã gỡ model: chạy `npm run ai:model` xem danh sách mới (trong lúc đó service tự dùng model dự phòng). |
 
 ## Dữ liệu OULAD (mô hình dự đoán nguy cơ)
 

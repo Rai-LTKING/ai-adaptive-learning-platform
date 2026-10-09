@@ -1,7 +1,8 @@
-"""Kiểm tra kết nối LLM: liệt kê model của từng provider và gửi 1 câu hỏi ngắn.
+"""Kiểm tra kết nối LLM: provider nào dùng được, model cấu hình có trong danh sách không, gửi thử
+1 câu hỏi cho từng vai trò (chat, fast).
 
-Chạy: services/ai-service/.venv/Scripts/python -m scripts.check_llm   (trong thư mục services/ai-service)
-Dùng để chọn LLM_MODEL_CHAT / LLM_MODEL_FAST cho .env. Không in API key.
+Chạy: npm run ai:check   (hoặc trong services/ai-service: .venv/Scripts/python -m scripts.check_llm)
+Không in API key.
 """
 
 from __future__ import annotations
@@ -9,33 +10,49 @@ from __future__ import annotations
 import asyncio
 import sys
 
-from app.config import get_settings
-from app.llm.client import LLMUnavailableError, llm
+from app.config import Settings
+from app.llm.client import LLMClient, LLMUnavailableError
 
 
 async def main() -> int:
-    settings = get_settings()
-    client = llm()
-    if not client.configured:
+    settings = Settings()  # type: ignore[call-arg]
+    client = LLMClient(settings)
+    if not client.providers:
         print("Chưa có PROXY_API_KEY hoặc GEMINI_API_KEY. Điền vào services/ai-service/.env (mẫu: .env.example).")
         return 1
-    print("Providers:", ", ".join(p["name"] for p in client.status()))
-    for provider, models in (await client.list_models()).items():
+
+    status = client.status()
+    print("Providers:", ", ".join(p["name"] for p in status["providers"]))
+    catalog = await client.list_models()
+    known: set[str] = set()
+    for provider, models in catalog.items():
         if isinstance(models, str):
             print(f"[{provider}] {models}")
         else:
-            gemini = [m for m in models if "gemini" in m.lower()] or models
-            print(f"[{provider}] {len(models)} model, ví dụ: {', '.join(gemini[:15])}")
+            known.update(models)
+            print(f"[{provider}] {len(models)} model (xem đầy đủ: npm run ai:model)")
+
     if not settings.llm_model_chat:
-        print("Chọn một model ở trên, điền LLM_MODEL_CHAT và LLM_MODEL_FAST vào services/ai-service/.env rồi chạy lại để thử hỏi.")
-        return 0
-    try:
-        result = await client.chat([{"role": "user", "content": "Trả lời đúng 1 câu: RAG là gì?"}], max_tokens=120)
-        print(f"[{result.provider}/{result.model}] {result.latency_ms}ms: {result.content.strip()}")
-    except LLMUnavailableError as exc:
-        print(exc)
+        print("Chưa đặt model. Ví dụ: npm run ai:model -- gemini-3.8-flash")
         return 1
-    return 0
+
+    code = 0
+    for role in ("chat", "fast"):
+        models = status["models"][role]
+        missing = [m for m in models if known and m not in known]
+        print(f"\n[{role}] model: {' -> '.join(models)}  reasoning={status['reasoning'][role] or 'mặc định'}")
+        if missing:
+            print(f"  ⚠ Không có trong danh sách provider: {', '.join(missing)}")
+        try:
+            result = await client.chat([{"role": "user", "content": "Trả lời đúng 1 câu: RAG là gì?"}], role=role)  # type: ignore[arg-type]
+            note = " (đang dùng model/provider dự phòng)" if result.fallback_used else ""
+            print(f"  {result.provider}/{result.model} {result.latency_ms}ms{note}: {result.content.strip()[:160]}")
+            if result.truncated:
+                print("  ⚠ Câu trả lời bị cắt (finish_reason=length): tăng max_tokens hoặc giảm reasoning.")
+        except LLMUnavailableError as exc:
+            print(f"  ✗ {exc}")
+            code = 1
+    return code
 
 
 if __name__ == "__main__":

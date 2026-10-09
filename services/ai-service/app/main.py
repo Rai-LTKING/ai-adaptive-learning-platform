@@ -86,5 +86,5 @@ async def health() -> dict[str, Any]:
         "database": database,
         "qdrant": qdrant_status,
         "embedding": {"model": settings.embedding_model, "status": ModelState.status, "error": ModelState.error},
-        "llm": {"configured": llm().configured, "providers": llm().status(), "model_chat": settings.llm_model_chat or None},
+        "llm": llm().status(),
     }

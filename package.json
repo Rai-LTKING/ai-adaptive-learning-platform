@@ -14,6 +14,8 @@
     "dev:collab": "npm run dev --workspace=services/collab-service",
     "dev:analytics": "npm run dev --workspace=services/analytics-service",
     "dev:ai": "node scripts/run-ai-service.mjs",
+    "ai:model": "node scripts/ai-cli.mjs use_model",
+    "ai:check": "node scripts/ai-cli.mjs check_llm",
     "dev:web": "npm run dev --workspace=apps/web",
     "dev:code-worker": "npm run worker:code --workspace=services/lms-api",
     "build": "npm run build --workspaces",

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import Field
@@ -16,11 +17,25 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 SERVICE_DIR = Path(__file__).resolve().parents[1]
 ROOT_DIR = SERVICE_DIR.parents[1]
+ENV_FILES = (ROOT_DIR / ".env", SERVICE_DIR / ".env")
+SERVICE_ENV_FILE = SERVICE_DIR / ".env"
+
+LLMRole = Literal["chat", "fast"]
+REASONING_LEVELS = ("none", "low", "medium", "high")
+
+
+def env_signature() -> tuple[tuple[str, int], ...]:
+    """Dấu vết (thời điểm sửa) các file .env: đổi khi người dùng sửa cấu hình."""
+    return tuple((str(path), path.stat().st_mtime_ns) for path in ENV_FILES if path.exists())
+
+
+def split_list(value: str) -> list[str]:
+    return [item.strip() for item in value.split(",") if item.strip()]
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=(str(ROOT_DIR / ".env"), str(SERVICE_DIR / ".env")),
+        env_file=tuple(str(path) for path in ENV_FILES),
         env_file_encoding="utf-8",
         env_ignore_empty=True,
         extra="ignore",
@@ -42,8 +57,15 @@ class Settings(BaseSettings):
     proxy_api_key: str = ""
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     gemini_api_key: str = ""
+    # Model chính (AI Tutor, tóm tắt, sinh câu hỏi) và model cho tác vụ phụ (trống = dùng model chính).
     llm_model_chat: str = ""
     llm_model_fast: str = ""
+    # Model dự phòng, cách nhau dấu phẩy: thử lần lượt khi model chính lỗi / hết lượt / bị gỡ khỏi proxy.
+    llm_model_fallbacks: str = ""
+    # Mức "suy nghĩ" của model thinking: none | low | medium | high; trống = mặc định của model.
+    # Lưu ý: với model thinking, max_tokens tính cả phần suy nghĩ ẩn.
+    llm_reasoning_chat: str = ""
+    llm_reasoning_fast: str = ""
     llm_timeout_seconds: float = 60
 
     # Embedding chạy local (không phụ thuộc proxy, không tốn lượt gọi API).
@@ -57,6 +79,16 @@ class Settings(BaseSettings):
     ingest_max_pages: int = 300
     chunk_size: int = 1000
     chunk_overlap: int = 150
+
+    def models_for(self, role: LLMRole) -> list[str]:
+        """Model chính của vai trò + các model dự phòng (bỏ trùng, giữ thứ tự)."""
+        primary = (self.llm_model_fast or self.llm_model_chat) if role == "fast" else self.llm_model_chat
+        ordered = [primary, *split_list(self.llm_model_fallbacks)] if primary else split_list(self.llm_model_fallbacks)
+        return list(dict.fromkeys(model for model in ordered if model))
+
+    def reasoning_for(self, role: LLMRole) -> str | None:
+        value = (self.llm_reasoning_fast if role == "fast" else self.llm_reasoning_chat).strip().lower()
+        return value if value in REASONING_LEVELS else None
 
     @property
     def async_database_url(self) -> str:
