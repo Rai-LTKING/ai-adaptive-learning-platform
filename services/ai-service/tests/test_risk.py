@@ -9,6 +9,7 @@ from app.risk.model import RiskModels
 from app.risk.rules import (
     Thresholds,
     apply_hysteresis,
+    fallback_reason,
     level_for,
     nearest_cutoff,
     projected_completion,
@@ -178,3 +179,10 @@ def test_alert_message_groups_by_level():
     ])
     assert title == "Cảnh báo nguy cơ: 3 sinh viên lớp Phân tích dữ liệu"
     assert message.startswith("2 SV chuyển sang nguy cơ cao: An, Chi. 1 SV chuyển sang nguy cơ trung bình: Bình.")
+
+
+def test_flagged_students_always_get_a_reason():
+    reason = fallback_reason({"pct_active_days": 0.35, "pct_events": 0.6, "pct_avg_score": float("nan")}, class_size=20)
+    assert reason["text"] == "Số ngày học thấp hơn 65% lớp"
+    assert fallback_reason({"pct_events": 0.4}, class_size=2)["code"] == "COMBINED"
+    assert fallback_reason({"pct_events": 0.7}, class_size=20)["code"] == "COMBINED"

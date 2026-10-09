@@ -29,6 +29,7 @@ from .rules import (
     HYSTERESIS_MARGIN,
     MIN_DAYS,
     apply_hysteresis,
+    fallback_reason,
     level_for,
     nearest_cutoff,
     projected_completion,
@@ -115,13 +116,16 @@ def evaluate(course: CourseContext, raw: pd.DataFrame, models: RiskModels, previ
         if alerted_at is not None and alerted_at.tzinfo is None:
             alerted_at = alerted_at.replace(tzinfo=timezone.utc)
         feature_row = {k: _num(v) for k, v in features.iloc[index].items()}
+        factors = reasons(row.to_dict(), features.iloc[index].to_dict(), class_size)
+        if not factors and level in ("MEDIUM", "HIGH"):
+            factors = [fallback_reason(features.iloc[index].to_dict(), class_size)]
         results.append({
             **base,
             "risk_level": level,
             "dropout": round(dropout, 4),
             "performance": round(performance, 4),
             "cutoff": cutoff,
-            "factors": reasons(row.to_dict(), features.iloc[index].to_dict(), class_size),
+            "factors": factors,
             "below_count": below,
             "alert": should_alert(prev_level, level, state.get("risk_alerted_level"), alerted_at, now),
             "features": feature_row,

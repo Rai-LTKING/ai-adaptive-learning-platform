@@ -142,3 +142,22 @@ def reasons(raw: dict, features: dict, class_size: int) -> list[dict]:
     seen: set[str] = set()
     unique = [item for item in found if not (item["code"] in seen or seen.add(item["code"]))]
     return unique[:MAX_REASONS]
+
+
+_CLASS_COMPARISONS = {
+    "pct_active_days": "Số ngày học",
+    "pct_events": "Mức hoạt động",
+    "pct_recency": "Mức hoạt động gần đây",
+    "pct_avg_score": "Điểm trung bình",
+}
+
+
+def fallback_reason(features: dict, class_size: int) -> dict:
+    """Mô hình gắn MEDIUM / HIGH nhưng không quy tắc nào khớp: nêu chỉ số thấp nhất so với lớp,
+    để giảng viên không thấy một cảnh báo không có lý do."""
+    candidates = {k: features.get(k) for k in _CLASS_COMPARISONS if not _missing(features.get(k))}
+    if class_size >= 3 and candidates:
+        feature, pct = min(candidates.items(), key=lambda item: item[1])
+        if pct < 0.5:
+            return {"code": "BELOW_CLASS", "feature": feature, "text": f"{_CLASS_COMPARISONS[feature]} thấp hơn {round((1 - pct) * 100)}% lớp", "severity": 0.2}
+    return {"code": "COMBINED", "feature": None, "text": "Nhiều chỉ số cùng ở mức thấp, chưa có chỉ số nào nổi bật", "severity": 0.1}
