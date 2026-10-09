@@ -119,6 +119,8 @@ async function resetSampleData() {
     await prisma.direct_Conversations.deleteMany({ where: { workspace_id: { in: workspaceIds } } });
     await prisma.workspaces.deleteMany({ where: { id: { in: workspaceIds } } });
     await prisma.activity_Logs.deleteMany({ where: { course_id: { in: ids } } });
+    // Câu trả lời quiz chặn xóa câu hỏi (onDelete: Restrict): xóa lượt làm (kèm câu trả lời) trước.
+    await prisma.quiz_Attempts.deleteMany({ where: { quiz: { course_id: { in: ids } } } });
     await prisma.notifications.deleteMany({ where: { OR: ids.map((id) => ({ link_url: { contains: id } })) } });
     await prisma.courses.deleteMany({ where: { id: { in: ids } } });
   }
