@@ -15,11 +15,15 @@
  *   node scripts/seed-analytics-demo.mjs --students 40    # số sinh viên khác
  *   node scripts/seed-analytics-demo.mjs --instructor giangvien@lms.edu.vn
  *   node scripts/seed-analytics-demo.mjs --reset          # xóa toàn bộ dữ liệu demo
+ *   node scripts/seed-analytics-demo.mjs --refresh-content  # chỉ cập nhật nội dung bài giảng + đưa lại vào AI
+ *
+ * Nội dung bài giảng: scripts/demo-content/learning-analytics.mjs (dùng cho AI Tutor / tìm kiếm).
  */
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { PrismaClient } from '@prisma/client';
+import { LESSONS } from './demo-content/learning-analytics.mjs';
 
 const require = createRequire(import.meta.url);
 const bcrypt = require('bcryptjs');
@@ -72,8 +76,39 @@ async function reset() {
   console.log(`Đã xóa khóa demo ${course ? '1' : '0'} và ${users.count} sinh viên demo.`);
 }
 
+/** Nhờ ai-service đưa nội dung khóa demo vào Qdrant (nếu đang chạy). */
+async function reindexForAi(courseId) {
+  const base = (process.env.AI_SERVICE_INTERNAL_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+  try {
+    const res = await fetch(`${base}/internal/reindex`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Internal-Token': process.env.INTERNAL_SERVICE_TOKEN || '' },
+      body: JSON.stringify({ course_id: courseId }),
+    });
+    const body = await res.json();
+    console.log(res.ok ? `ai-service: ${body.message} (${body.data.lessons} bài, ${body.data.materials} tài liệu)` : `ai-service: ${body.message}`);
+  } catch {
+    console.log('ai-service chưa chạy: bật `npm run dev:ai` rồi chạy lại với --refresh-content để AI Tutor dùng được nội dung khóa demo.');
+  }
+}
+
+async function refreshContent() {
+  const course = await prisma.courses.findFirst({ where: { course_code: COURSE_CODE }, include: { lessons: { orderBy: { order_index: 'asc' } } } });
+  if (!course) {
+    console.log(`Chưa có khóa ${COURSE_CODE}. Chạy script không kèm tham số để tạo.`);
+    return;
+  }
+  for (const [index, lesson] of course.lessons.entries()) {
+    const content = LESSONS[index];
+    if (content) await prisma.lessons.update({ where: { id: lesson.id }, data: { title: content.title, content: content.html.trim() } });
+  }
+  console.log(`Đã cập nhật nội dung ${Math.min(course.lessons.length, LESSONS.length)} bài của khóa demo.`);
+  await reindexForAi(course.id);
+}
+
 async function main() {
   if (flag('reset')) return reset();
+  if (flag('refresh-content')) return refreshContent();
 
   const existing = await prisma.courses.findFirst({ where: { course_code: COURSE_CODE } });
   if (existing) {
@@ -108,10 +143,9 @@ async function main() {
     },
   });
 
-  const lessonTitles = ['Giới thiệu Learning Analytics', 'Thu thập dữ liệu hành vi (xAPI)', 'Chỉ số Engagement', 'Trực quan hóa dữ liệu học tập', 'Mô hình dự đoán nguy cơ', 'Can thiệp sư phạm dựa trên dữ liệu'];
   const lessons = [];
-  for (const [index, title] of lessonTitles.entries()) {
-    lessons.push(await prisma.lessons.create({ data: { course_id: course.id, title, order_index: index + 1, content: `<p>Nội dung demo của bài: ${title}.</p>` } }));
+  for (const [index, lesson] of LESSONS.entries()) {
+    lessons.push(await prisma.lessons.create({ data: { course_id: course.id, title: lesson.title, order_index: index + 1, content: lesson.html.trim() } }));
   }
 
   const assignmentSpecs = [
@@ -232,6 +266,7 @@ async function main() {
 
   console.log(`Đã tạo khóa demo "${course.title}" (${course.id}) cho ${instructor.full_name}.`);
   console.log('Số sinh viên theo kiểu:', summary);
+  await reindexForAi(course.id);
 
   // Nhờ analytics-service tính lại chỉ số (nếu đang chạy).
   const base = (process.env.NEXT_PUBLIC_ANALYTICS_URL || 'http://localhost:5003/api').replace(/\/$/, '');

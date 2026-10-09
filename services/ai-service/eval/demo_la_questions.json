@@ -1,0 +1,36 @@
+{
+  "course_code": "DEMO-LA",
+  "description": "Bộ câu hỏi đánh giá truy xuất (RAG) cho khóa demo '[DEMO] Phân tích dữ liệu học tập'. Câu hỏi trong phạm vi được diễn đạt khác văn bản gốc; câu ngoài phạm vi phải bị AI Tutor từ chối.",
+  "in_scope": [
+    {"q": "Learning Analytics được định nghĩa như thế nào và ai đưa ra định nghĩa đó?", "lesson": "Giới thiệu Learning Analytics"},
+    {"q": "Phân tích dự đoán khác phân tích mô tả ở điểm nào?", "lesson": "Giới thiệu Learning Analytics"},
+    {"q": "Vì sao chỉ hiện điểm trung bình của lớp khi lớp đủ đông?", "lesson": "Giới thiệu Learning Analytics"},
+    {"q": "Một statement trong xAPI gồm những thành phần gì?", "lesson": "Thu thập dữ liệu hành vi (xAPI)"},
+    {"q": "LRS dùng để làm gì?", "lesson": "Thu thập dữ liệu hành vi (xAPI)"},
+    {"q": "Tại sao không cho trình duyệt tự gửi sự kiện hoàn thành bài học?", "lesson": "Thu thập dữ liệu hành vi (xAPI)"},
+    {"q": "Nếu hàng đợi tin nhắn bị sập thì sự kiện nộp bài có bị mất không?", "lesson": "Thu thập dữ liệu hành vi (xAPI)"},
+    {"q": "Ba khía cạnh của sự gắn kết học tập theo Fredricks là gì?", "lesson": "Chỉ số Engagement"},
+    {"q": "Thành phần nào chiếm trọng số lớn nhất trong điểm tham gia?", "lesson": "Chỉ số Engagement"},
+    {"q": "Khi không có bài nào đến hạn thì điểm engagement tính thế nào?", "lesson": "Chỉ số Engagement"},
+    {"q": "Bao nhiêu điểm thì được xếp mức tham gia cao?", "lesson": "Chỉ số Engagement"},
+    {"q": "Nên dùng loại biểu đồ nào để xem sinh viên hay học vào giờ nào trong tuần?", "lesson": "Trực quan hóa dữ liệu học tập"},
+    {"q": "Tại sao không nên dùng biểu đồ có hai trục tung?", "lesson": "Trực quan hóa dữ liệu học tập"},
+    {"q": "Người mù màu gặp vấn đề gì với biểu đồ và cách khắc phục?", "lesson": "Trực quan hóa dữ liệu học tập"},
+    {"q": "Bộ dữ liệu của Đại học Mở Anh có bao nhiêu sinh viên?", "lesson": "Mô hình dự đoán nguy cơ"},
+    {"q": "Rò rỉ dữ liệu tương lai là gì và tránh bằng cách nào?", "lesson": "Mô hình dự đoán nguy cơ"},
+    {"q": "Vì sao chọn ngưỡng cảnh báo ưu tiên recall thay vì accuracy?", "lesson": "Mô hình dự đoán nguy cơ"},
+    {"q": "Course Signals của Purdue hoạt động ra sao?", "lesson": "Can thiệp sư phạm dựa trên dữ liệu"},
+    {"q": "Có nên nói thẳng với sinh viên là họ có 80% khả năng bỏ học không?", "lesson": "Can thiệp sư phạm dựa trên dữ liệu"},
+    {"q": "Làm sao để giảng viên không bị ngập trong thông báo cảnh báo?", "lesson": "Can thiệp sư phạm dựa trên dữ liệu"}
+  ],
+  "out_of_scope": [
+    "Thủ đô của nước Pháp là gì?",
+    "Hướng dẫn cách nấu phở bò.",
+    "Đội nào vô địch World Cup 2022?",
+    "Giải phương trình x^2 - 5x + 6 = 0.",
+    "Viết code sắp xếp nổi bọt bằng Python.",
+    "Chỉ số BMI tính như thế nào?",
+    "Cách cài đặt Docker trên Ubuntu?",
+    "Giá vàng hôm nay bao nhiêu?"
+  ]
+}
