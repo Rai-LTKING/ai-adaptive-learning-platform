@@ -1,4 +1,9 @@
-"""Cấu hình ai-service, đọc từ .env ở thư mục gốc monorepo (dùng chung với các service Node)."""
+"""Cấu hình ai-service.
+
+Thứ tự đọc (sau đè trước): .env ở thư mục gốc monorepo (hạ tầng dùng chung với các service Node:
+DATABASE_URL, JWT_SECRET, RABBITMQ_URL, ...) -> services/ai-service/.env (key LLM, model, embedding)
+-> biến môi trường thật của tiến trình. Dòng để trống bị bỏ qua, không đè lên giá trị đã có.
+"""
 
 from __future__ import annotations
 
@@ -17,6 +22,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=(str(ROOT_DIR / ".env"), str(SERVICE_DIR / ".env")),
         env_file_encoding="utf-8",
+        env_ignore_empty=True,
         extra="ignore",
     )
 

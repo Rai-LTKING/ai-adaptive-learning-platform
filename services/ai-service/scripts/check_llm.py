@@ -17,7 +17,7 @@ async def main() -> int:
     settings = get_settings()
     client = llm()
     if not client.configured:
-        print("Chưa có PROXY_API_KEY hoặc GEMINI_API_KEY trong .env.")
+        print("Chưa có PROXY_API_KEY hoặc GEMINI_API_KEY. Điền vào services/ai-service/.env (mẫu: .env.example).")
         return 1
     print("Providers:", ", ".join(p["name"] for p in client.status()))
     for provider, models in (await client.list_models()).items():
@@ -27,7 +27,7 @@ async def main() -> int:
             gemini = [m for m in models if "gemini" in m.lower()] or models
             print(f"[{provider}] {len(models)} model, ví dụ: {', '.join(gemini[:15])}")
     if not settings.llm_model_chat:
-        print("Đặt LLM_MODEL_CHAT trong .env (chọn một model ở trên) rồi chạy lại để thử hỏi.")
+        print("Chọn một model ở trên, điền LLM_MODEL_CHAT và LLM_MODEL_FAST vào services/ai-service/.env rồi chạy lại để thử hỏi.")
         return 0
     try:
         result = await client.chat([{"role": "user", "content": "Trả lời đúng 1 câu: RAG là gì?"}], max_tokens=120)
