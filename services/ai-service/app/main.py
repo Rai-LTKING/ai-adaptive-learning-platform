@@ -16,11 +16,12 @@ from sqlalchemy import text
 from . import db, events, realtime
 from .config import get_settings
 from .llm.client import llm
+from .risk.model import load_models
 from .rag import store
 from .rag.embeddings import embedder
 from .state import ModelState
 from .consumers.content_consumer import run_content_consumer
-from .routes import internal, search, tutor
+from .routes import internal, risk, search, tutor
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 log = logging.getLogger("ai-service")
@@ -63,6 +64,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 app.include_router(internal.router)
 app.include_router(search.router)
 app.include_router(tutor.router)
+app.include_router(risk.router)
 
 
 @app.exception_handler(HTTPException)
@@ -93,4 +95,5 @@ async def health() -> dict[str, Any]:
         "qdrant": qdrant_status,
         "embedding": {"model": settings.embedding_model, "status": ModelState.status, "error": ModelState.error},
         "llm": llm().status(),
+        "risk_model": (risk_models.version if (risk_models := load_models()) else None),
     }
