@@ -77,6 +77,12 @@ def find_matches(text: str, terms: list[str]) -> list[tuple[int, int]]:
     return merged
 
 
+def contains_all(text: str, terms: list[str]) -> bool:
+    """Mọi từ khóa đều xuất hiện nguyên từ trong đoạn văn (không phân biệt dấu, hoa thường)."""
+    folded = fold(text)
+    return all(re.search(rf"(?<!\w){re.escape(fold(term))}(?!\w)", folded) for term in terms)
+
+
 def make_snippet(text: str, terms: list[str], width: int = 240) -> tuple[str, list[tuple[int, int]]]:
     """Cắt đoạn ~width ký tự quanh lần khớp đầu tiên; trả về (đoạn trích, các vị trí tô sáng trong đoạn)."""
     text = unicodedata.normalize("NFC", " ".join(text.split()))

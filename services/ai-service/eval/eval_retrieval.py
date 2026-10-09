@@ -43,7 +43,7 @@ async def main() -> None:
         ranks.append(rank)
         top = max((h.dense_score or 0) for h in hits) if hits else 0
         in_scores.append(top)
-        accepted_in += has_relevant_source(hits)
+        accepted_in += has_relevant_source(hits, item["q"])
         print(f"  {'OK ' if rank == 1 else ('~' + str(rank) + ' ' if rank else 'MISS')} {top:.3f}  {item['q'][:60]}")
 
     out_scores: list[float] = []
@@ -51,7 +51,7 @@ async def main() -> None:
         hits = await retrieve(q, [course_id], limit=5)
         top = max((h.dense_score or 0) for h in hits) if hits else 0
         out_scores.append(top)
-        rejected_out += not has_relevant_source(hits)
+        rejected_out += not has_relevant_source(hits, q)
         print(f"  OUT  {top:.3f}  {q}")
 
     n = len(ranks)

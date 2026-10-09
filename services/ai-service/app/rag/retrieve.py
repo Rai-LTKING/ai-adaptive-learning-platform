@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 from dataclasses import dataclass, field
 
 from qdrant_client import models
@@ -16,6 +17,7 @@ from qdrant_client import models
 from ..config import get_settings
 from . import store
 from .embeddings import embedder
+from .snippets import contains_all, query_terms
 
 RRF_K = 60
 LESSON_BOOST = 1.15
@@ -102,8 +104,14 @@ async def retrieve(query: str, course_ids: list[str], *, lesson_id: str | None =
     return fuse(dense.points, sparse.points, lesson_id)[:limit]
 
 
+def cosine(a: list[float], b: list[float]) -> float:
+    """Vector của fastembed chưa chuẩn hóa (Qdrant tự chuẩn hóa khi dùng distance COSINE), nên phải chia độ dài."""
+    norm = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
+    return sum(x * y for x, y in zip(a, b)) / norm if norm else 0.0
+
+
 async def dense_similarity(query: str, texts: list[str]) -> list[float]:
-    """Cosine giữa câu hỏi và các đoạn văn ngắn (ví dụ đề bài tập) — vector đã chuẩn hóa nên tích vô hướng = cosine."""
+    """Cosine giữa câu hỏi và các đoạn văn ngắn."""
     if not texts:
         return []
     model = embedder()
@@ -111,26 +119,34 @@ async def dense_similarity(query: str, texts: list[str]) -> list[float]:
         asyncio.to_thread(model.embed_query, query),
         asyncio.to_thread(model.embed_passages, texts),
     )
-    return [sum(a * b for a, b in zip(query_vector, vector)) for vector in vectors]
+    return [cosine(query_vector, vector) for vector in vectors]
 
 
-def has_relevant_source(hits: list[Hit]) -> bool:
+def has_relevant_source(hits: list[Hit], query: str | None = None) -> bool:
     """Câu hỏi có nội dung liên quan trong tài liệu không (cổng "không có trong tài liệu" của AI Tutor).
 
-    Điểm cosine của e5 nằm trong dải hẹp nên dùng thêm điểm BM25: câu ngoài phạm vi hiếm khi khớp
-    từ khóa đặc trưng. Ngưỡng hiệu chỉnh bằng eval/eval_retrieval.py (cấu hình RAG_* trong .env).
+    Điểm cosine của e5 nằm trong dải hẹp nên vùng 0.78–0.805 cần thêm bằng chứng từ khóa: điểm BM25 cao,
+    hoặc mọi từ khóa đặc trưng của câu hỏi có trong một đoạn đủ gần về nghĩa (câu ngắn như "LRS là gì?"
+    chỉ có một từ khóa nên BM25 tuyệt đối thấp dù khớp đúng). Câu ngoài phạm vi hiếm khi thỏa điều kiện này.
+    Ngưỡng hiệu chỉnh bằng eval/eval_retrieval.py (cấu hình RAG_* trong .env).
     """
     if not hits:
         return False
     s = get_settings()
     dense = max((h.dense_score or 0.0) for h in hits)
-    bm25 = max((h.sparse_score or 0.0) for h in hits)
-    return dense >= s.rag_strong_dense or (dense >= s.rag_min_dense and bm25 >= s.rag_min_bm25)
+    if dense >= s.rag_strong_dense:
+        return True
+    if dense < s.rag_min_dense:
+        return False
+    if max((h.sparse_score or 0.0) for h in hits) >= s.rag_min_bm25:
+        return True
+    terms = query_terms(query) if query else []
+    return bool(terms) and any((h.dense_score or 0.0) >= s.rag_min_dense and contains_all(h.text, terms) for h in hits)
 
 
-def relevant_hits(hits: list[Hit]) -> list[Hit]:
+def relevant_hits(hits: list[Hit], query: str | None = None) -> list[Hit]:
     """Bỏ cả danh sách nếu câu hỏi không có nguồn liên quan; nếu có, cắt phần đuôi kém liên quan."""
-    if not has_relevant_source(hits):
+    if not has_relevant_source(hits, query):
         return []
     top = max((h.dense_score or 0.0) for h in hits)
     gap = get_settings().rag_tail_gap

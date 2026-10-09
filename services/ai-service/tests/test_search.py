@@ -1,5 +1,5 @@
 from app.rag.retrieve import Hit, has_relevant_source, relevant_hits
-from app.rag.snippets import find_matches, fold, highlight_terms, make_snippet, query_terms
+from app.rag.snippets import contains_all, find_matches, fold, highlight_terms, make_snippet, query_terms
 from app.routes.search import group_results
 
 
@@ -42,6 +42,16 @@ def test_relevance_gate_uses_cosine_and_keywords(monkeypatch):
     assert has_relevant_source([hit("a", 0.79, bm25=12.0, rank=1)])  # hơi gần + khớp từ khóa đặc trưng
     assert not has_relevant_source([hit("a", 0.79, bm25=5.0, rank=1)])
     assert not has_relevant_source([hit("a", 0.75, bm25=30.0, rank=1)])
+
+
+def test_short_keyword_question_passes_when_every_term_is_in_a_close_chunk():
+    lrs = hit("a", 0.789, bm25=6.8, rank=1, text="Các statement được lưu trong một kho gọi là LRS (Learning Record Store).")
+    assert not has_relevant_source([lrs])                        # BM25 tuyệt đối của câu 1 từ khóa thấp
+    assert has_relevant_source([lrs], "LRS là gì?")
+    assert not has_relevant_source([lrs], "BMI là gì?")          # từ khóa không có trong tài liệu
+    assert not has_relevant_source([hit("a", 0.77, text="LRS")], "LRS là gì?")  # quá xa về nghĩa
+    assert contains_all("Điểm Engagement (0–100)", ["diem", "engagement"])
+    assert not contains_all("Engagements", ["engagement"])      # khớp nguyên từ
 
 
 def test_relevant_hits_cut_the_weak_tail():

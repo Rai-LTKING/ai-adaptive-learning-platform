@@ -37,10 +37,10 @@ def _cache() -> Redis:
     return _redis
 
 
-def group_results(hits: list[Hit], terms: list[str], titles: dict[str, str], limit: int) -> list[dict]:
+def group_results(hits: list[Hit], terms: list[str], titles: dict[str, str], limit: int, query: str | None = None) -> list[dict]:
     """Mỗi tài liệu / bài học một kết quả (đoạn khớp nhất), kèm số đoạn khớp khác trong cùng nguồn."""
     groups: dict[str, dict] = {}
-    for hit in relevant_hits(hits):
+    for hit in relevant_hits(hits, query):
         group = groups.get(hit.source_key)
         if group:
             group["matches"] += 1
@@ -96,7 +96,7 @@ async def search(
         results = json.loads(cached)
     else:
         hits = await retrieve(query, course_ids, lesson_id=lesson_id, limit=limit * 4, candidates=40)
-        results = group_results(hits, highlight_terms(query), await course_titles(course_ids), limit)
+        results = group_results(hits, highlight_terms(query), await course_titles(course_ids), limit, query)
         try:
             await _cache().set(cache_key, json.dumps(results), ex=CACHE_TTL_S)
         except Exception:  # noqa: BLE001
