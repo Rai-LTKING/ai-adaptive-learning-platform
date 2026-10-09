@@ -20,7 +20,7 @@ from .rag import store
 from .rag.embeddings import embedder
 from .state import ModelState
 from .consumers.content_consumer import run_content_consumer
-from .routes import internal, search
+from .routes import internal, search, tutor
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 log = logging.getLogger("ai-service")
@@ -62,6 +62,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 
 app.include_router(internal.router)
 app.include_router(search.router)
+app.include_router(tutor.router)
 
 
 @app.exception_handler(HTTPException)

@@ -15,6 +15,7 @@ import asyncio
 import logging
 import time
 from collections import deque
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -56,6 +57,19 @@ class Provider:
 
     def record_success(self) -> None:
         self.failures.clear()
+
+
+@dataclass
+class StreamInfo:
+    """Thông tin của lượt stream, điền dần trong lúc nhận token."""
+
+    model: str = ""
+    provider: str = ""
+    fallback_used: bool = False
+    finish_reason: str | None = None
+    usage: dict[str, int] | None = None
+    started_at: float = 0.0
+    first_token_ms: int | None = None
 
 
 @dataclass
@@ -198,6 +212,81 @@ class LLMClient:
                         break
                 if last_error is not None and is_auth_error(last_error):
                     break  # key sai: không thử model khác trên provider này
+        raise LLMUnavailableError(f"Không gọi được LLM: {last_error}")
+
+    async def stream_chat(
+        self,
+        messages: list[dict[str, str]],
+        info: StreamInfo,
+        *,
+        role: LLMRole = "chat",
+        temperature: float = 0.2,
+        max_tokens: int | None = None,
+    ) -> AsyncIterator[str]:
+        """Stream từng đoạn văn bản. Chuyển model / provider dự phòng chỉ khi CHƯA nhận token nào;
+        lỗi giữa chừng được ném ra để bên gọi lưu phần đã nhận và báo lỗi cho người dùng."""
+        models = self.settings.models_for(role)
+        if not self.providers or not models:
+            raise LLMUnavailableError("Chưa cấu hình LLM: điền PROXY_API_KEY và LLM_MODEL_CHAT trong services/ai-service/.env.")
+        reasoning = self.settings.reasoning_for(role)
+        info.started_at = time.perf_counter()
+        last_error: Exception | None = None
+        for provider in self.providers:
+            if not provider.available():
+                continue
+            for index, name in enumerate(models):
+                use_reasoning = reasoning
+                attempt = 0
+                while True:
+                    received = False
+                    try:
+                        kwargs: dict[str, Any] = {"model": name, "messages": messages, "temperature": temperature, "stream": True}
+                        if max_tokens:
+                            kwargs["max_tokens"] = max_tokens
+                        if use_reasoning:
+                            kwargs["reasoning_effort"] = use_reasoning
+                        stream = await provider.client.chat.completions.create(**kwargs)
+                        info.model, info.provider = name, provider.name
+                        info.fallback_used = index > 0 or provider is not self.providers[0]
+                        async for chunk in stream:
+                            if getattr(chunk, "usage", None):
+                                info.usage = chunk.usage.model_dump()
+                            if not chunk.choices:
+                                continue
+                            choice = chunk.choices[0]
+                            if choice.finish_reason:
+                                info.finish_reason = choice.finish_reason
+                            text = getattr(choice.delta, "content", None)
+                            if text:
+                                if not received:
+                                    info.first_token_ms = int((time.perf_counter() - info.started_at) * 1000)
+                                received = True
+                                yield text
+                        provider.record_success()
+                        return
+                    except Exception as exc:  # noqa: BLE001
+                        if received:
+                            provider.record_failure()
+                            raise
+                        last_error = exc
+                        if use_reasoning and is_reasoning_unsupported(exc):
+                            use_reasoning = None
+                            continue
+                        if is_model_error(exc):
+                            log.warning("Model %s không dùng được trên %s (%s), thử model dự phòng", name, provider.name, exc)
+                            break
+                        if is_auth_error(exc):
+                            provider.record_failure()
+                            break
+                        if is_retryable(exc) and attempt < len(RETRY_DELAYS):
+                            await asyncio.sleep(RETRY_DELAYS[attempt])
+                            attempt += 1
+                            continue
+                        provider.record_failure()
+                        log.warning("LLM stream %s/%s lỗi: %s", provider.name, name, exc)
+                        break
+                if last_error is not None and is_auth_error(last_error):
+                    break
         raise LLMUnavailableError(f"Không gọi được LLM: {last_error}")
 
     async def list_models(self) -> dict[str, list[str] | str]:

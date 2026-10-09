@@ -80,6 +80,15 @@ class Settings(BaseSettings):
     rag_min_bm25: float = 9.0
     rag_tail_gap: float = 0.03
 
+    # AI Tutor
+    tutor_daily_limit: int = 50          # câu hỏi / sinh viên / ngày (giờ Việt Nam)
+    tutor_rate_per_10min: int = 20
+    tutor_max_question_chars: int = 2000
+    tutor_history_turns: int = 6
+    tutor_context_chunks: int = 6
+    tutor_hint_similarity: float = 0.895  # câu hỏi gần như đề bài tập chưa tới hạn -> chỉ gợi ý
+    tutor_hint_min_terms: int = 8
+
     # Giới hạn xử lý tài liệu
     ingest_max_file_mb: int = 30
     ingest_max_pages: int = 300
