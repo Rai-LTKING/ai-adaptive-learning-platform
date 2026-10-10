@@ -24,7 +24,7 @@ from .consumers.adaptive_consumer import run_adaptive_consumer
 from .consumers import generate_consumer
 from .consumers.content_consumer import run_content_consumer
 from .generation import kinds as _generation_kinds  # noqa: F401 - đăng ký các loại nội dung AI
-from .routes import adaptive, generate, internal, risk, search, tutor
+from .routes import adaptive, generate, internal, practice, risk, search, tutor
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 log = logging.getLogger("ai-service")
@@ -76,6 +76,7 @@ app.include_router(tutor.router)
 app.include_router(risk.router)
 app.include_router(adaptive.router)
 app.include_router(generate.router)
+app.include_router(practice.router)
 
 
 @app.exception_handler(HTTPException)

@@ -40,6 +40,7 @@ export type RecommendationTarget =
   | { kind: 'assignment'; assignmentId: string; href: string }
   | { kind: 'quiz'; href: string }
   | { kind: 'material'; href: string }
+  | { kind: 'practice'; topicId: string | null; lessonId: string | null; href: string }
   | { kind: 'none'; href: null };
 
 export function recommendationTarget(item: Pick<Recommendation, 'course_id' | 'item_type' | 'item_id' | 'payload'>): RecommendationTarget {
@@ -51,6 +52,12 @@ export function recommendationTarget(item: Pick<Recommendation, 'course_id' | 'i
       return { kind: 'assignment', assignmentId: item.item_id, href: `/courses/${course}?tab=tasks&action=submit&assignmentId=${encodeURIComponent(item.item_id)}` };
     case 'QUIZ':
       return { kind: 'quiz', href: quizOverviewHref(item.course_id, item.item_id) };
+    case 'PRACTICE': {
+      const topicId = item.payload?.topic_id ?? null;
+      const lessonId = topicId ? null : item.payload?.lesson_id ?? item.item_id;
+      const query = topicId ? `practiceTopic=${encodeURIComponent(topicId)}` : `practiceLesson=${encodeURIComponent(lessonId)}`;
+      return { kind: 'practice', topicId, lessonId, href: `/courses/${course}/learn?${query}` };
+    }
     case 'MATERIAL': {
       const material = item.payload?.material;
       return material?.file_url ? { kind: 'material', href: materialHref(material.file_url, material.page ?? null) } : { kind: 'none', href: null };

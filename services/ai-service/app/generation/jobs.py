@@ -138,6 +138,10 @@ def _quota_key(user_id: str) -> str:
     return f"gen:day:{user_id}:{datetime.now(VN_TZ):%Y%m%d}"
 
 
+def _charged_key(job_id: str) -> str:
+    return f"gen:charged:{job_id}"
+
+
 async def consume_quota(user_id: str, limit: int) -> None:
     try:
         used = await _cache().incr(_quota_key(user_id))
@@ -191,6 +195,11 @@ async def create_job(request: GenerationRequest, *, force: bool, is_staff: bool)
         await consume_quota(request.user_id, get_settings().generate_daily_limit)
     now = _now()
     job_id = str(uuid.uuid4())
+    if not is_staff:
+        try:
+            await _cache().set(_charged_key(job_id), request.user_id, ex=86400)
+        except Exception:  # noqa: BLE001
+            pass
     async with transaction() as conn:
         await conn.execute(
             text(
@@ -282,8 +291,12 @@ async def run_job(job_id: str, *, redelivered: bool = False) -> None:
 
 
 async def fail(row: dict[str, Any], message: str) -> dict[str, Any] | None:
-    spec = get_spec(row["kind"])
-    if spec and spec.audience != "staff":
+    """Tác vụ lỗi: hoàn lại lượt tạo cho sinh viên đã bị tính lượt (giảng viên không bị tính)."""
+    try:
+        charged = await _cache().getdel(_charged_key(row["id"]))
+    except Exception:  # noqa: BLE001
+        charged = None
+    if charged:
         await refund_quota(row["requested_by"])
     return await update_job(row["id"], status="FAILED", error=message[:2000])
 

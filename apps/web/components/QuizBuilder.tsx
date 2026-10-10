@@ -12,6 +12,7 @@ import { type LessonOption } from './course/LessonPicker';
 import QuizSettingsStep, { type QuizSettings } from './quiz-builder/QuizSettingsStep';
 import QuizQuestionsStep, { type QuestionSource } from './quiz-builder/QuizQuestionsStep';
 import QuizReviewStep from './quiz-builder/QuizReviewStep';
+import AiQuestionDialog from './quiz-builder/AiQuestionDialog';
 import { Badge, btnDark, btnPrimary, btnSecondary, formatPoints, Notice } from './quiz-builder/ui';
 import type { QuizTaxonomy } from './quiz-builder/taxonomy';
 
@@ -38,6 +39,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
   const [status, setStatus] = useState<'DRAFT' | 'PUBLISHED' | 'CLOSED'>('DRAFT');
   const [settings, setSettings] = useState<QuizSettings>({ ...initialSettings, lessonId: initialLessonId || null });
   const [courseLessons, setCourseLessons] = useState<LessonOption[]>([]);
+  const [aiOpen, setAiOpen] = useState(false);
   const [questions, setQuestions] = useState<QuestionDraft[]>([createEmptyQuestion()]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [source, setSource] = useState<QuestionSource>('editor');
@@ -176,6 +178,23 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
   }, [correctionReason, courseId, hasAnswerCorrection, meaningfulQuestions, payload, quizId, settings.title]);
 
   saveDraftRef.current = saveDraft;
+
+  /** Thêm câu AI đã chọn: lưu bản đang sửa trước, lms-api thêm câu (kiểm tra lại hợp đồng câu hỏi), rồi nạp lại danh sách
+   * từ server để lần tự động lưu sau không ghi đè mất các câu vừa thêm. */
+  const insertAiDrafts = async (jobId: string, indices: number[]) => {
+    const currentId = await saveDraftRef.current(true);
+    if (!currentId) throw new Error('Chưa lưu được quiz, hãy kiểm tra tiêu đề rồi thử lại.');
+    const response = await fetchApi(`/quizzes/${currentId}/ai-drafts`, { method: 'POST', body: JSON.stringify({ job_id: jobId, indices }) });
+    const reloaded = await fetchApi(`/quizzes/${currentId}`);
+    const persisted = (reloaded.data.quiz.questions || []).map(normalizeQuestionDraft);
+    savedAnswerStates.current = new Map(persisted.flatMap((question: QuestionDraft) => question.id ? [[question.id, serializeAnswerCorrectionState(question)] as const] : []));
+    lastSavedRevision.current = revisionRef.current;
+    setQuestions(persisted);
+    setSource('editor');
+    setSelectedIndex(Math.max(0, persisted.length - response.data.created));
+    setLastSavedAt(new Date()); setSaveState('saved');
+    return { created: response.data.created as number, rejected: (response.data.rejected || []) as Array<{ index: number; reason: string }> };
+  };
 
   useEffect(() => {
     if (!revision || revision === lastSavedRevision.current || !hydrated.current) return;
@@ -383,6 +402,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
         isPublished={isPublished}
         questionCount={meaningfulQuestions.length}
         totalPoints={totalPoints}
+        onAiClick={() => setAiOpen(true)}
       />}
 
       {step === 3 && <QuizReviewStep
@@ -410,6 +430,16 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
     </div>
 
     <input ref={fileRef} type="file" accept=".docx,.txt,.csv,.json" className="hidden" onChange={(event) => void importFile(event.target.files?.[0])} />
+    <AiQuestionDialog
+      open={aiOpen}
+      onClose={() => setAiOpen(false)}
+      courseId={courseId}
+      quizId={quizId}
+      lessons={courseLessons}
+      topics={taxonomy.topics.map((topic: any) => ({ id: topic.id, name: topic.name }))}
+      defaultLessonId={settings.lessonId}
+      onInsert={insertAiDrafts}
+    />
     <QuizTemplateSaveDialog
       open={showTemplateDialog}
       onClose={() => setShowTemplateDialog(false)}

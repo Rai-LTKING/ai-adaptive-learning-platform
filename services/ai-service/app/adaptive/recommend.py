@@ -10,8 +10,8 @@ Mỗi ứng viên có 4 yếu tố trong khoảng 0–1, ghép thành điểm x�
 - peer_success = tỷ lệ bạn cùng khóa có điểm TB ≥ 7 trong số người đã học bài đó. Dưới 5 người thì
                  bỏ yếu tố này và chia lại trọng số cho 3 yếu tố còn lại.
 
-Lý do hiển thị theo mẫu cố định (không gọi LLM): DEADLINE, REMEDIATE, NEXT (PRACTICE và
-REVIEW_FLASHCARDS bổ sung ở 12.4, 12.5).
+Lý do hiển thị theo mẫu cố định (không gọi LLM): DEADLINE, REMEDIATE, PRACTICE, NEXT
+(REVIEW_FLASHCARDS bổ sung ở 12.5).
 
 Vòng đời (bảng adaptive_learning_paths): PENDING → ACCEPTED (SV bấm) → DONE (tự chuyển khi nộp bài,
 hoàn thành bài, hoặc chủ đề yếu đã vững). SKIPPED: không gợi ý lại mục đó trong 3 ngày.
@@ -45,6 +45,8 @@ DEFAULT_TTL = timedelta(days=7)
 PEER_MIN_SAMPLE = 5
 PEER_GOOD_SCORE = 7.0
 TOP_N = 5
+PRACTICE_COUNT = 5
+PRACTICE_COOLDOWN = timedelta(hours=24)
 ACTIVE_STATUSES = ("PENDING", "ACCEPTED")
 
 
@@ -69,6 +71,9 @@ class CourseState:
     finished_quizzes: set[str] = field(default_factory=set)
     peer_success: dict[str, float] = field(default_factory=dict)
     materials: dict[str, dict] = field(default_factory=dict)  # đơn vị yếu -> tài liệu nên đọc
+    ai_enabled: bool = True
+    bank_topics: dict[str, int] = field(default_factory=dict)  # chủ đề -> số câu trong ngân hàng đề
+    practiced_at: dict[str, datetime] = field(default_factory=dict)  # "topic:<id>" / "lesson:<id>" -> lần luyện gần nhất
 
     def next_lesson(self) -> Lesson | None:
         return next((lesson for lesson in self.lessons if lesson.id not in self.completed_lessons), None)
@@ -161,6 +166,9 @@ def reasoning(reason_code: str, payload: dict, now: datetime) -> str:
         else:
             action = f"đọc {doc}"
         return f"Bạn đúng {payload['correct_pct']}% câu {subject}, nên {action}."
+    if reason_code == "PRACTICE":
+        subject = f"chủ đề “{payload['unit_name']}”" if payload.get("topic_id") else f"của bài “{payload['unit_name']}”"
+        return f"Luyện {payload['count']} câu {subject} để củng cố (mức thành thạo hiện tại {round(payload['mastery'] * 100)}%)."
     if reason_code == "NEXT":
         return f"Bài tiếp theo: “{payload['lesson']['title']}”."
     return payload.get("reasoning", "")
@@ -220,6 +228,28 @@ def remediate_candidates(state: CourseState, next_lesson: Lesson | None) -> list
     return result
 
 
+def practice_candidates(state: CourseState) -> list[Candidate]:
+    """Luyện tập cho chủ đề yếu: cần có câu trong ngân hàng đề hoặc khóa bật AI; vừa luyện trong 24 giờ thì chưa gợi ý lại."""
+    result = []
+    for unit in state.weak_units():
+        key = unit["unit_key"]
+        practiced = state.practiced_at.get(key)
+        if practiced and state.now - practiced < PRACTICE_COOLDOWN:
+            continue
+        topic_id = unit.get("topic_id")
+        if not state.ai_enabled and not state.bank_topics.get(topic_id or ""):
+            continue
+        lesson_id = None if topic_id else unit.get("lesson_id")
+        result.append(Candidate(
+            "PRACTICE", "PRACTICE", topic_id or lesson_id,
+            {"urgency": 0.0, "need": 1 - float(unit["mastery"]), "sequence": 0.5, "peer_success": None},
+            {"unit_key": key, "topic_id": topic_id, "lesson_id": lesson_id, "unit_name": unit["name"], "mastery": round(float(unit["mastery"]), 4),
+             "count": PRACTICE_COUNT},
+            state.now + DEFAULT_TTL,
+        ))
+    return result
+
+
 def next_candidate(state: CourseState, lesson: Lesson | None, taken: set[str]) -> list[Candidate]:
     if lesson is None or lesson.id in taken:
         return []
@@ -235,7 +265,7 @@ def next_candidate(state: CourseState, lesson: Lesson | None, taken: set[str]) -
 def build_candidates(state: CourseState) -> list[Candidate]:
     next_lesson = state.next_lesson()
     remediate = remediate_candidates(state, next_lesson)
-    candidates = deadline_candidates(state) + remediate
+    candidates = deadline_candidates(state) + remediate + practice_candidates(state)
     candidates += next_candidate(state, next_lesson, {c.lesson_id for c in remediate if c.lesson_id})
     for candidate in candidates:
         candidate.payload["factors"] = {name: (round(value, 4) if value is not None else None) for name, value in candidate.factors.items()}
@@ -251,9 +281,14 @@ def resolve_status(row: dict, state: CourseState) -> str:
         return "DONE"
     if row["reason_code"] == "NEXT" and row["item_id"] in state.completed_lessons:
         return "DONE"
-    if row["reason_code"] == "REMEDIATE":
+    if row["reason_code"] in ("REMEDIATE", "PRACTICE"):
         unit = state.units.get(payload.get("unit_key", ""))
         if unit and not is_weak(unit):
+            return "DONE"
+    if row["reason_code"] == "PRACTICE":
+        practiced = state.practiced_at.get(payload.get("unit_key", ""))
+        created = row.get("created_at")
+        if practiced and (created is None or practiced >= _utc(created)):
             return "DONE"
     return "EXPIRED"
 
@@ -304,6 +339,26 @@ async def load_state(user_id: str, course_id: str, now: datetime) -> CourseState
             ),
             params,
         )).mappings().all()
+        practiced = (await conn.execute(
+            text(
+                """
+                SELECT topic_id, lesson_id, MAX(completed_at) AS at FROM practice_sessions
+                WHERE user_id = :u AND course_id = :c AND status = 'COMPLETED' GROUP BY topic_id, lesson_id
+                """
+            ),
+            params,
+        )).mappings().all()
+        bank = (await conn.execute(
+            text(
+                """
+                SELECT r.topic_id, COUNT(*) AS n FROM question_bank_revisions r
+                JOIN question_bank_items i ON i.id = r.item_id AND r.version = i.current_version
+                WHERE i.course_id = :c AND NOT i.is_archived AND r.topic_id IS NOT NULL GROUP BY r.topic_id
+                """
+            ),
+            params,
+        )).all()
+        ai_enabled = (await conn.execute(text("SELECT ai_enabled FROM courses WHERE id = :c"), params)).scalar()
         peers = (await conn.execute(
             text(
                 """
@@ -341,6 +396,12 @@ async def load_state(user_id: str, course_id: str, now: datetime) -> CourseState
         submitted_assignments={a["id"] for a in assignments if a["submission"] not in (None, "NOT_SUBMITTED")},
         finished_quizzes={q["id"] for q in quizzes if q["finished"]},
         peer_success={row.lesson_id: round(row.good / row.peers, 4) for row in peers if row.peers >= PEER_MIN_SAMPLE},
+        ai_enabled=bool(ai_enabled),
+        bank_topics={row.topic_id: int(row.n) for row in bank},
+        practiced_at={
+            (f"topic:{row['topic_id']}" if row["topic_id"] else f"lesson:{row['lesson_id']}"): _utc(row["at"])
+            for row in practiced if row["at"] and (row["topic_id"] or row["lesson_id"])
+        },
     )
 
 
@@ -379,7 +440,7 @@ async def sync(state: CourseState, candidates: list[Candidate]) -> None:
         rows = (await conn.execute(
             text(
                 """
-                SELECT id, reason_code, item_type, item_id, status::text AS status, payload FROM adaptive_learning_paths
+                SELECT id, reason_code, item_type, item_id, status::text AS status, payload, created_at FROM adaptive_learning_paths
                 WHERE user_id = :u AND course_id = :c
                   AND (status::text IN ('PENDING', 'ACCEPTED') OR (status::text = 'SKIPPED' AND skipped_at > :since))
                 """

@@ -95,6 +95,7 @@ class Settings(BaseSettings):
     # Sinh nội dung AI (tuần 12): số tác vụ chạy đồng thời và lượt tạo mới / sinh viên / ngày (dùng lại cache không tính)
     generate_concurrency: int = 2
     generate_daily_limit: int = 20
+    quiz_dedupe_similarity: float = 0.92  # câu AI sinh giống câu đã có hơn ngưỡng này (cosine e5) thì bị loại
 
     # Giới hạn xử lý tài liệu
     ingest_max_file_mb: int = 30

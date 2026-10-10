@@ -70,7 +70,7 @@ def test_very_weak_topic_outranks_next_lesson_but_mild_weakness_does_not():
         "topic:t1": unit("topic:t1", "Mô hình", 0.9, lessons=[{"id": "l1", "title": "Mô hình quan hệ", "order_index": 1}]),
     })
     order = [(c.reason_code, c.item_id) for c in build_candidates(weak)]
-    assert order == [("REMEDIATE", "l3"), ("NEXT", "l4"), ("REMEDIATE", "l2")]
+    assert order == [("REMEDIATE", "l3"), ("NEXT", "l4"), ("PRACTICE", "t3"), ("REMEDIATE", "l2"), ("PRACTICE", "t2")]
 
 
 def test_remediation_reason_names_topic_lesson_and_material_page():
@@ -95,7 +95,7 @@ def test_unlinked_topic_falls_back_to_material_and_single_answer_is_not_enough()
 def test_next_lesson_is_dropped_when_it_is_already_a_remediation_target():
     weak = state(completed_lessons={"l1", "l2"}, units={"lesson:l3": unit("lesson:l3", "Chuẩn hóa", 0.2, lessons=[{"id": "l3", "title": "Chuẩn hóa", "order_index": 3}])})
     candidates = build_candidates(weak)
-    assert [(c.reason_code, c.item_id) for c in candidates] == [("REMEDIATE", "l3")]
+    assert [(c.reason_code, c.item_id) for c in candidates] == [("REMEDIATE", "l3"), ("PRACTICE", "l3")]
     assert reasoning("REMEDIATE", candidates[0].payload, NOW) == "Bạn đúng 20% câu của bài “Chuẩn hóa”, nên học bài này."
 
 
@@ -123,3 +123,22 @@ def test_resolution_marks_done_only_when_the_work_was_done():
     two_of_three = state(units={"topic:t3": unit("topic:t3", "Chuẩn hóa", 0.54, correct=2, total=3)})
     assert resolve_status({"reason_code": "REMEDIATE", "item_type": "LESSON", "item_id": "l3", "payload": {"unit_key": "topic:t3"}}, two_of_three) == "DONE"
     assert resolve_status({"reason_code": "REMEDIATE", "item_type": "LESSON", "item_id": "l2", "payload": {"unit_key": "topic:t2"}}, s) == "EXPIRED"
+
+
+def test_practice_follows_weak_topics_with_cooldown_and_needs_questions():
+    weak_unit = unit("topic:t3", "Chuẩn hóa", 0.3, lessons=[{"id": "l3", "title": "Chuẩn hóa", "order_index": 3}])
+    practice = next(c for c in build_candidates(state(units={"topic:t3": weak_unit})) if c.reason_code == "PRACTICE")
+    assert reasoning("PRACTICE", practice.payload, NOW) == "Luyện 5 câu chủ đề “Chuẩn hóa” để củng cố (mức thành thạo hiện tại 30%)."
+    recent = state(units={"topic:t3": weak_unit}, practiced_at={"topic:t3": NOW - timedelta(hours=3)})
+    assert not [c for c in build_candidates(recent) if c.reason_code == "PRACTICE"]
+    no_source = state(units={"topic:t3": weak_unit}, ai_enabled=False)
+    assert not [c for c in build_candidates(no_source) if c.reason_code == "PRACTICE"]
+    bank_only = state(units={"topic:t3": weak_unit}, ai_enabled=False, bank_topics={"t3": 8})
+    assert [c.item_id for c in build_candidates(bank_only) if c.reason_code == "PRACTICE"] == ["t3"]
+
+
+def test_practice_is_done_after_a_session_completed_since_the_suggestion():
+    weak = state(units={"topic:t3": unit("topic:t3", "Chuẩn hóa", 0.3)}, practiced_at={"topic:t3": NOW})
+    row = {"reason_code": "PRACTICE", "item_type": "PRACTICE", "item_id": "t3", "payload": {"unit_key": "topic:t3"}}
+    assert resolve_status({**row, "created_at": NOW - timedelta(hours=2)}, weak) == "DONE"
+    assert resolve_status({**row, "created_at": NOW + timedelta(hours=1)}, weak) == "EXPIRED"

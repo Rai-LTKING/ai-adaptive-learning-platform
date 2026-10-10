@@ -18,12 +18,13 @@ import {
  * mọi khóa đang học (trang /student). Tải qua REST, cập nhật realtime qua `recommendations:updated`, tải lại khi
  * socket kết nối lại. Trong trang học bài, bài học / bài tập cùng khóa được mở tại chỗ qua callback.
  */
-export default function LearningPathWidget({ courseId, limit = 5, compact = false, onOpenLesson, onOpenAssignment }: {
+export default function LearningPathWidget({ courseId, limit = 5, compact = false, onOpenLesson, onOpenAssignment, onOpenPractice }: {
   courseId?: string;
   limit?: number;
   compact?: boolean;
   onOpenLesson?: (lessonId: string) => void;
   onOpenAssignment?: (assignmentId: string) => void;
+  onOpenPractice?: (target: { topicId: string | null; lessonId: string | null; title: string }) => void;
 }) {
   const router = useRouter();
   const { socket, isConnected } = useSocket();
@@ -85,6 +86,7 @@ export default function LearningPathWidget({ courseId, limit = 5, compact = fals
     const sameCourse = courseId === item.course_id;
     if (target.kind === 'lesson' && sameCourse && onOpenLesson) onOpenLesson(target.lessonId);
     else if (target.kind === 'assignment' && sameCourse && onOpenAssignment) onOpenAssignment(target.assignmentId);
+    else if (target.kind === 'practice' && sameCourse && onOpenPractice) onOpenPractice({ topicId: target.topicId, lessonId: target.lessonId, title: item.payload?.unit_name || '' });
     else if (target.kind === 'material') window.open(target.href, '_blank', 'noopener,noreferrer');
     else if (target.href) router.push(target.href);
   };

@@ -137,7 +137,12 @@ def job_store(monkeypatch):
     monkeypatch.setattr(jobs, "claim", claim)
     monkeypatch.setattr(jobs, "update_job", update_job)
     monkeypatch.setattr(jobs, "notify", notify)
+    class ChargedCache:
+        async def getdel(self, key):
+            return "u1" if key == "gen:charged:j1" else None
+
     monkeypatch.setattr(jobs, "refund_quota", refund)
+    monkeypatch.setattr(jobs, "_cache", lambda: ChargedCache())
     return updates, notified
 
 
@@ -159,7 +164,7 @@ async def test_run_job_reports_throttled_progress_and_stores_content(monkeypatch
     assert notified[0] == "RUNNING" and notified[-1] == "READY"
 
 
-async def test_run_job_failure_refunds_learner_quota(monkeypatch, job_store):
+async def test_run_job_failure_refunds_charged_quota(monkeypatch, job_store):
     updates, notified = job_store
 
     async def run(ctx):

@@ -9,6 +9,7 @@ import CourseSearchBox from '../../../../components/ai/CourseSearchBox';
 import AiTutorPanel from '../../../../components/ai/AiTutorPanel';
 import AiMarkdown from '../../../../components/ai/AiMarkdown';
 import LessonNotesPanel from '../../../../components/ai/LessonNotesPanel';
+import PracticeDialog from '../../../../components/ai/PracticeDialog';
 import LearningPathWidget from '../../../../components/ai/LearningPathWidget';
 import { useModal } from '../../../../lib/modal-context';
 import { fetchApi } from '../../../../lib/api';
@@ -106,6 +107,12 @@ export default function CourseLearnPage() {
   const [previewAlertMsg, setPreviewAlertMsg] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [submitTarget, setSubmitTarget] = useState<AssignmentItem | null>(null);
+  // Luyện tập mở từ gợi ý PRACTICE (widget Lộ trình hoặc link ?practiceTopic= / ?practiceLesson=)
+  const [practice, setPractice] = useState<{ topicId: string | null; lessonId: string | null; title: string } | null>(() => {
+    const topicId = searchParams.get('practiceTopic');
+    const lessonId = searchParams.get('practiceLesson');
+    return topicId || lessonId ? { topicId, lessonId, title: '' } : null;
+  });
 
   const hasFullAccess = isEnrolled || canManage;
 
@@ -341,6 +348,7 @@ export default function CourseLearnPage() {
               const target = assignments.find((assignment) => assignment.id === assignmentId);
               if (target) setSubmitTarget(target);
             }}
+            onOpenPractice={setPractice}
           />
         </div>
       )}
@@ -700,6 +708,21 @@ export default function CourseLearnPage() {
           />
         )}
       </div>
+
+      {practice && hasFullAccess && (
+        <PracticeDialog
+          courseId={courseId}
+          topicId={practice.topicId}
+          lessonId={practice.lessonId}
+          title={practice.title}
+          onClose={() => {
+            setPractice(null);
+            if (typeof window !== 'undefined' && /practice(Topic|Lesson)=/.test(window.location.search)) {
+              window.history.replaceState(null, '', `${window.location.pathname}${activeLessonId ? `?lessonId=${activeLessonId}` : ''}`);
+            }
+          }}
+        />
+      )}
 
       {submitTarget && (
         <AssignmentSubmitModal

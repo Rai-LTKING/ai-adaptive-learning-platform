@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from ..jobs import GenerationRequest, JobContext
 from ..source import LessonSource, batches, load_lesson_source, render
+from ..prompts import SYSTEM_PROMPT
 from ..structured import GenerationError, generate_json
 
 SINGLE_PASS_CHARS = 24_000  # bài + tài liệu ngắn: gửi một lần
@@ -15,11 +16,6 @@ MAP_CHARS = 16_000  # mỗi nhóm ở bước map
 MAX_GROUPS = 12  # ~190k ký tự; phần sau bị bỏ qua (ghi chú trong kết quả)
 MAP_CONCURRENCY = 3
 
-SYSTEM_PROMPT = (
-    "Bạn là trợ giảng đại học, viết tiếng Việt chuẩn, chính xác về chuyên môn. Chỉ dùng thông tin có trong tài liệu được cung cấp, "
-    "không bịa thêm. Không dùng LaTeX hay ký hiệu $...$: viết công thức bằng ký tự thường (ví dụ X → Y, a² + b²). "
-    "Trả lời DUY NHẤT bằng một đối tượng JSON đúng cấu trúc yêu cầu."
-)
 
 
 class MapPoint(BaseModel):

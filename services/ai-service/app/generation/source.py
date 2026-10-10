@@ -21,6 +21,7 @@ class Segment:
     label: str  # "Bài học" hoặc tên file tài liệu
     page: int | None = None
     material_id: str | None = None
+    lesson_id: str | None = None
 
     def citation(self) -> str:
         return f"{self.label}, trang {self.page}" if self.page else self.label
@@ -71,7 +72,7 @@ def batches(segments: list[Segment], max_chars: int) -> list[list[Segment]]:
     size = 0
     for segment in segments:
         pieces = [segment] if len(segment.text) <= max_chars else [
-            Segment(piece, segment.label, segment.page, segment.material_id) for piece in split_text(segment.text, max_chars)
+            Segment(piece, segment.label, segment.page, segment.material_id, segment.lesson_id) for piece in split_text(segment.text, max_chars)
         ]
         for piece in pieces:
             if current and size + len(piece.text) > max_chars:
@@ -109,8 +110,8 @@ async def load_lesson_source(lesson_id: str) -> LessonSource | None:
     source = LessonSource(lesson["id"], lesson["course_id"], lesson["title"])
     body = html_to_text(lesson["content"] or "").strip()
     if body:
-        source.segments.append(Segment(body, "Bài học"))
+        source.segments.append(Segment(body, "Bài học", lesson_id=lesson["id"]))
     for chunk in chunks:
         if chunk["content_chunk"].strip():
-            source.segments.append(Segment(chunk["content_chunk"].strip(), chunk["file_name"], chunk["page"], chunk["material_id"]))
+            source.segments.append(Segment(chunk["content_chunk"].strip(), chunk["file_name"], chunk["page"], chunk["material_id"], lesson["id"]))
     return source
