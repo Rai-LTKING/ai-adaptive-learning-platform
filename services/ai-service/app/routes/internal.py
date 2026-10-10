@@ -58,3 +58,13 @@ async def reindex(body: ReindexRequest) -> dict:
 
     asyncio.create_task(run())
     return {"success": True, "data": {"materials": len(materials), "lessons": len(lessons)}, "message": "Đang xử lý lại ở chế độ nền."}
+
+
+@router.post("/flashcards/remind")
+async def remind_flashcards() -> dict:
+    """Chạy ngay lượt nhắc ôn thẻ (bình thường tự chạy lúc 19:00); vẫn chỉ 1 thông báo / sinh viên / ngày."""
+    from datetime import datetime, timezone
+
+    from ..flashcards.service import send_reminders
+
+    return {"success": True, "data": {"sent": await send_reminders(datetime.now(timezone.utc))}}

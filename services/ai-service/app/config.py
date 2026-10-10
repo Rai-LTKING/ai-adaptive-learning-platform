@@ -89,6 +89,15 @@ class Settings(BaseSettings):
     tutor_hint_similarity: float = 0.895  # câu hỏi gần như đề bài tập chưa tới hạn -> chỉ gợi ý
     tutor_hint_min_terms: int = 8
 
+    # Adaptive Learning
+    adaptive_debounce_seconds: float = 30.0   # gom sự kiện của cùng sinh viên × khóa trước khi tính lại
+
+    # Sinh nội dung AI (tuần 12): số tác vụ chạy đồng thời và lượt tạo mới / sinh viên / ngày (dùng lại cache không tính)
+    generate_concurrency: int = 2
+    generate_daily_limit: int = 20
+    flashcard_reminder_hour: int = 19  # giờ Việt Nam gửi nhắc ôn thẻ (1 lần / ngày / sinh viên)
+    quiz_dedupe_similarity: float = 0.92  # câu AI sinh giống câu đã có hơn ngưỡng này (cosine e5) thì bị loại
+
     # Giới hạn xử lý tài liệu
     ingest_max_file_mb: int = 30
     ingest_max_pages: int = 300

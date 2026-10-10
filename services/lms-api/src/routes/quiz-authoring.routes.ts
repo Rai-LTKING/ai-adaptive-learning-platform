@@ -9,6 +9,7 @@ import { createQuizXmlSnapshot, renderQuizXml } from '../modules/quiz/quiz-snaps
 import { parseQuizPackageXml } from '../modules/quiz/quiz-xml.service';
 import { buildLegacyAnswerKey, normalizeOptions, questionInputSchema, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
 import { validateQuestionsForPublish } from '../modules/quiz/quiz-publish.service';
+import { aiDraftInsertSchema, selectAiDraftQuestions } from '../modules/quiz/ai-drafts.service';
 import { createQuizVersionWithClient } from '../modules/quiz/quiz-version.service';
 
 export const quizAuthoringRouter = Router();
@@ -160,6 +161,56 @@ quizAuthoringRouter.post('/:id/questions/structured', async (req: AuthenticatedR
     const question = await prisma.questions.create({ data: questionCreateData(quiz.id, input, quiz._count.questions) });
     await prisma.quizzes.update({ where: { id: quiz.id }, data: { total_points: { increment: input.points } } });
     return res.status(201).json({ success: true, data: { question } });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
+    return res.status(error.status || 500).json({ success: false, message: error.message });
+  }
+});
+
+// Thêm câu hỏi do AI soạn (đã được giảng viên chọn trong hộp thoại "Tạo câu hỏi bằng AI") vào quiz nháp.
+quizAuthoringRouter.post('/:id/ai-drafts', async (req: AuthenticatedRequest, res) => {
+  try {
+    const quiz = await ownedQuiz(req.params.id, req);
+    if (quiz.status !== 'DRAFT') {
+      return res.status(409).json({ success: false, message: 'Chỉ thêm câu hỏi AI vào quiz đang ở trạng thái nháp. Quiz đã công bố không bị AI thay đổi.' });
+    }
+    const { job_id, indices } = aiDraftInsertSchema.parse(req.body);
+    const courseId = quiz.course_id || quiz.lesson?.course_id;
+    const job = await prisma.aI_Generated_Contents.findUnique({ where: { id: job_id } });
+    if (!job || job.kind !== 'QUIZ_DRAFT' || job.course_id !== courseId) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy bộ câu hỏi AI của khóa học này.' });
+    }
+    if (job.quiz_id && job.quiz_id !== quiz.id) return res.status(409).json({ success: false, message: 'Bộ câu hỏi này được tạo cho một quiz khác.' });
+    if (!['READY', 'APPROVED'].includes(job.status)) return res.status(409).json({ success: false, message: 'Bộ câu hỏi AI chưa tạo xong.' });
+
+    const selection = selectAiDraftQuestions(job.content, indices);
+    if (!selection.accepted.length) {
+      const reason = selection.skipped.length ? 'Các câu đã chọn đã được thêm vào quiz trước đó.' : selection.rejected[0]?.reason || 'Chưa chọn câu hỏi nào.';
+      return res.status(selection.skipped.length ? 409 : 400).json({ success: false, message: reason, data: { rejected: selection.rejected } });
+    }
+    const content = (job.content || {}) as Record<string, any>;
+    const created = await prisma.$transaction(async (tx) => {
+      const base = await tx.questions.count({ where: { quiz_id: quiz.id, is_active: true } });
+      const rows = [];
+      for (const [offset, item] of selection.accepted.entries()) {
+        rows.push(await tx.questions.create({
+          data: {
+            ...questionCreateData(quiz.id, item.input, base + offset),
+            is_ai_generated: true,
+            ai_source: (item.source ?? Prisma.JsonNull) as Prisma.InputJsonValue,
+          },
+        }));
+      }
+      const total = await tx.questions.aggregate({ where: { quiz_id: quiz.id, is_active: true }, _sum: { points: true } });
+      await tx.quizzes.update({ where: { id: quiz.id }, data: { total_points: total._sum.points || 0 } });
+      const inserted = Array.from(new Set([...(Array.isArray(content.inserted) ? content.inserted : []), ...selection.accepted.map((item) => item.index)]));
+      await tx.aI_Generated_Contents.update({
+        where: { id: job.id },
+        data: { status: 'APPROVED', approved_by: req.user!.id, approved_at: new Date(), quiz_id: quiz.id, content: { ...content, inserted } as Prisma.InputJsonValue },
+      });
+      return rows;
+    });
+    return res.status(201).json({ success: true, data: { created: created.length, questions: created, rejected: selection.rejected } });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
     return res.status(error.status || 500).json({ success: false, message: error.message });

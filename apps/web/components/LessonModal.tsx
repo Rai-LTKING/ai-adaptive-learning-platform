@@ -23,6 +23,9 @@ import {
 } from 'lucide-react';
 import { fetchApi, uploadFileApi } from '../lib/api';
 import RichTextEditor from './RichTextEditor';
+import LessonTopicPicker from './lesson/LessonTopicPicker';
+import AiSummaryAssistant from './lesson/AiSummaryAssistant';
+import AiMarkdown from './ai/AiMarkdown';
 import { useModal } from '../lib/modal-context';
 
 interface LessonModalProps {
@@ -57,6 +60,8 @@ export default function LessonModal({
   const [activeTab, setActiveTab] = useState<'content' | 'video' | 'preview'>('content');
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
+  // null = chưa biết các chủ đề đã gắn (đang tải), khi đó không gửi topic_ids lúc lưu.
+  const [topicIds, setTopicIds] = useState<string[] | null>(null);
   const [videoUrl, setVideoUrl] = useState('');
   const [content, setContent] = useState('');
   const [orderIndex, setOrderIndex] = useState(1);
@@ -132,10 +137,12 @@ export default function LessonModal({
       setUploadedFileName(initialUploadedFileName);
       setDraftSavedAt(null);
 
+      setTopicIds(lesson && lesson.id ? null : []);
       if (lesson && lesson.id) {
         fetchApi(`/lessons/${lesson.id}`).then((res) => {
           if (res.success && res.data?.lesson) {
             const l = res.data.lesson;
+            setTopicIds((l.topics ?? []).map((item: { topic_id: string }) => item.topic_id));
             if (l.title) setTitle(l.title);
             if (l.summary) setSummary(l.summary);
             if (l.video_url) setVideoUrl(l.video_url);
@@ -352,6 +359,7 @@ export default function LessonModal({
             content: content.trim() || null,
             order_index: Number(orderIndex),
             is_preview: isPreview,
+            ...(topicIds !== null ? { topic_ids: topicIds } : {}),
           }),
         });
 
@@ -378,6 +386,7 @@ export default function LessonModal({
             content: content.trim() || undefined,
             order_index: Number(orderIndex),
             is_preview: isPreview,
+            ...(topicIds?.length ? { topic_ids: topicIds } : {}),
           }),
         });
 
@@ -565,19 +574,23 @@ export default function LessonModal({
                 </div>
               </div>
 
-              {/* Row 2: Short Summary */}
-              <div>
-                <label className="block font-bold text-slate-700 text-xs mb-1.5">
-                  Tóm tắt mục tiêu bài học (Tùy chọn)
+              {/* Row 2: Tóm tắt (tự viết hoặc tạo bằng AI rồi duyệt) */}
+              <div className="space-y-2">
+                <label className="block font-bold text-slate-700 text-xs">
+                  Tóm tắt bài học (Tùy chọn, hiển thị cho sinh viên)
                 </label>
-                <input
-                  type="text"
-                  placeholder="Tóm tắt 1-2 câu về mục tiêu cốt lõi mà sinh viên sẽ đạt được sau bài học này..."
+                <textarea
+                  placeholder="Tóm tắt mục tiêu và ý chính của bài học. Có thể dùng gạch đầu dòng '- '..."
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
-                  className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs bg-white"
+                  rows={summary.includes('\n') ? 5 : 2}
+                  className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs bg-white leading-relaxed"
                 />
+                <AiSummaryAssistant lessonId={lesson?.id} onApplied={setSummary} />
               </div>
+
+              {/* Chủ đề kiến thức (Adaptive Learning) */}
+              <LessonTopicPicker courseId={courseId} lessonId={lesson?.id} value={topicIds} onChange={setTopicIds} />
 
               {/* Row 3: Word-Style Rich Text Editor */}
               <div className="flex-1 flex flex-col space-y-1.5 pt-1">
@@ -841,7 +854,8 @@ export default function LessonModal({
                   </h1>
                   {summary && (
                     <div className="p-3.5 rounded-xl bg-brand-50 border border-brand-100 text-brand-900 text-xs font-medium">
-                      📌 <strong>Tóm tắt:</strong> {summary}
+                      <p className="mb-1">📌 <strong>Tóm tắt:</strong></p>
+                      <AiMarkdown text={summary} />
                     </div>
                   )}
                 </div>

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { ApiError } from '../../lib/api';
 import { materialHref } from '../../lib/ai-api';
+import { relativeTime } from '../../lib/ai-format';
 import {
   pendingToMessage, quotaLabel, reduceTutorEvent, sourceLabels, startPending, streamTutorAnswer, tutorApi,
   type PendingAnswer, type TutorConversation, type TutorMessage, type TutorSource, type TutorStatus,
@@ -20,6 +21,16 @@ interface Props {
   lessonTitle?: string | null;
   /** Mở bài học được trích dẫn ngay trên trang học (không tải lại trang). */
   onOpenLesson?: (lessonId: string) => void;
+  /** Nhúng trong Trợ lý AI / trang /assistant: luôn mở, không có nút nổi và nút đóng. */
+  embedded?: boolean;
+  /** Câu hỏi gửi từ bên ngoài (thao tác nhanh "Giải thích đoạn đang chọn"); đổi `nonce` để gửi lại. */
+  ask?: { text: string; nonce: number } | null;
+  /** Trang /assistant tự hiển thị danh sách hội thoại: chọn hội thoại từ bên ngoài (null = hội thoại mới). */
+  conversationId?: string | null;
+  hideHistory?: boolean;
+  onConversationsChange?: (conversations: TutorConversation[], activeId: string | null) => void;
+  /** Nguồn của câu trả lời gần nhất (cột nguồn bên phải của trang /assistant). */
+  onSourcesChange?: (sources: TutorSource[], open: (source: TutorSource) => void) => void;
 }
 
 type ShownMessage = TutorMessage & { hintAssignment?: string | null };
@@ -27,22 +38,16 @@ type ShownMessage = TutorMessage & { hintAssignment?: string | null };
 const SLOW_AFTER_MS = 12_000;
 const POLL_MS = 3_000;
 
-function relativeTime(iso: string): string {
-  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (minutes < 1) return 'vừa xong';
-  if (minutes < 60) return `${minutes} phút trước`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} giờ trước`;
-  return new Date(iso).toLocaleDateString('vi-VN');
-}
 
 /**
  * AI Tutor trên trang học: hỏi đáp dựa trên tài liệu của khóa, có trích dẫn nguồn, câu trả lời hiện dần.
  * Đóng panel giữa chừng không mất câu trả lời (server vẫn lưu); mở lại hội thoại là thấy.
  */
-export default function AiTutorPanel({ courseId, lessonId, lessonTitle, onOpenLesson }: Props) {
+export default function AiTutorPanel({
+  courseId, lessonId, lessonTitle, onOpenLesson, embedded = false, ask, conversationId, hideHistory = false, onConversationsChange, onSourcesChange,
+}: Props) {
   const { socket } = useSocket();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(embedded);
   const [status, setStatus] = useState<TutorStatus | null>(null);
   const [conversations, setConversations] = useState<TutorConversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -94,7 +99,7 @@ export default function AiTutorPanel({ courseId, lessonId, lessonTitle, onOpenLe
       try {
         const list = await tutorApi.conversations(courseId);
         setConversations(list);
-        if (list[0]) await openConversation(list[0].id);
+        if (conversationId === undefined && list[0]) await openConversation(list[0].id);
       } catch (err: any) {
         setNotice(err.message || 'Không tải được lịch sử hỏi đáp.');
       }
@@ -243,6 +248,32 @@ export default function AiTutorPanel({ courseId, lessonId, lessonTitle, onOpenLe
     setShowHistory(false);
   };
 
+  // Chọn hội thoại từ danh sách bên ngoài (trang /assistant).
+  useEffect(() => {
+    if (conversationId === undefined || conversationId === activeId) return;
+    if (conversationId) void openConversation(conversationId);
+    else newConversation();
+  }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    onConversationsChange?.(conversations, activeId);
+  }, [conversations, activeId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!onSourcesChange) return;
+    const latest = [...messages].reverse().find((m) => m.sender !== 'USER' && m.sources.length);
+    onSourcesChange(latest?.sources ?? [], openSource);
+  }, [messages]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Thao tác nhanh từ Trợ lý AI: gửi câu hỏi được soạn sẵn (đang bận / bị khóa thì chỉ điền vào ô nhập).
+  const lastAsk = useRef<number | null>(null);
+  useEffect(() => {
+    if (!ask || !status || ask.nonce === lastAsk.current) return;
+    lastAsk.current = ask.nonce;
+    if (busy || blocked) setInput(ask.text);
+    else void send(ask.text);
+  }, [ask, status]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const removeConversation = async (conversation: TutorConversation) => {
     if (!window.confirm(`Xóa cuộc trò chuyện "${conversation.title}"?`)) return;
     try {
@@ -284,7 +315,7 @@ export default function AiTutorPanel({ courseId, lessonId, lessonTitle, onOpenLe
     return null;
   };
 
-  if (!status || (hiddenForStudent && !open)) return null;
+  if (!status || (hiddenForStudent && !open && !embedded)) return null;
 
   if (!open) {
     return (
@@ -396,22 +427,26 @@ export default function AiTutorPanel({ courseId, lessonId, lessonTitle, onOpenLe
   const quota = quotaLabel(status.quota);
 
   return (
-    <aside className="fixed inset-0 z-50 flex flex-col bg-slate-50 sm:static sm:z-auto sm:w-[400px] sm:shrink-0 sm:border-l sm:border-slate-200">
+    <aside className={embedded ? 'flex flex-col flex-1 min-h-0 bg-slate-50' : 'fixed inset-0 z-50 flex flex-col bg-slate-50 sm:static sm:z-auto sm:w-[400px] sm:shrink-0 sm:border-l sm:border-slate-200'}>
       <div className="flex items-center gap-2 px-4 py-3 bg-white border-b border-slate-200">
         <div className="w-8 h-8 rounded-xl bg-violet-600 text-white flex items-center justify-center"><Bot className="w-4 h-4" /></div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-black text-slate-900">AI Tutor</p>
           <p className="text-[11px] text-slate-500 truncate">{lessonTitle ? `Đang học: ${lessonTitle}` : 'Hỏi về tài liệu của khóa học'}</p>
         </div>
-        <button type="button" onClick={() => setShowHistory((v) => !v)} title="Lịch sử hỏi đáp" className={`p-2 rounded-xl hover:bg-slate-100 ${showHistory ? 'text-violet-700 bg-violet-50' : 'text-slate-500'}`}>
-          <History className="w-4 h-4" />
-        </button>
+        {!hideHistory && (
+          <button type="button" onClick={() => setShowHistory((v) => !v)} title="Lịch sử hỏi đáp" className={`p-2 rounded-xl hover:bg-slate-100 ${showHistory ? 'text-violet-700 bg-violet-50' : 'text-slate-500'}`}>
+            <History className="w-4 h-4" />
+          </button>
+        )}
         <button type="button" onClick={newConversation} disabled={busy} title="Cuộc trò chuyện mới" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 disabled:opacity-40">
           <MessageSquarePlus className="w-4 h-4" />
         </button>
-        <button type="button" onClick={() => setOpen(false)} title="Đóng" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100">
-          <X className="w-4 h-4" />
-        </button>
+        {!embedded && (
+          <button type="button" onClick={() => setOpen(false)} title="Đóng" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100">
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
       {showHistory ? (

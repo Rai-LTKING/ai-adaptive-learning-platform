@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo } from 'react';
-import { BookCopy, Eye, FileUp, Library, ListOrdered, Loader2, PenLine, Plus, RotateCcw } from 'lucide-react';
+import { BookCopy, Eye, FileUp, Library, ListOrdered, Loader2, PenLine, Plus, RotateCcw, Sparkles } from 'lucide-react';
 import { validateQuizQuestions } from '../../lib/quiz-builder-validation';
 import { createEmptyQuestion, QuestionDraft } from '../../lib/quiz-types';
 import QuestionContentRenderer from '../QuestionContentRenderer';
@@ -34,6 +34,7 @@ interface Props {
   isPublished: boolean;
   questionCount: number;
   totalPoints: number;
+  onAiClick?: () => void;
 }
 
 function previewQuestion(question: QuestionDraft) {
@@ -53,7 +54,12 @@ function previewQuestion(question: QuestionDraft) {
 }
 
 export default function QuizQuestionsStep(props: Props) {
-  const { questions, selectedIndex, onSelect, source, onSourceChange, onAdd, onImportClick, importing, onUseTemplate, isLocked, isPublished, questionCount, totalPoints } = props;
+  const { questions, selectedIndex, onSelect, source, onSourceChange, onAdd, onImportClick, importing, onUseTemplate, isLocked, isPublished, questionCount, totalPoints, onAiClick } = props;
+  const aiButton = onAiClick && (
+    <button type="button" disabled={isLocked || isPublished} onClick={onAiClick} className={btnSecondary} title={isPublished ? 'Quiz đã công bố: chỉ thêm câu AI vào quiz nháp.' : 'AI soạn câu hỏi từ bài học / chủ đề, bạn chọn câu muốn dùng'}>
+      <Sparkles className="w-4 h-4 text-violet-600" /> Tạo câu hỏi bằng AI
+    </button>
+  );
   const issues = useMemo(() => questions.map((question) => validateQuizQuestions([question]).map((issue) => {
     const text = issue.replace(/^Câu 1:? /, '').replace(/\.$/, '');
     return text.charAt(0).toUpperCase() + text.slice(1);
@@ -69,6 +75,7 @@ export default function QuizQuestionsStep(props: Props) {
           <button type="button" disabled={isLocked || importing} onClick={onImportClick} className={btnSecondary} title="Nhập câu hỏi một lựa chọn từ tệp DOCX, TXT, CSV hoặc JSON">
             {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4" />} {importing ? 'Đang đọc tệp...' : 'Import tệp'}
           </button>
+          {aiButton}
         </div>
       </Card>
 
@@ -83,6 +90,7 @@ export default function QuizQuestionsStep(props: Props) {
             <button type="button" onClick={onAdd} className={btnPrimary}><Plus className="w-4 h-4" /> Thêm câu hỏi</button>
             <button type="button" onClick={onImportClick} disabled={isLocked || importing} className={btnSecondary}><FileUp className="w-4 h-4" /> Import tệp</button>
             <button type="button" onClick={() => onSourceChange('bank')} className={btnSecondary}><BookCopy className="w-4 h-4" /> Chọn từ ngân hàng</button>
+            {aiButton}
           </div>
         </Card>
       ) : (
@@ -116,7 +124,7 @@ function EditorWorkspace({ questions, selectedIndex, onSelect, onAdd, onUpdate, 
                 <button type="button" onClick={() => onSelect(itemIndex)} aria-current={selected ? 'true' : undefined} className={`w-full flex items-start gap-2.5 rounded-2xl border p-2.5 text-left transition-all ${selected ? 'border-brand-300 bg-brand-50 ring-2 ring-brand-500/10' : 'border-transparent hover:bg-slate-50'}`}>
                   <span className={`w-7 h-7 shrink-0 rounded-xl grid place-items-center text-[11px] font-black ${selected ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{itemIndex + 1}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400"><span className="truncate">{QUESTION_TYPE_LABEL.get(question.type) || question.type}</span><span className="shrink-0 normal-case">· {question.points}đ</span></span>
+                    <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400"><span className="truncate">{QUESTION_TYPE_LABEL.get(question.type) || question.type}</span><span className="shrink-0 normal-case">· {question.points}đ</span>{question.is_ai_generated && <span className="shrink-0 rounded bg-violet-100 px-1 text-violet-700" title="Câu do AI soạn">AI</span>}</span>
                     <span className={`block truncate text-xs font-semibold ${preview ? 'text-slate-800' : 'text-slate-400 italic'}`}>{preview || 'Chưa có nội dung'}</span>
                   </span>
                   <span className={`mt-1 w-2 h-2 shrink-0 rounded-full ${ok ? 'bg-emerald-500' : 'bg-amber-400'}`} title={ok ? 'Câu hỏi hoàn chỉnh' : 'Câu hỏi chưa hoàn chỉnh'} />
@@ -128,7 +136,13 @@ function EditorWorkspace({ questions, selectedIndex, onSelect, onAdd, onUpdate, 
         <button type="button" disabled={isLocked} onClick={onAdd} className="mt-2 w-full rounded-2xl border-2 border-dashed border-slate-200 py-2.5 text-xs font-bold text-slate-500 hover:border-brand-300 hover:bg-brand-50/40 hover:text-brand-700 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"><Plus className="w-4 h-4" /> Thêm câu hỏi</button>
       </Card>
 
-      <div className="min-w-0">
+      <div className="min-w-0 space-y-3">
+        {current.is_ai_generated && (
+          <div className="rounded-2xl border border-violet-200 bg-violet-50/60 px-4 py-2.5 text-[11px] text-violet-900">
+            <span className="font-black">Câu do AI soạn</span> — hãy kiểm tra đáp án và giải thích trước khi công bố.
+            {current.ai_source?.title && <> Nguồn: <strong>{current.ai_source.title}{current.ai_source.page ? `, trang ${current.ai_source.page}` : ''}</strong>{current.ai_source.snippet ? ` — “${current.ai_source.snippet.slice(0, 160)}…”` : ''}</>}
+          </div>
+        )}
         <QuizQuestionEditorCard
           question={current}
           index={index}

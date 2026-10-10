@@ -23,3 +23,15 @@ export interface ContentEvent {
 
 /** Queue của ai-service nhận sự kiện nội dung. */
 export const AI_INGEST_QUEUE = 'ai.ingest';
+
+/**
+ * Queue của ai-service cho Adaptive Learning: sự kiện làm thay đổi mức thành thạo hoặc
+ * lộ trình gợi ý của sinh viên (tính lại sau 30 giây yên lặng).
+ */
+export const AI_ADAPTIVE_QUEUE = 'ai.adaptive';
+export const AI_ADAPTIVE_ROUTING_KEYS = [
+  'activity.quiz.quiz_graded',
+  'activity.lesson.lesson_complete',
+  'activity.assignment.assignment_submit',
+  'activity.course.course_enroll',
+] as const;

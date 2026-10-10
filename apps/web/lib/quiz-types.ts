@@ -44,6 +44,9 @@ export interface QuestionDraft {
   topic_id?: string | null;
   learning_outcome_id?: string | null;
   bank_revision_id?: string | null;
+  /** Câu do AI soạn (chỉ đọc, do lms-api đánh dấu khi thêm từ hộp thoại "Tạo câu hỏi bằng AI"). */
+  is_ai_generated?: boolean;
+  ai_source?: { title?: string; page?: number | null; snippet?: string } | null;
 }
 
 export function parseMultilineList(value: string): string[] {

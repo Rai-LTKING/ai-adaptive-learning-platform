@@ -20,8 +20,12 @@ from .risk.model import load_models
 from .rag import store
 from .rag.embeddings import embedder
 from .state import ModelState
+from .consumers.adaptive_consumer import run_adaptive_consumer
+from .consumers import generate_consumer
 from .consumers.content_consumer import run_content_consumer
-from .routes import internal, risk, search, tutor
+from .generation import kinds as _generation_kinds  # noqa: F401 - đăng ký các loại nội dung AI
+from .flashcards.service import run_reminder_loop
+from .routes import adaptive, admin, flashcards, generate, internal, practice, risk, search, tutor
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 log = logging.getLogger("ai-service")
@@ -46,7 +50,13 @@ async def _warm_up_models() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    background: list[asyncio.Task[Any]] = [asyncio.create_task(_warm_up_models()), asyncio.create_task(run_content_consumer())]
+    background: list[asyncio.Task[Any]] = [
+        asyncio.create_task(_warm_up_models()),
+        asyncio.create_task(run_content_consumer()),
+        asyncio.create_task(run_adaptive_consumer()),
+        asyncio.create_task(generate_consumer.run_generate_consumer()),
+        asyncio.create_task(run_reminder_loop()),
+    ]
     app.state.background = background
     yield
     for task in background:
@@ -54,6 +64,7 @@ async def lifespan(app: FastAPI):
     await store.close()
     await realtime.close()
     await events.close()
+    await generate_consumer.close()
     await db.dispose()
 
 
@@ -65,6 +76,11 @@ app.include_router(internal.router)
 app.include_router(search.router)
 app.include_router(tutor.router)
 app.include_router(risk.router)
+app.include_router(adaptive.router)
+app.include_router(generate.router)
+app.include_router(practice.router)
+app.include_router(flashcards.router)
+app.include_router(admin.router)
 
 
 @app.exception_handler(HTTPException)

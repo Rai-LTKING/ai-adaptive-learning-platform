@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from ..config import get_settings
 from ..db import connect
+from ..system_settings import ai_limits
 
 VN_TZ = timezone(timedelta(hours=7))
 _redis: Redis | None = None
@@ -73,11 +74,12 @@ def _rate_key(user_id: str) -> str:
 
 async def read_quota(user_id: str, is_staff: bool) -> Quota:
     s = get_settings()
+    daily = (await ai_limits())["tutor_daily_limit"]
     try:
         used, recent = await _cache().mget(_day_key(user_id), _rate_key(user_id))
     except Exception:  # noqa: BLE001 - Redis lỗi: không chặn người dùng
         used, recent = None, None
-    return Quota(int(used or 0), None if is_staff else s.tutor_daily_limit, int(recent or 0), s.tutor_rate_per_10min)
+    return Quota(int(used or 0), None if is_staff else daily, int(recent or 0), s.tutor_rate_per_10min)
 
 
 class QuotaExceeded(Exception):
@@ -85,8 +87,9 @@ class QuotaExceeded(Exception):
 
 
 async def consume_quota(user_id: str, is_staff: bool) -> Quota:
-    """Tính 1 lượt hỏi. Ném QuotaExceeded (kèm thông báo) nếu vượt giới hạn."""
+    """Tính 1 lượt hỏi. Ném QuotaExceeded (kèm thông báo) nếu vượt giới hạn (hạn mức ngày do Admin chỉnh được)."""
     s = get_settings()
+    daily = (await ai_limits())["tutor_daily_limit"]
     try:
         pipe = _cache().pipeline()
         pipe.incr(_rate_key(user_id))
@@ -95,12 +98,12 @@ async def consume_quota(user_id: str, is_staff: bool) -> Quota:
         pipe.expire(_day_key(user_id), 2 * 86400)
         recent, _, used, _ = await pipe.execute()
     except Exception:  # noqa: BLE001
-        return Quota(0, None if is_staff else s.tutor_daily_limit, 0, s.tutor_rate_per_10min)
+        return Quota(0, None if is_staff else daily, 0, s.tutor_rate_per_10min)
     if recent > s.tutor_rate_per_10min:
         raise QuotaExceeded(f"Bạn hỏi hơi nhanh: tối đa {s.tutor_rate_per_10min} câu mỗi 10 phút. Vui lòng thử lại sau ít phút.")
-    if not is_staff and used > s.tutor_daily_limit:
-        raise QuotaExceeded(f"Bạn đã dùng hết {s.tutor_daily_limit} câu hỏi AI Tutor hôm nay. Hạn mức được làm mới vào 0 giờ.")
-    return Quota(used, None if is_staff else s.tutor_daily_limit, recent, s.tutor_rate_per_10min)
+    if not is_staff and used > daily:
+        raise QuotaExceeded(f"Bạn đã dùng hết {daily} câu hỏi AI Tutor hôm nay. Hạn mức được làm mới vào 0 giờ.")
+    return Quota(used, None if is_staff else daily, recent, s.tutor_rate_per_10min)
 
 
 async def refund_quota(user_id: str) -> None:

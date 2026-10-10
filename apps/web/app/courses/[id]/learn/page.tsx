@@ -6,7 +6,11 @@ import Link from 'next/link';
 import { useAuth } from '../../../../lib/auth-context';
 import { useLearningPresence } from '../../../../lib/learning-tracker';
 import CourseSearchBox from '../../../../components/ai/CourseSearchBox';
-import AiTutorPanel from '../../../../components/ai/AiTutorPanel';
+import AIAssistantPanel, { openAssistant } from '../../../../components/ai/AIAssistantPanel';
+import AiMarkdown from '../../../../components/ai/AiMarkdown';
+import PracticeDialog from '../../../../components/ai/PracticeDialog';
+import FlashcardReviewDialog from '../../../../components/ai/FlashcardReviewDialog';
+import LearningPathWidget from '../../../../components/ai/LearningPathWidget';
 import { useModal } from '../../../../lib/modal-context';
 import { fetchApi } from '../../../../lib/api';
 import { getCourseQuizDisplay, quizOverviewHref, type CourseQuizAvailability } from '../../../../lib/course-quiz-status';
@@ -103,6 +107,13 @@ export default function CourseLearnPage() {
   const [previewAlertMsg, setPreviewAlertMsg] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [submitTarget, setSubmitTarget] = useState<AssignmentItem | null>(null);
+  // Luyện tập mở từ gợi ý PRACTICE (widget Lộ trình hoặc link ?practiceTopic= / ?practiceLesson=)
+  const [practice, setPractice] = useState<{ topicId: string | null; lessonId: string | null; title: string } | null>(() => {
+    const topicId = searchParams.get('practiceTopic');
+    const lessonId = searchParams.get('practiceLesson');
+    return topicId || lessonId ? { topicId, lessonId, title: '' } : null;
+  });
+  const [reviewOpen, setReviewOpen] = useState(() => searchParams.get('reviewCards') === '1');
 
   const hasFullAccess = isEnrolled || canManage;
 
@@ -324,6 +335,25 @@ export default function CourseLearnPage() {
           <CourseSearchBox courseId={courseId} lessonId={activeLessonId} compact placeholder="Tìm trong tài liệu khóa học..." />
         </div>
       )}
+      {isStudent && (
+        <div className="p-3 border-b border-slate-100 max-h-72 overflow-y-auto">
+          <LearningPathWidget
+            courseId={courseId}
+            limit={3}
+            compact
+            onOpenLesson={(lessonId) => {
+              const target = lessons.find((lesson: any) => lesson.id === lessonId);
+              if (target) selectLesson(target);
+            }}
+            onOpenAssignment={(assignmentId) => {
+              const target = assignments.find((assignment) => assignment.id === assignmentId);
+              if (target) setSubmitTarget(target);
+            }}
+            onOpenPractice={setPractice}
+            onOpenFlashcards={() => setReviewOpen(true)}
+          />
+        </div>
+      )}
 
       <nav className="flex-1 overflow-y-auto p-2 space-y-1" aria-label="Danh sách bài học">
         {grouped.sections.map(({ lesson, position, quizzes: lessonQuizzes, assignments: lessonAssignments, materials }) => {
@@ -543,11 +573,29 @@ export default function CourseLearnPage() {
                   )}
                   {activeLesson.summary && (
                     <div className="mt-5 p-4 rounded-2xl bg-brand-50 border border-brand-100 text-brand-900 text-sm">
-                      <p className="font-bold flex items-center gap-1.5 mb-1"><FileText className="w-4 h-4 text-brand-600" /> Tóm tắt cốt lõi</p>
-                      {activeLesson.summary}
+                      <p className="font-bold flex items-center gap-1.5 mb-1">
+                        <FileText className="w-4 h-4 text-brand-600" /> Tóm tắt cốt lõi
+                        {activeLesson.summary_source === 'AI' && (
+                          <span className="ml-1 px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-700 text-[10px] font-bold" title="Tóm tắt do AI tạo, giảng viên đã kiểm tra và duyệt">
+                            AI tạo · GV đã duyệt
+                          </span>
+                        )}
+                      </p>
+                      <AiMarkdown text={activeLesson.summary} />
                     </div>
                   )}
                 </section>
+
+                {/* Công cụ AI cho bài đang học: mở đúng tab của Trợ lý AI */}
+                {hasFullAccess && course?.ai_enabled !== false && (
+                  <section className="rounded-3xl border border-violet-200 bg-violet-50/50 p-4 flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-black text-violet-900 mr-1">Học cùng AI:</span>
+                    <button type="button" onClick={() => openAssistant('notes')} className="px-3 py-1.5 rounded-xl bg-white border border-violet-200 text-[11px] font-bold text-violet-800 hover:bg-violet-100">Ghi chú bài học</button>
+                    <button type="button" onClick={() => openAssistant('review')} className="px-3 py-1.5 rounded-xl bg-white border border-violet-200 text-[11px] font-bold text-violet-800 hover:bg-violet-100">Thẻ ghi nhớ</button>
+                    <button type="button" onClick={() => setPractice({ topicId: null, lessonId: activeLesson.id, title: activeLesson.title })} className="px-3 py-1.5 rounded-xl bg-white border border-violet-200 text-[11px] font-bold text-violet-800 hover:bg-violet-100">Kiểm tra nhanh 5 câu</button>
+                    <button type="button" onClick={() => openAssistant('chat')} className="px-3 py-1.5 rounded-xl bg-violet-600 text-white text-[11px] font-bold hover:bg-violet-700">Hỏi AI về bài này</button>
+                  </section>
+                )}
 
                 {/* Tài liệu của bài */}
                 {section.materials.length > 0 && (
@@ -659,17 +707,51 @@ export default function CourseLearnPage() {
         </main>
 
         {hasFullAccess && (
-          <AiTutorPanel
+          <AIAssistantPanel
             courseId={courseId}
             lessonId={activeLessonId || null}
             lessonTitle={activeLesson?.title ?? null}
+            canManage={canManage}
             onOpenLesson={(id) => {
               const lesson = lessons.find((item: any) => item.id === id);
               if (lesson) selectLesson(lesson);
             }}
+            onOpenAssignment={(assignmentId) => {
+              const target = assignments.find((assignment) => assignment.id === assignmentId);
+              if (target) setSubmitTarget(target);
+            }}
+            onOpenPractice={setPractice}
+            onOpenFlashcards={() => setReviewOpen(true)}
           />
         )}
       </div>
+
+      {reviewOpen && hasFullAccess && (
+        <FlashcardReviewDialog
+          courseId={courseId}
+          onClose={() => {
+            setReviewOpen(false);
+            if (typeof window !== 'undefined' && window.location.search.includes('reviewCards=')) {
+              window.history.replaceState(null, '', `${window.location.pathname}${activeLessonId ? `?lessonId=${activeLessonId}` : ''}`);
+            }
+          }}
+        />
+      )}
+
+      {practice && hasFullAccess && (
+        <PracticeDialog
+          courseId={courseId}
+          topicId={practice.topicId}
+          lessonId={practice.lessonId}
+          title={practice.title}
+          onClose={() => {
+            setPractice(null);
+            if (typeof window !== 'undefined' && /practice(Topic|Lesson)=/.test(window.location.search)) {
+              window.history.replaceState(null, '', `${window.location.pathname}${activeLessonId ? `?lessonId=${activeLessonId}` : ''}`);
+            }
+          }}
+        />
+      )}
 
       {submitTarget && (
         <AssignmentSubmitModal

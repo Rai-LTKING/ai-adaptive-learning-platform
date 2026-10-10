@@ -10,20 +10,18 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
-  Sparkles,
   ArrowRight,
   User,
   ShieldCheck,
   TrendingUp,
-  MessageSquare,
   Users,
-  Layers,
   Award,
   Calendar as CalendarIcon,
 } from 'lucide-react';
 import CalendarView from '../../components/CalendarView';
 import StudentAnalyticsView from '../../components/analytics/StudentAnalyticsView';
 import CourseSearchBox from '../../components/ai/CourseSearchBox';
+import LearningPathWidget from '../../components/ai/LearningPathWidget';
 
 interface EnrolledCourse {
   id: string;
@@ -203,25 +201,9 @@ export default function StudentDashboardPage() {
           </div>
         </div>
 
-        {/* AI Smart Services Quick Access Bar */}
-        <div className="mb-8 p-5 bg-gradient-to-r from-indigo-50 via-purple-50 to-blue-50 rounded-3xl border border-indigo-100 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/20">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="text-sm font-black text-slate-900">Tính Năng Học Tập Thông Minh AI (Adaptive Engine)</h4>
-              <p className="text-xs text-slate-600">Trợ lý AI Tutor RAG, Flashcards lặp lại ngắt quãng & Không gian làm việc cộng tác</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white text-indigo-700 border border-indigo-200 shadow-sm flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-indigo-500" /> Flashcards SM-2
-            </span>
-            <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white text-purple-700 border border-purple-200 shadow-sm flex items-center gap-1.5">
-              <MessageSquare className="w-4 h-4 text-purple-500" /> AI Tutor RAG
-            </span>
-          </div>
+        {/* Lộ trình gợi ý của Adaptive Engine (cập nhật realtime) */}
+        <div className="mb-8">
+          <LearningPathWidget />
         </div>
 
         {/* Dashboard Navigation Tabs: Calendar vs Courses */}

@@ -135,6 +135,8 @@ enum RecommendationStatus {
   PENDING
   ACCEPTED
   SKIPPED
+  DONE
+  EXPIRED
 }
 
 enum MessageSender {
@@ -303,6 +305,10 @@ model Users {
   ai_usage_logs             AI_Usage_Logs[]
   adaptive_learning_paths   Adaptive_Learning_Paths[]
   flashcards                Flashcards[]
+  topic_mastery             Student_Topic_Mastery[]
+  practice_sessions         Practice_Sessions[]
+  ai_contents_requested     AI_Generated_Contents[]    @relation("AIContentRequester")
+  ai_contents_approved      AI_Generated_Contents[]    @relation("AIContentApprover")
   ai_tutor_conversations    AI_Tutor_Conversations[]
   hosted_classes            Virtual_Classes[]          @relation("InstructorVirtualClasses")
   attendance_logs           Attendance_Logs[]
@@ -419,6 +425,9 @@ model Courses {
   ai_usage_logs  AI_Usage_Logs[]
   adaptive_paths Adaptive_Learning_Paths[]
   ai_conversations AI_Tutor_Conversations[]
+  topic_mastery  Student_Topic_Mastery[]
+  practice_sessions Practice_Sessions[]
+  ai_contents    AI_Generated_Contents[]
   virtual_classes Virtual_Classes[]
   workspaces    Workspaces[]
   question_topics Course_Question_Topics[]
@@ -442,6 +451,9 @@ model Lessons {
   order_index  Int                @default(0)
   is_preview   Boolean            @default(false)
   summary      String?            @db.Text
+  summary_source      String?     @db.VarChar(10) // AI | MANUAL
+  summary_updated_at  DateTime?
+  summary_source_hash String?     @db.VarChar(64) // hash nội dung bài lúc duyệt tóm tắt AI (phát hiện tóm tắt đã cũ)
   created_at   DateTime           @default(now())
 
   course       Courses            @relation(fields: [course_id], references: [id], onDelete: Cascade)
@@ -453,6 +465,10 @@ model Lessons {
   video_progress Lesson_Video_Progress[]
   recommended_in Adaptive_Learning_Paths[] @relation("RecommendedLesson")
   ai_conversations AI_Tutor_Conversations[]
+  topics       Lesson_Topics[]
+  topic_mastery Student_Topic_Mastery[]
+  practice_sessions Practice_Sessions[]
+  ai_contents  AI_Generated_Contents[]
 
   @@map("lessons")
 }
@@ -529,6 +545,7 @@ model Quizzes {
   created_at      DateTime        @default(now())
   updated_at      DateTime        @updatedAt
 
+  ai_contents     AI_Generated_Contents[]
   course          Courses?        @relation(fields: [course_id], references: [id], onDelete: Cascade)
   lesson          Lessons?        @relation(fields: [lesson_id], references: [id], onDelete: Cascade)
   questions       Questions[]
@@ -552,6 +569,7 @@ model Questions {
   correct_answer  String?       // Legacy answer, kept during API migration
   explanation     String?       @db.Text
   is_ai_generated Boolean       @default(false)
+  ai_source       Json?         // câu AI tạo: đoạn tài liệu làm căn cứ [{lesson_id, material_id, title, page, snippet}]
   content_blocks  Json?
   interaction_config Json?
   answer_key      Json?
@@ -645,6 +663,9 @@ model Course_Question_Topics {
   bank_revisions Question_Bank_Revisions[]
   questions      Questions[]
   blueprint_rows Quiz_Blueprint_Rows[]
+  lessons        Lesson_Topics[]
+  mastery        Student_Topic_Mastery[]
+  practice_sessions Practice_Sessions[]
 
   @@unique([course_id, code])
   @@map("course_question_topics")
@@ -1156,42 +1177,172 @@ model AI_Usage_Logs {
   @@map("ai_usage_logs")
 }
 
+// Gợi ý trong "Lộ trình của bạn" (tuần 12). Mỗi dòng là một gợi ý có vòng đời:
+// PENDING -> ACCEPTED (sinh viên bấm) -> DONE (có sự kiện hoàn thành) | SKIPPED (3 ngày không gợi ý lại) | EXPIRED.
 model Adaptive_Learning_Paths {
   id                    String               @id @default(uuid())
   user_id               String
   course_id             String
-  recommended_lesson_id String
-  confidence_score      Float
+  recommended_lesson_id String?
+  item_type             String               @default("LESSON") @db.VarChar(20) // LESSON | ASSIGNMENT | QUIZ | PRACTICE | FLASHCARDS
+  item_id               String?
+  reason_code           String               @default("NEXT") @db.VarChar(20)   // DEADLINE | REMEDIATE | PRACTICE | NEXT | REVIEW_FLASHCARDS
+  confidence_score      Float                // điểm xếp hạng 0–1
   reasoning             String?              @db.Text
+  payload               Json?                // dữ liệu hiển thị: tiêu đề, link, chủ đề, mức thành thạo, tài liệu gợi ý
   status                RecommendationStatus @default(PENDING)
+  expires_at            DateTime?
+  accepted_at           DateTime?
+  completed_at          DateTime?
+  skipped_at            DateTime?
   created_at            DateTime             @default(now())
+  updated_at            DateTime             @default(now()) @updatedAt
 
   user                  Users                @relation(fields: [user_id], references: [id], onDelete: Cascade)
   course                Courses              @relation(fields: [course_id], references: [id], onDelete: Cascade)
-  recommended_lesson    Lessons              @relation("RecommendedLesson", fields: [recommended_lesson_id], references: [id], onDelete: Cascade)
+  recommended_lesson    Lessons?             @relation("RecommendedLesson", fields: [recommended_lesson_id], references: [id], onDelete: Cascade)
 
+  @@index([user_id, course_id, status])
   @@map("adaptive_learning_paths")
+}
+
+// Bài học gắn với chủ đề câu hỏi (đơn vị kiến thức của Adaptive Learning).
+model Lesson_Topics {
+  lesson_id  String
+  topic_id   String
+  created_at DateTime @default(now())
+
+  lesson     Lessons                @relation(fields: [lesson_id], references: [id], onDelete: Cascade)
+  topic      Course_Question_Topics @relation(fields: [topic_id], references: [id], onDelete: Cascade)
+
+  @@id([lesson_id, topic_id])
+  @@index([topic_id])
+  @@map("lesson_topics")
+}
+
+// Mức thành thạo của sinh viên theo chủ đề (hoặc theo bài khi khóa chưa có chủ đề). ai-service ghi.
+model Student_Topic_Mastery {
+  id               String    @id @default(uuid())
+  user_id          String
+  course_id        String
+  unit_key         String    @db.VarChar(80) // topic:<id> | lesson:<id>
+  topic_id         String?
+  lesson_id        String?
+  mastery          Float     // (đúng + 1) / (tổng + 2), có trọng số giảm dần theo thời gian
+  correct_weight   Float     @default(0)
+  total_weight     Float     @default(0)
+  evidence_count   Int       @default(0)
+  last_evidence_at DateTime?
+  updated_at       DateTime  @default(now()) @updatedAt
+
+  user             Users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  course           Courses   @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  topic            Course_Question_Topics? @relation(fields: [topic_id], references: [id], onDelete: Cascade)
+  lesson           Lessons?  @relation(fields: [lesson_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, course_id, unit_key])
+  @@index([course_id, unit_key])
+  @@map("student_topic_mastery")
+}
+
+// Nội dung do AI sinh (tóm tắt, ghi chú, câu hỏi nháp, bộ flashcard, bộ câu luyện tập). Luôn là bản nháp
+// cho tới khi giảng viên duyệt (trừ ghi chú / luyện tập cho sinh viên, có gắn nhãn "AI tạo").
+model AI_Generated_Contents {
+  id           String    @id @default(uuid())
+  course_id    String
+  lesson_id    String?
+  quiz_id      String?
+  kind         String    @db.VarChar(20) // SUMMARY | NOTES | QUIZ_DRAFT | FLASHCARD_SET | PRACTICE_SET
+  status       String    @default("QUEUED") @db.VarChar(20) // QUEUED | RUNNING | READY | FAILED | APPROVED | REJECTED
+  source_hash  String    @db.VarChar(64)
+  params       Json?
+  content      Json?
+  progress     Int       @default(0)
+  model        String?   @db.VarChar(80)
+  requested_by String
+  approved_by  String?
+  approved_at  DateTime?
+  error        String?   @db.Text
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @default(now()) @updatedAt
+
+  course       Courses   @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  lesson       Lessons?  @relation(fields: [lesson_id], references: [id], onDelete: Cascade)
+  quiz         Quizzes?  @relation(fields: [quiz_id], references: [id], onDelete: SetNull)
+  requester    Users     @relation("AIContentRequester", fields: [requested_by], references: [id], onDelete: Cascade)
+  approver     Users?    @relation("AIContentApprover", fields: [approved_by], references: [id], onDelete: SetNull)
+  flashcards   Flashcards[]
+
+  @@index([lesson_id, kind, source_hash])
+  @@index([course_id, kind, created_at])
+  @@map("ai_generated_contents")
+}
+
+// Bài luyện tập cá nhân của sinh viên (không vào sổ điểm, không tính tiến độ khóa).
+model Practice_Sessions {
+  id            String    @id @default(uuid())
+  user_id       String
+  course_id     String
+  topic_id      String?
+  lesson_id     String?
+  source        String    @db.VarChar(10) // BANK | AI | MIXED
+  questions     Json      // ảnh chụp câu hỏi kèm đáp án, giải thích, nguồn
+  answers       Json?
+  reports       Json?     // câu sinh viên báo sai
+  score         Float?
+  correct_count Int?
+  status        String    @default("IN_PROGRESS") @db.VarChar(20) // IN_PROGRESS | COMPLETED
+  created_at    DateTime  @default(now())
+  completed_at  DateTime?
+
+  user          Users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  course        Courses   @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  topic         Course_Question_Topics? @relation(fields: [topic_id], references: [id], onDelete: SetNull)
+  lesson        Lessons?  @relation(fields: [lesson_id], references: [id], onDelete: SetNull)
+
+  @@index([user_id, course_id, created_at])
+  @@map("practice_sessions")
+}
+
+// Cấu hình hệ thống do Admin chỉnh (ví dụ hạn mức AI Tutor mỗi ngày).
+model System_Settings {
+  key        String   @id @db.VarChar(80)
+  value      Json
+  updated_by String?
+  updated_at DateTime @default(now()) @updatedAt
+
+  @@map("system_settings")
 }
 
 // -------------------------------------------------------------
 // 7. FLASHCARDS (SPACED REPETITION SM-2)
 // -------------------------------------------------------------
 
+// Thẻ ghi nhớ của sinh viên, lịch ôn theo SM-2 (tính ở ai-service).
 model Flashcards {
   id                  String    @id @default(uuid())
   user_id             String
   lesson_id           String
+  course_id           String?
   front_side          String    @db.Text
   back_side           String    @db.Text
-  repetition_interval Int       @default(1)
+  repetition_interval Int       @default(1)   // số ngày tới lần ôn sau
   ease_factor         Float     @default(2.5)
+  repetitions         Int       @default(0)   // số lần nhớ đúng liên tiếp
+  lapses              Int       @default(0)   // số lần quên
   next_review_at      DateTime?
+  last_reviewed_at    DateTime?
   is_ai_generated     Boolean   @default(false)
+  source_content_id   String?
+  source_card_key     String?   @db.VarChar(64)
   created_at          DateTime  @default(now())
 
   user                Users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
   lesson              Lessons   @relation(fields: [lesson_id], references: [id], onDelete: Cascade)
+  source_content      AI_Generated_Contents? @relation(fields: [source_content_id], references: [id], onDelete: SetNull)
 
+  @@unique([user_id, source_content_id, source_card_key])
+  @@index([user_id, next_review_at])
   @@map("flashcards")
 }
 

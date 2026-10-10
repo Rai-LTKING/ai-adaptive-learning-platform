@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '../lib/auth-context';
-import { BookOpen, User, LogOut, ShieldCheck, GraduationCap, LayoutDashboard, Users, MessageSquare } from 'lucide-react';
+import { BookOpen, Bot, User, LogOut, ShieldCheck, GraduationCap, LayoutDashboard, Users, MessageSquare } from 'lucide-react';
 import NotificationBell from './NotificationBell';
 
 export default function Navbar() {
@@ -67,6 +67,20 @@ export default function Navbar() {
             >
               <GraduationCap className={`w-4 h-4 ${isActive('/student') ? 'text-blue-600' : 'text-slate-400'}`} />
               <span>Bảng Học Tập</span>
+            </Link>
+          )}
+
+          {(user?.role === 'STUDENT' || user?.role === 'INSTRUCTOR') && (
+            <Link
+              href="/assistant"
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all ${
+                isActive('/assistant')
+                  ? 'text-violet-700 bg-violet-50 font-bold shadow-sm border border-violet-200/70'
+                  : 'text-slate-600 hover:text-violet-600 hover:bg-slate-50'
+              }`}
+            >
+              <Bot className={`w-4 h-4 ${isActive('/assistant') ? 'text-violet-600' : 'text-slate-400'}`} />
+              <span>Trợ lý AI</span>
             </Link>
           )}
 

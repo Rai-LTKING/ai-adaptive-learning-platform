@@ -37,3 +37,18 @@ export function materialHref(fileUrl: string, page: number | null): string {
   const isPdf = /\.pdf($|[?#])/i.test(fileUrl);
   return isPdf ? `${fileUrl.split('#')[0]}#page=${page}` : fileUrl;
 }
+
+/** ai-service trả thời gian UTC dạng "2026-10-10T12:30:00" (không có múi giờ): đọc như UTC, không phải giờ máy. */
+export function parseServerTime(value: string): Date {
+  return new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(value) ? value : `${value}Z`);
+}
+
+export function relativeTime(value: string, now = Date.now()): string {
+  const date = parseServerTime(value);
+  const minutes = Math.round((now - date.getTime()) / 60_000);
+  if (minutes < 1) return 'vừa xong';
+  if (minutes < 60) return `${minutes} phút trước`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} giờ trước`;
+  return date.toLocaleDateString('vi-VN');
+}

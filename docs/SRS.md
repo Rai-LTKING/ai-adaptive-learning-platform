@@ -120,3 +120,37 @@ Mức: ≥ 70 Cao, 40–69 Trung bình, < 40 Thấp. Chỉ số được tính l
 - Kèm tối đa 3 lý do tiếng Việt (ví dụ "9 ngày chưa vào học", "Nộp trễ 2/3 bài", "Điểm TB 4,2/10, thấp hơn 75% lớp") và dự báo % hoàn thành khi khóa kết thúc.
 - Can thiệp của giảng viên (`Risk_Interventions`): gửi nhắc nhở (sinh viên nhận thông báo `REMINDER` realtime, tối đa 1 lần / 24 giờ), đã liên hệ, ghi chú, bỏ qua (bắt buộc lý do, tắt cảnh báo lại trong 7 ngày trừ khi mức tăng).
 - Sinh viên không bao giờ thấy mức hay xác suất nguy cơ của mình (mọi API và sự kiện realtime của sinh viên đều bỏ các trường này); sinh viên chỉ nhận lời nhắc mang tính hỗ trợ.
+
+## 6. ADAPTIVE LEARNING, NỘI DUNG DO AI TẠO, TRỢ LÝ HỌC TẬP — cập nhật Tuần 12
+
+Giải thích chi tiết: [`TaiLieu_Tuan12.md`](./TaiLieu_Tuan12.md); danh sách chức năng theo vai trò: [`ChucNang_Tuan10-12.md`](./ChucNang_Tuan10-12.md).
+
+### 6.1. Chủ đề kiến thức và mức thành thạo
+- Giảng viên tạo chủ đề cho khóa (tên không trùng) và gắn chủ đề cho bài học; "Gợi ý chủ đề" chỉ đề xuất (cosine e5 ≥ 0.78, cách điểm cao nhất ≤ 0.015), giảng viên xác nhận.
+- Mức thành thạo theo chủ đề của câu hỏi; câu chưa gắn chủ đề dùng bài học của quiz. Chỉ dùng câu **đã chấm xong** của quiz mà sinh viên **đã được xem điểm**.
+- Công thức: tỷ lệ đúng `final_score/points`, trọng số `0.5^(ngày/14)` (bài luyện tập × 0.5), `mastery = (Σw·r + 1)/(Σw + 2)`.
+- Tính lại khi có `QUIZ_GRADED`, `LESSON_COMPLETE`, `ASSIGNMENT_SUBMIT`, `COURSE_ENROLL` (queue `ai.adaptive`), sau khi luyện tập / ôn thẻ; gom 30 giây theo sinh viên × khóa; tự làm mới khi dữ liệu cũ hơn 30 phút.
+
+### 6.2. Lộ trình gợi ý (Adaptive Engine, không dùng LLM)
+- Loại gợi ý: `DEADLINE` (hết hạn trong 72 giờ, chưa nộp), `REMEDIATE` (chủ đề yếu: mastery < 0.6, đúng < 65%, ≥ 2 câu; kèm bài và tài liệu nên đọc), `PRACTICE`, `NEXT` (bài đầu tiên chưa hoàn thành), `REVIEW_FLASHCARDS`.
+- Điểm: `0.35·urgency + 0.30·need + 0.20·sequence + 0.15·peer_success`; `peer_success` cần ≥ 5 bạn đã học bài, thiếu thì chuẩn hóa lại trọng số.
+- Vòng đời: `PENDING → ACCEPTED → DONE`; `SKIPPED` không gợi ý lại trong 3 ngày; `EXPIRED` khi quá hạn / không còn phù hợp. DONE tự động khi nộp bài, hoàn thành bài, chủ đề hết yếu, đã luyện, hết thẻ đến hạn.
+- Realtime `recommendations:updated` (trạng thái đầy đủ + `updated_at`) tới `user:<id>`. Sự kiện `RECOMMENDATION_SHOWN/CLICKED/SKIPPED` chỉ do server phát.
+
+### 6.3. Sinh nội dung bằng AI
+- Mọi tác vụ (`SUMMARY`, `NOTES`, `QUIZ_DRAFT`, `PRACTICE_SET`, `FLASHCARD_SET`) chạy nền qua queue `ai.generate`, tiến độ realtime `ai:job_updated`; cache theo hash nội dung nguồn + tham số + phiên bản prompt.
+- LLM trả JSON, kiểm tra bằng pydantic, sai định dạng được sửa đúng 1 lần, vẫn sai thì `FAILED` (sinh viên được hoàn lượt).
+- Hạn mức sinh viên: 20 lượt tạo **mới** / ngày (Admin chỉnh được); khóa tắt AI thì từ chối mọi yêu cầu.
+- **AI không tự công bố, không tự ghi đè**: tóm tắt chỉ vào `Lessons.summary` khi giảng viên duyệt; câu hỏi chỉ vào quiz **DRAFT** khi giảng viên chọn; giảng viên ẩn được ghi chú / bộ thẻ AI. Nội dung AI luôn có nhãn.
+- Tóm tắt có cảnh báo "có thể đã cũ" khi nội dung bài / tài liệu đổi sau lúc duyệt.
+- Câu hỏi AI phải qua bộ kiểm tra (đúng loại; một lựa chọn đúng 1 đáp án; 3–6 lựa chọn không trùng; đáp án nằm trong lựa chọn; cấm "Tất cả các đáp án trên"; có giải thích và đoạn nguồn; điền khuyết có đúng một chỗ trống), loại câu trùng câu đã có trong khóa (cosine > 0.92), rồi lms-api kiểm tra lại bằng `questionContractSchema` khi thêm (`POST /api/quizzes/:id/ai-drafts`, quiz phải DRAFT). Câu bị loại hiển thị kèm lý do.
+
+### 6.4. Luyện tập và flashcard
+- Luyện tập: không vào sổ điểm, không tính tiến độ khóa; ưu tiên câu ngân hàng đề (bỏ câu đang nằm trong quiz đã công bố chưa hết hạn), thiếu mới dùng câu AI (dùng chung cả lớp); không trả đáp án trước khi nộp; khóa khi đang làm quiz; sinh viên báo được câu sai.
+- Flashcard: bộ thẻ AI dùng chung cả khóa, thêm vào bộ ôn không trùng; SM-2 tính ở server (Again/Hard/Good/Easy = 1/3/4/5; q < 3 → interval 1; q ≥ 3 → 1, 6, round(interval·EF); `EF = max(1.3, EF + 0.1 − (5−q)(0.08 + (5−q)·0.02))`).
+- Nhắc ôn 19:00 giờ Việt Nam: tối đa 1 thông báo / sinh viên / ngày, chỉ khi có thẻ đến hạn mà hôm đó chưa ôn.
+
+### 6.5. Giao diện và quản trị
+- Trợ lý AI trên trang học (Hỏi đáp, Tìm kiếm, Lộ trình, Ôn tập, Luyện tập, Ghi chú + thao tác nhanh), trang `/assistant`, widget "Lộ trình của bạn" ở `/student` và trang học, cập nhật realtime; ẩn hoàn toàn khi khóa tắt AI.
+- Admin: thống kê AI (lượt theo ngày và chức năng, token, tỷ lệ lỗi, độ trễ, 👍/👎), hạn mức mỗi sinh viên / ngày (`System_Settings`, có hiệu lực ngay), bật / tắt AI theo khóa.
+
