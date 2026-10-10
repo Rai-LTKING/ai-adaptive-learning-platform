@@ -92,6 +92,10 @@ class Settings(BaseSettings):
     # Adaptive Learning
     adaptive_debounce_seconds: float = 30.0   # gom sự kiện của cùng sinh viên × khóa trước khi tính lại
 
+    # Sinh nội dung AI (tuần 12): số tác vụ chạy đồng thời và lượt tạo mới / sinh viên / ngày (dùng lại cache không tính)
+    generate_concurrency: int = 2
+    generate_daily_limit: int = 20
+
     # Giới hạn xử lý tài liệu
     ingest_max_file_mb: int = 30
     ingest_max_pages: int = 300
