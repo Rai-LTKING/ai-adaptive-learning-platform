@@ -36,6 +36,7 @@ interface MasteryUnit {
   name: string;
   mastery: number;
   evidence_count: number;
+  weak: boolean;
 }
 
 interface PracticeHistory {
@@ -160,7 +161,7 @@ export default function AIAssistantPanel({ courseId, lessonId, lessonTitle, canM
     );
   }
 
-  const weak = (mastery || []).filter((unit) => unit.mastery < 0.6 && unit.evidence_count >= 2);
+  const weak = (mastery || []).filter((unit) => unit.weak);
   return (
     <aside className="fixed inset-0 z-50 flex flex-col bg-slate-50 sm:static sm:z-auto sm:w-[420px] sm:shrink-0 sm:border-l sm:border-slate-200" aria-label="Trợ lý học tập AI">
       <div className="flex items-center gap-2 px-4 py-3 bg-white border-b border-slate-200">

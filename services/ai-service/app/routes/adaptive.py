@@ -40,7 +40,9 @@ async def get_mastery(course_id: str = Query(...), user_id: str | None = None, u
         if not await is_course_staff(user, course):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Bạn chỉ xem được mức thành thạo của chính mình.")
         target = user_id
-    return {"success": True, "data": {"units": await mastery_view(target, course_id)}}
+    units = await mastery_view(target, course_id)
+    # `weak`: cùng quy tắc với Adaptive Engine (mastery < 0.6, đúng < 65%, ít nhất 2 câu) để giao diện không lệch gợi ý.
+    return {"success": True, "data": {"units": [{**unit, "weak": recommend.is_weak(unit)} for unit in units]}}
 
 
 @router.get("/recommendations")
