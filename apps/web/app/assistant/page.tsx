@@ -7,6 +7,7 @@ import { ArrowLeft, BookOpen, Bot, FileText, MessageSquarePlus } from 'lucide-re
 import { fetchApi } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
 import { sourceLabels, type TutorConversation, type TutorSource } from '../../lib/ai-tutor';
+import { relativeTime } from '../../lib/ai-format';
 import AiTutorPanel from '../../components/ai/AiTutorPanel';
 import LearningPathWidget from '../../components/ai/LearningPathWidget';
 
@@ -16,12 +17,6 @@ interface CourseOption {
   ai_enabled?: boolean;
 }
 
-function relative(iso: string) {
-  const minutes = Math.round((Date.now() - Date.parse(iso)) / 60000);
-  if (minutes < 60) return `${Math.max(1, minutes)} phút trước`;
-  if (minutes < 1440) return `${Math.round(minutes / 60)} giờ trước`;
-  return `${Math.round(minutes / 1440)} ngày trước`;
-}
 
 /**
  * Trang Trợ lý học tập AI: hội thoại theo khóa (cột trái), khung chat (giữa), nguồn của câu trả lời gần nhất và
@@ -117,7 +112,7 @@ function AssistantPage() {
                 <button key={conversation.id} type="button" onClick={() => { setSelectedId(conversation.id); setMobileView('chat'); }}
                   className={`w-full text-left p-2.5 rounded-xl border ${conversation.id === activeId ? 'border-violet-300 bg-violet-50' : 'border-transparent hover:bg-slate-50'}`}>
                   <span className="block text-xs font-bold text-slate-800 truncate">{conversation.title}</span>
-                  <span className="block text-[10px] text-slate-500 truncate">{[conversation.lesson_title, `${conversation.question_count} câu`, relative(conversation.updated_at)].filter(Boolean).join(' · ')}</span>
+                  <span className="block text-[10px] text-slate-500 truncate">{[conversation.lesson_title, `${conversation.question_count} câu`, relativeTime(conversation.updated_at)].filter(Boolean).join(' · ')}</span>
                 </button>
               ))}
             </div>

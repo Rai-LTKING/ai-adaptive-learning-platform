@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { ApiError } from '../../lib/api';
 import { materialHref } from '../../lib/ai-api';
+import { relativeTime } from '../../lib/ai-format';
 import {
   pendingToMessage, quotaLabel, reduceTutorEvent, sourceLabels, startPending, streamTutorAnswer, tutorApi,
   type PendingAnswer, type TutorConversation, type TutorMessage, type TutorSource, type TutorStatus,
@@ -37,14 +38,6 @@ type ShownMessage = TutorMessage & { hintAssignment?: string | null };
 const SLOW_AFTER_MS = 12_000;
 const POLL_MS = 3_000;
 
-function relativeTime(iso: string): string {
-  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (minutes < 1) return 'vừa xong';
-  if (minutes < 60) return `${minutes} phút trước`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} giờ trước`;
-  return new Date(iso).toLocaleDateString('vi-VN');
-}
 
 /**
  * AI Tutor trên trang học: hỏi đáp dựa trên tài liệu của khóa, có trích dẫn nguồn, câu trả lời hiện dần.
