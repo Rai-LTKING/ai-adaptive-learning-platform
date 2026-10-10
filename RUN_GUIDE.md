@@ -1,8 +1,10 @@
 # HƯỚNG DẪN CÀI ĐẶT VÀ CHẠY HỆ THỐNG SMART LMS
 ## Đề tài: AI-Driven Adaptive Learning Platform with Learning Analytics and Collaborative Workspace
-**Sinh viên thực hiện**: Lê Minh Tuấn & Lê Huỳnh Công Tiếp · *Cập nhật đến tuần 11*
+**Sinh viên thực hiện**: Lê Minh Tuấn & Lê Huỳnh Công Tiếp · *Cập nhật đến tuần 12*
 
-Tài liệu kỹ thuật chi tiết của Learning Analytics, AI Service và mô hình dự báo: [`docs/TaiLieu_Tuan10-11.md`](./docs/TaiLieu_Tuan10-11.md).
+- Chức năng tuần 10–12 theo từng vai trò: [`docs/ChucNang_Tuan10-12.md`](./docs/ChucNang_Tuan10-12.md)
+- Tài liệu kỹ thuật Learning Analytics, AI Service, AI Tutor, mô hình dự báo (tuần 10–11): [`docs/TaiLieu_Tuan10-11.md`](./docs/TaiLieu_Tuan10-11.md)
+- Tài liệu kỹ thuật Adaptive Learning, sinh nội dung AI, Trợ lý AI (tuần 12): [`docs/TaiLieu_Tuan12.md`](./docs/TaiLieu_Tuan12.md)
 
 ---
 
@@ -14,10 +16,10 @@ Tài liệu kỹ thuật chi tiết của Learning Analytics, AI Service và mô
 | `services/lms-api` | Express, Prisma | 4000 | `npm run dev:api` | Tài khoản, khóa học, bài học, quiz, bài tập, điểm, thông báo |
 | `services/collab-service` | Socket.IO, Redis | 5002 | `npm run dev:collab` | Realtime: chat, workspace, Kanban, thông báo, đẩy sự kiện tới trình duyệt |
 | `services/analytics-service` | Express, RabbitMQ consumer | 5003 | `npm run dev:analytics` | Thu thập sự kiện học tập, Engagement Score, dashboard, can thiệp |
-| `services/ai-service` | FastAPI (Python), Qdrant, scikit-learn | 8000 | `npm run dev:ai` | Tìm kiếm ngữ nghĩa, AI Tutor (RAG), mô hình dự đoán nguy cơ |
+| `services/ai-service` | FastAPI (Python), Qdrant, scikit-learn | 8000 | `npm run dev:ai` | Tìm kiếm ngữ nghĩa, AI Tutor (RAG), mô hình dự đoán nguy cơ, mức thành thạo và lộ trình gợi ý, sinh nội dung AI, luyện tập, flashcard |
 | PostgreSQL 16 | Docker | 5432 | Docker Compose | Cơ sở dữ liệu chính (Prisma schema) |
 | Redis 7 | Docker | 6379 | Docker Compose | Cache, giới hạn tần suất, kênh `collab:sync` cho realtime |
-| RabbitMQ 3 | Docker | 5672 / 15672 | Docker Compose | Hàng đợi sự kiện học tập (`learning.events`), trang quản trị ở cổng 15672 |
+| RabbitMQ 3 | Docker | 5672 / 15672 | Docker Compose | Hàng đợi sự kiện học tập (`learning.events`): `analytics.activity`, `ai.ingest`, `ai.adaptive`; hàng đợi tác vụ AI `ai.generate`; trang quản trị ở cổng 15672 |
 | Qdrant | Docker | 6333 | Docker Compose | Cơ sở dữ liệu vector cho tìm kiếm ngữ nghĩa và AI Tutor |
 
 ```mermaid
@@ -29,7 +31,8 @@ flowchart LR
   API -->|sự kiện| MQ[(RabbitMQ)]
   AI -->|sự kiện| MQ
   MQ --> AN
-  MQ -->|content.*| AI
+  MQ -->|"content.* · ai.adaptive"| AI
+  AI <-->|ai.generate| MQ
   API & AN & AI -->|collab:sync| R[(Redis)]
   R --> CO
   API & AN & AI --> PG[(PostgreSQL)]
@@ -101,6 +104,15 @@ cd ../..
 npm run ai:model -- gemini-3.8-flash --test              # chọn model LLM và gửi thử 1 câu
 ```
 Chi tiết từng biến và cách đổi model: [`services/ai-service/README.md`](./services/ai-service/README.md).
+Các biến của tuần 12 (đều có giá trị mặc định, không bắt buộc điền):
+
+| Biến | Mặc định | Ý nghĩa |
+| :-- | :-- | :-- |
+| `ADAPTIVE_DEBOUNCE_SECONDS` | 30 | Sau sự kiện học tập bao lâu thì tính lại mức thành thạo và lộ trình |
+| `GENERATE_CONCURRENCY` | 2 | Số tác vụ sinh nội dung AI chạy cùng lúc |
+| `GENERATE_DAILY_LIMIT` / `TUTOR_DAILY_LIMIT` | 20 / 50 | Hạn mức mặc định mỗi sinh viên / ngày (Admin đổi được trong `/admin`) |
+| `QUIZ_DEDUPE_SIMILARITY` | 0.92 | Ngưỡng loại câu AI trùng câu đã có |
+| `FLASHCARD_REMINDER_HOUR` | 19 | Giờ gửi nhắc ôn thẻ (giờ Việt Nam) |
 Lần chạy đầu ai-service tải model embedding (~4 GB) nên mất vài phút; các lần sau dùng bản đã lưu.
 
 ### Bước 6. Chạy các service (mỗi lệnh một cửa sổ terminal)
@@ -163,7 +175,7 @@ Sinh viên đăng nhập bằng **MSSV hoặc email**. Trang đăng nhập có n
 | NT1050 | Mạng máy tính | ThS. Lê Đăng Khoa | OSI/TCP-IP, địa chỉ IP và chia mạng con, TCP/UDP, DNS/HTTP, định tuyến, bảo mật |
 | SE2020 | Nhập môn Công nghệ phần mềm | TS. Trần Minh Triết | Quy trình, yêu cầu, UML, kiểm thử, Agile/Scrum, Git |
 
-Mỗi khóa: 6 bài học mở dần theo tuần, chủ đề câu hỏi theo bài, **Quiz 1 đã hết hạn**, **Quiz 2 đang mở** (còn 3 ngày),
+Mỗi khóa: 6 bài học mở dần theo tuần, chủ đề câu hỏi theo bài (mỗi bài đã gắn chủ đề kiến thức để tính mức thành thạo), **Quiz 1 đã hết hạn**, **Quiz 2 đang mở** (còn 3 ngày),
 **Bài tập 1 đã chấm**, **Bài tập 2 còn hạn** (còn khoảng 6 ngày, dùng để thử chế độ gợi ý của AI Tutor), lịch học
 hằng tuần, workspace của lớp (kênh chat, nhóm chat, Kanban). Khóa học bắt đầu khoảng 6 tuần trước ngày chạy script.
 
@@ -203,16 +215,24 @@ Mở hai trình duyệt (hoặc một cửa sổ ẩn danh) để thấy realtim
 2. **AI Tutor**: bấm "Hỏi AI Tutor" ở góc phải → hỏi "3NF khác 2NF ở điểm nào?". Câu trả lời hiện dần, có trích dẫn [1]; bấm vào số trích dẫn để xem đoạn tài liệu. Hỏi "công thức nấu phở" → AI từ chối vì không có trong tài liệu. Dán đề *Bài tập 2* vào → AI chỉ gợi ý, không giải hộ.
 3. **Quiz đang mở**: mở *Kiểm tra: Chuẩn hóa và giao dịch* → bắt đầu làm. Trong lúc làm, panel AI Tutor báo đang bị khóa; nộp bài xong thì dùng lại được.
 4. **Tiến độ cá nhân**: trang sinh viên hiển thị Engagement, hạn nộp sắp tới, điểm (sinh viên không thấy mức nguy cơ).
+5. **Lộ trình của bạn** (tuần 12): trang `/student` và cột trái trang học hiển thị gợi ý (sắp hết hạn, cần ôn lại, luyện tập, học tiếp, ôn thẻ). Làm quiz đang mở và cố ý sai nhiều câu một chủ đề → khoảng 30 giây sau widget tự đổi sang gợi ý ôn chủ đề đó. Bấm "Bài tiếp theo", học rồi "Hoàn thành bài học" → gợi ý chuyển xong.
+6. **Trợ lý AI**: nút "Trợ lý AI" trên trang học → 6 tab Hỏi đáp / Tìm kiếm / Lộ trình (mức thành thạo theo chủ đề) / Ôn tập / Luyện tập / Ghi chú. Bôi đen một đoạn bài → "Giải thích đoạn đang chọn".
+7. **Luyện tập**: "Kiểm tra nhanh 5 câu" hoặc một chủ đề yếu → làm, nộp, xem đáp án và giải thích, thử "Báo câu sai". Lần đầu của một chủ đề cần chờ AI soạn kho câu (có thanh tiến độ), các bạn sau dùng ngay.
+8. **Flashcard**: tab Ôn tập → "Tạo bộ thẻ" → "Thêm vào bộ ôn" → "Ôn ngay": lật thẻ bằng phím cách, chấm bằng phím 1–4. 19:00 có nhắc ôn nếu còn thẻ đến hạn.
+9. **Trang `/assistant`**: hội thoại theo khóa, khung chat, cột nguồn trích dẫn.
 
 ### Giảng viên (`gv.hoa@lms.edu.vn` hoặc `giangvien@lms.edu.vn`)
 1. **Dashboard**: trang khóa học → tab "Phân tích học tập": thẻ KPI (đang học, nguy cơ cao, cần theo dõi…), panel "Cần chú ý", bảng sinh viên lọc theo nguy cơ, heatmap giờ học, phễu hoàn thành bài.
 2. **Realtime**: trong lúc sinh viên học / nộp bài ở trình duyệt kia, luồng "Hoạt động mới" và bảng sinh viên cập nhật ngay.
 3. **Cảnh báo và can thiệp**: bấm "Xử lý" ở một sinh viên nguy cơ cao → xem xác suất, lý do, biểu đồ diễn biến → "Gửi nhắc nhở" (mẫu tin đã soạn sẵn, sửa được) → sinh viên nhận thông báo ngay trên chuông. "Bỏ qua" bắt buộc nhập lý do.
 4. **Tính lại**: nút "Tính lại" chạy lại Engagement và nguy cơ; sinh viên chuyển lên mức cao hơn sẽ sinh thông báo `AI_ALERT` cho giảng viên.
-5. **Tắt AI Tutor**: "Chỉnh sửa khóa học" → tắt "AI Tutor cho sinh viên" → panel của sinh viên đang mở bị khóa ngay.
+5. **Tắt AI Tutor**: "Chỉnh sửa khóa học" → tắt "AI Tutor cho sinh viên" → Trợ lý AI của sinh viên đang mở bị khóa ngay.
+6. **Chủ đề và tóm tắt AI** (tuần 12): "Sửa bài học" → chọn chủ đề kiến thức (hoặc "Gợi ý chủ đề") → "Tạo tóm tắt bằng AI" → xem tiến độ → sửa bản nháp → "Duyệt & dùng làm tóm tắt". Sinh viên thấy tóm tắt có nhãn "AI tạo · GV đã duyệt".
+7. **Câu hỏi AI**: tạo quiz nháp → bước "Câu hỏi" → "Tạo câu hỏi bằng AI" → chọn bài, số câu, loại câu (hoặc "Theo ma trận đề") → xem câu, câu bị loại kèm lý do → chọn câu → "Thêm vào quiz". Câu có nhãn "AI" và nguồn; tự bấm công bố.
+8. **Ẩn nội dung AI**: trong Trợ lý AI trên trang học, giảng viên ẩn được ghi chú / bộ thẻ AI không phù hợp.
 
 ### Admin (`admin@lms.edu.vn`)
-Quản lý người dùng, duyệt giảng viên, danh mục và tổng quan toàn hệ thống.
+Quản lý người dùng, duyệt giảng viên, danh mục. Tab **"Thống Kê AI"** (tuần 12): lượt dùng theo ngày và chức năng, token, tỷ lệ lỗi, độ trễ, đánh giá 👍/👎; đổi hạn mức mỗi sinh viên / ngày; bật / tắt AI theo khóa.
 
 ---
 
@@ -226,16 +246,17 @@ Quản lý người dùng, duyệt giảng viên, danh mục và tổng quan to�
 | `npm run ai:check` | Kiểm tra kết nối LLM |
 | `POST http://127.0.0.1:8000/internal/reindex` | Đưa lại toàn bộ bài học / tài liệu vào Qdrant (header `X-Internal-Token`, body `{"course_id": "..."}` hoặc rỗng) |
 | `POST http://127.0.0.1:8000/internal/risk/recompute` | Tính nguy cơ ngay cho một khóa hoặc mọi khóa (header `X-Internal-Token`) |
+| `POST http://127.0.0.1:8000/internal/flashcards/remind` | Gửi ngay lượt nhắc ôn thẻ (bình thường tự chạy 19:00; vẫn 1 thông báo / sinh viên / ngày) |
 | `cd services/ai-service && .venv/Scripts/python -m ml.train` | Huấn luyện lại mô hình nguy cơ (cần `requirements-train.txt`, dữ liệu OULAD) |
 
 ## 8. Chạy kiểm thử
 
 ```bash
-npm test --workspace=apps/web                     # hàm thuần của giao diện (định dạng, SSE, Markdown, nguy cơ)
-npm test --workspace=services/lms-api             # quiz, chấm điểm, tiến độ
+npm test --workspace=apps/web                     # hàm thuần của giao diện (định dạng, SSE, Markdown, nguy cơ, lộ trình, tác vụ AI)
+npm test --workspace=services/lms-api             # quiz, chấm điểm, tiến độ, thêm câu AI vào quiz
 npm test --workspace=services/analytics-service   # Engagement Score, múi giờ
 npm test --workspace=packages/learning-events     # định dạng sự kiện
-cd services/ai-service && .venv/Scripts/python -m pytest      # RAG, AI Tutor, mô hình nguy cơ
+cd services/ai-service && .venv/Scripts/python -m pytest      # RAG, AI Tutor, nguy cơ, mức thành thạo, lộ trình, sinh nội dung, SM-2
 cd services/ai-service && .venv/Scripts/python -m eval.eval_retrieval   # đánh giá truy xuất (cần khóa DEMO-LA)
 ```
 
@@ -256,6 +277,11 @@ cd services/ai-service && .venv/Scripts/python -m eval.eval_retrieval   # đánh
 | Dashboard không có số liệu nguy cơ | Bấm "Tính lại" trong tab Phân tích học tập (cần ai-service đang chạy) |
 | Next.js dev bị "JavaScript heap out of memory" | Máy thiếu RAM: tắt bớt service không dùng tới, đóng bớt ứng dụng |
 | Cổng đã bị chiếm (`EADDRINUSE`) | Một bản service cũ vẫn chạy: tắt cửa sổ terminal cũ hoặc dừng tiến trình chiếm cổng |
+| Lộ trình chưa đổi ngay sau khi nộp quiz | Bình thường: hệ thống gom sự kiện 30 giây rồi mới tính lại (`ADAPTIVE_DEBOUNCE_SECONDS`); cần ai-service đang chạy |
+| Tác vụ AI đứng ở "Đang xếp hàng" | ai-service chưa chạy hoặc mất kết nối RabbitMQ; bật lại ai-service, tác vụ trong hàng đợi sẽ tự chạy tiếp |
+| Tạo nội dung AI báo "sai định dạng" hoặc "AI tạm thời không phản hồi" | Proxy LLM quá tải hoặc model trả JSON lỗi: thử lại sau, hoặc đổi model bằng `npm run ai:model`; lượt của sinh viên được hoàn lại |
+| Gợi ý "Cần ôn lại" không kèm tài liệu | Khóa chưa có tài liệu (PDF, DOCX…) đã được AI xử lý; dữ liệu mẫu chỉ có nội dung bài nên chỉ gợi ý bài |
+| lms-api khởi động nhưng không mở cổng 4000 | Thường do chạy trước khi Docker / RabbitMQ sẵn sàng: dừng và chạy lại `npm run dev:api` |
 
 ---
 
@@ -268,12 +294,13 @@ ai-adaptive-learning-platform/
 │   ├── lms-api/                 # REST API chính (Express + Prisma)
 │   ├── collab-service/          # Socket.IO: chat, workspace, realtime bridge
 │   ├── analytics-service/       # Consumer RabbitMQ, Engagement Score, dashboard, can thiệp
-│   └── ai-service/              # FastAPI: RAG (app/rag), AI Tutor (app/tutor), nguy cơ (app/risk), ML (ml/)
+│   └── ai-service/              # FastAPI: RAG (app/rag), AI Tutor (app/tutor), nguy cơ (app/risk), ML (ml/),
+│                                #   Adaptive (app/adaptive), sinh nội dung (app/generation), luyện tập (app/practice), flashcard (app/flashcards)
 ├── packages/
 │   ├── database/                # Prisma schema + seed nền
 │   ├── learning-events/         # Định nghĩa sự kiện học tập dùng chung, publisher RabbitMQ
 │   └── quiz-domain/             # Kiểu câu hỏi, đáp án dùng chung
 ├── scripts/                     # seed-sample-data, seed-analytics-demo, chạy ai-service, smoke test
 ├── docker/docker-compose.yml    # PostgreSQL, Redis, RabbitMQ, Qdrant
-└── docs/                        # SRS, kiến trúc, quiz, kế hoạch, tài liệu tuần 10–11
+└── docs/                        # SRS, kiến trúc, quiz, kế hoạch, tài liệu tuần 10–11 và 12, chức năng tuần 10–12
 ```
