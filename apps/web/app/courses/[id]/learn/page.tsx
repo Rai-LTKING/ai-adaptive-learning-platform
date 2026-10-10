@@ -10,6 +10,8 @@ import AiTutorPanel from '../../../../components/ai/AiTutorPanel';
 import AiMarkdown from '../../../../components/ai/AiMarkdown';
 import LessonNotesPanel from '../../../../components/ai/LessonNotesPanel';
 import PracticeDialog from '../../../../components/ai/PracticeDialog';
+import FlashcardReviewDialog from '../../../../components/ai/FlashcardReviewDialog';
+import LessonFlashcardsPanel from '../../../../components/ai/LessonFlashcardsPanel';
 import LearningPathWidget from '../../../../components/ai/LearningPathWidget';
 import { useModal } from '../../../../lib/modal-context';
 import { fetchApi } from '../../../../lib/api';
@@ -113,6 +115,7 @@ export default function CourseLearnPage() {
     const lessonId = searchParams.get('practiceLesson');
     return topicId || lessonId ? { topicId, lessonId, title: '' } : null;
   });
+  const [reviewOpen, setReviewOpen] = useState(() => searchParams.get('reviewCards') === '1');
 
   const hasFullAccess = isEnrolled || canManage;
 
@@ -349,6 +352,7 @@ export default function CourseLearnPage() {
               if (target) setSubmitTarget(target);
             }}
             onOpenPractice={setPractice}
+            onOpenFlashcards={() => setReviewOpen(true)}
           />
         </div>
       )}
@@ -586,6 +590,9 @@ export default function CourseLearnPage() {
 
                 {/* Ghi chú học tập do AI tạo (dùng chung cả khóa) */}
                 {hasFullAccess && course?.ai_enabled !== false && <LessonNotesPanel lessonId={activeLesson.id} canManage={canManage} />}
+                {hasFullAccess && course?.ai_enabled !== false && (
+                  <LessonFlashcardsPanel lessonId={activeLesson.id} canManage={canManage} onReview={() => setReviewOpen(true)} />
+                )}
 
                 {/* Tài liệu của bài */}
                 {section.materials.length > 0 && (
@@ -708,6 +715,18 @@ export default function CourseLearnPage() {
           />
         )}
       </div>
+
+      {reviewOpen && hasFullAccess && (
+        <FlashcardReviewDialog
+          courseId={courseId}
+          onClose={() => {
+            setReviewOpen(false);
+            if (typeof window !== 'undefined' && window.location.search.includes('reviewCards=')) {
+              window.history.replaceState(null, '', `${window.location.pathname}${activeLessonId ? `?lessonId=${activeLessonId}` : ''}`);
+            }
+          }}
+        />
+      )}
 
       {practice && hasFullAccess && (
         <PracticeDialog

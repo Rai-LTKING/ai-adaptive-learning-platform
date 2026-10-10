@@ -19,6 +19,7 @@ test('targets map to the page that does the work', () => {
   assert.deepEqual(recommendationTarget(rec('f', 'c1', 1, { item_type: 'PRACTICE', item_id: 't1', payload: { topic_id: 't1' } })),
     { kind: 'practice', topicId: 't1', lessonId: null, href: '/courses/c1/learn?practiceTopic=t1' });
   assert.equal(recommendationTarget(rec('g', 'c1', 1, { item_type: 'PRACTICE', item_id: 'l9', payload: { topic_id: null, lesson_id: 'l9' } })).href, '/courses/c1/learn?practiceLesson=l9');
+  assert.deepEqual(recommendationTarget(rec('h', 'c1', 1, { item_type: 'FLASHCARDS', item_id: 'c1' })), { kind: 'flashcards', href: '/courses/c1/learn?reviewCards=1' });
 });
 
 test('course scope replaces the list and ignores other courses', () => {
