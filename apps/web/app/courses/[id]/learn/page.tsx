@@ -7,6 +7,8 @@ import { useAuth } from '../../../../lib/auth-context';
 import { useLearningPresence } from '../../../../lib/learning-tracker';
 import CourseSearchBox from '../../../../components/ai/CourseSearchBox';
 import AiTutorPanel from '../../../../components/ai/AiTutorPanel';
+import AiMarkdown from '../../../../components/ai/AiMarkdown';
+import LessonNotesPanel from '../../../../components/ai/LessonNotesPanel';
 import LearningPathWidget from '../../../../components/ai/LearningPathWidget';
 import { useModal } from '../../../../lib/modal-context';
 import { fetchApi } from '../../../../lib/api';
@@ -561,11 +563,21 @@ export default function CourseLearnPage() {
                   )}
                   {activeLesson.summary && (
                     <div className="mt-5 p-4 rounded-2xl bg-brand-50 border border-brand-100 text-brand-900 text-sm">
-                      <p className="font-bold flex items-center gap-1.5 mb-1"><FileText className="w-4 h-4 text-brand-600" /> Tóm tắt cốt lõi</p>
-                      {activeLesson.summary}
+                      <p className="font-bold flex items-center gap-1.5 mb-1">
+                        <FileText className="w-4 h-4 text-brand-600" /> Tóm tắt cốt lõi
+                        {activeLesson.summary_source === 'AI' && (
+                          <span className="ml-1 px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-700 text-[10px] font-bold" title="Tóm tắt do AI tạo, giảng viên đã kiểm tra và duyệt">
+                            AI tạo · GV đã duyệt
+                          </span>
+                        )}
+                      </p>
+                      <AiMarkdown text={activeLesson.summary} />
                     </div>
                   )}
                 </section>
+
+                {/* Ghi chú học tập do AI tạo (dùng chung cả khóa) */}
+                {hasFullAccess && course?.ai_enabled !== false && <LessonNotesPanel lessonId={activeLesson.id} canManage={canManage} />}
 
                 {/* Tài liệu của bài */}
                 {section.materials.length > 0 && (

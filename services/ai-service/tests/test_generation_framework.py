@@ -106,7 +106,9 @@ def test_visibility_rules_per_audience():
     assert can_view(draft, spec("staff"), student, staff=False) is False
     assert can_view(draft, spec("staff"), student, staff=True) is True
     assert can_view({"requested_by": "s2", "status": "READY"}, spec("course"), student, staff=False) is True
-    assert can_view({"requested_by": "s2", "status": "RUNNING"}, spec("course"), student, staff=False) is False
+    running = {"requested_by": "s2", "status": "RUNNING", "content": None}
+    assert can_view(running, spec("course"), student, staff=False) is True  # SV khác cùng chờ tác vụ dùng chung
+    assert learner_view({**running, "status": "READY", "content": {"x": 1}}, spec("course"), student, staff=False)["content"] == {"x": 1}
     assert can_view({"requested_by": "s1", "status": "RUNNING"}, spec("course"), student, staff=False) is True
     assert can_view({"requested_by": "s2", "status": "READY"}, spec("self"), student, staff=False) is False
     hidden = learner_view({"requested_by": "s2", "status": "REJECTED", "content": {"x": 1}}, spec("course"), student, staff=False)
@@ -171,3 +173,30 @@ async def test_run_job_failure_refunds_learner_quota(monkeypatch, job_store):
     assert updates[0] == {"refund": "u1"}
     assert updates[-1] == {"status": "FAILED", "error": "Bài học chưa có nội dung để tóm tắt."}
     assert notified[-1] == "FAILED"
+
+
+async def test_long_sources_are_condensed_group_by_group(monkeypatch):
+    from app.generation.kinds import common
+
+    seen = []
+
+    async def fake_generate(messages, schema, **kwargs):
+        seen.append(messages[-1]["content"])
+        return common.MapResult(points=[common.MapPoint(text=f"Ý {len(seen)}", source="slide.pdf, trang 1")])
+
+    monkeypatch.setattr(common, "generate_json", fake_generate)
+    progress = []
+
+    async def report(pct):
+        progress.append(pct)
+
+    short = LessonSource("l", "c", "Bài", [Segment("ngắn", "Bài học")])
+    ctx = jobs.JobContext({"requested_by": "u", "course_id": "c"}, spec("staff"), progress=report)
+    assert await common.condensed_source(ctx, short, purpose="tóm tắt") == ("[Nguồn: Bài học]\nngắn", False)
+    assert seen == []
+
+    long = LessonSource("l", "c", "Bài", [Segment("x" * 5000, "slide.pdf", page) for page in range(1, 11)])
+    text, truncated = await common.condensed_source(ctx, long, purpose="tóm tắt")
+    assert len(seen) == 4 and truncated is False  # 10 trang × 5k ký tự, mỗi nhóm ≤ 16k = 3 trang
+    assert text.splitlines()[0] == "- Ý 1 [Nguồn: slide.pdf, trang 1]"
+    assert progress[-1] == 70

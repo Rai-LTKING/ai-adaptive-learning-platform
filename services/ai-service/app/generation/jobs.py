@@ -55,6 +55,10 @@ def _now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+class QuotaExceededError(GenerationError):
+    pass
+
+
 @dataclass
 class GenerationRequest:
     kind: str
@@ -142,7 +146,7 @@ async def consume_quota(user_id: str, limit: int) -> None:
         return
     if used > limit:
         await refund_quota(user_id)
-        raise GenerationError(f"Bạn đã dùng hết {limit} lượt tạo nội dung AI hôm nay. Nội dung đã có sẵn vẫn xem được bình thường.")
+        raise QuotaExceededError(f"Bạn đã dùng hết {limit} lượt tạo nội dung AI hôm nay. Nội dung đã có sẵn vẫn xem được bình thường.")
 
 
 async def refund_quota(user_id: str) -> None:

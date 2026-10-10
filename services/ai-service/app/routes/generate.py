@@ -5,6 +5,7 @@ GET  /api/ai/jobs/{id}                trạng thái + nội dung (theo quyền c
 GET  /api/ai/contents?lesson_id&kind  các bản đã sinh của một bài (giảng viên: mọi trạng thái; SV: bản dùng chung đã sẵn sàng)
 POST /api/ai/jobs/{id}/approve        giảng viên duyệt (có thể kèm nội dung đã sửa)
 POST /api/ai/jobs/{id}/reject         giảng viên từ chối / ẩn
+GET  /api/ai/lessons/{id}/summary-status  giảng viên: tóm tắt hiện tại có cũ so với nội dung bài không + bản AI gần nhất
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from ..deps.access import CourseInfo, is_course_staff, require_course_access
 from ..deps.auth import CurrentUser, current_user
 from ..generation import jobs
 from ..generation.registry import GeneratorSpec, get_spec, kinds
+from ..generation.source import load_lesson_source
 from ..generation.structured import GenerationError
 
 router = APIRouter(prefix="/api/ai", tags=["generate"])
@@ -61,14 +63,15 @@ async def _quiz_course(quiz_id: str) -> str:
 
 
 def can_view(job: dict[str, Any], spec: GeneratorSpec | None, user: CurrentUser, staff: bool) -> bool:
-    """Bản nháp cho giảng viên chỉ giảng viên xem; nội dung dùng chung SV xem khi đã sẵn sàng; nội dung riêng chỉ chủ sở hữu."""
+    """Bản nháp cho giảng viên chỉ giảng viên xem; nội dung riêng chỉ chủ sở hữu; nội dung dùng chung mọi thành viên
+    khóa theo dõi được (nội dung chỉ trả về khi đã sẵn sàng, xem `learner_view`)."""
     if staff:
         return True
     if spec is None or spec.audience == "staff":
         return False
     if spec.audience == "self":
         return job["requested_by"] == user.id
-    return job["status"] in VISIBLE_TO_LEARNERS or job["requested_by"] == user.id
+    return True
 
 
 def learner_view(job: dict[str, Any], spec: GeneratorSpec | None, user: CurrentUser, staff: bool) -> dict[str, Any]:
@@ -121,8 +124,10 @@ async def generate(body: GenerateBody, user: CurrentUser = Depends(current_user)
     request = jobs.GenerationRequest(body.kind, course_id, body.lesson_id, body.quiz_id, params, user.id)
     try:
         job, created = await jobs.create_job(request, force=body.force and staff, is_staff=staff)
-    except GenerationError as exc:
+    except jobs.QuotaExceededError as exc:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, str(exc)) from exc
+    except GenerationError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     if created:
         await enqueue(job["id"])
     return {"success": True, "data": {"job": learner_view(job, spec, user, staff), "reused": not created}}
@@ -191,3 +196,31 @@ async def reject(job_id: str, user: CurrentUser = Depends(current_user)) -> dict
     updated = await jobs.update_job(job_id, status="REJECTED", approved_by=user.id, approved_at=datetime.now(timezone.utc).replace(tzinfo=None))
     await jobs.notify(updated)
     return {"success": True, "data": {"job": jobs.serialize(updated)}}
+
+
+@router.get("/lessons/{lesson_id}/summary-status")
+async def summary_status(lesson_id: str, user: CurrentUser = Depends(current_user)) -> dict:
+    course = await require_course_access(user, await _lesson_course(lesson_id))
+    if not await is_course_staff(user, course):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Chỉ giảng viên phụ trách xem được trạng thái tóm tắt.")
+    async with connect() as conn:
+        lesson = (await conn.execute(
+            text("SELECT summary, summary_source, summary_updated_at, summary_source_hash FROM lessons WHERE id = :id"), {"id": lesson_id},
+        )).mappings().first()
+        latest = (await conn.execute(
+            text("SELECT * FROM ai_generated_contents WHERE lesson_id = :id AND kind = 'SUMMARY' ORDER BY created_at DESC LIMIT 1"), {"id": lesson_id},
+        )).mappings().first()
+    source = await load_lesson_source(lesson_id)
+    stale = bool(
+        lesson["summary_source"] == "AI" and lesson["summary_source_hash"] and source is not None
+        and lesson["summary_source_hash"] != source.fingerprint()
+    )
+    if latest and latest["status"] in jobs.ACTIVE:
+        await jobs.watch(latest["id"], user.id)
+    return {"success": True, "data": {
+        "summary_source": lesson["summary_source"],
+        "summary_updated_at": lesson["summary_updated_at"],
+        "stale": stale,
+        "has_source": bool(source and source.segments),
+        "latest": jobs.serialize(dict(latest)) if latest else None,
+    }}
