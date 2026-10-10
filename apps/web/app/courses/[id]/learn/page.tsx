@@ -6,12 +6,10 @@ import Link from 'next/link';
 import { useAuth } from '../../../../lib/auth-context';
 import { useLearningPresence } from '../../../../lib/learning-tracker';
 import CourseSearchBox from '../../../../components/ai/CourseSearchBox';
-import AiTutorPanel from '../../../../components/ai/AiTutorPanel';
+import AIAssistantPanel, { openAssistant } from '../../../../components/ai/AIAssistantPanel';
 import AiMarkdown from '../../../../components/ai/AiMarkdown';
-import LessonNotesPanel from '../../../../components/ai/LessonNotesPanel';
 import PracticeDialog from '../../../../components/ai/PracticeDialog';
 import FlashcardReviewDialog from '../../../../components/ai/FlashcardReviewDialog';
-import LessonFlashcardsPanel from '../../../../components/ai/LessonFlashcardsPanel';
 import LearningPathWidget from '../../../../components/ai/LearningPathWidget';
 import { useModal } from '../../../../lib/modal-context';
 import { fetchApi } from '../../../../lib/api';
@@ -588,10 +586,15 @@ export default function CourseLearnPage() {
                   )}
                 </section>
 
-                {/* Ghi chú học tập do AI tạo (dùng chung cả khóa) */}
-                {hasFullAccess && course?.ai_enabled !== false && <LessonNotesPanel lessonId={activeLesson.id} canManage={canManage} />}
+                {/* Công cụ AI cho bài đang học: mở đúng tab của Trợ lý AI */}
                 {hasFullAccess && course?.ai_enabled !== false && (
-                  <LessonFlashcardsPanel lessonId={activeLesson.id} canManage={canManage} onReview={() => setReviewOpen(true)} />
+                  <section className="rounded-3xl border border-violet-200 bg-violet-50/50 p-4 flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-black text-violet-900 mr-1">Học cùng AI:</span>
+                    <button type="button" onClick={() => openAssistant('notes')} className="px-3 py-1.5 rounded-xl bg-white border border-violet-200 text-[11px] font-bold text-violet-800 hover:bg-violet-100">Ghi chú bài học</button>
+                    <button type="button" onClick={() => openAssistant('review')} className="px-3 py-1.5 rounded-xl bg-white border border-violet-200 text-[11px] font-bold text-violet-800 hover:bg-violet-100">Thẻ ghi nhớ</button>
+                    <button type="button" onClick={() => setPractice({ topicId: null, lessonId: activeLesson.id, title: activeLesson.title })} className="px-3 py-1.5 rounded-xl bg-white border border-violet-200 text-[11px] font-bold text-violet-800 hover:bg-violet-100">Kiểm tra nhanh 5 câu</button>
+                    <button type="button" onClick={() => openAssistant('chat')} className="px-3 py-1.5 rounded-xl bg-violet-600 text-white text-[11px] font-bold hover:bg-violet-700">Hỏi AI về bài này</button>
+                  </section>
                 )}
 
                 {/* Tài liệu của bài */}
@@ -704,14 +707,21 @@ export default function CourseLearnPage() {
         </main>
 
         {hasFullAccess && (
-          <AiTutorPanel
+          <AIAssistantPanel
             courseId={courseId}
             lessonId={activeLessonId || null}
             lessonTitle={activeLesson?.title ?? null}
+            canManage={canManage}
             onOpenLesson={(id) => {
               const lesson = lessons.find((item: any) => item.id === id);
               if (lesson) selectLesson(lesson);
             }}
+            onOpenAssignment={(assignmentId) => {
+              const target = assignments.find((assignment) => assignment.id === assignmentId);
+              if (target) setSubmitTarget(target);
+            }}
+            onOpenPractice={setPractice}
+            onOpenFlashcards={() => setReviewOpen(true)}
           />
         )}
       </div>

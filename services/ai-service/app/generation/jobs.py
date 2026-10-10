@@ -29,6 +29,7 @@ from .. import realtime
 from ..config import get_settings
 from ..db import connect, transaction
 from ..llm.client import LLMUnavailableError
+from ..system_settings import ai_limits
 from .registry import GeneratorSpec, get_spec
 from .structured import CallStats, GenerationError
 
@@ -192,7 +193,7 @@ async def create_job(request: GenerationRequest, *, force: bool, is_staff: bool)
             await watch(existing["id"], request.user_id)
             return existing, False
     if not is_staff:
-        await consume_quota(request.user_id, get_settings().generate_daily_limit)
+        await consume_quota(request.user_id, (await ai_limits())["generate_daily_limit"])
     now = _now()
     job_id = str(uuid.uuid4())
     if not is_staff:

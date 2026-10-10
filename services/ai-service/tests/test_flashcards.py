@@ -68,3 +68,12 @@ def test_due_flashcards_become_a_recommendation_until_reviewed():
     row = {"reason_code": "REVIEW_FLASHCARDS", "item_type": "FLASHCARDS", "item_id": "c", "payload": {}}
     assert resolve_status(row, state(due_cards=0)) == "DONE"
     assert not [c for c in build_candidates(state()) if c.reason_code == "REVIEW_FLASHCARDS"]
+
+
+def test_admin_limits_merge_with_env_defaults():
+    from app.system_settings import defaults, merge
+
+    base = defaults()
+    assert merge(None) == base
+    assert merge('{"tutor_daily_limit": 10}') == {**base, "tutor_daily_limit": 10}
+    assert merge({"tutor_daily_limit": -5, "generate_daily_limit": "x"}) == base

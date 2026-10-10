@@ -25,7 +25,7 @@ from .consumers import generate_consumer
 from .consumers.content_consumer import run_content_consumer
 from .generation import kinds as _generation_kinds  # noqa: F401 - đăng ký các loại nội dung AI
 from .flashcards.service import run_reminder_loop
-from .routes import adaptive, flashcards, generate, internal, practice, risk, search, tutor
+from .routes import adaptive, admin, flashcards, generate, internal, practice, risk, search, tutor
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 log = logging.getLogger("ai-service")
@@ -80,6 +80,7 @@ app.include_router(adaptive.router)
 app.include_router(generate.router)
 app.include_router(practice.router)
 app.include_router(flashcards.router)
+app.include_router(admin.router)
 
 
 @app.exception_handler(HTTPException)

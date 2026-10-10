@@ -31,8 +31,10 @@ import {
   FileSpreadsheet,
   IdCard,
   FolderTree,
+  Bot,
 } from 'lucide-react';
 import CategoryManagementView from '../../components/CategoryManagementView';
+import AiUsageDashboard from '../../components/admin/AiUsageDashboard';
 
 interface ManagedUser {
   id: string;
@@ -76,7 +78,7 @@ export default function AdminDashboardPage() {
   const [successMsg, setSuccessMsg] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState<'ALL' | 'ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'PENDING_INSTRUCTOR'>('ALL');
-  const [adminTab, setAdminTab] = useState<'USERS' | 'CATEGORIES'>('USERS');
+  const [adminTab, setAdminTab] = useState<'USERS' | 'CATEGORIES' | 'AI'>('USERS');
 
   // Modal: General Create User
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -444,12 +446,14 @@ export default function AdminDashboardPage() {
             Admin Management Console
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-            {adminTab === 'USERS' ? 'Quản Trị Người Dùng & Học Viên (RBAC)' : 'Quản Lý Danh Mục Khóa Học'}
+            {adminTab === 'USERS' ? 'Quản Trị Người Dùng & Học Viên (RBAC)' : adminTab === 'AI' ? 'Thống Kê & Cấu Hình AI' : 'Quản Lý Danh Mục Khóa Học'}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
             {adminTab === 'USERS'
               ? 'Quản lý sinh viên theo mã số, import danh sách hàng loạt, phê duyệt giảng viên & kiểm soát bảo mật.'
-              : 'Thiết lập danh mục chuyên ngành chuẩn hóa cho toàn hệ thống để Giảng viên chọn khi tạo khóa học.'}
+              : adminTab === 'AI'
+                ? 'Lượt dùng, token, tỷ lệ lỗi, độ trễ, đánh giá của sinh viên; hạn mức mỗi ngày và bật/tắt AI theo khóa.'
+                : 'Thiết lập danh mục chuyên ngành chuẩn hóa cho toàn hệ thống để Giảng viên chọn khi tạo khóa học.'}
           </p>
         </div>
 
@@ -523,6 +527,18 @@ export default function AdminDashboardPage() {
         >
           <FolderTree className="w-4 h-4" />
           Danh Mục Khóa Học
+        </button>
+
+        <button
+          onClick={() => setAdminTab('AI')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all ${
+            adminTab === 'AI'
+              ? 'bg-violet-600 text-white shadow-md shadow-violet-600/20'
+              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          <Bot className="w-4 h-4" />
+          Thống Kê AI
         </button>
       </div>
 
@@ -853,6 +869,8 @@ export default function AdminDashboardPage() {
         )}
       </div>
         </>
+      ) : adminTab === 'AI' ? (
+        <AiUsageDashboard />
       ) : (
         <CategoryManagementView />
       )}
