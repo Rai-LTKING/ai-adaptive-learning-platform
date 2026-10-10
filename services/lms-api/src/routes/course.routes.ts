@@ -10,6 +10,7 @@ import { createQuizVersionWithClient, ensureQuizVersion } from '../modules/quiz/
 import { regradeSubmittedAttempts } from '../modules/quiz/attempt.service';
 import { hasLearningAccess } from '../modules/quiz/availability.service';
 import { lessonLinkError } from '../modules/course/lesson-link';
+import { nextTopicCode } from '../modules/lesson/lesson-topics';
 import { CONTENT_EVENT_KEYS } from '@khoaluanlms/learning-events';
 import { publishContentEvent } from '../services/learning-events.service';
 import { publishToUser } from '../services/realtime-bridge.service';
@@ -251,6 +252,48 @@ router.put('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN])
     return res.json({ success: true, data: { course: updatedCourse } });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Chủ đề câu hỏi của khóa (đơn vị kiến thức cho ngân hàng câu hỏi, ma trận đề và Adaptive Learning).
+async function requireCourseManager(req: AuthenticatedRequest, courseId: string) {
+  const course = await prisma.courses.findUnique({ where: { id: courseId }, select: { id: true, instructor_id: true } });
+  if (!course) throw Object.assign(new Error('Khóa học không tồn tại.'), { status: 404 });
+  if (req.user!.role !== Role.ADMIN && course.instructor_id !== req.user!.id) {
+    throw Object.assign(new Error('Bạn không có quyền quản lý chủ đề của khóa học này.'), { status: 403 });
+  }
+  return course;
+}
+
+router.get('/:id/topics', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    await requireCourseManager(req, req.params.id);
+    const topics = await prisma.course_Question_Topics.findMany({
+      where: { course_id: req.params.id },
+      orderBy: [{ order_index: 'asc' }, { name: 'asc' }],
+      select: { id: true, name: true, code: true, order_index: true, _count: { select: { lessons: true, questions: true } } },
+    });
+    return res.json({ success: true, data: { topics } });
+  } catch (error: any) {
+    return res.status(error.status || 500).json({ success: false, message: error.message });
+  }
+});
+
+router.post('/:id/topics', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    await requireCourseManager(req, req.params.id);
+    const { name } = z.object({ name: z.string().trim().min(2, 'Tên chủ đề tối thiểu 2 ký tự').max(120) }).parse(req.body);
+    const existing = await prisma.course_Question_Topics.findMany({ where: { course_id: req.params.id }, select: { name: true, code: true } });
+    const duplicate = existing.find((topic) => topic.name.toLocaleLowerCase('vi') === name.toLocaleLowerCase('vi'));
+    if (duplicate) return res.status(409).json({ success: false, message: 'Khóa học đã có chủ đề này.' });
+    const topic = await prisma.course_Question_Topics.create({
+      data: { course_id: req.params.id, name, code: nextTopicCode(existing.map((topic) => topic.code)), order_index: existing.length },
+      select: { id: true, name: true, code: true, order_index: true },
+    });
+    return res.status(201).json({ success: true, data: { topic } });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
+    return res.status(error.status || 500).json({ success: false, message: error.message });
   }
 });
 

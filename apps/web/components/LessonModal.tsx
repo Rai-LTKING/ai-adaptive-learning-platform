@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { fetchApi, uploadFileApi } from '../lib/api';
 import RichTextEditor from './RichTextEditor';
+import LessonTopicPicker from './lesson/LessonTopicPicker';
 import { useModal } from '../lib/modal-context';
 
 interface LessonModalProps {
@@ -57,6 +58,8 @@ export default function LessonModal({
   const [activeTab, setActiveTab] = useState<'content' | 'video' | 'preview'>('content');
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
+  // null = chưa biết các chủ đề đã gắn (đang tải), khi đó không gửi topic_ids lúc lưu.
+  const [topicIds, setTopicIds] = useState<string[] | null>(null);
   const [videoUrl, setVideoUrl] = useState('');
   const [content, setContent] = useState('');
   const [orderIndex, setOrderIndex] = useState(1);
@@ -132,10 +135,12 @@ export default function LessonModal({
       setUploadedFileName(initialUploadedFileName);
       setDraftSavedAt(null);
 
+      setTopicIds(lesson && lesson.id ? null : []);
       if (lesson && lesson.id) {
         fetchApi(`/lessons/${lesson.id}`).then((res) => {
           if (res.success && res.data?.lesson) {
             const l = res.data.lesson;
+            setTopicIds((l.topics ?? []).map((item: { topic_id: string }) => item.topic_id));
             if (l.title) setTitle(l.title);
             if (l.summary) setSummary(l.summary);
             if (l.video_url) setVideoUrl(l.video_url);
@@ -352,6 +357,7 @@ export default function LessonModal({
             content: content.trim() || null,
             order_index: Number(orderIndex),
             is_preview: isPreview,
+            ...(topicIds !== null ? { topic_ids: topicIds } : {}),
           }),
         });
 
@@ -378,6 +384,7 @@ export default function LessonModal({
             content: content.trim() || undefined,
             order_index: Number(orderIndex),
             is_preview: isPreview,
+            ...(topicIds?.length ? { topic_ids: topicIds } : {}),
           }),
         });
 
@@ -578,6 +585,9 @@ export default function LessonModal({
                   className="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs bg-white"
                 />
               </div>
+
+              {/* Chủ đề kiến thức (Adaptive Learning) */}
+              <LessonTopicPicker courseId={courseId} lessonId={lesson?.id} value={topicIds} onChange={setTopicIds} />
 
               {/* Row 3: Word-Style Rich Text Editor */}
               <div className="flex-1 flex flex-col space-y-1.5 pt-1">

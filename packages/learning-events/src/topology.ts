@@ -5,7 +5,7 @@ import {
   ANALYTICS_DEAD_LETTER_EXCHANGE,
   LEARNING_EVENTS_EXCHANGE,
 } from './events';
-import { AI_INGEST_QUEUE } from './content-events';
+import { AI_ADAPTIVE_QUEUE, AI_ADAPTIVE_ROUTING_KEYS, AI_INGEST_QUEUE } from './content-events';
 
 /** Tham số queue phải giống hệt nhau ở mọi nơi khai báo, nếu không RabbitMQ trả PRECONDITION_FAILED. */
 export const ANALYTICS_ACTIVITY_QUEUE_ARGS = { 'x-dead-letter-exchange': ANALYTICS_DEAD_LETTER_EXCHANGE } as const;
@@ -27,4 +27,7 @@ export async function assertLearningTopology(channel: Channel): Promise<void> {
 
   await channel.assertQueue(AI_INGEST_QUEUE, { durable: true });
   await channel.bindQueue(AI_INGEST_QUEUE, LEARNING_EVENTS_EXCHANGE, 'content.#');
+
+  await channel.assertQueue(AI_ADAPTIVE_QUEUE, { durable: true });
+  for (const key of AI_ADAPTIVE_ROUTING_KEYS) await channel.bindQueue(AI_ADAPTIVE_QUEUE, LEARNING_EVENTS_EXCHANGE, key);
 }

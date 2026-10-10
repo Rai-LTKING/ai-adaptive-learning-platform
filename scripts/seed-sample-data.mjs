@@ -244,6 +244,8 @@ async function createCourse(spec, instructor, categories) {
     }));
     topics.push(await prisma.course_Question_Topics.create({ data: { course_id: course.id, name: lesson.title, code: `B${index + 1}`, order_index: index } }));
   }
+  // Mỗi bài gắn với chủ đề cùng tên: đơn vị kiến thức của mức thành thạo và lộ trình gợi ý.
+  await prisma.lesson_Topics.createMany({ data: lessons.map((lesson, index) => ({ lesson_id: lesson.id, topic_id: topics[index].id })) });
 
   const quizzes = [];
   for (const quizSpec of spec.quizzes) {

@@ -89,6 +89,9 @@ class Settings(BaseSettings):
     tutor_hint_similarity: float = 0.895  # câu hỏi gần như đề bài tập chưa tới hạn -> chỉ gợi ý
     tutor_hint_min_terms: int = 8
 
+    # Adaptive Learning
+    adaptive_debounce_seconds: float = 30.0   # gom sự kiện của cùng sinh viên × khóa trước khi tính lại
+
     # Giới hạn xử lý tài liệu
     ingest_max_file_mb: int = 30
     ingest_max_pages: int = 300

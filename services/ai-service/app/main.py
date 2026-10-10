@@ -20,8 +20,9 @@ from .risk.model import load_models
 from .rag import store
 from .rag.embeddings import embedder
 from .state import ModelState
+from .consumers.adaptive_consumer import run_adaptive_consumer
 from .consumers.content_consumer import run_content_consumer
-from .routes import internal, risk, search, tutor
+from .routes import adaptive, internal, risk, search, tutor
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 log = logging.getLogger("ai-service")
@@ -46,7 +47,11 @@ async def _warm_up_models() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    background: list[asyncio.Task[Any]] = [asyncio.create_task(_warm_up_models()), asyncio.create_task(run_content_consumer())]
+    background: list[asyncio.Task[Any]] = [
+        asyncio.create_task(_warm_up_models()),
+        asyncio.create_task(run_content_consumer()),
+        asyncio.create_task(run_adaptive_consumer()),
+    ]
     app.state.background = background
     yield
     for task in background:
@@ -65,6 +70,7 @@ app.include_router(internal.router)
 app.include_router(search.router)
 app.include_router(tutor.router)
 app.include_router(risk.router)
+app.include_router(adaptive.router)
 
 
 @app.exception_handler(HTTPException)

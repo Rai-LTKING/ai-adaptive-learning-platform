@@ -16,6 +16,7 @@ import {
 import { loadVideoProgress } from '../modules/lesson/video-progress.service';
 import { isFirstWithin, publishContentEvent, trackEvent } from '../services/learning-events.service';
 import { CONTENT_EVENT_KEYS } from '@khoaluanlms/learning-events';
+import { replaceLessonTopics, topicIdsSchema } from '../modules/lesson/lesson-topics';
 
 const router = Router({ mergeParams: true });
 
@@ -47,7 +48,8 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
         },
         completions: {
           where: { user_id: req.user!.id }
-        }
+        },
+        topics: { include: { topic: { select: { id: true, name: true, code: true } } } }
       }
     });
 
@@ -114,6 +116,7 @@ router.post('/course/:courseId', authenticateToken, requireRole([Role.INSTRUCTOR
   try {
     const { courseId } = req.params;
     const validated = lessonSchema.parse(req.body);
+    const topicIds = topicIdsSchema.parse(req.body.topic_ids);
 
     const course = await prisma.courses.findUnique({ where: { id: courseId } });
     if (!course) {
@@ -127,9 +130,11 @@ router.post('/course/:courseId', authenticateToken, requireRole([Role.INSTRUCTOR
     const lesson = await prisma.lessons.create({
       data: {
         ...validated,
+        ...(validated.summary ? { summary_source: 'MANUAL', summary_updated_at: new Date() } : {}),
         course_id: courseId
       }
     });
+    if (topicIds?.length) await replaceLessonTopics(lesson.id, courseId, topicIds);
     if (lesson.content?.trim()) void publishContentEvent(CONTENT_EVENT_KEYS.LESSON_UPDATED, { course_id: courseId, lesson_id: lesson.id });
 
     return res.status(201).json({ success: true, data: { lesson } });
@@ -137,7 +142,7 @@ router.post('/course/:courseId', authenticateToken, requireRole([Role.INSTRUCTOR
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -341,7 +346,16 @@ router.put('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN])
     if (title !== undefined) updateData.title = title.trim();
     if (content !== undefined) updateData.content = content;
     if (video_url !== undefined) updateData.video_url = video_url ? video_url.trim() : null;
-    if (summary !== undefined) updateData.summary = summary ? summary.trim() : null;
+    if (summary !== undefined) {
+      updateData.summary = summary ? summary.trim() : null;
+      // Giảng viên sửa tay tóm tắt: nguồn là MANUAL (tóm tắt AI chỉ được ghi khi duyệt bản nháp ở ai-service).
+      if (updateData.summary !== lesson.summary) {
+        updateData.summary_source = updateData.summary ? 'MANUAL' : null;
+        updateData.summary_updated_at = updateData.summary ? new Date() : null;
+        updateData.summary_source_hash = null;
+      }
+    }
+    const topicIds = topicIdsSchema.parse(req.body.topic_ids);
     if (order_index !== undefined) updateData.order_index = Number(order_index);
     if (is_preview !== undefined) updateData.is_preview = Boolean(is_preview);
 
@@ -349,6 +363,7 @@ router.put('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN])
       where: { id },
       data: updateData
     });
+    if (topicIds) await replaceLessonTopics(id, lesson.course_id, topicIds);
     // Nội dung hoặc tiêu đề bài đổi thì đưa lại vào Qdrant (tiêu đề nằm trong ngữ cảnh của mỗi đoạn).
     if ((content !== undefined && content !== lesson.content) || (title !== undefined && updateData.title !== lesson.title)) {
       void publishContentEvent(CONTENT_EVENT_KEYS.LESSON_UPDATED, { course_id: lesson.course_id, lesson_id: id });
@@ -356,7 +371,8 @@ router.put('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN])
 
     return res.json({ success: true, data: { lesson: updated }, message: 'Cập nhật bài học thành công.' });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: 'Danh sách chủ đề không hợp lệ.' });
+    return res.status(error.status || 500).json({ success: false, message: error.message });
   }
 });
 
