@@ -7,6 +7,7 @@ import { useAuth } from '../../../../lib/auth-context';
 import { useLearningPresence } from '../../../../lib/learning-tracker';
 import CourseSearchBox from '../../../../components/ai/CourseSearchBox';
 import AiTutorPanel from '../../../../components/ai/AiTutorPanel';
+import LearningPathWidget from '../../../../components/ai/LearningPathWidget';
 import { useModal } from '../../../../lib/modal-context';
 import { fetchApi } from '../../../../lib/api';
 import { getCourseQuizDisplay, quizOverviewHref, type CourseQuizAvailability } from '../../../../lib/course-quiz-status';
@@ -322,6 +323,23 @@ export default function CourseLearnPage() {
       {hasFullAccess && (
         <div className="p-3 border-b border-slate-100">
           <CourseSearchBox courseId={courseId} lessonId={activeLessonId} compact placeholder="Tìm trong tài liệu khóa học..." />
+        </div>
+      )}
+      {isStudent && (
+        <div className="p-3 border-b border-slate-100 max-h-72 overflow-y-auto">
+          <LearningPathWidget
+            courseId={courseId}
+            limit={3}
+            compact
+            onOpenLesson={(lessonId) => {
+              const target = lessons.find((lesson: any) => lesson.id === lessonId);
+              if (target) selectLesson(target);
+            }}
+            onOpenAssignment={(assignmentId) => {
+              const target = assignments.find((assignment) => assignment.id === assignmentId);
+              if (target) setSubmitTarget(target);
+            }}
+          />
         </div>
       )}
 

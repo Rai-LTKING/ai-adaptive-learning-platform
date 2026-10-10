@@ -1,19 +1,25 @@
-"""Adaptive Learning: mức thành thạo theo chủ đề và gợi ý chủ đề cho bài học.
+"""Adaptive Learning: mức thành thạo, lộ trình gợi ý và gợi ý chủ đề cho bài học.
 
-GET  /api/ai/mastery?course_id=...[&user_id=...]   sinh viên xem của mình; giảng viên phụ trách xem của sinh viên
-POST /api/ai/lessons/{lesson_id}/suggest-topics    giảng viên: chủ đề của khóa xếp theo độ gần với nội dung bài
+GET  /api/ai/mastery?course_id=...[&user_id=...]          sinh viên xem của mình; giảng viên phụ trách xem của sinh viên
+GET  /api/ai/recommendations[?course_id=...&user_id=...]  lộ trình gợi ý (không có course_id: gộp mọi khóa SV đang học)
+POST /api/ai/recommendations/{id}/accept                  SV bấm vào gợi ý (ACCEPTED, ghi RECOMMENDATION_CLICKED)
+POST /api/ai/recommendations/{id}/skip                    SV bỏ qua (SKIPPED 3 ngày, ghi RECOMMENDATION_SKIPPED)
+POST /api/ai/lessons/{lesson_id}/suggest-topics           giảng viên: chủ đề của khóa xếp theo độ gần với nội dung bài
 """
 
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import text
 
+from .. import events
+from ..adaptive import recommend, service
 from ..adaptive.mastery import mastery_view
 from ..db import connect
-from ..deps.access import is_course_staff, require_course_access
+from ..deps.access import accessible_course_ids, is_course_staff, is_learning, require_course_access
 from ..deps.auth import CurrentUser, current_user
 from ..rag.embeddings import embedder
 from ..rag.extract import html_to_text
@@ -35,6 +41,68 @@ async def get_mastery(course_id: str = Query(...), user_id: str | None = None, u
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Bạn chỉ xem được mức thành thạo của chính mình.")
         target = user_id
     return {"success": True, "data": {"units": await mastery_view(target, course_id)}}
+
+
+@router.get("/recommendations")
+async def get_recommendations(
+    course_id: str | None = None,
+    user_id: str | None = None,
+    limit: int = Query(recommend.TOP_N, ge=1, le=10),
+    user: CurrentUser = Depends(current_user),
+) -> dict:
+    now = datetime.now(timezone.utc)
+    target = user.id
+    if course_id:
+        course = await require_course_access(user, course_id)
+        if user_id and user_id != user.id:
+            if not await is_course_staff(user, course):
+                raise HTTPException(status.HTTP_403_FORBIDDEN, "Bạn chỉ xem được lộ trình của chính mình.")
+            target = user_id
+        course_ids = [course_id] if await is_learning(target, course_id) else []
+    else:
+        course_ids = await accessible_course_ids(user) if user.role == "STUDENT" else []
+    for cid in course_ids:
+        await service.ensure_fresh(target, cid)
+    await recommend.expire_overdue(target, now)
+    items = await recommend.active_recommendations(target, course_ids, limit, now)
+    if target == user.id and user.role == "STUDENT":
+        first_shown = {item["id"] for item in await recommend.mark_shown(items, now)}
+        for rank, item in enumerate(items, start=1):
+            if item["id"] in first_shown:
+                await track(user, "RECOMMENDATION_SHOWN", item, rank=rank)
+    return {"success": True, "data": {"items": items}}
+
+
+async def track(user: CurrentUser, event_type: str, item: dict, **extra) -> None:
+    await events.track(
+        event_type,
+        user_id=user.id,
+        actor_role=user.role,
+        course_id=item["course_id"],
+        entity_id=item["id"],
+        metadata={"reason_code": item["reason_code"], "item_type": item["item_type"], "item_id": item["item_id"],
+                  "score": round(float(item.get("score", item.get("confidence_score", 0))), 4), **extra},
+    )
+
+
+async def change_status(recommendation_id: str, user: CurrentUser, action: str, event_type: str) -> dict:
+    row = await recommend.set_status(recommendation_id, user.id, action)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Gợi ý không tồn tại.")
+    if row["status"] in ("PENDING", "ACCEPTED") and row["status"] != action:
+        await track(user, event_type, row)
+        await service.push(user.id, row["course_id"])
+    return {"success": True, "data": {"id": row["id"], "status": action if row["status"] in ("PENDING", "ACCEPTED") else row["status"]}}
+
+
+@router.post("/recommendations/{recommendation_id}/accept")
+async def accept_recommendation(recommendation_id: str, user: CurrentUser = Depends(current_user)) -> dict:
+    return await change_status(recommendation_id, user, "ACCEPTED", "RECOMMENDATION_CLICKED")
+
+
+@router.post("/recommendations/{recommendation_id}/skip")
+async def skip_recommendation(recommendation_id: str, user: CurrentUser = Depends(current_user)) -> dict:
+    return await change_status(recommendation_id, user, "SKIPPED", "RECOMMENDATION_SKIPPED")
 
 
 def rank_topics(similarities: list[tuple[dict, float]]) -> list[dict]:

@@ -1,6 +1,7 @@
 """Mức thành thạo của sinh viên theo chủ đề (Adaptive Learning, tuần 12).
 
-Bằng chứng = mỗi câu trả lời ĐÃ CHẤM XONG (câu tự luận chờ chấm chưa tính):
+Bằng chứng = mỗi câu trả lời ĐÃ CHẤM XONG (câu tự luận chờ chấm chưa tính) của quiz mà sinh viên đã được
+xem điểm (cùng quy tắc result_visibility của lms-api, để gợi ý không làm lộ điểm chưa công bố):
     tỷ lệ đúng r = final_score / points  (0–1, câu chấm một phần được tính một phần)
     trọng số w = 0.5 ^ (số ngày đã qua / 14)       (bán rã 14 ngày: kết quả gần đây quan trọng hơn)
     bài luyện tập cá nhân tính thêm hệ số 0.5     (không có giám sát như bài kiểm tra)
@@ -114,6 +115,9 @@ async def load_evidence(user_id: str, course_id: str) -> list[Evidence]:
                 LEFT JOIN lessons l ON l.id = z.lesson_id
                 WHERE t.user_id = :u AND COALESCE(z.course_id, l.course_id) = :c
                   AND t.status::text = 'COMPLETED' AND ans.final_score IS NOT NULL AND q.points > 0
+                  AND (z.result_visibility IN ('FULL_REVIEW', 'SCORE_ONLY')
+                       OR (z.result_visibility = 'AFTER_DUE_DATE' AND z.due_date <= (now() AT TIME ZONE 'UTC'))
+                       OR (z.result_visibility = 'HIDDEN' AND z.grades_released_at IS NOT NULL))
                 """
             ),
             {"u": user_id, "c": course_id},
@@ -175,7 +179,7 @@ async def mastery_view(user_id: str, course_id: str) -> list[dict]:
         rows = (await conn.execute(
             text(
                 """
-                SELECT m.unit_key, m.topic_id, m.lesson_id, m.mastery, m.evidence_count, m.last_evidence_at,
+                SELECT m.unit_key, m.topic_id, m.lesson_id, m.mastery, m.correct_weight, m.total_weight, m.evidence_count, m.last_evidence_at,
                        COALESCE(t.name, l.title) AS name,
                        COALESCE(
                          (SELECT json_agg(json_build_object('id', ll.id, 'title', ll.title, 'order_index', ll.order_index) ORDER BY ll.order_index)
