@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, BookOpenCheck, ClipboardCheck, FileQuestion, LogIn, MessageSquare, ShieldAlert, ShieldCheck, ShieldQuestion, Video, type LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
-import { AppText, Avatar, Badge, PressableScale, ProgressBar, Select, Skeleton } from '@/components/ui';
+import { AppText, Avatar, Badge, Metric, PressableScale, ProgressBar, Select, Skeleton } from '@/components/ui';
 import { relativeTime } from '@/lib/format';
 import { RISK_META, riskOf, topReasons } from '@/lib/instructor';
 import { qk } from '@/lib/query-keys';
@@ -24,17 +24,26 @@ export function RiskStudentCard({ row, onPress }: { row: StudentRiskRow; onPress
   return (
     <PressableScale onPress={onPress} accessibilityLabel={`${row.student.full_name}, ${RISK_META[riskOf(row)].label}. ${reasons.join('. ')}`} className="gap-2.5 rounded-card border border-border bg-surface p-3">
       <View className="flex-row items-center gap-3">
-        <Avatar name={row.student.full_name} uri={row.student.avatar_url} size={40} />
-        <View className="flex-1 gap-0.5">
+        <Avatar name={row.student.full_name} uri={row.student.avatar_url} size={44} />
+        <View className="flex-1 gap-1">
           <AppText variant="bodyStrong" numberOfLines={1}>
             {row.student.full_name}
           </AppText>
-          <AppText variant="caption" tone="muted">
-            {row.student.student_code ?? ''}
-            {row.inactive_days != null ? ` · ${row.inactive_days === 0 ? 'Học hôm nay' : `Chưa học: ${row.inactive_days} ngày`}` : ''}
-          </AppText>
+          {/* Mỗi mẩu là một khối riêng: xuống dòng (nếu cần) chỉ xảy ra giữa các khối, không cắt giữa cụm chữ. */}
+          <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
+            <RiskBadge row={row} />
+            {row.student.student_code ? (
+              <AppText variant="caption" tone="muted">
+                {row.student.student_code}
+              </AppText>
+            ) : null}
+            {row.inactive_days != null ? (
+              <AppText variant="caption" tone={row.inactive_days >= 7 ? 'danger' : 'muted'}>
+                {row.inactive_days === 0 ? 'Học hôm nay' : `${row.inactive_days}\u00A0ngày\u00A0chưa\u00A0học`}
+              </AppText>
+            ) : null}
+          </View>
         </View>
-        <RiskBadge row={row} />
       </View>
       {reasons.length ? (
         <View className="gap-1">
@@ -47,9 +56,10 @@ export function RiskStudentCard({ row, onPress }: { row: StudentRiskRow; onPress
       ) : null}
       <View className="gap-1">
         <ProgressBar value={row.progress_percentage} height={6} tone={row.behind_schedule ? 'warning' : 'primary'} label={`Tiến độ ${Math.round(row.progress_percentage)}%`} />
-        <AppText variant="caption" tone="muted">
-          Tiến độ: {Math.round(row.progress_percentage)}%{m?.projected_completion != null ? ` · Dự báo hoàn thành: ${Math.round(m.projected_completion)}%` : ''}
-        </AppText>
+        <View className="flex-row items-center justify-between gap-2">
+          <Metric label="Tiến độ" value={`${Math.round(row.progress_percentage)}%`} />
+          {m?.projected_completion != null ? <Metric label="Dự báo hoàn thành" value={`${Math.round(m.projected_completion)}%`} /> : null}
+        </View>
       </View>
     </PressableScale>
   );

@@ -112,13 +112,29 @@ export function StatTile({ label, value, icon: Icon, tone = 'primary', hint, onP
   );
 }
 
-/** Ô chỉ số "Nhãn: giá trị" — nhãn mờ có dấu hai chấm, giá trị đậm; dùng trong lưới 2 cột. */
+/**
+ * Chỉ số trong dòng chữ: nhãn mờ + giá trị đậm ("Tiến độ **21%**") — phân biệt nhãn/giá trị bằng độ đậm
+ * thay cho dấu hai chấm, cả cụm không bị ngắt dòng giữa chừng.
+ */
+export function Metric({ label, value, tone }: { label: string; value: string | number; tone?: keyof Palette }) {
+  const { colors } = useTheme();
+  return (
+    <AppText variant="caption" tone="muted" numberOfLines={1}>
+      {label.replace(/ /g, '\u00A0')}{'\u00A0'}
+      <AppText variant="caption" tone="fg" style={[{ fontFamily: fonts.bold }, tone ? { color: colors[tone] } : null]}>
+        {String(value).replace(/ /g, '\u00A0')}
+      </AppText>
+    </AppText>
+  );
+}
+
+/** Ô chỉ số trong lưới 2 cột: nhãn nhỏ mờ ở trên, giá trị đậm ở dưới. */
 export function InfoPair({ label, value, tone }: { label: string; value: string | number; tone?: keyof Palette }) {
   const { colors } = useTheme();
   return (
     <View className="rounded-xl bg-bg px-3 py-2" style={{ width: '48.5%' }} accessible accessibilityLabel={`${label}: ${value}`}>
       <AppText variant="caption" tone="muted" numberOfLines={1}>
-        {label}:
+        {label}
       </AppText>
       <AppText variant="bodyStrong" numberOfLines={1} style={tone ? { color: colors[tone] } : undefined}>
         {value}

@@ -56,9 +56,9 @@ describe('Expo Router app (mock mode)', () => {
     const students = await screen.findAllByLabelText(/xem nguy cơ và can thiệp/, {}, { timeout: 8000 });
     await fireEvent.press(students[0]);
     expect(await screen.findByText('Nhật ký can thiệp', {}, { timeout: 8000 })).toBeTruthy();
-    expect(screen.getByText('Tiến độ:')).toBeTruthy();
+    expect(screen.getByText('Số ngày có học')).toBeTruthy();
     await visit('/manage/assignment/a-1', /Đã chấm \d+\/\d+ bài nộp/);
-    await visit('/manage/risk/c-web/u-sv-4', 'Lý do chính:');
+    await visit('/manage/risk/c-web/u-sv-4', 'Lý do chính');
     await visit('/manage/quiz/c-web-q2', 'Chấm câu tự luận & nộp tệp');
     await visit('/manage/event/new', 'Tạo lịch học');
     await visit('/schedule', 'Lịch dạy');

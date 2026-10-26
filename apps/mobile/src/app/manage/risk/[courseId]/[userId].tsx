@@ -70,14 +70,19 @@ export default function StudentRiskScreen() {
                   <InfoPair label="Tiến độ" value={`${Math.round(row.progress_percentage)}%`} />
                   {m?.projected_completion != null ? <InfoPair label="Dự báo hoàn thành" value={`${Math.round(m.projected_completion)}%`} /> : null}
                   {m ? <InfoPair label="Điểm gắn kết" value={`${Math.round(m.engagement_score)}/100`} /> : null}
-                  {m ? <InfoPair label="Ngày học (14 ngày)" value={`${m.active_days_14d}/14 ngày`} /> : null}
-                  {m ? <InfoPair label="Thời gian học (14 ngày)" value={formatMinutes(m.active_minutes_14d)} /> : null}
-                  {m?.avg_score != null ? <InfoPair label="Điểm TB" value={formatScore(m.avg_score)} /> : null}
+                  {m?.avg_score != null ? <InfoPair label="Điểm trung bình" value={formatScore(m.avg_score)} /> : null}
+                  {m ? <InfoPair label="Số ngày có học" value={`${m.active_days_14d}/14 ngày`} /> : null}
+                  {m ? <InfoPair label="Thời gian học" value={formatMinutes(m.active_minutes_14d)} /> : null}
                 </InfoGrid>
+                {m ? (
+                  <AppText variant="caption" tone="muted">
+                    Số ngày và thời gian học tính trong 14 ngày gần nhất.
+                  </AppText>
+                ) : null}
                 {topReasons(row, 5).length ? (
                   <View className="gap-1 rounded-md bg-danger-soft p-3">
                     <AppText variant="label" tone="danger">
-                      Lý do chính:
+                      Lý do chính
                     </AppText>
                     {topReasons(row, 5).map((reason) => (
                       <AppText key={reason} variant="body">

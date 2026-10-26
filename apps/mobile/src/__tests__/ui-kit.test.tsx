@@ -7,7 +7,7 @@ import { PressableScale } from '@/components/ui/PressableScale';
 import { Select } from '@/components/ui/Select';
 import { EmptyState, ErrorState } from '@/components/ui/States';
 import { QueryView } from '@/components/ui/QueryView';
-import { AppText } from '@/components/ui/AppText';
+import { AppText, keepNumbersTogether } from '@/components/ui/AppText';
 import { ApiError } from '@/lib/api/errors';
 
 describe('UI kit', () => {
@@ -142,5 +142,18 @@ describe('Select (combo box)', () => {
     await fireEvent.changeText(screen.getByLabelText('Tìm khóa học'), 'web');
     expect(screen.getByRole('radio', { name: 'Lập trình Web nâng cao' })).toBeTruthy();
     expect(screen.queryByRole('radio', { name: 'Khóa 1' })).toBeNull();
+  });
+});
+
+describe('keepNumbersTogether', () => {
+  it('glues a number to the word after it so "4 ngày" never splits across lines', () => {
+    expect(keepNumbersTogether('Không vào học 9 ngày liên tiếp')).toBe('Không vào học 9 ngày liên tiếp');
+    expect(keepNumbersTogether('Nộp trễ 2/3 bài tập · 1 giờ 50 phút')).toBe('Nộp trễ 2/3 bài tập · 1 giờ 50 phút');
+    expect(keepNumbersTogether('22693388 · học hôm nay')).toBe('22693388 · học hôm nay');
+  });
+
+  it('is applied by AppText while text queries still match normal spaces', async () => {
+    await render(<AppText>Còn 4 ngày</AppText>);
+    expect(screen.getByText('Còn 4 ngày').props.children).toBe('Còn 4 ngày');
   });
 });

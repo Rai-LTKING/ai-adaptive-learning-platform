@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { Activity, BarChart3, Clock, Lightbulb } from 'lucide-react-native';
 import { View } from 'react-native';
-import { AppCard, AppText, Badge, ProgressBar, ProgressRing, QueryView, Screen, SkeletonDashboard, StatTile } from '@/components/ui';
+import { AppCard, AppText, Badge, Metric, ProgressBar, ProgressRing, QueryView, Screen, SkeletonDashboard, StatTile } from '@/components/ui';
 import { formatMinutes, formatScore } from '@/lib/format';
 import { learningOverview } from '@/lib/learning-stats';
 import { qk } from '@/lib/query-keys';
@@ -58,24 +58,25 @@ export default function MyAnalyticsScreen() {
                     </View>
                     <View className="gap-1">
                       <ProgressBar value={item.progress_percentage} height={6} label={`Tiến độ ${item.progress_percentage}%`} />
-                      <AppText variant="caption" tone="muted">
-                        Tiến độ: {Math.round(item.progress_percentage)}%{m?.expected_progress != null ? ` · Lộ trình: ${Math.round(m.expected_progress)}%` : ''}
-                      </AppText>
+                      <View className="flex-row items-center justify-between gap-2">
+                        <Metric label="Tiến độ" value={`${Math.round(item.progress_percentage)}%`} />
+                        {m?.expected_progress != null ? <Metric label="Lộ trình" value={`${Math.round(m.expected_progress)}%`} /> : null}
+                      </View>
                     </View>
                     {m ? (
                       <View className="flex-row flex-wrap gap-x-4 gap-y-1">
                         <AppText variant="caption" tone="fg2">
-                          Ngày học: {m.active_days_14d}/14
+                          {m.active_days_14d}/14 ngày có học
                         </AppText>
                         <AppText variant="caption" tone="fg2">
-                          Thời gian: {formatMinutes(m.active_minutes_14d)}
+                          {formatMinutes(m.active_minutes_14d)} học
                         </AppText>
                         <AppText variant="caption" tone="fg2">
-                          Điểm TB: {formatScore(m.avg_score)}
+                          Điểm TB {formatScore(m.avg_score)}
                         </AppText>
                         {m.on_time_rate != null ? (
                           <AppText variant="caption" tone="fg2">
-                            Đúng hạn: {Math.round(m.on_time_rate * 100)}%
+                            {Math.round(m.on_time_rate * 100)}% nộp đúng hạn
                           </AppText>
                         ) : null}
                       </View>

@@ -82,7 +82,7 @@ export default function GradingQueue() {
                       {assignment.title}
                     </AppText>
                     <AppText variant="caption" tone="muted">
-                      {courseTitle(assignment.course_id)} · {urgency === 'overdue' ? `Hạn: ${formatDateTime(assignment.due_date)}` : dueLabel(assignment.due_date)}
+                      {courseTitle(assignment.course_id)} · {urgency === 'overdue' ? `hạn ${formatDateTime(assignment.due_date)}` : dueLabel(assignment.due_date)}
                     </AppText>
                   </View>
                   <Badge label={`${pending} chờ chấm`} tone="warning" />

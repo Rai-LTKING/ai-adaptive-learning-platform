@@ -102,7 +102,7 @@ export default function QuizOverviewScreen() {
             <AppCard className="gap-2">
               <AppText variant="h2">Quy chế làm bài</AppText>
               <AppText variant="body" tone="fg2">
-                • {attemptsLeft === null ? 'Không giới hạn số lần làm.' : `Lượt làm còn lại: ${attemptsLeft}/${q.max_attempts}.`}
+                • {attemptsLeft === null ? 'Không giới hạn số lần làm.' : `Còn ${attemptsLeft}/${q.max_attempts} lượt làm.`}
               </AppText>
               <AppText variant="body" tone="fg2">
                 • Đáp án được lưu ngay trên máy và tự đồng bộ — mất mạng vẫn làm tiếp được.
@@ -142,7 +142,7 @@ export default function QuizOverviewScreen() {
                       {index > 0 ? <Divider inset={16} /> : null}
                       <ListItem
                         title={`Lượt ${q.my_attempts.length - q.my_attempts.indexOf(attempt)} · ${formatDateTime(attempt.submitted_at ?? attempt.started_at)}`}
-                        subtitle={attempt.score != null ? `Điểm: ${formatScore(attempt.score)}/10 · ${attempt.is_passed ? 'Đạt' : 'Chưa đạt'}` : STATUS_LABEL[attempt.status] ?? attempt.status}
+                        subtitle={attempt.score != null ? `${formatScore(attempt.score)}/10 điểm · ${attempt.is_passed ? 'Đạt' : 'Chưa đạt'}` : STATUS_LABEL[attempt.status] ?? attempt.status}
                         onPress={() => router.push(`/quiz/attempt/${attempt.id}?courseId=${courseId ?? q.course_id ?? ''}&quizId=${id}`)}
                       />
                     </View>
