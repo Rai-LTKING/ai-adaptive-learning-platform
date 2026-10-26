@@ -1,11 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
 import { View } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '@/theme/ThemeProvider';
 import { brandGradient, motion, type Palette } from '@/theme/tokens';
 import { AppText } from './AppText';
+import { useMotionOff } from './Motion';
 
 export function clampPercent(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -21,11 +22,11 @@ export interface ProgressBarProps {
 
 export function ProgressBar({ value, tone = 'primary', height = 8, label }: ProgressBarProps) {
   const { colors } = useTheme();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useMotionOff();
   const pct = clampPercent(value);
   const width = useSharedValue(reduceMotion ? pct : 0);
   useEffect(() => {
-    width.value = reduceMotion ? pct : withTiming(pct, { duration: motion.slow });
+    width.value = reduceMotion ? pct : withTiming(pct, { duration: motion.slow, easing: Easing.out(Easing.cubic) });
   }, [pct, reduceMotion, width]);
   const style = useAnimatedStyle(() => ({ width: `${width.value}%` }));
 

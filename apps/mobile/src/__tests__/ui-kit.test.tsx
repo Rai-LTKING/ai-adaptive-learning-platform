@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Inbox } from 'lucide-react-native';
 import { AppButton } from '@/components/ui/AppButton';
 import { Badge } from '@/components/ui/Badge';
+import { StillMotion } from '@/components/ui/Motion';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { EmptyState, ErrorState } from '@/components/ui/States';
 import { QueryView } from '@/components/ui/QueryView';
@@ -98,3 +99,20 @@ describe('PressableScale', () => {
     expect(onPress).toHaveBeenCalled();
   });
 });
+
+describe('StillMotion', () => {
+  it('drops the press scale inside a quiz-style still zone but keeps visual feedback', async () => {
+    await render(
+      <StillMotion>
+        <PressableScale accessibilityLabel="Đáp án A" onPress={() => undefined}>
+          <AppText>A</AppText>
+        </PressableScale>
+      </StillMotion>,
+    );
+    const button = screen.getByRole('button', { name: 'Đáp án A' });
+    await fireEvent(button, 'pressIn');
+    expect(JSON.stringify(button.props.style)).not.toContain('scale');
+    expect(JSON.stringify(button.props.style)).toContain('"opacity":0.85');
+  });
+});
+

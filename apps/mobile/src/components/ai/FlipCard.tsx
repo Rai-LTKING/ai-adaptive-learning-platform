@@ -1,14 +1,14 @@
 import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
-import { AppText } from '@/components/ui';
+import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { AppText, useMotionOff } from '@/components/ui';
 
 /** Thẻ ghi nhớ lật 3D (chạm để lật). Giảm chuyển động → đổi mặt tức thì. */
 export function FlipCard({ front, back, flipped, onFlip, caption }: { front: string; back: string; flipped: boolean; onFlip: () => void; caption?: string }) {
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useMotionOff();
   const rotation = useSharedValue(flipped ? 180 : 0);
   useEffect(() => {
-    rotation.value = reduceMotion ? (flipped ? 180 : 0) : withTiming(flipped ? 180 : 0, { duration: 360 });
+    rotation.value = reduceMotion ? (flipped ? 180 : 0) : withTiming(flipped ? 180 : 0, { duration: 320, easing: Easing.inOut(Easing.cubic) });
   }, [flipped, reduceMotion, rotation]);
 
   const frontStyle = useAnimatedStyle(() => ({ transform: [{ perspective: 1000 }, { rotateY: `${rotation.value}deg` }], opacity: interpolate(rotation.value, [80, 100], [1, 0], 'clamp') }));

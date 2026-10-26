@@ -2,13 +2,19 @@ import { X } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeProvider';
 import { vars } from 'nativewind';
 import { cssVariables } from '@/theme/tokens';
 import { AppText } from './AppText';
 import { IconButton } from './IconButton';
+import { useMotionOff } from './Motion';
+
+/** Trượt lên êm rồi dừng hẳn (không lò xo, không nảy); trượt xuống nhanh hơn một chút. */
+const OPEN = { duration: 260, easing: Easing.out(Easing.cubic) };
+const CLOSE = { duration: 200, easing: Easing.in(Easing.cubic) };
+const SNAP_BACK = { duration: 180, easing: Easing.out(Easing.quad) };
 
 export interface BottomSheetProps {
   visible: boolean;
@@ -31,7 +37,7 @@ export function BottomSheet({ visible, onClose, title, subtitle, children, foote
   const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useMotionOff();
   const [mounted, setMounted] = useState(visible);
   const translateY = useSharedValue(height);
   const backdrop = useSharedValue(0);
@@ -39,11 +45,11 @@ export function BottomSheet({ visible, onClose, title, subtitle, children, foote
   useEffect(() => {
     if (visible) {
       setMounted(true);
-      translateY.value = reduceMotion ? 0 : withSpring(0, { damping: 22, stiffness: 220 });
-      backdrop.value = withTiming(1, { duration: 200 });
+      translateY.value = reduceMotion ? 0 : withTiming(0, OPEN);
+      backdrop.value = reduceMotion ? 1 : withTiming(1, { duration: 200 });
     } else if (mounted) {
-      backdrop.value = withTiming(0, { duration: 160 });
-      translateY.value = withTiming(height, { duration: reduceMotion ? 0 : 200 }, (finished) => {
+      backdrop.value = withTiming(0, { duration: reduceMotion ? 0 : 160 });
+      translateY.value = withTiming(height, reduceMotion ? { duration: 0 } : CLOSE, (finished) => {
         if (finished) runOnJS(setMounted)(false);
       });
     }
@@ -56,7 +62,7 @@ export function BottomSheet({ visible, onClose, title, subtitle, children, foote
     })
     .onEnd((event) => {
       if (event.translationY > 120 || event.velocityY > 900) runOnJS(onClose)();
-      else translateY.value = withSpring(0, { damping: 22, stiffness: 220 });
+      else translateY.value = withTiming(0, SNAP_BACK);
     });
 
   const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: translateY.value }] }));

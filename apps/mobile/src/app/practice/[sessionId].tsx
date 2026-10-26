@@ -4,7 +4,7 @@ import { CheckCircle2, Flag, Send, XCircle } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { QuestionInput } from '@/components/quiz/QuestionInput';
-import { AppButton, AppCard, AppText, Badge, ConfirmSheet, QueryView, Screen, StickyFooter, useToast } from '@/components/ui';
+import { AppButton, AppCard, AppText, Badge, ConfirmSheet, QueryView, Screen, StickyFooter, StillMotion, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { formatScore } from '@/lib/format';
 import { isAnswered } from '@/lib/quiz-answer';
@@ -14,7 +14,7 @@ import { practiceService } from '@/services/ai';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { AnswerValue } from '@/types/quiz';
 
-export default function PracticeSessionScreen() {
+function PracticeSessionScreenBody() {
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const router = useRouter();
   const toast = useToast();
@@ -114,5 +114,14 @@ export default function PracticeSessionScreen() {
         onCancel={() => setConfirm(false)}
       />
     </Screen>
+  );
+}
+
+/** Phiên luyện tập dùng chung bộ câu hỏi với bài kiểm tra → cũng tắt hiệu ứng chuyển động. */
+export default function PracticeSessionScreen() {
+  return (
+    <StillMotion>
+      <PracticeSessionScreenBody />
+    </StillMotion>
   );
 }

@@ -37,6 +37,9 @@ function RootNavigator() {
         <Stack.Protected guard={signedIn && role === 'ADMIN'}>
           <Stack.Screen name="(admin)" options={{ animation: 'fade' }} />
         </Stack.Protected>
+        {/* Làm bài: hiện ra nhẹ (mờ dần) và chặn vuốt lùi để không lỡ tay thoát giữa bài. */}
+        <Stack.Screen name="quiz/[id]/take" options={{ animation: 'fade', gestureEnabled: false }} />
+        <Stack.Screen name="practice/[sessionId]" options={{ animation: 'fade' }} />
         <Stack.Screen name="dev/gallery" />
       </Stack>
       <RealtimeBridge />

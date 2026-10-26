@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, FileCheck2, GripVertical, Link2, UploadCloud, X } f
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { AppButton, AppText, PressableScale, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { formatBytes } from '@/lib/format';
@@ -100,7 +100,8 @@ function DraggableRow({ index, count, item, onMove, disabled }: { index: number;
     .onEnd((event) => {
       const offset = Math.round(event.translationY / ROW_HEIGHT);
       const to = Math.max(0, Math.min(count - 1, index + offset));
-      translateY.value = withSpring(0);
+      // Thả tay là về chỗ ngay (không lò xo nảy) — làm bài cần thao tác chắc chắn.
+      translateY.value = 0;
       dragging.value = 0;
       if (to !== index) runOnJS(onMove)(index, to);
     });

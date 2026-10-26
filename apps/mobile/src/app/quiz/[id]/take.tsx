@@ -7,7 +7,7 @@ import { AppState, BackHandler, Pressable, ScrollView, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QuestionContent } from '@/components/quiz/QuestionContent';
 import { answerHint, QuestionInput, typeLabel } from '@/components/quiz/QuestionInput';
-import { AppButton, AppCard, AppText, Badge, BottomSheet, ConfirmSheet, ErrorState, IconButton, OfflineBanner, ProgressBar, Skeleton, StickyFooter, useIsOffline, useToast } from '@/components/ui';
+import { AppButton, AppCard, AppText, Badge, BottomSheet, ConfirmSheet, ErrorState, IconButton, OfflineBanner, ProgressBar, Skeleton, StickyFooter, StillMotion, useIsOffline, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { haptics } from '@/lib/haptics';
 import { countUnanswered, formatRemaining, isAnswered, remainingSeconds, toAnswerPayload } from '@/lib/quiz-answer';
@@ -21,7 +21,7 @@ import type { AnswerValue } from '@/types/quiz';
 
 const AUTOSAVE_MS = 700;
 
-export default function TakeQuizScreen() {
+function TakeQuizScreenBody() {
   const { id: quizId, courseId, resume } = useLocalSearchParams<{ id: string; courseId?: string; resume?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -223,7 +223,6 @@ export default function TakeQuizScreen() {
               accessibilityLabel={`Còn ${formatRemaining(remaining)}`}
               accessibilityLiveRegion={lowTime ? 'assertive' : 'none'}
               className={`mr-2 flex-row items-center gap-1.5 rounded-xl px-3 py-2 ${lowTime ? 'bg-danger' : 'bg-primary-soft'}`}
-              style={lowTime && remaining % 2 === 0 ? { opacity: 0.75 } : undefined}
             >
               <Timer size={16} color={lowTime ? '#FFFFFF' : colors.primary} />
               <AppText variant="bodyStrong" tone={lowTime ? 'white' : 'primary'} style={{ fontVariant: ['tabular-nums'] }}>
@@ -413,5 +412,14 @@ function Legend({ className, label }: { className: string; label: string }) {
         {label}
       </AppText>
     </View>
+  );
+}
+
+/** Trong lúc làm bài: tắt mọi hiệu ứng chuyển động (nhún nút, thanh tiến độ chạy, sheet trượt) để thao tác chính xác. */
+export default function TakeQuizScreen() {
+  return (
+    <StillMotion>
+      <TakeQuizScreenBody />
+    </StillMotion>
   );
 }

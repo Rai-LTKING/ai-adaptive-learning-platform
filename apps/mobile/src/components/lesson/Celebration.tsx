@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { useMotionOff } from '@/components/ui/Motion';
 
 const COLORS = ['#4F46E5', '#7C3AED', '#06B6D4', '#10B981', '#F59E0B', '#F43F5E'];
 
@@ -20,7 +21,7 @@ function Piece({ index, width, height }: { index: number; width: number; height:
 
 /** Pháo hoa giấy khi hoàn thành khóa học (tắt khi bật Giảm chuyển động). */
 export function Confetti({ count = 36 }: { count?: number }) {
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useMotionOff();
   const { width, height } = useWindowDimensions();
   if (reduceMotion) return null;
   return (

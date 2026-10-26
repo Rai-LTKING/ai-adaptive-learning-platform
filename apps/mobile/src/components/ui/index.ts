@@ -11,6 +11,7 @@ export * from './ConfirmSheet';
 export * from './IconButton';
 export * from './ListItem';
 export * from './Misc';
+export * from './Motion';
 export * from './OfflineBanner';
 export * from './OtpInput';
 export * from './PressableScale';

@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { View, type DimensionValue } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useMotionOff } from './Motion';
 
 export interface SkeletonProps {
   width?: DimensionValue;
@@ -12,10 +13,10 @@ export interface SkeletonProps {
 /** Khối giữ chỗ khi tải (>1s); nhịp sáng-tối nhẹ, tắt khi Giảm chuyển động. */
 export function Skeleton({ width = '100%', height = 14, radius = 8 }: SkeletonProps) {
   const { colors } = useTheme();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useMotionOff();
   const opacity = useSharedValue(0.55);
   useEffect(() => {
-    if (!reduceMotion) opacity.value = withRepeat(withTiming(1, { duration: 750 }), -1, true);
+    if (!reduceMotion) opacity.value = withRepeat(withTiming(1, { duration: 900 }), -1, true);
   }, [opacity, reduceMotion]);
   const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return <Animated.View style={[{ width, height, borderRadius: radius, backgroundColor: colors.border }, style]} />;
