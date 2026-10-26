@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Bell, Fingerprint, KeyRound, LayoutGrid, Lock, LogOut, Moon, Palette as PaletteIcon, TimerOff, UserPen } from 'lucide-react-native';
+import { Bell, Fingerprint, KeyRound, LayoutGrid, Lock, LogOut, Moon, Palette as PaletteIcon, PhoneIncoming, TimerOff, UserPen } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Switch, View } from 'react-native';
 import { AppCard, AppText, Avatar, Badge, ConfirmSheet, Divider, ListItem, Screen, SegmentedControl, useToast } from '@/components/ui';
@@ -7,6 +7,7 @@ import { useSignOut } from '@/hooks/useSession';
 import { biometricAvailable, clearBiometricCredential, promptBiometric, saveBiometricCredential } from '@/lib/biometric';
 import { config } from '@/lib/config';
 import { ROLE_LABEL } from '@/lib/roles';
+import { simulateIncomingMeeting } from '@/mocks/collab';
 import { useAuth } from '@/stores/auth';
 import { usePrefs, type ThemePreference } from '@/stores/prefs';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -129,6 +130,8 @@ export function ProfileScreen({ extra }: { extra?: ReactNode }) {
                 <ListItem icon={Lock} title="Giả lập bị khóa tài khoản" onPress={() => void endSession({ kind: 'LOCKED', reason: 'Vi phạm quy chế thi (giả lập).' })} />
                 <Divider inset={68} />
                 <ListItem icon={TimerOff} title="Giả lập hết phiên đăng nhập" onPress={() => void endSession({ kind: 'EXPIRED' })} />
+                <Divider inset={68} />
+                <ListItem icon={PhoneIncoming} title="Giả lập cuộc gọi họp nhóm" subtitle="Hiện banner mời vào phòng Jitsi" onPress={() => simulateIncomingMeeting()} />
               </>
             ) : null}
           </Group>

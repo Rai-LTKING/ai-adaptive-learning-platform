@@ -8,6 +8,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { SessionNoticeSheet } from '@/components/auth/SessionNoticeSheet';
+import { RealtimeBridge } from '@/components/collab/RealtimeBridge';
 import { useSessionWatch } from '@/hooks/useSession';
 import { AppProviders } from '@/providers/AppProviders';
 import { useAuth } from '@/stores/auth';
@@ -38,6 +39,7 @@ function RootNavigator() {
         </Stack.Protected>
         <Stack.Screen name="dev/gallery" />
       </Stack>
+      <RealtimeBridge />
       <SessionNoticeSheet />
     </>
   );

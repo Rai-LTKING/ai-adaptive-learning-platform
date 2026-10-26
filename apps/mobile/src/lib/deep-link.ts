@@ -40,7 +40,7 @@ export function resolveDeepLink(link: string | null | undefined): DeepLinkTarget
   }
   if (segments[0] === 'workspaces' && segments[1]) return { kind: 'route', href: `/workspace/${enc(segments[1])}` };
   if (segments[0] === 'messages') {
-    const conversationId = segments[1] ?? query.get('conversationId') ?? query.get('id');
+    const conversationId = segments[1] ?? query.get('conversationId') ?? query.get('conversation') ?? query.get('id');
     return { kind: 'route', href: conversationId ? `/chat/${enc(conversationId)}` : '/inbox' };
   }
   if (segments[0] === 'assistant') return { kind: 'route', href: '/tutor' };

@@ -1,5 +1,5 @@
-import { PhasePlaceholder } from '@/components/PhasePlaceholder';
+import { CollabHome } from '@/components/collab/CollabHome';
 
-export default function Screen() {
-  return <PhasePlaceholder title="Nhóm & Chat" />;
+export default function StudentCollabTab() {
+  return <CollabHome />;
 }
