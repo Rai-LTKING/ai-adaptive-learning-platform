@@ -68,6 +68,7 @@
       "**/__tests__/**/*.test.ts?(x)"
     ],
     "moduleNameMapper": {
+      "\\.css$": "<rootDir>/jest.style-stub.js",
       "^@/(.*)$": "<rootDir>/src/$1",
       "^@khoaluanlms/quiz-domain$": "<rootDir>/../../packages/quiz-domain/src/index.ts",
       "^zod$": "<rootDir>/node_modules/zod",
