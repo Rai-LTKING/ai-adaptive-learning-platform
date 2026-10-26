@@ -124,11 +124,42 @@ export async function delCache(key: string): Promise<void> {
 export async function delCachePattern(pattern: string): Promise<void> {
   if (!isConnected || !redisClient) return;
   try {
-    const keys = await redisClient.keys(pattern);
-    if (keys.length > 0) {
-      await redisClient.del(...keys);
-    }
+    // SCAN theo lô thay vì KEYS (KEYS chặn cả Redis khi nhiều khóa).
+    let cursor = '0';
+    do {
+      const [next, keys] = await redisClient.scan(cursor, 'MATCH', pattern, 'COUNT', 200);
+      cursor = next;
+      if (keys.length > 0) await redisClient.del(...keys);
+    } while (cursor !== '0');
   } catch (err) {
+    // Ignore
+  }
+}
+
+/** Đọc cache; trượt (hoặc Redis không có) thì tính rồi lưu với TTL. Lỗi Redis không bao giờ làm hỏng request. */
+export async function cached<T>(key: string, ttlSeconds: number, compute: () => Promise<T>): Promise<T> {
+  const hit = await getCache<T>(key);
+  if (hit !== null) return hit;
+  const value = await compute();
+  await setCache(key, value, ttlSeconds);
+  return value;
+}
+
+/** Số phiên bản của một nhóm cache: tăng lên là mọi khóa cũ của nhóm hết hiệu lực ngay, không cần xóa từng khóa. */
+export async function cacheVersion(name: string): Promise<string> {
+  if (!isConnected || !redisClient) return '0';
+  try {
+    return (await redisClient.get(`cachever:${name}`)) ?? '0';
+  } catch {
+    return '0';
+  }
+}
+
+export async function bumpCacheVersion(name: string): Promise<void> {
+  if (!isConnected || !redisClient) return;
+  try {
+    await redisClient.incr(`cachever:${name}`);
+  } catch {
     // Ignore
   }
 }

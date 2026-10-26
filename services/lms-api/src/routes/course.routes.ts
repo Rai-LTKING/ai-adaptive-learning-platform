@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { CATALOG_TTL_SECONDS, catalogListKey, catalogVersion } from '../modules/cache/catalog-cache';
+import { cached } from '../services/redis.service';
 import { z } from 'zod';
 import { Role, CourseStatus, CourseLevel, AssessmentType, QuizType, Prisma } from '@prisma/client';
 import { prisma } from '../prisma';
@@ -71,21 +73,25 @@ router.get('/', optionalAuth, async (req: AuthenticatedRequest, res) => {
       ];
     }
 
-    const courses = await prisma.courses.findMany({
-      where: whereClause,
-      include: {
-        instructor: {
-          select: { id: true, full_name: true, avatar_url: true }
+    // Danh mục công khai (giống nhau với mọi người xem) được cache; danh sách nháp / riêng tư của giảng viên, admin thì không.
+    const isPublicScope = whereClause.status === CourseStatus.PUBLISHED && whereClause.is_private === false;
+    const load = () =>
+      prisma.courses.findMany({
+        where: whereClause,
+        include: {
+          instructor: {
+            select: { id: true, full_name: true, avatar_url: true }
+          },
+          category: {
+            select: { id: true, name: true, slug: true }
+          },
+          _count: {
+            select: { lessons: true, enrollments: true, materials: true, quizzes: true }
+          }
         },
-        category: {
-          select: { id: true, name: true, slug: true }
-        },
-        _count: {
-          select: { lessons: true, enrollments: true, materials: true, quizzes: true }
-        }
-      },
-      orderBy: { created_at: 'desc' }
-    });
+        orderBy: { created_at: 'desc' }
+      });
+    const courses = isPublicScope ? await cached(catalogListKey(await catalogVersion(), req.query), CATALOG_TTL_SECONDS, load) : await load();
 
     return res.json({ success: true, data: { courses } });
   } catch (error: any) {
@@ -120,7 +126,7 @@ router.get('/:id', optionalAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
 
-    const course = await prisma.courses.findUnique({
+    const loadCourse = () => prisma.courses.findUnique({
       where: { id },
       include: {
         instructor: {
@@ -159,6 +165,9 @@ router.get('/:id', optionalAuth, async (req: AuthenticatedRequest, res) => {
         }
       }
     });
+    // Bản chung cho sinh viên / khách được cache theo phiên bản catalog; người quản lý khóa luôn đọc trực tiếp.
+    const mightManage = req.user?.role === Role.ADMIN || req.user?.role === Role.INSTRUCTOR;
+    const course = mightManage ? await loadCourse() : await cached(`cache:course:${id}:v${await catalogVersion()}`, CATALOG_TTL_SECONDS, loadCourse);
 
     if (!course) {
       return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });

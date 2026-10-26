@@ -29,6 +29,7 @@ import { verifySmtpConnection } from './services/mail.service';
 import { initRedis } from './services/redis.service';
 import { queryStats } from './prisma';
 import { jsonResponse } from './middlewares/json-response';
+import { invalidateCatalogOnWrite } from './modules/cache/catalog-cache';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -63,6 +64,9 @@ if (queryStats.enabled) {
     res.json({ count: queryStats.count });
   });
 }
+
+// Ghi của giảng viên/admin vào nội dung khóa học làm mới cache danh mục & chi tiết khóa.
+app.use(['/api/courses', '/api/categories', '/api/lessons', '/api/quizzes'], invalidateCatalogOnWrite());
 
 // Register routes
 app.use('/api/auth', authRoutes);

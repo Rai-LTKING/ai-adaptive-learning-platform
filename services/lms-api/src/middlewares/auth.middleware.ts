@@ -4,6 +4,15 @@ import { Role } from '@prisma/client';
 import { prisma } from '../prisma';
 import { jwtSecrets } from '../config/auth-secrets';
 import { isAccessPayload } from '../modules/auth/session-tokens';
+import { delCache, getCache, setCache } from '../services/redis.service';
+
+/** Người dùng đã xác thực được giữ 30 giây trong Redis; mọi thay đổi tài khoản phải gọi invalidateAuthUser. */
+export const AUTH_USER_TTL_SECONDS = 30;
+const authUserKey = (id: string) => `auth:user:${id}`;
+
+export async function invalidateAuthUser(id: string | null | undefined): Promise<void> {
+  if (id) await delCache(authUserKey(id));
+}
 
 export interface AuthUser {
   id: string;
@@ -22,6 +31,31 @@ export interface AuthUser {
 
 export interface AuthenticatedRequest extends Request {
   user?: AuthUser;
+}
+
+/** Người dùng của phiên (đọc cache 30s trước, rồi DB). */
+async function loadAuthUser(id: string): Promise<AuthUser | null> {
+  const hit = await getCache<AuthUser>(authUserKey(id));
+  if (hit) return hit;
+  const user = await prisma.users.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      email: true,
+      student_code: true,
+      instructor_code: true,
+      role: true,
+      full_name: true,
+      avatar_url: true,
+      instructor_status: true,
+      is_locked: true,
+      lock_reason: true,
+      must_change_password: true,
+      first_login_completed: true,
+    },
+  });
+  if (user) await setCache(authUserKey(id), user, AUTH_USER_TTL_SECONDS);
+  return user;
 }
 
 export const authenticateToken = async (
@@ -44,23 +78,7 @@ export const authenticateToken = async (
     // tempToken thiết lập lần đầu (có `purpose`) ký cùng secret nhưng không phải phiên đăng nhập.
     if (!isAccessPayload(decoded)) throw new Error('Token is not an access token');
 
-    const user = await prisma.users.findUnique({
-      where: { id: decoded.id },
-      select: {
-        id: true,
-        email: true,
-        student_code: true,
-        instructor_code: true,
-        role: true,
-        full_name: true,
-        avatar_url: true,
-        instructor_status: true,
-        is_locked: true,
-        lock_reason: true,
-        must_change_password: true,
-        first_login_completed: true,
-      }
-    });
+    const user = await loadAuthUser(decoded.id);
 
     if (!user) {
       return res.status(401).json({
@@ -102,10 +120,7 @@ export const optionalAuth = async (req: AuthenticatedRequest, _res: Response, ne
   try {
     const decoded = jwt.verify(token, jwtSecrets.access);
     if (isAccessPayload(decoded)) {
-      const user = await prisma.users.findUnique({
-        where: { id: decoded.id },
-        select: { id: true, email: true, student_code: true, instructor_code: true, role: true, full_name: true, avatar_url: true, instructor_status: true, is_locked: true },
-      });
+      const user = await loadAuthUser(decoded.id);
       if (user && !user.is_locked) req.user = user;
     }
   } catch {

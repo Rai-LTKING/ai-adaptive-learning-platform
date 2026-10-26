@@ -4,7 +4,7 @@ import * as jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { Role } from '@prisma/client';
 import { prisma } from '../prisma';
-import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
+import { invalidateAuthUser, authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { sendOtpEmail } from '../services/mail.service';
 import { createAndStoreOtp, verifyOtpCode } from '../services/otp.service';
 import { createNotification } from '../services/notification.service';
@@ -427,6 +427,7 @@ router.post('/first-login/change-password', async (req: AuthenticatedRequest, re
         must_change_password: false,
       },
     });
+    await invalidateAuthUser(userId);
 
     return res.json({
       success: true,
@@ -559,6 +560,7 @@ router.post('/first-login/verify-otp', async (req: AuthenticatedRequest, res) =>
         first_login_completed: true,
       },
     });
+    await invalidateAuthUser(userId);
 
     const { accessToken, refreshToken } = generateTokens(updatedUser);
     void trackEvent({ event_type: 'LOGIN', user_id: updatedUser.id, actor_role: updatedUser.role, entity_type: 'SYSTEM', metadata: { method: 'FIRST_LOGIN' } });
@@ -663,6 +665,7 @@ router.post('/forgot-password/reset', async (req, res) => {
       where: { email: normalizedEmail },
       data: { password_hash, must_change_password: false },
     });
+    await invalidateAuthUser((await prisma.users.findUnique({ where: { email: normalizedEmail }, select: { id: true } }))?.id);
 
     return res.json({
       success: true,
@@ -859,6 +862,7 @@ router.put('/profile', authenticateToken, async (req: AuthenticatedRequest, res)
         instructor: true,
       },
     });
+    await invalidateAuthUser(userId);
 
     // Cập nhật bổ sung bảng Students nếu có
     if (req.user!.role === Role.STUDENT && (major || class_name)) {
@@ -924,6 +928,7 @@ router.put('/change-password', authenticateToken, async (req: AuthenticatedReque
       where: { id: userId },
       data: { password_hash, must_change_password: false },
     });
+    await invalidateAuthUser(userId);
 
     return res.json({ success: true, message: 'Đổi mật khẩu thành công!' });
   } catch (error: any) {
@@ -1048,6 +1053,7 @@ router.post('/change-email/verify-otp', authenticateToken, async (req: Authentic
         first_login_completed: true,
       },
     });
+    await invalidateAuthUser(userId);
 
     // The JWT embeds email — reissue so the client's stored token matches the new address.
     const { accessToken, refreshToken } = generateTokens(updatedUser);
@@ -1332,6 +1338,7 @@ router.post('/admin/students/:id/reset-password', authenticateToken, requireRole
         first_login_completed: false,
       },
     });
+    await invalidateAuthUser(id);
 
     return res.json({
       success: true,
@@ -1442,6 +1449,7 @@ router.put('/instructors/:id/approve', authenticateToken, requireRole([Role.ADMI
       },
       select: { id: true, email: true, full_name: true, role: true, instructor_status: true },
     });
+    await invalidateAuthUser(id);
 
     await createNotification({
       userId: id,
@@ -1474,6 +1482,7 @@ router.put('/instructors/:id/reject', authenticateToken, requireRole([Role.ADMIN
       data: { instructor_status: 'REJECTED' },
       select: { id: true, email: true, full_name: true, role: true, instructor_status: true },
     });
+    await invalidateAuthUser(id);
 
     return res.json({
       success: true,
@@ -1611,6 +1620,7 @@ router.put('/users/:id/lock', authenticateToken, requireRole([Role.ADMIN]), asyn
         lock_reason: true,
       },
     });
+    await invalidateAuthUser(id);
 
     return res.json({
       success: true,
@@ -1645,6 +1655,7 @@ router.put('/users/:id/unlock', authenticateToken, requireRole([Role.ADMIN]), as
         lock_reason: true,
       },
     });
+    await invalidateAuthUser(id);
 
     return res.json({
       success: true,
@@ -1679,6 +1690,7 @@ router.delete('/users/:id', authenticateToken, requireRole([Role.ADMIN]), async 
     }
 
     await prisma.users.delete({ where: { id } });
+    await invalidateAuthUser(id);
 
     return res.json({
       success: true,

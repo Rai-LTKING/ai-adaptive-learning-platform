@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { Role } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole } from '../middlewares/auth.middleware';
+import { CATEGORIES_TTL_SECONDS, catalogVersion } from '../modules/cache/catalog-cache';
+import { cached } from '../services/redis.service';
 
 const router = Router();
 
@@ -15,14 +17,16 @@ const categorySchema = z.object({
 // Get all categories
 router.get('/', async (req, res) => {
   try {
-    const categories = await prisma.categories.findMany({
-      include: {
-        _count: {
-          select: { courses: true }
-        }
-      },
-      orderBy: { name: 'asc' }
-    });
+    const categories = await cached(`cache:categories:v${await catalogVersion()}`, CATEGORIES_TTL_SECONDS, () =>
+      prisma.categories.findMany({
+        include: {
+          _count: {
+            select: { courses: true }
+          }
+        },
+        orderBy: { name: 'asc' }
+      }),
+    );
 
     return res.json({ success: true, data: { categories } });
   } catch (error: any) {
