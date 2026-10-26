@@ -31,3 +31,15 @@ require('react-native-reanimated').setUpTests();
 require('react-native-gesture-handler/jestSetup');
 // Gesture Handler cài binding lên UI runtime của Worklets (không có trong Jest).
 jest.mock('react-native-worklets', () => ({ ...jest.requireActual('react-native-worklets'), getUIRuntimeHolder: () => ({}) }));
+
+// WebView là module native: thay bằng View rỗng trong test.
+jest.mock('react-native-webview', () => {
+  const { View } = require('react-native');
+  const WebView = (props) => require('react').createElement(View, { testID: props.testID ?? 'webview' });
+  return { __esModule: true, WebView, default: WebView };
+});
+
+jest.mock('expo-video', () => ({
+  useVideoPlayer: () => ({ play: jest.fn(), pause: jest.fn(), currentTime: 0, duration: 0, playing: false }),
+  VideoView: () => null,
+}));
