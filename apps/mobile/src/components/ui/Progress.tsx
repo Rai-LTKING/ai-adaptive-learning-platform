@@ -1,0 +1,83 @@
+import { useEffect } from 'react';
+import { View } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Svg, { Circle } from 'react-native-svg';
+import { useTheme } from '@/theme/ThemeProvider';
+import { motion, type Palette } from '@/theme/tokens';
+import { AppText } from './AppText';
+
+export function clampPercent(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(100, value));
+}
+
+export interface ProgressBarProps {
+  value: number;
+  tone?: keyof Palette;
+  height?: number;
+  label?: string;
+}
+
+export function ProgressBar({ value, tone = 'primary', height = 8, label }: ProgressBarProps) {
+  const { colors } = useTheme();
+  const reduceMotion = useReducedMotion();
+  const pct = clampPercent(value);
+  const width = useSharedValue(reduceMotion ? pct : 0);
+  useEffect(() => {
+    width.value = reduceMotion ? pct : withTiming(pct, { duration: motion.slow });
+  }, [pct, reduceMotion, width]);
+  const style = useAnimatedStyle(() => ({ width: `${width.value}%` }));
+
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(pct) }}
+      className="w-full overflow-hidden rounded-full bg-border"
+      style={{ height }}
+    >
+      <Animated.View style={[{ height, borderRadius: height, backgroundColor: colors[tone] }, style]} />
+    </View>
+  );
+}
+
+export interface ProgressRingProps {
+  value: number;
+  size?: number;
+  stroke?: number;
+  tone?: keyof Palette;
+  label?: string;
+  caption?: string;
+}
+
+export function ProgressRing({ value, size = 64, stroke = 7, tone = 'primary', label, caption }: ProgressRingProps) {
+  const { colors } = useTheme();
+  const pct = clampPercent(value);
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  return (
+    <View
+      style={{ width: size, height: size }}
+      accessibilityRole="progressbar"
+      accessibilityLabel={caption}
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(pct) }}
+      className="items-center justify-center"
+    >
+      <Svg width={size} height={size} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.border} strokeWidth={stroke} fill="none" />
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          stroke={colors[tone]}
+          strokeWidth={stroke}
+          fill="none"
+          strokeDasharray={`${c} ${c}`}
+          strokeDashoffset={c * (1 - pct / 100)}
+          strokeLinecap="round"
+        />
+      </Svg>
+      <AppText variant={size >= 80 ? 'h2' : 'bodyStrong'}>{label ?? `${Math.round(pct)}%`}</AppText>
+    </View>
+  );
+}

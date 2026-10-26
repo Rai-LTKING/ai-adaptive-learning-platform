@@ -1,0 +1,126 @@
+import { config, collabApiUrl } from '@/lib/config';
+import { useAuth } from '@/stores/auth';
+import { ApiError, classifyAuthFailure, lockReasonOf } from './errors';
+
+type Query = Record<string, string | number | boolean | null | undefined>;
+
+export interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  query?: Query;
+  /** Gửi kèm Bearer token (mặc định có). */
+  auth?: boolean;
+  /** Token tạm thời (luồng đăng nhập lần đầu). */
+  token?: string;
+  signal?: AbortSignal;
+}
+
+export function buildUrl(base: string, path: string, query?: Query): string {
+  const url = `${base}${path.startsWith('/') ? path : `/${path}`}`;
+  if (!query) return url;
+  const params = Object.entries(query)
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
+  return params.length ? `${url}${url.includes('?') ? '&' : '?'}${params.join('&')}` : url;
+}
+
+/** Bóc envelope `{ success, data }` của backend. */
+export function unwrapEnvelope<T>(payload: unknown): T {
+  if (payload && typeof payload === 'object' && 'success' in payload && 'data' in payload) {
+    return (payload as { data: T }).data;
+  }
+  return payload as T;
+}
+
+let refreshing: Promise<boolean> | null = null;
+
+/** Làm mới access token đúng một lần cho mọi request đang chờ. */
+export function refreshAccessToken(): Promise<boolean> {
+  if (refreshing) return refreshing;
+  const { refreshToken } = useAuth.getState();
+  if (!refreshToken) return Promise.resolve(false);
+  refreshing = fetch(`${config.apiUrl}/auth/refresh`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ refreshToken }),
+  })
+    .then(async (res) => {
+      if (!res.ok) return false;
+      const data = unwrapEnvelope<{ accessToken?: string }>(await res.json());
+      if (!data?.accessToken) return false;
+      await useAuth.getState().setTokens(data.accessToken);
+      return true;
+    })
+    .catch(() => false)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+async function request<T>(base: string, path: string, options: RequestOptions = {}, retried = false): Promise<T> {
+  const { method = 'GET', body, query, auth = true, token, signal } = options;
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
+  const bearer = token ?? (auth ? useAuth.getState().accessToken : null);
+  if (bearer) headers.Authorization = `Bearer ${bearer}`;
+
+  let res: Response;
+  try {
+    res = await fetch(buildUrl(base, path, query), {
+      method,
+      headers,
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
+      signal,
+    });
+  } catch (error) {
+    if ((error as Error)?.name === 'AbortError') throw error;
+    throw new ApiError('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.', 0, 'NETWORK');
+  }
+
+  const text = await res.text();
+  let payload: any = null;
+  try {
+    payload = text ? JSON.parse(text) : null;
+  } catch {
+    payload = { message: text };
+  }
+
+  if (!res.ok) {
+    const failure = auth && !token ? classifyAuthFailure(res.status, payload) : null;
+    if (failure === 'EXPIRED' && !retried && (await refreshAccessToken())) {
+      return request<T>(base, path, options, true);
+    }
+    if (failure === 'EXPIRED') await useAuth.getState().endSession({ kind: 'EXPIRED' });
+    if (failure === 'LOCKED') await useAuth.getState().endSession({ kind: 'LOCKED', reason: lockReasonOf(payload) });
+    const message = payload?.message || payload?.detail || `Yêu cầu thất bại (${res.status}).`;
+    throw new ApiError(typeof message === 'string' ? message : 'Yêu cầu thất bại.', res.status, payload?.code, payload);
+  }
+  return unwrapEnvelope<T>(payload);
+}
+
+function client(base: string) {
+  return {
+    get: <T>(path: string, options?: Omit<RequestOptions, 'method' | 'body'>) => request<T>(base, path, { ...options, method: 'GET' }),
+    post: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'method' | 'body'>) => request<T>(base, path, { ...options, method: 'POST', body }),
+    put: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'method' | 'body'>) => request<T>(base, path, { ...options, method: 'PUT', body }),
+    patch: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'method' | 'body'>) => request<T>(base, path, { ...options, method: 'PATCH', body }),
+    del: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'method' | 'body'>) => request<T>(base, path, { ...options, method: 'DELETE', body }),
+  };
+}
+
+export const lmsApi = client(config.apiUrl);
+export const collabApi = client(collabApiUrl);
+export const analyticsApi = client(config.analyticsUrl);
+export const aiApi = client(config.aiUrl);
+
+/** Tải tệp (multipart, trường `file`). */
+export async function uploadFile(endpoint: 'lms' | 'collab', file: { uri: string; name: string; mimeType?: string | null }, folder?: string) {
+  const form = new FormData();
+  form.append('file', { uri: file.uri, name: file.name, type: file.mimeType || 'application/octet-stream' } as unknown as Blob);
+  if (folder) form.append('folder', folder);
+  return endpoint === 'lms'
+    ? lmsApi.post<{ secure_url: string; url?: string }>('/upload', form)
+    : collabApi.post<{ url: string; fileName: string; fileSize: number; mimeType: string }>('/upload', form);
+}
