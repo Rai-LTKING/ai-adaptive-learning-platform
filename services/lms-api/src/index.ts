@@ -24,6 +24,7 @@ import { notificationRouter } from './routes/notification.routes';
 import { quizTemplateRouter } from './routes/quiz-template.routes';
 import { quizAuthoringRouter } from './routes/quiz-authoring.routes';
 import { quizAttemptRouter } from './routes/quiz-attempt.routes';
+import { gradingRouter } from './routes/grading.routes';
 import { verifySmtpConnection } from './services/mail.service';
 import { initRedis } from './services/redis.service';
 import { queryStats } from './prisma';
@@ -79,6 +80,7 @@ app.use('/api/activity-logs', activityRoutes);
 app.use('/api/upload', uploadRouter);
 app.use('/api/calendar', calendarRouter);
 app.use('/api/notifications', notificationRouter);
+app.use('/api/grading', gradingRouter);
 app.use('/api', assignmentRouter);
 
 // Global Error Handler

@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { prisma } from '../prisma';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
+import { notificationPage } from '../modules/notification/notification-page';
 
 export const notificationRouter = Router();
 
@@ -11,13 +12,13 @@ export const notificationRouter = Router();
 notificationRouter.get('/', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user!.id;
-    const limit = parseInt(req.query.limit as string, 10) || 30;
+    const { take, cursor } = notificationPage(req.query);
 
     const [notifications, unreadCount] = await Promise.all([
       prisma.notifications.findMany({
-        where: { user_id: userId },
-        orderBy: { created_at: 'desc' },
-        take: limit,
+        where: { user_id: userId, ...(cursor ?? {}) },
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+        take,
       }),
       prisma.notifications.count({
         where: { user_id: userId, is_read: false },
@@ -32,6 +33,19 @@ notificationRouter.get('/', authenticateToken, async (req: AuthenticatedRequest,
         unread_count: unreadCount,
       },
     });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+/**
+ * Số thông báo chưa đọc (chuông thông báo của app gọi định kỳ, không cần tải cả danh sách).
+ * GET /api/notifications/unread-count
+ */
+notificationRouter.get('/unread-count', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const unreadCount = await prisma.notifications.count({ where: { user_id: req.user!.id, is_read: false } });
+    return res.json({ success: true, data: { unreadCount, unread_count: unreadCount } });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }

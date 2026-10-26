@@ -1,4 +1,5 @@
 import { Response, Router } from 'express';
+import { highRiskAcrossCourses, myDailyAcrossCourses } from '../queries/aggregate-queries';
 import { z } from 'zod';
 import { Role } from '@prisma/client';
 import { prisma } from '../prisma';
@@ -233,6 +234,13 @@ router.get('/me', asyncHandler(async (req: AuthedRequest, res) => {
   res.json({ success: true, data: { courses: await myCourses(req.user!.id) } });
 }));
 
+/** Phút học theo ngày cộng mọi khóa đang học (Home của app: chuỗi ngày học & mục tiêu hôm nay) — 2 truy vấn. */
+router.get('/me/daily', asyncHandler(async (req: AuthedRequest, res) => {
+  const days = Math.min(60, Math.max(1, Number(req.query.days) || 14));
+  const requested = typeof req.query.courses === 'string' ? req.query.courses.split(',').filter((id) => uuid.safeParse(id).success) : undefined;
+  res.json({ success: true, data: await myDailyAcrossCourses(req.user!.id, days, requested) });
+}));
+
 router.get('/me/courses/:courseId', asyncHandler(async (req: AuthedRequest, res) => {
   const courseId = uuid.safeParse(req.params.courseId);
   if (!courseId.success) return badId(res);
@@ -276,6 +284,12 @@ router.get('/instructor/overview', requireRole([Role.INSTRUCTOR, Role.ADMIN]), a
   // Dùng chung cache KPI từng khóa với GET /courses/:id/overview (trước đây tính lại mọi khóa mỗi lần mở).
   const items = await Promise.all(courses.map(async (course) => ({ course, kpi: await cached(`analytics:course:${course.id}:overview`, OVERVIEW_TTL, () => computeCourseKpi(course.id)) })));
   res.json({ success: true, data: { courses: items } });
+}));
+
+/** Sinh viên nguy cơ cao ở mọi khóa đang mở (Tổng quan giảng viên), thay cho danh sách sinh viên của từng khóa. */
+router.get('/instructor/high-risk', requireRole([Role.INSTRUCTOR, Role.ADMIN]), asyncHandler(async (req: AuthedRequest, res) => {
+  const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 3));
+  res.json({ success: true, data: await highRiskAcrossCourses(req.user!, limit) });
 }));
 
 router.get('/admin/overview', requireRole([Role.ADMIN]), asyncHandler(async (_req: AuthedRequest, res) => {
