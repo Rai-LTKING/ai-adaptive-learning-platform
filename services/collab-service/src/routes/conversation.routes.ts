@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { Server } from 'socket.io';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../prisma';
 import { createNotification } from '../services/notification.service';
 import { publishCollabEvent } from '../rabbitmq';
@@ -75,6 +76,29 @@ async function promoteReplacementLeaderIfNeeded(conversationId: string, departin
   });
 }
 
+/** Tin mới nhất của từng cuộc trò chuyện (kèm người gửi), 2 truy vấn cho mọi cuộc. */
+async function latestMessages(conversationIds: string[]) {
+  const result = new Map<string, Awaited<ReturnType<typeof loadMessages>>[number]>();
+  if (!conversationIds.length) return result;
+  const rows = await prisma.$queryRaw<Array<{ id: string }>>`
+    SELECT DISTINCT ON (conversation_id) id
+    FROM chat_messages
+    WHERE conversation_id IN (${Prisma.join(conversationIds)})
+    ORDER BY conversation_id, sent_at DESC`;
+  for (const message of await loadMessages(rows.map((row) => row.id))) {
+    if (message.conversation_id) result.set(message.conversation_id, message);
+  }
+  return result;
+}
+
+function loadMessages(ids: string[]) {
+  if (!ids.length) return Promise.resolve([]);
+  return prisma.chat_Messages.findMany({
+    where: { id: { in: ids } },
+    include: { user: { select: { id: true, full_name: true } } },
+  });
+}
+
 // 1. GET /api/conversations - List conversations (Direct & Group)
 router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -114,13 +138,6 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
                 },
               },
             },
-            messages: {
-              take: 1,
-              orderBy: { sent_at: 'desc' },
-              include: {
-                user: { select: { id: true, full_name: true } },
-              },
-            },
           },
         },
       },
@@ -130,10 +147,14 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
       ],
     });
 
+    // Tin cuối của mọi cuộc trò chuyện bằng một truy vấn DISTINCT ON (dùng index conversation_id, sent_at).
+    // `messages: { take: 1 }` lồng nhau khiến Prisma đọc TOÀN BỘ tin của mọi cuộc rồi mới cắt trong bộ nhớ.
+    const lastMessages = await latestMessages(memberships.map((m) => m.conversation_id));
+
     const formatted = memberships.map((m) => {
       const conv = m.conversation;
       const otherMember = conv.members.find((other) => other.user_id !== userId);
-      const lastMsg = conv.messages[0] || null;
+      const lastMsg = lastMessages.get(conv.id) ?? null;
 
       let title = conv.title;
       let avatarUrl = conv.avatar_url;
