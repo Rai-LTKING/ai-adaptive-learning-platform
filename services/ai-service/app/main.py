@@ -10,11 +10,12 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.exceptions import HTTPException
+from fastapi.exceptions import HTTPException, RequestValidationError
 from sqlalchemy import text
 
 from . import db, events, realtime
 from .config import get_settings
+from .errors import validation_message
 from .llm.client import llm
 from .risk.model import load_models
 from .rag import store
@@ -87,6 +88,12 @@ app.include_router(admin.router)
 async def http_error(_request, exc: HTTPException):
     # Cùng định dạng lỗi với các service Node: { success: false, message }
     return JSONResponse(status_code=exc.status_code, content={"success": False, "message": exc.detail})
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_request, exc: RequestValidationError):
+    # 422 mặc định của FastAPI là {"detail": [...]}; trả cùng định dạng để client hiện được lý do.
+    return JSONResponse(status_code=422, content={"success": False, "code": "VALIDATION_ERROR", "message": validation_message(exc.errors())})
 
 
 @app.get("/health")
