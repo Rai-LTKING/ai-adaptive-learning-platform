@@ -63,15 +63,13 @@ async def get_recommendations(
         course_ids = [course_id] if await is_learning(target, course_id) else []
     else:
         course_ids = await accessible_course_ids(user) if user.role == "STUDENT" else []
-    for cid in course_ids:
-        await service.ensure_fresh(target, cid)
+    # Làm mới song song từng khóa (mỗi khóa có thể phải tính lại mức thành thạo) thay vì lần lượt.
+    await asyncio.gather(*(service.ensure_fresh(target, cid) for cid in course_ids))
     await recommend.expire_overdue(target, now)
     items = await recommend.active_recommendations(target, course_ids, limit, now)
     if target == user.id and user.role == "STUDENT":
         first_shown = {item["id"] for item in await recommend.mark_shown(items, now)}
-        for rank, item in enumerate(items, start=1):
-            if item["id"] in first_shown:
-                await track(user, "RECOMMENDATION_SHOWN", item, rank=rank)
+        await asyncio.gather(*(track(user, "RECOMMENDATION_SHOWN", item, rank=rank) for rank, item in enumerate(items, start=1) if item["id"] in first_shown))
     return {"success": True, "data": {"items": items}}
 
 
