@@ -25,6 +25,10 @@ Demo sign-in (any password of 8+ characters):
 | Student | `22692271` or `sv@iuh.edu.vn` |
 | Instructor | `GV202601` or `gv@iuh.edu.vn` |
 | Admin | `admin@iuh.edu.vn` |
+| Student, first login (password change + email OTP) | `22690001` |
+| Instructor waiting for approval | `gvmoi@iuh.edu.vn` |
+
+Every OTP in mock mode is `123456`. In chats a classmate "types" and replies a moment after you send, and Profile → *Giả lập cuộc gọi họp nhóm* shows the incoming-meeting banner that opens the Jitsi room.
 
 Open **Component Gallery** (`/dev/gallery`, also linked from Profile in dev builds) to switch the theme and the mock scenario — Normal, Slow (skeletons), Empty, Error (retry) and Offline (banner) — and every screen follows that scenario.
 
