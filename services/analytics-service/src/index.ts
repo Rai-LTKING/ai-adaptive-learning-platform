@@ -6,9 +6,11 @@ import { connectRedis } from './redis';
 import { startConsumer, stopConsumer } from './consumer';
 import { bootstrap, scheduleNightly } from './jobs/nightly';
 import analyticsRoutes from './routes/analytics.routes';
+import { jsonResponse } from './middlewares/json-response';
 
 const app = express();
 app.use(cors({ origin: '*' }));
+app.use(jsonResponse());
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/health', async (_req: Request, res: Response) => {

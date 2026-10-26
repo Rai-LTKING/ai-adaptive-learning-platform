@@ -9,6 +9,7 @@ from typing import Any
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import HTTPException, RequestValidationError
 from sqlalchemy import text
@@ -71,6 +72,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="AI Service", version="0.1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Nén JSON từ 1KB; Starlette GZipMiddleware bỏ qua text/event-stream nên luồng SSE của AI Tutor vẫn chảy từng chữ.
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
 app.include_router(internal.router)

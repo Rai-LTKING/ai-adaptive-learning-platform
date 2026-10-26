@@ -27,6 +27,7 @@ import { quizAttemptRouter } from './routes/quiz-attempt.routes';
 import { verifySmtpConnection } from './services/mail.service';
 import { initRedis } from './services/redis.service';
 import { queryStats } from './prisma';
+import { jsonResponse } from './middlewares/json-response';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -36,6 +37,7 @@ app.use(cors({
   origin: '*',
   credentials: true
 }));
+app.use(jsonResponse());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 

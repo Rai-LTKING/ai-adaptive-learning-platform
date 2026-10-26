@@ -7,6 +7,7 @@ import workspaceRoutes from './routes/workspace.routes';
 import conversationRoutes from './routes/conversation.routes';
 import uploadRoutes from './routes/upload.routes';
 import { queryStats } from './prisma';
+import { jsonResponse } from './middlewares/json-response';
 
 dotenv.config();
 
@@ -21,6 +22,7 @@ app.use(
   })
 );
 
+app.use(jsonResponse());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
