@@ -115,12 +115,19 @@ export const collabApi = client(collabApiUrl);
 export const analyticsApi = client(config.analyticsUrl);
 export const aiApi = client(config.aiUrl);
 
-/** Tải tệp (multipart, trường `file`). */
-export async function uploadFile(endpoint: 'lms' | 'collab', file: { uri: string; name: string; mimeType?: string | null }, folder?: string) {
+function fileForm(file: { uri: string; name: string; mimeType?: string | null }, folder?: string): FormData {
   const form = new FormData();
   form.append('file', { uri: file.uri, name: file.name, type: file.mimeType || 'application/octet-stream' } as unknown as Blob);
   if (folder) form.append('folder', folder);
-  return endpoint === 'lms'
-    ? lmsApi.post<{ secure_url: string; url?: string }>('/upload', form)
-    : collabApi.post<{ url: string; fileName: string; fileSize: number; mimeType: string }>('/upload', form);
+  return form;
+}
+
+/** Tải tệp lên lms-api (multipart, trường `file`) → Cloudinary. */
+export function uploadToLms(file: { uri: string; name: string; mimeType?: string | null }, folder?: string) {
+  return lmsApi.post<{ secure_url?: string; url?: string }>('/upload', fileForm(file, folder));
+}
+
+/** Tải tệp đính kèm chat lên collab-service. */
+export function uploadToCollab(file: { uri: string; name: string; mimeType?: string | null }) {
+  return collabApi.post<{ url: string; fileName: string; fileSize: number; mimeType: string }>('/upload', fileForm(file));
 }

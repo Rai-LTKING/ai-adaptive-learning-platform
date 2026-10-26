@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { QuestionInput } from '@/components/quiz/QuestionInput';
 import { QuestionContent } from '@/components/quiz/QuestionContent';
 import { deliver, fullQuestions } from '@/mocks/quiz';
@@ -8,7 +9,11 @@ const q = (type: string) => deliver(fullQuestions.find((item) => item.type === t
 
 async function setup(type: string, value?: AnswerValue) {
   const onChange = jest.fn();
-  await render(<QuestionInput question={q(type)} value={value} onChange={onChange} />);
+  await render(
+    <GestureHandlerRootView>
+      <QuestionInput question={q(type)} value={value} onChange={onChange} />
+    </GestureHandlerRootView>,
+  );
   return onChange;
 }
 
@@ -89,5 +94,38 @@ describe('quiz renderers — wave 1', () => {
     await render(<QuestionContent content="Đề bài" blocks={[{ id: 'c', type: 'code', language: 'js', code: 'let x = 1;' }]} />);
     expect(screen.getByText('Đề bài')).toBeTruthy();
     expect(screen.getByText('let x = 1;')).toBeTruthy();
+  });
+});
+
+jest.mock('expo-document-picker', () => ({
+  getDocumentAsync: jest.fn(async () => ({ canceled: false, assets: [{ uri: 'file:///so-do.pdf', name: 'so-do.pdf', mimeType: 'application/pdf', size: 2048 }] })),
+}));
+
+describe('quiz renderers — wave 2', () => {
+  it('MATCHING pairs a left item with a right item', async () => {
+    const onChange = await setup('MATCHING');
+    await fireEvent.press(screen.getByRole('button', { name: 'Mục JWT' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Ghép với Token tự chứa thông tin xác thực' }));
+    expect(onChange).toHaveBeenCalledWith({ pairs: [{ leftId: 'l1', rightId: 'r2' }] });
+  });
+
+  it('ORDERING moves items with the arrow buttons', async () => {
+    const onChange = await setup('ORDERING');
+    await fireEvent.press(screen.getByRole('button', { name: 'Đưa "Middleware xác thực" xuống' }));
+    expect(onChange).toHaveBeenCalledWith({ order: ['o2', 'o1', 'o3', 'o4'] });
+  });
+
+  it('DRAG_DROP places a picked card into a zone', async () => {
+    const onChange = await setup('DRAG_DROP');
+    await fireEvent.press(screen.getByRole('button', { name: 'Chọn thẻ React' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Vùng Giao diện' }));
+    expect(onChange).toHaveBeenCalledWith({ placements: [{ itemId: 'i1', zoneId: 'z1' }] });
+  });
+
+  it('FILE_UPLOAD validates, uploads and stores the file URL', async () => {
+    const onChange = await setup('FILE_UPLOAD');
+    await fireEvent.press(screen.getByRole('button', { name: 'Chọn tệp bài làm' }));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ fileName: 'so-do.pdf', mimeType: 'application/pdf', size: 2048 }));
   });
 });

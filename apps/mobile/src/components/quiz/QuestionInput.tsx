@@ -5,6 +5,7 @@ import { AppText } from '@/components/ui';
 import { questionType } from '@/lib/quiz-answer';
 import { useTheme } from '@/theme/ThemeProvider';
 import { BinaryChoice, ChoiceList, DropdownAnswer, FillBlank, LikertAnswer, NumericAnswer, RatingAnswer, TextAnswer } from './renderers/BasicRenderers';
+import { DragDropAnswer, FileUploadAnswer, MatchingAnswer, OrderingAnswer } from './renderers/StructuredRenderers';
 import type { RendererProps } from './renderers/types';
 
 export function typeLabel(type: string): string {
@@ -35,6 +36,14 @@ export function QuestionInput(props: RendererProps) {
       return <RatingAnswer {...props} />;
     case 'LIKERT':
       return <LikertAnswer {...props} />;
+    case 'MATCHING':
+      return <MatchingAnswer {...props} />;
+    case 'ORDERING':
+      return <OrderingAnswer {...props} />;
+    case 'DRAG_DROP':
+      return <DragDropAnswer {...props} />;
+    case 'FILE_UPLOAD':
+      return <FileUploadAnswer {...props} />;
     default:
       return (
         <View className="flex-row gap-2 rounded-card bg-warning-soft p-3">

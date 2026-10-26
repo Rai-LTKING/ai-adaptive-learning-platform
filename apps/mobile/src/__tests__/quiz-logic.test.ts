@@ -151,3 +151,19 @@ describe('mock quiz flow', () => {
     expect(result.auto_submitted).toBe(true);
   });
 });
+
+describe('wave 2 helpers', () => {
+  const { moveItem } = jest.requireActual('@/components/quiz/renderers/StructuredRenderers') as typeof import('@/components/quiz/renderers/StructuredRenderers');
+  const { validateFile } = jest.requireActual('@/services/uploads') as typeof import('@/services/uploads');
+
+  it('moves an item to a new position', () => {
+    expect(moveItem(['a', 'b', 'c', 'd'], 0, 2)).toEqual(['b', 'c', 'a', 'd']);
+    expect(moveItem(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('validates file extension and size like the web', () => {
+    expect(validateFile({ name: 'a.PDF', size: 1000 }, { allowedExtensions: ['pdf'], maxSizeMb: 1 })).toBeNull();
+    expect(validateFile({ name: 'a.exe', size: 1000 }, { allowedExtensions: ['.pdf', 'png'] })).toMatch(/\.exe/);
+    expect(validateFile({ name: 'a.pdf', size: 3 * 1024 * 1024 }, { allowedExtensions: ['pdf'], maxSizeMb: 2 })).toMatch(/2 MB/);
+  });
+});
