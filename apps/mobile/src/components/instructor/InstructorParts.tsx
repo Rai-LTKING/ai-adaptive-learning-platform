@@ -1,0 +1,108 @@
+import { useQuery } from '@tanstack/react-query';
+import { AlertTriangle, BookOpenCheck, ClipboardCheck, FileQuestion, LogIn, MessageSquare, ShieldAlert, ShieldCheck, ShieldQuestion, Video, type LucideIcon } from 'lucide-react-native';
+import { View } from 'react-native';
+import { AppText, Avatar, Badge, Chip, ChipRow, PressableScale, ProgressBar, Skeleton } from '@/components/ui';
+import { relativeTime } from '@/lib/format';
+import { RISK_META, riskOf, topReasons } from '@/lib/instructor';
+import { qk } from '@/lib/query-keys';
+import { teachingService } from '@/services/instructor';
+import { useTheme } from '@/theme/ThemeProvider';
+import type { Course } from '@/types/domain';
+import type { ActivityItem, StudentRiskRow } from '@/types/instructor';
+
+export const RISK_ICON: Record<keyof typeof RISK_META, LucideIcon> = { HIGH: ShieldAlert, MEDIUM: AlertTriangle, LOW: ShieldCheck, NONE: ShieldQuestion };
+
+/** Nhãn mức nguy cơ: luôn có icon + chữ, không chỉ dựa vào màu. */
+export function RiskBadge({ row }: { row: Pick<StudentRiskRow, 'metrics'> }) {
+  const level = riskOf(row);
+  return <Badge label={RISK_META[level].label} tone={RISK_META[level].tone} icon={RISK_ICON[level]} />;
+}
+
+export function RiskStudentCard({ row, onPress }: { row: StudentRiskRow; onPress: () => void }) {
+  const reasons = topReasons(row);
+  const m = row.metrics;
+  return (
+    <PressableScale onPress={onPress} accessibilityLabel={`${row.student.full_name}, ${RISK_META[riskOf(row)].label}. ${reasons.join('. ')}`} className="gap-2.5 rounded-card border border-border bg-surface p-3">
+      <View className="flex-row items-center gap-3">
+        <Avatar name={row.student.full_name} uri={row.student.avatar_url} size={40} />
+        <View className="flex-1 gap-0.5">
+          <AppText variant="bodyStrong" numberOfLines={1}>
+            {row.student.full_name}
+          </AppText>
+          <AppText variant="caption" tone="muted">
+            {row.student.student_code ?? ''}
+            {row.inactive_days != null ? ` · ${row.inactive_days === 0 ? 'học hôm nay' : `${row.inactive_days} ngày chưa học`}` : ''}
+          </AppText>
+        </View>
+        <RiskBadge row={row} />
+      </View>
+      {reasons.length ? (
+        <View className="gap-1">
+          {reasons.map((reason) => (
+            <AppText key={reason} variant="caption" tone="fg2">
+              • {reason}
+            </AppText>
+          ))}
+        </View>
+      ) : null}
+      <View className="gap-1">
+        <ProgressBar value={row.progress_percentage} height={6} tone={row.behind_schedule ? 'warning' : 'primary'} label={`Tiến độ ${Math.round(row.progress_percentage)}%`} />
+        <AppText variant="caption" tone="muted">
+          Tiến độ {Math.round(row.progress_percentage)}%{m?.projected_completion != null ? ` · dự báo hoàn thành ${Math.round(m.projected_completion)}%` : ''}
+        </AppText>
+      </View>
+    </PressableScale>
+  );
+}
+
+/** Chọn khóa học của giảng viên (chip ngang). */
+export function CourseChips({ value, onChange, includeDrafts }: { value: string | null; onChange: (courseId: string) => void; includeDrafts?: boolean }) {
+  const courses = useQuery({ queryKey: qk.teaching, queryFn: teachingService.myCourses });
+  if (courses.isPending) return <Skeleton height={36} radius={18} />;
+  const list = (courses.data ?? []).filter((c: Course) => includeDrafts || c.status !== 'DRAFT');
+  return (
+    <ChipRow>
+      {list.map((c) => (
+        <Chip key={c.id} label={c.course_code ?? c.title} selected={value === c.id} onPress={() => onChange(c.id)} />
+      ))}
+    </ChipRow>
+  );
+}
+
+const ACTIVITY_META: Record<string, { label: string; icon: LucideIcon; tone: 'primary' | 'success' | 'warning' | 'cyan' | 'violet' }> = {
+  COURSE_ENROLL: { label: 'ghi danh khóa học', icon: LogIn, tone: 'primary' },
+  LESSON_COMPLETE: { label: 'hoàn thành bài', icon: BookOpenCheck, tone: 'success' },
+  LESSON_VIEW: { label: 'đang học bài', icon: BookOpenCheck, tone: 'primary' },
+  QUIZ_START: { label: 'bắt đầu làm', icon: FileQuestion, tone: 'violet' },
+  QUIZ_SUBMIT: { label: 'nộp bài kiểm tra', icon: FileQuestion, tone: 'violet' },
+  QUIZ_GRADED: { label: 'đã có điểm', icon: FileQuestion, tone: 'violet' },
+  ASSIGNMENT_SUBMIT: { label: 'nộp bài tập', icon: ClipboardCheck, tone: 'warning' },
+  ASSIGNMENT_EDIT: { label: 'sửa bài nộp', icon: ClipboardCheck, tone: 'warning' },
+  MATERIAL_OPEN: { label: 'mở tài liệu', icon: BookOpenCheck, tone: 'cyan' },
+  TASK_COMPLETED: { label: 'hoàn thành công việc nhóm', icon: ClipboardCheck, tone: 'success' },
+  MEETING_JOINED: { label: 'tham gia họp nhóm', icon: Video, tone: 'cyan' },
+};
+
+export function ActivityRow({ item }: { item: ActivityItem }) {
+  const { colors } = useTheme();
+  const meta = ACTIVITY_META[item.event_type] ?? { label: item.event_type, icon: MessageSquare, tone: 'primary' as const };
+  const Icon = meta.icon;
+  const extra = item.detail.score != null ? ` · ${item.detail.score} điểm` : item.detail.is_late ? ' · nộp trễ' : '';
+  return (
+    <View className="flex-row items-start gap-3 py-2.5">
+      <View className="h-9 w-9 items-center justify-center rounded-full bg-bg">
+        <Icon size={16} color={colors[meta.tone]} />
+      </View>
+      <View className="flex-1">
+        <AppText variant="body">
+          <AppText variant="bodyStrong">{item.student?.full_name ?? 'Sinh viên'}</AppText> {meta.label}
+          {item.entity.title ? ` "${item.entity.title}"` : ''}
+          {extra}
+        </AppText>
+        <AppText variant="caption" tone="muted">
+          {relativeTime(item.occurred_at)}
+        </AppText>
+      </View>
+    </View>
+  );
+}

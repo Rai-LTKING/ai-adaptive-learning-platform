@@ -29,4 +29,14 @@ export const qk = {
   messages: (conversationId: string) => ['messages', conversationId] as const,
   workspaces: ['workspaces'] as const,
   workspace: (id: string) => ['workspace', id] as const,
+  // Giảng viên
+  teaching: ['teaching-courses'] as const,
+  instructorOverview: ['instructor-overview'] as const,
+  riskStudents: (courseId: string) => ['risk-students', courseId] as const,
+  riskDetail: (courseId: string, userId: string) => ['risk-detail', courseId, userId] as const,
+  activity: (courseId: string) => ['activity', courseId] as const,
+  roster: (courseId: string, search: string) => ['roster', courseId, search] as const,
+  teachingAssignments: (courseId: string) => ['teaching-assignments', courseId] as const,
+  submissions: (assignmentId: string) => ['submissions', assignmentId] as const,
+  quizReview: (quizId: string) => ['quiz-review', quizId] as const,
 };

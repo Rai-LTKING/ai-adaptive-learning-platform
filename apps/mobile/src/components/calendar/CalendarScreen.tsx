@@ -26,7 +26,7 @@ function dayLabel(date: Date, today: Date): string {
 }
 
 /** Lịch học dùng chung: tháng (chấm màu theo loại) + lịch trình. `right` cho phép vai trò thêm nút (VD giảng viên tạo buổi học). */
-export function CalendarScreen({ right, footer }: { right?: ReactNode; footer?: ReactNode }) {
+export function CalendarScreen({ right, footer, back }: { right?: ReactNode; footer?: ReactNode; back?: boolean }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -54,8 +54,9 @@ export function CalendarScreen({ right, footer }: { right?: ReactNode; footer?: 
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
       <Header
-        title="Lịch"
-        large
+        title={back ? 'Lịch dạy' : 'Lịch'}
+        large={!back}
+        back={back}
         right={
           <>
             {right}
