@@ -1,9 +1,10 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '@/theme/ThemeProvider';
-import { motion, type Palette } from '@/theme/tokens';
+import { brandGradient, motion, type Palette } from '@/theme/tokens';
 import { AppText } from './AppText';
 
 export function clampPercent(value: number): number {
@@ -33,10 +34,13 @@ export function ProgressBar({ value, tone = 'primary', height = 8, label }: Prog
       accessibilityRole="progressbar"
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(pct) }}
-      className="w-full overflow-hidden rounded-full bg-border"
+      className="w-full overflow-hidden rounded-full bg-subtle"
       style={{ height }}
     >
-      <Animated.View style={[{ height, borderRadius: height, backgroundColor: colors[tone] }, style]} />
+      <Animated.View style={[{ height, borderRadius: height, overflow: 'hidden', backgroundColor: colors[tone] }, style]}>
+        {/* Web: thanh tiến độ gradient brand-600 → indigo-600. */}
+        {tone === 'primary' ? <LinearGradient colors={brandGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} /> : null}
+      </Animated.View>
     </View>
   );
 }
@@ -64,7 +68,7 @@ export function ProgressRing({ value, size = 64, stroke = 7, tone = 'primary', l
       className="items-center justify-center"
     >
       <Svg width={size} height={size} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.border} strokeWidth={stroke} fill="none" />
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.subtle} strokeWidth={stroke} fill="none" />
         <Circle
           cx={size / 2}
           cy={size / 2}

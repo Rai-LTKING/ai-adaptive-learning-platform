@@ -15,15 +15,18 @@ export interface AvatarProps {
   uri?: string | null;
   size?: number;
   online?: boolean;
+  /** Bo góc (mặc định tròn); web dùng rounded-2xl cho ảnh đại diện lớn. */
+  rounded?: number;
 }
 
-export function Avatar({ name, uri, size = 40, online }: AvatarProps) {
+export function Avatar({ name, uri, size = 40, online, rounded }: AvatarProps) {
+  const radius = rounded ?? size / 2;
   return (
     <View style={{ width: size, height: size }} accessibilityLabel={name ? `Ảnh đại diện ${name}` : 'Ảnh đại diện'}>
       {uri ? (
-        <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" transition={150} />
+        <Image source={{ uri }} style={{ width: size, height: size, borderRadius: radius }} contentFit="cover" transition={150} />
       ) : (
-        <View className="items-center justify-center rounded-full bg-primary-soft" style={{ width: size, height: size }}>
+        <View className="items-center justify-center bg-primary-soft" style={{ width: size, height: size, borderRadius: radius }}>
           <AppText variant={size >= 56 ? 'h2' : 'bodyStrong'} tone="primary" style={size < 32 ? { fontSize: 11, lineHeight: 14 } : undefined}>
             {initials(name)}
           </AppText>

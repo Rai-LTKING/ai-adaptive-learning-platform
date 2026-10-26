@@ -1,4 +1,5 @@
 import { Pressable, View } from 'react-native';
+import { useTheme } from '@/theme/ThemeProvider';
 import { haptics } from '@/lib/haptics';
 import { AppText } from './AppText';
 
@@ -15,9 +16,12 @@ export interface SegmentedControlProps<T extends string> {
   className?: string;
 }
 
+/** Giống nút chuyển chế độ ở trang đăng nhập web: nền slate-100, mục đang chọn là thẻ trắng nổi. */
 export function SegmentedControl<T extends string>({ segments, value, onChange, className }: SegmentedControlProps<T>) {
+  const { scheme } = useTheme();
+  const lifted = scheme === 'light' ? { shadowColor: '#0F172A', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 2 } : null;
   return (
-    <View accessibilityRole="tablist" className={`flex-row rounded-button border border-border bg-bg p-1 ${className ?? ''}`}>
+    <View accessibilityRole="tablist" className={`flex-row rounded-2xl bg-subtle p-1.5 ${className ?? ''}`}>
       {segments.map((segment) => {
         const active = segment.value === value;
         return (
@@ -29,10 +33,10 @@ export function SegmentedControl<T extends string>({ segments, value, onChange, 
               if (!active) haptics.selection();
               onChange(segment.value);
             }}
-            className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-md ${active ? 'bg-surface' : ''}`}
-            style={{ minHeight: 38 }}
+            className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-xl px-2 ${active ? 'bg-surface' : ''}`}
+            style={[{ minHeight: 38 }, active ? lifted : null]}
           >
-            <AppText variant={active ? 'bodyStrong' : 'body'} tone={active ? 'fg' : 'muted'} numberOfLines={1}>
+            <AppText variant="bodyStrong" tone={active ? 'primary' : 'muted'} numberOfLines={1}>
               {segment.label}
             </AppText>
             {segment.badge ? (

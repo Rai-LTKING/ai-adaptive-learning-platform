@@ -1,9 +1,10 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { Search, X, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts, type Palette } from '@/theme/tokens';
+import { brandGradient, fonts, type Palette } from '@/theme/tokens';
 import { AppCard } from './AppCard';
 import { AppText } from './AppText';
 import { PressableScale } from './PressableScale';
@@ -21,7 +22,7 @@ export function useDebounced<T>(value: T, delay = 300): T {
 export function SearchBar({ value, onChangeText, placeholder = 'Tìm kiếm', label = 'Tìm kiếm' }: { value: string; onChangeText: (text: string) => void; placeholder?: string; label?: string }) {
   const { colors } = useTheme();
   return (
-    <View className="flex-row items-center gap-2 rounded-button border border-border bg-surface px-3" style={{ minHeight: 46 }}>
+    <View className="flex-row items-center gap-2 rounded-xl border border-border bg-surface px-3.5" style={{ minHeight: 46 }}>
       <Search size={18} color={colors.muted} />
       <TextInput
         accessibilityLabel={label}
@@ -59,46 +60,69 @@ export function SectionHeader({ title, actionLabel, onAction, className }: { tit
   );
 }
 
+const SOFT: Partial<Record<keyof Palette, keyof Palette>> = {
+  primary: 'primarySoft',
+  cyan: 'cyanSoft',
+  info: 'infoSoft',
+  violet: 'violetSoft',
+  success: 'successSoft',
+  warning: 'warningSoft',
+  danger: 'dangerSoft',
+};
+
+/** Ô màu nhạt chứa icon (web: w-12 h-12 rounded-xl bg-blue-50 text-blue-600). */
+export function IconTile({ icon: Icon, tone = 'primary', size = 44 }: { icon: LucideIcon; tone?: keyof Palette; size?: number }) {
+  const { colors } = useTheme();
+  return (
+    <View className="items-center justify-center rounded-xl" style={{ width: size, height: size, backgroundColor: colors[SOFT[tone] ?? 'subtle'] }}>
+      <Icon size={Math.round(size * 0.5)} color={colors[tone]} />
+    </View>
+  );
+}
+
+/** Thẻ KPI như web: nhãn chữ hoa nhỏ, số lớn đậm theo màu, icon trong ô màu nhạt bên phải. */
 export function StatTile({ label, value, icon: Icon, tone = 'primary', hint, onPress }: { label: string; value: string | number; icon?: LucideIcon; tone?: keyof Palette; hint?: string; onPress?: () => void }) {
   const { colors } = useTheme();
   return (
-    <AppCard onPress={onPress} className="flex-1 gap-2" accessibilityLabel={`${label}: ${value}`}>
-      <View className="flex-row items-center justify-between">
-        <AppText variant="caption" tone="muted" numberOfLines={1} className="flex-1">
+    <AppCard onPress={onPress} className="flex-1 flex-row items-center gap-2" accessibilityLabel={`${label}: ${value}`}>
+      <View className="flex-1 gap-0.5">
+        <AppText variant="label" tone="muted" numberOfLines={2}>
           {label}
         </AppText>
-        {Icon ? <Icon size={18} color={colors[tone]} /> : null}
-      </View>
-      <AppText variant="h1">{value}</AppText>
-      {hint ? (
-        <AppText variant="caption" tone="muted" numberOfLines={1}>
-          {hint}
+        <AppText variant="h1" style={{ color: colors[tone] }} numberOfLines={1} adjustsFontSizeToFit>
+          {value}
         </AppText>
-      ) : null}
+        {hint ? (
+          <AppText variant="caption" tone="muted" numberOfLines={1}>
+            {hint}
+          </AppText>
+        ) : null}
+      </View>
+      {Icon ? <IconTile icon={Icon} tone={tone} /> : null}
     </AppCard>
   );
 }
 
-/** Nút nổi (VD: mở AI Tutor). */
-export function Fab({ icon: Icon, label, onPress, tone = 'cyan' }: { icon: LucideIcon; label: string; onPress: () => void; tone?: keyof Palette }) {
+/** Nút nổi (VD: mở AI Tutor) — gradient thương hiệu có bóng màu như nút chính của web. */
+export function Fab({ icon: Icon, label, onPress, tone }: { icon: LucideIcon; label: string; onPress: () => void; tone?: keyof Palette }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <PressableScale
       accessibilityLabel={label}
       onPress={onPress}
-      className="absolute right-4 h-14 w-14 items-center justify-center rounded-full"
-      style={{
-        bottom: 16 + Math.max(0, insets.bottom - 8),
-        backgroundColor: colors[tone],
-        shadowColor: colors[tone],
-        shadowOpacity: 0.35,
-        shadowRadius: 12,
-        shadowOffset: { width: 0, height: 6 },
-        elevation: 6,
-      }}
+      className="absolute right-4 h-14 w-14 overflow-hidden rounded-2xl"
+      style={{ bottom: 16 + Math.max(0, insets.bottom - 8), shadowColor: '#4F46E5', shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6 }}
     >
-      <Icon size={24} color={colors.onPrimary} />
+      {tone ? (
+        <View className="flex-1 items-center justify-center" style={{ backgroundColor: colors[tone] }}>
+          <Icon size={24} color="#FFFFFF" />
+        </View>
+      ) : (
+        <LinearGradient colors={brandGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon size={24} color="#FFFFFF" />
+        </LinearGradient>
+      )}
     </PressableScale>
   );
 }

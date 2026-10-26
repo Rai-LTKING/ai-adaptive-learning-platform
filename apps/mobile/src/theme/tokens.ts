@@ -10,6 +10,8 @@ export interface Palette {
   bg: string;
   surface: string;
   elevated: string;
+  /** Nền nhạt thứ cấp (web: slate-100) — nền segmented control, thanh tiến độ. */
+  subtle: string;
   border: string;
   fg: string;
   fg2: string;
@@ -17,9 +19,15 @@ export interface Palette {
   primary: string;
   primarySoft: string;
   onPrimary: string;
+  /** Màu "đậm" cho tab/chip đang chọn (web: bg-slate-900 text-white). */
+  ink: string;
+  onInk: string;
   violet: string;
+  violetSoft: string;
   cyan: string;
   cyanSoft: string;
+  info: string;
+  infoSoft: string;
   success: string;
   successSoft: string;
   warning: string;
@@ -29,11 +37,13 @@ export interface Palette {
   overlay: string;
 }
 
+/** Bảng màu khớp Tailwind của web (slate + brand indigo #4f46e5); bản tối giữ cùng tông slate. */
 export const palettes: Record<ColorScheme, Palette> = {
   light: {
     bg: '#F8FAFC',
     surface: '#FFFFFF',
     elevated: '#FFFFFF',
+    subtle: '#F1F5F9',
     border: '#E2E8F0',
     fg: '#0F172A',
     fg2: '#475569',
@@ -41,46 +51,63 @@ export const palettes: Record<ColorScheme, Palette> = {
     primary: '#4F46E5',
     primarySoft: '#EEF2FF',
     onPrimary: '#FFFFFF',
+    ink: '#0F172A',
+    onInk: '#FFFFFF',
     violet: '#7C3AED',
+    violetSoft: '#F5F3FF',
     cyan: '#0891B2',
     cyanSoft: '#ECFEFF',
+    info: '#2563EB',
+    infoSoft: '#EFF6FF',
     success: '#059669',
     successSoft: '#ECFDF5',
-    warning: '#B45309',
+    warning: '#D97706',
     warningSoft: '#FFFBEB',
-    danger: '#E11D48',
-    dangerSoft: '#FFF1F2',
+    danger: '#DC2626',
+    dangerSoft: '#FEF2F2',
     overlay: '#0F172A',
   },
   dark: {
-    bg: '#0B0F17',
+    bg: '#0B1120',
     surface: '#111827',
-    elevated: '#1F2937',
-    border: '#374151',
-    fg: '#F9FAFB',
+    elevated: '#1E293B',
+    subtle: '#1E293B',
+    border: '#334155',
+    fg: '#F8FAFC',
     fg2: '#CBD5E1',
-    muted: '#9CA3AF',
+    muted: '#94A3B8',
     primary: '#818CF8',
     primarySoft: '#1E1B4B',
-    onPrimary: '#0B0F17',
+    onPrimary: '#0B1120',
+    ink: '#E2E8F0',
+    onInk: '#0F172A',
     violet: '#A78BFA',
+    violetSoft: '#2E1065',
     cyan: '#22D3EE',
     cyanSoft: '#083344',
+    info: '#60A5FA',
+    infoSoft: '#172554',
     success: '#34D399',
     successSoft: '#052E25',
     warning: '#FBBF24',
     warningSoft: '#3A2A05',
-    danger: '#FB7185',
-    dangerSoft: '#3B0A14',
+    danger: '#F87171',
+    dangerSoft: '#3B0A0A',
     overlay: '#000000',
   },
 };
+
+/** Gradient thương hiệu dùng chung 2 chế độ (web: from-brand-600 via-indigo-600 to-indigo-700). */
+export const brandGradient = ['#4F46E5', '#4F46E5', '#4338CA'] as const;
+/** Banner chào mừng (web: from-brand-700 via-indigo-700 to-slate-900). */
+export const heroGradient = ['#4338CA', '#4338CA', '#0F172A'] as const;
 
 /** Tên biến CSS ứng với từng token (dùng trong tailwind.config.js). */
 export const CSS_VAR: Record<keyof Palette, string> = {
   bg: '--c-bg',
   surface: '--c-surface',
   elevated: '--c-elevated',
+  subtle: '--c-subtle',
   border: '--c-border',
   fg: '--c-fg',
   fg2: '--c-fg2',
@@ -88,9 +115,14 @@ export const CSS_VAR: Record<keyof Palette, string> = {
   primary: '--c-primary',
   primarySoft: '--c-primary-soft',
   onPrimary: '--c-on-primary',
+  ink: '--c-ink',
+  onInk: '--c-on-ink',
   violet: '--c-violet',
+  violetSoft: '--c-violet-soft',
   cyan: '--c-cyan',
   cyanSoft: '--c-cyan-soft',
+  info: '--c-info',
+  infoSoft: '--c-info-soft',
   success: '--c-success',
   successSoft: '--c-success-soft',
   warning: '--c-warning',
@@ -118,26 +150,29 @@ export function cssVariables(scheme: ColorScheme): Record<string, string> {
 /** Lưới 4px. */
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 } as const;
 
-export const radius = { sm: 8, md: 12, button: 14, card: 16, sheet: 24, pill: 999 } as const;
+export const radius = { sm: 8, md: 12, button: 12, card: 20, sheet: 28, pill: 999 } as const;
 
 export const fonts = {
   regular: 'BeVietnamPro_400Regular',
   medium: 'BeVietnamPro_500Medium',
   semibold: 'BeVietnamPro_600SemiBold',
   bold: 'BeVietnamPro_700Bold',
+  extrabold: 'BeVietnamPro_800ExtraBold',
+  black: 'BeVietnamPro_900Black',
 } as const;
 
 export type TextVariant = 'display' | 'h1' | 'h2' | 'bodyL' | 'body' | 'bodyStrong' | 'caption' | 'label' | 'mono';
 
 export const typography: Record<TextVariant, { fontFamily: string; fontSize: number; lineHeight: number; letterSpacing?: number }> = {
-  display: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 38 },
-  h1: { fontFamily: fonts.semibold, fontSize: 22, lineHeight: 31 },
-  h2: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 26 },
-  bodyL: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 24 },
+  // Giống web: tiêu đề font-black/extrabold, nhãn chữ hoa giãn chữ (uppercase tracking-wider).
+  display: { fontFamily: fonts.black, fontSize: 28, lineHeight: 38, letterSpacing: -0.4 },
+  h1: { fontFamily: fonts.black, fontSize: 22, lineHeight: 31, letterSpacing: -0.3 },
+  h2: { fontFamily: fonts.extrabold, fontSize: 17, lineHeight: 25, letterSpacing: -0.2 },
+  bodyL: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 24 },
   body: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21 },
-  bodyStrong: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 21 },
+  bodyStrong: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 21 },
   caption: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 17 },
-  label: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, letterSpacing: 0.3 },
+  label: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 16, letterSpacing: 0.8 },
   mono: { fontFamily: 'monospace', fontSize: 13, lineHeight: 19 },
 };
 

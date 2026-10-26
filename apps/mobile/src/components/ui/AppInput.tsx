@@ -34,7 +34,7 @@ export const AppInput = forwardRef<TextInputRef, AppInputProps>(function AppInpu
         {label}
       </AppText>
       <View
-        className={`flex-row items-center gap-2 rounded-button border bg-surface px-3 ${borderClass} ${editable ? '' : 'opacity-60'}`}
+        className={`flex-row items-center gap-2 rounded-xl border bg-surface px-3.5 ${borderClass} ${editable ? '' : 'opacity-60'}`}
         style={{ minHeight: multiline ? 112 : 48, borderWidth: focused || error ? 1.5 : 1 }}
       >
         {Icon ? <Icon size={18} color={error ? colors.danger : focused ? colors.primary : colors.muted} /> : null}

@@ -7,6 +7,7 @@ import { ApiError, classifyAuthFailure, errorMessage, lockReasonOf, SESSION_EXPI
 import { homeHref, isPendingInstructor, roleGroup } from '@/lib/roles';
 import { mockQuery } from '@/mocks/runtime';
 import { useDevStore } from '@/stores/dev';
+import { usePrefs } from '@/stores/prefs';
 import { resolveScheme } from '@/theme/ThemeProvider';
 import { cssVariables, hexToRgbTriplet, palettes } from '@/theme/tokens';
 
@@ -21,7 +22,13 @@ describe('design tokens', () => {
     const dark = cssVariables('dark');
     expect(Object.keys(light)).toHaveLength(Object.keys(palettes.light).length);
     expect(light['--c-bg']).toBe('248 250 252');
-    expect(dark['--c-bg']).toBe('11 15 23');
+    expect(dark['--c-bg']).toBe('11 17 32');
+    // Bảng màu sáng khớp Tailwind của web: nền slate-50, chữ slate-900, brand-600.
+    expect(palettes.light).toMatchObject({ bg: '#F8FAFC', fg: '#0F172A', primary: '#4F46E5', border: '#E2E8F0' });
+  });
+
+  it('defaults to the light theme like the web app', () => {
+    expect(usePrefs.getState().theme).toBe('light');
   });
 
   it('follows the system scheme unless the user picked one', () => {

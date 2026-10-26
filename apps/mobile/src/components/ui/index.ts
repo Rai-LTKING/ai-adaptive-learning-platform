@@ -6,6 +6,7 @@ export * from './Avatar';
 export * from './Badge';
 export * from './BottomSheet';
 export * from './Chip';
+export * from './HeroBanner';
 export * from './ConfirmSheet';
 export * from './IconButton';
 export * from './ListItem';

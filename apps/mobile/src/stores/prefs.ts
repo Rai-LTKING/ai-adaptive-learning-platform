@@ -19,7 +19,8 @@ interface PrefsState {
 export const usePrefs = create<PrefsState>()(
   persist(
     (set) => ({
-      theme: 'system',
+      // Mặc định Sáng như bản web; người dùng đổi Tối/Tự động trong tab Tôi hoặc nút ☀️/🌙 ở đầu trang.
+      theme: 'light',
       onboardingSeen: false,
       biometricEnabled: false,
       pushEnabled: true,
@@ -28,6 +29,15 @@ export const usePrefs = create<PrefsState>()(
       setBiometricEnabled: (biometricEnabled) => set({ biometricEnabled }),
       setPushEnabled: (pushEnabled) => set({ pushEnabled }),
     }),
-    { name: 'smartlms.prefs', storage: createJSONStorage(() => AsyncStorage) },
+    {
+      name: 'smartlms.prefs',
+      storage: createJSONStorage(() => AsyncStorage),
+      // v1: đổi mặc định từ "theo hệ thống" sang "Sáng" cho người đã cài bản cũ.
+      version: 1,
+      migrate: (persisted, version) => {
+        const state = (persisted ?? {}) as Partial<PrefsState>;
+        return (version < 1 ? { ...state, theme: 'light' } : state) as PrefsState;
+      },
+    },
   ),
 );

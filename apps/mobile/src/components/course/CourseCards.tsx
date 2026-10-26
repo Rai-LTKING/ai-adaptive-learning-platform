@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BookOpen, Users } from 'lucide-react-native';
+import { ArrowRight, BookOpen, Users } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppText, Badge, PressableScale, ProgressBar } from '@/components/ui';
 import { LEVEL_LABEL } from '@/services/courses';
 import { useTheme } from '@/theme/ThemeProvider';
+import { fonts } from '@/theme/tokens';
 import type { Course } from '@/types/domain';
 
 const FALLBACKS = [
@@ -35,26 +36,57 @@ export function CourseCover({ course, height = 120, radius = 14 }: { course: Pic
   );
 }
 
-/** Thẻ ngang "Đang học" trên trang chủ. */
-export function ContinueCourseCard({ course, progress, onPress, width = 260 }: { course: Course; progress: number; onPress: () => void; width?: number }) {
+/** Nhãn cấp độ nền tối trên ảnh bìa (web: bg-slate-900/80 text-white uppercase). */
+function LevelPill({ level }: { level: Course['level'] }) {
   return (
-    <PressableScale accessibilityLabel={`${course.title}, hoàn thành ${Math.round(progress)}%`} onPress={onPress} className="rounded-card border border-border bg-surface p-3" style={{ width }}>
-      <CourseCover course={course} height={110} />
-      <AppText variant="bodyStrong" numberOfLines={2} className="mt-3" style={{ minHeight: 42 }}>
-        {course.title}
+    <View className="absolute right-2.5 top-2.5 rounded-full px-2.5 py-1" style={{ backgroundColor: 'rgba(15,23,42,0.8)' }}>
+      <AppText variant="caption" tone="white" style={{ fontFamily: fonts.extrabold, fontSize: 10, lineHeight: 13, letterSpacing: 0.6, textTransform: 'uppercase' }}>
+        {LEVEL_LABEL[level]}
       </AppText>
-      <AppText variant="caption" tone="muted" numberOfLines={1}>
-        {course.instructor.full_name}
-      </AppText>
-      <View className="mt-3 gap-1.5">
-        <ProgressBar value={progress} height={6} />
-        <View className="flex-row justify-between">
-          <AppText variant="caption" tone="muted">
-            Hoàn thành
+    </View>
+  );
+}
+
+/** Thẻ "Đang học" — bố cục giống thẻ khóa học trên bảng điều khiển web. */
+export function ContinueCourseCard({ course, progress, onPress, width = 270 }: { course: Course; progress: number; onPress: () => void; width?: number }) {
+  const { colors, scheme } = useTheme();
+  return (
+    <PressableScale
+      accessibilityLabel={`${course.title}, hoàn thành ${Math.round(progress)}%`}
+      onPress={onPress}
+      className="overflow-hidden rounded-3xl border border-border bg-surface"
+      style={[{ width }, scheme === 'light' ? { shadowColor: '#0F172A', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 } : null]}
+    >
+      <View>
+        <CourseCover course={course} height={130} radius={0} />
+        <LevelPill level={course.level} />
+      </View>
+      <View className="gap-2 p-4">
+        <AppText variant="caption" tone="muted" numberOfLines={1}>
+          <AppText variant="caption" tone="fg2" style={{ fontFamily: fonts.semibold }}>
+            Giảng viên:{' '}
           </AppText>
-          <AppText variant="caption" tone="primary">
-            {Math.round(progress)}%
+          {course.instructor.full_name}
+        </AppText>
+        <AppText variant="bodyStrong" numberOfLines={2} style={{ minHeight: 42, fontSize: 15 }}>
+          {course.title}
+        </AppText>
+        <View className="gap-1.5">
+          <View className="flex-row justify-between">
+            <AppText variant="caption" tone="fg2" style={{ fontFamily: fonts.bold }}>
+              Tiến độ hoàn thành
+            </AppText>
+            <AppText variant="caption" tone="primary" style={{ fontFamily: fonts.bold }}>
+              {Math.round(progress)}%
+            </AppText>
+          </View>
+          <ProgressBar value={progress} height={8} />
+        </View>
+        <View className="mt-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-border bg-bg py-2.5">
+          <AppText variant="caption" tone="fg" style={{ fontFamily: fonts.bold }}>
+            Tiếp tục học tập
           </AppText>
+          <ArrowRight size={14} color={colors.fg} />
         </View>
       </View>
     </PressableScale>
@@ -65,9 +97,9 @@ export function ContinueCourseCard({ course, progress, onPress, width = 260 }: {
 export function CourseListCard({ course, progress, onPress }: { course: Course; progress?: number; onPress: () => void }) {
   const { colors } = useTheme();
   return (
-    <PressableScale accessibilityLabel={course.title} onPress={onPress} className="flex-row gap-3 rounded-card border border-border bg-surface p-3">
-      <View style={{ width: 96 }}>
-        <CourseCover course={course} height={96} radius={12} />
+    <PressableScale accessibilityLabel={course.title} onPress={onPress} className="flex-row gap-3 rounded-2xl border border-border bg-surface p-3">
+      <View style={{ width: 104 }}>
+        <CourseCover course={course} height={96} radius={14} />
       </View>
       <View className="flex-1 justify-between gap-1">
         <View className="gap-1">
@@ -87,7 +119,7 @@ export function CourseListCard({ course, progress, onPress }: { course: Course; 
           </View>
         ) : (
           <View className="flex-row flex-wrap items-center gap-2">
-            <Badge label={LEVEL_LABEL[course.level]} tone="primary" />
+            <Badge label={LEVEL_LABEL[course.level]} tone="info" />
             <View className="flex-row items-center gap-1">
               <BookOpen size={12} color={colors.muted} />
               <AppText variant="caption" tone="muted">

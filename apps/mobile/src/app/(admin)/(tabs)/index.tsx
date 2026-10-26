@@ -2,20 +2,22 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { Activity, BookOpen, CircleCheck, CircleX, GraduationCap, RefreshCw, UserCheck, Users } from 'lucide-react-native';
 import { RefreshControl, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LineChart } from '@/components/charts/Charts';
 import { NotificationBell } from '@/components/shell/NotificationBell';
-import { AppCard, AppText, Badge, Divider, ErrorState, Header, IconButton, OfflineBanner, Skeleton, SkeletonDashboard, StatTile } from '@/components/ui';
+import { ThemeToggle } from '@/components/shell/ThemeToggle';
+import { AppCard, AppText, Badge, Divider, ErrorState, HeroBanner, HeroPill, IconButton, OfflineBanner, Skeleton, SkeletonDashboard, StatTile } from '@/components/ui';
 import { compactNumber, countByStatus } from '@/lib/admin';
 import { errorMessage } from '@/lib/api/errors';
+import { firstName } from '@/lib/format';
 import { qk } from '@/lib/query-keys';
 import { systemAdminService, usersAdminService } from '@/services/admin';
+import { useAuth } from '@/stores/auth';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function AdminOverviewScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const user = useAuth((s) => s.user);
   const overview = useQuery({ queryKey: qk.adminOverview, queryFn: systemAdminService.overview });
   const users = useQuery({ queryKey: qk.adminUsers, queryFn: usersAdminService.list });
   const health = useQuery({ queryKey: qk.health, queryFn: systemAdminService.health, refetchInterval: 60_000 });
@@ -24,9 +26,7 @@ export default function AdminOverviewScreen() {
   const totalUsers = o ? Object.values(o.users).reduce((s, n) => s + (n ?? 0), 0) : 0;
 
   return (
-    <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
-      <Header title="Quản trị hệ thống" large right={<NotificationBell />} />
-      <OfflineBanner />
+    <View className="flex-1 bg-bg">
       <ScrollView
         contentContainerClassName="gap-5 pb-10"
         refreshControl={
@@ -41,6 +41,22 @@ export default function AdminOverviewScreen() {
           />
         }
       >
+        <HeroBanner
+          name={user?.full_name}
+          avatarUrl={user?.avatar_url}
+          overlap={o ? 28 : 0}
+          pills={<HeroPill label="Quản trị hệ thống" />}
+          title={`Xin chào, ${firstName(user?.full_name) || 'Quản trị viên'}! 👋`}
+          subtitle="Theo dõi người dùng, khóa học, AI và tình trạng các dịch vụ."
+          right={
+            <>
+              <ThemeToggle onDark />
+              <NotificationBell onDark />
+            </>
+          }
+        />
+        <OfflineBanner />
+        <View className="gap-5" style={{ marginTop: o ? -48 : 0 }}>
         {overview.isPending ? (
           <SkeletonDashboard />
         ) : overview.isError && !o ? (
@@ -49,7 +65,7 @@ export default function AdminOverviewScreen() {
           <>
             <View className="gap-3 px-4">
               <View className="flex-row gap-3">
-                <StatTile label="Người dùng" value={compactNumber(totalUsers)} icon={Users} hint={`${o.users.STUDENT ?? 0} SV · ${o.users.INSTRUCTOR ?? 0} GV`} onPress={() => router.push('/(admin)/(tabs)/users')} />
+                <StatTile label="Người dùng" value={compactNumber(totalUsers)} icon={Users} tone="info" hint={`${o.users.STUDENT ?? 0} SV · ${o.users.INSTRUCTOR ?? 0} GV`} onPress={() => router.push('/(admin)/(tabs)/users')} />
                 <StatTile label="Hoạt động 7 ngày" value={compactNumber(o.active_users_7d)} icon={Activity} tone="success" hint={totalUsers ? `${Math.round((o.active_users_7d / totalUsers) * 100)}% người dùng` : undefined} />
               </View>
               <View className="flex-row gap-3">
@@ -125,6 +141,7 @@ export default function AdminOverviewScreen() {
               ))}
             </AppCard>
           )}
+        </View>
         </View>
       </ScrollView>
     </View>

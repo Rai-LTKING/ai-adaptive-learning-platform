@@ -3,10 +3,10 @@ import { useRouter } from 'expo-router';
 import { Activity, CalendarPlus, CalendarRange, ClipboardCheck, Library, MessagesSquare, ShieldAlert, Users, type LucideIcon } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityRow, CourseChips, RiskStudentCard } from '@/components/instructor/InstructorParts';
 import { NotificationBell } from '@/components/shell/NotificationBell';
-import { AppCard, AppText, Avatar, EmptyState, ErrorState, OfflineBanner, PressableScale, SectionHeader, Skeleton, SkeletonDashboard, StatTile } from '@/components/ui';
+import { ThemeToggle } from '@/components/shell/ThemeToggle';
+import { AppCard, AppText, EmptyState, ErrorState, HeroBanner, HeroPill, OfflineBanner, PressableScale, SectionHeader, Skeleton, SkeletonDashboard, StatTile } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { firstName, greeting } from '@/lib/format';
 import { gradingQueue, sortByRisk, summarizeOverview } from '@/lib/instructor';
@@ -29,7 +29,6 @@ function QuickAction({ icon: Icon, label, onPress, tone }: { icon: LucideIcon; l
 
 export default function InstructorOverview() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const user = useAuth((s) => s.user);
   const [feedCourse, setFeedCourse] = useState<string | null>(null);
@@ -52,23 +51,32 @@ export default function InstructorOverview() {
     void feed.refetch();
   };
 
+  const ready = (overview.data ?? []).length > 0;
+
   return (
-    <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
-      <View className="flex-row items-center gap-3 px-4 py-2">
-        <Avatar name={user?.full_name} uri={user?.avatar_url} size={40} />
-        <View className="flex-1">
-          <AppText variant="caption" tone="muted">
-            {greeting()}
-          </AppText>
-          <AppText variant="h2" numberOfLines={1}>
-            {user?.academic_title ? `${user.academic_title} ` : ''}
-            {firstName(user?.full_name)}
-          </AppText>
-        </View>
-        <NotificationBell />
-      </View>
-      <OfflineBanner />
-      <ScrollView contentContainerClassName="gap-6 pb-10" refreshControl={<RefreshControl refreshing={overview.isRefetching} onRefresh={refresh} tintColor={colors.primary} />}>
+    <View className="flex-1 bg-bg">
+      <ScrollView contentContainerClassName="pb-10" refreshControl={<RefreshControl refreshing={overview.isRefetching} onRefresh={refresh} tintColor={colors.primary} />}>
+        <HeroBanner
+          name={user?.full_name}
+          avatarUrl={user?.avatar_url}
+          overlap={ready ? 28 : 0}
+          pills={
+            <>
+              <HeroPill label="Cổng giảng viên" />
+              {user?.instructor_code ? <HeroPill mono label={`Mã GV: ${user.instructor_code}`} /> : null}
+            </>
+          }
+          title={`Xin chào, ${user?.academic_title ? `${user.academic_title} ` : ''}${firstName(user?.full_name)}! 👋`}
+          subtitle={`${greeting()} • Theo dõi lớp học, chấm bài và hỗ trợ sinh viên kịp thời.`}
+          right={
+            <>
+              <ThemeToggle onDark />
+              <NotificationBell onDark />
+            </>
+          }
+        />
+        <OfflineBanner />
+        <View className="gap-6" style={{ marginTop: ready ? -28 : 16 }}>
         {overview.isPending ? (
           <SkeletonDashboard />
         ) : overview.isError && !overview.data ? (
@@ -80,7 +88,7 @@ export default function InstructorOverview() {
             <View className="gap-3 px-4">
               <View className="flex-row gap-3">
                 <StatTile label="Khóa đang mở" value={summary.activeCourses} icon={Library} onPress={() => router.push('/(instructor)/(tabs)/courses')} />
-                <StatTile label="Sinh viên" value={summary.students} icon={Users} tone="cyan" />
+                <StatTile label="Sinh viên" value={summary.students} icon={Users} tone="info" />
               </View>
               <View className="flex-row gap-3">
                 <StatTile label="Bài chờ chấm" value={work.some((q) => q.isPending) ? '…' : pending} icon={ClipboardCheck} tone="warning" onPress={() => router.push('/(instructor)/(tabs)/grading')} />
@@ -144,6 +152,7 @@ export default function InstructorOverview() {
             </View>
           </>
         )}
+        </View>
       </ScrollView>
     </View>
   );

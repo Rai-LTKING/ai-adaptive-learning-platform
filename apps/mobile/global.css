@@ -2,26 +2,31 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Light fallback; ThemeProvider overrides these per colour scheme. */
+/* Light fallback (khớp web); ThemeProvider ghi đè theo chế độ sáng/tối. */
 :root {
   --c-bg: 248 250 252;
   --c-surface: 255 255 255;
   --c-elevated: 255 255 255;
+  --c-subtle: 241 245 249;
   --c-border: 226 232 240;
   --c-fg: 15 23 42;
-  --c-fg2: 71 85 105;
   --c-muted: 100 116 139;
   --c-primary: 79 70 229;
   --c-primary-soft: 238 242 255;
   --c-on-primary: 255 255 255;
+  --c-ink: 15 23 42;
+  --c-on-ink: 255 255 255;
   --c-violet: 124 58 237;
+  --c-violet-soft: 245 243 255;
   --c-cyan: 8 145 178;
   --c-cyan-soft: 236 254 255;
+  --c-info: 37 99 235;
+  --c-info-soft: 239 246 255;
   --c-success: 5 150 105;
   --c-success-soft: 236 253 245;
-  --c-warning: 180 83 9;
+  --c-warning: 217 119 6;
   --c-warning-soft: 255 251 235;
-  --c-danger: 225 29 72;
-  --c-danger-soft: 255 241 242;
+  --c-danger: 220 38 38;
+  --c-danger-soft: 254 242 242;
   --c-overlay: 15 23 42;
 }

@@ -187,7 +187,7 @@ export function CollabHome({ back }: { back?: boolean }) {
         />
       )}
 
-      {segment === 'chats' ? <Fab icon={MessageSquarePlus} label="Tin nhắn mới" tone="primary" onPress={() => setComposeOpen(true)} /> : null}
+      {segment === 'chats' ? <Fab icon={MessageSquarePlus} label="Tin nhắn mới" onPress={() => setComposeOpen(true)} /> : null}
 
       <BottomSheet visible={!!menu} onClose={() => setMenu(null)} title={menu ? conversationName(menu) : undefined}>
         {menu ? (

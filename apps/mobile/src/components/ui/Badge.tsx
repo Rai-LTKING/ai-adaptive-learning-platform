@@ -1,19 +1,24 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
-import type { Palette } from '@/theme/tokens';
+import { fonts, type Palette } from '@/theme/tokens';
 import { AppText, type TextTone } from './AppText';
 
-export type BadgeTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'cyan';
+export type BadgeTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'cyan' | 'info' | 'violet';
 
 const TONES: Record<BadgeTone, { box: string; text: TextTone; icon: keyof Palette }> = {
-  neutral: { box: 'bg-bg border border-border', text: 'fg2', icon: 'fg2' },
+  neutral: { box: 'bg-subtle', text: 'fg2', icon: 'fg2' },
   primary: { box: 'bg-primary-soft', text: 'primary', icon: 'primary' },
   success: { box: 'bg-success-soft', text: 'success', icon: 'success' },
   warning: { box: 'bg-warning-soft', text: 'warning', icon: 'warning' },
   danger: { box: 'bg-danger-soft', text: 'danger', icon: 'danger' },
   cyan: { box: 'bg-cyan-soft', text: 'cyan', icon: 'cyan' },
+  info: { box: 'bg-info-soft', text: 'info', icon: 'info' },
+  violet: { box: 'bg-violet-soft', text: 'violet', icon: 'violet' },
 };
+
+/** Nhãn trạng thái kiểu web: chữ hoa, rất đậm, giãn chữ. */
+const BADGE_TEXT = { fontFamily: fonts.black, fontSize: 10, lineHeight: 16, letterSpacing: 0.6, textTransform: 'uppercase' } as const;
 
 export interface BadgeProps {
   label: string;
@@ -27,9 +32,9 @@ export function Badge({ label, tone = 'neutral', icon: Icon, className }: BadgeP
   const { colors } = useTheme();
   const t = TONES[tone];
   return (
-    <View className={`flex-row items-center gap-1 self-start rounded-full px-2.5 py-1 ${t.box} ${className ?? ''}`}>
+    <View className={`flex-row items-center gap-1 self-start rounded-full px-2.5 py-0.5 ${t.box} ${className ?? ''}`}>
       {Icon ? <Icon size={12} color={colors[t.icon]} /> : null}
-      <AppText variant="caption" tone={t.text} numberOfLines={1}>
+      <AppText variant="caption" tone={t.text} numberOfLines={1} style={BADGE_TEXT}>
         {label}
       </AppText>
     </View>

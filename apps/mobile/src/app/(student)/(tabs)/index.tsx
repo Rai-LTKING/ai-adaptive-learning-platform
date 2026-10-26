@@ -1,27 +1,29 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Bot, Compass, Flame, Sparkles, Timer } from 'lucide-react-native';
+import { BookOpen, Bot, CheckCircle2, Clock, Compass, Flame, Sparkles, Timer, TrendingUp } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { FlatList, RefreshControl, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AgendaRow, eventHref } from '@/components/calendar/AgendaRow';
 import { ContinueCourseCard } from '@/components/course/CourseCards';
 import { NotificationBell } from '@/components/shell/NotificationBell';
+import { ThemeToggle } from '@/components/shell/ThemeToggle';
 import { ActiveQuizBanner } from '@/components/student/ActiveQuizBanner';
 import { HeroAction } from '@/components/student/HeroAction';
 import {
   AppCard,
   AppText,
-  Avatar,
   EmptyState,
   ErrorState,
   Fab,
+  HeroBanner,
+  HeroPill,
   OfflineBanner,
   ProgressRing,
   QueryView,
   SectionHeader,
   Skeleton,
   SkeletonDashboard,
+  StatTile,
   useToast,
 } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
@@ -36,7 +38,6 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 export default function StudentHome() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const toast = useToast();
   const queryClient = useQueryClient();
   const { colors } = useTheme();
@@ -74,22 +75,47 @@ export default function StudentHome() {
     void queryClient.invalidateQueries({ queryKey: qk.analyticsMe });
   };
 
+  const enrolled = courses.data ?? [];
+  const completedCount = enrolled.filter((e) => e.status === 'COMPLETED' || e.progress_percentage >= 100).length;
+  const avgProgress = enrolled.length ? Math.round(enrolled.reduce((sum, e) => sum + e.progress_percentage, 0) / enrolled.length) : 0;
+  const ready = !!courses.data && enrolled.length > 0;
+
   return (
-    <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
-      <View className="flex-row items-center gap-3 px-4" style={{ minHeight: 60 }}>
-        <Avatar name={user?.full_name} uri={user?.avatar_url} size={40} />
-        <View className="flex-1">
-          <AppText variant="caption" tone="muted">
-            {greeting(now)}
-          </AppText>
-          <AppText variant="h2" numberOfLines={1}>
-            {firstName(user?.full_name)} 👋
-          </AppText>
-        </View>
-        <NotificationBell />
-      </View>
-      <OfflineBanner />
-      <ScrollView contentContainerClassName="pb-28 gap-6" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}>
+    <View className="flex-1 bg-bg">
+      <ScrollView contentContainerClassName="pb-28" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}>
+        <HeroBanner
+          name={user?.full_name}
+          avatarUrl={user?.avatar_url}
+          overlap={ready ? 28 : 0}
+          pills={
+            <>
+              <HeroPill label="Cổng sinh viên" />
+              {user?.student_code ? <HeroPill mono label={`MSSV: ${user.student_code}`} /> : null}
+            </>
+          }
+          title={`Xin chào, ${firstName(user?.full_name)}! 👋`}
+          subtitle={`${greeting(now)} • Chúc bạn một ngày học tập hiệu quả!`}
+          right={
+            <>
+              <ThemeToggle onDark />
+              <NotificationBell onDark />
+            </>
+          }
+        />
+        <OfflineBanner />
+        <View className="gap-6" style={{ marginTop: ready ? -28 : 16 }}>
+        {ready ? (
+          <View className="gap-3 px-4">
+            <View className="flex-row gap-3">
+              <StatTile label="Khóa đã đăng ký" value={enrolled.length} icon={BookOpen} tone="info" onPress={() => router.push('/(student)/(tabs)/courses')} />
+              <StatTile label="Đang học" value={enrolled.length - completedCount} icon={Clock} tone="warning" />
+            </View>
+            <View className="flex-row gap-3">
+              <StatTile label="Hoàn thành" value={completedCount} icon={CheckCircle2} tone="success" />
+              <StatTile label="Tiến độ TB" value={`${avgProgress}%`} icon={TrendingUp} tone="primary" onPress={() => router.push('/analytics')} />
+            </View>
+          </View>
+        ) : null}
         {courses.isPending ? (
           <SkeletonDashboard />
         ) : courses.isError && !courses.data ? (
@@ -190,6 +216,7 @@ export default function StudentHome() {
             </View>
           </>
         )}
+        </View>
       </ScrollView>
       <Fab icon={Bot} label="Mở trợ lý học tập AI" onPress={() => router.push('/tutor')} />
     </View>

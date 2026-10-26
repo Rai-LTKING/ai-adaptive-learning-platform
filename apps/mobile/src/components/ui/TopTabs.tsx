@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, View } from 'react-native';
 import { haptics } from '@/lib/haptics';
+import { fonts } from '@/theme/tokens';
 import { AppText } from './AppText';
 
 export interface TopTab<T extends string> {
@@ -7,11 +8,11 @@ export interface TopTab<T extends string> {
   label: string;
 }
 
-/** Thanh tab ngang có gạch chân (dùng trong chi tiết khóa học, bài học...). */
+/** Thanh tab dạng viên thuốc như bảng điều khiển web: tab đang chọn nền đậm (slate-900), còn lại thẻ trắng có viền. */
 export function TopTabs<T extends string>({ tabs, value, onChange }: { tabs: TopTab<T>[]; value: T; onChange: (value: T) => void }) {
   return (
-    <View className="border-b border-border bg-surface">
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12 }} accessibilityRole="tablist">
+    <View className="border-b border-border bg-bg">
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 10, gap: 8 }} accessibilityRole="tablist">
         {tabs.map((tab) => {
           const active = tab.value === value;
           return (
@@ -23,13 +24,12 @@ export function TopTabs<T extends string>({ tabs, value, onChange }: { tabs: Top
                 if (!active) haptics.selection();
                 onChange(tab.value);
               }}
-              className="items-center px-3"
-              style={{ minHeight: 46, justifyContent: 'center' }}
+              className={`items-center justify-center rounded-2xl px-4 ${active ? 'bg-ink' : 'border border-border bg-surface'}`}
+              style={{ minHeight: 40 }}
             >
-              <AppText variant={active ? 'bodyStrong' : 'body'} tone={active ? 'primary' : 'muted'}>
+              <AppText variant="caption" tone={active ? 'onInk' : 'fg2'} style={{ fontFamily: fonts.extrabold }}>
                 {tab.label}
               </AppText>
-              <View className={`absolute bottom-0 left-2 right-2 h-0.5 rounded-full ${active ? 'bg-primary' : 'bg-transparent'}`} />
             </Pressable>
           );
         })}

@@ -16,9 +16,11 @@ export interface IconButtonProps {
   badge?: number;
   disabled?: boolean;
   testID?: string;
+  /** Màu cố định (VD: icon trắng trên banner gradient, ở cả hai chế độ). */
+  color?: string;
 }
 
-export function IconButton({ icon: Icon, label, onPress, tone = 'fg', variant = 'plain', size = 22, badge, disabled, testID }: IconButtonProps) {
+export function IconButton({ icon: Icon, label, onPress, tone = 'fg', variant = 'plain', size = 22, badge, disabled, testID, color }: IconButtonProps) {
   const { colors } = useTheme();
   const box = variant === 'surface' ? 'bg-surface border border-border' : variant === 'soft' ? 'bg-primary-soft' : '';
   return (
@@ -30,10 +32,10 @@ export function IconButton({ icon: Icon, label, onPress, tone = 'fg', variant = 
       hitSlop={6}
       className={`h-11 w-11 items-center justify-center rounded-full ${box} ${disabled ? 'opacity-40' : ''}`}
     >
-      <Icon size={size} color={colors[tone]} />
+      <Icon size={size} color={color ?? colors[tone]} />
       {badge ? (
         <View className="absolute right-0.5 top-0.5 min-w-[18px] items-center rounded-full bg-danger px-1">
-          <AppText variant="caption" tone="onPrimary" style={{ fontSize: 10, lineHeight: 16 }}>
+          <AppText variant="caption" tone="white" style={{ fontSize: 10, lineHeight: 16 }}>
             {badge > 99 ? '99+' : badge}
           </AppText>
         </View>

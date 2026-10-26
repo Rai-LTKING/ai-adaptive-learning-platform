@@ -7,6 +7,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from './AppText';
 import { IconButton } from './IconButton';
 import { OfflineBanner } from './OfflineBanner';
+import { ThemeToggle } from '@/components/shell/ThemeToggle';
 
 export interface HeaderProps {
   title?: string;
@@ -22,7 +23,7 @@ export interface HeaderProps {
 export function Header({ title, subtitle, back, onBack, right, large }: HeaderProps) {
   const router = useRouter();
   return (
-    <View className="flex-row items-center gap-1 bg-bg px-2" style={{ minHeight: 56 }}>
+    <View className={`flex-row items-center gap-1 px-2 ${large ? 'bg-bg' : 'border-b border-border bg-surface'}`} style={{ minHeight: 56 }}>
       {back ? <IconButton icon={ArrowLeft} label="Quay lại" onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))} /> : <View className="w-2" />}
       <View className="flex-1 py-1.5">
         {title ? (
@@ -36,7 +37,12 @@ export function Header({ title, subtitle, back, onBack, right, large }: HeaderPr
           </AppText>
         ) : null}
       </View>
-      {right ? <View className="flex-row items-center">{right}</View> : null}
+      {right || large ? (
+        <View className="flex-row items-center">
+          {large ? <ThemeToggle /> : null}
+          {right}
+        </View>
+      ) : null}
     </View>
   );
 }
