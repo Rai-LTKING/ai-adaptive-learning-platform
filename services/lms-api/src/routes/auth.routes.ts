@@ -12,6 +12,7 @@ import { trackEvent } from '../services/learning-events.service';
 import { generateStudentCode } from '../utils/student-code.util';
 import { jwtSecrets } from '../config/auth-secrets';
 import { buildLoginLookup, loginNotFoundMessage } from '../modules/auth/login-identifier';
+import { FIRST_LOGIN_PURPOSE, isFirstLoginPayload, toSafeUser } from '../modules/auth/session-tokens';
 
 const router = Router();
 const JWT_SECRET = jwtSecrets.access;
@@ -46,8 +47,9 @@ const extractUserFromTempToken = (req: AuthenticatedRequest): { id: string; stud
   if (!token) return null;
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { id: string; student_code?: string };
-    return decoded;
+    const decoded = jwt.verify(token, JWT_SECRET);
+    // Chỉ tempToken của luồng thiết lập lần đầu; access token thường không dùng cho luồng này.
+    return isFirstLoginPayload(decoded) ? decoded : null;
   } catch (err) {
     return null;
   }
@@ -306,7 +308,7 @@ router.post('/login', async (req, res) => {
     // Nếu là Student và (phải đổi mật khẩu HOẶC chưa hoàn tất first login)
     if (user.role === Role.STUDENT && (user.must_change_password || !user.first_login_completed)) {
       const tempToken = jwt.sign(
-        { id: user.id, student_code: user.student_code, purpose: 'FIRST_LOGIN_SETUP' },
+        { id: user.id, student_code: user.student_code, purpose: FIRST_LOGIN_PURPOSE },
         JWT_SECRET,
         { expiresIn: '30m' }
       );
@@ -1344,9 +1346,11 @@ router.post('/admin/students/:id/reset-password', authenticateToken, requireRole
 // 10. ADMIN: CÁC NGHIỆP VỤ QUẢN TRỊ TỔNG QUAN HIỆN TẠI
 // =============================================================
 router.get('/me', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  // Hồ sơ đầy đủ (điện thoại, khoa, giới thiệu…) để client cập nhật phiên mà không làm rơi trường nào.
+  const full = await prisma.users.findUnique({ where: { id: req.user!.id }, include: { student: true, instructor: true } });
   return res.json({
     success: true,
-    data: { user: req.user },
+    data: { user: full ? toSafeUser(full) : req.user },
   });
 });
 
@@ -1360,20 +1364,27 @@ router.post('/refresh', async (req, res) => {
     const decoded = jwt.verify(refreshToken, JWT_REFRESH_SECRET) as { id: string; email: string; role: Role };
     const user = await prisma.users.findUnique({
       where: { id: decoded.id },
-      select: { id: true, email: true, role: true, student_code: true },
+      select: { id: true, email: true, role: true, student_code: true, is_locked: true, lock_reason: true },
     });
 
     if (!user) {
       return res.status(401).json({ success: false, message: 'Tài khoản không hợp lệ.' });
     }
+    // Tài khoản bị khóa thì không được gia hạn phiên.
+    if (user.is_locked) {
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_LOCKED',
+        message: user.lock_reason
+          ? `Tài khoản của bạn đã bị khóa bởi Quản trị viên. Lý do: ${user.lock_reason}`
+          : 'Tài khoản của bạn đã bị khóa bởi Quản trị viên hệ thống.',
+        lock_reason: user.lock_reason || 'Tài khoản bị tạm khóa bởi Quản trị viên hệ thống.',
+      });
+    }
 
-    const accessToken = jwt.sign(
-      { id: user.id, email: user.email, role: user.role, student_code: user.student_code },
-      JWT_SECRET,
-      { expiresIn: '1d' }
-    );
-
-    return res.json({ success: true, data: { accessToken } });
+    // Xoay vòng: trả cả refresh token mới (client cũ chỉ đọc accessToken vẫn chạy như trước).
+    const tokens = generateTokens(user);
+    return res.json({ success: true, data: { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken } });
   } catch (error) {
     return res.status(403).json({ success: false, message: 'Refresh token không hợp lệ hoặc đã hết hạn.' });
   }

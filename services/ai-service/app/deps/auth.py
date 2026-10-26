@@ -30,7 +30,8 @@ async def current_user(authorization: str | None = Header(default=None)) -> Curr
     except jwt.PyJWTError:
         raise HTTPException(status.HTTP_403_FORBIDDEN, SESSION_EXPIRED)
     user_id = payload.get("id")
-    if not user_id:
+    # Token có "purpose" (tempToken thiết lập lần đầu của lms-api) không phải phiên đăng nhập.
+    if not user_id or payload.get("purpose") is not None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, SESSION_EXPIRED)
 
     async with connect() as conn:

@@ -30,7 +30,9 @@ if (!JWT_SECRET) {
 
 export const verifyJwtToken = (token: string): { id: string; email?: string; role?: Role } | null => {
   try {
-    return jwt.verify(token, JWT_SECRET) as { id: string; email?: string; role?: Role };
+    const decoded = jwt.verify(token, JWT_SECRET) as { id: string; email?: string; role?: Role; purpose?: string };
+    // tempToken thiết lập lần đầu (có `purpose`) không được dùng như phiên đăng nhập (REST lẫn Socket.IO).
+    return decoded.purpose === undefined ? decoded : null;
   } catch {
     return null;
   }

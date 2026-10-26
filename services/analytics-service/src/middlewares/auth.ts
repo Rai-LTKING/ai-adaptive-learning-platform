@@ -24,17 +24,28 @@ export async function authenticate(req: AuthedRequest, res: Response, next: Next
   const token = header?.startsWith('Bearer ') ? header.slice(7) : null;
   if (!token) return res.status(401).json({ success: false, message: 'Không có token xác thực. Vui lòng đăng nhập.' });
 
-  let decoded: { id?: string } | null = null;
+  let decoded: { id?: string; purpose?: string } | null = null;
   try {
-    decoded = jwt.verify(token, JWT_SECRET) as { id?: string };
+    decoded = jwt.verify(token, JWT_SECRET) as { id?: string; purpose?: string };
   } catch {
     decoded = null;
   }
-  if (!decoded?.id) return res.status(403).json({ success: false, message: 'Token không hợp lệ hoặc đã hết hạn.' });
+  // Token có `purpose` (tempToken thiết lập lần đầu) không phải phiên đăng nhập.
+  if (!decoded?.id || decoded.purpose !== undefined) return res.status(403).json({ success: false, message: 'Token không hợp lệ hoặc đã hết hạn.' });
 
-  const user = await prisma.users.findUnique({ where: { id: decoded.id }, select: { id: true, role: true, full_name: true, is_locked: true } });
+  const user = await prisma.users.findUnique({ where: { id: decoded.id }, select: { id: true, role: true, full_name: true, is_locked: true, lock_reason: true } });
   if (!user) return res.status(401).json({ success: false, message: 'Tài khoản không tồn tại hoặc đã bị vô hiệu hóa.' });
-  if (user.is_locked) return res.status(403).json({ success: false, code: 'ACCOUNT_LOCKED', message: 'Tài khoản của bạn đã bị khóa bởi Quản trị viên hệ thống.' });
+  if (user.is_locked) {
+    // Cùng định dạng với lms-api để client hiện đúng lý do khóa.
+    return res.status(403).json({
+      success: false,
+      code: 'ACCOUNT_LOCKED',
+      message: user.lock_reason
+        ? `Tài khoản của bạn đã bị khóa bởi Quản trị viên. Lý do: ${user.lock_reason}`
+        : 'Tài khoản của bạn đã bị khóa bởi Quản trị viên hệ thống.',
+      lock_reason: user.lock_reason || 'Tài khoản bị tạm khóa bởi Quản trị viên hệ thống.',
+    });
+  }
 
   req.user = { id: user.id, role: user.role, full_name: user.full_name };
   next();

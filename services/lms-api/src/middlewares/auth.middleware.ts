@@ -3,6 +3,7 @@ import * as jwt from 'jsonwebtoken';
 import { Role } from '@prisma/client';
 import { prisma } from '../prisma';
 import { jwtSecrets } from '../config/auth-secrets';
+import { isAccessPayload } from '../modules/auth/session-tokens';
 
 export interface AuthUser {
   id: string;
@@ -40,6 +41,8 @@ export const authenticateToken = async (
 
   try {
     const decoded = jwt.verify(token, jwtSecrets.access) as { id: string; email?: string; role: Role };
+    // tempToken thiết lập lần đầu (có `purpose`) ký cùng secret nhưng không phải phiên đăng nhập.
+    if (!isAccessPayload(decoded)) throw new Error('Token is not an access token');
 
     const user = await prisma.users.findUnique({
       where: { id: decoded.id },
