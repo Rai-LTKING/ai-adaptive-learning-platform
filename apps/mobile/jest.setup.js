@@ -43,3 +43,5 @@ jest.mock('expo-video', () => ({
   useVideoPlayer: () => ({ play: jest.fn(), pause: jest.fn(), currentTime: 0, duration: 0, playing: false }),
   VideoView: () => null,
 }));
+
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);

@@ -1,0 +1,93 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { QuestionInput } from '@/components/quiz/QuestionInput';
+import { QuestionContent } from '@/components/quiz/QuestionContent';
+import { deliver, fullQuestions } from '@/mocks/quiz';
+import type { AnswerValue, DeliveredQuestion } from '@/types/quiz';
+
+const q = (type: string) => deliver(fullQuestions.find((item) => item.type === type)!) as DeliveredQuestion;
+
+async function setup(type: string, value?: AnswerValue) {
+  const onChange = jest.fn();
+  await render(<QuestionInput question={q(type)} value={value} onChange={onChange} />);
+  return onChange;
+}
+
+describe('quiz renderers — wave 1', () => {
+  it('SINGLE_CHOICE selects one option', async () => {
+    const onChange = await setup('SINGLE_CHOICE');
+    await fireEvent.press(screen.getByRole('radio', { name: 'B. PATCH' }));
+    expect(onChange).toHaveBeenCalledWith({ optionId: 'B' });
+  });
+
+  it('MULTIPLE_CHOICE toggles options', async () => {
+    const onChange = await setup('MULTIPLE_CHOICE', { optionIds: ['A'] });
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'B. useEffect' }));
+    expect(onChange).toHaveBeenCalledWith({ optionIds: ['A', 'B'] });
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'A. useState' }));
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('IMAGE_CHOICE renders image cards', async () => {
+    const onChange = await setup('IMAGE_CHOICE');
+    await fireEvent.press(screen.getByRole('radio', { name: 'A. Biểu đồ' }));
+    expect(onChange).toHaveBeenCalledWith({ optionId: 'A' });
+  });
+
+  it('TRUE_FALSE and YES_NO use two large buttons', async () => {
+    const onChange = await setup('TRUE_FALSE');
+    await fireEvent.press(screen.getByRole('radio', { name: 'Sai' }));
+    expect(onChange).toHaveBeenCalledWith({ value: 'false' });
+    const onYesNo = await setup('YES_NO');
+    await fireEvent.press(screen.getByRole('radio', { name: 'Không' }));
+    expect(onYesNo).toHaveBeenCalledWith({ value: 'no' });
+  });
+
+  it('SHORT_ANSWER sends text', async () => {
+    const onChange = await setup('SHORT_ANSWER');
+    await fireEvent.changeText(screen.getByLabelText('Câu trả lời'), 'const');
+    expect(onChange).toHaveBeenCalledWith({ text: 'const' });
+  });
+
+  it('ESSAY counts words against the required range', async () => {
+    await setup('ESSAY', { text: 'một hai ba' });
+    expect(screen.getByText('3 từ · yêu cầu 150–300 từ')).toBeTruthy();
+  });
+
+  it('FILL_BLANK keeps every blank', async () => {
+    const onChange = await setup('FILL_BLANK', { blanks: { b1: '404' } });
+    await fireEvent.changeText(screen.getByLabelText('Created'), '201');
+    expect(onChange).toHaveBeenCalledWith({ blanks: { b1: '404', b2: '201' } });
+  });
+
+  it('NUMERIC accepts a decimal comma', async () => {
+    const onChange = await setup('NUMERIC');
+    await fireEvent.changeText(screen.getByLabelText('Đáp số'), '2,5');
+    expect(onChange).toHaveBeenCalledWith({ value: 2.5 });
+    expect(screen.getByText('giây')).toBeTruthy();
+  });
+
+  it('DROPDOWN picks from a bottom sheet', async () => {
+    const onChange = await setup('DROPDOWN');
+    await fireEvent.press(screen.getByRole('button', { name: 'Lưu trạng thái cục bộ của component: chưa chọn' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'useState' }));
+    expect(onChange).toHaveBeenCalledWith({ selections: { d1: 'x1' } });
+  });
+
+  it('RATING picks a star value', async () => {
+    const onChange = await setup('RATING');
+    await fireEvent.press(screen.getByRole('radio', { name: '4 trên 5' }));
+    expect(onChange).toHaveBeenCalledWith({ value: 4 });
+  });
+
+  it('LIKERT answers per statement', async () => {
+    const onChange = await setup('LIKERT');
+    await fireEvent.press(screen.getByRole('radio', { name: 'Bài giảng dễ theo dõi: Đồng ý' }));
+    expect(onChange).toHaveBeenCalledWith({ responses: { s1: '4' } });
+  });
+
+  it('renders text and code content blocks', async () => {
+    await render(<QuestionContent content="Đề bài" blocks={[{ id: 'c', type: 'code', language: 'js', code: 'let x = 1;' }]} />);
+    expect(screen.getByText('Đề bài')).toBeTruthy();
+    expect(screen.getByText('let x = 1;')).toBeTruthy();
+  });
+});

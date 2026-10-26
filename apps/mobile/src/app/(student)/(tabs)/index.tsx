@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AgendaRow, eventHref } from '@/components/calendar/AgendaRow';
 import { ContinueCourseCard } from '@/components/course/CourseCards';
 import { NotificationBell } from '@/components/shell/NotificationBell';
+import { ActiveQuizBanner } from '@/components/student/ActiveQuizBanner';
 import { HeroAction } from '@/components/student/HeroAction';
 import {
   AppCard,
@@ -97,6 +98,7 @@ export default function StudentHome() {
           <EmptyState icon={Compass} title="Bắt đầu hành trình học" body="Bạn chưa ghi danh khóa học nào. Khám phá danh mục và chọn môn phù hợp." actionLabel="Khám phá khóa học" onAction={() => router.push('/(student)/(tabs)/courses?view=explore')} />
         ) : (
           <>
+            <ActiveQuizBanner />
             <View className="flex-row gap-3 px-4">
               <AppCard className="flex-1 flex-row items-center gap-3" accessibilityLabel={`Chuỗi ${streak} ngày học liên tục`}>
                 <View className="h-11 w-11 items-center justify-center rounded-full bg-warning-soft">
