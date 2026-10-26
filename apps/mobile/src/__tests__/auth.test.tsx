@@ -57,9 +57,16 @@ describe('login response parsing', () => {
 
   it('mock sign-in picks a role from the identifier', () => {
     expect(mockUserForIdentifier('GV202601')?.role).toBe('INSTRUCTOR');
+    // Trùng tài khoản seed của backend & nút "Điền mẫu" của web.
+    expect(mockUserForIdentifier('admin@lms.edu.vn')?.role).toBe('ADMIN');
+    expect(mockUserForIdentifier('giangvien@lms.edu.vn')?.role).toBe('INSTRUCTOR');
+    expect(mockUserForIdentifier('22692271')?.role).toBe('STUDENT');
+    expect(mockUserForIdentifier('22692272')?.must_change_password).toBe(true);
+    expect(mockUserForIdentifier('gvmoi@lms.edu.vn')?.instructor_status).toBe('PENDING');
+    // Email @iuh.edu.vn của bản trước vẫn dùng được.
     expect(mockUserForIdentifier('admin@iuh.edu.vn')?.role).toBe('ADMIN');
+    expect(mockUserForIdentifier('gv@iuh.edu.vn')?.role).toBe('INSTRUCTOR');
     expect(mockUserForIdentifier('22690001')?.must_change_password).toBe(true);
-    expect(mockUserForIdentifier('gvmoi@iuh.edu.vn')?.instructor_status).toBe('PENDING');
     expect(mockUserForIdentifier('')).toBeNull();
   });
 });

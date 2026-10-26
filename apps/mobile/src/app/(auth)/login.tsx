@@ -14,19 +14,20 @@ import { haptics } from '@/lib/haptics';
 import { identifierKind, validateIdentifier } from '@/lib/validation';
 import { authService } from '@/services/auth';
 import { useAuth } from '@/stores/auth';
+import { DEMO_LOGINS } from '@/mocks/users';
 import { usePrefs } from '@/stores/prefs';
 import { useTheme } from '@/theme/ThemeProvider';
 import { brandGradient, fonts, type Palette } from '@/theme/tokens';
 
 type LoginMode = 'EMAIL' | 'CODE';
 
-/** Thẻ tài khoản mẫu tô màu theo vai trò như trang đăng nhập web. */
-const DEMO_ACCOUNTS: { label: string; identifier: string; emoji: string; tone: keyof Palette; soft: keyof Palette }[] = [
-  { label: 'Admin', identifier: 'admin@iuh.edu.vn', emoji: '👑', tone: 'violet', soft: 'violetSoft' },
-  { label: 'Giảng viên', identifier: 'GV202601', emoji: '👨‍🏫', tone: 'success', soft: 'successSoft' },
-  { label: 'Sinh viên', identifier: '22692271', emoji: '🎓', tone: 'info', soft: 'infoSoft' },
-  { label: 'Đăng nhập lần đầu', identifier: '22690001', emoji: '⚡', tone: 'warning', soft: 'warningSoft' },
-  { label: 'GV chờ duyệt', identifier: 'gvmoi@iuh.edu.vn', emoji: '⏳', tone: 'fg2', soft: 'subtle' },
+/** Thẻ tài khoản mẫu như trang đăng nhập web (trùng seed backend, dùng được cả mock lẫn API thật). */
+const DEMO_ACCOUNTS: { label: string; identifier: string; password: string; emoji: string; tone: keyof Palette; soft: keyof Palette; mockOnly?: boolean }[] = [
+  { label: 'Admin', ...DEMO_LOGINS.admin, emoji: '👑', tone: 'violet', soft: 'violetSoft' },
+  { label: 'Giảng viên', ...DEMO_LOGINS.instructor, emoji: '👨‍🏫', tone: 'success', soft: 'successSoft' },
+  { label: 'Sinh viên', ...DEMO_LOGINS.student, emoji: '🎓', tone: 'info', soft: 'infoSoft' },
+  { label: 'Đăng nhập lần đầu', ...DEMO_LOGINS.firstLogin, emoji: '⚡', tone: 'warning', soft: 'warningSoft' },
+  { label: 'GV chờ duyệt', ...DEMO_LOGINS.pendingInstructor, emoji: '⏳', tone: 'fg2', soft: 'subtle', mockOnly: true },
 ];
 
 export default function LoginScreen() {
@@ -175,7 +176,7 @@ export default function LoginScreen() {
 
                 <AppInput
                   label={mode === 'EMAIL' ? 'Địa chỉ email' : 'Mã sinh viên / Mã giảng viên'}
-                  placeholder={mode === 'EMAIL' ? 'ví dụ: sv@iuh.edu.vn' : 'Ví dụ: 22692271 hoặc GV202601'}
+                  placeholder={mode === 'EMAIL' ? 'ví dụ: admin@lms.edu.vn' : 'Ví dụ: 22692271 hoặc GV202601'}
                   icon={mode === 'EMAIL' ? Mail : IdCard}
                   value={identifier}
                   onChangeText={(text) => {
@@ -222,12 +223,11 @@ export default function LoginScreen() {
                   <AppButton label={`Đăng nhập nhanh · ${biometric.user.full_name}`} icon={Fingerprint} variant="secondary" size="lg" fullWidth disabled={loading} onPress={loginWithBiometric} />
                 ) : null}
 
-                {config.useMock ? (
-                  <View className="gap-2 border-t border-border pt-4">
+                <View className="gap-2 border-t border-border pt-4">
                     <AppText variant="label" tone="muted">
-                      Tài khoản mẫu (mật khẩu bất kỳ ≥ 8 ký tự, OTP 123456)
+                      {config.useMock ? 'Tài khoản mẫu · chế độ mock (OTP 123456)' : 'Tài khoản mẫu đánh giá đồ án'}
                     </AppText>
-                    {DEMO_ACCOUNTS.map((account) => (
+                    {DEMO_ACCOUNTS.filter((account) => config.useMock || !account.mockOnly).map((account) => (
                       <Pressable
                         key={account.identifier}
                         accessibilityRole="button"
@@ -235,7 +235,7 @@ export default function LoginScreen() {
                         onPress={() => {
                           setMode(account.identifier.includes('@') ? 'EMAIL' : 'CODE');
                           setIdentifier(account.identifier);
-                          setPassword('Matkhau@123');
+                          setPassword(account.password);
                           setFormError(null);
                         }}
                         className="flex-row items-center gap-2 rounded-xl border px-3 py-2.5"
@@ -246,7 +246,7 @@ export default function LoginScreen() {
                             {account.emoji} {account.label}:{' '}
                           </AppText>
                           <AppText variant="caption" tone="fg2" style={{ fontFamily: 'monospace' }}>
-                            {account.identifier}
+                            {account.identifier} · {account.password}
                           </AppText>
                         </AppText>
                         <AppText variant="caption" style={{ fontFamily: fonts.semibold, color: colors[account.tone] }}>
@@ -254,9 +254,8 @@ export default function LoginScreen() {
                         </AppText>
                       </Pressable>
                     ))}
-                    <AppButton label="Mở Component Gallery" variant="ghost" size="sm" onPress={() => router.push('/dev/gallery')} />
+                    {config.useMock ? <AppButton label="Mở Component Gallery" variant="ghost" size="sm" onPress={() => router.push('/dev/gallery')} /> : null}
                   </View>
-                ) : null}
               </View>
             </View>
 

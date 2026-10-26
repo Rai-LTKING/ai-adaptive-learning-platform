@@ -18,15 +18,17 @@ npx expo start --tunnel   # when the network blocks LAN traffic
 
 With `EXPO_PUBLIC_USE_MOCK=1` (or no `EXPO_PUBLIC_API_URL`) every screen reads typed fixtures from `src/mocks`, so the whole UI can be reviewed without Docker or the four services.
 
-Demo sign-in (any password of 8+ characters):
+Demo sign-in (in mock mode any password of 8+ characters also works):
 
 | Role | Identifier |
 |---|---|
-| Student | `22692271` or `sv@iuh.edu.vn` |
-| Instructor | `GV202601` or `gv@iuh.edu.vn` |
-| Admin | `admin@iuh.edu.vn` |
-| Student, first login (password change + email OTP) | `22690001` |
-| Instructor waiting for approval | `gvmoi@iuh.edu.vn` |
+| Admin | `admin@lms.edu.vn` / `Admin@123456` |
+| Instructor | `giangvien@lms.edu.vn` or `GV202601` / `Giangvien@123456` |
+| Student | `22692271` or `sinhvien@lms.edu.vn` / `Sinhvien@123456` |
+| Student, first login (password change + email OTP) | `22692272` / `123456789` |
+| Instructor waiting for approval (mock only) | `gvmoi@lms.edu.vn` |
+
+These are the same accounts the backend seed creates and the web login page fills in, so they also work against the real API. The login screen lists them as tap-to-fill cards.
 
 Every OTP in mock mode is `123456`. In chats a classmate "types" and replies a moment after you send, and Profile → *Giả lập cuộc gọi họp nhóm* shows the incoming-meeting banner that opens the Jitsi room.
 

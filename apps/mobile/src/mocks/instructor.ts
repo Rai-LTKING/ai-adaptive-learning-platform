@@ -6,7 +6,7 @@ import { isoInDays, isoMinutesAgo } from './runtime';
 import { fullQuestions } from './quiz';
 
 export const students: StudentRef[] = [
-  { id: 'u-student-1', full_name: 'Trần Minh Khoa', student_code: '22692271', email: 'sv@iuh.edu.vn' },
+  { id: 'u-student-1', full_name: 'Trần Minh Khoa', student_code: '22692271', email: 'sinhvien@lms.edu.vn' },
   { id: 'u-sv-2', full_name: 'Nguyễn Thảo Vy', student_code: '22690456', email: 'vy@iuh.edu.vn' },
   { id: 'u-sv-3', full_name: 'Lê Hoàng Phúc', student_code: '22691123', email: 'phuc@iuh.edu.vn' },
   { id: 'u-sv-4', full_name: 'Phạm Gia Huy', student_code: '22693388', email: 'huy@iuh.edu.vn' },

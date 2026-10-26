@@ -40,7 +40,7 @@ describe('account services (mock API)', () => {
   });
 
   it('changes email after OTP and keeps the session', async () => {
-    await expect(authService.sendChangeEmailOtp('sv@iuh.edu.vn')).rejects.toThrow(/khác email hiện tại/);
+    await expect(authService.sendChangeEmailOtp('sinhvien@lms.edu.vn')).rejects.toThrow(/khác email hiện tại/);
     await expect(authService.sendChangeEmailOtp('Moi@IUH.edu.vn')).resolves.toMatch(/moi@iuh.edu.vn/);
     await expect(authService.verifyChangeEmail('moi@iuh.edu.vn', '000000')).rejects.toMatchObject({ status: 400 });
     const session = await authService.verifyChangeEmail('Moi@IUH.edu.vn', '123456');
