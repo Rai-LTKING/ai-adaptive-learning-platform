@@ -28,3 +28,6 @@ jest.mock('expo-network', () => ({
 }));
 
 require('react-native-reanimated').setUpTests();
+require('react-native-gesture-handler/jestSetup');
+// Gesture Handler cài binding lên UI runtime của Worklets (không có trong Jest).
+jest.mock('react-native-worklets', () => ({ ...jest.requireActual('react-native-worklets'), getUIRuntimeHolder: () => ({}) }));

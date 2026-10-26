@@ -9,6 +9,8 @@ export type SessionNotice = { kind: 'LOCKED'; reason: string } | { kind: 'EXPIRE
 interface FirstLoginState {
   tempToken: string;
   user: User;
+  /** Mật khẩu mặc định vừa nhập (chỉ giữ trong bộ nhớ cho bước đổi mật khẩu). */
+  currentPassword: string;
 }
 
 interface AuthState {
