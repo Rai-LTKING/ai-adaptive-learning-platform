@@ -127,7 +127,7 @@ export default function AttemptResultScreen() {
                     </AppCard>
                   </View>
                   <View className="-mx-4">
-                    <ChipRow>
+                    <ChipRow inset="page">
                       <Chip label="Tất cả" selected={filter === 'all'} onPress={() => setFilter('all')} count={details.length} />
                       <Chip label="Câu sai" selected={filter === 'wrong'} onPress={() => setFilter('wrong')} count={counts.wrong} />
                       <Chip label="Chờ chấm" selected={filter === 'pending'} onPress={() => setFilter('pending')} count={counts.pending} />

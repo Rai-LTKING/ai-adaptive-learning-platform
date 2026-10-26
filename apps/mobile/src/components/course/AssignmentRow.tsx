@@ -6,13 +6,13 @@ import { ASSIGNMENT_STATE_META, assignmentState } from '@/services/assignments';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { Assignment } from '@/types/domain';
 
-export function AssignmentRow({ assignment, onPress, showCourse }: { assignment: Assignment; onPress: () => void; showCourse?: boolean }) {
+export function AssignmentRow({ assignment, onPress, showCourse, variant = 'card' }: { assignment: Assignment; onPress: () => void; showCourse?: boolean; variant?: 'card' | 'row' }) {
   const { colors } = useTheme();
   const state = assignmentState(assignment);
   const meta = ASSIGNMENT_STATE_META[state];
   const score = assignment.my_submission?.score;
   return (
-    <PressableScale accessibilityLabel={`${assignment.title}. ${meta.label}. Hạn ${formatDateTime(assignment.due_date)}`} onPress={onPress} className="flex-row items-center gap-3 rounded-card border border-border bg-surface p-3">
+    <PressableScale accessibilityLabel={`${assignment.title}. ${meta.label}. Hạn ${formatDateTime(assignment.due_date)}`} onPress={onPress} className={variant === 'card' ? 'flex-row items-center gap-3 rounded-2xl border border-border bg-surface p-3' : 'flex-row items-center gap-3 px-4 py-3'}>
       <View className="h-11 w-11 items-center justify-center rounded-md bg-warning-soft">
         <ClipboardList size={20} color={colors.warning} />
       </View>

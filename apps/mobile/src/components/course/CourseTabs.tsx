@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, Lightbulb, Medal, Target, Users } from 'lucide-react-native';
+import { BarChart3, Clock, Lightbulb, Medal, Target, Users } from 'lucide-react-native';
 import { View } from 'react-native';
 import { BarChart, Gauge, LineChart, RadarChart } from '@/components/charts/Charts';
-import { AppCard, AppText, Badge, Divider, QueryView, Skeleton, SkeletonList } from '@/components/ui';
+import { AppCard, AppText, Badge, Divider, QueryView, Section, Skeleton, SkeletonList } from '@/components/ui';
 import { formatMinutes, formatScore } from '@/lib/format';
 import { ENGAGEMENT_LABEL, studyAdvice } from '@/lib/learning-stats';
 import { qk } from '@/lib/query-keys';
@@ -45,7 +45,7 @@ export function CourseGradesTab({ courseId }: { courseId: string }) {
                 </AppText>
               </View>
             </AppCard>
-            <AppCard padded={false}>
+            <Section title="Điểm thành phần" subtitle="Trọng số từng cột điểm của khóa" icon={Medal} tone="primary" flush>
               {data.columns.map((column, index) => (
                 <View key={column.id}>
                   {index > 0 ? <Divider /> : null}
@@ -60,7 +60,7 @@ export function CourseGradesTab({ courseId }: { courseId: string }) {
                   </View>
                 </View>
               ))}
-            </AppCard>
+            </Section>
           </View>
         );
       }}
@@ -100,20 +100,12 @@ export function CourseAnalyticsTab({ courseId }: { courseId: string }) {
             </AppCard>
 
             {m?.engagement_breakdown?.length ? (
-              <AppCard className="gap-3">
-                <View className="flex-row items-center gap-2">
-                  <BarChart3 size={18} color={colors.primary} />
-                  <AppText variant="h2">5 yếu tố gắn kết</AppText>
-                </View>
+              <Section title="5 yếu tố gắn kết" subtitle="Đều đặn · thời gian · nội dung · đánh giá · cộng tác" icon={BarChart3} tone="primary">
                 <BarChart max={100} unit="%" data={m.engagement_breakdown.map((part) => ({ label: `${ENGAGEMENT_LABEL[part.key] ?? part.key} · ${part.detail}`, value: part.value == null ? 0 : Math.round(part.value * 100) }))} />
-              </AppCard>
+              </Section>
             ) : null}
 
-            <AppCard className="gap-2">
-              <View className="flex-row items-center gap-2">
-                <Target size={18} color={colors.violet} />
-                <AppText variant="h2">Mức thành thạo theo chủ đề</AppText>
-              </View>
+            <Section title="Mức thành thạo theo chủ đề" subtitle="Cập nhật sau mỗi bài kiểm tra, luyện tập" icon={Target} tone="violet">
               {mastery.isPending ? (
                 <Skeleton height={220} radius={16} />
               ) : (mastery.data ?? []).length === 0 ? (
@@ -123,21 +115,16 @@ export function CourseAnalyticsTab({ courseId }: { courseId: string }) {
               ) : (
                 <RadarChart data={(mastery.data ?? []).map((t) => ({ label: t.topic_name, value: t.mastery }))} />
               )}
-            </AppCard>
+            </Section>
 
-            <AppCard className="gap-2">
-              <AppText variant="h2">Thời gian học 14 ngày</AppText>
-              <AppText variant="caption" tone="muted">
-                Tổng {formatMinutes(m?.active_minutes_14d ?? 0)} · {m?.active_days_14d ?? 0}/14 ngày có học
-              </AppText>
+            <Section title="Thời gian học 14 ngày" subtitle={`Tổng ${formatMinutes(m?.active_minutes_14d ?? 0)} · ${m?.active_days_14d ?? 0}/14 ngày có học`} icon={Clock} tone="success">
               <LineChart values={data.daily.map((d) => d.active_minutes)} labels={data.daily.map((d) => d.date.slice(5).split('-').reverse().join('/'))} unit=" phút" tone="success" />
-            </AppCard>
+            </Section>
 
             {data.scores.length > 0 ? (
-              <AppCard className="gap-3">
-                <AppText variant="h2">Điểm gần đây</AppText>
+              <Section title="Điểm gần đây" subtitle="Bài tập và bài kiểm tra đã chấm" icon={Medal} tone="warning">
                 <BarChart max={10} data={data.scores.map((s) => ({ label: s.title, value: s.score_on_10, tone: s.score_on_10 >= 5 ? 'success' : 'danger' }))} />
-              </AppCard>
+              </Section>
             ) : null}
           </View>
         );

@@ -1,5 +1,5 @@
 import { Check, type LucideIcon } from 'lucide-react-native';
-import { ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
@@ -37,12 +37,19 @@ export function Chip({ label, selected, onPress, icon: Icon, count }: ChipProps)
   );
 }
 
-/** Hàng chip cuộn ngang (bộ lọc). */
-export function ChipRow({ children }: { children: React.ReactNode }) {
+/**
+ * Hàng chip cuộn ngang (bộ lọc). Mặc định nằm trong vùng đã có lề 16 (px-4): tràn ra mép màn hình để cuộn trọn
+ * chiều ngang nhưng chip đầu vẫn thẳng hàng với nội dung. `inset="page"` khi cha không có lề.
+ */
+export function ChipRow({ children, inset = 'bleed' }: { children: React.ReactNode; inset?: 'bleed' | 'page' | 'none' }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={inset === 'bleed' ? { marginHorizontal: -16 } : undefined}
+      contentContainerStyle={{ gap: 8, paddingHorizontal: inset === 'none' ? 0 : 16 }}
+    >
       {children}
-      <View style={{ width: 4 }} />
     </ScrollView>
   );
 }

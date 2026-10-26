@@ -71,7 +71,7 @@ export default function NotificationsScreen() {
   return (
     <Screen title="Thông báo" subtitle={unread ? `${unread} chưa đọc` : 'Đã đọc hết'} back scroll={false} right={unread ? <IconButton icon={CheckCheck} label="Đánh dấu tất cả đã đọc" onPress={() => markAll.mutate()} /> : null}>
       <View className="py-2">
-        <ChipRow>
+        <ChipRow inset="page">
           {FILTERS.map((f) => (
             <Chip key={f.value} label={f.label} selected={filter === f.value} onPress={() => setFilter(f.value)} />
           ))}

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, BookOpen, CalendarX2, ClipboardList, FileText, GraduationCap, Layers, PlayCircle, Sparkles, Users } from 'lucide-react-native';
+import { ArrowLeft, BookOpen, CalendarDays, CalendarX2, ClipboardList, FileText, GraduationCap, Info, Layers, PlayCircle, Sparkles, Users } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,15 +16,19 @@ import {
   Avatar,
   Badge,
   ConfirmSheet,
+  Divider,
   EmptyState,
   ErrorState,
+  Header,
   IconButton,
   ListItem,
   OfflineBanner,
   ProgressBar,
   QueryView,
+  Section,
   Skeleton,
   SkeletonList,
+  StatTile,
   StickyFooter,
   TopTabs,
   useToast,
@@ -39,6 +43,7 @@ import { assignmentsService } from '@/services/assignments';
 import { coursesService, LEVEL_LABEL } from '@/services/courses';
 import { calendarService } from '@/services/engagement';
 import { useTheme } from '@/theme/ThemeProvider';
+import { fonts } from '@/theme/tokens';
 
 type Tab = 'overview' | 'content' | 'tasks' | 'grades' | 'calendar' | 'analytics';
 
@@ -119,101 +124,99 @@ export default function CourseDetailScreen() {
   ];
 
   return (
-    <View className="flex-1 bg-bg">
+    <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
+      <Header back title={c.title} subtitle={c.course_code ?? undefined} />
+      <OfflineBanner />
       <ScrollView stickyHeaderIndices={[1]} contentContainerStyle={{ paddingBottom: 24 }}>
-        <View style={{ paddingTop: insets.top }}>
-          <View className="px-4 pt-2">
-            <CourseCover course={c} height={180} radius={18} />
-            <View className="absolute left-6 top-4 rounded-full bg-surface">
-              <IconButton icon={ArrowLeft} label="Quay lại" onPress={() => router.back()} />
-            </View>
-          </View>
-          <OfflineBanner />
-          <View className="gap-2 px-4 pt-4">
-            <View className="flex-row flex-wrap gap-2">
-              {c.course_code ? <Badge label={c.course_code} /> : null}
-              <Badge label={LEVEL_LABEL[c.level]} tone="primary" />
-              {c.category ? <Badge label={c.category.name} /> : null}
-              {c.ai_enabled ? <Badge label="Có AI Tutor" tone="cyan" icon={Sparkles} /> : null}
-            </View>
-            <AppText variant="display" accessibilityRole="header">
-              {c.title}
-            </AppText>
-            <View className="flex-row items-center gap-2">
-              <Avatar name={c.instructor.full_name} uri={c.instructor.avatar_url} size={28} />
-              <AppText variant="body" tone="fg2">
-                {c.instructor.full_name}
+        <View className="px-4 pt-4">
+          <AppCard padded={false} className="overflow-hidden">
+            <CourseCover course={c} height={170} radius={0} />
+            <View className="gap-3 p-4">
+              <View className="flex-row flex-wrap gap-2">
+                {c.course_code ? <Badge label={c.course_code} /> : null}
+                <Badge label={LEVEL_LABEL[c.level]} tone="info" />
+                {c.category ? <Badge label={c.category.name} tone="violet" /> : null}
+                {c.ai_enabled ? <Badge label="Có AI Tutor" tone="cyan" icon={Sparkles} /> : null}
+              </View>
+              <AppText variant="h1" accessibilityRole="header">
+                {c.title}
               </AppText>
-            </View>
-            {enrolled ? (
-              <View className="mt-2 gap-1.5">
-                <ProgressBar value={progress} label="Tiến độ khóa học" tone={progress >= 100 ? 'success' : 'primary'} />
+              <View className="flex-row items-center gap-2">
+                <Avatar name={c.instructor.full_name} uri={c.instructor.avatar_url} size={30} />
                 <AppText variant="caption" tone="muted">
-                  {progress >= 100 ? 'Đã hoàn thành khóa học 🎉' : `Đã hoàn thành ${Math.round(progress)}% · ${completed.size}/${c.lessons.length} bài`}
+                  Giảng viên:{' '}
+                  <AppText variant="caption" tone="fg" style={{ fontFamily: fonts.bold }}>
+                    {c.instructor.full_name}
+                  </AppText>
                 </AppText>
               </View>
-            ) : null}
-          </View>
+              {enrolled ? (
+                <View className="gap-1.5 rounded-xl bg-bg p-3">
+                  <View className="flex-row justify-between">
+                    <AppText variant="caption" tone="fg2" style={{ fontFamily: fonts.bold }}>
+                      Tiến độ hoàn thành
+                    </AppText>
+                    <AppText variant="caption" tone={progress >= 100 ? 'success' : 'primary'} style={{ fontFamily: fonts.bold }}>
+                      {Math.round(progress)}%
+                    </AppText>
+                  </View>
+                  <ProgressBar value={progress} label="Tiến độ khóa học" tone={progress >= 100 ? 'success' : 'primary'} />
+                  <AppText variant="caption" tone="muted">
+                    {progress >= 100 ? 'Đã hoàn thành khóa học 🎉' : `${completed.size}/${c.lessons.length} bài đã hoàn thành`}
+                  </AppText>
+                </View>
+              ) : null}
+            </View>
+          </AppCard>
         </View>
         <View className="pt-3">
           <TopTabs tabs={tabs} value={tab} onChange={setTab} />
         </View>
 
-        <View className="gap-3 px-4 pt-4">
+        <View className="gap-4 px-4 pt-4">
           {tab === 'overview' ? (
             <>
               <View className="flex-row gap-3">
-                <AppCard className="flex-1 items-center gap-1">
-                  <BookOpen size={18} color={colors.primary} />
-                  <AppText variant="h2">{c.lessons.length}</AppText>
-                  <AppText variant="caption" tone="muted">
-                    bài học
-                  </AppText>
-                </AppCard>
-                <AppCard className="flex-1 items-center gap-1">
-                  <Users size={18} color={colors.violet} />
-                  <AppText variant="h2">{c._count?.enrollments ?? 0}</AppText>
-                  <AppText variant="caption" tone="muted">
-                    học viên
-                  </AppText>
-                </AppCard>
-                <AppCard className="flex-1 items-center gap-1">
-                  <Layers size={18} color={colors.cyan} />
-                  <AppText variant="h2">{c.quizzes.length}</AppText>
-                  <AppText variant="caption" tone="muted">
-                    bài kiểm tra
-                  </AppText>
-                </AppCard>
+                <StatTile label="Bài học" value={c.lessons.length} icon={BookOpen} tone="primary" />
+                <StatTile label="Học viên" value={c._count?.enrollments ?? 0} icon={Users} tone="info" />
               </View>
-              <AppCard className="gap-2">
-                <AppText variant="h2">Giới thiệu</AppText>
+              <View className="flex-row gap-3">
+                <StatTile label="Bài kiểm tra" value={c.quizzes.length} icon={Layers} tone="violet" />
+                <StatTile label="Tài liệu" value={c.materials.length} icon={FileText} tone="cyan" />
+              </View>
+              <Section title="Giới thiệu khóa học" icon={Info} tone="primary">
                 <AppText variant="body" tone="fg2">
                   {c.description || 'Giảng viên chưa thêm mô tả cho khóa học.'}
                 </AppText>
                 {c.start_date || c.end_date ? (
-                  <AppText variant="caption" tone="muted">
-                    Thời gian: {formatDate(c.start_date)} – {formatDate(c.end_date)}
-                  </AppText>
+                  <View className="flex-row items-center gap-2 rounded-xl bg-bg px-3 py-2">
+                    <CalendarDays size={16} color={colors.muted} />
+                    <AppText variant="caption" tone="fg2">
+                      {formatDate(c.start_date)} – {formatDate(c.end_date)}
+                    </AppText>
+                  </View>
                 ) : null}
-              </AppCard>
+              </Section>
               {c.materials.filter((m) => !m.lesson_id).length > 0 ? (
-                <AppCard padded={false}>
-                  <AppText variant="h2" className="px-4 pt-4">
-                    Tài liệu chung
-                  </AppText>
+                <Section title="Tài liệu chung" subtitle="Đề cương, slide dùng cho cả khóa" icon={FileText} tone="cyan" flush>
                   {c.materials
                     .filter((m) => !m.lesson_id)
-                    .map((m) => (
-                      <ListItem key={m.id} icon={FileText} iconTone="cyan" title={m.file_name} subtitle={`Tải lên ${formatDate(m.uploaded_at)}`} onPress={() => (enrolled ? router.push(materialHref(m) as never) : askEnroll())} />
+                    .map((m, index) => (
+                      <View key={m.id}>
+                        {index ? <Divider inset={68} /> : null}
+                        <ListItem icon={FileText} iconTone="cyan" title={m.file_name} subtitle={`Tải lên ${formatDate(m.uploaded_at)}`} onPress={() => (enrolled ? router.push(materialHref(m) as never) : askEnroll())} chevron />
+                      </View>
                     ))}
-                </AppCard>
+                </Section>
               ) : null}
             </>
           ) : null}
 
           {tab === 'content' ? (
             c.lessons.length === 0 ? (
-              <EmptyState icon={BookOpen} title="Chưa có bài học" body="Giảng viên đang soạn nội dung cho khóa này." compact />
+              <AppCard>
+                <EmptyState icon={BookOpen} title="Chưa có bài học" body="Giảng viên đang soạn nội dung cho khóa này." compact />
+              </AppCard>
             ) : (
               <Curriculum
                 lessons={c.lessons}
@@ -233,33 +236,66 @@ export default function CourseDetailScreen() {
           ) : null}
 
           {tab === 'tasks' ? (
-            <QueryView query={assignments} empty={{ icon: ClipboardList, title: 'Chưa có bài tập', body: 'Bài tập của khóa sẽ xuất hiện tại đây.', compact: true }} compact>
-              {(list) => (
-                <View className="gap-2">
-                  {c.quizzes.map((quiz) => (
-                    <ListItem key={quiz.id} icon={GraduationCap} iconTone="violet" title={quiz.title} subtitle={`${quiz.time_limit} phút · Đạt từ ${quiz.pass_percentage}%`} onPress={() => router.push(`/quiz/${quiz.id}?courseId=${id}`)} className="rounded-card border border-border bg-surface" />
+            <>
+              {c.quizzes.length ? (
+                <Section title="Bài kiểm tra" subtitle={`${c.quizzes.length} bài trong khóa`} icon={GraduationCap} tone="violet" flush>
+                  {c.quizzes.map((quiz, index) => (
+                    <View key={quiz.id}>
+                      {index ? <Divider inset={68} /> : null}
+                      <ListItem icon={GraduationCap} iconTone="violet" title={quiz.title} subtitle={`${quiz.time_limit} phút · Đạt từ ${quiz.pass_percentage}%`} onPress={() => router.push(`/quiz/${quiz.id}?courseId=${id}`)} chevron />
+                    </View>
                   ))}
-                  {list.map((a) => (
-                    <AssignmentRow key={a.id} assignment={a} onPress={() => router.push(`/assignment/${a.id}`)} />
-                  ))}
-                </View>
-              )}
-            </QueryView>
+                </Section>
+              ) : null}
+              <Section title="Bài tập" subtitle="Hạn nộp và trạng thái bài làm" icon={ClipboardList} tone="warning" flush>
+                <QueryView
+                  query={assignments}
+                  compact
+                  skeleton={
+                    <View className="p-4">
+                      <SkeletonList count={2} withMedia={false} />
+                    </View>
+                  }
+                  empty={{ icon: ClipboardList, title: 'Chưa có bài tập', body: 'Bài tập của khóa sẽ xuất hiện tại đây.', compact: true }}
+                >
+                  {(list) =>
+                    list.map((a, index) => (
+                      <View key={a.id}>
+                        {index ? <Divider inset={72} /> : null}
+                        <AssignmentRow assignment={a} variant="row" onPress={() => router.push(`/assignment/${a.id}`)} />
+                      </View>
+                    ))
+                  }
+                </QueryView>
+              </Section>
+            </>
           ) : null}
 
           {tab === 'grades' ? <CourseGradesTab courseId={id} /> : null}
           {tab === 'analytics' ? <CourseAnalyticsTab courseId={id} /> : null}
 
           {tab === 'calendar' ? (
-            <QueryView query={events} empty={{ icon: CalendarX2, title: 'Chưa có lịch', body: 'Buổi học trực tuyến và hạn nộp của khóa sẽ hiện ở đây.', compact: true }} compact>
-              {(list) => (
-                <View className="gap-2">
-                  {list.map((event) => (
-                    <AgendaRow key={event.id} event={event} onPress={() => router.push(eventHref(event) as never)} />
-                  ))}
-                </View>
-              )}
-            </QueryView>
+            <Section title="Lịch của khóa" subtitle="Buổi học trực tuyến và hạn nộp" icon={CalendarDays} tone="info" flush>
+              <QueryView
+                query={events}
+                compact
+                skeleton={
+                  <View className="p-4">
+                    <SkeletonList count={2} withMedia={false} />
+                  </View>
+                }
+                empty={{ icon: CalendarX2, title: 'Chưa có lịch', body: 'Buổi học trực tuyến và hạn nộp của khóa sẽ hiện ở đây.', compact: true }}
+              >
+                {(list) =>
+                  list.map((event, index) => (
+                    <View key={event.id}>
+                      {index ? <Divider inset={76} /> : null}
+                      <AgendaRow event={event} variant="row" onPress={() => router.push(eventHref(event) as never)} />
+                    </View>
+                  ))
+                }
+              </QueryView>
+            </Section>
           ) : null}
         </View>
       </ScrollView>

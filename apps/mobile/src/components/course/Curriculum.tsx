@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { AppText, Badge } from '@/components/ui';
 import { lessonState, type LessonState } from '@/lib/course-progress';
 import { useTheme } from '@/theme/ThemeProvider';
+import { fonts } from '@/theme/tokens';
 import type { Assignment, LessonSummary, Material, QuizSummary } from '@/types/domain';
 
 export interface CurriculumProps {
@@ -29,8 +30,20 @@ export function Curriculum({ lessons, materials, quizzes, assignments, enrolled,
   const [expanded, setExpanded] = useState<string | null>(currentId);
   const sorted = [...lessons].sort((a, b) => a.order_index - b.order_index);
 
+  const doneCount = sorted.filter((l) => completed.has(l.id)).length;
+
   return (
     <View className="gap-2">
+      <View className="flex-row items-center justify-between px-1 pb-1">
+        <AppText variant="h2" accessibilityRole="header">
+          Giáo trình · {sorted.length} bài
+        </AppText>
+        {enrolled ? (
+          <AppText variant="caption" tone="success" style={{ fontFamily: fonts.bold }}>
+            {doneCount}/{sorted.length} đã học
+          </AppText>
+        ) : null}
+      </View>
       {sorted.map((lesson, index) => {
         const state = lessonState(lesson, { enrolled, completed, currentId });
         const lessonQuizzes = [...(lesson.quizzes ?? []), ...quizzes.filter((q) => q.lesson_id === lesson.id && !(lesson.quizzes ?? []).some((lq) => lq.id === q.id))];
@@ -42,7 +55,7 @@ export function Curriculum({ lessons, materials, quizzes, assignments, enrolled,
           state === 'done' ? <CheckCircle2 size={22} color={colors.success} /> : state === 'locked' ? <Lock size={20} color={colors.muted} /> : state === 'current' ? <PlayCircle size={22} color={colors.primary} /> : <Circle size={20} color={colors.muted} />;
 
         return (
-          <View key={lesson.id} className={`overflow-hidden rounded-card border bg-surface ${state === 'current' ? 'border-primary' : 'border-border'}`}>
+          <View key={lesson.id} className={`overflow-hidden rounded-2xl border bg-surface ${state === 'current' ? 'border-primary' : 'border-border'}`} style={state === 'current' ? { borderWidth: 1.5 } : undefined}>
             <View className="flex-row items-center">
               <Pressable
                 accessibilityRole="button"

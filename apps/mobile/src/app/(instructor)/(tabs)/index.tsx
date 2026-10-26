@@ -1,12 +1,12 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Activity, CalendarPlus, CalendarRange, ClipboardCheck, Library, MessagesSquare, ShieldAlert, Users, type LucideIcon } from 'lucide-react-native';
+import { Activity, CalendarPlus, CalendarRange, ClipboardCheck, Library, MessagesSquare, ShieldAlert, Users, Zap, type LucideIcon } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { ActivityRow, CourseChips, RiskStudentCard } from '@/components/instructor/InstructorParts';
 import { NotificationBell } from '@/components/shell/NotificationBell';
 import { ThemeToggle } from '@/components/shell/ThemeToggle';
-import { AppCard, AppText, EmptyState, ErrorState, HeroBanner, HeroPill, OfflineBanner, PressableScale, SectionHeader, Skeleton, SkeletonDashboard, StatTile } from '@/components/ui';
+import { AppText, Divider, EmptyState, ErrorState, HeroBanner, HeroPill, IconTile, OfflineBanner, PressableScale, Section, Skeleton, SkeletonDashboard, StatTile } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { firstName, greeting } from '@/lib/format';
 import { gradingQueue, sortByRisk, summarizeOverview } from '@/lib/instructor';
@@ -16,10 +16,9 @@ import { useAuth } from '@/stores/auth';
 import { useTheme } from '@/theme/ThemeProvider';
 
 function QuickAction({ icon: Icon, label, onPress, tone }: { icon: LucideIcon; label: string; onPress: () => void; tone: 'primary' | 'violet' | 'cyan' | 'success' }) {
-  const { colors } = useTheme();
   return (
-    <PressableScale onPress={onPress} accessibilityLabel={label} className="flex-1 items-center gap-2 rounded-card border border-border bg-surface px-2 py-3" style={{ minWidth: '45%' }}>
-      <Icon size={22} color={colors[tone]} />
+    <PressableScale onPress={onPress} accessibilityLabel={label} className="flex-1 items-center gap-2 rounded-xl border border-border bg-bg px-2 py-3" style={{ minWidth: '45%' }}>
+      <IconTile icon={Icon} tone={tone} size={40} />
       <AppText variant="caption" tone="fg2" align="center">
         {label}
       </AppText>
@@ -51,15 +50,13 @@ export default function InstructorOverview() {
     void feed.refetch();
   };
 
-  const ready = (overview.data ?? []).length > 0;
-
   return (
     <View className="flex-1 bg-bg">
       <ScrollView contentContainerClassName="pb-10" refreshControl={<RefreshControl refreshing={overview.isRefetching} onRefresh={refresh} tintColor={colors.primary} />}>
         <HeroBanner
           name={user?.full_name}
           avatarUrl={user?.avatar_url}
-          overlap={ready ? 28 : 0}
+          overlap={0}
           pills={
             <>
               <HeroPill label="Cổng giảng viên" />
@@ -76,7 +73,7 @@ export default function InstructorOverview() {
           }
         />
         <OfflineBanner />
-        <View className="gap-6" style={{ marginTop: ready ? -28 : 16 }}>
+        <View className="gap-5 pt-4">
         {overview.isPending ? (
           <SkeletonDashboard />
         ) : overview.isError && !overview.data ? (
@@ -96,59 +93,60 @@ export default function InstructorOverview() {
               </View>
             </View>
 
-            {highRisk.length ? (
-              <View className="gap-3 px-4">
-                <AppCard className="flex-row items-center gap-3 border-danger bg-danger-soft" onPress={() => router.push('/(instructor)/(tabs)/analytics')} accessibilityRole="alert">
-                  <ShieldAlert size={22} color={colors.danger} />
-                  <View className="flex-1">
-                    <AppText variant="bodyStrong" tone="danger">
-                      {highRisk.length} sinh viên nguy cơ cao
-                    </AppText>
-                    <AppText variant="caption" tone="fg2">
-                      Liên hệ sớm giúp các em quay lại đúng lộ trình.
-                    </AppText>
-                  </View>
-                </AppCard>
-                {highRisk.slice(0, 3).map((row) => (
-                  <RiskStudentCard key={`${row.courseId}-${row.student.id}`} row={row} onPress={() => router.push(`/manage/risk/${row.courseId}/${row.student.id}`)} />
-                ))}
-              </View>
-            ) : risk.some((q) => q.isPending) ? (
-              <View className="px-4">
-                <Skeleton height={72} radius={16} />
-              </View>
-            ) : null}
-
-            <View className="gap-3 px-4">
-              <AppText variant="h2" accessibilityRole="header">
-                Thao tác nhanh
-              </AppText>
-              <View className="flex-row flex-wrap gap-3">
-                <QuickAction icon={ClipboardCheck} label="Chấm bài" tone="primary" onPress={() => router.push('/(instructor)/(tabs)/grading')} />
-                <QuickAction icon={CalendarPlus} label="Tạo buổi học trực tuyến" tone="cyan" onPress={() => router.push('/manage/event/new')} />
-                <QuickAction icon={CalendarRange} label="Lịch dạy" tone="violet" onPress={() => router.push('/schedule')} />
-                <QuickAction icon={MessagesSquare} label="Tin nhắn & nhóm" tone="success" onPress={() => router.push('/inbox')} />
-              </View>
+            <View className="px-4">
+              <Section
+                title="Sinh viên cần chú ý"
+                subtitle={highRisk.length ? `${highRisk.length} sinh viên nguy cơ cao — liên hệ sớm giúp các em quay lại lộ trình` : 'Mô hình AI chưa phát hiện sinh viên nguy cơ cao'}
+                icon={ShieldAlert}
+                tone={highRisk.length ? 'danger' : 'success'}
+                actionLabel="Xem tất cả"
+                onAction={() => router.push('/(instructor)/(tabs)/analytics')}
+              >
+                {risk.some((q) => q.isPending) ? (
+                  <Skeleton height={72} radius={16} />
+                ) : highRisk.length ? (
+                  highRisk.slice(0, 3).map((row) => <RiskStudentCard key={`${row.courseId}-${row.student.id}`} row={row} onPress={() => router.push(`/manage/risk/${row.courseId}/${row.student.id}`)} />)
+                ) : (
+                  <AppText variant="body" tone="muted">
+                    Tuyệt vời! Các lớp đang theo đúng lộ trình.
+                  </AppText>
+                )}
+              </Section>
             </View>
 
-            <View className="gap-3">
-              <SectionHeader title="Hoạt động gần đây" />
-              <View className="px-4">
+            <View className="px-4">
+              <Section title="Thao tác nhanh" subtitle="Các việc giảng viên làm thường xuyên" icon={Zap} tone="violet">
+                <View className="flex-row flex-wrap gap-3">
+                  <QuickAction icon={ClipboardCheck} label="Chấm bài" tone="primary" onPress={() => router.push('/(instructor)/(tabs)/grading')} />
+                  <QuickAction icon={CalendarPlus} label="Tạo buổi học trực tuyến" tone="cyan" onPress={() => router.push('/manage/event/new')} />
+                  <QuickAction icon={CalendarRange} label="Lịch dạy" tone="violet" onPress={() => router.push('/schedule')} />
+                  <QuickAction icon={MessagesSquare} label="Tin nhắn & nhóm" tone="success" onPress={() => router.push('/inbox')} />
+                </View>
+              </Section>
+            </View>
+
+            <View className="px-4">
+              <Section title="Hoạt động gần đây" subtitle="Sinh viên học, nộp bài, làm quiz theo thời gian thực" icon={Activity} tone="info">
                 <CourseChips value={courseId} onChange={setFeedCourse} />
-              </View>
-              <View className="mx-4 rounded-card border border-border bg-surface px-3">
-                {feed.isPending ? (
-                  <View className="py-3">
-                    <Skeleton height={48} radius={12} />
-                  </View>
-                ) : feed.isError && !feed.data ? (
-                  <ErrorState compact message={errorMessage(feed.error)} onRetry={() => void feed.refetch()} />
-                ) : (feed.data ?? []).length === 0 ? (
-                  <EmptyState compact icon={Activity} title="Chưa có hoạt động" body="Hoạt động học của sinh viên sẽ hiện ở đây theo thời gian thực." />
-                ) : (
-                  (feed.data ?? []).map((item) => <ActivityRow key={item.event_id} item={item} />)
-                )}
-              </View>
+                <View className="rounded-xl bg-bg px-3">
+                  {feed.isPending ? (
+                    <View className="py-3">
+                      <Skeleton height={48} radius={12} />
+                    </View>
+                  ) : feed.isError && !feed.data ? (
+                    <ErrorState compact message={errorMessage(feed.error)} onRetry={() => void feed.refetch()} />
+                  ) : (feed.data ?? []).length === 0 ? (
+                    <EmptyState compact icon={Activity} title="Chưa có hoạt động" body="Hoạt động học của sinh viên sẽ hiện ở đây theo thời gian thực." />
+                  ) : (
+                    (feed.data ?? []).map((item, index) => (
+                      <View key={item.event_id}>
+                        {index ? <Divider /> : null}
+                        <ActivityRow item={item} />
+                      </View>
+                    ))
+                  )}
+                </View>
+              </Section>
             </View>
           </>
         )}

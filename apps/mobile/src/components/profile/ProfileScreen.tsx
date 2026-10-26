@@ -65,8 +65,8 @@ export function ProfileScreen({ extra }: { extra?: ReactNode }) {
   return (
     <Screen title="Tài khoản" large>
       <View className="gap-6 pb-6 pt-2">
-        <View className="items-center gap-2 px-4">
-          <Avatar name={user.full_name} uri={user.avatar_url} size={84} />
+        <View className="mx-4 items-center gap-2 rounded-3xl border border-border bg-surface px-4 py-5">
+          <Avatar name={user.full_name} uri={user.avatar_url} size={84} rounded={24} />
           <AppText variant="h1" align="center">
             {user.full_name}
           </AppText>

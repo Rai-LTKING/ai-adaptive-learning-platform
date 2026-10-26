@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { AppText, Badge, PressableScale } from '@/components/ui';
 import { dueLabel, dueUrgency, formatTime, parseServerDate, weekdayShort } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
-import type { Palette } from '@/theme/tokens';
+import { fonts, type Palette } from '@/theme/tokens';
 import type { CalendarEvent, CalendarEventType } from '@/types/domain';
 
 export const EVENT_META: Record<CalendarEventType, { label: string; icon: LucideIcon; tone: keyof Palette }> = {
@@ -22,7 +22,7 @@ export function eventHref(event: Pick<CalendarEvent, 'event_type' | 'assignment_
   return `/course/${event.course_id}?tab=calendar`;
 }
 
-export function AgendaRow({ event, onPress }: { event: CalendarEvent; onPress: () => void }) {
+export function AgendaRow({ event, onPress, variant = 'card' }: { event: CalendarEvent; onPress: () => void; variant?: 'card' | 'row' }) {
   const { colors } = useTheme();
   const start = parseServerDate(event.start_time) ?? new Date();
   const meta = EVENT_META[event.event_type];
@@ -31,12 +31,18 @@ export function AgendaRow({ event, onPress }: { event: CalendarEvent; onPress: (
   const urgency = isDeadline ? dueUrgency(event.start_time) : 'later';
 
   return (
-    <PressableScale accessibilityLabel={`${meta.label}: ${event.title}, ${formatTime(start)}`} onPress={onPress} className="flex-row items-center gap-3 rounded-card border border-border bg-surface p-3">
-      <View className="w-12 items-center rounded-md bg-bg py-1.5">
-        <AppText variant="caption" tone="muted">
+    <PressableScale
+      accessibilityLabel={`${meta.label}: ${event.title}, ${formatTime(start)}`}
+      onPress={onPress}
+      className={variant === 'card' ? 'flex-row items-center gap-3 rounded-2xl border border-border bg-surface p-3' : 'flex-row items-center gap-3 px-4 py-3'}
+    >
+      <View className="w-12 items-center rounded-xl bg-primary-soft py-1.5">
+        <AppText variant="caption" tone="primary" style={{ fontFamily: fonts.bold }}>
           {weekdayShort(start)}
         </AppText>
-        <AppText variant="h2">{start.getDate()}</AppText>
+        <AppText variant="h2" tone="primary">
+          {start.getDate()}
+        </AppText>
       </View>
       <View className="flex-1 gap-0.5">
         <View className="flex-row items-center gap-1.5">

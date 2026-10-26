@@ -1,8 +1,8 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { BookOpen, Bot, CheckCircle2, Clock, Compass, Flame, Sparkles, Timer, TrendingUp } from 'lucide-react-native';
+import { BookOpen, Bot, CalendarClock, CheckCircle2, Clock, Compass, Flame, Sparkles, Timer, TrendingUp } from 'lucide-react-native';
 import { useMemo } from 'react';
-import { FlatList, RefreshControl, ScrollView, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { AgendaRow, eventHref } from '@/components/calendar/AgendaRow';
 import { ContinueCourseCard } from '@/components/course/CourseCards';
 import { NotificationBell } from '@/components/shell/NotificationBell';
@@ -12,6 +12,7 @@ import { HeroAction } from '@/components/student/HeroAction';
 import {
   AppCard,
   AppText,
+  Divider,
   EmptyState,
   ErrorState,
   Fab,
@@ -20,6 +21,7 @@ import {
   OfflineBanner,
   ProgressRing,
   QueryView,
+  Section,
   SectionHeader,
   Skeleton,
   SkeletonDashboard,
@@ -86,7 +88,7 @@ export default function StudentHome() {
         <HeroBanner
           name={user?.full_name}
           avatarUrl={user?.avatar_url}
-          overlap={ready ? 28 : 0}
+          overlap={0}
           pills={
             <>
               <HeroPill label="Cổng sinh viên" />
@@ -103,119 +105,142 @@ export default function StudentHome() {
           }
         />
         <OfflineBanner />
-        <View className="gap-6" style={{ marginTop: ready ? -28 : 16 }}>
-        {ready ? (
-          <View className="gap-3 px-4">
-            <View className="flex-row gap-3">
-              <StatTile label="Khóa đã đăng ký" value={enrolled.length} icon={BookOpen} tone="info" onPress={() => router.push('/(student)/(tabs)/courses')} />
-              <StatTile label="Đang học" value={enrolled.length - completedCount} icon={Clock} tone="warning" />
+        <View className="gap-5 px-4 pt-4">
+          {courses.isPending ? (
+            <View className="-mx-4">
+              <SkeletonDashboard />
             </View>
-            <View className="flex-row gap-3">
-              <StatTile label="Hoàn thành" value={completedCount} icon={CheckCircle2} tone="success" />
-              <StatTile label="Tiến độ TB" value={`${avgProgress}%`} icon={TrendingUp} tone="primary" onPress={() => router.push('/analytics')} />
-            </View>
-          </View>
-        ) : null}
-        {courses.isPending ? (
-          <SkeletonDashboard />
-        ) : courses.isError && !courses.data ? (
-          <ErrorState message={errorMessage(courses.error)} onRetry={() => void courses.refetch()} retrying={courses.isRefetching} />
-        ) : active.length === 0 && (courses.data ?? []).length === 0 ? (
-          <EmptyState icon={Compass} title="Bắt đầu hành trình học" body="Bạn chưa ghi danh khóa học nào. Khám phá danh mục và chọn môn phù hợp." actionLabel="Khám phá khóa học" onAction={() => router.push('/(student)/(tabs)/courses?view=explore')} />
-        ) : (
-          <>
-            <ActiveQuizBanner />
-            <View className="flex-row gap-3 px-4">
-              <AppCard className="flex-1 flex-row items-center gap-3" accessibilityLabel={`Chuỗi ${streak} ngày học liên tục`}>
-                <View className="h-11 w-11 items-center justify-center rounded-full bg-warning-soft">
-                  <Flame size={22} color={colors.warning} />
+          ) : courses.isError && !courses.data ? (
+            <ErrorState message={errorMessage(courses.error)} onRetry={() => void courses.refetch()} retrying={courses.isRefetching} />
+          ) : !ready ? (
+            <AppCard>
+              <EmptyState icon={Compass} title="Bắt đầu hành trình học" body="Bạn chưa ghi danh khóa học nào. Khám phá danh mục và chọn môn phù hợp." actionLabel="Khám phá khóa học" onAction={() => router.push('/(student)/(tabs)/courses?view=explore')} compact />
+            </AppCard>
+          ) : (
+            <>
+              <View className="gap-3">
+                <View className="flex-row gap-3">
+                  <StatTile label="Khóa đã đăng ký" value={enrolled.length} icon={BookOpen} tone="info" onPress={() => router.push('/(student)/(tabs)/courses')} />
+                  <StatTile label="Đang học" value={enrolled.length - completedCount} icon={Clock} tone="warning" />
                 </View>
-                <View>
-                  <AppText variant="h1">{streak}</AppText>
-                  <AppText variant="caption" tone="muted">
-                    ngày liên tục
-                  </AppText>
+                <View className="flex-row gap-3">
+                  <StatTile label="Hoàn thành" value={completedCount} icon={CheckCircle2} tone="success" />
+                  <StatTile label="Tiến độ TB" value={`${avgProgress}%`} icon={TrendingUp} tone="primary" onPress={() => router.push('/analytics')} />
                 </View>
-              </AppCard>
-              <AppCard className="flex-1 flex-row items-center gap-3" accessibilityLabel={`Hôm nay học ${today} phút trên mục tiêu ${DAILY_GOAL_MINUTES} phút`}>
-                <ProgressRing value={(today / DAILY_GOAL_MINUTES) * 100} size={48} stroke={5} label={`${Math.min(99, Math.round((today / DAILY_GOAL_MINUTES) * 100))}`} tone="success" />
-                <View className="flex-1">
-                  <AppText variant="bodyStrong">{formatMinutes(today)}</AppText>
-                  <AppText variant="caption" tone="muted">
-                    Mục tiêu {DAILY_GOAL_MINUTES} phút
-                  </AppText>
-                </View>
-              </AppCard>
-            </View>
+              </View>
 
-            <View className="gap-3 px-4">
-              <AppText variant="h2" accessibilityRole="header">
-                Việc nên làm tiếp
-              </AppText>
-              {recs.isPending ? (
-                <Skeleton height={190} radius={20} />
-              ) : recs.isError ? (
-                <AppCard className="flex-row items-center gap-3">
-                  <Sparkles size={20} color={colors.muted} />
-                  <AppText variant="body" tone="muted" className="flex-1">
+              <ActiveQuizBanner />
+
+              <Section title="Việc nên làm tiếp" subtitle="Lộ trình gợi ý bởi trợ lý học tập AI" icon={Sparkles} tone="violet">
+                {recs.isPending ? (
+                  <Skeleton height={180} radius={20} />
+                ) : recs.isError ? (
+                  <AppText variant="body" tone="muted">
                     Chưa tải được gợi ý từ trợ lý AI. Kéo xuống để thử lại.
                   </AppText>
-                </AppCard>
-              ) : hero ? (
-                <HeroAction
-                  item={hero}
-                  skipping={skip.isPending}
-                  onSkip={() => skip.mutate(hero.id)}
-                  onStart={() => {
-                    void adaptiveService.accept(hero.id).catch(() => undefined);
-                    const href = recommendationHref(hero);
-                    if (href) router.push(href as never);
-                  }}
-                />
-              ) : (
-                <AppCard className="flex-row items-center gap-3">
-                  <Sparkles size={20} color={colors.success} />
-                  <AppText variant="body" tone="fg2" className="flex-1">
-                    Bạn đã hoàn thành mọi việc ưu tiên. Tuyệt vời!
-                  </AppText>
-                </AppCard>
-              )}
-              {(recs.data ?? []).filter((r) => r.id !== hero?.id).slice(0, 2).map((item) => (
-                <AppCard key={item.id} onPress={() => recommendationHref(item) && router.push(recommendationHref(item) as never)} className="gap-1" accessibilityLabel={item.reasoning}>
-                  <AppText variant="caption" tone="primary">
-                    {item.course_title}
-                  </AppText>
-                  <AppText variant="body" numberOfLines={2}>
-                    {item.reasoning}
-                  </AppText>
-                </AppCard>
-              ))}
-            </View>
+                ) : hero ? (
+                  <HeroAction
+                    item={hero}
+                    skipping={skip.isPending}
+                    onSkip={() => skip.mutate(hero.id)}
+                    onStart={() => {
+                      void adaptiveService.accept(hero.id).catch(() => undefined);
+                      const href = recommendationHref(hero);
+                      if (href) router.push(href as never);
+                    }}
+                  />
+                ) : (
+                  <View className="flex-row items-center gap-3">
+                    <CheckCircle2 size={20} color={colors.success} />
+                    <AppText variant="body" tone="fg2" className="flex-1">
+                      Bạn đã hoàn thành mọi việc ưu tiên. Tuyệt vời!
+                    </AppText>
+                  </View>
+                )}
+                {(recs.data ?? [])
+                  .filter((r) => r.id !== hero?.id)
+                  .slice(0, 2)
+                  .map((item) => (
+                    <Pressable
+                      key={item.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={item.reasoning}
+                      onPress={() => recommendationHref(item) && router.push(recommendationHref(item) as never)}
+                      className="gap-0.5 rounded-xl border border-border bg-bg px-3 py-2.5"
+                    >
+                      <AppText variant="label" tone="primary" numberOfLines={1}>
+                        {item.course_title}
+                      </AppText>
+                      <AppText variant="body" numberOfLines={2}>
+                        {item.reasoning}
+                      </AppText>
+                    </Pressable>
+                  ))}
+              </Section>
 
-            {active.length > 0 ? (
-              <View className="gap-3">
-                <SectionHeader title="Đang học" actionLabel="Xem tất cả" onAction={() => router.push('/(student)/(tabs)/courses')} />
-                <FlatList
-                  horizontal
-                  data={active}
-                  keyExtractor={(item) => item.id}
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
-                  renderItem={({ item }) => <ContinueCourseCard course={item.course} progress={item.progress_percentage} onPress={() => router.push(`/course/${item.course_id}`)} />}
-                />
-              </View>
-            ) : null}
+              <Section title="Thói quen học tập" subtitle="Chuỗi ngày học và thời gian hôm nay" icon={Flame} tone="warning">
+                <View className="flex-row gap-3">
+                  <View className="flex-1 flex-row items-center gap-3 rounded-xl bg-warning-soft p-3" accessibilityLabel={`Chuỗi ${streak} ngày học liên tục`}>
+                    <Flame size={22} color={colors.warning} />
+                    <View>
+                      <AppText variant="h1" tone="warning">
+                        {streak}
+                      </AppText>
+                      <AppText variant="caption" tone="fg2">
+                        ngày liên tục
+                      </AppText>
+                    </View>
+                  </View>
+                  <View className="flex-1 flex-row items-center gap-3 rounded-xl bg-success-soft p-3" accessibilityLabel={`Hôm nay học ${today} phút trên mục tiêu ${DAILY_GOAL_MINUTES} phút`}>
+                    <ProgressRing value={(today / DAILY_GOAL_MINUTES) * 100} size={46} stroke={5} label={`${Math.min(99, Math.round((today / DAILY_GOAL_MINUTES) * 100))}`} tone="success" />
+                    <View className="flex-1">
+                      <AppText variant="bodyStrong">{formatMinutes(today)}</AppText>
+                      <AppText variant="caption" tone="fg2">
+                        Mục tiêu {DAILY_GOAL_MINUTES} phút
+                      </AppText>
+                    </View>
+                  </View>
+                </View>
+              </Section>
 
-            <View className="gap-3">
-              <SectionHeader title="Sắp tới" actionLabel="Mở lịch" onAction={() => router.push('/(student)/(tabs)/calendar')} />
-              <View className="gap-2 px-4">
-                <QueryView query={calendar} compact skeleton={<Skeleton height={72} radius={16} />} isEmpty={() => upcoming.length === 0} empty={{ icon: Timer, title: 'Không có lịch sắp tới', body: 'Hạn nộp và buổi học trực tuyến sẽ hiện ở đây.', compact: true }}>
-                  {() => upcoming.map((event) => <AgendaRow key={event.id} event={event} onPress={() => router.push(eventHref(event) as never)} />)}
+              {active.length > 0 ? (
+                <View className="-mx-4 gap-3">
+                  <SectionHeader title="Khóa học đang theo học" subtitle="Tiếp tục từ bài bạn đang học dở" actionLabel="Xem tất cả" onAction={() => router.push('/(student)/(tabs)/courses')} />
+                  <FlatList
+                    horizontal
+                    data={active}
+                    keyExtractor={(item) => item.id}
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 4 }}
+                    renderItem={({ item }) => <ContinueCourseCard course={item.course} progress={item.progress_percentage} onPress={() => router.push(`/course/${item.course_id}`)} />}
+                  />
+                </View>
+              ) : null}
+
+              <Section title="Lịch sắp tới" subtitle="Hạn nộp, bài kiểm tra và buổi học trực tuyến" icon={CalendarClock} tone="info" actionLabel="Mở lịch" onAction={() => router.push('/(student)/(tabs)/calendar')} flush>
+                <QueryView
+                  query={calendar}
+                  compact
+                  skeleton={
+                    <View className="p-4">
+                      <Skeleton height={64} radius={12} />
+                    </View>
+                  }
+                  isEmpty={() => upcoming.length === 0}
+                  empty={{ icon: Timer, title: 'Không có lịch sắp tới', body: 'Hạn nộp và buổi học trực tuyến sẽ hiện ở đây.', compact: true }}
+                >
+                  {() =>
+                    upcoming.map((event, index) => (
+                      <View key={event.id}>
+                        {index ? <Divider inset={76} /> : null}
+                        <AgendaRow event={event} variant="row" onPress={() => router.push(eventHref(event) as never)} />
+                      </View>
+                    ))
+                  }
                 </QueryView>
-              </View>
-            </View>
-          </>
-        )}
+              </Section>
+            </>
+          )}
         </View>
       </ScrollView>
       <Fab icon={Bot} label="Mở trợ lý học tập AI" onPress={() => router.push('/tutor')} />

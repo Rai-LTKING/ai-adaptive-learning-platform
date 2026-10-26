@@ -43,16 +43,24 @@ export function SearchBar({ value, onChangeText, placeholder = 'Tìm kiếm', la
   );
 }
 
-export function SectionHeader({ title, actionLabel, onAction, className }: { title: string; actionLabel?: string; onAction?: () => void; className?: string }) {
+/** Tiêu đề cho dải thẻ nằm trên nền (web: tiêu đề font-black + dòng mô tả + liên kết "Xem tất cả →"). */
+export function SectionHeader({ title, subtitle, actionLabel, onAction, className }: { title: string; subtitle?: string; actionLabel?: string; onAction?: () => void; className?: string }) {
   return (
-    <View className={`flex-row items-center justify-between px-4 ${className ?? ''}`}>
-      <AppText variant="h2" accessibilityRole="header">
-        {title}
-      </AppText>
+    <View className={`flex-row items-end justify-between gap-3 px-4 ${className ?? ''}`}>
+      <View className="flex-1">
+        <AppText variant="h2" accessibilityRole="header">
+          {title}
+        </AppText>
+        {subtitle ? (
+          <AppText variant="caption" tone="muted">
+            {subtitle}
+          </AppText>
+        ) : null}
+      </View>
       {actionLabel && onAction ? (
-        <Pressable accessibilityRole="button" onPress={onAction} hitSlop={10} className="min-h-[44px] justify-center">
-          <AppText variant="bodyStrong" tone="primary">
-            {actionLabel}
+        <Pressable accessibilityRole="button" onPress={onAction} hitSlop={10} className="min-h-[40px] justify-center">
+          <AppText variant="caption" tone="primary" style={{ fontFamily: fonts.bold }}>
+            {actionLabel} →
           </AppText>
         </Pressable>
       ) : null}

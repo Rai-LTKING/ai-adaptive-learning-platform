@@ -56,28 +56,30 @@ export default function CoursesTab() {
         {view === 'explore' ? <SearchBar value={search} onChangeText={setSearch} placeholder="Tên môn, mã môn, từ khóa…" label="Tìm khóa học" /> : null}
       </View>
 
+      <View className="border-b border-border pb-1">
       {view === 'mine' ? (
         <View className="pb-2">
-          <ChipRow>
+          <ChipRow inset="page">
             <Chip label="Đang học" selected={mineFilter === 'active'} onPress={() => setMineFilter('active')} />
             <Chip label="Đã hoàn thành" selected={mineFilter === 'completed'} onPress={() => setMineFilter('completed')} />
           </ChipRow>
         </View>
       ) : (
         <View className="gap-2 pb-2">
-          <ChipRow>
+          <ChipRow inset="page">
             <Chip label="Mọi danh mục" selected={!categoryId} onPress={() => setCategoryId(undefined)} />
             {(categories.data ?? []).map((c) => (
               <Chip key={c.id} label={c.name} selected={categoryId === c.id} onPress={() => setCategoryId(categoryId === c.id ? undefined : c.id)} />
             ))}
           </ChipRow>
-          <ChipRow>
+          <ChipRow inset="page">
             {(Object.keys(LEVEL_LABEL) as CourseLevel[]).map((value) => (
               <Chip key={value} label={LEVEL_LABEL[value]} selected={level === value} onPress={() => setLevel(level === value ? undefined : value)} />
             ))}
           </ChipRow>
         </View>
       )}
+      </View>
 
       {active.isPending ? (
         <SkeletonList count={5} />

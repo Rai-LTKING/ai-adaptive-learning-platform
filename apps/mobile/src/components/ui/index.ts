@@ -17,6 +17,7 @@ export * from './PressableScale';
 export * from './Progress';
 export * from './QueryView';
 export * from './Screen';
+export * from './Section';
 export * from './SegmentedControl';
 export * from './Skeleton';
 export * from './States';
