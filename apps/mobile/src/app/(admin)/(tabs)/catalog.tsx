@@ -16,7 +16,7 @@ type Segment = 'categories' | 'courses';
 export default function CatalogScreen() {
   const [segment, setSegment] = useState<Segment>('categories');
   return (
-    <Screen title="Danh mục & khóa học" large scroll={false}>
+    <Screen title="Danh mục & khóa học" subtitle="Chuyên ngành chuẩn hóa và kiểm duyệt khóa học" large scroll={false}>
       <View className="px-4 pb-3">
         <SegmentedControl<Segment>
           segments={[

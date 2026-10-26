@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Activity, BookOpen, CircleCheck, CircleX, GraduationCap, RefreshCw, UserCheck, Users } from 'lucide-react-native';
+import { Activity, BookOpen, CircleCheck, CircleX, Cpu, FolderTree, GraduationCap, HeartPulse, RefreshCw, ShieldCheck, UserCheck, Users } from 'lucide-react-native';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { LineChart } from '@/components/charts/Charts';
 import { NotificationBell } from '@/components/shell/NotificationBell';
 import { ThemeToggle } from '@/components/shell/ThemeToggle';
-import { AppCard, AppText, Badge, Divider, ErrorState, HeroBanner, HeroPill, IconButton, OfflineBanner, Skeleton, SkeletonDashboard, StatTile } from '@/components/ui';
+import { AppCard, AppText, Badge, Divider, ErrorState, HeroBanner, HeroPill, IconButton, IconTile, ListItem, OfflineBanner, Section, Skeleton, SkeletonDashboard, StatTile } from '@/components/ui';
 import { compactNumber, countByStatus } from '@/lib/admin';
 import { errorMessage } from '@/lib/api/errors';
 import { firstName } from '@/lib/format';
@@ -44,7 +44,7 @@ export default function AdminOverviewScreen() {
         <HeroBanner
           name={user?.full_name}
           avatarUrl={user?.avatar_url}
-          overlap={o ? 28 : 0}
+          overlap={0}
           pills={<HeroPill label="Quản trị hệ thống" />}
           title={`Xin chào, ${firstName(user?.full_name) || 'Quản trị viên'}! 👋`}
           subtitle="Theo dõi người dùng, khóa học, AI và tình trạng các dịch vụ."
@@ -56,7 +56,7 @@ export default function AdminOverviewScreen() {
           }
         />
         <OfflineBanner />
-        <View className="gap-5" style={{ marginTop: o ? -48 : 0 }}>
+        <View className="gap-5 pt-4">
         {overview.isPending ? (
           <SkeletonDashboard />
         ) : overview.isError && !o ? (
@@ -77,7 +77,7 @@ export default function AdminOverviewScreen() {
             {pending > 0 ? (
               <View className="px-4">
                 <AppCard className="flex-row items-center gap-3 border-warning bg-warning-soft" onPress={() => router.push('/(admin)/(tabs)/users?status=PENDING')} accessibilityRole="button">
-                  <UserCheck size={22} color={colors.warning} />
+                  <IconTile icon={UserCheck} tone="warning" size={40} />
                   <View className="flex-1">
                     <AppText variant="bodyStrong">Chờ duyệt giảng viên ({pending})</AppText>
                     <AppText variant="caption" tone="fg2">
@@ -88,33 +88,38 @@ export default function AdminOverviewScreen() {
               </View>
             ) : null}
 
-            <AppCard className="mx-4 gap-2">
-              <AppText variant="h2">Hoạt động học tập 14 ngày</AppText>
-              <AppText variant="caption" tone="muted">
-                Số sự kiện học (xem bài, nộp bài, làm quiz…) mỗi ngày
-              </AppText>
-              {o.events_per_day.length > 1 ? (
-                <LineChart values={o.events_per_day.map((d) => d.events)} labels={o.events_per_day.map((d) => d.date.slice(5).split('-').reverse().join('/'))} tone="primary" />
-              ) : (
-                <AppText variant="body" tone="muted">
-                  Chưa có dữ liệu.
-                </AppText>
-              )}
-            </AppCard>
+            <View className="px-4">
+              <Section title="Thao tác quản trị" subtitle="Các khu vực quản lý chính của hệ thống" icon={ShieldCheck} tone="violet" flush>
+                <ListItem icon={Users} iconTone="info" title="Người dùng & học viên" subtitle="Thêm SV, import danh sách, khóa / mở khóa, duyệt GV" onPress={() => router.push('/(admin)/(tabs)/users')} chevron />
+                <Divider inset={68} />
+                <ListItem icon={FolderTree} iconTone="success" title="Danh mục & khóa học" subtitle="Chuyên ngành, xuất bản / lưu trữ khóa học" onPress={() => router.push('/(admin)/(tabs)/catalog')} chevron />
+                <Divider inset={68} />
+                <ListItem icon={Cpu} iconTone="cyan" title="Sử dụng AI & hạn mức" subtitle="Lượt gọi, token, lỗi, hạn mức mỗi ngày" onPress={() => router.push('/(admin)/(tabs)/ai-usage')} chevron />
+              </Section>
+            </View>
+
+            <View className="px-4">
+              <Section title="Hoạt động học tập 14 ngày" subtitle="Số sự kiện học (xem bài, nộp bài, làm quiz…) mỗi ngày" icon={Activity} tone="primary">
+                {o.events_per_day.length > 1 ? (
+                  <LineChart values={o.events_per_day.map((d) => d.events)} labels={o.events_per_day.map((d) => d.date.slice(5).split('-').reverse().join('/'))} tone="primary" />
+                ) : (
+                  <AppText variant="body" tone="muted">
+                    Chưa có dữ liệu.
+                  </AppText>
+                )}
+              </Section>
+            </View>
           </>
         ) : null}
 
-        <View className="gap-2 px-4">
-          <View className="flex-row items-center">
-            <AppText variant="h2" className="flex-1">
-              Sức khỏe dịch vụ
-            </AppText>
-            <IconButton icon={RefreshCw} label="Kiểm tra lại" onPress={() => void health.refetch()} />
-          </View>
+        <View className="px-4">
+          <Section title="Sức khỏe dịch vụ" subtitle="LMS · Cộng tác · Phân tích · AI" icon={HeartPulse} tone="success" right={<IconButton icon={RefreshCw} label="Kiểm tra lại" onPress={() => void health.refetch()} />} flush>
           {health.isPending ? (
-            <Skeleton height={160} radius={16} />
+            <View className="p-4">
+              <Skeleton height={140} radius={16} />
+            </View>
           ) : (
-            <AppCard padded={false}>
+            <View>
               {(health.data ?? []).map((service, i) => (
                 <View key={service.key}>
                   {i ? <Divider inset={52} /> : null}
@@ -139,8 +144,9 @@ export default function AdminOverviewScreen() {
                   </View>
                 </View>
               ))}
-            </AppCard>
+            </View>
           )}
+          </Section>
         </View>
         </View>
       </ScrollView>

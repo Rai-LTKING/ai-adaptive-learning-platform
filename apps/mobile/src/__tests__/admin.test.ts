@@ -1,4 +1,4 @@
-import { callsPerDay, canModerate, compactNumber, countByStatus, featureLabel, filterUsers, interpretHealth, percent, serviceOrigin, userStatus, validateLimits, validateLockReason } from '@/lib/admin';
+import { callsPerDay, canModerate, compactNumber, countByStatus, featureLabel, filterUsers, interpretHealth, parseStudentImport, percent, serviceOrigin, splitCsvLine, userStatus, validateLimits, validateLockReason, validateNewStudent } from '@/lib/admin';
 import * as adb from '@/mocks/admin';
 import { mockAdmin } from '@/mocks/users';
 import { catalogAdminService, slugify, systemAdminService, usersAdminService } from '@/services/admin';
@@ -99,5 +99,50 @@ describe('admin services (mock API)', () => {
     expect(week.daily.length).toBe(7 * 3);
     await systemAdminService.saveLimits({ tutor_daily_limit: 25, generate_daily_limit: 8 });
     expect((await systemAdminService.aiStats(7)).limits).toEqual({ tutor_daily_limit: 25, generate_daily_limit: 8 });
+  });
+});
+
+describe('student import & creation', () => {
+  it('reads the web paste format "MSSV, Họ tên, Email"', () => {
+    const { rows, skipped } = parseStudentImport('22692271, Nguyễn Văn A, A@Gmail.com\n22692272, Trần Văn B\n\nabc, X\n22692271, Trùng mã');
+    expect(rows).toEqual([
+      { student_code: '22692271', full_name: 'Nguyễn Văn A', email: 'a@gmail.com' },
+      { student_code: '22692272', full_name: 'Trần Văn B' },
+    ]);
+    expect(skipped).toEqual([{ line: 4, reason: 'MSSV không hợp lệ' }]);
+  });
+
+  it('reads the sample CSV with a Vietnamese header row and quoted cells', () => {
+    const csv = '﻿STT,MSSV,Ho_Va_Ten,Email,Lop_Sinh_Hoat,Chuyen_Nganh\n1,22692271,"Nguyễn Văn An",sinhvien@lms.edu.vn,DHKTPM18A,"Kỹ thuật, Phần mềm"\n2,22692272,Trần Thị Bình,,DHHTTT18B,Hệ thống Thông tin';
+    expect(parseStudentImport(csv).rows).toEqual([
+      { student_code: '22692271', full_name: 'Nguyễn Văn An', email: 'sinhvien@lms.edu.vn', class_name: 'DHKTPM18A', major: 'Kỹ thuật, Phần mềm' },
+      { student_code: '22692272', full_name: 'Trần Thị Bình', class_name: 'DHHTTT18B', major: 'Hệ thống Thông tin' },
+    ]);
+    expect(splitCsvLine('a;"b ""c""";d')).toEqual(['a', 'b "c"', 'd']);
+  });
+
+  it('validates a new student (empty code means auto-assigned)', () => {
+    expect(validateNewStudent({ student_code: '', full_name: 'Lê Văn C', email: '' })).toEqual({ student_code: null, full_name: null, email: null });
+    expect(validateNewStudent({ student_code: '22-69', full_name: 'L', email: 'x@' })).toEqual({ student_code: expect.stringMatching(/4–20/), full_name: expect.stringMatching(/họ và tên/), email: 'Email chưa đúng định dạng.' });
+  });
+
+  it('creates students and accounts, rejecting duplicates', async () => {
+    const student = await usersAdminService.createStudent({ student_code: '22699999', full_name: 'Sinh Viên Mới', email: 'moi@lms.edu.vn' });
+    expect(student).toMatchObject({ role: 'STUDENT', student_code: '22699999', must_change_password: true });
+    await expect(usersAdminService.createStudent({ student_code: '22699999', full_name: 'Trùng' })).rejects.toThrow(/đã tồn tại/);
+    const auto = await usersAdminService.createStudent({ full_name: 'Tự cấp mã' });
+    expect(auto.student_code).toMatch(/^26\d{6}$/);
+    const gv = await usersAdminService.createUser({ role: 'INSTRUCTOR', full_name: 'GV Mới', email: 'GVMOI2@lms.edu.vn', password: 'Giangvien@1', instructor_code: 'GV209' });
+    expect(gv).toMatchObject({ role: 'INSTRUCTOR', email: 'gvmoi2@lms.edu.vn', instructor_status: 'APPROVED', instructor_code: 'GV209' });
+    await expect(usersAdminService.createUser({ role: 'ADMIN', full_name: 'X', email: 'gvmoi2@lms.edu.vn', password: 'Giangvien@1' })).rejects.toThrow(/Email/);
+  });
+
+  it('imports a batch and reports duplicates', async () => {
+    const result = await usersAdminService.importStudents([
+      { student_code: '22692271', full_name: 'Đã có' },
+      { student_code: '22698888', full_name: 'Mới A' },
+    ]);
+    expect(result).toMatchObject({ total: 2, addedCount: 1, duplicateCount: 1 });
+    expect(adb.users.some((u) => u.student_code === '22698888')).toBe(true);
   });
 });

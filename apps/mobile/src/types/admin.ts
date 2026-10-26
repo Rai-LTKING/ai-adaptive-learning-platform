@@ -77,3 +77,12 @@ export interface ServiceHealth {
   latencyMs: number | null;
   detail?: string;
 }
+
+/** Kết quả `POST /auth/admin/students/import`. */
+export interface ImportResult {
+  total: number;
+  addedCount: number;
+  duplicateCount: number;
+  invalidCount: number;
+  duplicate: { student_code: string; full_name: string; reason?: string }[];
+}

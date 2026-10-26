@@ -1,12 +1,13 @@
 import { aiApi, analyticsApi, lmsApi } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
-import { interpretHealth, serviceOrigin } from '@/lib/admin';
+import { interpretHealth, serviceOrigin, type ImportStudentRow } from '@/lib/admin';
 import { config } from '@/lib/config';
 import * as adb from '@/mocks/admin';
 import * as db from '@/mocks/data';
 import { mockId, mockMutation, mockQuery, wait } from '@/mocks/runtime';
 import { useAuth } from '@/stores/auth';
-import type { AdminOverview, AdminUser, AiLimits, AiStats, ServiceHealth, ServiceKey } from '@/types/admin';
+import type { AdminOverview, AdminUser, AiLimits, AiStats, ImportResult, ServiceHealth, ServiceKey } from '@/types/admin';
+import type { Role } from '@/types/auth';
 import type { Category, Course, CourseStatus } from '@/types/domain';
 
 const findUser = (id: string) => {
@@ -55,6 +56,60 @@ export const usersAdminService = {
     }
     const raw = await lmsApi.post<{ message?: string } | null>(`/auth/admin/students/${id}/reset-password`);
     return raw?.message ?? 'Đã đặt lại mật khẩu sinh viên.';
+  },
+  /** Thêm 1 sinh viên theo MSSV (để trống MSSV thì máy chủ tự cấp); mật khẩu mặc định 123456789, buộc đổi lần đầu. */
+  createStudent: async (input: { student_code?: string; full_name: string; email?: string; phone?: string; major?: string; class_name?: string }): Promise<AdminUser> => {
+    if (config.useMock) {
+      return mockMutation(() => {
+        const code = input.student_code?.trim() || `26${String(Date.now()).slice(-6)}`;
+        if (adb.users.some((u) => u.student_code === code)) throw new ApiError(`Mã số sinh viên ${code} đã tồn tại.`, 400);
+        if (input.email && adb.users.some((u) => u.email === input.email?.trim().toLowerCase())) throw new ApiError('Email này đã tồn tại trong hệ thống.', 400);
+        const user: AdminUser = { id: mockId('u'), email: input.email?.trim().toLowerCase() || null, student_code: code, instructor_code: null, full_name: input.full_name.trim(), role: 'STUDENT', avatar_url: null, is_locked: false, lock_reason: null, instructor_status: null, must_change_password: true, created_at: new Date().toISOString(), last_login_at: null, _count: { instructed_courses: 0, enrollments: 0 } };
+        adb.users.unshift(user);
+        return user;
+      });
+    }
+    const body = Object.fromEntries(Object.entries(input).map(([k, v]) => [k, typeof v === 'string' ? v.trim() || undefined : v]));
+    return (await lmsApi.post<{ student: AdminUser }>('/auth/admin/students', body)).student;
+  },
+  /** Tạo tài khoản bất kỳ vai trò (giảng viên tạo ở đây được duyệt sẵn). */
+  createUser: async (input: { role: Role; full_name: string; email: string; password: string; student_code?: string; instructor_code?: string }): Promise<AdminUser> => {
+    if (config.useMock) {
+      return mockMutation(() => {
+        const email = input.email.trim().toLowerCase();
+        if (adb.users.some((u) => u.email === email)) throw new ApiError('Email này đã tồn tại trong hệ thống.', 400);
+        const user: AdminUser = { id: mockId('u'), email, student_code: input.role === 'STUDENT' ? input.student_code?.trim() || `26${String(Date.now()).slice(-6)}` : null, instructor_code: input.role === 'INSTRUCTOR' ? input.instructor_code?.trim() || null : null, full_name: input.full_name.trim(), role: input.role, avatar_url: null, is_locked: false, lock_reason: null, instructor_status: input.role === 'INSTRUCTOR' ? 'APPROVED' : null, created_at: new Date().toISOString(), last_login_at: null };
+        adb.users.unshift(user);
+        return user;
+      });
+    }
+    return (
+      await lmsApi.post<{ user: AdminUser }>('/auth/admin/create-user', {
+        ...input,
+        email: input.email.trim().toLowerCase(),
+        full_name: input.full_name.trim(),
+        student_code: input.student_code?.trim() || undefined,
+        instructor_code: input.instructor_code?.trim() || undefined,
+      })
+    ).user;
+  },
+  importStudents: async (students: ImportStudentRow[]): Promise<ImportResult> => {
+    if (config.useMock) {
+      return mockMutation(() => {
+        const result: ImportResult = { total: students.length, addedCount: 0, duplicateCount: 0, invalidCount: 0, duplicate: [] };
+        students.forEach((row) => {
+          if (adb.users.some((u) => u.student_code === row.student_code)) {
+            result.duplicateCount += 1;
+            result.duplicate.push({ student_code: row.student_code, full_name: row.full_name });
+            return;
+          }
+          adb.users.unshift({ id: mockId('u'), email: row.email ?? null, student_code: row.student_code, instructor_code: null, full_name: row.full_name, role: 'STUDENT', avatar_url: null, is_locked: false, lock_reason: null, instructor_status: null, must_change_password: true, created_at: new Date().toISOString(), last_login_at: null });
+          result.addedCount += 1;
+        });
+        return result;
+      });
+    }
+    return lmsApi.post<ImportResult>('/auth/admin/students/import', { students });
   },
   approve: async (id: string) => {
     if (config.useMock) return mockMutation(() => Object.assign(findUser(id), { instructor_status: 'APPROVED', instructor_code: `GV${Date.now().toString().slice(-6)}` }));
