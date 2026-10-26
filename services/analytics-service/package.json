@@ -7,7 +7,7 @@
     "predev": "npm run build --workspace=@khoaluanlms/learning-events",
     "prebuild": "npm run build --workspace=@khoaluanlms/learning-events",
     "build": "tsc",
-    "test": "npm run build && node --test dist/metrics/engagement.test.js dist/time.test.js",
+    "test": "npm run build && node --test dist/metrics/engagement.test.js dist/time.test.js dist/queries/class-average.test.js",
     "start": "node dist/index.js"
   },
   "dependencies": {

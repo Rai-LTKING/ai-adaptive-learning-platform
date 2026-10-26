@@ -2,7 +2,7 @@ import { Response, Router } from 'express';
 import { z } from 'zod';
 import { Role } from '@prisma/client';
 import { prisma } from '../prisma';
-import { cacheGet, cacheSet, firstTime, publishRealtime, staffRoom, userRoom } from '../redis';
+import { cached, cacheGet, cacheSet, firstTime, publishRealtime, staffRoom, userRoom } from '../redis';
 import { requestRiskRecompute } from '../risk';
 import { asyncHandler, authenticate, AuthedRequest, canManageCourse, requireRole } from '../middlewares/auth';
 import { computeCourseKpi } from '../metrics/course-kpi';
@@ -39,18 +39,14 @@ async function requireCourseStaff(req: AuthedRequest, res: Response): Promise<st
 router.get('/courses/:courseId/overview', asyncHandler(async (req: AuthedRequest, res) => {
   const courseId = await requireCourseStaff(req, res);
   if (!courseId) return;
-  const key = `analytics:course:${courseId}:overview`;
-  const kpi = (await cacheGet(key)) ?? (await computeCourseKpi(courseId));
-  await cacheSet(key, kpi, OVERVIEW_TTL);
+  const kpi = await cached(`analytics:course:${courseId}:overview`, OVERVIEW_TTL, () => computeCourseKpi(courseId));
   res.json({ success: true, data: { kpi } });
 }));
 
 router.get('/courses/:courseId/students', asyncHandler(async (req: AuthedRequest, res) => {
   const courseId = await requireCourseStaff(req, res);
   if (!courseId) return;
-  const key = `analytics:course:${courseId}:students`;
-  const students = (await cacheGet(key)) ?? (await courseStudentRows(courseId));
-  await cacheSet(key, students, OVERVIEW_TTL);
+  const students = await cached(`analytics:course:${courseId}:students`, OVERVIEW_TTL, () => courseStudentRows(courseId));
   res.json({ success: true, data: { students } });
 }));
 
@@ -277,7 +273,8 @@ router.get('/instructor/overview', requireRole([Role.INSTRUCTOR, Role.ADMIN]), a
     select: { id: true, title: true, status: true, course_code: true },
     orderBy: { created_at: 'desc' },
   });
-  const items = await Promise.all(courses.map(async (course) => ({ course, kpi: await computeCourseKpi(course.id) })));
+  // Dùng chung cache KPI từng khóa với GET /courses/:id/overview (trước đây tính lại mọi khóa mỗi lần mở).
+  const items = await Promise.all(courses.map(async (course) => ({ course, kpi: await cached(`analytics:course:${course.id}:overview`, OVERVIEW_TTL, () => computeCourseKpi(course.id)) })));
   res.json({ success: true, data: { courses: items } });
 }));
 

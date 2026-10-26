@@ -5,23 +5,66 @@ import { isQuizResultReleased } from '../metrics/result-visibility';
 /** Chỉ hiện số trung bình của lớp khi lớp đủ đông, tránh suy ra số liệu của từng bạn. */
 export const MIN_CLASS_SIZE_FOR_AVERAGE = 5;
 
-export async function classAverage(courseId: string) {
-  const enrollments = await prisma.enrollments.findMany({
-    where: { course_id: courseId, status: { not: 'DROPPED' }, user: { role: 'STUDENT' } },
-    select: { user_id: true, progress_percentage: true },
-  });
-  if (enrollments.length < MIN_CLASS_SIZE_FOR_AVERAGE) return null;
-  const metrics = await prisma.student_Course_Metrics.findMany({
-    where: { course_id: courseId, user_id: { in: enrollments.map((e) => e.user_id) } },
-    select: { engagement_score: true, active_minutes_14d: true },
-  });
+export interface ClassAverage {
+  students: number;
+  progress_percentage: number;
+  engagement_score: number;
+  active_minutes_14d: number;
+}
+
+/**
+ * Trung bình lớp cho nhiều khóa từ đúng 2 truy vấn (trước đây 2 truy vấn mỗi khóa). Lớp dưới
+ * MIN_CLASS_SIZE_FOR_AVERAGE sinh viên trả null. Chỉ số của sinh viên đã rút khỏi lớp không được tính.
+ */
+export function summarizeClasses(
+  enrollments: Array<{ course_id: string; user_id: string; progress_percentage: number }>,
+  metrics: Array<{ course_id: string; user_id: string; engagement_score: number; active_minutes_14d: number }>,
+): Map<string, ClassAverage | null> {
   const round1 = (value: number) => Math.round(value * 10) / 10;
-  return {
-    students: enrollments.length,
-    progress_percentage: round1(enrollments.reduce((sum, e) => sum + e.progress_percentage, 0) / enrollments.length),
-    engagement_score: round1(metrics.reduce((sum, m) => sum + m.engagement_score, 0) / enrollments.length),
-    active_minutes_14d: Math.round(metrics.reduce((sum, m) => sum + m.active_minutes_14d, 0) / enrollments.length),
-  };
+  const members = new Map<string, Set<string>>();
+  const progress = new Map<string, number>();
+  for (const e of enrollments) {
+    if (!members.has(e.course_id)) members.set(e.course_id, new Set());
+    members.get(e.course_id)!.add(e.user_id);
+    progress.set(e.course_id, (progress.get(e.course_id) ?? 0) + e.progress_percentage);
+  }
+  const engagement = new Map<string, number>();
+  const minutes = new Map<string, number>();
+  for (const m of metrics) {
+    if (!members.get(m.course_id)?.has(m.user_id)) continue;
+    engagement.set(m.course_id, (engagement.get(m.course_id) ?? 0) + m.engagement_score);
+    minutes.set(m.course_id, (minutes.get(m.course_id) ?? 0) + m.active_minutes_14d);
+  }
+  const result = new Map<string, ClassAverage | null>();
+  for (const [courseId, ids] of members) {
+    const n = ids.size;
+    result.set(courseId, n < MIN_CLASS_SIZE_FOR_AVERAGE ? null : {
+      students: n,
+      progress_percentage: round1((progress.get(courseId) ?? 0) / n),
+      engagement_score: round1((engagement.get(courseId) ?? 0) / n),
+      active_minutes_14d: Math.round((minutes.get(courseId) ?? 0) / n),
+    });
+  }
+  return result;
+}
+
+export async function classAverages(courseIds: string[]): Promise<Map<string, ClassAverage | null>> {
+  if (!courseIds.length) return new Map();
+  const [enrollments, metrics] = await Promise.all([
+    prisma.enrollments.findMany({
+      where: { course_id: { in: courseIds }, status: { not: 'DROPPED' }, user: { role: 'STUDENT' } },
+      select: { course_id: true, user_id: true, progress_percentage: true },
+    }),
+    prisma.student_Course_Metrics.findMany({
+      where: { course_id: { in: courseIds } },
+      select: { course_id: true, user_id: true, engagement_score: true, active_minutes_14d: true },
+    }),
+  ]);
+  return summarizeClasses(enrollments, metrics);
+}
+
+export async function classAverage(courseId: string) {
+  return (await classAverages([courseId])).get(courseId) ?? null;
 }
 
 /** Các khóa sinh viên đang học kèm chỉ số của bản thân (đã ẩn điểm chưa công bố). */
@@ -34,18 +77,21 @@ export async function myCourses(userId: string) {
     },
     orderBy: { last_accessed_at: 'desc' },
   });
-  const metrics = await prisma.student_Course_Metrics.findMany({ where: { user_id: userId } });
+  const [metrics, averages] = await Promise.all([
+    prisma.student_Course_Metrics.findMany({ where: { user_id: userId } }),
+    classAverages(enrollments.map((e) => e.course_id)),
+  ]);
   const byCourse = new Map(metrics.map((row) => [row.course_id, row]));
-  return Promise.all(enrollments.map(async (enrollment) => {
+  return enrollments.map((enrollment) => {
     const row = byCourse.get(enrollment.course_id);
     return {
       course: enrollment.course,
       status: enrollment.status,
       progress_percentage: enrollment.progress_percentage,
       metrics: row ? studentSafeMetrics(row) : null,
-      class_average: await classAverage(enrollment.course_id),
+      class_average: averages.get(enrollment.course_id) ?? null,
     };
-  }));
+  });
 }
 
 /** Bài tập / quiz sắp tới hạn (7 ngày tới) mà sinh viên chưa nộp. */

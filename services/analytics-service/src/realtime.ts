@@ -90,6 +90,43 @@ async function entityTitle(entityType: string, entityId: string | null | undefin
   return title;
 }
 
+/**
+ * Nạp trước tên sinh viên và tiêu đề đối tượng cho một loạt sự kiện bằng một truy vấn mỗi loại (thay vì 2 truy vấn
+ * mỗi sự kiện khi cache nguội); feedItem sau đó chỉ đọc cache trong bộ nhớ.
+ */
+export async function warmFeedCaches(events: Array<{ user_id: string; entity_type: string; entity_id?: string | null }>): Promise<void> {
+  const now = Date.now();
+  const fresh = <T>(cache: Map<string, CacheEntry<T>>, key: string) => (cache.get(key)?.expiresAt ?? 0) > now;
+  const userIds = [...new Set(events.map((e) => e.user_id))].filter((id) => !fresh(nameCache, id));
+  const byType = new Map<string, Set<string>>();
+  for (const e of events) {
+    if (!e.entity_id || fresh(titleCache, `${e.entity_type}:${e.entity_id}`)) continue;
+    if (!byType.has(e.entity_type)) byType.set(e.entity_type, new Set());
+    byType.get(e.entity_type)!.add(e.entity_id);
+  }
+  const ids = (type: string) => [...(byType.get(type) ?? [])];
+  const [users, lessons, materials, quizzes, assignments, workspaces] = await Promise.all([
+    userIds.length ? prisma.users.findMany({ where: { id: { in: userIds } }, select: { id: true, full_name: true, student_code: true, avatar_url: true } }) : [],
+    ids('LESSON').length ? prisma.lessons.findMany({ where: { id: { in: ids('LESSON') } }, select: { id: true, title: true } }) : [],
+    ids('MATERIAL').length ? prisma.course_Materials.findMany({ where: { id: { in: ids('MATERIAL') } }, select: { id: true, file_name: true } }) : [],
+    ids('QUIZ').length ? prisma.quizzes.findMany({ where: { id: { in: ids('QUIZ') } }, select: { id: true, title: true } }) : [],
+    ids('ASSIGNMENT').length ? prisma.assignments.findMany({ where: { id: { in: ids('ASSIGNMENT') } }, select: { id: true, title: true } }) : [],
+    ids('WORKSPACE').length ? prisma.workspaces.findMany({ where: { id: { in: ids('WORKSPACE') } }, select: { id: true, name: true } }) : [],
+  ]);
+  const expiresAt = now + TTL_MS;
+  for (const u of users) nameCache.set(u.id, { value: u, expiresAt });
+  const put = (type: string, rows: Array<{ id: string }>, title: (row: any) => string | null) => {
+    const found = new Set(rows.map((r) => r.id));
+    for (const row of rows) titleCache.set(`${type}:${row.id}`, { value: title(row), expiresAt });
+    for (const id of ids(type)) if (!found.has(id)) titleCache.set(`${type}:${id}`, { value: null, expiresAt });
+  };
+  put('LESSON', lessons, (r) => r.title);
+  put('MATERIAL', materials, (r) => r.file_name);
+  put('QUIZ', quizzes, (r) => r.title);
+  put('ASSIGNMENT', assignments, (r) => r.title);
+  put('WORKSPACE', workspaces, (r) => r.name);
+}
+
 /** Sự kiện đáng hiện trên luồng hoạt động của giảng viên (bỏ ping, xem trang, thao tác nhỏ). */
 const FEED_EVENTS = new Set([
   'COURSE_ENROLL', 'LESSON_COMPLETE', 'QUIZ_START', 'QUIZ_SUBMIT', 'QUIZ_GRADED',
@@ -127,6 +164,7 @@ export async function pushActivityFeed(events: LearningEvent[]): Promise<void> {
     perCourse.set(event.course_id, list);
   }
   for (const [courseId, list] of perCourse) {
+    await warmFeedCaches(list);
     const items = await Promise.all(list.map(feedItem));
     for (const item of items) await publishRealtime(staffRoom(courseId), 'analytics:activity', { courseId, ...item });
   }

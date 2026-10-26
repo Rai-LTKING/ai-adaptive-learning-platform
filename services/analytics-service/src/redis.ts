@@ -54,6 +54,15 @@ export async function cacheGet<T>(key: string): Promise<T | null> {
   }
 }
 
+/** Đọc cache; trượt thì tính rồi lưu (trước đây các route ghi lại cache cả khi trúng). */
+export async function cached<T>(key: string, ttlSeconds: number, compute: () => Promise<T>): Promise<T> {
+  const hit = await cacheGet<T>(key);
+  if (hit !== null) return hit;
+  const value = await compute();
+  await cacheSet(key, value, ttlSeconds);
+  return value;
+}
+
 export async function cacheSet(key: string, value: unknown, ttlSeconds: number): Promise<void> {
   const r = redis();
   if (!r) return;

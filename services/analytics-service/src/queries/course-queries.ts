@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../prisma';
 import { ANALYTICS_TIMEZONE, dateOnly, localDateKey } from '../time';
 import { isBehindSchedule } from '../metrics/engagement';
-import { feedItem } from '../realtime';
+import { feedItem, warmFeedCaches } from '../realtime';
 
 /** Sinh viên đang theo học (không tính người đã rút / bị xóa khỏi lớp). */
 export async function enrolledStudents(courseId: string) {
@@ -73,6 +73,7 @@ export async function recentActivity(courseId: string, limit: number, userId?: s
     orderBy: { created_at: 'desc' },
     take: limit,
   });
+  await warmFeedCaches(logs.map((log) => ({ user_id: log.user_id, entity_type: log.entity_type, entity_id: log.entity_id })));
   return Promise.all(logs.map((log) => feedItem({
     event_id: log.event_id ?? log.id,
     event_type: log.event_type as any,
