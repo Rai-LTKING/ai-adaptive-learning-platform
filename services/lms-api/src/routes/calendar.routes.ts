@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
-import { Role, CalendarEventType, EnrollmentStatus } from '@prisma/client';
+import { Role, CalendarEventType, EnrollmentStatus, QuizStatus } from '@prisma/client';
+import { indexAttempts, indexSubmissions, quizAttemptStatus, submissionStatus } from '../modules/calendar/learner-status';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 
@@ -53,18 +54,10 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
         orderBy: { title: 'asc' },
       });
     } else {
-      const enrollments = await prisma.enrollments.findMany({
-        where: {
-          user_id: user.id,
-          status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] },
-        },
-        include: {
-          course: {
-            select: { id: true, title: true, course_code: true },
-          },
-        },
+      eligibleCourses = await prisma.courses.findMany({
+        where: { enrollments: { some: { user_id: user.id, status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] } } } },
+        select: { id: true, title: true, course_code: true },
       });
-      eligibleCourses = enrollments.map((e) => e.course);
     }
 
     let eligibleCourseIds: string[] = [];
@@ -111,6 +104,8 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
           { course_id: { in: eligibleCourseIds } },
           { lesson: { course_id: { in: eligibleCourseIds } } },
         ],
+        // Sinh viên không thấy hạn của quiz nháp.
+        ...(user.role === Role.STUDENT ? { status: QuizStatus.PUBLISHED } : {}),
       },
       select: {
         id: true,
@@ -124,9 +119,6 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
         created_at: true,
         lesson: {
           select: { course_id: true, title: true },
-        },
-        course: {
-          select: { id: true, title: true, course_code: true },
         },
       },
     });
@@ -156,18 +148,39 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
       whereEvent.event_type = type as CalendarEventType;
     }
 
-    const rawDbEvents = await prisma.calendar_Events.findMany({
-      where: whereEvent,
-      include: {
-        course: {
-          select: { id: true, title: true, course_code: true },
-        },
-        creator: {
-          select: { id: true, full_name: true, role: true },
-        },
-      },
-      orderBy: { start_time: 'asc' },
-    });
+    // Tên khóa lấy từ eligibleCourses (đã có) thay vì join lại cho mỗi sự kiện / quiz / đầu điểm.
+    const courseById = new Map(eligibleCourses.map((c) => [c.id, c]));
+    const rawDbEvents = (
+      await prisma.calendar_Events.findMany({
+        where: whereEvent,
+        orderBy: { start_time: 'asc' },
+      })
+    ).map((e) => ({ ...e, course: courseById.get(e.course_id) ?? null }));
+
+    // Trạng thái nộp bài / làm quiz của người xem: 2 truy vấn gộp thay cho 1 truy vấn mỗi sự kiện (trước đây N+1).
+    const assignmentIdSet = new Set(activeAssignments.map((a) => a.id));
+    const quizIdSet = new Set(activeQuizzes.map((q) => q.id));
+    for (const e of rawDbEvents) {
+      const meta = (e.metadata as any) || {};
+      if (meta.assignment_id) assignmentIdSet.add(meta.assignment_id);
+      if (meta.quiz_id) quizIdSet.add(meta.quiz_id);
+    }
+    const [submissionRows, attemptRows] = await Promise.all([
+      assignmentIdSet.size
+        ? prisma.assignment_Submissions.findMany({
+            where: { user_id: user.id, assignment_id: { in: [...assignmentIdSet] } },
+            select: { assignment_id: true, status: true, score: true, submitted_at: true },
+          })
+        : Promise.resolve([]),
+      quizIdSet.size
+        ? prisma.quiz_Attempts.findMany({
+            where: { user_id: user.id, quiz_id: { in: [...quizIdSet] } },
+            select: { quiz_id: true, score: true, is_passed: true },
+          })
+        : Promise.resolve([]),
+    ]);
+    const submissionsByAssignment = indexSubmissions(submissionRows);
+    const attemptsByQuiz = indexAttempts(attemptRows);
 
     // Clean up & filter out orphan calendar events whose quiz or assignment was deleted
     const validDbEvents = rawDbEvents.filter((e) => {
@@ -199,34 +212,11 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
       }
       if (meta.assignment_id) {
         existingAssignmentIds.add(meta.assignment_id);
-        const studentSub = await prisma.assignment_Submissions.findFirst({
-          where: { assignment_id: meta.assignment_id, user_id: user.id },
-          select: { id: true, status: true, score: true, submitted_at: true },
-        });
-        e.metadata = {
-          ...meta,
-          submission_status: studentSub ? studentSub.status : 'NOT_SUBMITTED',
-          score: studentSub?.score ?? null,
-          is_submitted: !!studentSub,
-          submitted_at: studentSub?.submitted_at ?? null,
-        };
+        e.metadata = { ...meta, ...submissionStatus(submissionsByAssignment.get(meta.assignment_id)) };
       }
       if (meta.quiz_id) {
         existingQuizIds.add(meta.quiz_id);
-        const userAttempts = await prisma.quiz_Attempts.findMany({
-          where: { quiz_id: meta.quiz_id, user_id: user.id },
-          orderBy: { started_at: 'desc' },
-          select: { id: true, score: true, is_passed: true, started_at: true, finished_at: true },
-        });
-        const hasPassed = userAttempts.some((a) => a.is_passed);
-        const bestScore = userAttempts.length > 0 ? Math.max(...userAttempts.map((a) => a.score)) : null;
-        e.metadata = {
-          ...meta,
-          attempts_count: userAttempts.length,
-          is_submitted: userAttempts.length > 0,
-          is_passed: hasPassed,
-          score: bestScore,
-        };
+        e.metadata = { ...meta, ...quizAttemptStatus(attemptsByQuiz.get(meta.quiz_id)) };
       }
     }
 
@@ -237,11 +227,6 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
       const dueTime = new Date(a.due_date).getTime();
       if (!isAll && (dueTime < startDate.getTime() || dueTime > endDate.getTime())) continue;
       if (existingAssignmentIds.has(a.id)) continue;
-
-      const studentSub = await prisma.assignment_Submissions.findFirst({
-        where: { assignment_id: a.id, user_id: user.id },
-        select: { id: true, status: true, score: true, submitted_at: true },
-      });
 
       existingAssignmentIds.add(a.id);
       assignmentEvents.push({
@@ -260,10 +245,7 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
           assignment_id: a.id,
           max_score: a.max_score,
           weight: a.weight,
-          submission_status: studentSub ? studentSub.status : 'NOT_SUBMITTED',
-          score: studentSub?.score ?? null,
-          is_submitted: !!studentSub,
-          submitted_at: studentSub?.submitted_at ?? null,
+          ...submissionStatus(submissionsByAssignment.get(a.id)),
         },
         course: eligibleCourses.find((c) => c.id === a.course_id) || null,
         creator: null,
@@ -284,14 +266,10 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
       };
     }
 
-    const quizAssessments = await prisma.assessments.findMany({
-      where: whereQuizAssess,
-      include: {
-        course: {
-          select: { id: true, title: true, course_code: true },
-        },
-      },
-    });
+    const quizAssessments = (await prisma.assessments.findMany({ where: whereQuizAssess })).map((qa) => ({
+      ...qa,
+      course: courseById.get(qa.course_id) ?? null,
+    }));
 
     const quizEvents: any[] = [];
     for (const qa of quizAssessments) {
@@ -301,14 +279,6 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
 
       existingQuizIds.add(qa.quiz_id);
       const activeQ = activeQuizMap.get(qa.quiz_id)!;
-
-      const userAttempts = await prisma.quiz_Attempts.findMany({
-        where: { quiz_id: qa.quiz_id, user_id: user.id },
-        orderBy: { started_at: 'desc' },
-        select: { id: true, score: true, is_passed: true },
-      });
-      const hasPassed = userAttempts.some((a) => a.is_passed);
-      const bestScore = userAttempts.length > 0 ? Math.max(...userAttempts.map((a) => a.score)) : null;
 
       quizEvents.push({
         id: `quiz_${qa.quiz_id}`,
@@ -327,10 +297,7 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
           assessment_id: qa.id,
           time_limit: activeQ.time_limit || 15,
           pass_percentage: activeQ.pass_percentage,
-          attempts_count: userAttempts.length,
-          is_submitted: userAttempts.length > 0,
-          is_passed: hasPassed,
-          score: bestScore,
+          ...quizAttemptStatus(attemptsByQuiz.get(qa.quiz_id)),
           due_date: qa.due_date,
         },
         course: qa.course,
@@ -350,16 +317,9 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
       if (!isAll && (dt < startDate.getTime() || dt > endDate.getTime())) continue;
 
       existingQuizIds.add(q.id);
-      const userAttempts = await prisma.quiz_Attempts.findMany({
-        where: { quiz_id: q.id, user_id: user.id },
-        orderBy: { started_at: 'desc' },
-        select: { id: true, score: true, is_passed: true },
-      });
-      const hasPassed = userAttempts.some((a) => a.is_passed);
-      const bestScore = userAttempts.length > 0 ? Math.max(...userAttempts.map((a) => a.score)) : null;
 
       const cId = q.course_id || q.lesson?.course_id || eligibleCourseIds[0];
-      const courseObj = q.course || eligibleCourses.find((c) => c.id === cId) || null;
+      const courseObj = courseById.get(cId) || null;
 
       quizEvents.push({
         id: `quiz_${q.id}`,
@@ -377,10 +337,7 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
           quiz_id: q.id,
           time_limit: q.time_limit || 15,
           pass_percentage: q.pass_percentage,
-          attempts_count: userAttempts.length,
-          is_submitted: userAttempts.length > 0,
-          is_passed: hasPassed,
-          score: bestScore,
+          ...quizAttemptStatus(attemptsByQuiz.get(q.id)),
           due_date: q.due_date,
           start_date: q.start_date,
         },

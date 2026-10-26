@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { EnrollmentStatus, Role, NotificationType } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
-import { recalculateCourseProgress } from '../services/course-progress.service';
+import { computeCourseProgress, persistCourseProgress } from '../services/course-progress.service';
+import { progressChanged } from '../services/course-progress.utils';
 import { createNotification } from '../services/notification.service';
 import { syncCourseMembership } from '../services/collab-provision.service';
 import { trackEvent } from '../services/learning-events.service';
@@ -246,7 +247,9 @@ router.get('/:courseId/status', authenticateToken, async (req: AuthenticatedRequ
         select: { lesson_id: true },
       });
       completedLessonIds = completions.map((completion) => completion.lesson_id);
-      progressInfo = await recalculateCourseProgress(userId, courseId);
+      // GET chỉ đọc; chỉ ghi lại ghi danh khi tiến độ thực sự đổi (vd. giảng viên vừa thêm bài) — trước đây ghi mỗi lần xem.
+      progressInfo = await computeCourseProgress(userId, courseId);
+      if (progressChanged(enrollment, progressInfo)) await persistCourseProgress(userId, courseId, progressInfo);
       currentEnrollment = {
         ...enrollment,
         progress_percentage: progressInfo.progressPercentage,

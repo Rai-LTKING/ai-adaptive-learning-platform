@@ -5,6 +5,7 @@ import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { resultAccess } from '../modules/quiz/result-visibility.service';
 import { trackEvent } from '../services/learning-events.service';
+import { groupGradesByCourse } from '../modules/gradebook/grade-groups';
 import {
   DEFAULT_WEIGHT_BY_TYPE,
   GradeImportRejectedError,
@@ -246,20 +247,22 @@ gradeRouter.get(
       let totalPassedCredits = 0;
       const DEFAULT_CREDITS_PER_COURSE = 3; // Chuẩn 3 tín chỉ mỗi môn học
 
+      // Một truy vấn điểm + một lần tra quiz ẩn điểm cho mọi khóa (trước đây 2 truy vấn mỗi khóa).
+      const allAssessments = enrollments.flatMap((enr) => enr.course.assessments || []);
+      const [studentGrades, hiddenAssessments] = await Promise.all([
+        prisma.grades.findMany({
+          where: { user_id: requestedStudentId, assessment: { course_id: { in: enrollments.map((enr) => enr.course_id) } } },
+        }),
+        user.role === Role.STUDENT ? hiddenQuizAssessmentIds(allAssessments) : Promise.resolve(new Set<string>()),
+      ]);
+      const gradesByCourse = groupGradesByCourse(studentGrades, allAssessments);
+
       for (const enr of enrollments) {
         const course = enr.course;
         const assessments = course.assessments || [];
-
-        // Fetch grades of this student for this course
-        const grades = await prisma.grades.findMany({
-          where: {
-            assessment: { course_id: course.id },
-            user_id: requestedStudentId,
-          },
-        });
+        const grades = gradesByCourse.get(course.id) ?? [];
 
         const gradesMap = new Map<string, number>();
-        const hiddenAssessments = user.role === Role.STUDENT ? await hiddenQuizAssessmentIds(assessments) : new Set<string>();
         const hasHiddenGrade = grades.some((grade) => hiddenAssessments.has(grade.assessment_id));
         for (const g of grades) {
           if (!hiddenAssessments.has(g.assessment_id)) gradesMap.set(g.assessment_id, g.score);
@@ -399,15 +402,22 @@ gradeRouter.get(
       const atRiskStudents: any[] = [];
       const topStudents: any[] = [];
 
+      // Điểm của mọi khóa trong một truy vấn (trước đây một truy vấn mỗi khóa).
+      const teachingAssessments = courses.flatMap((c) => c.assessments || []);
+      const teachingGrades = courses.length
+        ? await prisma.grades.findMany({
+            where: { assessment: { course_id: { in: courses.map((c) => c.id) } } },
+            select: { user_id: true, assessment_id: true, score: true },
+          })
+        : [];
+      const teachingGradesByCourse = groupGradesByCourse(teachingGrades, teachingAssessments);
+
       for (const c of courses) {
         const enrollments = c.enrollments || [];
         const assessments = c.assessments || [];
         totalEnrolledStudents += enrollments.length;
 
-        // Fetch all grades for this course
-        const allGrades = await prisma.grades.findMany({
-          where: { assessment: { course_id: c.id } },
-        });
+        const allGrades = teachingGradesByCourse.get(c.id) ?? [];
 
         // Group grades by student
         const studentGradesMap = new Map<string, Map<string, number>>();

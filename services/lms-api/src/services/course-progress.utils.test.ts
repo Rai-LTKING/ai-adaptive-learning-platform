@@ -26,3 +26,11 @@ test('lessons, submitted assignments and submitted quizzes each add one progress
   });
   assert.equal(summarizeCourseProgress({ ...base, totalLessons: 0, totalAssignments: 0, totalQuizzes: 0 }).progressPercentage, 0);
 });
+
+test('enrollment is rewritten only when progress or completion actually changes', async () => {
+  const { progressChanged } = await import('./course-progress.utils');
+  assert.equal(progressChanged({ progress_percentage: 50, status: 'ACTIVE' }, { progressPercentage: 50, isCompleted: false }), false, 'viewing a course no longer writes');
+  assert.equal(progressChanged({ progress_percentage: 50, status: 'ACTIVE' }, { progressPercentage: 40, isCompleted: false }), true, 'a new lesson lowers progress');
+  assert.equal(progressChanged({ progress_percentage: 100, status: 'ACTIVE' }, { progressPercentage: 100, isCompleted: true }), true);
+  assert.equal(progressChanged({ progress_percentage: 30, status: 'DROPPED' }, { progressPercentage: 30, isCompleted: false }), false, 'dropped enrollments stay dropped');
+});
