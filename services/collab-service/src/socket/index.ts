@@ -8,6 +8,7 @@ import { createNotification } from '../services/notification.service';
 import { addContributionPoints } from '../services/contribution.service';
 import { publishCollabEvent } from '../rabbitmq';
 import { registerLearningAnalyticsHandlers, startPresenceSweeper } from './learning-analytics';
+import { createAccessCache } from '../services/access.service';
 
 export interface SocketUser {
   id: string;
@@ -97,29 +98,41 @@ export function initSocketIO(httpServer: HttpServer): Server {
   // ─────────────────────────────────────────────
   // Connection Handler
   // ─────────────────────────────────────────────
-  io.on('connection', async (socket: Socket) => {
+  io.on('connection', (socket: Socket) => {
     const user = socket.data.user as SocketUser;
     console.log(`🔌 [Socket Connected] ${user.full_name} (${user.id}) - Socket: ${socket.id}`);
 
     // Join personal room for 1-1 notifications
     socket.join(`user:${user.id}`);
 
+    // Quyền theo từng sự kiện: mọi thao tác trên tin nhắn / Kanban / bình chọn / bảng trắng / cuộc họp đều phải
+    // thuộc workspace hoặc cuộc trò chuyện mà người dùng có quyền (trước đây chỉ join_* mới kiểm tra).
+    const access = createAccessCache(user);
+    const deny = (ack: ((res: any) => void) | undefined, error = 'Bạn không có quyền thực hiện thao tác này.') => {
+      if (ack) ack({ success: false, error });
+      else socket.emit('error_event', { message: error });
+    };
+    /** Chỉ chuyển tiếp sự kiện tạm thời (gõ phím, con trỏ, nét vẽ) tới phòng mà socket đã được phép vào. */
+    const inRoom = (room: string | null) => !!room && socket.rooms.has(room);
+
     // Learning Analytics: room course:<id>:staff + theo dõi sinh viên đang học
     registerLearningAnalyticsHandlers(io, socket, user);
 
     // Auto-join all conversation rooms the user belongs to (so they receive
-    // messages even if they haven't manually called join_conversation)
-    try {
-      const memberships = await prisma.direct_Conversation_Members.findMany({
+    // messages even if they haven't manually called join_conversation).
+    // Không `await` ở đây: mọi handler bên dưới phải được đăng ký đồng bộ ngay khi kết nối, nếu không sự kiện
+    // client gửi liền sau `connect` (vd. send_message, join_workspace sau khi reconnect) bị bỏ mất.
+    void prisma.direct_Conversation_Members
+      .findMany({
         where: { user_id: user.id, is_hidden: false, status: 'ACTIVE' },
         select: { conversation_id: true },
+      })
+      .then((memberships) => {
+        for (const m of memberships) socket.join(`conv:${m.conversation_id}`);
+      })
+      .catch(() => {
+        // Non-critical: best-effort
       });
-      for (const m of memberships) {
-        socket.join(`conv:${m.conversation_id}`);
-      }
-    } catch {
-      // Non-critical: best-effort
-    }
 
     // ─────────────────────────────────────────────
     // ROOM JOIN & LEAVE
@@ -130,19 +143,16 @@ export function initSocketIO(httpServer: HttpServer): Server {
       if (!workspaceId) return;
 
       try {
-        // Security: Verify user is a member of this workspace OR is the course instructor OR is admin
-        const workspace = await prisma.workspaces.findUnique({
-          where: { id: workspaceId },
-          select: {
-            id: true,
-            created_by: true,
-            parent_workspace_id: true,
-            course: { select: { instructor_id: true } },
-          },
-        });
+        // Security: member, course instructor, creator, admin or parent-workspace manager (access.service).
+        const workspace = await prisma.workspaces.findUnique({ where: { id: workspaceId }, select: { id: true } });
 
         if (!workspace) {
           socket.emit('workspace_error', { message: 'Workspace not found.' });
+          return;
+        }
+
+        if (!(await access.workspace(workspaceId))) {
+          socket.emit('workspace_error', { message: 'Access denied: You are not a member of this workspace.' });
           return;
         }
 
@@ -152,33 +162,6 @@ export function initSocketIO(httpServer: HttpServer): Server {
           },
         });
         const isMember = membership && membership.status === 'ACTIVE';
-
-        const isCourseInstructor = workspace.course?.instructor_id === user.id;
-        const isCreator = workspace.created_by === user.id;
-        const isAdmin = user.role === 'ADMIN';
-
-        // Subgroups (#24): the parent workspace's manager can join/watch any of its subgroups
-        // live even without being a member of that specific subgroup.
-        let isParentManager = false;
-        if (workspace.parent_workspace_id && !isMember && !isCourseInstructor && !isCreator && !isAdmin) {
-          const parent = await prisma.workspaces.findUnique({
-            where: { id: workspace.parent_workspace_id },
-            select: { created_by: true, course: { select: { instructor_id: true } } },
-          });
-          const parentMembership = await prisma.workspace_Members.findUnique({
-            where: { workspace_id_user_id: { workspace_id: workspace.parent_workspace_id, user_id: user.id } },
-          });
-          isParentManager =
-            parent?.created_by === user.id ||
-            parent?.course?.instructor_id === user.id ||
-            parentMembership?.role === 'OWNER' ||
-            parentMembership?.role === 'DEPUTY';
-        }
-
-        if (!isMember && !isCourseInstructor && !isCreator && !isAdmin && !isParentManager) {
-          socket.emit('workspace_error', { message: 'Access denied: You are not a member of this workspace.' });
-          return;
-        }
 
         socket.join(`workspace:${workspaceId}`);
 
@@ -219,13 +202,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
       if (!conversationId) return;
 
       try {
-        const membership = await prisma.direct_Conversation_Members.findUnique({
-          where: {
-            conversation_id_user_id: { conversation_id: conversationId, user_id: user.id },
-          },
-        });
-
-        if (!membership || membership.status !== 'ACTIVE') {
+        if (!(await access.conversation(conversationId))) {
           socket.emit('conversation_error', { message: 'Access denied: You are not a member of this conversation.' });
           return;
         }
@@ -269,6 +246,16 @@ export function initSocketIO(httpServer: HttpServer): Server {
             if (ack) ack({ success: false, error: 'Message content or file required' });
             return;
           }
+          if (!conversationId && !workspaceId) {
+            if (ack) ack({ success: false, error: 'conversationId or workspaceId required' });
+            return;
+          }
+          if (conversationId && !(await access.conversation(conversationId))) {
+            return deny(ack, 'Bạn không phải thành viên của cuộc trò chuyện này.');
+          }
+          if (workspaceId && !(await access.workspace(workspaceId))) {
+            return deny(ack, 'Bạn không phải thành viên của không gian học tập này.');
+          }
 
           // RBAC: ANNOUNCEMENT channels only allow leaders/mentors/instructor/admin to post.
           // Also resolve whether this is the workspace's DEFAULT channel, which mirrors 1:1 with
@@ -279,6 +266,9 @@ export function initSocketIO(httpServer: HttpServer): Server {
               where: { id: channelId },
               select: { type: true, workspace_id: true, is_default: true },
             });
+            if (!channelInfo || channelInfo.workspace_id !== workspaceId) {
+              return deny(ack, 'Kênh không thuộc không gian học tập này.');
+            }
 
             if (channelInfo?.type === 'ANNOUNCEMENT') {
               const membership = await prisma.workspace_Members.findUnique({
@@ -458,8 +448,8 @@ export function initSocketIO(httpServer: HttpServer): Server {
         ? `conv:${data.conversationId}`
         : null;
 
-      if (room) {
-        socket.to(room).emit('user_typing_status', {
+      if (inRoom(room)) {
+        socket.to(room as string).emit('user_typing_status', {
           userId: user.id,
           userName: user.full_name,
           avatarUrl: user.avatar_url,
@@ -477,8 +467,8 @@ export function initSocketIO(httpServer: HttpServer): Server {
         ? `conv:${data.conversationId}`
         : null;
 
-      if (room) {
-        socket.to(room).emit('user_typing_status', {
+      if (inRoom(room)) {
+        socket.to(room as string).emit('user_typing_status', {
           userId: user.id,
           userName: user.full_name,
           isTyping: false,
@@ -499,6 +489,11 @@ export function initSocketIO(httpServer: HttpServer): Server {
         isPinned: boolean;
       }) => {
         try {
+          const target = await prisma.chat_Messages.findUnique({
+            where: { id: data.messageId },
+            select: { workspace_id: true, conversation_id: true },
+          });
+          if (!(await access.room(target))) return deny(undefined);
           const updated = await prisma.chat_Messages.update({
             where: { id: data.messageId },
             data: {
@@ -536,8 +531,9 @@ export function initSocketIO(httpServer: HttpServer): Server {
             select: { user_id: true, workspace_id: true, conversation_id: true },
           });
 
+          if (!msg) return;
           // Permission check: only message author or admin
-          if (msg && msg.user_id !== user.id && user.role !== 'ADMIN') {
+          if (msg.user_id !== user.id && user.role !== 'ADMIN') {
             socket.emit('error_event', { message: 'Permission denied: cannot delete another user\'s message' });
             return;
           }
@@ -569,6 +565,11 @@ export function initSocketIO(httpServer: HttpServer): Server {
     // a shared-state change, so the caller applies it to their own local state directly.
     socket.on('delete_message_for_me', async (data: { messageId: string }) => {
       try {
+        const target = await prisma.chat_Messages.findUnique({
+          where: { id: data.messageId },
+          select: { workspace_id: true, conversation_id: true },
+        });
+        if (!(await access.room(target))) return deny(undefined);
         await prisma.chat_Messages.update({
           where: { id: data.messageId },
           data: { deleted_for_ids: { push: user.id } },
@@ -593,6 +594,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
             where: { id: data.messageId },
           });
           if (!msg) return;
+          if (!(await access.room(msg))) return deny(undefined);
 
           let reactions = (msg.reactions as Record<string, string[]>) || {};
           if (typeof reactions !== 'object' || Array.isArray(reactions)) reactions = {};
@@ -644,6 +646,11 @@ export function initSocketIO(httpServer: HttpServer): Server {
         conversationId?: string;
       }) => {
         try {
+          const option = await prisma.poll_Options.findUnique({
+            where: { id: data.optionId },
+            select: { poll: { select: { id: true, workspace_id: true, conversation_id: true } } },
+          });
+          if (!option || option.poll.id !== data.pollId || !(await access.room(option.poll))) return deny(undefined);
           const existingVote = await prisma.poll_Votes.findUnique({
             where: {
               option_id_user_id: {
@@ -699,7 +706,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
     // PRESENCE & LIVE CURSORS (Transient)
     // ─────────────────────────────────────────────
     socket.on('cursor_move', (data: { workspaceId: string; x: number; y: number }) => {
-      if (!data.workspaceId) return;
+      if (!inRoom(`workspace:${data.workspaceId}`)) return;
       // Throttle is handled on client; relay directly (no DB write)
       socket.to(`workspace:${data.workspaceId}`).emit('remote_cursors', {
         userId: user.id,
@@ -716,7 +723,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
 
     // Live freehand strokes: transient, never written to DB
     socket.on('wb_draw_stroke', (data: { workspaceId: string; stroke: any }) => {
-      if (!data.workspaceId) return;
+      if (!inRoom(`workspace:${data.workspaceId}`)) return;
       socket.to(`workspace:${data.workspaceId}`).emit('wb_stroke_broadcast', {
         userId: user.id,
         stroke: data.stroke,
@@ -727,7 +734,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
     socket.on(
       'wb_object_change',
       (data: { workspaceId: string; object: any; action: 'add' | 'update' | 'delete' }) => {
-        if (!data.workspaceId) return;
+        if (!inRoom(`workspace:${data.workspaceId}`)) return;
         socket.to(`workspace:${data.workspaceId}`).emit('wb_object_updated', {
           userId: user.id,
           object: data.object,
@@ -741,7 +748,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
       'wb_save_snapshot',
       async (data: { workspaceId: string; canvasData: any }, ack?: (res: any) => void) => {
         try {
-          if (!data.workspaceId) return;
+          if (!(await access.workspace(data.workspaceId))) return deny(ack);
           const updatedCanvas = await prisma.workspace_Canvas.upsert({
             where: { workspace_id: data.workspaceId },
             update: {
@@ -777,6 +784,12 @@ export function initSocketIO(httpServer: HttpServer): Server {
     // ─────────────────────────────────────────────
     // KANBAN TASKS
     // ─────────────────────────────────────────────
+    /** Thẻ phải thuộc đúng workspace gửi kèm, và người dùng phải có quyền vào workspace đó. */
+    const taskInWorkspace = async (taskId: string, workspaceId: string) => {
+      if (!(await access.workspace(workspaceId))) return false;
+      const task = await prisma.workspace_Tasks.findUnique({ where: { id: taskId }, select: { workspace_id: true } });
+      return task?.workspace_id === workspaceId;
+    };
     socket.on(
       'create_task',
       async (
@@ -792,6 +805,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
         ack?: (res: any) => void
       ) => {
         try {
+          if (!(await access.workspace(data.workspaceId))) return deny(ack);
           const newTask = await prisma.workspace_Tasks.create({
             data: {
               workspace_id: data.workspaceId,
@@ -841,6 +855,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
         ack?: (res: any) => void
       ) => {
         try {
+          if (!(await taskInWorkspace(data.taskId, data.workspaceId))) return deny(ack);
           const updatedTask = await prisma.workspace_Tasks.update({
             where: { id: data.taskId },
             data: {
@@ -886,6 +901,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
         ack?: (res: any) => void
       ) => {
         try {
+          if (!(await taskInWorkspace(data.taskId, data.workspaceId))) return deny(ack);
           const updatedTask = await prisma.workspace_Tasks.update({
             where: { id: data.taskId },
             data: {
@@ -917,6 +933,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
       'delete_task',
       async (data: { workspaceId: string; taskId: string }, ack?: (res: any) => void) => {
         try {
+          if (!(await taskInWorkspace(data.taskId, data.workspaceId))) return deny(ack);
           await prisma.workspace_Tasks.delete({ where: { id: data.taskId } });
           io.to(`workspace:${data.workspaceId}`).emit('task_deleted', { taskId: data.taskId, workspaceId: data.workspaceId });
           if (ack) ack({ success: true });
@@ -931,7 +948,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
     // JITSI MEET IN-APP NOTIFICATION
     // ─────────────────────────────────────────────
     socket.on('meeting_call_initiate', async (data: { workspaceId: string; roomCode: string }) => {
-      if (!data.workspaceId) return;
+      if (!(await access.workspace(data.workspaceId))) return deny(undefined);
 
       const payload = {
         caller: {
@@ -944,8 +961,6 @@ export function initSocketIO(httpServer: HttpServer): Server {
         startedAt: new Date(),
       };
 
-      // Notify all members in the workspace room (in-app banner for connected sockets)
-      socket.to(`workspace:${data.workspaceId}`).emit('meeting_incoming_banner', payload);
       void publishCollabEvent('MEETING_JOINED', { userId: user.id, workspaceId: data.workspaceId, metadata: { initiator: true } });
 
       // Persist a notification for every member so offline/inactive members see it on reconnect too
@@ -954,6 +969,9 @@ export function initSocketIO(httpServer: HttpServer): Server {
           where: { workspace_id: data.workspaceId, status: 'ACTIVE', user_id: { not: user.id } },
           select: { user_id: true },
         });
+        // Banner tới mọi thành viên đang online (phòng cá nhân user:<id>), không chỉ người đang mở workspace;
+        // gộp vào một lệnh .to([...]) để socket ở cả hai phòng không nhận trùng.
+        socket.to([`workspace:${data.workspaceId}`, ...members.map((m) => `user:${m.user_id}`)]).emit('meeting_incoming_banner', payload);
         const workspace = await prisma.workspaces.findUnique({
           where: { id: data.workspaceId },
           select: { name: true },

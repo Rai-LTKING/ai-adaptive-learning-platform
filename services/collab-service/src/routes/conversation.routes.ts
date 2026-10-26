@@ -4,6 +4,8 @@ import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.mid
 import { prisma } from '../prisma';
 import { createNotification } from '../services/notification.service';
 import { publishCollabEvent } from '../rabbitmq';
+import { canAccessConversation } from '../services/access.service';
+import { messagePage } from '../services/message-page';
 
 const router = Router();
 router.use(authenticateToken);
@@ -976,22 +978,22 @@ router.get('/hidden/list', async (req: AuthenticatedRequest, res: Response) => {
 router.get('/:id/messages', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const limit = parseInt(req.query.limit as string) || 60;
-    const before = req.query.before as string;
+    // Chỉ thành viên ACTIVE mới đọc được lịch sử (trước đây ai đăng nhập cũng đọc được nếu biết id).
+    if (!(await canAccessConversation(id, req.user!.id))) {
+      return res.status(403).json({ success: false, message: 'Bạn không phải thành viên của cuộc trò chuyện này.' });
+    }
+    const { take, cursor } = messagePage(req.query);
 
     const where: any = {
       conversation_id: id,
       NOT: { deleted_for_ids: { has: req.user!.id } },
+      ...(cursor ?? {}),
     };
-
-    if (before) {
-      where.sent_at = { lt: new Date(before) };
-    }
 
     const messages = await prisma.chat_Messages.findMany({
       where,
-      take: limit,
-      orderBy: { sent_at: 'desc' },
+      take,
+      orderBy: [{ sent_at: 'desc' }, { id: 'desc' }],
       include: {
         user: {
           select: {

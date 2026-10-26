@@ -4,6 +4,7 @@ import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.mid
 import { prisma } from '../prisma';
 import { createNotification } from '../services/notification.service';
 import { addContributionPoints } from '../services/contribution.service';
+import { messagePage } from '../services/message-page';
 import {
   createWorkspaceBundle,
   createLinkedGroupConversation,
@@ -838,24 +839,20 @@ router.get('/:id/channels/:channelId/messages', async (req: AuthenticatedRequest
       return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập vào không gian học tập này.' });
     }
 
-    const limit = parseInt(req.query.limit as string) || 50;
-    const before = req.query.before as string;
+    const { take, cursor } = messagePage(req.query, 50);
 
     const where: any = {
       workspace_id: id,
       channel_id: channelId,
       is_deleted: false,
       NOT: { deleted_for_ids: { has: req.user!.id } },
+      ...(cursor ?? {}),
     };
-
-    if (before) {
-      where.sent_at = { lt: new Date(before) };
-    }
 
     const messages = await prisma.chat_Messages.findMany({
       where,
-      take: limit,
-      orderBy: { sent_at: 'desc' },
+      take,
+      orderBy: [{ sent_at: 'desc' }, { id: 'desc' }],
       include: {
         user: {
           select: {
