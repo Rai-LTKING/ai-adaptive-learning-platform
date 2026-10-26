@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Check, ChevronDown, Star } from 'lucide-react-native';
+import { Check, ChevronDown, CircleCheck, CircleX, ListChecks, Star, ThumbsDown, ThumbsUp, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { AppText, BottomSheet, PressableScale } from '@/components/ui';
@@ -11,9 +11,19 @@ import type { RendererProps } from './types';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
-/** Một lựa chọn / Nhiều lựa chọn / Lựa chọn bằng hình ảnh: thẻ bấm lớn. */
+/** Bóng nhẹ cho thẻ đáp án (chỉ chế độ sáng) — tách từng đáp án thành một khối rõ ràng. */
+function useOptionShadow() {
+  const { scheme } = useTheme();
+  return scheme === 'light' ? { shadowColor: '#0F172A', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 } : null;
+}
+
+/**
+ * Một lựa chọn / Nhiều lựa chọn / Lựa chọn bằng hình ảnh: mỗi đáp án là một thẻ riêng có ô chữ cái A, B, C…;
+ * đáp án đang chọn có viền đậm, nền màu và dấu ✓ để nhìn là biết.
+ */
 export function ChoiceList({ question, value, onChange, disabled }: RendererProps) {
   const { colors } = useTheme();
+  const shadow = useOptionShadow();
   const type = questionType(question);
   const multiple = type === 'MULTIPLE_CHOICE' || (type === 'IMAGE_CHOICE' && question.interaction_config?.selectionMode === 'MULTIPLE');
   const selected: string[] = multiple ? value?.optionIds ?? [] : value?.optionId ? [value.optionId] : [];
@@ -30,11 +40,14 @@ export function ChoiceList({ question, value, onChange, disabled }: RendererProp
   return (
     <View className="gap-3">
       {multiple ? (
-        <AppText variant="caption" tone="muted">
-          Chọn tất cả đáp án đúng
-        </AppText>
+        <View className="flex-row items-center gap-2 self-start rounded-full bg-info-soft px-3 py-1">
+          <ListChecks size={14} color={colors.info} />
+          <AppText variant="caption" tone="info" style={{ fontFamily: fonts.semibold }}>
+            Chọn tất cả đáp án đúng{selected.length ? ` · đã chọn ${selected.length}` : ''}
+          </AppText>
+        </View>
       ) : null}
-      <View className={imageGrid ? 'flex-row flex-wrap gap-3' : 'gap-3'} accessibilityRole={multiple ? undefined : 'radiogroup'}>
+      <View className={imageGrid ? 'flex-row flex-wrap justify-between gap-y-3' : 'gap-3'} accessibilityRole={multiple ? undefined : 'radiogroup'}>
         {question.options.map((option, index) => {
           const checked = selected.includes(option.id);
           return (
@@ -46,21 +59,28 @@ export function ChoiceList({ question, value, onChange, disabled }: RendererProp
               disabled={disabled}
               onPress={() => toggle(option.id)}
               onLongPress={() => option.imageUrl && setZoom(option.imageUrl)}
-              className={`rounded-card border bg-surface ${checked ? 'border-primary bg-primary-soft' : 'border-border'} ${imageGrid ? 'p-2' : 'flex-row items-center gap-3 p-3.5'}`}
-              style={[{ borderWidth: checked ? 2 : 1 }, imageGrid ? { width: '47%' } : { minHeight: 56 }]}
+              className={`rounded-2xl border ${checked ? 'border-primary bg-primary-soft' : 'border-border bg-surface'} ${imageGrid ? 'p-2' : 'flex-row items-center gap-3 px-3.5 py-3'}`}
+              style={[{ borderWidth: checked ? 2 : 1 }, checked ? null : shadow, imageGrid ? { width: '48%' } : { minHeight: 60 }]}
             >
               {option.imageUrl ? (
-                <Image source={{ uri: option.imageUrl }} style={{ width: '100%', aspectRatio: imageGrid ? 1 : 16 / 9, borderRadius: 10 }} contentFit="cover" accessibilityIgnoresInvertColors />
+                <Image source={{ uri: option.imageUrl }} style={{ width: '100%', aspectRatio: imageGrid ? 1 : 16 / 9, borderRadius: 12 }} contentFit="cover" accessibilityIgnoresInvertColors />
               ) : null}
               <View className={`flex-row items-center gap-3 ${imageGrid ? 'pt-2' : 'flex-1'}`}>
-                <View
-                  className={`h-8 w-8 items-center justify-center ${multiple ? 'rounded-md' : 'rounded-full'} ${checked ? 'bg-primary' : 'border border-border bg-bg'}`}
-                >
-                  {checked ? <Check size={16} color={colors.onPrimary} /> : <AppText variant="caption" tone="muted">{LETTERS[index]}</AppText>}
+                <View className={`h-9 w-9 items-center justify-center ${multiple ? 'rounded-lg' : 'rounded-full'} ${checked ? 'bg-primary' : 'bg-subtle'}`}>
+                  <AppText variant="bodyStrong" tone={checked ? 'white' : 'fg2'} style={{ fontFamily: fonts.bold }}>
+                    {LETTERS[index]}
+                  </AppText>
                 </View>
-                <AppText variant="bodyL" className="flex-1" style={{ fontSize: 15 }}>
+                <AppText variant="body" tone={checked ? 'fg' : 'fg2'} className="flex-1" style={{ fontSize: 15, lineHeight: 22, fontFamily: checked ? fonts.semibold : fonts.regular }}>
                   {option.text}
                 </AppText>
+                {checked ? (
+                  <View className="h-6 w-6 items-center justify-center rounded-full bg-primary">
+                    <Check size={14} color="#FFFFFF" strokeWidth={3} />
+                  </View>
+                ) : (
+                  <View className={`h-6 w-6 border-2 border-border ${multiple ? 'rounded-md' : 'rounded-full'}`} />
+                )}
               </View>
             </PressableScale>
           );
@@ -78,29 +98,44 @@ export function ChoiceList({ question, value, onChange, disabled }: RendererProp
   );
 }
 
-/** Đúng/Sai, Có/Không: hai nút đối xứng lớn. */
+/** Đúng/Sai, Có/Không: hai thẻ lớn có biểu tượng, tô màu theo lựa chọn. */
 export function BinaryChoice({ question, value, onChange, disabled }: RendererProps) {
-  const choices = questionType(question) === 'TRUE_FALSE' ? [['true', 'Đúng'], ['false', 'Sai']] : [['yes', 'Có'], ['no', 'Không']];
+  const { colors } = useTheme();
+  const shadow = useOptionShadow();
+  const trueFalse = questionType(question) === 'TRUE_FALSE';
+  const choices: { id: string; label: string; icon: LucideIcon; tone: 'success' | 'danger' }[] = trueFalse
+    ? [
+        { id: 'true', label: 'Đúng', icon: CircleCheck, tone: 'success' },
+        { id: 'false', label: 'Sai', icon: CircleX, tone: 'danger' },
+      ]
+    : [
+        { id: 'yes', label: 'Có', icon: ThumbsUp, tone: 'success' },
+        { id: 'no', label: 'Không', icon: ThumbsDown, tone: 'danger' },
+      ];
   return (
     <View className="flex-row gap-3" accessibilityRole="radiogroup">
-      {choices.map(([id, label]) => {
-        const checked = value?.value === id;
+      {choices.map((choice) => {
+        const checked = value?.value === choice.id;
+        const Icon = choice.icon;
         return (
           <PressableScale
-            key={id}
+            key={choice.id}
             accessibilityRole="radio"
             accessibilityState={{ checked, disabled }}
-            accessibilityLabel={label}
+            accessibilityLabel={choice.label}
             disabled={disabled}
             onPress={() => {
               haptics.selection();
-              onChange({ value: id });
+              onChange({ value: choice.id });
             }}
-            className={`flex-1 items-center justify-center rounded-card border ${checked ? 'border-primary bg-primary-soft' : 'border-border bg-surface'}`}
-            style={{ minHeight: 72, borderWidth: checked ? 2 : 1 }}
+            className={`flex-1 items-center justify-center gap-2 rounded-2xl border ${checked ? (choice.tone === 'success' ? 'border-success bg-success-soft' : 'border-danger bg-danger-soft') : 'border-border bg-surface'}`}
+            style={[{ minHeight: 108, borderWidth: checked ? 2 : 1 }, checked ? null : shadow]}
           >
-            <AppText variant="h2" tone={checked ? 'primary' : 'fg'}>
-              {label}
+            <View className={`h-12 w-12 items-center justify-center rounded-full ${checked ? (choice.tone === 'success' ? 'bg-success' : 'bg-danger') : 'bg-subtle'}`}>
+              <Icon size={24} color={checked ? '#FFFFFF' : colors.muted} />
+            </View>
+            <AppText variant="h2" tone={checked ? choice.tone : 'fg2'}>
+              {choice.label}
             </AppText>
           </PressableScale>
         );

@@ -1,13 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronLeft, ChevronRight, CloudOff, Flag, Grid3x3, Send, ShieldAlert, X } from 'lucide-react-native';
+import { Check, ChevronLeft, ChevronRight, CloudOff, Flag, Grid3x3, Send, ShieldAlert, Timer, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QuestionContent } from '@/components/quiz/QuestionContent';
-import { QuestionInput, typeLabel } from '@/components/quiz/QuestionInput';
-import { AppButton, AppText, Badge, BottomSheet, ConfirmSheet, ErrorState, IconButton, OfflineBanner, ProgressBar, Skeleton, StickyFooter, useIsOffline, useToast } from '@/components/ui';
+import { answerHint, QuestionInput, typeLabel } from '@/components/quiz/QuestionInput';
+import { AppButton, AppCard, AppText, Badge, BottomSheet, ConfirmSheet, ErrorState, IconButton, OfflineBanner, ProgressBar, Skeleton, StickyFooter, useIsOffline, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { haptics } from '@/lib/haptics';
 import { countUnanswered, formatRemaining, isAnswered, remainingSeconds, toAnswerPayload } from '@/lib/quiz-answer';
@@ -16,6 +16,7 @@ import { qk } from '@/lib/query-keys';
 import { quizzesService } from '@/services/quizzes';
 import { useQuizDrafts } from '@/stores/quiz-draft';
 import { useTheme } from '@/theme/ThemeProvider';
+import { fonts } from '@/theme/tokens';
 import type { AnswerValue } from '@/types/quiz';
 
 const AUTOSAVE_MS = 700;
@@ -201,38 +202,62 @@ export default function TakeQuizScreen() {
   const flagged = draft?.flags.includes(question.id) ?? false;
   const last = index === questions.length - 1;
 
+  const answeredNow = isAnswered(question, answers[question.id]);
+
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
-      <View className="flex-row items-center gap-2 px-2" style={{ minHeight: 56 }}>
-        <IconButton icon={X} label="Thoát bài làm" onPress={() => setExitConfirm(true)} />
-        <View className="flex-1">
-          <AppText variant="bodyStrong" numberOfLines={1}>
-            {session.data.title}
-          </AppText>
-          <AppText variant="caption" tone="muted">
-            Câu {index + 1}/{questions.length} · đã làm {answeredCount}
-          </AppText>
-        </View>
-        {remaining !== null ? (
-          <View
-            accessibilityRole="timer"
-            accessibilityLabel={`Còn ${formatRemaining(remaining)}`}
-            accessibilityLiveRegion={lowTime ? 'assertive' : 'none'}
-            className={`flex-row items-center rounded-full px-3 py-1.5 ${lowTime ? 'bg-danger' : 'bg-primary-soft'}`}
-            style={lowTime && remaining % 2 === 0 ? { opacity: 0.75 } : undefined}
-          >
-            <AppText variant="bodyStrong" tone={lowTime ? 'onPrimary' : 'primary'} style={{ fontVariant: ['tabular-nums'] }}>
-              {formatRemaining(remaining)}
+      <View className="border-b border-border bg-surface">
+        <View className="flex-row items-center gap-2 px-2" style={{ minHeight: 56 }}>
+          <IconButton icon={X} label="Thoát bài làm" onPress={() => setExitConfirm(true)} />
+          <View className="flex-1">
+            <AppText variant="bodyStrong" numberOfLines={1}>
+              {session.data.title}
+            </AppText>
+            <AppText variant="caption" tone="muted">
+              Đã làm {answeredCount}/{questions.length} câu
             </AppText>
           </View>
-        ) : null}
-      </View>
-      <View className="px-4 pb-2">
-        <ProgressBar value={(answeredCount / questions.length) * 100} height={4} label="Tiến độ làm bài" />
+          {remaining !== null ? (
+            <View
+              accessibilityRole="timer"
+              accessibilityLabel={`Còn ${formatRemaining(remaining)}`}
+              accessibilityLiveRegion={lowTime ? 'assertive' : 'none'}
+              className={`mr-2 flex-row items-center gap-1.5 rounded-xl px-3 py-2 ${lowTime ? 'bg-danger' : 'bg-primary-soft'}`}
+              style={lowTime && remaining % 2 === 0 ? { opacity: 0.75 } : undefined}
+            >
+              <Timer size={16} color={lowTime ? '#FFFFFF' : colors.primary} />
+              <AppText variant="bodyStrong" tone={lowTime ? 'white' : 'primary'} style={{ fontVariant: ['tabular-nums'] }}>
+                {formatRemaining(remaining)}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
+        {/* Dải số câu: chạm để chuyển câu; màu cho biết đã làm / đang xem / đánh dấu. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 10, gap: 8 }}>
+          {questions.map((q, i) => {
+            const done = isAnswered(q, answers[q.id]);
+            const flag = draft?.flags.includes(q.id);
+            const current = i === index;
+            return (
+              <Pressable
+                key={q.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Đến câu ${i + 1}${done ? ', đã làm' : ', chưa làm'}${flag ? ', đã đánh dấu' : ''}`}
+                onPress={() => go(i)}
+                className={`h-9 w-9 items-center justify-center rounded-xl ${current ? 'bg-ink' : done ? 'bg-primary-soft' : 'bg-subtle'} ${flag && !current ? 'border-2 border-warning' : ''}`}
+              >
+                <AppText variant="caption" tone={current ? 'onInk' : done ? 'primary' : 'fg2'} style={{ fontFamily: fonts.bold }}>
+                  {i + 1}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+        <ProgressBar value={(answeredCount / questions.length) * 100} height={3} label="Tiến độ làm bài" />
       </View>
       <OfflineBanner />
       {draft?.dirty.length && offline ? (
-        <View className="flex-row items-center gap-2 px-4 pb-1">
+        <View className="flex-row items-center gap-2 px-4 pt-2">
           <CloudOff size={14} color={colors.muted} />
           <AppText variant="caption" tone="muted">
             {draft.dirty.length} câu đã lưu trên máy, sẽ đồng bộ khi có mạng.
@@ -240,38 +265,59 @@ export default function TakeQuizScreen() {
         </View>
       ) : null}
 
-      <ScrollView className="flex-1" contentContainerClassName="gap-4 px-4 pb-8 pt-2" keyboardShouldPersistTaps="handled">
-        <View className="flex-row flex-wrap items-center gap-2">
-          <Badge label={typeLabel(String(question.type))} tone="primary" />
-          {question.points > 0 ? <Badge label={`${question.points} điểm`} /> : <Badge label="Khảo sát" />}
-          <View className="flex-1" />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: flagged }}
-            accessibilityLabel={flagged ? 'Bỏ đánh dấu xem lại' : 'Đánh dấu để xem lại'}
-            onPress={() => {
-              haptics.selection();
-              if (attemptId) toggleFlag(attemptId, question.id);
-            }}
-            className={`flex-row items-center gap-1.5 rounded-full border px-3 py-1.5 ${flagged ? 'border-warning bg-warning-soft' : 'border-border'}`}
-            style={{ minHeight: 36 }}
-          >
-            <Flag size={14} color={flagged ? colors.warning : colors.muted} fill={flagged ? colors.warning : 'transparent'} />
-            <AppText variant="caption" tone={flagged ? 'warning' : 'muted'}>
-              {flagged ? 'Đã đánh dấu' : 'Đánh dấu'}
+      <ScrollView className="flex-1" contentContainerClassName="gap-4 px-4 pb-8 pt-4" keyboardShouldPersistTaps="handled">
+        <AppCard padded={false}>
+          <View className="flex-row items-center gap-2 px-4 pb-3 pt-4">
+            <View className="rounded-xl bg-primary px-3 py-1.5">
+              <AppText variant="label" tone="white">
+                Câu {index + 1}/{questions.length}
+              </AppText>
+            </View>
+            <Badge label={typeLabel(String(question.type))} tone="info" />
+            <View className="flex-1" />
+            <AppText variant="caption" tone="muted" style={{ fontFamily: fonts.semibold }}>
+              {question.points > 0 ? `${question.points} điểm` : 'Khảo sát'}
             </AppText>
-          </Pressable>
+          </View>
+          <View className="h-px bg-border" />
+          <View className="gap-3 p-4">
+            <QuestionContent content={question.content} blocks={question.content_blocks} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: flagged }}
+              accessibilityLabel={flagged ? 'Bỏ đánh dấu xem lại' : 'Đánh dấu để xem lại'}
+              onPress={() => {
+                haptics.selection();
+                if (attemptId) toggleFlag(attemptId, question.id);
+              }}
+              className={`flex-row items-center gap-1.5 self-start rounded-full border px-3 py-1.5 ${flagged ? 'border-warning bg-warning-soft' : 'border-border bg-bg'}`}
+              style={{ minHeight: 36 }}
+            >
+              <Flag size={14} color={flagged ? colors.warning : colors.muted} fill={flagged ? colors.warning : 'transparent'} />
+              <AppText variant="caption" tone={flagged ? 'warning' : 'fg2'} style={{ fontFamily: fonts.semibold }}>
+                {flagged ? 'Đã đánh dấu xem lại' : 'Đánh dấu để xem lại'}
+              </AppText>
+            </Pressable>
+          </View>
+        </AppCard>
+
+        <View className="gap-3">
+          <View className="flex-row items-center gap-2 px-1">
+            <AppText variant="label" tone="muted" className="flex-1">
+              Câu trả lời của bạn · {answerHint(String(question.type))}
+            </AppText>
+            {answeredNow ? <Badge label="Đã trả lời" tone="success" icon={Check} /> : <Badge label="Chưa trả lời" />}
+          </View>
+          <QuestionInput key={question.id} question={question} value={answers[question.id]} onChange={change} disabled={submitting} />
         </View>
-        <QuestionContent content={question.content} blocks={question.content_blocks} />
-        <QuestionInput key={question.id} question={question} value={answers[question.id]} onChange={change} disabled={submitting} />
       </ScrollView>
 
       <StickyFooter>
-        <IconButton icon={ChevronLeft} label="Câu trước" variant="surface" disabled={index === 0} onPress={() => go(index - 1)} />
+        <AppButton label="Trước" icon={ChevronLeft} variant="secondary" size="lg" disabled={index === 0} onPress={() => go(index - 1)} />
         <View className="flex-1">
-          <AppButton label={`Bảng câu hỏi · ${answeredCount}/${questions.length}`} icon={Grid3x3} variant="secondary" size="lg" fullWidth onPress={() => setPalette(true)} />
+          <AppButton label={`${answeredCount}/${questions.length}`} icon={Grid3x3} variant="soft" size="lg" fullWidth onPress={() => setPalette(true)} accessibilityHint="Mở bảng câu hỏi" />
         </View>
-        {last ? <IconButton icon={Send} label="Nộp bài" variant="soft" tone="primary" onPress={() => setConfirm(true)} /> : <IconButton icon={ChevronRight} label="Câu tiếp theo" variant="surface" onPress={() => go(index + 1)} />}
+        {last ? <AppButton label="Nộp bài" icon={Send} size="lg" onPress={() => setConfirm(true)} /> : <AppButton label="Câu tiếp" iconRight={ChevronRight} size="lg" onPress={() => go(index + 1)} />}
       </StickyFooter>
 
       <BottomSheet

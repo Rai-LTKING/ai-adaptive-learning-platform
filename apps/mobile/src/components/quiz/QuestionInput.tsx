@@ -60,3 +60,45 @@ export function QuestionInput(props: RendererProps) {
       );
   }
 }
+
+/** Gợi ý ngắn cách trả lời theo loại câu (hiện ở đầu khung "Câu trả lời của bạn"). */
+export function answerHint(type: string): string {
+  switch (questionType({ type: type as never })) {
+    case 'SINGLE_CHOICE':
+    case 'IMAGE_CHOICE':
+      return 'Chọn một đáp án đúng nhất';
+    case 'MULTIPLE_CHOICE':
+      return 'Có thể chọn nhiều đáp án';
+    case 'TRUE_FALSE':
+      return 'Nhận định này đúng hay sai?';
+    case 'YES_NO':
+      return 'Chọn Có hoặc Không';
+    case 'SHORT_ANSWER':
+      return 'Nhập câu trả lời ngắn';
+    case 'ESSAY':
+      return 'Trình bày bài làm của bạn';
+    case 'FILL_BLANK':
+      return 'Điền vào từng chỗ trống';
+    case 'NUMERIC':
+      return 'Nhập đáp số';
+    case 'DROPDOWN':
+      return 'Chọn giá trị cho từng ô';
+    case 'RATING':
+    case 'LIKERT':
+      return 'Chọn mức độ phù hợp với bạn';
+    case 'MATCHING':
+      return 'Ghép mỗi mục bên trái với mục bên phải';
+    case 'ORDERING':
+      return 'Sắp xếp theo đúng thứ tự';
+    case 'DRAG_DROP':
+      return 'Đưa mỗi thẻ vào đúng vùng';
+    case 'FILE_UPLOAD':
+      return 'Tải lên tệp bài làm';
+    case 'HOTSPOT':
+      return 'Chạm vào vị trí đúng trên hình';
+    case 'CODE':
+      return 'Viết mã nguồn theo yêu cầu';
+    default:
+      return 'Trả lời câu hỏi';
+  }
+}
