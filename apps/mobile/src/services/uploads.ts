@@ -1,4 +1,4 @@
-import { uploadToCollab, uploadToLms } from '@/lib/api/client';
+import { uploadImageToLms, uploadToCollab, uploadToLms } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
 import { config } from '@/lib/config';
 import { fileExtension } from '@/lib/format';
@@ -44,5 +44,13 @@ export const uploadsService = {
     }
     const data = await uploadToLms(file, folder);
     return { url: data.secure_url ?? data.url ?? '', name: file.name, mimeType, size: file.size ?? 0 };
+  },
+
+  /** Ảnh (ảnh đại diện `avatars`, ảnh bìa `thumbnails`) — chỉ nhận tệp hình. */
+  uploadImage: async (file: PickedFile, folder: 'avatars' | 'thumbnails' | 'images'): Promise<string> => {
+    if (file.mimeType && !file.mimeType.startsWith('image/')) throw new ApiError('Tệp đã chọn không phải hình ảnh.', 400);
+    if (config.useMock) return mockMutation(() => file.uri);
+    const data = await uploadImageToLms(file, folder);
+    return data.secure_url ?? data.url ?? '';
   },
 };

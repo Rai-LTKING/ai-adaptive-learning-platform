@@ -110,7 +110,13 @@ export const authService = {
   },
 
   changePassword: async (currentPassword: string, newPassword: string) => {
-    if (config.useMock) return mockMutation(() => true);
+    if (config.useMock) {
+      return mockMutation(() => {
+        if (currentPassword.length < 8) throw new ApiError('Mật khẩu hiện tại không chính xác.', 400);
+        if (currentPassword === newPassword) throw new ApiError('Mật khẩu mới phải khác mật khẩu hiện tại.', 400);
+        return true;
+      });
+    }
     await lmsApi.put('/auth/change-password', { currentPassword, newPassword });
     return true;
   },
@@ -119,6 +125,32 @@ export const authService = {
     if (config.useMock) return mockMutation(() => ({ ...(useAuth.getState().user as User), ...patch }));
     const data = await lmsApi.put<{ profile?: User; user?: User }>('/auth/profile', patch);
     return { ...(useAuth.getState().user as User), ...(data.user ?? data.profile) };
+  },
+
+  /** Đổi email (đã đăng nhập): gửi OTP tới địa chỉ mới. */
+  sendChangeEmailOtp: async (newEmail: string): Promise<string> => {
+    if (config.useMock) {
+      return mockMutation(() => {
+        if (newEmail.trim().toLowerCase() === useAuth.getState().user?.email) throw new ApiError('Email mới phải khác email hiện tại.', 400);
+        return `Mã OTP đã được gửi đến ${newEmail.trim().toLowerCase()}. (Mock: dùng 123456)`;
+      });
+    }
+    const raw = await lmsApi.post<{ message?: string } | null>('/auth/change-email/send-otp', { newEmail: newEmail.trim().toLowerCase() });
+    return raw?.message ?? 'Đã gửi mã OTP tới email mới.';
+  },
+
+  /** Xác nhận OTP đổi email — máy chủ cấp lại token vì JWT có chứa email. */
+  verifyChangeEmail: async (newEmail: string, otp: string): Promise<Session> => {
+    const email = newEmail.trim().toLowerCase();
+    if (config.useMock) {
+      return mockMutation(() => {
+        if (otp !== '123456') throw new ApiError('Mã OTP không đúng hoặc đã hết hạn. (Mock: dùng 123456)', 400);
+        const { user, accessToken, refreshToken } = useAuth.getState();
+        return { user: { ...(user as User), email }, accessToken: accessToken ?? 'mock-access', refreshToken: refreshToken ?? 'mock-refresh' };
+      });
+    }
+    const data = await lmsApi.post<{ user: Partial<User>; accessToken: string; refreshToken: string }>('/auth/change-email/verify-otp', { newEmail: email, otp });
+    return { user: { ...(useAuth.getState().user as User), ...data.user }, accessToken: data.accessToken, refreshToken: data.refreshToken };
   },
 
   /** Đăng nhập lại bằng refresh token đã lưu (sinh trắc học). */

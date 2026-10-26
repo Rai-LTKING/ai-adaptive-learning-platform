@@ -127,6 +127,11 @@ export function uploadToLms(file: { uri: string; name: string; mimeType?: string
   return lmsApi.post<{ secure_url?: string; url?: string }>('/upload', fileForm(file, folder));
 }
 
+/** Tải ảnh (ảnh đại diện, ảnh bìa) lên `/upload/image` → Cloudinary. */
+export function uploadImageToLms(file: { uri: string; name: string; mimeType?: string | null }, folder: string) {
+  return lmsApi.post<{ secure_url?: string; url?: string }>('/upload/image', fileForm(file, folder));
+}
+
 /** Tải tệp đính kèm chat lên collab-service. */
 export function uploadToCollab(file: { uri: string; name: string; mimeType?: string | null }) {
   return collabApi.post<{ url: string; fileName: string; fileSize: number; mimeType: string }>('/upload', fileForm(file));

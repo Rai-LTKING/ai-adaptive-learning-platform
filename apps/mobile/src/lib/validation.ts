@@ -65,3 +65,38 @@ export function formatCountdown(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
 }
+
+// ---------- Hồ sơ cá nhân ----------
+
+/** Số điện thoại Việt Nam: 10 số bắt đầu bằng 0 (cho phép khoảng trắng/dấu chấm), hoặc +84. */
+export function validatePhone(value: string): string | null {
+  const digits = value.replace(/[\s.-]/g, '');
+  if (!digits) return null;
+  if (/^(0\d{9}|\+84\d{9})$/.test(digits)) return null;
+  return 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0 (VD: 0901 234 567).';
+}
+
+/** "12/05/2004" → "2004-05-12"; null nếu sai định dạng hoặc ngày không tồn tại. */
+export function parseVnDate(value: string): string | null {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value.trim());
+  if (!match) return null;
+  const [day, month, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** "2004-05-12" (hoặc ISO đầy đủ) → "12/05/2004". */
+export function toVnDate(value: string | null | undefined): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? '');
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
+}
+
+export function validateBirthDate(value: string, now: Date = new Date()): string | null {
+  if (!value.trim()) return null;
+  const iso = parseVnDate(value);
+  if (!iso) return 'Nhập ngày theo dạng ngày/tháng/năm, VD: 12/05/2004.';
+  const age = now.getFullYear() - Number(iso.slice(0, 4));
+  if (age < 10 || age > 100) return 'Ngày sinh chưa hợp lệ.';
+  return null;
+}
