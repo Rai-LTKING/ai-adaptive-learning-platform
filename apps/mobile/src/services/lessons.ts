@@ -15,6 +15,17 @@ function findLesson(id: string) {
   return null;
 }
 
+/** lms-api trả chủ đề của bài dạng bảng nối `{ topic_id, topic: { id, name, code } }`. */
+type RawTopic = { id?: string; name?: string; topic_id?: string; topic?: { id: string; name: string } | null };
+export type RawLesson = Omit<LessonDetail, 'topics'> & { topics?: RawTopic[] | null };
+
+export function mapLesson(raw: RawLesson): LessonDetail {
+  const topics = (raw.topics ?? [])
+    .map((t) => (t.topic ? { id: t.topic.id, name: t.topic.name } : t.id && t.name ? { id: t.id, name: t.name } : null))
+    .filter((t): t is { id: string; name: string } => !!t);
+  return { ...raw, topics };
+}
+
 export const lessonsService = {
   get: async (id: string): Promise<LessonDetail> => {
     if (config.useMock) {
@@ -32,7 +43,7 @@ export const lessonsService = {
         };
       });
     }
-    return (await lmsApi.get<{ lesson: LessonDetail }>(`/lessons/${id}`)).lesson;
+    return mapLesson((await lmsApi.get<{ lesson: RawLesson }>(`/lessons/${id}`)).lesson);
   },
 
   /** Heartbeat thời gian xem: `watched_delta` ≤ 60 giây. */

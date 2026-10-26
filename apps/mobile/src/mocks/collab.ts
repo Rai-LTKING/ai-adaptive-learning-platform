@@ -150,7 +150,10 @@ export function listConversations(): Conversation[] {
 
 export function listWorkspaces(): WorkspaceDetail[] {
   const myId = me().id;
-  return workspaces.filter((w) => w.members.some((m) => m.user_id === myId));
+  // Giống GET /workspaces thật: chỉ có `_count`, không kèm mảng công việc / bình chọn.
+  return workspaces
+    .filter((w) => w.members.some((m) => m.user_id === myId))
+    .map((w) => ({ ...w, tasks: [], polls: [], _count: { members: w.members.length, tasks: w.tasks.length, notes: w.notes.length } }));
 }
 
 export function findPoll(pollId: string): Poll | undefined {

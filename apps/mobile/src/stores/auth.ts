@@ -4,7 +4,7 @@ import type { Session, User } from '@/types/auth';
 
 const SESSION_KEY = 'smartlms.session';
 
-export type SessionNotice = { kind: 'LOCKED'; reason: string } | { kind: 'EXPIRED' };
+export type SessionNotice = { kind: 'LOCKED'; reason: string } | { kind: 'EXPIRED' } | { kind: 'DISABLED' };
 
 interface FirstLoginState {
   tempToken: string;
@@ -74,8 +74,10 @@ export const useAuth = create<AuthState>((set, get) => ({
     if (user && nextRefresh) await persist({ user, accessToken, refreshToken: nextRefresh });
   },
 
-  setUser: (user) => {
-    const { accessToken, refreshToken } = get();
+  setUser: (incoming) => {
+    const { accessToken, refreshToken, user: current } = get();
+    // Cùng tài khoản: gộp (phản hồi /auth/me hay bản rút gọn không làm rơi các trường hồ sơ đã có).
+    const user = current && current.id === incoming.id ? { ...current, ...incoming } : incoming;
     set({ user });
     if (accessToken && refreshToken) void persist({ user, accessToken, refreshToken });
   },

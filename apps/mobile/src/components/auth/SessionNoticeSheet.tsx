@@ -13,6 +13,7 @@ export function SessionNoticeSheet() {
   const { colors } = useTheme();
   if (!notice) return null;
   const locked = notice.kind === 'LOCKED';
+  const disabled = notice.kind === 'DISABLED';
 
   return (
     <BottomSheet
@@ -37,12 +38,14 @@ export function SessionNoticeSheet() {
           {locked ? <Lock size={28} color={colors.danger} /> : <Clock size={28} color={colors.warning} />}
         </View>
         <AppText variant="h1" align="center" accessibilityRole="header">
-          {locked ? 'Tài khoản đã bị khóa' : 'Phiên đăng nhập đã hết hạn'}
+          {locked ? 'Tài khoản đã bị khóa' : disabled ? 'Tài khoản không còn hoạt động' : 'Phiên đăng nhập đã hết hạn'}
         </AppText>
         <AppText variant="body" tone="fg2" align="center">
           {locked
             ? 'Bạn đã được đăng xuất khỏi thiết bị này. Liên hệ phòng đào tạo hoặc Quản trị viên nếu cần hỗ trợ.'
-            : 'Để bảo vệ tài khoản, vui lòng đăng nhập lại. Bài làm đang lưu nháp trên máy vẫn được giữ.'}
+            : disabled
+              ? 'Tài khoản này đã bị xóa hoặc vô hiệu hóa nên bạn đã được đăng xuất. Liên hệ Quản trị viên nếu đây là nhầm lẫn.'
+              : 'Để bảo vệ tài khoản, vui lòng đăng nhập lại. Bài làm đang lưu nháp trên máy vẫn được giữ.'}
         </AppText>
         {locked ? (
           <View className="w-full rounded-card border border-border bg-bg p-4">

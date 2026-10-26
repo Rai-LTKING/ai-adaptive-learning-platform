@@ -9,7 +9,7 @@ import { AppButton, AppInput, AppText, OfflineBanner, SegmentedControl, type Tex
 import { useCompleteSignIn } from '@/hooks/useSession';
 import { ApiError, errorMessage, lockReasonOf } from '@/lib/api/errors';
 import { biometricAvailable, promptBiometric, readBiometricCredential, type BiometricCredential } from '@/lib/biometric';
-import { config } from '@/lib/config';
+import { config, configError } from '@/lib/config';
 import { haptics } from '@/lib/haptics';
 import { identifierKind, validateIdentifier } from '@/lib/validation';
 import { authService } from '@/services/auth';
@@ -133,6 +133,13 @@ export default function LoginScreen() {
             <View className="overflow-hidden rounded-3xl border border-border bg-surface" style={scheme === 'light' ? { shadowColor: '#64748B', shadowOpacity: 0.18, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 8 } : undefined}>
               <LinearGradient colors={['#4F46E5', '#4F46E5', '#9333EA']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 6 }} />
               <View className="gap-4 p-5">
+                {configError ? (
+                  <View className="rounded-xl border border-danger bg-danger-soft p-3" accessibilityRole="alert">
+                    <AppText variant="caption" tone="danger">
+                      {configError}
+                    </AppText>
+                  </View>
+                ) : null}
                 <SegmentedControl<LoginMode>
                   segments={[
                     { value: 'EMAIL', label: 'Email' },

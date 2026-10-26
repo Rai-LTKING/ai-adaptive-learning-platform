@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/ui/Toast';
 import { ApiError } from '@/lib/api/errors';
+import { useAuth } from '@/stores/auth';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
 function createQueryClient() {
@@ -42,6 +43,15 @@ export function AppProviders({ children }: { children: ReactNode }) {
       app.remove();
     };
   }, []);
+
+  // Đăng xuất / hết phiên / bị khóa: xóa toàn bộ dữ liệu đã tải để tài khoản sau không thấy dữ liệu của người trước.
+  useEffect(
+    () =>
+      useAuth.subscribe((state, prev) => {
+        if (prev.status === 'signedIn' && state.status !== 'signedIn') client.clear();
+      }),
+    [client],
+  );
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

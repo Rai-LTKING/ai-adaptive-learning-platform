@@ -4,7 +4,7 @@ import type { ChatTarget } from '@/lib/chat';
 import { config } from '@/lib/config';
 import * as db from '@/mocks/collab';
 import { mockId, mockMutation, mockQuery } from '@/mocks/runtime';
-import type { ChatMessage, ChatUser, Conversation, Poll, WorkspaceDetail } from '@/types/collab';
+import type { ChatMessage, ChatUser, Conversation, Poll, Workspace, WorkspaceDetail } from '@/types/collab';
 
 /** Hội thoại 1-1 / nhóm chat (`/api/conversations`). */
 export const conversationsService = {
@@ -120,7 +120,9 @@ export const messagesService = {
 export const workspacesService = {
   list: async (): Promise<WorkspaceDetail[]> => {
     if (config.useMock) return mockQuery(db.listWorkspaces, () => []);
-    return collabApi.get<WorkspaceDetail[]>('/workspaces');
+    // Danh sách thật không kèm mảng tasks/polls (chỉ `_count`): chuẩn hóa để màn hình không đọc phải undefined.
+    const list = await collabApi.get<Array<Partial<WorkspaceDetail> & Workspace>>('/workspaces');
+    return list.map((w) => ({ ...w, members: w.members ?? [], tasks: w.tasks ?? [], polls: w.polls ?? [], notes: w.notes ?? [], channels: w.channels ?? [] }));
   },
   detail: async (id: string): Promise<WorkspaceDetail> => {
     if (config.useMock) {

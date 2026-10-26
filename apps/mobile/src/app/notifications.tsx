@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
-import { Award, Bell, BellOff, BookOpen, CalendarClock, CheckCheck, ClipboardList, HeartHandshake, MessageSquare, Trash2, Users, type LucideIcon } from 'lucide-react-native';
+import { Award, Bell, BellOff, BookOpen, CalendarClock, CheckCheck, ClipboardList, HeartHandshake, MessageSquare, Trash2, Users, Video, type LucideIcon } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, SectionList, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
@@ -24,7 +24,7 @@ const FILTERS: { value: Filter; label: string; types?: NotificationType[] }[] = 
   { value: 'study', label: 'Lịch & hạn', types: ['ASSIGNMENT_DUE', 'CLASS', 'CLASS_SESSION_REMINDER', 'QUIZ_AVAILABLE', 'COURSE_ENROLLMENT'] },
   { value: 'grades', label: 'Điểm', types: ['ASSIGNMENT_GRADED', 'ASSIGNMENT_SUBMITTED'] },
   { value: 'reminders', label: 'Lời nhắc', types: ['REMINDER', 'AI_ALERT', 'SYSTEM'] },
-  { value: 'social', label: 'Nhóm & tin nhắn', types: ['WORKSPACE_INVITE', 'WORKSPACE_JOIN_REQUEST', 'WORKSPACE_MEMBER_APPROVED', 'TASK_ASSIGNED', 'MESSAGE_MENTION'] },
+  { value: 'social', label: 'Nhóm & tin nhắn', types: ['WORKSPACE_INVITE', 'WORKSPACE_JOIN_REQUEST', 'WORKSPACE_MEMBER_APPROVED', 'TASK_ASSIGNED', 'MESSAGE_MENTION', 'MEETING_STARTED'] },
 ];
 
 const TYPE_ICON: Partial<Record<NotificationType, { icon: LucideIcon; tone: keyof Palette }>> = {
@@ -37,6 +37,7 @@ const TYPE_ICON: Partial<Record<NotificationType, { icon: LucideIcon; tone: keyo
   QUIZ_AVAILABLE: { icon: BookOpen, tone: 'primary' },
   COURSE_ENROLLMENT: { icon: BookOpen, tone: 'primary' },
   TASK_ASSIGNED: { icon: Users, tone: 'violet' },
+  MEETING_STARTED: { icon: Video, tone: 'cyan' },
   MESSAGE_MENTION: { icon: MessageSquare, tone: 'primary' },
 };
 

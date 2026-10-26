@@ -1,6 +1,7 @@
 import { config, collabApiUrl } from '@/lib/config';
 import { useAuth } from '@/stores/auth';
-import { ApiError, classifyAuthFailure, lockReasonOf } from './errors';
+import { updateBiometricRefreshToken } from '@/lib/biometric';
+import { ApiError, classifyAuthFailure, lockReasonOf, payloadMessage } from './errors';
 
 type Query = Record<string, string | number | boolean | null | undefined>;
 
@@ -32,6 +33,14 @@ export function unwrapEnvelope<T>(payload: unknown): T {
   return payload as T;
 }
 
+/** Kết thúc phiên theo loại lỗi xác thực (dùng chung cho REST và luồng SSE của AI Tutor). */
+export async function endSessionFor(failure: 'EXPIRED' | 'LOCKED' | 'DISABLED', payload: unknown): Promise<void> {
+  const auth = useAuth.getState();
+  if (failure === 'LOCKED') return auth.endSession({ kind: 'LOCKED', reason: lockReasonOf(payload as { lock_reason?: unknown }) });
+  if (failure === 'DISABLED') return auth.endSession({ kind: 'DISABLED' });
+  return auth.endSession({ kind: 'EXPIRED' });
+}
+
 let refreshing: Promise<boolean> | null = null;
 
 /** Làm mới access token đúng một lần cho mọi request đang chờ. */
@@ -46,9 +55,11 @@ export function refreshAccessToken(): Promise<boolean> {
   })
     .then(async (res) => {
       if (!res.ok) return false;
-      const data = unwrapEnvelope<{ accessToken?: string }>(await res.json());
+      const data = unwrapEnvelope<{ accessToken?: string; refreshToken?: string }>(await res.json());
       if (!data?.accessToken) return false;
-      await useAuth.getState().setTokens(data.accessToken);
+      // lms-api xoay vòng refresh token: lưu token mới (và cập nhật bản dùng cho đăng nhập sinh trắc học).
+      await useAuth.getState().setTokens(data.accessToken, data.refreshToken);
+      if (data.refreshToken) void updateBiometricRefreshToken(data.refreshToken);
       return true;
     })
     .catch(() => false)
@@ -92,10 +103,8 @@ async function request<T>(base: string, path: string, options: RequestOptions = 
     if (failure === 'EXPIRED' && !retried && (await refreshAccessToken())) {
       return request<T>(base, path, options, true);
     }
-    if (failure === 'EXPIRED') await useAuth.getState().endSession({ kind: 'EXPIRED' });
-    if (failure === 'LOCKED') await useAuth.getState().endSession({ kind: 'LOCKED', reason: lockReasonOf(payload) });
-    const message = payload?.message || payload?.detail || `Yêu cầu thất bại (${res.status}).`;
-    throw new ApiError(typeof message === 'string' ? message : 'Yêu cầu thất bại.', res.status, payload?.code, payload);
+    if (failure) await endSessionFor(failure, payload);
+    throw new ApiError(payloadMessage(payload) ?? `Yêu cầu thất bại (${res.status}).`, res.status, payload?.code, payload);
   }
   return unwrapEnvelope<T>(payload);
 }

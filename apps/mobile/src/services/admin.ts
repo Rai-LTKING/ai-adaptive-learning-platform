@@ -21,6 +21,25 @@ const notSelf = (id: string, action: string) => {
 };
 
 /** Quản lý tài khoản (lms-api `/auth/users`, `/auth/instructors`, `/auth/admin/students`). */
+type AdminUserCore = Pick<AdminUser, 'id' | 'full_name' | 'role'>;
+
+/** Phản hồi tạo sinh viên / tạo tài khoản chỉ có một phần trường: bổ sung mặc định để danh sách hiển thị đúng. */
+export function normalizeAdminUser(raw: Partial<AdminUser> & AdminUserCore): AdminUser {
+  return {
+    email: null,
+    student_code: null,
+    instructor_code: null,
+    avatar_url: null,
+    is_locked: false,
+    lock_reason: null,
+    instructor_status: null,
+    created_at: new Date().toISOString(),
+    last_login_at: null,
+    _count: { instructed_courses: 0, enrollments: 0 },
+    ...raw,
+  };
+}
+
 export const usersAdminService = {
   list: async (): Promise<AdminUser[]> => {
     if (config.useMock) return mockQuery(() => adb.users, () => []);
@@ -70,7 +89,7 @@ export const usersAdminService = {
       });
     }
     const body = Object.fromEntries(Object.entries(input).map(([k, v]) => [k, typeof v === 'string' ? v.trim() || undefined : v]));
-    return (await lmsApi.post<{ student: AdminUser }>('/auth/admin/students', body)).student;
+    return normalizeAdminUser((await lmsApi.post<{ student: Partial<AdminUser> & AdminUserCore }>('/auth/admin/students', body)).student);
   },
   /** Tạo tài khoản bất kỳ vai trò (giảng viên tạo ở đây được duyệt sẵn). */
   createUser: async (input: { role: Role; full_name: string; email: string; password: string; student_code?: string; instructor_code?: string }): Promise<AdminUser> => {
@@ -83,15 +102,17 @@ export const usersAdminService = {
         return user;
       });
     }
-    return (
-      await lmsApi.post<{ user: AdminUser }>('/auth/admin/create-user', {
+    return normalizeAdminUser(
+      (
+        await lmsApi.post<{ user: Partial<AdminUser> & AdminUserCore }>('/auth/admin/create-user', {
         ...input,
         email: input.email.trim().toLowerCase(),
         full_name: input.full_name.trim(),
         student_code: input.student_code?.trim() || undefined,
-        instructor_code: input.instructor_code?.trim() || undefined,
-      })
-    ).user;
+          instructor_code: input.instructor_code?.trim() || undefined,
+        })
+      ).user,
+    );
   },
   importStudents: async (students: ImportStudentRow[]): Promise<ImportResult> => {
     if (config.useMock) {
@@ -161,7 +182,8 @@ export const catalogAdminService = {
   },
   courses: async (status: CourseStatus): Promise<Course[]> => {
     if (config.useMock) return mockQuery(() => db.courses.filter((c) => c.status === status), () => []);
-    return (await lmsApi.get<{ courses: Course[] }>('/courses', { query: { status } })).courses;
+    // include_private: admin quản lý cả khóa riêng tư (lms-api chỉ trả khi người gọi là admin).
+    return (await lmsApi.get<{ courses: Course[] }>('/courses', { query: { status, include_private: 1 } })).courses;
   },
   setCourseStatus: async (id: string, status: CourseStatus) => {
     if (config.useMock) {

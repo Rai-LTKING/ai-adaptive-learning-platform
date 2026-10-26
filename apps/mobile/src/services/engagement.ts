@@ -55,11 +55,37 @@ export const adaptiveService = {
   },
 };
 
+/** Sự kiện lịch đúng như lms-api trả: tên khóa phẳng (`course_title`), địa điểm và link họp chung một trường. */
+export interface RawCalendarEvent extends Omit<CalendarEvent, 'course' | 'meeting_url' | 'location_or_url'> {
+  course?: { id: string; title: string } | null;
+  course_title?: string | null;
+  meeting_url?: string | null;
+  location_or_url?: string | null;
+}
+
+const isUrl = (value: string | null | undefined): value is string => !!value && /^https?:\/\//i.test(value.trim());
+
+/**
+ * lms-api gộp `location_or_url` vào `meeting_url` và chỉ trả `course_title`: tách lại thành link họp (chỉ URL http)
+ * và địa điểm (phòng học) để thẻ lịch không gắn nhãn "Trực tuyến" cho buổi học tại lớp, và dựng lại `course`.
+ */
+export function mapCalendarEvent(raw: RawCalendarEvent): CalendarEvent {
+  const { course_title, course, meeting_url, location_or_url, ...rest } = raw;
+  const link = [meeting_url, location_or_url].find(isUrl) ?? null;
+  const place = [location_or_url, meeting_url].find((v) => !!v && !isUrl(v)) ?? null;
+  return {
+    ...rest,
+    meeting_url: link,
+    location_or_url: place,
+    course: course ?? (course_title ? { id: raw.course_id, title: course_title } : undefined),
+  };
+}
+
 export const calendarService = {
   /** Sự kiện của tháng (backend trả thêm 7 ngày trước, 14 ngày sau). */
   events: async (month: number, year: number, courseId?: string): Promise<CalendarEvent[]> => {
     if (config.useMock) return mockQuery(() => db.calendarEvents.filter((e) => !courseId || e.course_id === courseId), () => []);
-    return (await lmsApi.get<{ events: CalendarEvent[] }>('/calendar/events', { query: { month, year, course_id: courseId } })).events;
+    return (await lmsApi.get<{ events: RawCalendarEvent[] }>('/calendar/events', { query: { month, year, course_id: courseId } })).events.map(mapCalendarEvent);
   },
 };
 

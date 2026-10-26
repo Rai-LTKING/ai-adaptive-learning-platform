@@ -1,6 +1,7 @@
 import { fetch as expoFetch } from 'expo/fetch';
 import { aiApi } from '@/lib/api/client';
-import { ApiError, classifyAuthFailure } from '@/lib/api/errors';
+import { endSessionFor, refreshAccessToken } from '@/lib/api/client';
+import { ApiError, classifyAuthFailure, payloadMessage } from '@/lib/api/errors';
 import { config } from '@/lib/config';
 import { createSseParser, type SseEvent, type TutorConversation, type TutorMessage, type TutorStatus } from '@/lib/ai-tutor-state';
 import { mockAi } from '@/mocks/ai';
@@ -158,7 +159,7 @@ export const tutorService = {
    * Gửi câu hỏi và đọc câu trả lời dạng SSE (POST + JSON, nên không dùng EventSource).
    * `expo/fetch` hỗ trợ đọc luồng trên Android/iOS. Lỗi trước khi stream ném ApiError (423, 403, 429, 409, 503).
    */
-  stream: async (conversationId: string, body: { question: string; lesson_id?: string | null }, onEvent: (event: SseEvent) => void, signal?: AbortSignal): Promise<void> => {
+  stream: async function stream(conversationId: string, body: { question: string; lesson_id?: string | null }, onEvent: (event: SseEvent) => void, signal?: AbortSignal, retried = false): Promise<void> {
     if (config.useMock) return mockAi.stream(conversationId, body.question, onEvent, signal);
     let res: Awaited<ReturnType<typeof expoFetch>>;
     try {
@@ -173,11 +174,12 @@ export const tutorService = {
       throw new ApiError('Không kết nối được dịch vụ AI. Vui lòng thử lại sau.', 503, 'AI_UNAVAILABLE');
     }
     if (!res.ok || !res.body) {
-      const payload = (await res.json().catch(() => ({}))) as { message?: string; detail?: string; code?: string };
-      const message = payload.message ?? payload.detail;
+      const payload = (await res.json().catch(() => ({}))) as { message?: string; detail?: unknown; code?: string };
       const failure = classifyAuthFailure(res.status, payload);
-      if (failure === 'EXPIRED') await useAuth.getState().endSession({ kind: 'EXPIRED' });
-      throw new ApiError(tutorErrorText(res.status, message), res.status, payload.code ?? 'AI_ERROR');
+      // Token hết hạn giữa chừng: làm mới rồi gửi lại câu hỏi một lần (trước đây bị đăng xuất luôn).
+      if (failure === 'EXPIRED' && !retried && (await refreshAccessToken())) return stream(conversationId, body, onEvent, signal, true);
+      if (failure) await endSessionFor(failure, payload);
+      throw new ApiError(tutorErrorText(res.status, payloadMessage(payload) ?? undefined), res.status, payload.code ?? 'AI_ERROR');
     }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -251,11 +253,6 @@ export const practiceService = {
   get: async (id: string): Promise<PracticeSession> => {
     if (config.useMock) return mockQuery(() => mockAi.practice(id));
     return (await aiApi.get<{ session: PracticeSession }>(`/practice/${id}`)).session;
-  },
-  list: async (courseId: string): Promise<PracticeSession[]> => {
-    if (config.useMock) return mockQuery(() => mockAi.practices.filter((p) => p.course_id === courseId), () => []);
-    const data = await aiApi.get<PracticeSession[] | { items: PracticeSession[] }>('/practice', { query: { course_id: courseId } });
-    return Array.isArray(data) ? data : data.items;
   },
   submit: async (id: string, answers: Record<string, unknown>): Promise<PracticeSession> => {
     if (config.useMock) return mockMutation(() => mockAi.submitPractice(id, answers));

@@ -147,6 +147,7 @@ export type NotificationType =
   | 'WORKSPACE_JOIN_REQUEST'
   | 'WORKSPACE_MEMBER_APPROVED'
   | 'TASK_ASSIGNED'
+  | 'MEETING_STARTED'
   | 'MESSAGE_MENTION';
 
 export interface AppNotification {

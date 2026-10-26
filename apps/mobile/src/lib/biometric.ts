@@ -34,6 +34,12 @@ export async function readBiometricCredential(): Promise<BiometricCredential | n
   }
 }
 
+/** Refresh token vừa xoay vòng: cập nhật bản đã lưu cho đăng nhập vân tay (nếu người dùng đã bật). */
+export async function updateBiometricRefreshToken(refreshToken: string): Promise<void> {
+  const current = await readBiometricCredential();
+  if (current) await saveBiometricCredential({ ...current, refreshToken });
+}
+
 export async function clearBiometricCredential(): Promise<void> {
   try {
     await SecureStore.deleteItemAsync(KEY);
