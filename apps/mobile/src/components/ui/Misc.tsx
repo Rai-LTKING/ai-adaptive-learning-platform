@@ -112,6 +112,26 @@ export function StatTile({ label, value, icon: Icon, tone = 'primary', hint, onP
   );
 }
 
+/** Ô chỉ số "Nhãn: giá trị" — nhãn mờ có dấu hai chấm, giá trị đậm; dùng trong lưới 2 cột. */
+export function InfoPair({ label, value, tone }: { label: string; value: string | number; tone?: keyof Palette }) {
+  const { colors } = useTheme();
+  return (
+    <View className="rounded-xl bg-bg px-3 py-2" style={{ width: '48.5%' }} accessible accessibilityLabel={`${label}: ${value}`}>
+      <AppText variant="caption" tone="muted" numberOfLines={1}>
+        {label}:
+      </AppText>
+      <AppText variant="bodyStrong" numberOfLines={1} style={tone ? { color: colors[tone] } : undefined}>
+        {value}
+      </AppText>
+    </View>
+  );
+}
+
+/** Lưới 2 cột cho các InfoPair. */
+export function InfoGrid({ children }: { children: React.ReactNode }) {
+  return <View className="flex-row flex-wrap justify-between gap-y-2">{children}</View>;
+}
+
 /** Nút nổi (VD: mở AI Tutor) — gradient thương hiệu có bóng màu như nút chính của web. */
 export function Fab({ icon: Icon, label, onPress, tone }: { icon: LucideIcon; label: string; onPress: () => void; tone?: keyof Palette }) {
   const { colors } = useTheme();

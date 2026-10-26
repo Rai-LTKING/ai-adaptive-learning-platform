@@ -59,23 +59,23 @@ export default function MyAnalyticsScreen() {
                     <View className="gap-1">
                       <ProgressBar value={item.progress_percentage} height={6} label={`Tiến độ ${item.progress_percentage}%`} />
                       <AppText variant="caption" tone="muted">
-                        Tiến độ {Math.round(item.progress_percentage)}%{m?.expected_progress != null ? ` · lộ trình ${Math.round(m.expected_progress)}%` : ''}
+                        Tiến độ: {Math.round(item.progress_percentage)}%{m?.expected_progress != null ? ` · Lộ trình: ${Math.round(m.expected_progress)}%` : ''}
                       </AppText>
                     </View>
                     {m ? (
                       <View className="flex-row flex-wrap gap-x-4 gap-y-1">
                         <AppText variant="caption" tone="fg2">
-                          {m.active_days_14d}/14 ngày học
+                          Ngày học: {m.active_days_14d}/14
                         </AppText>
                         <AppText variant="caption" tone="fg2">
-                          {formatMinutes(m.active_minutes_14d)}
+                          Thời gian: {formatMinutes(m.active_minutes_14d)}
                         </AppText>
                         <AppText variant="caption" tone="fg2">
-                          Điểm TB {formatScore(m.avg_score)}
+                          Điểm TB: {formatScore(m.avg_score)}
                         </AppText>
                         {m.on_time_rate != null ? (
                           <AppText variant="caption" tone="fg2">
-                            Đúng hạn {Math.round(m.on_time_rate * 100)}%
+                            Đúng hạn: {Math.round(m.on_time_rate * 100)}%
                           </AppText>
                         ) : null}
                       </View>

@@ -4,7 +4,7 @@
  */
 import { router } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
-import { act, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { realtime } from '@/lib/realtime';
 import { mockAdmin, mockInstructor, mockStudent } from '@/mocks/users';
 import { useAuth } from '@/stores/auth';
@@ -51,8 +51,14 @@ describe('Expo Router app (mock mode)', () => {
     await boot(mockInstructor);
     expect(await screen.findByText('Thao tác nhanh', {}, { timeout: 8000 })).toBeTruthy();
     await visit('/manage/course/c-web', 'AI Tutor cho khóa học');
+    // Danh sách học viên của khóa: chạm một học viên → trang nguy cơ & can thiệp của học viên đó.
+    await fireEvent.press(screen.getByRole('tab', { name: /Học viên/ }));
+    const students = await screen.findAllByLabelText(/xem nguy cơ và can thiệp/, {}, { timeout: 8000 });
+    await fireEvent.press(students[0]);
+    expect(await screen.findByText('Nhật ký can thiệp', {}, { timeout: 8000 })).toBeTruthy();
+    expect(screen.getByText('Tiến độ:')).toBeTruthy();
     await visit('/manage/assignment/a-1', /Đã chấm \d+\/\d+ bài nộp/);
-    await visit('/manage/risk/c-web/u-sv-4', 'LÝ DO CHÍNH');
+    await visit('/manage/risk/c-web/u-sv-4', 'Lý do chính:');
     await visit('/manage/quiz/c-web-q2', 'Chấm câu tự luận & nộp tệp');
     await visit('/manage/event/new', 'Tạo lịch học');
     await visit('/schedule', 'Lịch dạy');

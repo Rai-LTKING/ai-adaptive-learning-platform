@@ -269,6 +269,7 @@ function LessonSheet({ course, lesson, onClose }: { course: CourseDetail; lesson
 }
 
 function StudentsTab({ courseId }: { courseId: string }) {
+  const router = useRouter();
   const toast = useToast();
   const queryClient = useQueryClient();
   const { colors } = useTheme();
@@ -330,7 +331,9 @@ function StudentsTab({ courseId }: { courseId: string }) {
               <ListItem
                 left={<Avatar name={r.student.full_name} uri={r.student.avatar_url} size={40} />}
                 title={r.student.full_name}
-                subtitle={`${r.student.student_code ?? ''} · tiến độ ${Math.round(r.progressPercentage)}%`}
+                subtitle={`MSSV: ${r.student.student_code ?? '—'} · Tiến độ: ${Math.round(r.progressPercentage)}%`}
+                onPress={() => router.push(`/manage/risk/${courseId}/${r.student.id}`)}
+                accessibilityLabel={`${r.student.full_name}, xem nguy cơ và can thiệp`}
                 right={<IconButton icon={Trash2} label={`Xóa ${r.student.full_name} khỏi khóa`} tone="danger" onPress={() => setRemoving(r)} />}
               />
               <View className="px-4 pb-3" style={{ paddingLeft: 68 }}>
@@ -366,7 +369,7 @@ function QuizzesTab({ course }: { course: CourseDetail }) {
           {course.quizzes.map((quiz, i) => (
             <View key={quiz.id}>
               {i ? <Divider inset={68} /> : null}
-              <ListItem icon={FileQuestion} iconTone="violet" title={quiz.title} subtitle={`${quiz.time_limit} phút · đạt từ ${quiz.pass_percentage}%${quiz._count ? ` · ${quiz._count.attempts} lượt làm` : ''}`} onPress={() => router.push(`/manage/quiz/${quiz.id}`)} chevron />
+              <ListItem icon={FileQuestion} iconTone="violet" title={quiz.title} subtitle={`Thời gian: ${quiz.time_limit} phút · Điểm đạt: ${quiz.pass_percentage}%${quiz._count ? ` · Lượt làm: ${quiz._count.attempts}` : ''}`} onPress={() => router.push(`/manage/quiz/${quiz.id}`)} chevron />
             </View>
           ))}
         </AppCard>

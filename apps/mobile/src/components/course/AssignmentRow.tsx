@@ -21,7 +21,7 @@ export function AssignmentRow({ assignment, onPress, showCourse, variant = 'card
           {assignment.title}
         </AppText>
         <AppText variant="caption" tone={state === 'todo' ? 'warning' : 'muted'}>
-          {state === 'todo' || state === 'missed' ? dueLabel(assignment.due_date) : `Hạn ${formatDateTime(assignment.due_date)}`}
+          {state === 'todo' || state === 'missed' ? dueLabel(assignment.due_date) : `Hạn: ${formatDateTime(assignment.due_date)}`}
           {showCourse && assignment.course ? ` · ${assignment.course.title}` : ''}
         </AppText>
       </View>

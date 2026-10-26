@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { BellRing, EyeOff, MessageCircle, NotebookPen, PhoneCall, type LucideIcon } from 'lucide-react-native';
+import { BellRing, EyeOff, MessageCircle, NotebookPen, PhoneCall, TrendingUp, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { LineChart } from '@/components/charts/Charts';
 import { RiskBadge } from '@/components/instructor/InstructorParts';
-import { AppButton, AppCard, AppInput, AppText, Avatar, BottomSheet, Divider, EmptyState, ListItem, PressableScale, QueryView, Screen, Skeleton, useToast } from '@/components/ui';
+import { AppButton, AppCard, AppInput, AppText, Avatar, BottomSheet, Divider, EmptyState, InfoGrid, InfoPair, ListItem, PressableScale, QueryView, Screen, Section, Skeleton, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { formatDate, formatMinutes, formatScore, relativeTime } from '@/lib/format';
 import { INTERVENTION_META, interventionPayload, reminderTemplate, topReasons, validateIntervention } from '@/lib/instructor';
@@ -66,30 +66,18 @@ export default function StudentRiskScreen() {
                     <RiskBadge row={row} />
                   </View>
                 </View>
-                <View className="flex-row flex-wrap gap-x-4 gap-y-1">
-                  <AppText variant="caption" tone="fg2">
-                    Tiến độ {Math.round(row.progress_percentage)}%
-                  </AppText>
-                  {m?.projected_completion != null ? (
-                    <AppText variant="caption" tone="fg2">
-                      Dự báo hoàn thành {Math.round(m.projected_completion)}%
-                    </AppText>
-                  ) : null}
-                  {m ? (
-                    <AppText variant="caption" tone="fg2">
-                      Gắn kết {Math.round(m.engagement_score)} · {m.active_days_14d}/14 ngày · {formatMinutes(m.active_minutes_14d)}
-                    </AppText>
-                  ) : null}
-                  {m?.avg_score != null ? (
-                    <AppText variant="caption" tone="fg2">
-                      Điểm TB {formatScore(m.avg_score)}
-                    </AppText>
-                  ) : null}
-                </View>
+                <InfoGrid>
+                  <InfoPair label="Tiến độ" value={`${Math.round(row.progress_percentage)}%`} />
+                  {m?.projected_completion != null ? <InfoPair label="Dự báo hoàn thành" value={`${Math.round(m.projected_completion)}%`} /> : null}
+                  {m ? <InfoPair label="Điểm gắn kết" value={`${Math.round(m.engagement_score)}/100`} /> : null}
+                  {m ? <InfoPair label="Ngày học (14 ngày)" value={`${m.active_days_14d}/14 ngày`} /> : null}
+                  {m ? <InfoPair label="Thời gian học (14 ngày)" value={formatMinutes(m.active_minutes_14d)} /> : null}
+                  {m?.avg_score != null ? <InfoPair label="Điểm TB" value={formatScore(m.avg_score)} /> : null}
+                </InfoGrid>
                 {topReasons(row, 5).length ? (
                   <View className="gap-1 rounded-md bg-danger-soft p-3">
                     <AppText variant="label" tone="danger">
-                      LÝ DO CHÍNH
+                      Lý do chính:
                     </AppText>
                     {topReasons(row, 5).map((reason) => (
                       <AppText key={reason} variant="body">
@@ -100,24 +88,24 @@ export default function StudentRiskScreen() {
                 ) : null}
               </AppCard>
 
-              <View className="gap-2">
-                <AppText variant="h2">Hành động</AppText>
-                <View className="flex-row flex-wrap gap-2">
+              <Section title="Hành động" subtitle="Ghi nhận can thiệp hoặc liên hệ sinh viên" icon={BellRing}>
+                <View className="flex-row flex-wrap justify-between gap-y-2">
                   {(Object.keys(INTERVENTION_META) as InterventionAction[]).map((a) => {
                     const Icon = ACTION_ICON[a];
                     return (
-                      <PressableScale key={a} onPress={() => open(a)} accessibilityLabel={INTERVENTION_META[a].label} className="flex-row items-center gap-2 rounded-button border border-border bg-surface px-3" style={{ minHeight: 48, minWidth: '47%' }}>
+                      <PressableScale key={a} onPress={() => open(a)} accessibilityLabel={INTERVENTION_META[a].label} className="flex-row items-center gap-2 rounded-button border border-border bg-surface px-3" style={{ minHeight: 48, width: '48.5%' }}>
                         <Icon size={18} color={a === 'REMINDER_SENT' ? colors.primary : a === 'DISMISSED' ? colors.muted : colors.cyan} />
-                        <AppText variant="bodyStrong">{INTERVENTION_META[a].label}</AppText>
+                        <AppText variant="bodyStrong" className="flex-1" numberOfLines={2}>
+                          {INTERVENTION_META[a].label}
+                        </AppText>
                       </PressableScale>
                     );
                   })}
                 </View>
-                <AppButton label="Nhắn tin trực tiếp" icon={MessageCircle} variant="ghost" loading={chat.isPending} onPress={() => chat.mutate()} />
-              </View>
+                <AppButton label="Nhắn tin trực tiếp" icon={MessageCircle} variant="secondary" fullWidth loading={chat.isPending} onPress={() => chat.mutate()} />
+              </Section>
 
-              <AppCard className="gap-2">
-                <AppText variant="h2">Diễn biến nguy cơ bỏ học</AppText>
+              <Section title="Diễn biến nguy cơ bỏ học" subtitle="Xác suất bỏ học theo từng lần dự đoán" icon={TrendingUp} tone="danger">
                 {detail.isPending ? (
                   <Skeleton height={120} radius={12} />
                 ) : (detail.data?.history ?? []).length < 2 ? (
@@ -127,25 +115,24 @@ export default function StudentRiskScreen() {
                 ) : (
                   <LineChart values={(detail.data?.history ?? []).map((p) => Math.round(p.dropout_risk_score * 100))} labels={(detail.data?.history ?? []).map((p) => formatDate(p.computed_at).slice(0, 5))} unit="%" tone="danger" />
                 )}
-              </AppCard>
+              </Section>
 
-              <View className="gap-2">
-                <AppText variant="h2">Nhật ký can thiệp</AppText>
+              <Section title="Nhật ký can thiệp" subtitle="Các lần nhắc, liên hệ và ghi chú" icon={NotebookPen} tone="cyan" flush>
                 {detail.isPending ? (
-                  <Skeleton height={60} radius={12} />
+                  <View className="p-4">
+                    <Skeleton height={60} radius={12} />
+                  </View>
                 ) : (detail.data?.interventions ?? []).length === 0 ? (
                   <EmptyState compact icon={NotebookPen} title="Chưa có can thiệp" body="Các lần nhắc, liên hệ, ghi chú sẽ lưu ở đây." />
                 ) : (
-                  <AppCard padded={false}>
-                    {(detail.data?.interventions ?? []).map((iv, i) => (
-                      <View key={iv.id}>
-                        {i ? <Divider inset={68} /> : null}
-                        <ListItem icon={ACTION_ICON[iv.action]} iconTone={iv.action === 'REMINDER_SENT' ? 'primary' : 'cyan'} title={INTERVENTION_META[iv.action].label} subtitle={iv.note ?? undefined} meta={relativeTime(iv.created_at)} />
-                      </View>
-                    ))}
-                  </AppCard>
+                  (detail.data?.interventions ?? []).map((iv, i) => (
+                    <View key={iv.id}>
+                      {i ? <Divider inset={68} /> : null}
+                      <ListItem icon={ACTION_ICON[iv.action]} iconTone={iv.action === 'REMINDER_SENT' ? 'primary' : 'cyan'} title={INTERVENTION_META[iv.action].label} subtitle={iv.note ?? undefined} meta={relativeTime(iv.created_at)} />
+                    </View>
+                  ))
                 )}
-              </View>
+              </Section>
             </View>
           ) : null
         }

@@ -242,7 +242,7 @@ export default function CourseDetailScreen() {
                   {c.quizzes.map((quiz, index) => (
                     <View key={quiz.id}>
                       {index ? <Divider inset={68} /> : null}
-                      <ListItem icon={GraduationCap} iconTone="violet" title={quiz.title} subtitle={`${quiz.time_limit} phút · Đạt từ ${quiz.pass_percentage}%`} onPress={() => router.push(`/quiz/${quiz.id}?courseId=${id}`)} chevron />
+                      <ListItem icon={GraduationCap} iconTone="violet" title={quiz.title} subtitle={`Thời gian: ${quiz.time_limit} phút · Điểm đạt: ${quiz.pass_percentage}%`} onPress={() => router.push(`/quiz/${quiz.id}?courseId=${id}`)} chevron />
                     </View>
                   ))}
                 </Section>

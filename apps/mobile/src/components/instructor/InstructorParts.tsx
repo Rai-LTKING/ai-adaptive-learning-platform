@@ -31,7 +31,7 @@ export function RiskStudentCard({ row, onPress }: { row: StudentRiskRow; onPress
           </AppText>
           <AppText variant="caption" tone="muted">
             {row.student.student_code ?? ''}
-            {row.inactive_days != null ? ` · ${row.inactive_days === 0 ? 'học hôm nay' : `${row.inactive_days} ngày chưa học`}` : ''}
+            {row.inactive_days != null ? ` · ${row.inactive_days === 0 ? 'Học hôm nay' : `Chưa học: ${row.inactive_days} ngày`}` : ''}
           </AppText>
         </View>
         <RiskBadge row={row} />
@@ -48,14 +48,13 @@ export function RiskStudentCard({ row, onPress }: { row: StudentRiskRow; onPress
       <View className="gap-1">
         <ProgressBar value={row.progress_percentage} height={6} tone={row.behind_schedule ? 'warning' : 'primary'} label={`Tiến độ ${Math.round(row.progress_percentage)}%`} />
         <AppText variant="caption" tone="muted">
-          Tiến độ {Math.round(row.progress_percentage)}%{m?.projected_completion != null ? ` · dự báo hoàn thành ${Math.round(m.projected_completion)}%` : ''}
+          Tiến độ: {Math.round(row.progress_percentage)}%{m?.projected_completion != null ? ` · Dự báo hoàn thành: ${Math.round(m.projected_completion)}%` : ''}
         </AppText>
       </View>
     </PressableScale>
   );
 }
 
-/** Chọn khóa học của giảng viên (chip ngang). */
 /** Combo box chọn khóa đang dạy — hiện tên khóa (mã khóa là dòng phụ trong danh sách). */
 export function CourseSelect({ value, onChange, includeDrafts, label = 'Khóa học' }: { value: string | null; onChange: (courseId: string) => void; includeDrafts?: boolean; label?: string }) {
   const courses = useQuery({ queryKey: qk.teaching, queryFn: teachingService.myCourses });
