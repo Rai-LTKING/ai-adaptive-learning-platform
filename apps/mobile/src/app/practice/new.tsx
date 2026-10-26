@@ -2,13 +2,14 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Dumbbell, Target } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { AppButton, AppCard, AppText, Badge, ProgressBar, QueryView, Screen, SegmentedControl, StickyFooter, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { qk } from '@/lib/query-keys';
 import { practiceService } from '@/services/ai';
 import { adaptiveService } from '@/services/engagement';
 import { weakFirst } from '@/lib/practice';
+import { useTheme } from '@/theme/ThemeProvider';
 
 const COUNTS = ['3', '5', '10'] as const;
 
@@ -16,14 +17,25 @@ export default function NewPracticeScreen() {
   const params = useLocalSearchParams<{ courseId: string; topicId?: string; lessonId?: string }>();
   const router = useRouter();
   const toast = useToast();
+  const { colors } = useTheme();
   const [topicId, setTopicId] = useState<string | undefined>(params.topicId);
   const [count, setCount] = useState<(typeof COUNTS)[number]>('5');
   const mastery = useQuery({ queryKey: qk.mastery(params.courseId), queryFn: () => adaptiveService.mastery(params.courseId) });
 
+  const [generating, setGenerating] = useState<string | null>(null);
   const start = useMutation({
-    mutationFn: () => practiceService.start({ course_id: params.courseId, topic_id: topicId ?? null, lesson_id: topicId ? null : params.lessonId ?? null, count: Number(count) }),
+    mutationFn: () => {
+      // Đơn vị kiến thức theo bài học (khóa chưa gắn chủ đề) → luyện theo bài, không gửi topic_id giả.
+      const unit = (mastery.data ?? []).find((t) => t.topic_id === topicId);
+      const lessonId = unit?.lesson_id ?? (topicId ? null : params.lessonId ?? null);
+      return practiceService.start(
+        { course_id: params.courseId, topic_id: unit?.lesson_id ? null : topicId ?? null, lesson_id: lessonId, count: Number(count) },
+        (name) => setGenerating(name ?? 'chủ đề này'),
+      );
+    },
     onSuccess: (session) => router.replace(`/practice/${session.id}`),
     onError: (error) => toast(errorMessage(error), 'error'),
+    onSettled: () => setGenerating(null),
   });
 
   return (
@@ -40,6 +52,14 @@ export default function NewPracticeScreen() {
       }
     >
       <View className="gap-4 px-4 pt-2">
+        {generating ? (
+          <AppCard className="flex-row items-center gap-3 border-cyan bg-cyan-soft" accessibilityLiveRegion="polite">
+            <ActivityIndicator color={colors.cyan} />
+            <AppText variant="body" tone="fg2" className="flex-1">
+              AI đang soạn thêm câu hỏi cho {generating}… Phiên luyện tập sẽ tự mở khi xong (thường dưới 1 phút).
+            </AppText>
+          </AppCard>
+        ) : null}
         <AppCard className="gap-2">
           <AppText variant="h2">Số câu hỏi</AppText>
           <SegmentedControl segments={COUNTS.map((c) => ({ value: c, label: `${c} câu` }))} value={count} onChange={setCount} />

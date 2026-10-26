@@ -181,6 +181,9 @@ export interface TopicMastery {
   topic_name: string;
   mastery: number;
   attempts: number;
+  /** Có khi đơn vị kiến thức là một bài học (khóa chưa gắn chủ đề). */
+  lesson_id?: string | null;
+  weak?: boolean;
 }
 
 // ---------- Analytics ----------
@@ -305,7 +308,10 @@ export interface GradeColumn {
 }
 
 export interface CourseGrades {
-  course: { id: string; title: string };
+  course: { id: string; title: string; course_code?: string | null };
   columns: GradeColumn[];
   final_score: number | null;
+  /** Do máy chủ quy đổi (bảng điểm toàn khóa): A/B/C…, hệ 4. */
+  letter_grade?: string | null;
+  gpa4?: number | null;
 }

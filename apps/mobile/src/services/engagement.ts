@@ -5,6 +5,29 @@ import * as db from '@/mocks/data';
 import { mockMutation, mockQuery } from '@/mocks/runtime';
 import type { AppNotification, CalendarEvent, MyAnalyticsCourse, MyCourseAnalytics, Recommendation, TopicMastery } from '@/types/domain';
 
+/** Một đơn vị kiến thức trong `GET /api/ai/mastery` (chủ đề, hoặc bài học khi khóa chưa gắn chủ đề). */
+export interface RawMasteryUnit {
+  unit_key: string;
+  topic_id: string | null;
+  lesson_id: string | null;
+  name: string | null;
+  mastery: number;
+  evidence_count: number;
+  weak?: boolean;
+}
+
+/** Chuẩn hóa về TopicMastery; đơn vị theo bài học giữ `lesson_id` để luyện tập theo bài. */
+export function mapMasteryUnit(unit: RawMasteryUnit): TopicMastery {
+  return {
+    topic_id: unit.topic_id ?? unit.unit_key,
+    topic_name: unit.name ?? 'Chủ đề',
+    mastery: Number(unit.mastery) || 0,
+    attempts: unit.evidence_count ?? 0,
+    lesson_id: unit.topic_id ? null : unit.lesson_id,
+    weak: unit.weak,
+  };
+}
+
 /** Gợi ý thích ứng (ai-service `GET /api/ai/recommendations`). */
 export const adaptiveService = {
   recommendations: async (courseId?: string): Promise<Recommendation[]> => {
@@ -27,8 +50,8 @@ export const adaptiveService = {
   },
   mastery: async (courseId: string): Promise<TopicMastery[]> => {
     if (config.useMock) return mockQuery(() => db.mastery[courseId] ?? [], () => []);
-    const data = await aiApi.get<{ topics?: TopicMastery[]; items?: TopicMastery[] }>('/mastery', { query: { course_id: courseId } });
-    return data.topics ?? data.items ?? [];
+    const data = await aiApi.get<{ units?: RawMasteryUnit[] }>('/mastery', { query: { course_id: courseId } });
+    return (data.units ?? []).map(mapMasteryUnit);
   },
 };
 

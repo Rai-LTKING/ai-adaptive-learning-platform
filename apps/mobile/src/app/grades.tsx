@@ -37,7 +37,7 @@ export default function TranscriptScreen() {
                         </AppText>
                         <View className="flex-row flex-wrap gap-2">
                           {final != null ? <Badge label="Đã tổng kết" tone="success" /> : <Badge label="Điểm tạm tính" />}
-                          {final != null || average != null ? <Badge label={`Xếp loại ${gradeLetter(final ?? average)}`} tone="primary" /> : null}
+                          {final != null || average != null ? <Badge label={`Xếp loại ${course.letter_grade ?? gradeLetter(final ?? average)}${course.gpa4 != null ? ` · ${String(course.gpa4).replace('.', ',')}/4` : ''}`} tone="primary" /> : null}
                         </View>
                       </View>
                       <AppText variant="display" tone={(final ?? average ?? 0) >= 5 ? 'fg' : 'danger'}>

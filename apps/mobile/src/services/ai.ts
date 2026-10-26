@@ -81,6 +81,14 @@ export interface PracticeSession {
   questions: PracticeQuestion[];
 }
 
+/** Phản hồi `POST /api/ai/practice`: phiên sẵn sàng, hoặc AI đang soạn thêm câu hỏi. */
+interface PracticeStart {
+  status: 'READY' | 'GENERATING';
+  session?: PracticeSession;
+  topic_name?: string | null;
+  job?: AiJob;
+}
+
 export interface SearchResult {
   n?: number;
   title: string;
@@ -215,13 +223,34 @@ export const contentService = {
 };
 
 export const practiceService = {
-  start: async (input: { course_id: string; topic_id?: string | null; lesson_id?: string | null; count: number }): Promise<PracticeSession> => {
+  /**
+   * Bắt đầu phiên luyện tập. Khi ngân hàng câu hỏi chưa đủ, ai-service trả `GENERATING` kèm job AI đang soạn câu:
+   * chờ job xong (hỏi lại 4 giây/lần, tối đa ~2 phút) rồi gọi lại — giống web.
+   */
+  start: async (
+    input: { course_id: string; topic_id?: string | null; lesson_id?: string | null; count: number },
+    onGenerating?: (topicName: string | null) => void,
+  ): Promise<PracticeSession> => {
     if (config.useMock) return mockMutation(() => mockAi.startPractice(input));
-    return aiApi.post<PracticeSession>('/practice', input);
+    for (let round = 0; round < 3; round += 1) {
+      const data = await aiApi.post<PracticeStart>('/practice', input);
+      if (data.status === 'READY' && data.session) return data.session;
+      if (data.status !== 'GENERATING' || !data.job) break;
+      onGenerating?.(data.topic_name ?? null);
+      const deadline = Date.now() + 120_000;
+      let job = data.job;
+      while (ACTIVE_JOB.has(job.status) && Date.now() < deadline) {
+        await wait(4000);
+        job = await contentService.job(job.id);
+      }
+      if (job.status === 'FAILED') throw new ApiError(job.error || 'AI chưa soạn được câu luyện tập, vui lòng thử lại sau.', 503);
+      if (ACTIVE_JOB.has(job.status)) throw new ApiError('AI vẫn đang soạn câu hỏi. Vui lòng thử lại sau ít phút.', 504);
+    }
+    throw new ApiError('Chưa bắt đầu được phiên luyện tập. Vui lòng thử lại.', 503);
   },
   get: async (id: string): Promise<PracticeSession> => {
     if (config.useMock) return mockQuery(() => mockAi.practice(id));
-    return aiApi.get<PracticeSession>(`/practice/${id}`);
+    return (await aiApi.get<{ session: PracticeSession }>(`/practice/${id}`)).session;
   },
   list: async (courseId: string): Promise<PracticeSession[]> => {
     if (config.useMock) return mockQuery(() => mockAi.practices.filter((p) => p.course_id === courseId), () => []);
@@ -230,7 +259,7 @@ export const practiceService = {
   },
   submit: async (id: string, answers: Record<string, unknown>): Promise<PracticeSession> => {
     if (config.useMock) return mockMutation(() => mockAi.submitPractice(id, answers));
-    return aiApi.post<PracticeSession>(`/practice/${id}/submit`, { answers });
+    return (await aiApi.post<{ session: PracticeSession }>(`/practice/${id}/submit`, { answers })).session;
   },
   report: async (id: string, questionId: string, reason: string) => {
     if (config.useMock) return mockMutation(() => true);

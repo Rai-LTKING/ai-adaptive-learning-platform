@@ -34,6 +34,29 @@ export function weightedAverage(columns: { weight: number; max_score: number; sc
   return { average: Math.round((total / weight) * 100) / 100, coveredWeight: weight };
 }
 
+/** Một khóa trong `GET /grades/student/academic-transcript` (lms-api). */
+export interface RawTranscriptCourse {
+  course_id: string;
+  course_title?: string;
+  title?: string;
+  course_code?: string | null;
+  weighted_final?: number | null;
+  letter_grade?: string | null;
+  gpa4?: number | null;
+  assessments?: { id: string; title: string; type: string; weight: number; max_score: number; score: number | null; hidden?: boolean }[];
+}
+
+/** Chuẩn hóa bảng điểm toàn khóa về dạng dùng chung với sổ điểm từng khóa; cột bị ẩn điểm coi như chưa có. */
+export function mapTranscriptCourse(raw: RawTranscriptCourse): CourseGrades {
+  return {
+    course: { id: raw.course_id, title: raw.course_title ?? raw.title ?? '', course_code: raw.course_code ?? null },
+    columns: (raw.assessments ?? []).map((a) => ({ id: a.id, title: a.title, type: a.type, weight: a.weight, max_score: a.max_score, score: a.hidden ? null : a.score })),
+    final_score: raw.weighted_final ?? null,
+    letter_grade: raw.letter_grade ?? null,
+    gpa4: raw.gpa4 ?? null,
+  };
+}
+
 export const assignmentsService = {
   list: async (courseId: string): Promise<Assignment[]> => {
     if (config.useMock) return mockQuery(() => db.assignments.filter((a) => a.course_id === courseId), () => []);
@@ -99,7 +122,7 @@ export const assignmentsService = {
 
   transcript: async (): Promise<CourseGrades[]> => {
     if (config.useMock) return mockQuery(() => Object.values(db.grades), () => []);
-    const data = await lmsApi.get<{ courses?: CourseGrades[] }>('/grades/student/academic-transcript');
-    return data.courses ?? [];
+    const data = await lmsApi.get<{ courses?: RawTranscriptCourse[] }>('/grades/student/academic-transcript');
+    return (data.courses ?? []).map(mapTranscriptCourse);
   },
 };
