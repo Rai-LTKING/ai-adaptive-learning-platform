@@ -46,7 +46,8 @@ export default function WorkspaceScreen() {
 
   // Đồng bộ Kanban & bình chọn theo thời gian thực.
   useEffect(() => {
-    realtime.emit('join_workspace', { workspaceId: id });
+    // Đếm tham chiếu: tab Chat cùng workspace đóng không kéo màn này ra khỏi phòng.
+    const leave = realtime.join('workspace', id);
     const upsert = (task: WorkspaceTask) => task.workspace_id === id && patch((w) => ({ ...w, tasks: applyTaskEvent(w.tasks, { type: 'upsert', task }) }));
     const offs = [
       realtime.on('task_created_sync', upsert),
@@ -58,7 +59,7 @@ export default function WorkspaceScreen() {
     ];
     return () => {
       offs.forEach((off) => off());
-      realtime.emit('leave_workspace', { workspaceId: id });
+      leave();
     };
   }, [id, patch]);
 

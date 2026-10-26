@@ -7,6 +7,7 @@ import { LessonAiPanel } from '@/components/ai/LessonAiPanel';
 import { HtmlContent } from '@/components/content/HtmlContent';
 import { Confetti } from '@/components/lesson/Celebration';
 import { LessonVideo } from '@/components/lesson/LessonVideo';
+import { useLearningPresence } from '@/hooks/useLearningPresence';
 import {
   AppButton,
   AppCard,
@@ -51,6 +52,7 @@ export default function LessonScreen() {
   const course = useQuery({ queryKey: qk.course(courseId ?? ''), queryFn: () => coursesService.detail(courseId as string), enabled: !!courseId });
   const { prev, next } = course.data ? neighbours(course.data.lessons, id) : { prev: null, next: null };
   const position = course.data ? course.data.lessons.findIndex((l) => l.id === id) + 1 : 0;
+  const markActive = useLearningPresence(courseId, id, isStudent);
 
   const complete = useMutation({
     mutationFn: () => lessonsService.complete(id),
@@ -134,7 +136,10 @@ export default function LessonScreen() {
           url={l.video_url}
           progress={l.video_progress}
           track={isStudent}
-          onProgress={(progress) => queryClient.setQueryData(qk.lesson(id), { ...l, video_progress: progress })}
+          onProgress={(progress) => {
+            markActive();
+            queryClient.setQueryData(qk.lesson(id), { ...l, video_progress: progress });
+          }}
         />
       ) : null}
 
@@ -150,7 +155,7 @@ export default function LessonScreen() {
         />
       </View>
 
-      <View className="gap-3 px-4 pt-4">
+      <View className="gap-3 px-4 pt-4" onTouchStart={markActive}>
         {tab === 'content' ? (
           <>
             {l.summary ? (

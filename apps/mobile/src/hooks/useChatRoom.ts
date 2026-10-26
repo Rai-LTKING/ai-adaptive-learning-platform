@@ -33,9 +33,7 @@ export function useChatRoom(target: ChatTarget) {
   const update = useCallback((fn: (list: ChatMessage[]) => ChatMessage[]) => queryClient.setQueryData<ChatMessage[]>(key, (old) => fn(old ?? [])), [queryClient, key]);
 
   useEffect(() => {
-    const room = roomPayload(target);
-    if (target.kind === 'conversation') realtime.emit('join_conversation', room);
-    else realtime.emit('join_workspace', { workspaceId: target.workspaceId });
+    const leave = target.kind === 'conversation' ? realtime.join('conversation', target.conversationId) : realtime.join('workspace', target.workspaceId);
 
     const sameRoom = (p: { conversationId?: string | null; workspaceId?: string | null }) => (target.kind === 'conversation' ? p.conversationId === target.conversationId : p.workspaceId === target.workspaceId);
     const offs = [
@@ -70,8 +68,7 @@ export function useChatRoom(target: ChatTarget) {
     return () => {
       offs.forEach((off) => off());
       timers.forEach(clearTimeout);
-      if (target.kind === 'conversation') realtime.emit('leave_conversation', room);
-      else realtime.emit('leave_workspace', { workspaceId: target.workspaceId });
+      leave();
     };
   }, [target, update, me?.id]);
 

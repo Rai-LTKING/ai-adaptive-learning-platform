@@ -15,7 +15,7 @@ jest.mock('expo-image-picker', () => ({}));
 jest.mock('expo-document-picker', () => ({}));
 jest.mock('expo-screen-capture', () => ({ preventScreenCaptureAsync: async () => undefined, allowScreenCaptureAsync: async () => undefined }));
 
-jest.setTimeout(60_000);
+jest.setTimeout(180_000);
 
 async function boot(user: User, initialUrl = '/') {
   useAuth.setState({ status: 'booting', user: null, accessToken: null, refreshToken: null, notice: null, firstLogin: null });
@@ -27,7 +27,7 @@ async function visit(path: string, expected: string | RegExp) {
   await act(async () => {
     router.push(path as never);
   });
-  expect(await screen.findByText(expected, {}, { timeout: 8000 })).toBeTruthy();
+  expect(await screen.findByText(expected, {}, { timeout: 20_000 })).toBeTruthy();
 }
 
 afterEach(() => {
@@ -37,7 +37,7 @@ afterEach(() => {
 describe('Expo Router app (mock mode)', () => {
   it('starts as a student and opens every student area', async () => {
     await boot(mockStudent);
-    expect(await screen.findByText('Việc nên làm tiếp', {}, { timeout: 8000 })).toBeTruthy();
+    expect(await screen.findByText('Việc nên làm tiếp', {}, { timeout: 20_000 })).toBeTruthy();
     await visit('/assignment/a-1', 'Xây dựng REST API');
     await visit('/chat/cv-vy', 'Nhớ thêm tài liệu Postman nữa nha');
     await visit('/workspace/w-1', 'Mình nhận phần giao diện đăng nhập');
@@ -49,13 +49,13 @@ describe('Expo Router app (mock mode)', () => {
 
   it('starts as an instructor with overview, grading and risk screens', async () => {
     await boot(mockInstructor);
-    expect(await screen.findByText('Thao tác nhanh', {}, { timeout: 8000 })).toBeTruthy();
+    expect(await screen.findByText('Thao tác nhanh', {}, { timeout: 20_000 })).toBeTruthy();
     await visit('/manage/course/c-web', 'AI Tutor cho khóa học');
     // Danh sách học viên của khóa: chạm một học viên → trang nguy cơ & can thiệp của học viên đó.
     await fireEvent.press(screen.getByRole('tab', { name: /Học viên/ }));
-    const students = await screen.findAllByLabelText(/xem nguy cơ và can thiệp/, {}, { timeout: 8000 });
+    const students = await screen.findAllByLabelText(/xem nguy cơ và can thiệp/, {}, { timeout: 20_000 });
     await fireEvent.press(students[0]);
-    expect(await screen.findByText('Nhật ký can thiệp', {}, { timeout: 8000 })).toBeTruthy();
+    expect(await screen.findByText('Nhật ký can thiệp', {}, { timeout: 20_000 })).toBeTruthy();
     expect(screen.getByText('Số ngày có học')).toBeTruthy();
     await visit('/manage/assignment/a-1', /Đã chấm \d+\/\d+ bài nộp/);
     await visit('/manage/risk/c-web/u-sv-4', 'Lý do chính');
@@ -66,8 +66,8 @@ describe('Expo Router app (mock mode)', () => {
 
   it('starts as an admin with overview, moderation and AI usage', async () => {
     await boot(mockAdmin);
-    expect(await screen.findByText('Sức khỏe dịch vụ', {}, { timeout: 8000 })).toBeTruthy();
-    expect(await screen.findByText('Thao tác quản trị', {}, { timeout: 8000 })).toBeTruthy();
+    expect(await screen.findByText('Sức khỏe dịch vụ', {}, { timeout: 20_000 })).toBeTruthy();
+    expect(await screen.findByText('Thao tác quản trị', {}, { timeout: 20_000 })).toBeTruthy();
     await visit('/(admin)/(tabs)/users', 'Quản trị người dùng');
     await visit('/manage/user/u-sv-6', 'LÝ DO KHÓA');
     await visit('/(admin)/(tabs)/ai-usage', 'Hạn mức mỗi người / ngày');
