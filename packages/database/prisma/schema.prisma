@@ -329,6 +329,7 @@ model Users {
   quiz_template_access      Shared_Quiz_Template_Access[]  @relation("QuizTemplateGrantee")
   quiz_template_reports     Shared_Quiz_Template_Reports[] @relation("QuizTemplateReporter")
 
+  @@index([role, created_at])
   @@map("users")
 }
 
@@ -435,6 +436,8 @@ model Courses {
   question_bank_items Question_Bank_Items[]
   shared_quiz_templates Shared_Quiz_Templates[]
 
+  @@index([instructor_id, created_at])
+  @@index([status, is_private, created_at])
   @@map("courses")
 }
 
@@ -470,6 +473,7 @@ model Lessons {
   practice_sessions Practice_Sessions[]
   ai_contents  AI_Generated_Contents[]
 
+  @@index([course_id, order_index])
   @@map("lessons")
 }
 
@@ -490,6 +494,8 @@ model Course_Materials {
   lesson        Lessons?            @relation(fields: [lesson_id], references: [id], onDelete: Cascade)
   vector_chunks Vector_Store_Chunks[]
 
+  @@index([course_id])
+  @@index([lesson_id])
   @@map("course_materials")
 }
 
@@ -557,6 +563,8 @@ model Quizzes {
   template_copies Shared_Quiz_Template_Copies[]
   versions        Quiz_Versions[]
 
+  @@index([course_id, status])
+  @@index([lesson_id])
   @@map("quizzes")
 }
 
@@ -975,6 +983,7 @@ model Enrollments {
   course              Courses          @relation(fields: [course_id], references: [id], onDelete: Cascade)
 
   @@unique([user_id, course_id])
+  @@index([course_id, status])
   @@map("enrollments")
 }
 
@@ -988,6 +997,7 @@ model Lesson_Completions {
   lesson       Lessons  @relation(fields: [lesson_id], references: [id], onDelete: Cascade)
 
   @@unique([user_id, lesson_id])
+  @@index([lesson_id])
   @@map("lesson_completions")
 }
 
@@ -1622,6 +1632,7 @@ model Direct_Conversation_Members {
   user              Users                @relation("DirectConversationMemberships", fields: [user_id], references: [id], onDelete: Cascade)
 
   @@unique([conversation_id, user_id])
+  @@index([user_id, is_hidden, status])
   @@map("direct_conversation_members")
 }
 
@@ -1748,6 +1759,7 @@ model Assignments {
   assessments Assessments[]
   workspaces  Workspaces[]
 
+  @@index([course_id, due_date])
   @@map("assignments")
 }
 
@@ -1771,6 +1783,7 @@ model Assignment_Submissions {
   student       Users            @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@unique([assignment_id, user_id])
+  @@index([user_id])
   @@map("assignment_submissions")
 }
 
@@ -1796,6 +1809,8 @@ model Assessments {
   quiz          Quizzes?       @relation(fields: [quiz_id], references: [id], onDelete: SetNull)
   grades        Grades[]
 
+  @@index([course_id])
+  @@index([quiz_id])
   @@map("assessments")
 }
 
@@ -1812,6 +1827,7 @@ model Grades {
   student       Users       @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@unique([assessment_id, user_id])
+  @@index([user_id])
   @@map("grades")
 }
 
