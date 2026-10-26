@@ -1,5 +1,5 @@
-import { PhasePlaceholder } from '@/components/PhasePlaceholder';
+import { CalendarScreen } from '@/components/calendar/CalendarScreen';
 
-export default function Screen() {
-  return <PhasePlaceholder title="Lịch" />;
+export default function StudentCalendarTab() {
+  return <CalendarScreen />;
 }

@@ -61,13 +61,17 @@ export const assignmentsService = {
         if (!found) throw new ApiError('Không tìm thấy bài tập.', 404);
         const late = new Date(found.due_date).getTime() < Date.now();
         const previous = found.my_submission;
-        if (previous && previous.content === input.content && previous.file_url === input.file_url) return { unchanged: true };
+        // Giống planSubmission của lms-api: so sánh sau khi bỏ khoảng trắng, rỗng = null.
+        const clean = (value: string | null | undefined) => value?.trim() || null;
+        const content = clean(input.content);
+        const fileUrl = clean(input.file_url);
+        if (previous && clean(previous.content) === content && clean(previous.file_url) === fileUrl) return { unchanged: true };
         found.my_submission = {
           id: previous?.id ?? `s-${id}`,
           assignment_id: id,
           user_id: mockStudent.id,
-          content: input.content ?? null,
-          file_url: input.file_url ?? null,
+          content,
+          file_url: fileUrl,
           status: late ? 'LATE' : 'SUBMITTED',
           score: null,
           submitted_at: new Date().toISOString(),
