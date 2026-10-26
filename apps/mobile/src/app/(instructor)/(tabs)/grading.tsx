@@ -45,7 +45,7 @@ export default function GradingQueue() {
 
   return (
     <Screen title="Chấm điểm" large scroll={false}>
-      <View className="gap-3 px-4 pb-3">
+      <View className="mb-3 gap-3 border-b border-border px-4 pb-3">
         <SegmentedControl<Mode>
           segments={[
             { value: 'assignments', label: `Bài tập${queue.length ? ` (${queue.reduce((s, i) => s + i.pending, 0)})` : ''}` },

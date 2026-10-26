@@ -31,7 +31,7 @@ export default function RiskTab() {
 
   return (
     <Screen title="Nguy cơ & can thiệp" large scroll={false}>
-      <View className="gap-3 px-4 pb-3">
+      <View className="mb-3 gap-3 border-b border-border px-4 pb-3">
         <CourseChips value={courseId} onChange={setPicked} />
         <ChipRow>
           <Chip label="Tất cả" selected={level === 'ALL'} onPress={() => setLevel('ALL')} count={students.data?.length} />

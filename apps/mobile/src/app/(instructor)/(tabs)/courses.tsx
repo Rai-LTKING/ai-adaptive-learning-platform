@@ -26,7 +26,7 @@ export default function InstructorCourses() {
 
   return (
     <Screen title="Khóa học của tôi" large scroll={false}>
-      <View className="gap-3 px-4 pb-3">
+      <View className="mb-3 gap-3 border-b border-border px-4 pb-3">
         <SearchBar value={q} onChangeText={setQ} placeholder="Tên hoặc mã khóa học" label="Tìm khóa học" />
         <ChipRow>
           <Chip label="Tất cả" selected={status === 'ALL'} onPress={() => setStatus('ALL')} count={query.data?.length} />

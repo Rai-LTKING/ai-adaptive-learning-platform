@@ -17,7 +17,7 @@ export default function CatalogScreen() {
   const [segment, setSegment] = useState<Segment>('categories');
   return (
     <Screen title="Danh mục & khóa học" subtitle="Chuyên ngành chuẩn hóa và kiểm duyệt khóa học" large scroll={false}>
-      <View className="px-4 pb-3">
+      <View className="mb-3 border-b border-border px-4 pb-3">
         <SegmentedControl<Segment>
           segments={[
             { value: 'categories', label: 'Danh mục' },
@@ -173,7 +173,7 @@ function Courses() {
 
   return (
     <>
-      <View className="px-4 pb-3">
+      <View className="mb-3 border-b border-border px-4 pb-3">
         <ChipRow>
           {(Object.keys(COURSE_STATUS_META) as CourseStatus[]).map((s) => (
             <Chip key={s} label={COURSE_STATUS_META[s].label} selected={status === s} onPress={() => setStatus(s)} />

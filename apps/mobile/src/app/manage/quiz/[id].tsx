@@ -37,7 +37,7 @@ export default function QuizGradingScreen() {
   return (
     <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen back title={query.data?.quiz.title ?? 'Bài kiểm tra'} subtitle="Chấm câu tự luận & nộp tệp" scroll={false}>
-        <View className="px-4 pb-3">
+        <View className="mb-3 border-b border-border px-4 pb-3">
           <ChipRow>
             <Chip label="Chờ chấm" selected={filter === 'pending'} onPress={() => setFilter('pending')} count={(query.data?.attempts ?? []).filter((a) => partitionAttemptAnswers(a.answers).needsGrading.length > 0).length} />
             <Chip label="Tất cả lượt làm" selected={filter === 'all'} onPress={() => setFilter('all')} count={query.data?.attempts.length} />
