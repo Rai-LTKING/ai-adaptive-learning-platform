@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, PermissionsAndroid, Platform, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppButton, AppText, EmptyState, Header, IconButton } from '@/components/ui';
+import { AppButton, AppText, EmptyState, Header, IconButton, OfflineBanner } from '@/components/ui';
 import { jitsiUrl, sanitizeRoomCode } from '@/lib/chat';
 import { useAuth } from '@/stores/auth';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -43,6 +43,7 @@ export default function MeetingScreen() {
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
       <Header back onBack={leave} title="Họp trực tuyến" subtitle={`Phòng: ${room}`} right={<IconButton icon={ExternalLink} label="Mở bằng trình duyệt" onPress={openExternal} />} />
+      <OfflineBanner />
       {!room ? (
         <EmptyState icon={VideoOff} title="Mã phòng không hợp lệ" body="Liên kết cuộc họp bị thiếu mã phòng." actionLabel="Quay lại" onAction={leave} />
       ) : permission === 'checking' ? (
