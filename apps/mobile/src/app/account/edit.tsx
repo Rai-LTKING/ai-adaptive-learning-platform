@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { Camera, Images, Mail, Save } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
-import { AppButton, AppCard, AppInput, AppText, Avatar, BottomSheet, Chip, ChipRow, Divider, ListItem, OtpInput, Screen, StickyFooter, useToast } from '@/components/ui';
+import { AppButton, AppCard, AppInput, AppText, Avatar, BottomSheet, Divider, ListItem, OtpInput, Screen, Select, StickyFooter, useToast } from '@/components/ui';
 import { useCountdown } from '@/hooks/useCountdown';
 import { errorMessage } from '@/lib/api/errors';
 import { pickFile, type PickSource } from '@/lib/pick-file';
@@ -131,11 +131,12 @@ export default function EditProfileScreen() {
               <AppText variant="label" tone="fg2">
                 Giới tính
               </AppText>
-              <ChipRow>
-                {GENDERS.map((g) => (
-                  <Chip key={g.value} label={g.label} selected={gender === g.value} onPress={() => setGender(gender === g.value ? '' : g.value)} />
-                ))}
-              </ChipRow>
+              <Select
+                label="Giới tính"
+                value={gender || 'NONE'}
+                onChange={(v) => setGender(v === 'NONE' ? '' : v)}
+                options={[{ value: 'NONE', label: 'Không nêu' }, ...GENDERS.map((g) => ({ value: g.value, label: g.label }))]}
+              />
             </View>
             <AppInput label="Địa chỉ" value={address} onChangeText={setAddress} autoComplete="street-address" />
             <AppInput label="Khoa / Đơn vị" value={department} onChangeText={setDepartment} placeholder="VD: Khoa Công nghệ Thông tin" />

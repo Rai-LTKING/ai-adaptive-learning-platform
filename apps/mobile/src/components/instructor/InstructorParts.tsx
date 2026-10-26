@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, BookOpenCheck, ClipboardCheck, FileQuestion, LogIn, MessageSquare, ShieldAlert, ShieldCheck, ShieldQuestion, Video, type LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
-import { AppText, Avatar, Badge, Chip, ChipRow, PressableScale, ProgressBar, Skeleton } from '@/components/ui';
+import { AppText, Avatar, Badge, PressableScale, ProgressBar, Select, Skeleton } from '@/components/ui';
 import { relativeTime } from '@/lib/format';
 import { RISK_META, riskOf, topReasons } from '@/lib/instructor';
 import { qk } from '@/lib/query-keys';
@@ -56,17 +56,12 @@ export function RiskStudentCard({ row, onPress }: { row: StudentRiskRow; onPress
 }
 
 /** Chọn khóa học của giảng viên (chip ngang). */
-export function CourseChips({ value, onChange, includeDrafts }: { value: string | null; onChange: (courseId: string) => void; includeDrafts?: boolean }) {
+/** Combo box chọn khóa đang dạy — hiện tên khóa (mã khóa là dòng phụ trong danh sách). */
+export function CourseSelect({ value, onChange, includeDrafts, label = 'Khóa học' }: { value: string | null; onChange: (courseId: string) => void; includeDrafts?: boolean; label?: string }) {
   const courses = useQuery({ queryKey: qk.teaching, queryFn: teachingService.myCourses });
-  if (courses.isPending) return <Skeleton height={36} radius={18} />;
+  if (courses.isPending) return <Skeleton height={52} radius={12} />;
   const list = (courses.data ?? []).filter((c: Course) => includeDrafts || c.status !== 'DRAFT');
-  return (
-    <ChipRow>
-      {list.map((c) => (
-        <Chip key={c.id} label={c.course_code ?? c.title} selected={value === c.id} onPress={() => onChange(c.id)} />
-      ))}
-    </ChipRow>
-  );
+  return <Select label={label} value={value} onChange={onChange} placeholder="Chọn khóa học" options={list.map((c) => ({ value: c.id, label: c.title, description: c.course_code ?? undefined }))} />;
 }
 
 const ACTIVITY_META: Record<string, { label: string; icon: LucideIcon; tone: 'primary' | 'success' | 'warning' | 'cyan' | 'violet' }> = {

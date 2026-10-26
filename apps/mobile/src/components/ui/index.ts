@@ -20,6 +20,7 @@ export * from './QueryView';
 export * from './Screen';
 export * from './Section';
 export * from './SegmentedControl';
+export * from './Select';
 export * from './Skeleton';
 export * from './States';
 export * from './Toast';

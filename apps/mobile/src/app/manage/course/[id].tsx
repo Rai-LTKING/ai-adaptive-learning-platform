@@ -4,7 +4,7 @@ import { Archive, Bot, Eye, FileQuestion, GraduationCap, Pencil, Plus, Rocket, S
 import { useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppButton, AppCard, AppInput, AppText, Avatar, Badge, BottomSheet, Chip, ChipRow, ConfirmSheet, Divider, EmptyState, ErrorState, Header, IconButton, ListItem, OfflineBanner, ProgressBar, SearchBar, Skeleton, SkeletonList, TopTabs, useDebounced, useToast } from '@/components/ui';
+import { AppButton, AppCard, AppInput, AppText, Avatar, Badge, BottomSheet, ConfirmSheet, Divider, EmptyState, ErrorState, Header, IconButton, ListItem, OfflineBanner, ProgressBar, SearchBar, Select, Skeleton, SkeletonList, TopTabs, useDebounced, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { COURSE_STATUS_META } from '@/lib/instructor';
 import { qk } from '@/lib/query-keys';
@@ -109,16 +109,7 @@ function InfoTab({ course }: { course: CourseDetail }) {
 
       <AppInput label="Tên khóa học" value={title} onChangeText={setTitle} error={titleError} maxLength={200} />
       <AppInput label="Mô tả" value={description} onChangeText={setDescription} multiline textAlignVertical="top" />
-      <View className="gap-2">
-        <AppText variant="label" tone="fg2">
-          Cấp độ
-        </AppText>
-        <ChipRow>
-          {(Object.keys(LEVEL_LABEL) as CourseLevel[]).map((l) => (
-            <Chip key={l} label={LEVEL_LABEL[l]} selected={level === l} onPress={() => setLevel(l)} />
-          ))}
-        </ChipRow>
-      </View>
+      <Select<CourseLevel> label="Cấp độ" value={level} onChange={setLevel} options={(Object.keys(LEVEL_LABEL) as CourseLevel[]).map((l) => ({ value: l, label: LEVEL_LABEL[l] }))} />
       <AppButton label="Lưu thông tin" icon={Save} disabled={!dirty} loading={update.isPending && dirty} onPress={save} />
 
       <Divider />

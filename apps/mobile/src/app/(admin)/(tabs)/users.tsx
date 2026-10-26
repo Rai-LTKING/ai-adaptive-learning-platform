@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { GraduationCap, ShieldCheck, Upload, UserCheck, UserPlus, Users } from 'lucide-react-native';
+import { ChevronRight, GraduationCap, ShieldCheck, Upload, UserCheck, UserPlus, Users } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { CreateStudentSheet, CreateUserSheet, ImportStudentsSheet } from '@/components/admin/AdminSheets';
-import { AppButton, AppText, Avatar, Badge, Chip, ChipRow, EmptyState, ErrorState, PageIntro, Screen, SearchBar, SkeletonList, StatTile, useDebounced } from '@/components/ui';
+import { AppButton, AppText, Avatar, Badge, EmptyState, ErrorState, PageIntro, Screen, SearchBar, Select, SkeletonList, StatTile, useDebounced } from '@/components/ui';
 import { countByStatus, filterUsers, USER_STATUS_META, userStatus, type UserStatus } from '@/lib/admin';
 import { errorMessage } from '@/lib/api/errors';
 import { relativeTime } from '@/lib/format';
@@ -67,18 +67,22 @@ export default function AdminUsersScreen() {
       {/* Đầu "bảng": thanh tìm kiếm & bộ lọc nằm trong khung như web. */}
       <View className="mx-4 gap-3 rounded-t-3xl border-x border-t border-border bg-surface px-4 pb-3 pt-4">
         <SearchBar value={q} onChangeText={setQ} placeholder="Tên, email, MSSV hoặc mã GV" label="Tìm người dùng" />
-        <ChipRow>
-          <Chip label="Mọi vai trò" selected={role === 'ALL'} onPress={() => setRole('ALL')} />
-          {(['STUDENT', 'INSTRUCTOR', 'ADMIN'] as Role[]).map((r) => (
-            <Chip key={r} label={ROLE_LABEL[r]} selected={role === r} onPress={() => setRole(r)} />
-          ))}
-        </ChipRow>
-        <ChipRow>
-          <Chip label="Mọi trạng thái" selected={status === 'ALL'} onPress={() => setStatus('ALL')} />
-          {(Object.keys(USER_STATUS_META) as UserStatus[]).map((s) => (
-            <Chip key={s} label={USER_STATUS_META[s].label} selected={status === s} onPress={() => setStatus(s)} count={counts[s]} />
-          ))}
-        </ChipRow>
+        <View className="flex-row gap-2">
+          <Select
+            className="flex-1"
+            label="Vai trò"
+            value={role}
+            onChange={setRole}
+            options={[{ value: 'ALL' as const, label: 'Mọi vai trò', count: all.length }, ...(['STUDENT', 'INSTRUCTOR', 'ADMIN'] as Role[]).map((r) => ({ value: r, label: ROLE_LABEL[r], count: all.filter((u) => u.role === r).length }))]}
+          />
+          <Select
+            className="flex-1"
+            label="Trạng thái"
+            value={status}
+            onChange={setStatus}
+            options={[{ value: 'ALL' as const, label: 'Mọi trạng thái', count: all.length }, ...(Object.keys(USER_STATUS_META) as UserStatus[]).map((s) => ({ value: s, label: USER_STATUS_META[s].label, count: counts[s] }))]}
+          />
+        </View>
         <AppText variant="label" tone="muted">
           {list.length} người dùng
         </AppText>
@@ -105,14 +109,15 @@ export default function AdminUsersScreen() {
           <AppText variant="caption" tone="muted" numberOfLines={1}>
             {[item.student_code ?? item.instructor_code, item.email].filter(Boolean).join(' · ') || 'Chưa có email'}
           </AppText>
-          <View className="flex-row flex-wrap gap-1.5">
+          <View className="flex-row flex-wrap items-center gap-1.5">
             <Badge label={ROLE_LABEL[item.role]} tone={ROLE_TONE[item.role]} />
             {s !== 'ACTIVE' ? <Badge label={USER_STATUS_META[s].label} tone={USER_STATUS_META[s].tone} /> : null}
+            <AppText variant="caption" tone="muted" numberOfLines={1}>
+              {item.last_login_at ? `· ${relativeTime(item.last_login_at)}` : '· Chưa đăng nhập'}
+            </AppText>
           </View>
         </View>
-        <AppText variant="caption" tone="muted" align="right" style={{ maxWidth: 84 }}>
-          {item.last_login_at ? relativeTime(item.last_login_at) : 'Chưa đăng nhập'}
-        </AppText>
+        <ChevronRight size={18} color={colors.muted} />
       </Pressable>
     );
   };

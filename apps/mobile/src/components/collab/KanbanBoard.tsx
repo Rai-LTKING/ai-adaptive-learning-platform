@@ -1,7 +1,7 @@
 import { ArrowRightLeft, CalendarClock, Plus, Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
-import { AppButton, AppInput, AppText, Avatar, Badge, BottomSheet, Chip, ChipRow, ConfirmSheet, Divider, ListItem, PressableScale } from '@/components/ui';
+import { AppButton, AppInput, AppText, Avatar, Badge, BottomSheet, Chip, ChipRow, ConfirmSheet, Divider, ListItem, PressableScale, Select } from '@/components/ui';
 import { PRIORITY_META, TASK_COLUMNS, groupTasks } from '@/lib/chat';
 import { dueLabel, dueUrgency, formatDate } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
@@ -214,26 +214,21 @@ function TaskSheet({ state, members, onClose, onSave, onDelete }: { state: { tas
       <View className="gap-4 pb-2">
         <AppInput label="Tên công việc" placeholder="VD: Thiết kế màn hình đăng nhập" value={title} onChangeText={setTitle} onBlur={() => setTouched(true)} error={error} maxLength={255} />
         <AppInput label="Mô tả (không bắt buộc)" value={description} onChangeText={setDescription} multiline textAlignVertical="top" />
-        <View className="gap-2">
-          <AppText variant="label" tone="fg2">
-            Mức ưu tiên
-          </AppText>
-          <ChipRow>
-            {(Object.keys(PRIORITY_META) as TaskPriority[]).map((p) => (
-              <Chip key={p} label={PRIORITY_META[p].label} selected={priority === p} onPress={() => setPriority(p)} />
-            ))}
-          </ChipRow>
-        </View>
-        <View className="gap-2">
-          <AppText variant="label" tone="fg2">
-            Người thực hiện
-          </AppText>
-          <ChipRow>
-            <Chip label="Chưa giao" selected={!assigneeId} onPress={() => setAssigneeId(null)} />
-            {members.map((m) => (
-              <Chip key={m.user_id} label={m.user.full_name} selected={assigneeId === m.user_id} onPress={() => setAssigneeId(m.user_id)} />
-            ))}
-          </ChipRow>
+        <View className="flex-row gap-2">
+          <Select<TaskPriority>
+            className="flex-1"
+            label="Mức ưu tiên"
+            value={priority}
+            onChange={setPriority}
+            options={(Object.keys(PRIORITY_META) as TaskPriority[]).map((p) => ({ value: p, label: PRIORITY_META[p].label }))}
+          />
+          <Select
+            className="flex-1"
+            label="Người thực hiện"
+            value={assigneeId ?? 'NONE'}
+            onChange={(v) => setAssigneeId(v === 'NONE' ? null : v)}
+            options={[{ value: 'NONE', label: 'Chưa giao' }, ...members.map((m) => ({ value: m.user_id, label: m.user.full_name }))]}
+          />
         </View>
         <View className="gap-2">
           <AppText variant="label" tone="fg2">

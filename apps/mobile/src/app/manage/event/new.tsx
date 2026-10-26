@@ -3,8 +3,8 @@ import { useRouter } from 'expo-router';
 import { CalendarPlus, Video } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Switch, View } from 'react-native';
-import { CourseChips } from '@/components/instructor/InstructorParts';
-import { AppButton, AppCard, AppInput, AppText, Chip, ChipRow, Screen, StickyFooter, useToast } from '@/components/ui';
+import { CourseSelect } from '@/components/instructor/InstructorParts';
+import { AppButton, AppCard, AppInput, AppText, Chip, ChipRow, Screen, SegmentedControl, Select, StickyFooter, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { newRoomCode } from '@/lib/chat';
 import { formatDateTime, weekdayShort } from '@/lib/format';
@@ -88,31 +88,24 @@ export default function NewEventScreen() {
         }
       >
         <View className="gap-5 px-4 pt-2">
-          <View className="gap-2">
-            <AppText variant="label" tone="fg2">
-              Khóa học
-            </AppText>
-            <CourseChips value={courseId} onChange={setCourseId} />
-          </View>
+          <CourseSelect value={courseId} onChange={setCourseId} />
           <View className="gap-2">
             <AppText variant="label" tone="fg2">
               Loại
             </AppText>
-            <ChipRow>
-              <Chip label="Buổi học trực tuyến" icon={Video} selected={type === 'CLASS_SESSION'} onPress={() => setType('CLASS_SESSION')} />
-              <Chip label="Sự kiện / học tại lớp" selected={type === 'COURSE_EVENT'} onPress={() => setType('COURSE_EVENT')} />
-            </ChipRow>
+            <SegmentedControl
+              segments={[
+                { value: 'CLASS_SESSION' as const, label: 'Trực tuyến' },
+                { value: 'COURSE_EVENT' as const, label: 'Tại lớp / sự kiện' },
+              ]}
+              value={type}
+              onChange={setType}
+            />
           </View>
           <AppInput label="Tiêu đề" value={title} onChangeText={setTitle} onBlur={() => setTouched(true)} placeholder="VD: Ôn tập giữa kỳ — React Hooks" error={touched ? errors.title : null} />
-          <View className="gap-2">
-            <AppText variant="label" tone="fg2">
-              Ngày
-            </AppText>
-            <ChipRow>
-              {days.map((d) => (
-                <Chip key={d.offset} label={d.label} selected={day === d.offset} onPress={() => setDay(d.offset)} />
-              ))}
-            </ChipRow>
+          <View className="flex-row gap-2">
+            <Select className="flex-1" label="Ngày" value={String(day)} onChange={(v) => setDay(Number(v))} options={days.map((d) => ({ value: String(d.offset), label: d.label }))} />
+            <Select className="flex-1" label="Thời lượng" value={String(duration)} onChange={(v) => setDuration(Number(v))} options={DURATIONS.map((m) => ({ value: String(m), label: `${m} phút` }))} />
           </View>
           <View className="gap-2">
             <AppText variant="label" tone="fg2">
@@ -124,16 +117,6 @@ export default function NewEventScreen() {
               ))}
             </ChipRow>
             <AppInput label="Hoặc nhập giờ (HH:mm)" value={time} onChangeText={setTime} keyboardType="numbers-and-punctuation" error={touched ? errors.time : null} />
-          </View>
-          <View className="gap-2">
-            <AppText variant="label" tone="fg2">
-              Thời lượng
-            </AppText>
-            <ChipRow>
-              {DURATIONS.map((m) => (
-                <Chip key={m} label={`${m} phút`} selected={duration === m} onPress={() => setDuration(m)} />
-              ))}
-            </ChipRow>
           </View>
           {type === 'CLASS_SESSION' ? (
             <AppCard className="gap-3">

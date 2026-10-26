@@ -3,7 +3,7 @@ import { FileUp, GraduationCap, Upload, UserPlus } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { PasswordChecklist } from '@/components/auth/PasswordChecklist';
-import { AppButton, AppInput, AppText, BottomSheet, Chip, ChipRow, useToast } from '@/components/ui';
+import { AppButton, AppInput, AppText, BottomSheet, Select, useToast } from '@/components/ui';
 import { parseStudentImport, validateNewStudent } from '@/lib/admin';
 import { errorMessage } from '@/lib/api/errors';
 import { haptics } from '@/lib/haptics';
@@ -157,16 +157,7 @@ export function CreateUserSheet({ visible, onClose }: { visible: boolean; onClos
       }
     >
       <View className="gap-4 pb-2">
-        <View className="gap-2">
-          <AppText variant="label" tone="fg2">
-            Vai trò tài khoản
-          </AppText>
-          <ChipRow>
-            {ROLES.map((r) => (
-              <Chip key={r} label={ROLE_LABEL[r]} selected={role === r} onPress={() => setRole(r)} />
-            ))}
-          </ChipRow>
-        </View>
+        <Select label="Vai trò tài khoản" value={role} onChange={setRole} options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
         <AppInput label="Họ và tên" value={name} onChangeText={setName} error={touched ? errors.name : null} />
         <AppInput label="Email đăng nhập" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" error={touched ? errors.email : null} />
         {role !== 'ADMIN' ? (

@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { ClipboardCheck, FileQuestion, PartyPopper } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
-import { AppText, Badge, Chip, ChipRow, EmptyState, ErrorState, PressableScale, Screen, SegmentedControl, SkeletonList } from '@/components/ui';
+import { AppText, Badge, EmptyState, ErrorState, PressableScale, Screen, SegmentedControl, Select, SkeletonList } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { dueLabel, dueUrgency, formatDateTime } from '@/lib/format';
 import { gradingQueue } from '@/lib/instructor';
@@ -32,7 +32,7 @@ export default function GradingQueue() {
   const quizQueue = quizIds
     .map((item, i) => ({ ...item, pending: (reviews[i]?.data?.attempts ?? []).filter((a) => partitionAttemptAnswers(a.answers).needsGrading.length > 0).length }))
     .filter((item) => item.pending > 0 && (courseFilter === 'ALL' || item.courseId === courseFilter));
-  const courseTitle = (id: string) => active.find((c) => c.id === id)?.course_code ?? active.find((c) => c.id === id)?.title ?? '';
+  const courseTitle = (id: string) => active.find((c) => c.id === id)?.title ?? '';
 
   const loading = courses.isPending || (mode === 'assignments' ? assignmentQueries.some((q) => q.isPending) : details.some((q) => q.isPending) || reviews.some((q) => q.isPending));
   const failed = courses.error ?? (mode === 'assignments' ? assignmentQueries.find((q) => q.isError)?.error : reviews.find((q) => q.isError)?.error ?? details.find((q) => q.isError)?.error);
@@ -54,12 +54,12 @@ export default function GradingQueue() {
           value={mode}
           onChange={setMode}
         />
-        <ChipRow>
-          <Chip label="Tất cả khóa" selected={courseFilter === 'ALL'} onPress={() => setCourseFilter('ALL')} />
-          {active.map((c) => (
-            <Chip key={c.id} label={c.course_code ?? c.title} selected={courseFilter === c.id} onPress={() => setCourseFilter(c.id)} />
-          ))}
-        </ChipRow>
+        <Select
+          label="Khóa học"
+          value={courseFilter}
+          onChange={setCourseFilter}
+          options={[{ value: 'ALL', label: 'Tất cả khóa đang dạy' }, ...active.map((c) => ({ value: c.id, label: c.title, description: c.course_code ?? undefined }))]}
+        />
       </View>
       <ScrollView contentContainerClassName="gap-3 px-4 pb-10" refreshControl={<RefreshControl refreshing={false} onRefresh={refetchAll} tintColor={colors.primary} />}>
         {loading ? (

@@ -4,7 +4,7 @@ import { CheckCircle2, ChevronDown, ChevronUp, FileText, FileQuestion, MonitorX 
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { QuestionContent } from '@/components/quiz/QuestionContent';
-import { AppButton, AppCard, AppInput, AppText, Avatar, Badge, Chip, ChipRow, EmptyState, QueryView, Screen, useToast } from '@/components/ui';
+import { AppButton, AppCard, AppInput, AppText, Avatar, Badge, EmptyState, QueryView, Screen, SegmentedControl, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { formatDateTime, formatScore } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
@@ -38,10 +38,14 @@ export default function QuizGradingScreen() {
     <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen back title={query.data?.quiz.title ?? 'Bài kiểm tra'} subtitle="Chấm câu tự luận & nộp tệp" scroll={false}>
         <View className="mb-3 border-b border-border px-4 pb-3">
-          <ChipRow>
-            <Chip label="Chờ chấm" selected={filter === 'pending'} onPress={() => setFilter('pending')} count={(query.data?.attempts ?? []).filter((a) => partitionAttemptAnswers(a.answers).needsGrading.length > 0).length} />
-            <Chip label="Tất cả lượt làm" selected={filter === 'all'} onPress={() => setFilter('all')} count={query.data?.attempts.length} />
-          </ChipRow>
+          <SegmentedControl
+            segments={[
+              { value: 'pending' as const, label: 'Chờ chấm', badge: (query.data?.attempts ?? []).filter((a) => partitionAttemptAnswers(a.answers).needsGrading.length > 0).length },
+              { value: 'all' as const, label: 'Tất cả lượt làm', badge: query.data?.attempts.length },
+            ]}
+            value={filter}
+            onChange={setFilter}
+          />
         </View>
         <QueryView query={query} isEmpty={(d) => d.attempts.length === 0} empty={{ icon: FileQuestion, title: 'Chưa có lượt làm bài', body: 'Lượt nộp của sinh viên sẽ hiện ở đây.' }}>
           {() => (

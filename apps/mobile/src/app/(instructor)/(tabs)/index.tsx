@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { Activity, CalendarPlus, CalendarRange, ClipboardCheck, Library, MessagesSquare, ShieldAlert, Users, Zap, type LucideIcon } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
-import { ActivityRow, CourseChips, RiskStudentCard } from '@/components/instructor/InstructorParts';
+import { ActivityRow, CourseSelect, RiskStudentCard } from '@/components/instructor/InstructorParts';
 import { NotificationBell } from '@/components/shell/NotificationBell';
 import { ThemeToggle } from '@/components/shell/ThemeToggle';
 import {
@@ -142,7 +142,7 @@ export default function InstructorOverview() {
 
             <View className="px-4">
               <Section title="Hoạt động gần đây" subtitle="Sinh viên học, nộp bài, làm quiz theo thời gian thực" icon={Activity} tone="info">
-                <CourseChips value={courseId} onChange={setFeedCourse} />
+                <CourseSelect value={courseId} onChange={setFeedCourse} />
                 <View className="rounded-xl bg-bg px-3">
                   {feed.isPending ? (
                     <View className="py-3">

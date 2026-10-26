@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { QuestionContent } from '@/components/quiz/QuestionContent';
 import { typeLabel } from '@/components/quiz/QuestionInput';
-import { AppButton, AppCard, AppText, Badge, Chip, ChipRow, EmptyState, QueryView, Screen, Skeleton, StickyFooter } from '@/components/ui';
+import { AppButton, AppCard, AppText, Badge, EmptyState, QueryView, Screen, SegmentedControl, Skeleton, StickyFooter } from '@/components/ui';
 import { formatScore } from '@/lib/format';
 import { reviewCounts } from '@/lib/quiz-answer';
 import { formatAttemptResponse, formatCorrectResponse } from '@/lib/quiz-attempt-review';
@@ -126,13 +126,15 @@ export default function AttemptResultScreen() {
                       </AppText>
                     </AppCard>
                   </View>
-                  <View className="-mx-4">
-                    <ChipRow inset="page">
-                      <Chip label="Tất cả" selected={filter === 'all'} onPress={() => setFilter('all')} count={details.length} />
-                      <Chip label="Câu sai" selected={filter === 'wrong'} onPress={() => setFilter('wrong')} count={counts.wrong} />
-                      <Chip label="Chờ chấm" selected={filter === 'pending'} onPress={() => setFilter('pending')} count={counts.pending} />
-                    </ChipRow>
-                  </View>
+                  <SegmentedControl
+                    segments={[
+                      { value: 'all' as const, label: 'Tất cả', badge: details.length },
+                      { value: 'wrong' as const, label: 'Câu sai', badge: counts.wrong },
+                      { value: 'pending' as const, label: 'Chờ chấm', badge: counts.pending },
+                    ]}
+                    value={filter}
+                    onChange={setFilter}
+                  />
                   {shown.length === 0 ? (
                     <EmptyState icon={CheckCircle2} title="Không có câu nào" body="Bộ lọc này không có câu hỏi phù hợp." compact actionLabel="Xem tất cả" onAction={() => setFilter('all')} />
                   ) : (

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, EyeOff, FolderTree, Pencil, Plus, Rocket, Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
-import { AppButton, AppInput, AppText, Badge, BottomSheet, Chip, ChipRow, ConfirmSheet, EmptyState, IconButton, QueryView, Screen, SegmentedControl, useToast } from '@/components/ui';
+import { AppButton, AppInput, AppText, Badge, BottomSheet, ConfirmSheet, EmptyState, IconButton, QueryView, Screen, SegmentedControl, Select, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { COURSE_STATUS_META } from '@/lib/instructor';
 import { qk } from '@/lib/query-keys';
@@ -174,11 +174,7 @@ function Courses() {
   return (
     <>
       <View className="mb-3 border-b border-border px-4 pb-3">
-        <ChipRow>
-          {(Object.keys(COURSE_STATUS_META) as CourseStatus[]).map((s) => (
-            <Chip key={s} label={COURSE_STATUS_META[s].label} selected={status === s} onPress={() => setStatus(s)} />
-          ))}
-        </ChipRow>
+        <Select<CourseStatus> label="Trạng thái khóa học" value={status} onChange={setStatus} options={(Object.keys(COURSE_STATUS_META) as CourseStatus[]).map((s) => ({ value: s, label: COURSE_STATUS_META[s].label }))} />
       </View>
       <QueryView query={query} empty={{ icon: FolderTree, title: 'Không có khóa học', body: `Chưa có khóa học ở trạng thái "${COURSE_STATUS_META[status].label}".` }}>
         {(list) => (

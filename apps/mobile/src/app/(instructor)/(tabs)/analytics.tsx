@@ -3,8 +3,8 @@ import { useRouter } from 'expo-router';
 import { ShieldCheck, Users } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
-import { CourseChips, RISK_ICON, RiskStudentCard } from '@/components/instructor/InstructorParts';
-import { AppText, Chip, ChipRow, EmptyState, QueryView, Screen, SearchBar } from '@/components/ui';
+import { CourseSelect, RISK_ICON, RiskStudentCard } from '@/components/instructor/InstructorParts';
+import { AppText, EmptyState, QueryView, Screen, SearchBar, Select } from '@/components/ui';
 import { RISK_META, riskCounts, riskOf, sortByRisk } from '@/lib/instructor';
 import { qk } from '@/lib/query-keys';
 import { insightService, teachingService } from '@/services/instructor';
@@ -32,13 +32,13 @@ export default function RiskTab() {
   return (
     <Screen title="Nguy cơ & can thiệp" large scroll={false}>
       <View className="mb-3 gap-3 border-b border-border px-4 pb-3">
-        <CourseChips value={courseId} onChange={setPicked} />
-        <ChipRow>
-          <Chip label="Tất cả" selected={level === 'ALL'} onPress={() => setLevel('ALL')} count={students.data?.length} />
-          {(['HIGH', 'MEDIUM', 'LOW', 'NONE'] as const).map((l) => (
-            <Chip key={l} label={RISK_META[l].label.replace('Nguy cơ ', '')} icon={RISK_ICON[l]} selected={level === l} onPress={() => setLevel(l)} count={counts[l]} />
-          ))}
-        </ChipRow>
+        <CourseSelect value={courseId} onChange={setPicked} />
+        <Select<Level>
+          label="Mức nguy cơ"
+          value={level}
+          onChange={setLevel}
+          options={[{ value: 'ALL', label: 'Tất cả mức', count: students.data?.length }, ...(['HIGH', 'MEDIUM', 'LOW', 'NONE'] as const).map((l) => ({ value: l, label: RISK_META[l].label, icon: RISK_ICON[l], count: counts[l] }))]}
+        />
         <SearchBar value={q} onChangeText={setQ} placeholder="Tên hoặc MSSV" label="Tìm sinh viên" />
       </View>
       {!courseId && !courses.isPending ? (

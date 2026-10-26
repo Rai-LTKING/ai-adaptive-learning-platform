@@ -5,7 +5,7 @@ import { Award, Bell, BellOff, BookOpen, CalendarClock, CheckCheck, ClipboardLis
 import { useMemo, useState } from 'react';
 import { Pressable, SectionList, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
-import { AppText, Chip, ChipRow, EmptyState, ErrorState, IconButton, Screen, SkeletonList, useToast } from '@/components/ui';
+import { AppText, EmptyState, ErrorState, IconButton, Screen, Select, SkeletonList, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { resolveDeepLink } from '@/lib/deep-link';
 import { relativeTime } from '@/lib/format';
@@ -71,11 +71,9 @@ export default function NotificationsScreen() {
   return (
     <Screen title="Thông báo" subtitle={unread ? `${unread} chưa đọc` : 'Đã đọc hết'} back scroll={false} right={unread ? <IconButton icon={CheckCheck} label="Đánh dấu tất cả đã đọc" onPress={() => markAll.mutate()} /> : null}>
       <View className="py-2">
-        <ChipRow inset="page">
-          {FILTERS.map((f) => (
-            <Chip key={f.value} label={f.label} selected={filter === f.value} onPress={() => setFilter(f.value)} />
-          ))}
-        </ChipRow>
+        <View className="px-4">
+          <Select<Filter> label="Loại thông báo" value={filter} onChange={setFilter} options={FILTERS.map((f) => ({ value: f.value, label: f.label }))} />
+        </View>
       </View>
       {query.isPending ? (
         <SkeletonList count={6} />

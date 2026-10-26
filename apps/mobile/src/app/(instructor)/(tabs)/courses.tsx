@@ -4,7 +4,7 @@ import { Library } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { CourseCover } from '@/components/course/CourseCards';
-import { AppText, Badge, Chip, ChipRow, EmptyState, PressableScale, QueryView, Screen, SearchBar } from '@/components/ui';
+import { AppText, Badge, EmptyState, PressableScale, QueryView, Screen, SearchBar, Select } from '@/components/ui';
 import { COURSE_STATUS_META } from '@/lib/instructor';
 import { qk } from '@/lib/query-keys';
 import { LEVEL_LABEL } from '@/services/courses';
@@ -28,12 +28,12 @@ export default function InstructorCourses() {
     <Screen title="Khóa học của tôi" large scroll={false}>
       <View className="mb-3 gap-3 border-b border-border px-4 pb-3">
         <SearchBar value={q} onChangeText={setQ} placeholder="Tên hoặc mã khóa học" label="Tìm khóa học" />
-        <ChipRow>
-          <Chip label="Tất cả" selected={status === 'ALL'} onPress={() => setStatus('ALL')} count={query.data?.length} />
-          {(Object.keys(COURSE_STATUS_META) as CourseStatus[]).map((s) => (
-            <Chip key={s} label={COURSE_STATUS_META[s].label} selected={status === s} onPress={() => setStatus(s)} count={count(s)} />
-          ))}
-        </ChipRow>
+        <Select
+          label="Trạng thái"
+          value={status}
+          onChange={setStatus}
+          options={[{ value: 'ALL' as const, label: 'Mọi trạng thái', count: query.data?.length }, ...(Object.keys(COURSE_STATUS_META) as CourseStatus[]).map((s) => ({ value: s, label: COURSE_STATUS_META[s].label, count: count(s) }))]}
+        />
       </View>
       <QueryView query={query} empty={{ icon: Library, title: 'Chưa có khóa học', body: 'Tạo khóa học mới trên bản web.' }}>
         {() => (

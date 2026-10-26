@@ -4,6 +4,7 @@ import { AppButton } from '@/components/ui/AppButton';
 import { Badge } from '@/components/ui/Badge';
 import { StillMotion } from '@/components/ui/Motion';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { Select } from '@/components/ui/Select';
 import { EmptyState, ErrorState } from '@/components/ui/States';
 import { QueryView } from '@/components/ui/QueryView';
 import { AppText } from '@/components/ui/AppText';
@@ -116,3 +117,30 @@ describe('StillMotion', () => {
   });
 });
 
+describe('Select (combo box)', () => {
+  const options = [
+    { value: 'ALL', label: 'Mọi vai trò', count: 10 },
+    { value: 'STUDENT', label: 'Sinh viên', count: 5 },
+    { value: 'INSTRUCTOR', label: 'Giảng viên', count: 4 },
+  ];
+
+  it('shows the label with the current choice and picks a new one from the sheet', async () => {
+    const onChange = jest.fn();
+    await render(<Select label="Vai trò" value="ALL" options={options} onChange={onChange} />);
+    const field = screen.getByRole('button', { name: 'Vai trò: Mọi vai trò' });
+    expect(screen.queryByRole('radio', { name: 'Sinh viên, 5' })).toBeNull();
+    await fireEvent.press(field);
+    expect(screen.getByRole('radio', { name: 'Mọi vai trò, 10' }).props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(screen.getByRole('radio', { name: 'Sinh viên, 5' }));
+    expect(onChange).toHaveBeenCalledWith('STUDENT');
+  });
+
+  it('filters long lists with the built-in search', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ value: `c${i}`, label: i === 7 ? 'Lập trình Web nâng cao' : `Khóa ${i}`, description: `IT${i}` }));
+    await render(<Select label="Khóa học" value={null} placeholder="Chọn khóa học" options={many} onChange={() => undefined} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Khóa học: Chọn khóa học' }));
+    await fireEvent.changeText(screen.getByLabelText('Tìm khóa học'), 'web');
+    expect(screen.getByRole('radio', { name: 'Lập trình Web nâng cao' })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Khóa 1' })).toBeNull();
+  });
+});

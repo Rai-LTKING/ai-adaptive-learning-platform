@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, FileText, Minus, Plus, Save, UserX } from 'l
 import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppButton, AppCard, AppInput, AppText, Avatar, Badge, Chip, ChipRow, EmptyState, ErrorState, Header, IconButton, OfflineBanner, Skeleton, useToast } from '@/components/ui';
+import { AppButton, AppCard, AppInput, AppText, Avatar, Badge, Chip, EmptyState, ErrorState, Header, IconButton, OfflineBanner, Select, Skeleton, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { fileExtension, formatDateTime, formatScore } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
@@ -96,11 +96,15 @@ export default function SpeedGraderScreen() {
       />
       <OfflineBanner />
       <View className="px-4 pb-2">
-        <ChipRow>
-          {FILTERS.map((f) => (
-            <Chip key={f.value} label={f.label} selected={filter === f.value} count={filterSubmissions(data?.submissions ?? [], f.value).length} onPress={() => { setFilter(f.value); setStudentId(null); }} />
-          ))}
-        </ChipRow>
+        <Select<SubmissionFilter>
+          label="Bài nộp"
+          value={filter}
+          onChange={(v) => {
+            setFilter(v);
+            setStudentId(null);
+          }}
+          options={FILTERS.map((f) => ({ value: f.value, label: f.label, count: filterSubmissions(data?.submissions ?? [], f.value).length }))}
+        />
       </View>
       {query.isPending ? (
         <View className="gap-3 p-4">

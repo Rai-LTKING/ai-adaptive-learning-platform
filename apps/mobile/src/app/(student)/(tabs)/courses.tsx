@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { CourseListCard } from '@/components/course/CourseCards';
 import { NotificationBell } from '@/components/shell/NotificationBell';
-import { Chip, ChipRow, EmptyState, ErrorState, Screen, SearchBar, SegmentedControl, SkeletonList, useDebounced } from '@/components/ui';
+import { EmptyState, ErrorState, Screen, SearchBar, SegmentedControl, Select, SkeletonList, useDebounced } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { qk } from '@/lib/query-keys';
 import { coursesService, LEVEL_LABEL } from '@/services/courses';
@@ -59,24 +59,33 @@ export default function CoursesTab() {
       <View className="border-b border-border pb-1">
       {view === 'mine' ? (
         <View className="pb-2">
-          <ChipRow inset="page">
-            <Chip label="Đang học" selected={mineFilter === 'active'} onPress={() => setMineFilter('active')} />
-            <Chip label="Đã hoàn thành" selected={mineFilter === 'completed'} onPress={() => setMineFilter('completed')} />
-          </ChipRow>
+          <View className="px-4">
+            <SegmentedControl<MineFilter>
+              segments={[
+                { value: 'active', label: 'Đang học' },
+                { value: 'completed', label: 'Đã hoàn thành' },
+              ]}
+              value={mineFilter}
+              onChange={setMineFilter}
+            />
+          </View>
         </View>
       ) : (
-        <View className="gap-2 pb-2">
-          <ChipRow inset="page">
-            <Chip label="Mọi danh mục" selected={!categoryId} onPress={() => setCategoryId(undefined)} />
-            {(categories.data ?? []).map((c) => (
-              <Chip key={c.id} label={c.name} selected={categoryId === c.id} onPress={() => setCategoryId(categoryId === c.id ? undefined : c.id)} />
-            ))}
-          </ChipRow>
-          <ChipRow inset="page">
-            {(Object.keys(LEVEL_LABEL) as CourseLevel[]).map((value) => (
-              <Chip key={value} label={LEVEL_LABEL[value]} selected={level === value} onPress={() => setLevel(level === value ? undefined : value)} />
-            ))}
-          </ChipRow>
+        <View className="flex-row gap-2 px-4 pb-2">
+          <Select
+            className="flex-1"
+            label="Danh mục"
+            value={categoryId ?? 'ALL'}
+            onChange={(v) => setCategoryId(v === 'ALL' ? undefined : v)}
+            options={[{ value: 'ALL', label: 'Mọi danh mục' }, ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.name }))]}
+          />
+          <Select
+            className="flex-1"
+            label="Cấp độ"
+            value={level ?? 'ALL'}
+            onChange={(v) => setLevel(v === 'ALL' ? undefined : v)}
+            options={[{ value: 'ALL' as const, label: 'Mọi cấp độ' }, ...(Object.keys(LEVEL_LABEL) as CourseLevel[]).map((value) => ({ value, label: LEVEL_LABEL[value] }))]}
+          />
         </View>
       )}
       </View>

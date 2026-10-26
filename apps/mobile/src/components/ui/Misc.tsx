@@ -92,13 +92,15 @@ export function IconTile({ icon: Icon, tone = 'primary', size = 44 }: { icon: Lu
 export function StatTile({ label, value, icon: Icon, tone = 'primary', hint, onPress }: { label: string; value: string | number; icon?: LucideIcon; tone?: keyof Palette; hint?: string; onPress?: () => void }) {
   const { colors } = useTheme();
   return (
-    <AppCard onPress={onPress} className="flex-1 flex-row items-center gap-2" accessibilityLabel={`${label}: ${value}`}>
-      <View className="flex-1 gap-0.5">
-        <AppText variant="label" tone="muted" numberOfLines={2}>
-          {label}
-        </AppText>
+    // Bố cục dọc: biểu tượng → số → nhãn. Số luôn nằm cùng một hàng giữa các thẻ cạnh nhau dù nhãn dài/ngắn.
+    <AppCard onPress={onPress} className="flex-1 gap-2" accessibilityLabel={`${label}: ${value}`}>
+      {Icon ? <IconTile icon={Icon} tone={tone} size={36} /> : null}
+      <View className="gap-0.5">
         <AppText variant="h1" style={{ color: colors[tone] }} numberOfLines={1} adjustsFontSizeToFit>
           {value}
+        </AppText>
+        <AppText variant="label" tone="muted" numberOfLines={2}>
+          {label}
         </AppText>
         {hint ? (
           <AppText variant="caption" tone="muted" numberOfLines={1}>
@@ -106,7 +108,6 @@ export function StatTile({ label, value, icon: Icon, tone = 'primary', hint, onP
           </AppText>
         ) : null}
       </View>
-      {Icon ? <IconTile icon={Icon} tone={tone} /> : null}
     </AppCard>
   );
 }
