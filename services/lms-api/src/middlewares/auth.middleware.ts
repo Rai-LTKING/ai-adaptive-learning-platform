@@ -91,6 +91,29 @@ export const authenticateToken = async (
   }
 };
 
+/**
+ * Xác thực không bắt buộc cho route công khai: có token hợp lệ (và tài khoản không bị khóa) thì gắn req.user,
+ * không có / sai token thì đi tiếp như khách — không bao giờ trả lỗi.
+ */
+export const optionalAuth = async (req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null;
+  if (!token) return next();
+  try {
+    const decoded = jwt.verify(token, jwtSecrets.access);
+    if (isAccessPayload(decoded)) {
+      const user = await prisma.users.findUnique({
+        where: { id: decoded.id },
+        select: { id: true, email: true, student_code: true, instructor_code: true, role: true, full_name: true, avatar_url: true, instructor_status: true, is_locked: true },
+      });
+      if (user && !user.is_locked) req.user = user;
+    }
+  } catch {
+    // token sai/hết hạn: coi như khách
+  }
+  next();
+};
+
 export const requireRole = (allowedRoles: Role[]) => {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     if (!req.user) {

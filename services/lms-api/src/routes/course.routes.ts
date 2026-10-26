@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { Role, CourseStatus, CourseLevel, AssessmentType, QuizType, Prisma } from '@prisma/client';
 import { prisma } from '../prisma';
-import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
+import { authenticateToken, optionalAuth, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
+import { catalogScope } from '../modules/course/catalog-scope';
 import { provisionCourseWorkspace } from '../services/collab-provision.service';
 import { buildLegacyAnswerKey, normalizeOptions, questionInputSchema, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
 import { canManageCourseQuizzes, hasRetroactiveGradingCorrection, normalizeMaxAttempts, quizUpdateSchema, quizVisibilityWhere } from '../modules/quiz/quiz-update.validation';
@@ -45,20 +46,14 @@ async function notifyAiTutorToggle(courseId: string, aiEnabled: boolean) {
 }
 
 // 1. Get all courses (Public catalog)
-router.get('/', async (req, res) => {
+router.get('/', optionalAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { category_id, level, search, status } = req.query;
 
-    const whereClause: any = {
-      is_private: false, // Ẩn các khóa học riêng tư khỏi trang chủ và danh mục công khai
-    };
-
-    // Default to PUBLISHED unless requested by admin/instructor
-    if (status) {
-      whereClause.status = status as CourseStatus;
-    } else {
-      whereClause.status = CourseStatus.PUBLISHED;
-    }
+    // Khóa nháp / lưu trữ chỉ dành cho giảng viên (khóa của mình) và admin; admin thấy cả khóa riêng tư.
+    const scope = catalogScope(status, req.user ? { id: req.user.id, role: req.user.role } : null, req.query.include_private === '1');
+    if (!scope.ok) return res.status(scope.status).json({ success: false, message: scope.message });
+    const whereClause: any = { ...scope.where };
 
     if (category_id) {
       whereClause.category_id = String(category_id);
@@ -251,6 +246,9 @@ router.put('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN])
 
     return res.json({ success: true, data: { course: updatedCourse } });
   } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: error.errors[0]?.message ?? 'Dữ liệu không hợp lệ.' });
+    }
     return res.status(500).json({ success: false, message: error.message });
   }
 });
