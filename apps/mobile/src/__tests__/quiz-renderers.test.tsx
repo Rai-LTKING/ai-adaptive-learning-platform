@@ -129,3 +129,35 @@ describe('quiz renderers — wave 2', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ fileName: 'so-do.pdf', mimeType: 'application/pdf', size: 2048 }));
   });
 });
+
+describe('quiz renderers — wave 3', () => {
+  it('HOTSPOT records a normalised point where the image is tapped', async () => {
+    const onChange = await setup('HOTSPOT');
+    const image = screen.getByRole('imagebutton');
+    await fireEvent(image, 'layout', { nativeEvent: { layout: { width: 200, height: 150, x: 0, y: 0 } } });
+    await fireEvent.press(image, { nativeEvent: { locationX: 100, locationY: 30 } });
+    expect(onChange).toHaveBeenCalledWith({ point: { x: 0.5, y: 0.2 } });
+  });
+
+  it('CODE edits source, switches language and inserts special keys', async () => {
+    const onChange = await setup('CODE', { language: 'javascript', code: 'x' });
+    await fireEvent.changeText(screen.getByLabelText('Trình soạn mã JavaScript'), 'console.log(1)');
+    expect(onChange).toHaveBeenCalledWith({ language: 'javascript', code: 'console.log(1)' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Python' }));
+    expect(onChange).toHaveBeenLastCalledWith({ language: 'python', code: 'x' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Chèn ;' }));
+    expect(onChange).toHaveBeenLastCalledWith({ language: 'javascript', code: 'x;' });
+  });
+
+  it('every one of the 18 question types has a dedicated renderer', async () => {
+    for (const question of fullQuestions) {
+      const view = await render(
+        <GestureHandlerRootView>
+          <QuestionInput question={deliver(question)} value={undefined} onChange={jest.fn()} />
+        </GestureHandlerRootView>,
+      );
+      expect(screen.queryByText(/chưa hỗ trợ trên điện thoại/)).toBeNull();
+      await view.unmount();
+    }
+  });
+});

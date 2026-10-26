@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { AppText } from '@/components/ui';
 import { questionType } from '@/lib/quiz-answer';
 import { useTheme } from '@/theme/ThemeProvider';
+import { CodeAnswer, HotspotAnswer } from './renderers/AdvancedRenderers';
 import { BinaryChoice, ChoiceList, DropdownAnswer, FillBlank, LikertAnswer, NumericAnswer, RatingAnswer, TextAnswer } from './renderers/BasicRenderers';
 import { DragDropAnswer, FileUploadAnswer, MatchingAnswer, OrderingAnswer } from './renderers/StructuredRenderers';
 import type { RendererProps } from './renderers/types';
@@ -44,6 +45,10 @@ export function QuestionInput(props: RendererProps) {
       return <DragDropAnswer {...props} />;
     case 'FILE_UPLOAD':
       return <FileUploadAnswer {...props} />;
+    case 'HOTSPOT':
+      return <HotspotAnswer {...props} />;
+    case 'CODE':
+      return <CodeAnswer {...props} />;
     default:
       return (
         <View className="flex-row gap-2 rounded-card bg-warning-soft p-3">

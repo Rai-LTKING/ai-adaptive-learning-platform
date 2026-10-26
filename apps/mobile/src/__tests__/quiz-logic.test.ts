@@ -167,3 +167,23 @@ describe('wave 2 helpers', () => {
     expect(validateFile({ name: 'a.pdf', size: 3 * 1024 * 1024 }, { allowedExtensions: ['pdf'], maxSizeMb: 2 })).toMatch(/2 MB/);
   });
 });
+
+describe('wave 3 helpers', () => {
+  const { insertAt, normalizePoint, utf8Bytes } = jest.requireActual('@/components/quiz/renderers/AdvancedRenderers') as typeof import('@/components/quiz/renderers/AdvancedRenderers');
+
+  it('normalises hotspot taps to 0..1', () => {
+    expect(normalizePoint(50, 25, 100, 100)).toEqual({ x: 0.5, y: 0.25 });
+    expect(normalizePoint(150, -5, 100, 100)).toEqual({ x: 1, y: 0 });
+    expect(normalizePoint(10, 10, 0, 0)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('inserts keys at the cursor and indents with two spaces', () => {
+    expect(insertAt('ab', { start: 1, end: 1 }, '(')).toEqual({ text: 'a(b', cursor: 2 });
+    expect(insertAt('ab', { start: 0, end: 2 }, 'Tab')).toEqual({ text: '  ', cursor: 2 });
+  });
+
+  it('measures source size in UTF-8 bytes like the backend limit', () => {
+    expect(utf8Bytes('abc')).toBe(3);
+    expect(utf8Bytes('ạ')).toBe(3);
+  });
+});
