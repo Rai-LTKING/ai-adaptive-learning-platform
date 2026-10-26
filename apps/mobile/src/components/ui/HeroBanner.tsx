@@ -1,4 +1,8 @@
+import { setStatusBarStyle } from 'expo-status-bar';
+import { useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useCallback } from 'react';
+import { useTheme } from '@/theme/ThemeProvider';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,11 +10,27 @@ import { fonts, heroGradient } from '@/theme/tokens';
 import { AppText } from './AppText';
 import { Avatar } from './Avatar';
 
+/**
+ * Nền cố định sau thanh trạng thái cho màn có banner gradient: khi cuộn, nội dung không chui xuống dưới giờ/pin,
+ * và biểu tượng thanh trạng thái chuyển sang màu trắng trong lúc màn này đang mở.
+ */
+export function HeroStatusCover() {
+  const insets = useSafeAreaInsets();
+  const { scheme } = useTheme();
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle('light');
+      return () => setStatusBarStyle(scheme === 'dark' ? 'light' : 'dark');
+    }, [scheme]),
+  );
+  return <View pointerEvents="none" className="absolute left-0 right-0 top-0" style={{ height: insets.top, backgroundColor: heroGradient[0] }} />;
+}
+
 /** Viên nhãn trên banner (web: "CỔNG SINH VIÊN", "MSSV: …"). */
 export function HeroPill({ label, mono }: { label: string; mono?: boolean }) {
   return (
     <View className="self-start rounded-full border px-2.5 py-0.5" style={{ backgroundColor: 'rgba(255,255,255,0.12)', borderColor: 'rgba(255,255,255,0.22)' }}>
-      <AppText variant="caption" tone="white" style={{ fontFamily: mono ? fonts.bold : fonts.black, fontSize: 10, lineHeight: 15, letterSpacing: mono ? 0.2 : 0.8, textTransform: mono ? 'none' : 'uppercase' }}>
+      <AppText variant="caption" tone="white" style={{ fontFamily: fonts.bold, fontSize: 10, lineHeight: 15, letterSpacing: mono ? 0.2 : 0.8, textTransform: mono ? 'none' : 'uppercase' }}>
         {label}
       </AppText>
     </View>

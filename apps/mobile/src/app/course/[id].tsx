@@ -169,7 +169,7 @@ export default function CourseDetailScreen() {
             </View>
           </AppCard>
         </View>
-        <View className="pt-3">
+        <View className="bg-bg pt-3">
           <TopTabs tabs={tabs} value={tab} onChange={setTab} />
         </View>
 

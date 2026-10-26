@@ -27,7 +27,7 @@ export function TopTabs<T extends string>({ tabs, value, onChange }: { tabs: Top
               className={`items-center justify-center rounded-2xl px-4 ${active ? 'bg-ink' : 'border border-border bg-surface'}`}
               style={{ minHeight: 40 }}
             >
-              <AppText variant="caption" tone={active ? 'onInk' : 'fg2'} style={{ fontFamily: fonts.extrabold }}>
+              <AppText variant="caption" tone={active ? 'onInk' : 'fg2'} style={{ fontFamily: fonts.bold }}>
                 {tab.label}
               </AppText>
             </Pressable>

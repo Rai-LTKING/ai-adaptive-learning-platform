@@ -157,22 +157,20 @@ export const fonts = {
   medium: 'BeVietnamPro_500Medium',
   semibold: 'BeVietnamPro_600SemiBold',
   bold: 'BeVietnamPro_700Bold',
-  extrabold: 'BeVietnamPro_800ExtraBold',
-  black: 'BeVietnamPro_900Black',
 } as const;
 
 export type TextVariant = 'display' | 'h1' | 'h2' | 'bodyL' | 'body' | 'bodyStrong' | 'caption' | 'label' | 'mono';
 
 export const typography: Record<TextVariant, { fontFamily: string; fontSize: number; lineHeight: number; letterSpacing?: number }> = {
-  // Giống web: tiêu đề font-black/extrabold, nhãn chữ hoa giãn chữ (uppercase tracking-wider).
-  display: { fontFamily: fonts.black, fontSize: 28, lineHeight: 38, letterSpacing: -0.4 },
-  h1: { fontFamily: fonts.black, fontSize: 22, lineHeight: 31, letterSpacing: -0.3 },
-  h2: { fontFamily: fonts.extrabold, fontSize: 17, lineHeight: 25, letterSpacing: -0.2 },
+  // 3 độ đậm thống nhất toàn app (thường 400 · vừa 600 · đậm 700) để chữ đồng bộ, không lạc font.
+  display: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 34, letterSpacing: -0.3 },
+  h1: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 29, letterSpacing: -0.2 },
+  h2: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 24 },
   bodyL: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 24 },
   body: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21 },
-  bodyStrong: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 21 },
-  caption: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 17 },
-  label: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 16, letterSpacing: 0.8 },
+  bodyStrong: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 21 },
+  caption: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17 },
+  label: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 16, letterSpacing: 0.6 },
   mono: { fontFamily: 'monospace', fontSize: 13, lineHeight: 19 },
 };
 

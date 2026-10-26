@@ -40,7 +40,7 @@ export function CourseCover({ course, height = 120, radius = 14 }: { course: Pic
 function LevelPill({ level }: { level: Course['level'] }) {
   return (
     <View className="absolute right-2.5 top-2.5 rounded-full px-2.5 py-1" style={{ backgroundColor: 'rgba(15,23,42,0.8)' }}>
-      <AppText variant="caption" tone="white" style={{ fontFamily: fonts.extrabold, fontSize: 10, lineHeight: 13, letterSpacing: 0.6, textTransform: 'uppercase' }}>
+      <AppText variant="caption" tone="white" style={{ fontFamily: fonts.bold, fontSize: 10, lineHeight: 13, letterSpacing: 0.6, textTransform: 'uppercase' }}>
         {LEVEL_LABEL[level]}
       </AppText>
     </View>

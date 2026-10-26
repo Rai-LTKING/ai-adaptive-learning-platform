@@ -71,7 +71,7 @@ export function PageIntro({ badge, badgeIcon: BadgeIcon, tone = 'violet', title,
       {badge ? (
         <View className="flex-row items-center gap-1.5 self-start rounded-lg px-2.5 py-1" style={{ backgroundColor: soft[tone] ?? colors.subtle }}>
           {BadgeIcon ? <BadgeIcon size={13} color={colors[tone]} /> : null}
-          <AppText variant="label" style={{ color: colors[tone], fontFamily: fonts.black }}>
+          <AppText variant="label" style={{ color: colors[tone], fontFamily: fonts.bold }}>
             {badge}
           </AppText>
         </View>

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Inbox } from 'lucide-react-native';
 import { AppButton } from '@/components/ui/AppButton';
 import { Badge } from '@/components/ui/Badge';
+import { PressableScale } from '@/components/ui/PressableScale';
 import { EmptyState, ErrorState } from '@/components/ui/States';
 import { QueryView } from '@/components/ui/QueryView';
 import { AppText } from '@/components/ui/AppText';
@@ -75,5 +76,25 @@ describe('QueryView', () => {
       </QueryView>,
     );
     expect(screen.getByText('có 1 mục')).toBeTruthy();
+  });
+});
+
+describe('PressableScale', () => {
+  it('hands className straight to the native Pressable and only adds a press transform', async () => {
+    const onPress = jest.fn();
+    await render(
+      <PressableScale accessibilityLabel="Thẻ" className="flex-row rounded-2xl border bg-surface p-3" style={{ minHeight: 60 }} onPress={onPress}>
+        <AppText>Nội dung</AppText>
+      </PressableScale>,
+    );
+    const button = screen.getByRole('button', { name: 'Thẻ' });
+    // Regression: bản bọc Reanimated làm style động ghi đè mất style của className trên máy thật.
+    expect(button.props.className ?? button.parent?.props.className).toContain('flex-row');
+    await fireEvent(button, 'pressIn');
+    expect(JSON.stringify(button.props.style)).toContain('"scale":0.97');
+    await fireEvent(button, 'pressOut');
+    expect(JSON.stringify(button.props.style)).not.toContain('scale');
+    await fireEvent.press(button);
+    expect(onPress).toHaveBeenCalled();
   });
 });

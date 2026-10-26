@@ -5,7 +5,24 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 import { LineChart } from '@/components/charts/Charts';
 import { NotificationBell } from '@/components/shell/NotificationBell';
 import { ThemeToggle } from '@/components/shell/ThemeToggle';
-import { AppCard, AppText, Badge, Divider, ErrorState, HeroBanner, HeroPill, IconButton, IconTile, ListItem, OfflineBanner, Section, Skeleton, SkeletonDashboard, StatTile } from '@/components/ui';
+import {
+  AppCard,
+  AppText,
+  Badge,
+  Divider,
+  ErrorState,
+  HeroBanner,
+  HeroPill,
+  HeroStatusCover,
+  IconButton,
+  IconTile,
+  ListItem,
+  OfflineBanner,
+  Section,
+  Skeleton,
+  SkeletonDashboard,
+  StatTile,
+} from '@/components/ui';
 import { compactNumber, countByStatus } from '@/lib/admin';
 import { errorMessage } from '@/lib/api/errors';
 import { firstName } from '@/lib/format';
@@ -150,6 +167,7 @@ export default function AdminOverviewScreen() {
         </View>
         </View>
       </ScrollView>
+      <HeroStatusCover />
     </View>
   );
 }

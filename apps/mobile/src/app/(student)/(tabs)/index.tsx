@@ -18,6 +18,7 @@ import {
   Fab,
   HeroBanner,
   HeroPill,
+  HeroStatusCover,
   OfflineBanner,
   ProgressRing,
   QueryView,
@@ -243,6 +244,7 @@ export default function StudentHome() {
           )}
         </View>
       </ScrollView>
+      <HeroStatusCover />
       <Fab icon={Bot} label="Mở trợ lý học tập AI" onPress={() => router.push('/tutor')} />
     </View>
   );

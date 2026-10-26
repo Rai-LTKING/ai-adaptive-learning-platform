@@ -6,7 +6,22 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 import { ActivityRow, CourseChips, RiskStudentCard } from '@/components/instructor/InstructorParts';
 import { NotificationBell } from '@/components/shell/NotificationBell';
 import { ThemeToggle } from '@/components/shell/ThemeToggle';
-import { AppText, Divider, EmptyState, ErrorState, HeroBanner, HeroPill, IconTile, OfflineBanner, PressableScale, Section, Skeleton, SkeletonDashboard, StatTile } from '@/components/ui';
+import {
+  AppText,
+  Divider,
+  EmptyState,
+  ErrorState,
+  HeroBanner,
+  HeroPill,
+  HeroStatusCover,
+  IconTile,
+  OfflineBanner,
+  PressableScale,
+  Section,
+  Skeleton,
+  SkeletonDashboard,
+  StatTile,
+} from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { firstName, greeting } from '@/lib/format';
 import { gradingQueue, sortByRisk, summarizeOverview } from '@/lib/instructor';
@@ -152,6 +167,7 @@ export default function InstructorOverview() {
         )}
         </View>
       </ScrollView>
+      <HeroStatusCover />
     </View>
   );
 }

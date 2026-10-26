@@ -125,7 +125,7 @@ export default function LoginScreen() {
               <AppText variant="display" align="center">
                 Smart LMS
               </AppText>
-              <AppText variant="body" tone="muted" align="center" style={{ fontFamily: fonts.medium }}>
+              <AppText variant="body" tone="muted" align="center" style={{ fontFamily: fonts.semibold }}>
                 Đăng nhập để tiếp tục hành trình học tập cùng AI
               </AppText>
             </View>
@@ -168,7 +168,7 @@ export default function LoginScreen() {
                 {formError ? (
                   <View accessibilityRole="alert" className="flex-row gap-3 rounded-2xl border border-danger bg-danger-soft p-4">
                     <AlertCircle size={20} color={colors.danger} />
-                    <AppText variant="body" tone="danger" className="flex-1" style={{ fontFamily: fonts.medium }}>
+                    <AppText variant="body" tone="danger" className="flex-1" style={{ fontFamily: fonts.semibold }}>
                       {formError}
                     </AppText>
                   </View>
@@ -245,7 +245,7 @@ export default function LoginScreen() {
                           <AppText variant="caption" style={{ fontFamily: fonts.bold, color: colors[account.tone] }}>
                             {account.emoji} {account.label}:{' '}
                           </AppText>
-                          <AppText variant="caption" tone="fg2" style={{ fontFamily: 'monospace' }}>
+                          <AppText variant="caption" tone="fg2" >
                             {account.identifier} · {account.password}
                           </AppText>
                         </AppText>
@@ -260,7 +260,7 @@ export default function LoginScreen() {
             </View>
 
             <View className="flex-row items-center justify-center gap-1">
-              <AppText variant="caption" tone="muted" style={{ fontFamily: fonts.medium }}>
+              <AppText variant="caption" tone="muted" style={{ fontFamily: fonts.semibold }}>
                 Chưa có tài khoản?
               </AppText>
               <Pressable accessibilityRole="link" onPress={() => router.push('/register')} hitSlop={8} className="min-h-[44px] justify-center">

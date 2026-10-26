@@ -39,7 +39,7 @@ export function RadarChart({ data, size = 260 }: { data: RadarDatum[]; size?: nu
           const p = polarPoint(index, n, radius + 22, center);
           const label = d.label.length > 14 ? `${d.label.slice(0, 13)}…` : d.label;
           return (
-            <SvgText key={`label-${index}`} x={p.x} y={p.y} fill={colors.fg2} fontSize={11} fontFamily={fonts.medium} textAnchor="middle" alignmentBaseline="middle">
+            <SvgText key={`label-${index}`} x={p.x} y={p.y} fill={colors.fg2} fontSize={11} fontFamily={fonts.semibold} textAnchor="middle" alignmentBaseline="middle">
               {label}
             </SvgText>
           );

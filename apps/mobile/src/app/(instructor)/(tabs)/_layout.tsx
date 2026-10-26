@@ -8,7 +8,7 @@ export default function InstructorTabs() {
     <Tabs screenOptions={options}>
       <Tabs.Screen name="index" options={{ title: 'Tổng quan', tabBarIcon: tabIcon(LayoutDashboard) }} />
       <Tabs.Screen name="courses" options={{ title: 'Khóa học', tabBarIcon: tabIcon(Library) }} />
-      <Tabs.Screen name="grading" options={{ title: 'Chấm điểm', tabBarIcon: tabIcon(ClipboardCheck) }} />
+      <Tabs.Screen name="grading" options={{ title: 'Chấm bài', tabBarIcon: tabIcon(ClipboardCheck) }} />
       <Tabs.Screen name="analytics" options={{ title: 'Nguy cơ', tabBarIcon: tabIcon(ShieldAlert) }} />
       <Tabs.Screen name="profile" options={{ title: 'Tôi', tabBarIcon: tabIcon(CircleUser) }} />
     </Tabs>

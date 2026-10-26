@@ -18,7 +18,7 @@ const TONES: Record<BadgeTone, { box: string; text: TextTone; icon: keyof Palett
 };
 
 /** Nhãn trạng thái kiểu web: chữ hoa, rất đậm, giãn chữ. */
-const BADGE_TEXT = { fontFamily: fonts.black, fontSize: 10, lineHeight: 16, letterSpacing: 0.6, textTransform: 'uppercase' } as const;
+const BADGE_TEXT = { fontFamily: fonts.bold, fontSize: 10, lineHeight: 16, letterSpacing: 0.6, textTransform: 'uppercase' } as const;
 
 export interface BadgeProps {
   label: string;
