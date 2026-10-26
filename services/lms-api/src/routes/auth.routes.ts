@@ -11,6 +11,7 @@ import { createNotification } from '../services/notification.service';
 import { trackEvent } from '../services/learning-events.service';
 import { generateStudentCode } from '../utils/student-code.util';
 import { jwtSecrets } from '../config/auth-secrets';
+import { buildLoginLookup, loginNotFoundMessage } from '../modules/auth/login-identifier';
 
 const router = Router();
 const JWT_SECRET = jwtSecrets.access;
@@ -248,7 +249,7 @@ router.get('/generate-student-code', async (req, res) => {
 // 3. LOGIN (Tự động nhận diện Email hoặc Student ID - KHÔNG CHỌN ROLE)
 // =============================================================
 const loginSchema = z.object({
-  identifier: z.string().min(1, 'Vui lòng nhập Email hoặc Mã số học viên'),
+  identifier: z.string().min(1, 'Vui lòng nhập Email, Mã sinh viên hoặc Mã giảng viên'),
   password: z.string().min(1, 'Vui lòng nhập mật khẩu'),
 });
 
@@ -263,41 +264,20 @@ router.post('/login', async (req, res) => {
       password: rawPassword,
     });
 
-    const cleanIdentifier = validatedData.identifier.trim();
-    const isEmail = cleanIdentifier.includes('@');
-
-    let user: any = null;
-
-    if (isEmail) {
-      user = await prisma.users.findUnique({
-        where: { email: cleanIdentifier.toLowerCase() },
-        include: {
-          student: true,
-          instructor: true,
-        },
-      });
-    } else {
-      // Tìm theo Student ID / student_code
-      user = await prisma.users.findFirst({
-        where: {
-          OR: [
-            { student_code: cleanIdentifier },
-            { student: { student_code: cleanIdentifier } },
-          ],
-        },
-        include: {
-          student: true,
-          instructor: true,
-        },
-      });
-    }
+    // Email, mã sinh viên hoặc mã giảng viên
+    const lookup = buildLoginLookup(validatedData.identifier);
+    const user: any = await prisma.users.findFirst({
+      where: lookup.where,
+      include: {
+        student: true,
+        instructor: true,
+      },
+    });
 
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: isEmail
-          ? 'Email hoặc mật khẩu không chính xác.'
-          : 'Mã số học viên hoặc mật khẩu không chính xác.',
+        message: loginNotFoundMessage(lookup.kind),
       });
     }
 

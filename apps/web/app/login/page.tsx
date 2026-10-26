@@ -57,7 +57,7 @@ export default function LoginPage() {
     const identifier = loginMode === 'EMAIL' ? email.trim() : studentCode.trim();
 
     if (!identifier) {
-      setError(loginMode === 'EMAIL' ? 'Vui lòng nhập địa chỉ Email/Gmail.' : 'Vui lòng nhập Mã số học viên.');
+      setError(loginMode === 'EMAIL' ? 'Vui lòng nhập địa chỉ Email/Gmail.' : 'Vui lòng nhập Mã sinh viên hoặc Mã giảng viên.');
       setLoading(false);
       return;
     }
@@ -145,7 +145,7 @@ export default function LoginPage() {
               }`}
             >
               <IdCard className="w-4 h-4 text-indigo-600" />
-              Mã Số Học Viên
+              Mã SV / Mã GV
             </button>
           </div>
 
@@ -198,7 +198,7 @@ export default function LoginPage() {
             ) : (
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                  Mã Số Học Viên (Student ID)
+                  Mã Sinh Viên / Mã Giảng Viên
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -209,7 +209,7 @@ export default function LoginPage() {
                     required
                     value={studentCode}
                     onChange={(e) => setStudentCode(e.target.value)}
-                    placeholder="Nhập mã số học viên, ví dụ: 22692271"
+                    placeholder="Ví dụ: 22692271 hoặc GV202601"
                     className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all font-mono"
                   />
                 </div>
