@@ -1,5 +1,195 @@
-import { PhasePlaceholder } from '@/components/PhasePlaceholder';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
+import { Bot, Compass, Flame, Sparkles, Timer } from 'lucide-react-native';
+import { useMemo } from 'react';
+import { FlatList, RefreshControl, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AgendaRow, eventHref } from '@/components/calendar/AgendaRow';
+import { ContinueCourseCard } from '@/components/course/CourseCards';
+import { NotificationBell } from '@/components/shell/NotificationBell';
+import { HeroAction } from '@/components/student/HeroAction';
+import {
+  AppCard,
+  AppText,
+  Avatar,
+  EmptyState,
+  ErrorState,
+  Fab,
+  OfflineBanner,
+  ProgressRing,
+  QueryView,
+  SectionHeader,
+  Skeleton,
+  SkeletonDashboard,
+  useToast,
+} from '@/components/ui';
+import { errorMessage } from '@/lib/api/errors';
+import { firstName, formatMinutes, greeting, parseServerDate } from '@/lib/format';
+import { DAILY_GOAL_MINUTES, learningStreak, mergeDaily, minutesOn, pickHeroRecommendation } from '@/lib/learning-stats';
+import { qk } from '@/lib/query-keys';
+import { recommendationHref } from '@/lib/recommendations';
+import { coursesService } from '@/services/courses';
+import { adaptiveService, analyticsService, calendarService } from '@/services/engagement';
+import { useAuth } from '@/stores/auth';
+import { useTheme } from '@/theme/ThemeProvider';
 
-export default function Screen() {
-  return <PhasePlaceholder title="Trang chủ" />;
+export default function StudentHome() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const { colors } = useTheme();
+  const user = useAuth((state) => state.user);
+  const now = new Date();
+
+  const courses = useQuery({ queryKey: qk.myCourses, queryFn: coursesService.myCourses });
+  const recs = useQuery({ queryKey: qk.recommendations(), queryFn: () => adaptiveService.recommendations() });
+  const calendar = useQuery({ queryKey: qk.calendar(now.getMonth() + 1, now.getFullYear()), queryFn: () => calendarService.events(now.getMonth() + 1, now.getFullYear()) });
+  const active = (courses.data ?? []).filter((e) => e.status === 'ACTIVE');
+  const dailies = useQueries({
+    queries: active.slice(0, 4).map((e) => ({ queryKey: qk.analyticsCourse(e.course_id), queryFn: () => analyticsService.meCourse(e.course_id), retry: false })),
+  });
+
+  const daily = mergeDaily(dailies.map((q) => q.data?.daily ?? []));
+  const streak = learningStreak(daily);
+  const today = minutesOn(daily);
+  const hero = pickHeroRecommendation(recs.data ?? []);
+  const upcoming = useMemo(
+    () => (calendar.data ?? []).filter((e) => (parseServerDate(e.end_time)?.getTime() ?? 0) >= Date.now()).slice(0, 4),
+    [calendar.data],
+  );
+
+  const skip = useMutation({
+    mutationFn: adaptiveService.skip,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['recommendations'] }),
+    onError: (error) => toast(errorMessage(error), 'error'),
+  });
+
+  const refreshing = courses.isRefetching || recs.isRefetching;
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: qk.myCourses });
+    void queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+    void queryClient.invalidateQueries({ queryKey: ['calendar'] });
+    void queryClient.invalidateQueries({ queryKey: qk.analyticsMe });
+  };
+
+  return (
+    <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
+      <View className="flex-row items-center gap-3 px-4" style={{ minHeight: 60 }}>
+        <Avatar name={user?.full_name} uri={user?.avatar_url} size={40} />
+        <View className="flex-1">
+          <AppText variant="caption" tone="muted">
+            {greeting(now)}
+          </AppText>
+          <AppText variant="h2" numberOfLines={1}>
+            {firstName(user?.full_name)} 👋
+          </AppText>
+        </View>
+        <NotificationBell />
+      </View>
+      <OfflineBanner />
+      <ScrollView contentContainerClassName="pb-28 gap-6" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}>
+        {courses.isPending ? (
+          <SkeletonDashboard />
+        ) : courses.isError && !courses.data ? (
+          <ErrorState message={errorMessage(courses.error)} onRetry={() => void courses.refetch()} retrying={courses.isRefetching} />
+        ) : active.length === 0 && (courses.data ?? []).length === 0 ? (
+          <EmptyState icon={Compass} title="Bắt đầu hành trình học" body="Bạn chưa ghi danh khóa học nào. Khám phá danh mục và chọn môn phù hợp." actionLabel="Khám phá khóa học" onAction={() => router.push('/(student)/(tabs)/courses?view=explore')} />
+        ) : (
+          <>
+            <View className="flex-row gap-3 px-4">
+              <AppCard className="flex-1 flex-row items-center gap-3" accessibilityLabel={`Chuỗi ${streak} ngày học liên tục`}>
+                <View className="h-11 w-11 items-center justify-center rounded-full bg-warning-soft">
+                  <Flame size={22} color={colors.warning} />
+                </View>
+                <View>
+                  <AppText variant="h1">{streak}</AppText>
+                  <AppText variant="caption" tone="muted">
+                    ngày liên tục
+                  </AppText>
+                </View>
+              </AppCard>
+              <AppCard className="flex-1 flex-row items-center gap-3" accessibilityLabel={`Hôm nay học ${today} phút trên mục tiêu ${DAILY_GOAL_MINUTES} phút`}>
+                <ProgressRing value={(today / DAILY_GOAL_MINUTES) * 100} size={48} stroke={5} label={`${Math.min(99, Math.round((today / DAILY_GOAL_MINUTES) * 100))}`} tone="success" />
+                <View className="flex-1">
+                  <AppText variant="bodyStrong">{formatMinutes(today)}</AppText>
+                  <AppText variant="caption" tone="muted">
+                    Mục tiêu {DAILY_GOAL_MINUTES} phút
+                  </AppText>
+                </View>
+              </AppCard>
+            </View>
+
+            <View className="gap-3 px-4">
+              <AppText variant="h2" accessibilityRole="header">
+                Việc nên làm tiếp
+              </AppText>
+              {recs.isPending ? (
+                <Skeleton height={190} radius={20} />
+              ) : recs.isError ? (
+                <AppCard className="flex-row items-center gap-3">
+                  <Sparkles size={20} color={colors.muted} />
+                  <AppText variant="body" tone="muted" className="flex-1">
+                    Chưa tải được gợi ý từ trợ lý AI. Kéo xuống để thử lại.
+                  </AppText>
+                </AppCard>
+              ) : hero ? (
+                <HeroAction
+                  item={hero}
+                  skipping={skip.isPending}
+                  onSkip={() => skip.mutate(hero.id)}
+                  onStart={() => {
+                    void adaptiveService.accept(hero.id).catch(() => undefined);
+                    const href = recommendationHref(hero);
+                    if (href) router.push(href as never);
+                  }}
+                />
+              ) : (
+                <AppCard className="flex-row items-center gap-3">
+                  <Sparkles size={20} color={colors.success} />
+                  <AppText variant="body" tone="fg2" className="flex-1">
+                    Bạn đã hoàn thành mọi việc ưu tiên. Tuyệt vời!
+                  </AppText>
+                </AppCard>
+              )}
+              {(recs.data ?? []).filter((r) => r.id !== hero?.id).slice(0, 2).map((item) => (
+                <AppCard key={item.id} onPress={() => recommendationHref(item) && router.push(recommendationHref(item) as never)} className="gap-1" accessibilityLabel={item.reasoning}>
+                  <AppText variant="caption" tone="primary">
+                    {item.course_title}
+                  </AppText>
+                  <AppText variant="body" numberOfLines={2}>
+                    {item.reasoning}
+                  </AppText>
+                </AppCard>
+              ))}
+            </View>
+
+            {active.length > 0 ? (
+              <View className="gap-3">
+                <SectionHeader title="Đang học" actionLabel="Xem tất cả" onAction={() => router.push('/(student)/(tabs)/courses')} />
+                <FlatList
+                  horizontal
+                  data={active}
+                  keyExtractor={(item) => item.id}
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
+                  renderItem={({ item }) => <ContinueCourseCard course={item.course} progress={item.progress_percentage} onPress={() => router.push(`/course/${item.course_id}`)} />}
+                />
+              </View>
+            ) : null}
+
+            <View className="gap-3">
+              <SectionHeader title="Sắp tới" actionLabel="Mở lịch" onAction={() => router.push('/(student)/(tabs)/calendar')} />
+              <View className="gap-2 px-4">
+                <QueryView query={calendar} compact skeleton={<Skeleton height={72} radius={16} />} isEmpty={() => upcoming.length === 0} empty={{ icon: Timer, title: 'Không có lịch sắp tới', body: 'Hạn nộp và buổi học trực tuyến sẽ hiện ở đây.', compact: true }}>
+                  {() => upcoming.map((event) => <AgendaRow key={event.id} event={event} onPress={() => router.push(eventHref(event) as never)} />)}
+                </QueryView>
+              </View>
+            </View>
+          </>
+        )}
+      </ScrollView>
+      <Fab icon={Bot} label="Mở trợ lý học tập AI" onPress={() => router.push('/tutor')} />
+    </View>
+  );
 }
