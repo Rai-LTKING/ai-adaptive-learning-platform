@@ -39,4 +39,10 @@ export const qk = {
   teachingAssignments: (courseId: string) => ['teaching-assignments', courseId] as const,
   submissions: (assignmentId: string) => ['submissions', assignmentId] as const,
   quizReview: (quizId: string) => ['quiz-review', quizId] as const,
+  // Quản trị
+  adminUsers: ['admin-users'] as const,
+  adminOverview: ['admin-overview'] as const,
+  adminCourses: (status: string) => ['admin-courses', status] as const,
+  aiStats: (days: number) => ['ai-stats', days] as const,
+  health: ['service-health'] as const,
 };
