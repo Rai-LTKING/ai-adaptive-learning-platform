@@ -114,7 +114,9 @@ router.get('/instructor/my-created', authenticateToken, requireRole([Role.INSTRU
 });
 
 // 3. Get Course Detail by ID
-router.get('/:id', async (req, res) => {
+// Nội dung HTML của bài chỉ trả cho người quản lý khóa (trình sửa bài trên web dùng); sinh viên / khách đọc nội dung
+// qua GET /lessons/:id (có kiểm tra ghi danh), nên trang khóa học không phải tải HTML của mọi bài.
+router.get('/:id', optionalAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
 
@@ -132,7 +134,6 @@ router.get('/:id', async (req, res) => {
             order_index: true,
             is_preview: true,
             summary: true,
-            content: true,
             video_url: true,
             quizzes: {
               where: { status: 'PUBLISHED' },
@@ -161,6 +162,13 @@ router.get('/:id', async (req, res) => {
 
     if (!course) {
       return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
+    }
+
+    const canManage = req.user?.role === Role.ADMIN || (req.user?.role === Role.INSTRUCTOR && course.instructor_id === req.user.id);
+    if (canManage && course.lessons.length) {
+      const contents = await prisma.lessons.findMany({ where: { course_id: id }, select: { id: true, content: true } });
+      const byId = new Map(contents.map((lesson) => [lesson.id, lesson.content]));
+      (course as { lessons: Array<Record<string, unknown>> }).lessons = course.lessons.map((lesson) => ({ ...lesson, content: byId.get(lesson.id) ?? null }));
     }
 
     return res.json({ success: true, data: { course } });

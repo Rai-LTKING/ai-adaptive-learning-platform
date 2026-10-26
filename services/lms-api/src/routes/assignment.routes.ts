@@ -49,7 +49,9 @@ assignmentRouter.get(
         prisma.assignments.findMany({
           where: { course_id: courseId },
           include: {
+            // Chỉ bài nộp của người xem (cho my_submission); trước đây nạp bài nộp của cả lớp chỉ để đếm.
             submissions: {
+              where: { user_id: user.id },
               select: {
                 id: true,
                 status: true,
@@ -75,12 +77,20 @@ assignmentRouter.get(
           where: { course_id: courseId, status: EnrollmentStatus.ACTIVE },
         }),
       ]);
+      const gradedRows = assignments.length
+        ? await prisma.assignment_Submissions.groupBy({
+            by: ['assignment_id'],
+            where: { assignment_id: { in: assignments.map((a) => a.id) }, score: { not: null } },
+            _count: { _all: true },
+          })
+        : [];
+      const gradedByAssignment = new Map(gradedRows.map((row) => [row.assignment_id, row._count._all]));
 
       const mappedAssignments = assignments.map((a) => {
         const isStudent = user.role === Role.STUDENT;
         const mySub = a.submissions.find((s) => s.user_id === user.id) || null;
         const submissionsCount = a._count.submissions;
-        const gradedCount = a.submissions.filter((s) => s.score !== null).length;
+        const gradedCount = gradedByAssignment.get(a.id) ?? 0;
         const pendingCount = Math.max(0, submissionsCount - gradedCount);
 
         return {
