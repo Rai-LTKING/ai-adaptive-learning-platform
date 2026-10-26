@@ -122,8 +122,37 @@ quizAttemptRouter.get('/:id/attempts/review', async (req: AuthenticatedRequest, 
   }
 });
 
+const GRADING_JOB_SELECT = { id: true, status: true, attempts: true, error_code: true, created_at: true, finished_at: true } as const;
+
 quizAttemptRouter.get('/attempts/:attemptId/grading-status', async (req: AuthenticatedRequest, res) => {
   try {
+    // App poll route này vài giây một lần khi đang chấm: đọc trạng thái gọn trước, chỉ nạp snapshot đề + mọi đáp án
+    // khi đã được xem lại kết quả (phản hồi giống hệt bản đầy đủ trong mọi trường hợp khác).
+    const head = await prisma.quiz_Attempts.findUnique({
+      where: { id: req.params.attemptId },
+      select: {
+        id: true, user_id: true, status: true, score: true, provisional_score: true, total_correct: true, is_passed: true,
+        quiz: { select: { result_visibility: true, due_date: true, grades_released_at: true, course: { select: { instructor_id: true } }, lesson: { select: { course: { select: { instructor_id: true } } } } } },
+        code_grading_jobs: { orderBy: { created_at: 'desc' }, select: GRADING_JOB_SELECT },
+      },
+    });
+    if (!head) return res.status(404).json({ success: false, code: 'ATTEMPT_NOT_FOUND', message: 'Không tìm thấy lượt làm.' });
+    const headOwnerId = head.quiz.course?.instructor_id || head.quiz.lesson?.course.instructor_id;
+    if (!canViewCodeGradingStatus(req.user!.role, req.user!.id, head.user_id, headOwnerId || null)) {
+      return res.status(403).json({ success: false, code: 'ATTEMPT_ACCESS_DENIED', message: 'Bạn không có quyền xem lượt làm này.' });
+    }
+    const headInstructorView = req.user!.role !== Role.STUDENT;
+    const headAccess = headInstructorView ? { showScore: true, showReview: true } : resultAccess(head.quiz);
+    if (!(headAccess.showReview && canReturnAttemptReview(head.status))) {
+      return res.json({ success: true, data: {
+        attempt: { id: head.id, status: head.status, score: headAccess.showScore ? head.score : null, provisionalScore: headAccess.showScore ? head.provisional_score : null, totalCorrect: headAccess.showReview ? head.total_correct : null, isPassed: headAccess.showScore ? head.is_passed : null, gradingError: head.status === 'FAILED' ? (headInstructorView ? 'Chấm Code chưa hoàn tất. Giảng viên có thể thử lại.' : 'Kết quả đang được xử lý. Giảng viên sẽ kiểm tra.') : null },
+        jobs: headInstructorView ? head.code_grading_jobs.map((job) => ({ id: job.id, status: job.status, attempts: job.attempts, errorCode: job.error_code, createdAt: job.created_at, finishedAt: job.finished_at })) : [],
+        reviewDetails: [],
+        questions: [],
+        resultAccess: headAccess,
+      } });
+    }
+
     const attempt = await prisma.quiz_Attempts.findUnique({
       where: { id: req.params.attemptId },
       include: {

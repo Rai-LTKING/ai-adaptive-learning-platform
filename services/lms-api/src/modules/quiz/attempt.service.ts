@@ -1,4 +1,5 @@
 import { AssessmentType, Prisma } from '@prisma/client';
+import { latestAnswers } from './answer-batch';
 import { prisma } from '../../prisma';
 import { recalculateCourseProgress } from '../../services/course-progress.service';
 import { gradeQuestion, preserveFinalizedCodeGrade } from './grading.service';
@@ -86,27 +87,52 @@ function questionsForAttempt(attempt: any): QuizVersionQuestion[] {
     .map((question: any) => ({ ...question, type: question.type === 'MCQ' ? 'SINGLE_CHOICE' : question.type }));
 }
 
+/**
+ * Lưu nháp đáp án (gọi liên tục khi làm bài, ~0,7s/lần). Đường nhanh: câu được chọn đã lưu sẵn trên lượt làm nên
+ * không nạp snapshot JSON của đề — chỉ nạp khi có câu Code cần kiểm tra cấu hình nộp mã. Mọi đáp án ghi bằng MỘT
+ * câu INSERT … ON CONFLICT thay vì một upsert mỗi câu, và không đọc lại cả lượt làm chỉ để trả về.
+ */
 export async function saveAttemptAnswers(attemptId: string, userId: string, answers: Array<{ questionId: string; answer?: unknown }>) {
   const attempt = await prisma.quiz_Attempts.findFirst({
     where: { id: attemptId, user_id: userId },
-    include: { quiz_version: true, quiz: { include: { questions: { where: { is_active: true }, select: { id: true } } } } },
+    select: { id: true, status: true, selected_question_ids: true },
   });
   if (!attempt) throw Object.assign(new Error('Attempt not found.'), { status: 404 });
   if (attempt.status !== 'IN_PROGRESS') throw Object.assign(new Error('Only in-progress attempts can be updated.'), { status: 409 });
-  const allowed = new Map(questionsForAttempt(attempt).map((question) => [question.id, question]));
-  const invalid = answers.find((answer) => !allowed.has(answer.questionId));
-  if (invalid) throw Object.assign(new Error(`Question ${invalid.questionId} does not belong to this quiz.`), { status: 400 });
-  for (const answer of answers) {
-    const question = allowed.get(answer.questionId);
-    if (question?.type === 'CODE') parseCodeSubmission(answer.answer, question.interaction_config);
+  const latest = latestAnswers(answers);
+  const answeredIds = latest.map((answer) => answer.questionId);
+
+  let needsSnapshot = attempt.selected_question_ids.length === 0;
+  if (!needsSnapshot) {
+    const allowedIds = new Set(attempt.selected_question_ids);
+    const invalid = latest.find((answer) => !allowedIds.has(answer.questionId));
+    if (invalid) throw Object.assign(new Error(`Question ${invalid.questionId} does not belong to this quiz.`), { status: 400 });
+    const types = answeredIds.length ? await prisma.questions.findMany({ where: { id: { in: answeredIds } }, select: { type: true } }) : [];
+    needsSnapshot = types.some((question) => question.type === 'CODE');
   }
-  await prisma.$transaction(answers.map((answer) => prisma.quiz_Attempt_Answers.upsert({
-    where: { attempt_id_question_id: { attempt_id: attempt.id, question_id: answer.questionId } },
-    update: { answer_payload: answer.answer === undefined ? Prisma.JsonNull : answer.answer as Prisma.InputJsonValue },
-    create: { attempt_id: attempt.id, question_id: answer.questionId, answer_payload: answer.answer === undefined ? Prisma.JsonNull : answer.answer as Prisma.InputJsonValue },
-  })));
-  return prisma.quiz_Attempts.findUnique({ where: { id: attempt.id }, include: { answers: true } });
+  if (needsSnapshot) {
+    const full = await prisma.quiz_Attempts.findUnique({
+      where: { id: attempt.id },
+      include: { quiz_version: true, quiz: { include: { questions: { where: { is_active: true }, select: { id: true } } } } },
+    });
+    const allowed = new Map(questionsForAttempt(full).map((question) => [question.id, question]));
+    const invalid = latest.find((answer) => !allowed.has(answer.questionId));
+    if (invalid) throw Object.assign(new Error(`Question ${invalid.questionId} does not belong to this quiz.`), { status: 400 });
+    for (const answer of latest) {
+      const question = allowed.get(answer.questionId);
+      if (question?.type === 'CODE') parseCodeSubmission(answer.answer, question.interaction_config);
+    }
+  }
+  if (latest.length) {
+    const rows = latest.map((answer) => Prisma.sql`(gen_random_uuid()::text, ${attempt.id}, ${answer.questionId}, ${JSON.stringify(answer.answer ?? null)}::jsonb, now(), now())`);
+    await prisma.$executeRaw`
+      INSERT INTO quiz_attempt_answers (id, attempt_id, question_id, answer_payload, created_at, updated_at)
+      VALUES ${Prisma.join(rows)}
+      ON CONFLICT (attempt_id, question_id) DO UPDATE SET answer_payload = EXCLUDED.answer_payload, updated_at = now()`;
+  }
+  return { id: attempt.id, status: attempt.status, saved: latest.length, saved_at: new Date().toISOString() };
 }
+
 
 export async function syncGradebookAndProgress(userId: string, quiz: any, score: number, isPassed: boolean, database: Prisma.TransactionClient = prisma) {
   const courseId = quiz.course_id || quiz.lesson?.course_id;
