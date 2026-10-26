@@ -32,7 +32,9 @@
     "smoke:code-worker": "npm run build --workspace=services/lms-api && node scripts/smoke-code-worker.mjs",
     "setup:code-worker": "npm run build --workspace=services/lms-api && node scripts/setup-code-worker.mjs",
     "smoke:code-flow": "npm run build --workspace=services/lms-api && node scripts/smoke-code-grading-flow.mjs",
-    "smoke:quiz-infra": "npm run smoke:postgres && npm run smoke:cloudinary"
+    "smoke:quiz-infra": "npm run smoke:postgres && npm run smoke:cloudinary",
+    "stack:test": "node scripts/test-stack.mjs",
+    "perf:api": "node scripts/perf-baseline.mjs"
   },
   "keywords": [
     "lms",

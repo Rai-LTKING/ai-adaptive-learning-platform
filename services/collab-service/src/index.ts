@@ -6,6 +6,7 @@ import { initSocketIO } from './socket';
 import workspaceRoutes from './routes/workspace.routes';
 import conversationRoutes from './routes/conversation.routes';
 import uploadRoutes from './routes/upload.routes';
+import { queryStats } from './prisma';
 
 dotenv.config();
 
@@ -31,6 +32,13 @@ app.get('/health', (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+// Chỉ khi QUERY_STATS=1 (script đo hiệu năng): số câu SQL đã chạy kể từ khi khởi động.
+if (queryStats.enabled) {
+  app.get('/__debug/query-count', (_req, res) => {
+    res.json({ count: queryStats.count });
+  });
+}
 
 // Initialize Socket.IO before mounting REST routes so routes can emit realtime events
 const io = initSocketIO(server);

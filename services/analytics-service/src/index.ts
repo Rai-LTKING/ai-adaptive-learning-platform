@@ -1,7 +1,7 @@
 import { config } from './env';
 import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
-import { prisma } from './prisma';
+import { prisma, queryStats } from './prisma';
 import { connectRedis } from './redis';
 import { startConsumer, stopConsumer } from './consumer';
 import { bootstrap, scheduleNightly } from './jobs/nightly';
@@ -20,6 +20,13 @@ app.get('/health', async (_req: Request, res: Response) => {
   }
   res.json({ status: database === 'ok' ? 'ok' : 'degraded', service: 'analytics-service', database, timestamp: new Date().toISOString() });
 });
+
+// Chỉ khi QUERY_STATS=1 (script đo hiệu năng): số câu SQL đã chạy kể từ khi khởi động.
+if (queryStats.enabled) {
+  app.get('/__debug/query-count', (_req, res) => {
+    res.json({ count: queryStats.count });
+  });
+}
 
 app.use('/api/analytics', analyticsRoutes);
 

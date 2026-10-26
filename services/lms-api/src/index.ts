@@ -26,6 +26,7 @@ import { quizAuthoringRouter } from './routes/quiz-authoring.routes';
 import { quizAttemptRouter } from './routes/quiz-attempt.routes';
 import { verifySmtpConnection } from './services/mail.service';
 import { initRedis } from './services/redis.service';
+import { queryStats } from './prisma';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -52,6 +53,13 @@ app.get('/api/health', (req: Request, res: Response) => {
     timestamp: new Date().toISOString()
   });
 });
+
+// Chỉ khi QUERY_STATS=1 (script đo hiệu năng): số câu SQL đã chạy kể từ khi khởi động.
+if (queryStats.enabled) {
+  app.get('/__debug/query-count', (_req, res) => {
+    res.json({ count: queryStats.count });
+  });
+}
 
 // Register routes
 app.use('/api/auth', authRoutes);

@@ -1,0 +1,318 @@
+{
+  "endpoints": {
+    "auth.me": {
+      "service": "lms",
+      "path": "/api/auth/me",
+      "status": 200,
+      "ms": 7,
+      "queries": 1,
+      "rawBytes": 439,
+      "gzipBytes": 345,
+      "wireBytes": 439,
+      "encoding": "identity"
+    },
+    "enrollments.mine": {
+      "service": "lms",
+      "path": "/api/enrollments/my-courses",
+      "status": 200,
+      "ms": 17,
+      "queries": 5,
+      "rawBytes": 6416,
+      "gzipBytes": 2060,
+      "wireBytes": 6416,
+      "encoding": "identity"
+    },
+    "courses.list": {
+      "service": "lms",
+      "path": "/api/courses?status=PUBLISHED",
+      "status": 200,
+      "ms": 12,
+      "queries": 3,
+      "rawBytes": 8181,
+      "gzipBytes": 2416,
+      "wireBytes": 8181,
+      "encoding": "identity"
+    },
+    "courses.detail": {
+      "service": "lms",
+      "path": "/api/courses/:id",
+      "status": 200,
+      "ms": 18,
+      "queries": 7,
+      "rawBytes": 2486,
+      "gzipBytes": 1062,
+      "wireBytes": 2486,
+      "encoding": "identity"
+    },
+    "enrollments.status": {
+      "service": "lms",
+      "path": "/api/enrollments/:id/status",
+      "status": 200,
+      "ms": 39,
+      "queries": 14,
+      "rawBytes": 782,
+      "gzipBytes": 458,
+      "wireBytes": 782,
+      "encoding": "identity"
+    },
+    "lessons.get": {
+      "service": "lms",
+      "path": "/api/lessons/:id",
+      "status": 200,
+      "ms": 19,
+      "queries": 7,
+      "rawBytes": 1692,
+      "gzipBytes": 835,
+      "wireBytes": 1692,
+      "encoding": "identity"
+    },
+    "assignments.byCourse.student": {
+      "service": "lms",
+      "path": "/api/courses/:id/assignments",
+      "status": 200,
+      "ms": 17,
+      "queries": 5,
+      "rawBytes": 1056,
+      "gzipBytes": 703,
+      "wireBytes": 1056,
+      "encoding": "identity"
+    },
+    "calendar.events": {
+      "service": "lms",
+      "path": "/api/calendar/events?month=10&year=2026",
+      "status": 200,
+      "ms": 62,
+      "queries": 24,
+      "rawBytes": 19198,
+      "gzipBytes": 3773,
+      "wireBytes": 19198,
+      "encoding": "identity"
+    },
+    "notifications.list": {
+      "service": "lms",
+      "path": "/api/notifications?limit=50",
+      "status": 200,
+      "ms": 10,
+      "queries": 3,
+      "rawBytes": 476,
+      "gzipBytes": 395,
+      "wireBytes": 476,
+      "encoding": "identity"
+    },
+    "grades.transcript": {
+      "service": "lms",
+      "path": "/api/grades/student/academic-transcript",
+      "status": 200,
+      "ms": 39,
+      "queries": 15,
+      "rawBytes": 6895,
+      "gzipBytes": 2092,
+      "wireBytes": 6895,
+      "encoding": "identity"
+    },
+    "grades.gradebook.student": {
+      "service": "lms",
+      "path": "/api/courses/:id/grades/gradebook",
+      "status": 200,
+      "ms": 18,
+      "queries": 6,
+      "rawBytes": 1159,
+      "gzipBytes": 599,
+      "wireBytes": 1159,
+      "encoding": "identity"
+    },
+    "analytics.me": {
+      "service": "analytics",
+      "path": "/api/analytics/me",
+      "status": 200,
+      "ms": 35,
+      "queries": 14,
+      "rawBytes": 5708,
+      "gzipBytes": 1522,
+      "wireBytes": 5708,
+      "encoding": "identity"
+    },
+    "analytics.meCourse": {
+      "service": "analytics",
+      "path": "/api/analytics/me/courses/:id",
+      "status": 200,
+      "ms": 39,
+      "queries": 11,
+      "rawBytes": 2689,
+      "gzipBytes": 851,
+      "wireBytes": 2689,
+      "encoding": "identity"
+    },
+    "collab.conversations": {
+      "service": "collab",
+      "path": "/api/conversations",
+      "status": 200,
+      "ms": 26,
+      "queries": 9,
+      "rawBytes": 26226,
+      "gzipBytes": 4940,
+      "wireBytes": 26226,
+      "encoding": "identity"
+    },
+    "ai.recommendations": {
+      "service": "ai",
+      "path": "/api/ai/recommendations?limit=10",
+      "status": 200,
+      "ms": 43,
+      "queries": null,
+      "rawBytes": 3213,
+      "gzipBytes": 1170,
+      "wireBytes": 3213,
+      "encoding": "identity"
+    },
+    "courses.myCreated": {
+      "service": "lms",
+      "path": "/api/courses/instructor/my-created",
+      "status": 200,
+      "ms": 13,
+      "queries": 3,
+      "rawBytes": 3213,
+      "gzipBytes": 1292,
+      "wireBytes": 3213,
+      "encoding": "identity"
+    },
+    "analytics.instructorOverview": {
+      "service": "analytics",
+      "path": "/api/analytics/instructor/overview",
+      "status": 200,
+      "ms": 22,
+      "queries": 8,
+      "rawBytes": 1705,
+      "gzipBytes": 663,
+      "wireBytes": 1705,
+      "encoding": "identity"
+    },
+    "analytics.courseStudents": {
+      "service": "analytics",
+      "path": "/api/analytics/courses/:id/students",
+      "status": 200,
+      "ms": 57,
+      "queries": 5,
+      "rawBytes": 39504,
+      "gzipBytes": 4909,
+      "wireBytes": 39504,
+      "encoding": "identity"
+    },
+    "analytics.activityFeed": {
+      "service": "analytics",
+      "path": "/api/analytics/courses/:id/activity-feed?limit=20",
+      "status": 200,
+      "ms": 14,
+      "queries": 3,
+      "rawBytes": 8181,
+      "gzipBytes": 1891,
+      "wireBytes": 8181,
+      "encoding": "identity"
+    },
+    "assignments.byCourse.instructor": {
+      "service": "lms",
+      "path": "/api/courses/:id/assignments",
+      "status": 200,
+      "ms": 12,
+      "queries": 4,
+      "rawBytes": 1683,
+      "gzipBytes": 957,
+      "wireBytes": 1683,
+      "encoding": "identity"
+    },
+    "enrollments.roster": {
+      "service": "lms",
+      "path": "/api/enrollments/courses/:id/students",
+      "status": 200,
+      "ms": 17,
+      "queries": 5,
+      "rawBytes": 15833,
+      "gzipBytes": 3652,
+      "wireBytes": 15833,
+      "encoding": "identity"
+    },
+    "grades.teachingAnalytics": {
+      "service": "lms",
+      "path": "/api/grades/instructor/teaching-analytics",
+      "status": 200,
+      "ms": 25,
+      "queries": 8,
+      "rawBytes": 3277,
+      "gzipBytes": 966,
+      "wireBytes": 3277,
+      "encoding": "identity"
+    },
+    "grades.gradebook.instructor": {
+      "service": "lms",
+      "path": "/api/courses/:id/grades/gradebook",
+      "status": 200,
+      "ms": 24,
+      "queries": 7,
+      "rawBytes": 19753,
+      "gzipBytes": 3838,
+      "wireBytes": 19753,
+      "encoding": "identity"
+    },
+    "quizzes.review": {
+      "service": "lms",
+      "path": "/api/quizzes/:id/attempts/review",
+      "status": 200,
+      "ms": 41,
+      "queries": 8,
+      "rawBytes": 142065,
+      "gzipBytes": 7756,
+      "wireBytes": 142065,
+      "encoding": "identity"
+    },
+    "auth.users": {
+      "service": "lms",
+      "path": "/api/auth/users",
+      "status": 200,
+      "ms": 14,
+      "queries": 2,
+      "rawBytes": 23447,
+      "gzipBytes": 3244,
+      "wireBytes": 23447,
+      "encoding": "identity"
+    },
+    "analytics.adminOverview": {
+      "service": "analytics",
+      "path": "/api/analytics/admin/overview",
+      "status": 200,
+      "ms": 20,
+      "queries": 7,
+      "rawBytes": 726,
+      "gzipBytes": 273,
+      "wireBytes": 726,
+      "encoding": "identity"
+    }
+  },
+  "screens": {
+    "studentHome": {
+      "requests": 9,
+      "ms": 496,
+      "wireBytes": 46591,
+      "failed": 0
+    },
+    "instructorHome": {
+      "requests": 10,
+      "ms": 92,
+      "wireBytes": 69403,
+      "failed": 0
+    },
+    "instructorGradingQuizzes": {
+      "requests": 6,
+      "ms": 106,
+      "wireBytes": 375263,
+      "failed": 0
+    }
+  },
+  "meta": {
+    "at": "2026-10-26T22:13:52.018Z",
+    "runs": 3
+  },
+  "bundle": {
+    "file": "entry-65b34c076428b9ee7cea76d428e065f9.hbc",
+    "bytes": 7852085
+  }
+}
