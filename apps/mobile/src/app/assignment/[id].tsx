@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { cdnImage } from '@/lib/cdn-image';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Camera, ClipboardList, Clock, FileText, FileUp, Images, MessageSquareQuote, Paperclip, Send, X } from 'lucide-react-native';
@@ -246,7 +247,7 @@ function Attachment({ url, onOpen, onRemove }: { url: string; onOpen?: () => voi
   const isImage = IMAGE_EXT.includes(fileExtension(name));
   return (
     <Pressable accessibilityRole={onOpen ? 'link' : undefined} accessibilityLabel={`Tệp ${name}`} onPress={onOpen} disabled={!onOpen} className="flex-row items-center gap-3 rounded-md border border-border bg-bg p-2">
-      {isImage ? <Image source={{ uri: url }} style={{ width: 48, height: 48, borderRadius: 8 }} contentFit="cover" /> : <FileText size={24} color={colors.primary} />}
+      {isImage ? <Image source={{ uri: cdnImage(url, 48, 48) ?? url }} style={{ width: 48, height: 48, borderRadius: 8 }} contentFit="cover" /> : <FileText size={24} color={colors.primary} />}
       <AppText variant="body" numberOfLines={1} className="flex-1">
         {name}
       </AppText>

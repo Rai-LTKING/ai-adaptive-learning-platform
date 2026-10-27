@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
+import { cdnImage } from '@/lib/cdn-image';
 import { useRouter } from 'expo-router';
 import { AlertCircle, Camera, Clock, CornerUpLeft, FileText, Images, MessagesSquare, Paperclip, Pin, PinOff, Plus, Send, Trash2, Undo2, X } from 'lucide-react-native';
-import { memo, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { AppText, Avatar, BottomSheet, Divider, EmptyState, ErrorState, ListItem, SkeletonList, useToast } from '@/components/ui';
 import { useChatRoom } from '@/hooks/useChatRoom';
@@ -66,7 +67,7 @@ const Bubble = memo(function Bubble({ row, myId, onLongPress, onRetry, onOpenFil
             </AppText>
           ) : (
             <>
-              {m.file_url && isImage ? <Image source={{ uri: m.file_url }} style={{ width: 200, height: 150, borderRadius: 12 }} contentFit="cover" accessibilityLabel={m.file_name ?? 'Ảnh'} /> : null}
+              {m.file_url && isImage ? <Image source={{ uri: cdnImage(m.file_url, 200, 150) ?? m.file_url }} recyclingKey={m.id} cachePolicy="memory-disk" style={{ width: 200, height: 150, borderRadius: 12 }} contentFit="cover" accessibilityLabel={m.file_name ?? 'Ảnh'} /> : null}
               {m.file_url && !isImage ? (
                 <View className="flex-row items-center gap-2">
                   <FileText size={20} color={mine ? colors.onPrimary : colors.primary} />
@@ -190,7 +191,29 @@ export function ChatRoom({ target, readOnly, readOnlyHint }: ChatRoomProps) {
     }
   };
 
-  const openFile = (m: ChatMessage) => router.push(materialHref({ file_url: m.file_url as string, file_name: m.file_name ?? 'Tệp đính kèm' }) as never);
+  const openFile = useCallback((m: ChatMessage) => router.push(materialHref({ file_url: m.file_url as string, file_name: m.file_name ?? 'Tệp đính kèm' }) as never), [router]);
+  // Hàm ổn định + renderItem ổn định: gõ phím / "đang soạn tin" không còn render lại mọi bong bóng (Bubble là memo).
+  const roomSend = room.send;
+  const onLongPress = useCallback((m: ChatMessage) => {
+    haptics.selection();
+    setSelected(m);
+  }, []);
+  const onRetry = useCallback((m: ChatMessage) => void roomSend({ text: m.message, retryOf: m }), [roomSend]);
+  const renderRow = useCallback(
+    ({ item }: { item: ChatRow }) =>
+      item.kind === 'day' ? (
+        <View className="items-center py-2">
+          <View className="rounded-full bg-surface px-3 py-1">
+            <AppText variant="caption" tone="muted">
+              {item.label}
+            </AppText>
+          </View>
+        </View>
+      ) : (
+        <Bubble row={item} myId={myId} onLongPress={onLongPress} onRetry={onRetry} onOpenFile={openFile} />
+      ),
+    [myId, onLongPress, onRetry, openFile],
+  );
 
   return (
     <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
@@ -223,19 +246,7 @@ export function ChatRoom({ target, readOnly, readOnlyHint }: ChatRoomProps) {
           keyExtractor={(row) => row.key}
           contentContainerStyle={{ paddingVertical: 12 }}
           keyboardShouldPersistTaps="handled"
-          renderItem={({ item }) =>
-            item.kind === 'day' ? (
-              <View className="items-center py-2">
-                <View className="rounded-full bg-surface px-3 py-1">
-                  <AppText variant="caption" tone="muted">
-                    {item.label}
-                  </AppText>
-                </View>
-              </View>
-            ) : (
-              <Bubble row={item} myId={myId} onLongPress={(m) => { haptics.selection(); setSelected(m); }} onRetry={(m) => void room.send({ text: m.message, retryOf: m })} onOpenFile={openFile} />
-            )
-          }
+          renderItem={renderRow}
         />
       )}
 

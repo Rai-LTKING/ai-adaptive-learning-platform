@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { cdnImage } from '@/lib/cdn-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowRight, BookOpen, Users } from 'lucide-react-native';
 import { View } from 'react-native';
@@ -24,7 +25,7 @@ function hash(text: string): number {
 /** Ảnh bìa khóa học; khi thiếu ảnh dùng dải màu + mã môn để vẫn nhận diện được. */
 export function CourseCover({ course, height = 120, radius = 14 }: { course: Pick<Course, 'id' | 'title' | 'thumbnail_url' | 'course_code'>; height?: number; radius?: number }) {
   if (course.thumbnail_url) {
-    return <Image source={{ uri: course.thumbnail_url }} style={{ height, borderRadius: radius, width: '100%' }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />;
+    return <Image source={{ uri: cdnImage(course.thumbnail_url, 480, undefined, 'limit') ?? course.thumbnail_url }} recyclingKey={course.id} cachePolicy="memory-disk" style={{ height, borderRadius: radius, width: '100%' }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />;
   }
   const colors = FALLBACKS[hash(course.id) % FALLBACKS.length];
   return (

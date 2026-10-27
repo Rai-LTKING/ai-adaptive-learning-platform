@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { cdnImage } from '@/lib/cdn-image';
 import { View } from 'react-native';
 import { AppText } from './AppText';
 
@@ -24,7 +25,7 @@ export function Avatar({ name, uri, size = 40, online, rounded }: AvatarProps) {
   return (
     <View style={{ width: size, height: size }} accessibilityLabel={name ? `Ảnh đại diện ${name}` : 'Ảnh đại diện'}>
       {uri ? (
-        <Image source={{ uri }} style={{ width: size, height: size, borderRadius: radius }} contentFit="cover" transition={150} />
+        <Image source={{ uri: cdnImage(uri, size, size) ?? uri }} recyclingKey={uri} cachePolicy="memory-disk" style={{ width: size, height: size, borderRadius: radius }} contentFit="cover" transition={150} />
       ) : (
         <View className="items-center justify-center bg-primary-soft" style={{ width: size, height: size, borderRadius: radius }}>
           <AppText variant={size >= 56 ? 'h2' : 'bodyStrong'} tone="primary" style={size < 32 ? { fontSize: 11, lineHeight: 14 } : undefined}>

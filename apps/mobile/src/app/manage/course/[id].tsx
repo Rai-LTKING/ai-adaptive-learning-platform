@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Archive, Bot, Eye, FileQuestion, GraduationCap, Pencil, Plus, Rocket, Save, Trash2, UserPlus, Users } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, Switch, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton, AppCard, AppInput, AppText, Avatar, Badge, BottomSheet, ConfirmSheet, Divider, EmptyState, ErrorState, Header, IconButton, ListItem, OfflineBanner, ProgressBar, SearchBar, Select, Skeleton, SkeletonList, TopTabs, useDebounced, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
@@ -302,47 +302,59 @@ function StudentsTab({ courseId }: { courseId: string }) {
     onError: (error) => toast(errorMessage(error), 'error'),
   });
 
+  const rows = roster.data ?? [];
+  // Danh sách có thể vài trăm học viên (ảnh đại diện + thanh tiến độ): FlatList chỉ dựng các dòng đang thấy.
   return (
-    <ScrollView contentContainerClassName="gap-3 p-4 pb-12" keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={roster.isRefetching} onRefresh={() => void roster.refetch()} tintColor={colors.primary} />}>
-      <AppCard className="gap-2">
-        <AppText variant="bodyStrong">Thêm học viên bằng mã số</AppText>
-        <View className="flex-row items-end gap-2">
-          <View className="flex-1">
-            <AppInput label="Mã sinh viên" value={code} onChangeText={setCode} keyboardType="number-pad" placeholder="VD: 22695237" />
-          </View>
-          <AppButton label="Thêm" icon={UserPlus} disabled={code.trim().length < 6} loading={add.isPending} onPress={() => add.mutate()} />
-        </View>
-        <AppText variant="caption" tone="muted">
-          Nhập danh sách nhiều sinh viên (CSV) trên bản web.
-        </AppText>
-      </AppCard>
-      <SearchBar value={q} onChangeText={setQ} placeholder="Tên, MSSV hoặc email" label="Tìm học viên" />
-      {roster.isPending ? (
-        <SkeletonList count={4} />
-      ) : roster.isError && !roster.data ? (
-        <ErrorState compact message={errorMessage(roster.error)} onRetry={() => void roster.refetch()} />
-      ) : (roster.data ?? []).length === 0 ? (
-        <EmptyState compact icon={Users} title={search ? 'Không tìm thấy học viên' : 'Chưa có học viên'} body={search ? 'Thử từ khóa khác.' : 'Thêm học viên bằng mã số ở trên.'} />
-      ) : (
-        <AppCard padded={false}>
-          {(roster.data ?? []).map((r, i) => (
-            <View key={r.enrollmentId}>
-              {i ? <Divider inset={68} /> : null}
-              <ListItem
-                left={<Avatar name={r.student.full_name} uri={r.student.avatar_url} size={40} />}
-                title={r.student.full_name}
-                subtitle={`${r.student.student_code ?? 'Chưa có MSSV'} · đã học ${Math.round(r.progressPercentage)}%`}
-                onPress={() => router.push(`/manage/risk/${courseId}/${r.student.id}`)}
-                accessibilityLabel={`${r.student.full_name}, xem nguy cơ và can thiệp`}
-                right={<IconButton icon={Trash2} label={`Xóa ${r.student.full_name} khỏi khóa`} tone="danger" onPress={() => setRemoving(r)} />}
-              />
-              <View className="px-4 pb-3" style={{ paddingLeft: 68 }}>
-                <ProgressBar value={r.progressPercentage} height={4} label={`Tiến độ ${Math.round(r.progressPercentage)}%`} />
+    <>
+      <FlatList
+        data={roster.isPending || (roster.isError && !roster.data) ? [] : rows}
+        keyExtractor={(r) => r.enrollmentId}
+        contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={roster.isRefetching} onRefresh={() => void roster.refetch()} tintColor={colors.primary} />}
+        ListHeaderComponent={
+          <View className="gap-3 pb-3">
+          <AppCard className="gap-2">
+            <AppText variant="bodyStrong">Thêm học viên bằng mã số</AppText>
+            <View className="flex-row items-end gap-2">
+              <View className="flex-1">
+                <AppInput label="Mã sinh viên" value={code} onChangeText={setCode} keyboardType="number-pad" placeholder="VD: 22695237" />
               </View>
+              <AppButton label="Thêm" icon={UserPlus} disabled={code.trim().length < 6} loading={add.isPending} onPress={() => add.mutate()} />
             </View>
-          ))}
-        </AppCard>
-      )}
+            <AppText variant="caption" tone="muted">
+              Nhập danh sách nhiều sinh viên (CSV) trên bản web.
+            </AppText>
+          </AppCard>
+          <SearchBar value={q} onChangeText={setQ} placeholder="Tên, MSSV hoặc email" label="Tìm học viên" />
+          </View>
+        }
+        ListEmptyComponent={
+          roster.isPending ? (
+            <SkeletonList count={4} />
+          ) : roster.isError && !roster.data ? (
+            <ErrorState compact message={errorMessage(roster.error)} onRetry={() => void roster.refetch()} />
+          ) : (
+            <EmptyState compact icon={Users} title={search ? 'Không tìm thấy học viên' : 'Chưa có học viên'} body={search ? 'Thử từ khóa khác.' : 'Thêm học viên bằng mã số ở trên.'} />
+          )
+        }
+        renderItem={({ item: r, index: i }) => (
+          <View className={`border-x border-border bg-surface ${i === 0 ? 'rounded-t-card border-t' : ''} ${i === rows.length - 1 ? 'rounded-b-card border-b' : ''}`}>
+            {i ? <Divider inset={68} /> : null}
+            <ListItem
+              left={<Avatar name={r.student.full_name} uri={r.student.avatar_url} size={40} />}
+              title={r.student.full_name}
+              subtitle={`${r.student.student_code ?? 'Chưa có MSSV'} · đã học ${Math.round(r.progressPercentage)}%`}
+              onPress={() => router.push(`/manage/risk/${courseId}/${r.student.id}`)}
+              accessibilityLabel={`${r.student.full_name}, xem nguy cơ và can thiệp`}
+              right={<IconButton icon={Trash2} label={`Xóa ${r.student.full_name} khỏi khóa`} tone="danger" onPress={() => setRemoving(r)} />}
+            />
+            <View className="px-4 pb-3" style={{ paddingLeft: 68 }}>
+              <ProgressBar value={r.progressPercentage} height={4} label={`Tiến độ ${Math.round(r.progressPercentage)}%`} />
+            </View>
+          </View>
+        )}
+      />
       <ConfirmSheet
         visible={!!removing}
         title="Xóa học viên khỏi khóa?"
@@ -354,7 +366,7 @@ function StudentsTab({ courseId }: { courseId: string }) {
         onCancel={() => setRemoving(null)}
         onConfirm={() => removing && remove.mutate(removing.student.id)}
       />
-    </ScrollView>
+    </>
   );
 }
 

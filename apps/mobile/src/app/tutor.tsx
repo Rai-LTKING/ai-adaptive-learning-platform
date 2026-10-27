@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createBatcher } from '@/lib/frame-batch';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Bot, FileText, History, Lock, MessageSquarePlus, Send, Sparkles, Square, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -97,6 +98,7 @@ export default function TutorScreen() {
     else if (source.lesson_id) router.push(`/lesson/${source.lesson_id}?courseId=${courseId}`);
   };
 
+  const batchRef = useRef<ReturnType<typeof createBatcher<PendingAnswer>> | null>(null);
   const ask = async (questionText: string) => {
     const question = questionText.trim();
     if (!question || !courseId || busy) return;
@@ -114,15 +116,23 @@ export default function TutorScreen() {
         id = created.id;
         setConversationId(id);
       }
+      // Gộp các token đến dồn dập thành ~16 lần cập nhật/giây (ít render & phân tích Markdown hơn).
+      const batch = createBatcher(setPending);
+      batchRef.current = batch;
       await tutorService.stream(
         id,
         { question, lesson_id: params.lessonId ?? null },
         (event) => {
           state = reduceTutorEvent(state, event);
-          setPending(state);
+          if (event.event === 'token') batch.push(state);
+          else {
+            batch.push(state);
+            batch.flush();
+          }
         },
         controller.signal,
       );
+      batch.flush();
       setLocal((list) => [...list, pendingToMessage(state, new Date().toISOString())]);
       setPending(null);
       void queryClient.invalidateQueries({ queryKey: qk.tutorConversations(courseId) });
@@ -137,6 +147,8 @@ export default function TutorScreen() {
       setPending({ ...state, stage: 'error', error: message });
       if (error instanceof ApiError && (error.status === 423 || error.status === 403 || error.status === 429)) void status.refetch();
     } finally {
+      batchRef.current?.flush();
+      batchRef.current = null;
       abortRef.current = null;
     }
   };
@@ -223,7 +235,7 @@ export default function TutorScreen() {
           keyExtractor={(m) => m.id}
           renderItem={renderMessage}
           contentContainerStyle={{ padding: 16, gap: 16, flexGrow: 1 }}
-          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: !pending })}
           ListEmptyComponent={
             thread.isPending && conversationId ? (
               <SkeletonList count={2} withMedia={false} />

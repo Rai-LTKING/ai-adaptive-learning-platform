@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CheckCircle2, ChevronDown, ChevronUp, FileText, FileQuestion, MonitorX } from 'lucide-react-native';
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, View } from 'react-native';
 import { QuestionContent } from '@/components/quiz/QuestionContent';
 import { AppButton, AppCard, AppInput, AppText, Avatar, Badge, EmptyState, QueryView, Screen, SegmentedControl, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
@@ -32,7 +32,10 @@ export default function QuizGradingScreen() {
   const [filter, setFilter] = useState<Filter>('pending');
   const [open, setOpen] = useState<string | null>(null);
   const query = useQuery({ queryKey: qk.quizReview(id), queryFn: () => teachingService.quizReview(id) });
-  const attempts = (query.data?.attempts ?? []).filter((a) => filter === 'all' || partitionAttemptAnswers(a.answers).needsGrading.length > 0);
+  // Phân loại câu trả lời một lần cho mỗi lượt làm (dùng cho huy hiệu, bộ lọc và danh sách).
+  const partitioned = useMemo(() => (query.data?.attempts ?? []).map((attempt) => ({ attempt, parts: partitionAttemptAnswers(attempt.answers) })), [query.data]);
+  const pendingCount = useMemo(() => partitioned.filter((p) => p.parts.needsGrading.length > 0).length, [partitioned]);
+  const attempts = useMemo(() => partitioned.filter((p) => filter === 'all' || p.parts.needsGrading.length > 0), [partitioned, filter]);
 
   return (
     <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -40,7 +43,7 @@ export default function QuizGradingScreen() {
         <View className="mb-3 border-b border-border px-4 pb-3">
           <SegmentedControl
             segments={[
-              { value: 'pending' as const, label: 'Chờ chấm', badge: (query.data?.attempts ?? []).filter((a) => partitionAttemptAnswers(a.answers).needsGrading.length > 0).length },
+              { value: 'pending' as const, label: 'Chờ chấm', badge: pendingCount },
               { value: 'all' as const, label: 'Tất cả lượt làm', badge: query.data?.attempts.length },
             ]}
             value={filter}
@@ -49,10 +52,14 @@ export default function QuizGradingScreen() {
         </View>
         <QueryView query={query} isEmpty={(d) => d.attempts.length === 0} empty={{ icon: FileQuestion, title: 'Chưa có lượt làm bài', body: 'Lượt nộp của sinh viên sẽ hiện ở đây.' }}>
           {() => (
-            <ScrollView contentContainerClassName="gap-3 px-4 pb-12" keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.primary} />}>
-              {attempts.length === 0 ? <EmptyState compact icon={CheckCircle2} tone="success" title="Đã chấm hết" body='Xem lại ở mục "Tất cả lượt làm".' /> : null}
-              {attempts.map((attempt) => {
-                const parts = partitionAttemptAnswers(attempt.answers);
+            <FlatList
+              data={attempts}
+              keyExtractor={(item) => item.attempt.id}
+              contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingBottom: 48 }}
+              keyboardShouldPersistTaps="handled"
+              refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.primary} />}
+              ListEmptyComponent={<EmptyState compact icon={CheckCircle2} tone="success" title="Đã chấm hết" body='Xem lại ở mục "Tất cả lượt làm".' />}
+              renderItem={({ item: { attempt, parts } }) => {
                 const expanded = open === attempt.id;
                 const status = STATUS_META[attempt.status];
                 return (
@@ -88,8 +95,8 @@ export default function QuizGradingScreen() {
                     ) : null}
                   </AppCard>
                 );
-              })}
-            </ScrollView>
+              }}
+            />
           )}
         </QueryView>
       </Screen>
@@ -114,6 +121,7 @@ function AnswerGrader({ quizId, attemptId, answer, number }: { quizId: string; a
       haptics.success();
       toast(`Đã lưu điểm câu ${number}`, 'success');
       void queryClient.invalidateQueries({ queryKey: qk.quizReview(quizId) });
+      void queryClient.invalidateQueries({ queryKey: ['grading-queue'] });
     },
     onError: (e) => toast(errorMessage(e), 'error'),
   });

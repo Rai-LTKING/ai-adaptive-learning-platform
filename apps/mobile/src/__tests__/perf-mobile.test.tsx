@@ -119,3 +119,38 @@ describe('query policy', () => {
     expect(policy.pollInterval(60_000, { focused: true, realtimeOnline: true, coveredByRealtime: false })).toBe(60_000);
   });
 });
+
+describe('tutor token batching', () => {
+  it('applies only the latest state once per interval and flushes on demand', () => {
+    jest.useFakeTimers();
+    const { createBatcher } = require('@/lib/frame-batch') as typeof import('@/lib/frame-batch');
+    const applied: string[] = [];
+    const batch = createBatcher<string>((v) => applied.push(v), 60);
+    for (const token of ['X', 'Xi', 'Xin', 'Xin c', 'Xin chào']) batch.push(token);
+    expect(applied).toEqual([]);
+    jest.advanceTimersByTime(60);
+    expect(applied).toEqual(['Xin chào']);
+    batch.push('Xin chào bạn');
+    batch.flush();
+    expect(applied).toEqual(['Xin chào', 'Xin chào bạn']);
+    jest.advanceTimersByTime(60);
+    expect(applied).toHaveLength(2);
+    jest.useRealTimers();
+  });
+});
+
+describe('cloudinary image sizing', () => {
+  const { cdnImage } = require('@/lib/cdn-image') as typeof import('@/lib/cdn-image');
+  const base = 'https://res.cloudinary.com/demo/image/upload';
+
+  it('inserts a sized, auto-format transformation for Cloudinary uploads', () => {
+    expect(cdnImage(`${base}/v1712345678/lms/avatar.jpg`, 40, 40, 'fill', 3)).toBe(`${base}/c_fill,w_120,h_120,f_auto,q_auto/v1712345678/lms/avatar.jpg`);
+    expect(cdnImage(`${base}/lms/cover.png`, 480, undefined, 'limit', 2)).toBe(`${base}/c_limit,w_960,f_auto,q_auto/lms/cover.png`);
+  });
+
+  it('leaves other hosts, existing transformations and empty values alone', () => {
+    expect(cdnImage('https://example.com/a.jpg', 40)).toBe('https://example.com/a.jpg');
+    expect(cdnImage(`${base}/w_300,c_fill/v1/a.jpg`, 40)).toBe(`${base}/w_300,c_fill/v1/a.jpg`);
+    expect(cdnImage(null, 40)).toBeNull();
+  });
+});

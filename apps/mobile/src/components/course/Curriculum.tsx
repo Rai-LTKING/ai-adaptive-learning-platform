@@ -1,5 +1,5 @@
 import { CheckCircle2, ChevronDown, ChevronUp, Circle, ClipboardList, FileQuestion, FileText, Lock, PlayCircle } from 'lucide-react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, Badge } from '@/components/ui';
 import { lessonState, type LessonState } from '@/lib/course-progress';
@@ -28,7 +28,21 @@ const STATE_LABEL: Record<LessonState, string> = { done: 'Đã hoàn thành', cu
 export function Curriculum({ lessons, materials, quizzes, assignments, enrolled, completed, currentId, onOpenLesson, onOpenQuiz, onOpenMaterial, onOpenAssignment, onLocked }: CurriculumProps) {
   const { colors } = useTheme();
   const [expanded, setExpanded] = useState<string | null>(currentId);
-  const sorted = [...lessons].sort((a, b) => a.order_index - b.order_index);
+  const sorted = useMemo(() => [...lessons].sort((a, b) => a.order_index - b.order_index), [lessons]);
+  // Gom tài liệu / quiz / bài tập theo bài một lần (trước đây lọc lại cả ba danh sách cho từng bài mỗi lần render).
+  const byLesson = useMemo(() => {
+    const group = <T extends { lesson_id?: string | null }>(items: T[]) => {
+      const map = new Map<string, T[]>();
+      for (const item of items) {
+        if (!item.lesson_id) continue;
+        const list = map.get(item.lesson_id);
+        if (list) list.push(item);
+        else map.set(item.lesson_id, [item]);
+      }
+      return map;
+    };
+    return { materials: group(materials), quizzes: group(quizzes), assignments: group(assignments) };
+  }, [materials, quizzes, assignments]);
 
   const doneCount = sorted.filter((l) => completed.has(l.id)).length;
 
@@ -46,9 +60,10 @@ export function Curriculum({ lessons, materials, quizzes, assignments, enrolled,
       </View>
       {sorted.map((lesson, index) => {
         const state = lessonState(lesson, { enrolled, completed, currentId });
-        const lessonQuizzes = [...(lesson.quizzes ?? []), ...quizzes.filter((q) => q.lesson_id === lesson.id && !(lesson.quizzes ?? []).some((lq) => lq.id === q.id))];
-        const lessonMaterials = materials.filter((m) => m.lesson_id === lesson.id);
-        const lessonAssignments = assignments.filter((a) => a.lesson_id === lesson.id);
+        const own = lesson.quizzes ?? [];
+        const lessonQuizzes = [...own, ...(byLesson.quizzes.get(lesson.id) ?? []).filter((q) => !own.some((lq) => lq.id === q.id))];
+        const lessonMaterials = byLesson.materials.get(lesson.id) ?? [];
+        const lessonAssignments = byLesson.assignments.get(lesson.id) ?? [];
         const children = lessonQuizzes.length + lessonMaterials.length + lessonAssignments.length;
         const isOpen = expanded === lesson.id;
         const icon =
