@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Image } from 'expo-image';
 import { ScrollView, View } from 'react-native';
 import { AppText } from '@/components/ui';
@@ -14,7 +15,7 @@ export function contentBlocks(content: string, blocks: unknown): ContentBlock[] 
 }
 
 /** Hiển thị đề bài: văn bản, ảnh minh họa (chạm giữ để xem lớn ở renderer), khối mã. */
-export function QuestionContent({ content, blocks }: { content: string; blocks?: unknown }) {
+export const QuestionContent = memo(function QuestionContent({ content, blocks }: { content: string; blocks?: unknown }) {
   return (
     <View className="gap-3">
       {contentBlocks(content, blocks).map((block) =>
@@ -32,4 +33,4 @@ export function QuestionContent({ content, blocks }: { content: string; blocks?:
       )}
     </View>
   );
-}
+});

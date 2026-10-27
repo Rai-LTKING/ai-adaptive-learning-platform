@@ -2,10 +2,11 @@ import { useEventListener } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Gauge } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { AppText, Chip, ProgressBar, useToast } from '@/components/ui';
-import { HEARTBEAT_MS, resumePosition, watchedPercent, WatchTracker, youtubeVideoId } from '@/lib/lesson-video';
+import { createHeartbeat, type HeartbeatSource } from '@/lib/heartbeat';
+import { resumePosition, watchedPercent, WatchTracker, youtubeVideoId } from '@/lib/lesson-video';
 import { lessonsService } from '@/services/lessons';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { VideoProgress } from '@/types/domain';
@@ -21,38 +22,20 @@ export interface LessonVideoProps {
   onProgress?: (progress: VideoProgress) => void;
 }
 
-/** Gửi heartbeat 8s/lần, gửi bù khi lỗi và khi rời màn hình / app vào nền. */
-function useHeartbeat(lessonId: string, tracker: WatchTracker, getPosition: () => { position: number; duration: number }, enabled: boolean, onProgress?: (p: VideoProgress) => void) {
-  const sending = useRef(false);
-  const flush = useCallback(async () => {
-    if (!enabled || sending.current) return;
-    const { position, duration } = getPosition();
-    if (!(duration > 0)) return;
-    const delta = tracker.take();
-    if (delta <= 0) return;
-    sending.current = true;
-    try {
-      const progress = await lessonsService.heartbeat(lessonId, { watched_delta: delta, position, duration });
-      onProgress?.(progress);
-    } catch {
-      tracker.restore(delta);
-    } finally {
-      sending.current = false;
-    }
-  }, [enabled, getPosition, lessonId, onProgress, tracker]);
-
+/**
+ * Heartbeat của trình phát. `getPosition`/`onProgress` đổi mỗi lần render (phản hồi heartbeat làm màn bài học render
+ * lại); trước đây chúng nằm trong deps nên effect chạy lại, cleanup gửi ngay và đặt lại đồng hồ — request bắn liên
+ * tục thay vì 8s/lần. Giờ đọc qua ref, effect chỉ phụ thuộc bài học và cờ bật/tắt.
+ */
+export function useHeartbeat(lessonId: string, tracker: WatchTracker, getPosition: () => { position: number; duration: number }, enabled: boolean, onProgress?: (p: VideoProgress) => void) {
+  const latest = useRef<HeartbeatSource>({ getPosition, onProgress, tracker });
+  latest.current = { getPosition, onProgress, tracker };
   useEffect(() => {
     if (!enabled) return undefined;
-    const timer = setInterval(() => void flush(), HEARTBEAT_MS);
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') void flush();
-    });
-    return () => {
-      clearInterval(timer);
-      sub.remove();
-      void flush();
-    };
-  }, [enabled, flush]);
+    const heartbeat = createHeartbeat(lessonId, () => latest.current, lessonsService.heartbeat);
+    heartbeat.start();
+    return heartbeat.stop;
+  }, [enabled, lessonId]);
 }
 
 function ProgressLine({ progress }: { progress: VideoProgress | null }) {
@@ -111,6 +94,10 @@ function NativeVideo({ lessonId, url, progress, track, onProgress }: LessonVideo
   );
 }
 
+/**
+ * Đọc vị trí YouTube mỗi 0,5s: ở tốc độ 2× mỗi lần đo cách nhau 1s video, vẫn dưới ngưỡng 1,5s phân biệt
+ * phát bình thường với tua (MAX_NATURAL_STEP_SECONDS); đo thưa hơn sẽ khiến xem 2× bị coi là tua và bị kéo lại.
+ */
 function youtubeHtml(videoId: string, start: number): string {
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#000;height:100%}#p{width:100%;height:100%}</style></head><body><div id="p"></div>
 <script src="https://www.youtube.com/iframe_api"></script>
@@ -200,10 +187,12 @@ function SpeedRow({ rate, onChange }: { rate: number; onChange: (rate: number) =
 /** Trình phát video bài học: Cloudinary/mp4 dùng expo-video, YouTube dùng IFrame API trong WebView. */
 export function LessonVideo(props: LessonVideoProps) {
   const [progress, setProgress] = useState<VideoProgress | null>(props.progress);
-  const handle = (next: VideoProgress) => {
+  const onProgressRef = useRef(props.onProgress);
+  onProgressRef.current = props.onProgress;
+  const handle = useCallback((next: VideoProgress) => {
     setProgress(next);
-    props.onProgress?.(next);
-  };
+    onProgressRef.current?.(next);
+  }, []);
   const isYouTube = !!youtubeVideoId(props.url);
   return (
     <View>

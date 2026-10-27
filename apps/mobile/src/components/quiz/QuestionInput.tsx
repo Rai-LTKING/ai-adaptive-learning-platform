@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { QUESTION_TYPE_LABELS } from '@khoaluanlms/quiz-domain';
 import { Info } from 'lucide-react-native';
 import { View } from 'react-native';
@@ -14,7 +15,7 @@ export function typeLabel(type: string): string {
 }
 
 /** Chọn renderer theo loại câu hỏi của @khoaluanlms/quiz-domain. */
-export function QuestionInput(props: RendererProps) {
+export const QuestionInput = memo(function QuestionInput(props: RendererProps) {
   const { colors } = useTheme();
   switch (questionType(props.question)) {
     case 'SINGLE_CHOICE':
@@ -59,7 +60,7 @@ export function QuestionInput(props: RendererProps) {
         </View>
       );
   }
-}
+});
 
 /** Gợi ý ngắn cách trả lời theo loại câu (hiện ở đầu khung "Câu trả lời của bạn"). */
 export function answerHint(type: string): string {

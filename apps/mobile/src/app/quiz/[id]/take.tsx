@@ -1,20 +1,22 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Check, ChevronLeft, ChevronRight, CloudOff, Flag, Grid3x3, Send, ShieldAlert, Timer, X } from 'lucide-react-native';
+import { Check, ChevronLeft, ChevronRight, CloudOff, Flag, Grid3x3, Send, ShieldAlert, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QuestionContent } from '@/components/quiz/QuestionContent';
+import { QuestionStrip } from '@/components/quiz/QuestionStrip';
+import { QuizTimer } from '@/components/quiz/QuizTimer';
 import { answerHint, QuestionInput, typeLabel } from '@/components/quiz/QuestionInput';
 import { AppButton, AppCard, AppText, Badge, BottomSheet, ConfirmSheet, ErrorState, IconButton, OfflineBanner, ProgressBar, Skeleton, StickyFooter, StillMotion, useIsOffline, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { haptics } from '@/lib/haptics';
-import { countUnanswered, formatRemaining, isAnswered, remainingSeconds, toAnswerPayload } from '@/lib/quiz-answer';
+import { countUnanswered, isAnswered, toAnswerPayload } from '@/lib/quiz-answer';
 import { integrityStatusLabel, LeaveMonitor, remainingLeavesBeforeSubmit, formatAwayDuration } from '@/lib/quiz-integrity';
 import { qk } from '@/lib/query-keys';
 import { quizzesService } from '@/services/quizzes';
-import { useQuizDrafts } from '@/stores/quiz-draft';
+import { dirtySnapshot, useQuizDrafts } from '@/stores/quiz-draft';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import type { AnswerValue } from '@/types/quiz';
@@ -40,8 +42,8 @@ function TakeQuizScreenBody() {
         const active = info.my_attempts.find((a) => a.status === 'IN_PROGRESS');
         if (active && info.questions.length) return { attempt: active, questions: info.questions, title: info.title, timeLimit: info.time_limit, maxLeaves: info.max_tab_switches };
       }
-      const info = await quizzesService.detail(quizId);
-      const started = await quizzesService.start(quizId);
+      // Song song: chi tiết đề và bắt đầu lượt làm không phụ thuộc nhau.
+      const [info, started] = await Promise.all([quizzesService.detail(quizId), quizzesService.start(quizId)]);
       return { ...started, title: info.title, timeLimit: info.time_limit, maxLeaves: info.max_tab_switches };
     },
     staleTime: Infinity,
@@ -60,30 +62,25 @@ function TakeQuizScreenBody() {
   const markSaved = useQuizDrafts((s) => s.markSaved);
   const finish = useQuizDrafts((s) => s.finish);
 
-  const [now, setNow] = useState(Date.now());
   const [palette, setPalette] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [exitConfirm, setExitConfirm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [leaveInfo, setLeaveInfo] = useState<{ count: number; max: number; awayMs: number } | null>(null);
-  const warned = useRef(false);
   const submittedRef = useRef(false);
 
   useEffect(() => {
     if (attemptId && session.data) begin(attemptId, { quizId, courseId: courseId ?? null, title: session.data.title });
   }, [attemptId, begin, courseId, quizId, session.data]);
 
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
   const index = Math.min(draft?.index ?? 0, Math.max(0, questions.length - 1));
   const question = questions[index];
-  const answers = draft?.answers ?? {};
-  const remaining = session.data ? remainingSeconds(session.data.attempt.started_at, session.data.timeLimit, now) : null;
-  const unanswered = countUnanswered(questions, answers);
+  const answers = useMemo(() => draft?.answers ?? {}, [draft?.answers]);
+  const unanswered = useMemo(() => countUnanswered(questions, answers), [questions, answers]);
   const answeredCount = questions.length - unanswered;
+  const answeredSet = useMemo(() => new Set(questions.filter((q) => isAnswered(q, answers[q.id])).map((q) => q.id)), [questions, answers]);
+  const questionIds = useMemo(() => questions.map((q) => q.id), [questions]);
+  const flags = useMemo(() => draft?.flags ?? [], [draft?.flags]);
 
   const submit = useCallback(
     async (reason: 'manual' | 'timeout') => {
@@ -108,34 +105,32 @@ function TakeQuizScreenBody() {
     [attemptId, courseId, finish, queryClient, quizId, router, toast],
   );
 
-  // Đồng hồ: cảnh báo khi còn 2 phút, hết giờ thì tự nộp.
-  useEffect(() => {
-    if (remaining === null || !attemptId) return;
-    if (remaining <= 120 && remaining > 0 && !warned.current) {
-      warned.current = true;
-      haptics.warning();
-      toast('Còn 2 phút làm bài', 'warning');
-    }
-    if (remaining === 0) void submit('timeout');
-  }, [remaining, attemptId, submit, toast]);
+  // Đồng hồ (QuizTimer tự đếm từng giây): cảnh báo khi còn 2 phút, hết giờ thì tự nộp.
+  const onLowTime = useCallback(() => {
+    haptics.warning();
+    toast('Còn 2 phút làm bài', 'warning');
+  }, [toast]);
+  const onExpire = useCallback(() => void submit('timeout'), [submit]);
 
-  // Tự lưu lên máy chủ 700ms sau lần sửa cuối; mất mạng thì chờ có mạng rồi gửi bù.
-  const dirtyKey = draft?.dirty.join(',') ?? '';
+  // Tự lưu lên máy chủ 700ms sau lần sửa CUỐI (debounce theo thời điểm sửa, không theo tập câu dirty — gõ liên tục
+  // trong một câu tự luận không còn lưu mỗi 0,7s). Câu bị sửa tiếp trong lúc gửi vẫn giữ "dirty" để gửi lần sau.
+  const lastEdit = draft?.dirty.length ? draft.updatedAt : 0;
   useEffect(() => {
-    if (!attemptId || !dirtyKey || offline) return undefined;
+    if (!attemptId || !lastEdit || offline) return undefined;
     const timer = setTimeout(async () => {
       const current = useQuizDrafts.getState().drafts[attemptId];
       if (!current?.dirty.length) return;
-      const ids = [...current.dirty];
+      const snapshot = dirtySnapshot(current);
+      const ids = Object.keys(snapshot);
       try {
         await quizzesService.saveAnswers(attemptId, ids.filter((qid) => current.answers[qid]).map((qid) => ({ questionId: qid, answer: current.answers[qid] })));
-        markSaved(attemptId, ids);
+        markSaved(attemptId, snapshot);
       } catch {
         // giữ "dirty" để thử lại lần sau
       }
     }, AUTOSAVE_MS);
     return () => clearTimeout(timer);
-  }, [attemptId, dirtyKey, offline, markSaved]);
+  }, [attemptId, lastEdit, offline, markSaved]);
 
   // Giám sát rời ứng dụng.
   useEffect(() => {
@@ -173,9 +168,13 @@ function TakeQuizScreenBody() {
     }, []),
   );
 
-  const change = (value: AnswerValue | undefined) => attemptId && question && setAnswer(attemptId, question.id, value);
-  const go = (next: number) => attemptId && setIndex(attemptId, Math.max(0, Math.min(questions.length - 1, next)));
-  const lowTime = remaining !== null && remaining <= 120;
+  const questionId = question?.id;
+  const change = useCallback((value: AnswerValue | undefined) => {
+    if (attemptId && questionId) setAnswer(attemptId, questionId, value);
+  }, [attemptId, questionId, setAnswer]);
+  const go = useCallback((next: number) => {
+    if (attemptId) setIndex(attemptId, Math.max(0, Math.min(questions.length - 1, next)));
+  }, [attemptId, questions.length, setIndex]);
 
   if (session.isPending) {
     return (
@@ -217,41 +216,9 @@ function TakeQuizScreenBody() {
               Đã làm {answeredCount}/{questions.length} câu
             </AppText>
           </View>
-          {remaining !== null ? (
-            <View
-              accessibilityRole="timer"
-              accessibilityLabel={`Còn ${formatRemaining(remaining)}`}
-              accessibilityLiveRegion={lowTime ? 'assertive' : 'none'}
-              className={`mr-2 flex-row items-center gap-1.5 rounded-xl px-3 py-2 ${lowTime ? 'bg-danger' : 'bg-primary-soft'}`}
-            >
-              <Timer size={16} color={lowTime ? '#FFFFFF' : colors.primary} />
-              <AppText variant="bodyStrong" tone={lowTime ? 'white' : 'primary'} style={{ fontVariant: ['tabular-nums'] }}>
-                {formatRemaining(remaining)}
-              </AppText>
-            </View>
-          ) : null}
+          <QuizTimer startedAt={session.data.attempt.started_at} timeLimit={session.data.timeLimit} onLowTime={onLowTime} onExpire={onExpire} />
         </View>
-        {/* Dải số câu: chạm để chuyển câu; màu cho biết đã làm / đang xem / đánh dấu. */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 10, gap: 8 }}>
-          {questions.map((q, i) => {
-            const done = isAnswered(q, answers[q.id]);
-            const flag = draft?.flags.includes(q.id);
-            const current = i === index;
-            return (
-              <Pressable
-                key={q.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Đến câu ${i + 1}${done ? ', đã làm' : ', chưa làm'}${flag ? ', đã đánh dấu' : ''}`}
-                onPress={() => go(i)}
-                className={`h-9 w-9 items-center justify-center rounded-xl ${current ? 'bg-ink' : done ? 'bg-primary-soft' : 'bg-subtle'} ${flag && !current ? 'border-2 border-warning' : ''}`}
-              >
-                <AppText variant="caption" tone={current ? 'onInk' : done ? 'primary' : 'fg2'} style={{ fontFamily: fonts.bold }}>
-                  {i + 1}
-                </AppText>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        <QuestionStrip ids={questionIds} answered={answeredSet} flags={flags} index={index} onGo={go} />
         <ProgressBar value={(answeredCount / questions.length) * 100} height={3} label="Tiến độ làm bài" />
       </View>
       <OfflineBanner />
