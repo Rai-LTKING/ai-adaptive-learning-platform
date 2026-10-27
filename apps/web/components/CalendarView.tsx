@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
+import { safeHref } from '../lib/safe-href';
 import { useRouter } from 'next/navigation';
 import { fetchApi } from '../lib/api';
 import { quizOverviewHref } from '../lib/course-quiz-status';
@@ -504,7 +505,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
     if (meetingUrl) {
       return (
         <a
-          href={meetingUrl}
+          href={safeHref(meetingUrl)}
           target="_blank"
           rel="noopener noreferrer"
           className={`px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 ${isMini ? 'text-xs' : 'text-xs'}`}

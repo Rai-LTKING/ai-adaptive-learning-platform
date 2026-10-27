@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { safeHref } from '../lib/safe-href';
 import { AlertCircle, CheckCircle2, ChevronRight, ExternalLink, Loader2, Save, ShieldAlert, UserRound, X, XCircle } from 'lucide-react';
 import { fetchApi } from '../lib/api';
 import {
@@ -218,7 +219,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
 
     if (answer.question.type === 'FILE_UPLOAD') {
       return fileUrl ? (
-        <a href={fileUrl} target="_blank" rel="noreferrer" className="inline-flex gap-1 text-indigo-600 font-bold">
+        <a href={safeHref(fileUrl)} target="_blank" rel="noreferrer" className="inline-flex gap-1 text-indigo-600 font-bold">
           {fileName || 'Mở file bài làm'} <ExternalLink className="w-3.5 h-3.5" />
         </a>
       ) : <span className="text-slate-500">Không có file</span>;

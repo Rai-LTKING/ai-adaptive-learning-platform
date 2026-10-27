@@ -236,3 +236,24 @@ guarded('forgot password answers the same whether or not the email exists', asyn
   assert.match(res.json.message, /Nếu .* thuộc một tài khoản/);
   await clearRateLimits('otp-send', 'otp-send-ip');
 });
+
+guarded('lesson HTML is sanitised and non-http links are rejected', async () => {
+  const instructor = await login('giangvien@lms.edu.vn', 'Giangvien@123456');
+  const token = instructor.data.accessToken;
+  const courseId = (await call('GET', '/api/courses/instructor/my-created', { token })).json.data.courses[0].id;
+  const badVideo = await call('POST', `/api/lessons/course/${courseId}`, { token, body: { title: 'Bài XSS', video_url: 'javascript:alert(1)' } });
+  assert.equal(badVideo.status, 400);
+  const created = await call('POST', `/api/lessons/course/${courseId}`, {
+    token,
+    body: { title: 'Bài kiểm tra làm sạch', order_index: 999, content: '<h2>Ok</h2><script>alert(1)</script><img src="x" onerror="alert(1)"><a href="javascript:alert(1)">x</a>' },
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.json));
+  const lessonId = created.json.data.lesson.id;
+  try {
+    const read = await call('GET', `/api/lessons/${lessonId}`, { token });
+    assert.match(read.json.data.lesson.content, /<h2>Ok<\/h2>/);
+    assert.doesNotMatch(read.json.data.lesson.content, /script|onerror|javascript:/i);
+  } finally {
+    await call('DELETE', `/api/lessons/${lessonId}`, { token });
+  }
+});

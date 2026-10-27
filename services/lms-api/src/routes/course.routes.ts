@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { httpUrl } from '../modules/security/html';
 import { CATALOG_TTL_SECONDS, catalogListKey, catalogVersion } from '../modules/cache/catalog-cache';
 import { cached } from '../services/redis.service';
 import { z } from 'zod';
@@ -354,7 +355,7 @@ router.post('/:id/materials', authenticateToken, requireRole([Role.INSTRUCTOR, R
     const { id } = req.params;
     const materialSchema = z.object({
       file_name: z.string().min(1, 'Tên tài liệu không được để trống'),
-      file_url: z.string().url('Đường dẫn tập tin không hợp lệ'),
+      file_url: httpUrl('Đường dẫn tập tin phải bắt đầu bằng http:// hoặc https://'),
       file_type: z.string().default('document'),
       lesson_id: z.string().uuid().optional().nullable()
     });

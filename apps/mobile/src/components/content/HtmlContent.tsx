@@ -6,6 +6,23 @@ import { Skeleton } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { Palette } from '@/theme/tokens';
 
+/**
+ * Lớp lọc thứ hai (máy chủ đã làm sạch khi lưu và khi trả về): bỏ script, thẻ nhúng lạ, sự kiện on* và
+ * liên kết javascript:/data: trước khi đưa vào WebView có bật JavaScript.
+ */
+export function stripUnsafeHtml(html: string): string {
+  return html
+    .replace(/<\s*(script|style|object|embed|form)\b[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+    .replace(/<\s*\/?\s*(script|style|object|embed|form|link|meta|base)\b[^>]*>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src|xlink:href|action)\s*=\s*(["'])\s*(?:javascript|data|vbscript):[^"']*\2/gi, '$1=$2#$2');
+}
+
+/** Chỉ mở ra ngoài các liên kết web/thư điện tử. */
+export function isOpenableLink(url: string): boolean {
+  return /^(https?:|mailto:)/i.test(url);
+}
+
 /** Bài có công thức toán (KaTeX) thì mới tải KaTeX từ CDN. */
 export function hasMath(html: string): boolean {
   return /\\\(|\\\[|\$\$/.test(html);
@@ -24,7 +41,7 @@ export function buildHtmlDocument(body: string, colors: Palette, fontSize = 16):
   code{font-family:Menlo,Consolas,monospace;font-size:.9em}:not(pre)>code{background:${colors.primarySoft};color:${colors.primary};padding:1px 5px;border-radius:6px}
   blockquote{margin:1em 0;padding:.6em 1em;border-left:4px solid ${colors.primary};background:${colors.primarySoft};border-radius:0 10px 10px 0}
   table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}td,th{border:1px solid ${colors.border};padding:6px 10px}
-  </style></head><body><div id="c">${body}</div><script>
+  </style></head><body><div id="c">${stripUnsafeHtml(body)}</div><script>
   function report(){window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(String(document.getElementById('c').scrollHeight));}
   window.addEventListener('load',report);new ResizeObserver(report).observe(document.body);setTimeout(report,300);
   </script></body></html>`;
@@ -57,7 +74,7 @@ export function HtmlContent({ html, fontSize }: { html: string; fontSize?: numbe
         }}
         onShouldStartLoadWithRequest={(request) => {
           if (request.url.startsWith('about:') || request.url.startsWith('data:') || request.navigationType !== 'click') return true;
-          void Linking.openURL(request.url);
+          if (isOpenableLink(request.url)) void Linking.openURL(request.url);
           return false;
         }}
         setSupportMultipleWindows={false}

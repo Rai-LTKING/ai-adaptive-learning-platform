@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import { safeHref } from '../lib/safe-href';
 import { localNowInput } from '../lib/datetime';
 import {
   X,
@@ -531,7 +532,7 @@ export default function CreateAssignmentModal({
                       {attachmentName || 'Tài liệu đính kèm'}
                     </p>
                     <a
-                      href={attachmentUrl}
+                      href={safeHref(attachmentUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-xs text-emerald-700 hover:underline flex items-center gap-1 mt-0.5"

@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { httpUrl } from '../modules/security/html';
 import { z } from 'zod';
 import { Role, SubmissionStatus, EnrollmentStatus } from '@prisma/client';
 import { prisma } from '../prisma';
@@ -23,8 +24,8 @@ const createAssignmentSchema = z.object({
 });
 
 const submitAssignmentSchema = z.object({
-  content: z.string().optional(),
-  file_url: z.string().optional().nullable(),
+  content: z.string().max(50_000).optional(),
+  file_url: httpUrl('Liên kết bài làm phải bắt đầu bằng http:// hoặc https://').optional().nullable().or(z.literal('')),
 });
 
 const gradeSubmissionSchema = z.object({

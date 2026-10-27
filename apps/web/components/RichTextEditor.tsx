@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { sanitizeLessonHtml } from '../lib/safe-html';
 import { createPortal } from 'react-dom';
 import {
   Bold,
@@ -192,8 +193,9 @@ export default function RichTextEditor({
   useEffect(() => {
     if (editorRef.current && !showSource) {
       const formatted = formatInitialContent(value);
+      // So sánh với giá trị gốc (giá trị đến từ chính trình soạn khi gõ) để không reset con trỏ; chỉ làm sạch khi nạp.
       if (editorRef.current.innerHTML !== formatted) {
-        editorRef.current.innerHTML = formatted;
+        editorRef.current.innerHTML = sanitizeLessonHtml(formatted);
       }
       updateStats();
     }

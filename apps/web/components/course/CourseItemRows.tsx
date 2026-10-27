@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { safeHref } from '../../lib/safe-href';
 import Link from 'next/link';
 import { trackClientEvent } from '../../lib/learning-tracker';
 import {
@@ -137,7 +138,7 @@ export function MaterialRow({ material, courseId, canManage, lessons = [], onLin
         <Icon className="w-4 h-4" />
       </span>
       <div className="min-w-0 flex-1">
-        <a href={material.file_url} target="_blank" rel="noopener noreferrer" onClick={trackOpen} className="block text-xs font-bold text-slate-900 hover:text-brand-700 truncate" title={material.file_name}>
+        <a href={safeHref(material.file_url)} target="_blank" rel="noopener noreferrer" onClick={trackOpen} className="block text-xs font-bold text-slate-900 hover:text-brand-700 truncate" title={material.file_name}>
           {material.file_name}
         </a>
         <p className="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -157,7 +158,7 @@ export function MaterialRow({ material, courseId, canManage, lessons = [], onLin
       </div>
       <div className="flex items-center gap-1.5 shrink-0">
         <a
-          href={material.file_url}
+          href={safeHref(material.file_url)}
           target="_blank"
           rel="noopener noreferrer"
           onClick={trackOpen}

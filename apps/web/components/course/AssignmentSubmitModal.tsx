@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import { safeHref } from '../../lib/safe-href';
 import { AlertCircle, CalendarClock, ExternalLink, FileText, Info, Loader2, Paperclip, UploadCloud, X } from 'lucide-react';
 import { fetchApi, uploadFileApi } from '../../lib/api';
 import { useModal } from '../../lib/modal-context';
@@ -146,7 +147,7 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
             <div className="space-y-1.5">
               <p className="font-bold text-slate-700">Tài liệu đề bài</p>
               {attachments.map((item) => (
-                <a key={item.url} href={item.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:border-brand-300 hover:bg-brand-50/40 text-brand-700 font-semibold">
+                <a key={item.url} href={safeHref(item.url)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:border-brand-300 hover:bg-brand-50/40 text-brand-700 font-semibold">
                   <Paperclip className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">{item.name || fileNameFromUrl(item.url) || 'Tệp đính kèm'}</span>
                   <ExternalLink className="w-3 h-3 shrink-0 ml-auto" />
@@ -209,7 +210,7 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
                     </div>
                     <div className="min-w-0">
                       <p className="font-bold text-slate-900 truncate">{fileName || 'Tệp bài nộp đã đính kèm'}</p>
-                      <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-emerald-700 hover:underline inline-flex items-center gap-1 mt-0.5">
+                      <a href={safeHref(fileUrl)} target="_blank" rel="noopener noreferrer" className="text-xs text-emerald-700 hover:underline inline-flex items-center gap-1 mt-0.5">
                         <ExternalLink className="w-3 h-3" /> Xem tệp đã tải lên
                       </a>
                     </div>

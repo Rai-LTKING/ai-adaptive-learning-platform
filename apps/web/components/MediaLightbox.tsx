@@ -1,6 +1,7 @@
 'use client';
 
 import { X, Download, FileText } from 'lucide-react';
+import { safeHref } from '../lib/safe-href';
 
 export interface LightboxMedia {
   url: string;
@@ -55,7 +56,7 @@ export default function MediaLightbox({ media, onClose }: MediaLightboxProps) {
               {media.name || 'Tệp đính kèm'}
             </p>
             <a
-              href={media.url}
+              href={safeHref(media.url)}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition"

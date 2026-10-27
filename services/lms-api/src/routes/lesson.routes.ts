@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { httpUrl, isHttpUrl, sanitizeRichHtml } from '../modules/security/html';
 import { z } from 'zod';
 import { Role, EnrollmentStatus } from '@prisma/client';
 import { prisma } from '../prisma';
@@ -22,8 +23,8 @@ const router = Router({ mergeParams: true });
 
 const lessonSchema = z.object({
   title: z.string().min(2, 'Tiêu đề bài học tối thiểu 2 ký tự'),
-  content: z.string().optional(),
-  video_url: z.string().optional().or(z.literal('')),
+  content: z.string().max(2_000_000).optional().transform((value) => (value === undefined ? undefined : sanitizeRichHtml(value))),
+  video_url: httpUrl('Liên kết video phải bắt đầu bằng http:// hoặc https://').optional().or(z.literal('')),
   order_index: z.number().int().default(1),
   is_preview: z.boolean().default(false),
   summary: z.string().optional()
@@ -101,6 +102,8 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
       data: {
         lesson: {
           ...lesson,
+          // Làm sạch cả khi đọc: nội dung cũ lưu trước khi có bộ lọc vẫn an toàn với mọi client.
+          content: sanitizeRichHtml(lesson.content),
           isCompleted,
           video_progress: videoProgress
         }
@@ -344,8 +347,14 @@ router.put('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN])
     const { title, content, video_url, summary, order_index, is_preview } = req.body;
     const updateData: any = {};
     if (title !== undefined) updateData.title = title.trim();
-    if (content !== undefined) updateData.content = content;
-    if (video_url !== undefined) updateData.video_url = video_url ? video_url.trim() : null;
+    if (content !== undefined) updateData.content = sanitizeRichHtml(String(content ?? ''));
+    if (video_url !== undefined) {
+      const trimmedVideo = video_url ? String(video_url).trim() : '';
+      if (trimmedVideo && !isHttpUrl(trimmedVideo)) {
+        return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Liên kết video phải bắt đầu bằng http:// hoặc https://' });
+      }
+      updateData.video_url = trimmedVideo || null;
+    }
     if (summary !== undefined) {
       updateData.summary = summary ? summary.trim() : null;
       // Giảng viên sửa tay tóm tắt: nguồn là MANUAL (tóm tắt AI chỉ được ghi khi duyệt bản nháp ở ai-service).

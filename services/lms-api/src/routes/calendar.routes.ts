@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { httpUrl } from '../modules/security/html';
 import { z } from 'zod';
 import { Role, CalendarEventType, EnrollmentStatus, QuizStatus } from '@prisma/client';
 import { indexAttempts, indexSubmissions, quizAttemptStatus, submissionStatus } from '../modules/calendar/learner-status';
@@ -14,7 +15,7 @@ const createEventSchema = z.object({
   event_type: z.enum(['CLASS_SESSION', 'ASSIGNMENT_DEADLINE', 'QUIZ_DEADLINE', 'COURSE_EVENT']).default('CLASS_SESSION'),
   start_time: z.string().refine((val) => !isNaN(Date.parse(val)), 'Thời gian bắt đầu không hợp lệ'),
   end_time: z.string().refine((val) => !isNaN(Date.parse(val)), 'Thời gian kết thúc không hợp lệ'),
-  meeting_url: z.string().optional().or(z.literal('')),
+  meeting_url: httpUrl('Link phòng học phải bắt đầu bằng http:// hoặc https://').optional().or(z.literal('')),
   location_or_url: z.string().optional().or(z.literal('')),
   is_mandatory: z.boolean().default(false),
 });

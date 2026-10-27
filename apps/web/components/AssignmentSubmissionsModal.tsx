@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { safeHref } from '../lib/safe-href';
 import { 
   X, 
   FileCheck, 
@@ -408,7 +409,7 @@ export default function AssignmentSubmissionsModal({
                           return (
                             <div className="flex items-center gap-2">
                               <a
-                                href={sub.file_url}
+                                href={safeHref(sub.file_url)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="text-brand-600 font-bold hover:underline inline-flex items-center gap-1 max-w-[220px] truncate"

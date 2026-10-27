@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { safeHref } from '../../../lib/safe-href';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '../../../lib/auth-context';
 import { useSocket } from '../../../lib/socket-context';
@@ -2560,7 +2561,7 @@ export default function WorkspaceDetailPage() {
                                 {docTypeLabel(currentType)}
                               </span>
                               <a
-                                href={currentUrl}
+                                href={safeHref(currentUrl)}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-semibold transition"
@@ -2641,7 +2642,7 @@ export default function WorkspaceDetailPage() {
                                   nhúng trực tiếp tại đây.
                                 </p>
                                 <a
-                                  href={currentUrl}
+                                  href={safeHref(currentUrl)}
                                   target="_blank"
                                   rel="noreferrer"
                                   className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold transition"

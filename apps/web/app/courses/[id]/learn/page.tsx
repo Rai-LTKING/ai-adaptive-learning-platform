@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { sanitizeLessonHtml } from '../../../../lib/safe-html';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../../lib/auth-context';
@@ -567,7 +568,7 @@ export default function CourseLearnPage() {
                 <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-8">
                   <h2 className="text-xs font-bold text-slate-500 mb-4">Nội dung bài học</h2>
                   {activeLesson.content ? (
-                    <div className="lesson-rich-body leading-relaxed text-slate-800 text-sm sm:text-base space-y-3" dangerouslySetInnerHTML={{ __html: activeLesson.content }} />
+                    <div className="lesson-rich-body leading-relaxed text-slate-800 text-sm sm:text-base space-y-3" dangerouslySetInnerHTML={{ __html: sanitizeLessonHtml(activeLesson.content) }} />
                   ) : (
                     <p className="text-sm text-slate-500 italic">Nội dung chi tiết của bài học đang được giảng viên hoàn thiện.</p>
                   )}

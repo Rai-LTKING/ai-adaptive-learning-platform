@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { sanitizeLessonHtml } from '../lib/safe-html';
 import { 
   X, 
   PlayCircle, 
@@ -864,7 +865,7 @@ export default function LessonModal({
                   {content ? (
                     <div
                       className="lesson-content-body prose prose-slate max-w-none text-slate-800 text-sm leading-relaxed"
-                      dangerouslySetInnerHTML={{ __html: content }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeLessonHtml(content) }}
                     />
                   ) : (
                     <p className="text-slate-500 italic text-xs">
