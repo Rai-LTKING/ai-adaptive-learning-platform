@@ -17,7 +17,6 @@ import {
   ErrorState,
   Fab,
   HeroBanner,
-  HeroPill,
   HeroStatusCover,
   OfflineBanner,
   ProgressRing,
@@ -30,7 +29,7 @@ import {
   useToast,
 } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
-import { firstName, formatMinutes, greeting, parseServerDate } from '@/lib/format';
+import { firstName, formatMinutes, parseServerDate } from '@/lib/format';
 import { DAILY_GOAL_MINUTES, learningStreak, minutesOn, pickHeroRecommendation } from '@/lib/learning-stats';
 import { qk } from '@/lib/query-keys';
 import { recommendationHref } from '@/lib/recommendations';
@@ -89,14 +88,7 @@ export default function StudentHome() {
           name={user?.full_name}
           avatarUrl={user?.avatar_url}
           overlap={0}
-          pills={
-            <>
-              <HeroPill label="Cổng sinh viên" />
-              {user?.student_code ? <HeroPill mono label={`MSSV: ${user.student_code}`} /> : null}
-            </>
-          }
-          title={`Xin chào, ${firstName(user?.full_name)}! 👋`}
-          subtitle={`${greeting(now)} • Chúc bạn một ngày học tập hiệu quả!`}
+          title={`Xin chào, ${firstName(user?.full_name)}`}
           right={
             <>
               <ThemeToggle onDark />
@@ -114,7 +106,7 @@ export default function StudentHome() {
             <ErrorState message={errorMessage(courses.error)} onRetry={() => void courses.refetch()} retrying={courses.isRefetching} />
           ) : !ready ? (
             <AppCard>
-              <EmptyState icon={Compass} title="Bắt đầu hành trình học" body="Bạn chưa ghi danh khóa học nào. Khám phá danh mục và chọn môn phù hợp." actionLabel="Khám phá khóa học" onAction={() => router.push('/(student)/(tabs)/courses?view=explore')} compact />
+              <EmptyState icon={Compass} title="Bắt đầu hành trình học" body="Ghi danh một khóa để bắt đầu học." actionLabel="Khám phá khóa học" onAction={() => router.push('/(student)/(tabs)/courses?view=explore')} compact />
             </AppCard>
           ) : (
             <>
@@ -131,7 +123,7 @@ export default function StudentHome() {
 
               <ActiveQuizBanner />
 
-              <Section title="Việc nên làm tiếp" subtitle="Lộ trình gợi ý bởi trợ lý học tập AI" icon={Sparkles} tone="violet">
+              <Section title="Việc nên làm tiếp" icon={Sparkles} tone="violet">
                 {recs.isPending ? (
                   <Skeleton height={180} radius={20} />
                 ) : recs.isError ? (
@@ -178,7 +170,7 @@ export default function StudentHome() {
                   ))}
               </Section>
 
-              <Section title="Thói quen học tập" subtitle="Chuỗi ngày học và thời gian hôm nay" icon={Flame} tone="warning">
+              <Section title="Thói quen học tập" icon={Flame} tone="warning">
                 <View className="flex-row gap-3">
                   <View className="flex-1 flex-row items-center gap-3 rounded-xl bg-warning-soft p-3" accessibilityLabel={`Chuỗi ${streak} ngày học liên tục`}>
                     <Flame size={22} color={colors.warning} />
@@ -205,7 +197,7 @@ export default function StudentHome() {
 
               {active.length > 0 ? (
                 <View className="-mx-4 gap-3">
-                  <SectionHeader title="Khóa học đang theo học" subtitle="Tiếp tục từ bài bạn đang học dở" actionLabel="Xem tất cả" onAction={() => router.push('/(student)/(tabs)/courses')} />
+                  <SectionHeader title="Khóa học đang theo học" actionLabel="Xem tất cả" onAction={() => router.push('/(student)/(tabs)/courses')} />
                   <FlatList
                     horizontal
                     data={active}
@@ -217,7 +209,7 @@ export default function StudentHome() {
                 </View>
               ) : null}
 
-              <Section title="Lịch sắp tới" subtitle="Hạn nộp, bài kiểm tra và buổi học trực tuyến" icon={CalendarClock} tone="info" actionLabel="Mở lịch" onAction={() => router.push('/(student)/(tabs)/calendar')} flush>
+              <Section title="Lịch sắp tới" icon={CalendarClock} tone="info" actionLabel="Mở lịch" onAction={() => router.push('/(student)/(tabs)/calendar')} flush>
                 <QueryView
                   query={calendar}
                   compact

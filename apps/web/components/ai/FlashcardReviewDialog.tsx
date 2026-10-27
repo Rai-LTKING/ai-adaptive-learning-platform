@@ -30,7 +30,7 @@ const GRADES: Array<{ grade: Grade; label: string; className: string }> = [
   { grade: 'AGAIN', label: 'Quên', className: 'bg-rose-600 hover:bg-rose-700' },
   { grade: 'HARD', label: 'Khó', className: 'bg-amber-500 hover:bg-amber-600' },
   { grade: 'GOOD', label: 'Nhớ', className: 'bg-emerald-600 hover:bg-emerald-700' },
-  { grade: 'EASY', label: 'Dễ', className: 'bg-sky-600 hover:bg-sky-700' },
+  { grade: 'EASY', label: 'Dễ', className: 'bg-brand-600 hover:bg-brand-700' },
 ];
 
 function days(value: number) {
@@ -113,7 +113,7 @@ export default function FlashcardReviewDialog({ courseId, onClose, onReviewed }:
             </div>
           ) : (
             <>
-              <button type="button" onClick={() => setFlipped((value) => !value)} className="w-full min-h-[220px] rounded-3xl border-2 border-slate-200 hover:border-emerald-300 bg-gradient-to-br from-white to-slate-50 p-6 text-center flex flex-col items-center justify-center gap-3 transition-colors">
+              <button type="button" onClick={() => setFlipped((value) => !value)} className="w-full min-h-[220px] rounded-3xl border-2 border-slate-200 hover:border-emerald-300 bg-white p-6 text-center flex flex-col items-center justify-center gap-3 transition-colors">
                 <span className="text-xs font-bold text-slate-500">{flipped ? 'Mặt sau' : 'Mặt trước'}{current.lesson_title ? ` · ${current.lesson_title}` : ''}</span>
                 <span className={`whitespace-pre-line ${flipped ? 'text-sm text-slate-700' : 'text-lg font-bold text-slate-900'}`}>{flipped ? current.back : current.front}</span>
                 {!flipped && <span className="text-xs text-slate-500 flex items-center gap-1"><RotateCw className="w-3 h-3" /> Lật thẻ</span>}

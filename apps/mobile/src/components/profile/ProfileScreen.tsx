@@ -84,7 +84,7 @@ export function ProfileScreen({ extra }: { extra?: ReactNode }) {
         {extra}
 
         <Group title="TÀI KHOẢN">
-          <ListItem icon={UserPen} title="Thông tin cá nhân" subtitle="Ảnh đại diện, số điện thoại, khoa" onPress={() => router.push('/account/edit')} />
+          <ListItem icon={UserPen} title="Thông tin cá nhân" subtitle="Ảnh, điện thoại, khoa" onPress={() => router.push('/account/edit')} />
           <Divider inset={68} />
           <ListItem icon={KeyRound} title="Đổi mật khẩu" onPress={() => router.push('/account/password')} />
         </Group>
@@ -109,19 +109,19 @@ export function ProfileScreen({ extra }: { extra?: ReactNode }) {
           <ListItem
             icon={Fingerprint}
             title="Đăng nhập bằng sinh trắc học"
-            subtitle="Vân tay hoặc Face ID cho lần đăng nhập sau"
+            subtitle="Vân tay / Face ID"
             right={<Switch value={biometricEnabled} onValueChange={toggleBiometric} trackColor={{ true: colors.primary, false: colors.border }} accessibilityLabel="Đăng nhập bằng sinh trắc học" />}
           />
           <Divider inset={68} />
           <ListItem
             icon={Bell}
             title="Thông báo đẩy"
-            subtitle="Hạn nộp, điểm mới, lời nhắc của giảng viên"
+            subtitle="Hạn nộp, điểm, lời nhắc"
             right={<Switch value={pushEnabled} onValueChange={setPushEnabled} trackColor={{ true: colors.primary, false: colors.border }} accessibilityLabel="Thông báo đẩy" />}
           />
         </Group>
 
-        {config.useMock || __DEV__ ? (
+        {config.useMock ? (
           <Group title="DÀNH CHO NHÀ PHÁT TRIỂN">
             <ListItem icon={LayoutGrid} title="Component Gallery" subtitle="Đổi kịch bản dữ liệu: chậm · rỗng · lỗi · mất mạng" onPress={() => router.push('/dev/gallery')} />
             {config.useMock ? (

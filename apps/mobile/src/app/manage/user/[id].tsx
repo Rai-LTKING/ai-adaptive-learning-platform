@@ -127,7 +127,7 @@ export default function AdminUserScreen() {
                     </>
                   ) : null}
                   <Divider inset={68} />
-                  <ListItem icon={Trash2} iconTone="danger" title="Xóa vĩnh viễn tài khoản" destructive onPress={() => setConfirm('delete')} />
+                  <ListItem icon={Trash2} iconTone="danger" title="Xóa tài khoản" destructive onPress={() => setConfirm('delete')} />
                 </AppCard>
               )}
             </View>
@@ -179,9 +179,9 @@ export default function AdminUserScreen() {
       />
       <ConfirmSheet
         visible={confirm === 'delete'}
-        title="Xóa vĩnh viễn tài khoản?"
-        message="Toàn bộ dữ liệu học tập, bài nộp và tin nhắn của tài khoản sẽ bị xóa, không thể khôi phục. Gõ lại họ tên để xác nhận."
-        typeToConfirm={user?.full_name ?? ''}
+        title={`Xóa tài khoản “${user?.full_name ?? ''}”?`}
+        message="Tài khoản bị ẩn và không đăng nhập được; điểm và bài nộp vẫn được giữ. Gõ MSSV hoặc email để xác nhận."
+        typeToConfirm={user?.student_code || user?.email || user?.full_name || ''}
         confirmLabel="Xóa tài khoản"
         tone="danger"
         loading={run.isPending && run.variables === 'delete'}

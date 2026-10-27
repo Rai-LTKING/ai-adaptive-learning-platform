@@ -1,7 +1,12 @@
 import type { DailyPoint, RecommendationReason } from '@/types/domain';
 
+/** Ngày hôm nay theo giờ Việt Nam (UTC+7, không đổi giờ mùa hè) dạng YYYY-MM-DD, khớp ngày analytics-service ghi. */
+export function vnToday(now: number = Date.now()): string {
+  return new Date(now + 7 * 3_600_000).toISOString().slice(0, 10);
+}
+
 /** Chuỗi ngày học liên tục tính tới hôm nay (hôm nay chưa học thì tính tới hôm qua). */
-export function learningStreak(daily: Pick<DailyPoint, 'date' | 'active_minutes'>[], today: string = new Date().toISOString().slice(0, 10)): number {
+export function learningStreak(daily: Pick<DailyPoint, 'date' | 'active_minutes'>[], today: string = vnToday()): number {
   const active = new Set(daily.filter((d) => d.active_minutes > 0).map((d) => d.date));
   const cursor = new Date(`${today}T00:00:00Z`);
   if (!active.has(today)) cursor.setUTCDate(cursor.getUTCDate() - 1);
@@ -20,7 +25,7 @@ export function mergeDaily(series: Pick<DailyPoint, 'date' | 'active_minutes'>[]
   return Array.from(map, ([date, active_minutes]) => ({ date, active_minutes })).sort((a, b) => a.date.localeCompare(b.date));
 }
 
-export function minutesOn(daily: Pick<DailyPoint, 'date' | 'active_minutes'>[], date: string = new Date().toISOString().slice(0, 10)): number {
+export function minutesOn(daily: Pick<DailyPoint, 'date' | 'active_minutes'>[], date: string = vnToday()): number {
   return daily.filter((d) => d.date === date).reduce((sum, d) => sum + d.active_minutes, 0);
 }
 

@@ -188,7 +188,7 @@ function ReviewCard({ detail, number }: { detail: ReviewDetail; number: number }
       ) : null}
       {detail.explanation ? (
         <AppText variant="body" tone="fg2">
-          💡 {detail.explanation}
+          {detail.explanation}
         </AppText>
       ) : null}
       {detail.feedback ? (

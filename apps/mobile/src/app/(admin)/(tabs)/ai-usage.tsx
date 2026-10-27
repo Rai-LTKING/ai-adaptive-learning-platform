@@ -42,7 +42,7 @@ export default function AiUsageScreen() {
   const perDay = data ? callsPerDay(data.daily) : [];
 
   return (
-    <Screen title="Sử dụng AI" subtitle="Lượt dùng, token, lỗi, đánh giá và hạn mức AI" large onRefresh={() => void query.refetch()} refreshing={query.isRefetching}>
+    <Screen title="Sử dụng AI" large onRefresh={() => void query.refetch()} refreshing={query.isRefetching}>
       <View className="gap-4 px-4">
         <SegmentedControl segments={RANGES.map((r) => ({ value: r, label: `${r} ngày` }))} value={range} onChange={setRange} />
         {query.isPending ? (
@@ -57,14 +57,14 @@ export default function AiUsageScreen() {
             </View>
             <View className="flex-row gap-3">
               <StatTile label="Tỉ lệ lỗi" value={percent(data.summary.error_rate)} icon={AlertTriangle} tone={(data.summary.error_rate ?? 0) > 0.05 ? 'danger' : 'success'} hint={`${data.summary.errors} lỗi`} />
-              <StatTile label="Hài lòng" value={percent(data.summary.satisfaction)} icon={ThumbsUp} tone="success" hint={`👍 ${data.summary.feedback_up} · 👎 ${data.summary.feedback_down}`} />
+              <StatTile label="Hài lòng" value={percent(data.summary.satisfaction)} icon={ThumbsUp} tone="success" hint={`${data.summary.feedback_up} hữu ích · ${data.summary.feedback_down} chưa tốt`} />
             </View>
 
-            <Section title="Lượt gọi theo ngày" subtitle="Tổng mọi tính năng AI" icon={Activity} tone="cyan">
+            <Section title="Lượt gọi theo ngày" icon={Activity} tone="cyan">
               {perDay.length > 1 ? <LineChart values={perDay.map((d) => d.calls)} labels={perDay.map((d) => d.day.slice(5).split('-').reverse().join('/'))} tone="cyan" /> : <AppText variant="body" tone="muted">Chưa có dữ liệu.</AppText>}
             </Section>
 
-            <Section title="Theo tính năng" subtitle="Lượt gọi, người dùng, token và độ trễ" icon={BarChart3} tone="primary">
+            <Section title="Theo tính năng" icon={BarChart3} tone="primary">
               {data.features.length ? <BarChart data={data.features.map((f) => ({ label: featureLabel(f.feature), value: f.calls, tone: (f.error_rate ?? 0) > 0.05 ? 'danger' : 'primary' }))} /> : <AppText variant="body" tone="muted">Chưa có lượt gọi.</AppText>}
               {data.features.map((f, i) => (
                 <View key={f.feature}>
@@ -83,7 +83,7 @@ export default function AiUsageScreen() {
             </Section>
 
             {data.courses.length ? (
-              <Section title="Khóa học dùng AI nhiều nhất" subtitle="Giảng viên có thể tắt AI theo khóa" icon={BookOpen} tone="info">
+              <Section title="Khóa học dùng AI nhiều nhất" icon={BookOpen} tone="info">
                 {data.courses.slice(0, 8).map((c) => (
                   <View key={c.id} className="flex-row items-center gap-2 py-1">
                     <AppText variant="body" className="flex-1" numberOfLines={1}>
@@ -97,8 +97,8 @@ export default function AiUsageScreen() {
               </Section>
             ) : null}
 
-            <Section title="Hạn mức mỗi người / ngày" subtitle="Áp dụng cho mọi sinh viên trong vòng 1 phút" icon={Gauge} tone="warning">
-              <AppInput label="Câu hỏi AI Tutor" value={tutor} onChangeText={setTutor} keyboardType="number-pad" error={touched ? checked.errors.tutor : null} hint="Sinh viên hết lượt sẽ thấy thông báo 429 thân thiện." />
+            <Section title="Hạn mức mỗi người / ngày" icon={Gauge} tone="warning">
+              <AppInput label="Câu hỏi AI Tutor" value={tutor} onChangeText={setTutor} keyboardType="number-pad" error={touched ? checked.errors.tutor : null} hint="Hết lượt: sinh viên chờ sang ngày mới." />
               <AppInput label="Lượt sinh nội dung (ghi chú, thẻ, đề)" value={generate} onChangeText={setGenerate} keyboardType="number-pad" error={touched ? checked.errors.generate : null} />
               <AppButton
                 label="Lưu hạn mức"

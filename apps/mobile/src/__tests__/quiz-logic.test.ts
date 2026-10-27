@@ -79,8 +79,9 @@ describe('quiz integrity (mobile leave monitor)', () => {
     expect(remainingLeavesBeforeSubmit(5, 3)).toBe(0);
     expect(remainingLeavesBeforeSubmit(1, 0)).toBeNull();
     expect(integrityStatusLabel(2, 3)).toBe('Rời ứng dụng 2/3');
-    expect(integrityRuleText(2)).toMatch(/quá 2 lần/);
-    expect(integrityRuleText(0)).not.toMatch(/tự động/);
+    expect(integrityRuleText(2)).toMatch(/Quá 2 lần, bài tự nộp/);
+    expect(integrityRuleText(2)).toMatch(/Rời ứng dụng/);
+    expect(integrityRuleText(0)).not.toMatch(/tự nộp/);
     expect(formatAwayDuration(75_000)).toBe('1 phút 15 giây');
     expect(summarizeIntegrityEvents([{ type: 'LEAVE_WINDOW', at: '', duration_ms: 2000 }, { type: 'COPY', at: '' }])).toEqual({ leaves: 1, totalAwayMs: 2000, copies: 1, pastes: 0 });
   });

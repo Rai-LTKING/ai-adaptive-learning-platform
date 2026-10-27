@@ -1,4 +1,5 @@
 /** Thông điệp giám sát rời trang khi làm quiz (dùng chung cho trang làm bài và trang thông tin quiz). */
+import { integrityRuleText as sharedIntegrityRuleText } from '@khoaluanlms/ui-semantics';
 
 /** Rời trang ngắn hơn khoảng này (VD: lỡ bấm ra ngoài) không bị tính. */
 export const LEAVE_GRACE_MS = 800;
@@ -12,11 +13,9 @@ export function integrityStatusLabel(count: number, maxTabSwitches: number): str
   return maxTabSwitches > 0 ? `Rời trang ${count}/${maxTabSwitches}` : `Rời trang ${count} lần`;
 }
 
+/** Câu chữ chung với mobile (packages/ui-semantics). */
 export function integrityRuleText(maxTabSwitches: number): string {
-  const base = 'Bài làm được giám sát: mỗi lần chuyển sang tab hoặc cửa sổ khác đều bị ghi nhận và giảng viên có thể xem.';
-  return maxTabSwitches > 0
-    ? `${base} Rời trang quá ${maxTabSwitches} lần, bài sẽ tự động được nộp.`
-    : base;
+  return sharedIntegrityRuleText(maxTabSwitches, 'web');
 }
 
 export function formatAwayDuration(ms: number): string {

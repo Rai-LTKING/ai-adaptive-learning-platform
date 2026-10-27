@@ -154,7 +154,7 @@ function LessonsTab({ course, refreshing, onRefresh }: { course: CourseDetail; r
     <>
       <ScrollView contentContainerClassName="gap-3 p-4 pb-12" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
         <AppButton label="Thêm bài học" icon={Plus} variant="soft" onPress={() => setEditing('new')} />
-        {lessons.length === 0 ? <EmptyState compact icon={GraduationCap} title="Chưa có bài học" body="Thêm bài học đầu tiên: tiêu đề, video và nội dung." /> : null}
+        {lessons.length === 0 ? <EmptyState compact icon={GraduationCap} title="Chưa có bài học" body="Thêm bài học đầu tiên." /> : null}
         <AppCard padded={false}>
           {lessons.map((lesson, i) => (
             <View key={lesson.id}>
@@ -176,7 +176,7 @@ function LessonsTab({ course, refreshing, onRefresh }: { course: CourseDetail; r
                 </View>
                 <View className="items-center">
                   <Switch value={lesson.is_preview} onValueChange={() => toggle.mutate(lesson)} trackColor={{ true: colors.primary, false: colors.border }} accessibilityLabel={`Cho xem thử bài ${lesson.title}`} />
-                  <AppText variant="caption" tone="muted" style={{ fontSize: 10 }}>
+                  <AppText variant="caption" tone="muted" style={{ fontSize: 12 }}>
                     Xem thử
                   </AppText>
                 </View>
@@ -315,7 +315,7 @@ function StudentsTab({ courseId }: { courseId: string }) {
         ListHeaderComponent={
           <View className="gap-3 pb-3">
           <AppCard className="gap-2">
-            <AppText variant="bodyStrong">Thêm học viên bằng mã số</AppText>
+            <AppText variant="bodyStrong">Thêm sinh viên (MSSV)</AppText>
             <View className="flex-row items-end gap-2">
               <View className="flex-1">
                 <AppInput label="Mã sinh viên" value={code} onChangeText={setCode} keyboardType="number-pad" placeholder="VD: 22695237" />
@@ -335,7 +335,7 @@ function StudentsTab({ courseId }: { courseId: string }) {
           ) : roster.isError && !roster.data ? (
             <ErrorState compact message={errorMessage(roster.error)} onRetry={() => void roster.refetch()} />
           ) : (
-            <EmptyState compact icon={Users} title={search ? 'Không tìm thấy học viên' : 'Chưa có học viên'} body={search ? 'Thử từ khóa khác.' : 'Thêm học viên bằng mã số ở trên.'} />
+            <EmptyState compact icon={Users} title={search ? 'Không tìm thấy học viên' : 'Chưa có học viên'} body={search ? 'Thử từ khóa khác.' : 'Thêm sinh viên (MSSV) ở trên.'} />
           )
         }
         renderItem={({ item: r, index: i }) => (
@@ -375,7 +375,7 @@ function QuizzesTab({ course }: { course: CourseDetail }) {
   return (
     <ScrollView contentContainerClassName="gap-3 p-4 pb-12">
       {course.quizzes.length === 0 ? (
-        <EmptyState compact icon={FileQuestion} title="Chưa có bài kiểm tra" body="Soạn đề và ngân hàng câu hỏi trên bản web; trên điện thoại bạn xem lượt làm và chấm tự luận." />
+        <EmptyState compact icon={FileQuestion} title="Chưa có bài kiểm tra" body="Soạn đề trên bản web; ở đây xem lượt làm và chấm tự luận." />
       ) : (
         <AppCard padded={false}>
           {course.quizzes.map((quiz, i) => (

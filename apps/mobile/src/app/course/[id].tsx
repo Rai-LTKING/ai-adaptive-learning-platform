@@ -162,7 +162,7 @@ export default function CourseDetailScreen() {
                   </View>
                   <ProgressBar value={progress} label="Tiến độ khóa học" tone={progress >= 100 ? 'success' : 'primary'} />
                   <AppText variant="caption" tone="muted">
-                    {progress >= 100 ? 'Đã hoàn thành khóa học 🎉' : `${completed.size}/${c.lessons.length} bài đã hoàn thành`}
+                    {progress >= 100 ? 'Đã hoàn thành khóa học' : `${completed.size}/${c.lessons.length} bài đã hoàn thành`}
                   </AppText>
                 </View>
               ) : null}
@@ -198,7 +198,7 @@ export default function CourseDetailScreen() {
                 ) : null}
               </Section>
               {c.materials.filter((m) => !m.lesson_id).length > 0 ? (
-                <Section title="Tài liệu chung" subtitle="Đề cương, slide dùng cho cả khóa" icon={FileText} tone="cyan" flush>
+                <Section title="Tài liệu chung" subtitle="Dùng cho cả khóa" icon={FileText} tone="cyan" flush>
                   {c.materials
                     .filter((m) => !m.lesson_id)
                     .map((m, index) => (
@@ -215,7 +215,7 @@ export default function CourseDetailScreen() {
           {tab === 'content' ? (
             c.lessons.length === 0 ? (
               <AppCard>
-                <EmptyState icon={BookOpen} title="Chưa có bài học" body="Giảng viên đang soạn nội dung cho khóa này." compact />
+                <EmptyState icon={BookOpen} title="Chưa có bài học" body="Nội dung đang được soạn." compact />
               </AppCard>
             ) : (
               <Curriculum
@@ -247,7 +247,7 @@ export default function CourseDetailScreen() {
                   ))}
                 </Section>
               ) : null}
-              <Section title="Bài tập" subtitle="Hạn nộp và trạng thái bài làm" icon={ClipboardList} tone="warning" flush>
+              <Section title="Bài tập" subtitle="Hạn và trạng thái" icon={ClipboardList} tone="warning" flush>
                 <QueryView
                   query={assignments}
                   compact
@@ -275,7 +275,7 @@ export default function CourseDetailScreen() {
           {tab === 'analytics' ? <CourseAnalyticsTab courseId={id} /> : null}
 
           {tab === 'calendar' ? (
-            <Section title="Lịch của khóa" subtitle="Buổi học trực tuyến và hạn nộp" icon={CalendarDays} tone="info" flush>
+            <Section title="Lịch của khóa" subtitle="Buổi học và hạn nộp" icon={CalendarDays} tone="info" flush>
               <QueryView
                 query={events}
                 compact
@@ -284,7 +284,7 @@ export default function CourseDetailScreen() {
                     <SkeletonList count={2} withMedia={false} />
                   </View>
                 }
-                empty={{ icon: CalendarX2, title: 'Chưa có lịch', body: 'Buổi học trực tuyến và hạn nộp của khóa sẽ hiện ở đây.', compact: true }}
+                empty={{ icon: CalendarX2, title: 'Chưa có lịch', body: 'Buổi học và hạn nộp của khóa sẽ hiện ở đây.', compact: true }}
               >
                 {(list) =>
                   list.map((event, index) => (

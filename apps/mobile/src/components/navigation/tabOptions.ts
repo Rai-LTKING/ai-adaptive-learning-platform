@@ -20,8 +20,8 @@ export function useTabScreenOptions() {
       paddingTop: 6,
       paddingBottom: Math.max(8, insets.bottom),
     },
-    tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11 },
-    tabBarBadgeStyle: { backgroundColor: colors.danger, fontFamily: fonts.semibold, fontSize: 10 },
+    tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 12 },
+    tabBarBadgeStyle: { backgroundColor: colors.danger, fontFamily: fonts.semibold, fontSize: 12 },
   } as const;
 }
 

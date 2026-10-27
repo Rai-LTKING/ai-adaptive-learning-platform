@@ -1,6 +1,5 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { AlertCircle, ArrowRight, Fingerprint, GraduationCap, IdCard, Lock, Mail, Sparkles } from 'lucide-react-native';
+import { AlertCircle, ArrowRight, Fingerprint, GraduationCap, IdCard, Lock, Mail } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,17 +16,17 @@ import { useAuth } from '@/stores/auth';
 import { DEMO_LOGINS } from '@/mocks/users';
 import { usePrefs } from '@/stores/prefs';
 import { useTheme } from '@/theme/ThemeProvider';
-import { brandGradient, fonts, type Palette } from '@/theme/tokens';
+import { fonts } from '@/theme/tokens';
 
 type LoginMode = 'EMAIL' | 'CODE';
 
 /** Thẻ tài khoản mẫu như trang đăng nhập web (trùng seed backend, dùng được cả mock lẫn API thật). */
-const DEMO_ACCOUNTS: { label: string; identifier: string; password: string; emoji: string; tone: keyof Palette; soft: keyof Palette; mockOnly?: boolean }[] = [
-  { label: 'Admin', ...DEMO_LOGINS.admin, emoji: '👑', tone: 'violet', soft: 'violetSoft' },
-  { label: 'Giảng viên', ...DEMO_LOGINS.instructor, emoji: '👨‍🏫', tone: 'success', soft: 'successSoft' },
-  { label: 'Sinh viên', ...DEMO_LOGINS.student, emoji: '🎓', tone: 'info', soft: 'infoSoft' },
-  { label: 'Đăng nhập lần đầu', ...DEMO_LOGINS.firstLogin, emoji: '⚡', tone: 'warning', soft: 'warningSoft' },
-  { label: 'GV chờ duyệt', ...DEMO_LOGINS.pendingInstructor, emoji: '⏳', tone: 'fg2', soft: 'subtle', mockOnly: true },
+const DEMO_ACCOUNTS: { label: string; identifier: string; password: string; mockOnly?: boolean }[] = [
+  { label: 'Admin', ...DEMO_LOGINS.admin },
+  { label: 'Giảng viên', ...DEMO_LOGINS.instructor },
+  { label: 'Sinh viên', ...DEMO_LOGINS.student },
+  { label: 'Đăng nhập lần đầu', ...DEMO_LOGINS.firstLogin },
+  { label: 'GV chờ duyệt', ...DEMO_LOGINS.pendingInstructor, mockOnly: true },
 ];
 
 export default function LoginScreen() {
@@ -111,7 +110,7 @@ export default function LoginScreen() {
 
   return (
     <View className="flex-1 bg-bg">
-      <LinearGradient colors={scheme === 'light' ? ['#F8FAFC', '#EEF2FF', '#F1F5F9'] : [colors.bg, colors.bg, colors.bg]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, paddingTop: insets.top }}>
+      <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
         <OfflineBanner />
         <View className="flex-row justify-end px-2">
           <ThemeToggle />
@@ -119,19 +118,15 @@ export default function LoginScreen() {
         <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerClassName="flex-grow justify-center px-4 pb-8 gap-6" keyboardShouldPersistTaps="handled">
             <View className="items-center gap-3">
-              <LinearGradient colors={brandGradient} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={{ width: 64, height: 64, borderRadius: 18, alignItems: 'center', justifyContent: 'center', shadowColor: '#4F46E5', shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 8 }}>
-                <GraduationCap size={34} color="#FFFFFF" />
-              </LinearGradient>
+              <View style={{ width: 56, height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary }}>
+                <GraduationCap size={30} color="#FFFFFF" />
+              </View>
               <AppText variant="display" align="center">
-                Smart LMS
-              </AppText>
-              <AppText variant="body" tone="muted" align="center" style={{ fontFamily: fonts.semibold }}>
-                Đăng nhập để tiếp tục hành trình học tập cùng AI
+                Đăng nhập
               </AppText>
             </View>
 
             <View className="overflow-hidden rounded-3xl border border-border bg-surface" style={scheme === 'light' ? { shadowColor: '#64748B', shadowOpacity: 0.18, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 8 } : undefined}>
-              <LinearGradient colors={['#4F46E5', '#4F46E5', '#9333EA']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 6 }} />
               <View className="gap-4 p-5">
                 {configError ? (
                   <View className="rounded-xl border border-danger bg-danger-soft p-3" accessibilityRole="alert">
@@ -151,13 +146,6 @@ export default function LoginScreen() {
                     setFormError(null);
                   }}
                 />
-
-                <View className="flex-row items-center gap-2 rounded-xl border border-border bg-bg px-3.5 py-2.5">
-                  <Sparkles size={16} color={colors.primary} />
-                  <AppText variant="caption" tone="fg2" className="flex-1">
-                    {mode === 'EMAIL' ? 'Dành cho Quản trị viên, Giảng viên và Học viên đã có email.' : 'Dành cho Sinh viên (mã số trường cấp) và Giảng viên (mã GV).'}
-                  </AppText>
-                </View>
 
                 {lockReason ? (
                   <View accessibilityRole="alert" className="flex-row gap-3 rounded-2xl border border-danger bg-danger-soft p-4">
@@ -183,7 +171,7 @@ export default function LoginScreen() {
 
                 <AppInput
                   label={mode === 'EMAIL' ? 'Địa chỉ email' : 'Mã sinh viên / Mã giảng viên'}
-                  placeholder={mode === 'EMAIL' ? 'ví dụ: admin@lms.edu.vn' : 'Ví dụ: 22692271 hoặc GV202601'}
+                  placeholder={mode === 'EMAIL' ? 'ten@iuh.edu.vn' : '22692271 hoặc GV202601'}
                   icon={mode === 'EMAIL' ? Mail : IdCard}
                   value={identifier}
                   onChangeText={(text) => {
@@ -199,7 +187,7 @@ export default function LoginScreen() {
                   returnKeyType="next"
                   onSubmitEditing={() => passwordRef.current?.focus()}
                   error={idError}
-                  hint={idError ? undefined : kind === 'STUDENT_CODE' ? 'Đăng nhập bằng mã sinh viên' : kind === 'INSTRUCTOR_CODE' ? 'Đăng nhập bằng mã giảng viên' : undefined}
+                  hint={idError ? undefined : kind === 'STUDENT_CODE' ? 'Mã sinh viên' : kind === 'INSTRUCTOR_CODE' ? 'Mã giảng viên' : undefined}
                 />
                 <View className="gap-1">
                   <AppInput
@@ -207,8 +195,7 @@ export default function LoginScreen() {
                     label="Mật khẩu"
                     icon={Lock}
                     password
-                    placeholder={mode === 'CODE' ? 'Mật khẩu (lần đầu: 123456789)' : 'Nhập mật khẩu của bạn'}
-                    value={password}
+                                        value={password}
                     onChangeText={(text) => {
                       setPassword(text);
                       setFormError(null);
@@ -232,7 +219,7 @@ export default function LoginScreen() {
 
                 <View className="gap-2 border-t border-border pt-4">
                     <AppText variant="label" tone="muted">
-                      {config.useMock ? 'Tài khoản mẫu · chế độ mock (OTP 123456)' : 'Tài khoản mẫu đánh giá đồ án'}
+                      {config.useMock ? 'Tài khoản demo · mock (OTP 123456)' : 'Tài khoản demo'}
                     </AppText>
                     {DEMO_ACCOUNTS.filter((account) => config.useMock || !account.mockOnly).map((account) => (
                       <Pressable
@@ -245,19 +232,18 @@ export default function LoginScreen() {
                           setPassword(account.password);
                           setFormError(null);
                         }}
-                        className="flex-row items-center gap-2 rounded-xl border px-3 py-2.5"
-                        style={{ backgroundColor: colors[account.soft], borderColor: colors[account.soft] }}
+                        className="flex-row items-center gap-2 rounded-xl border border-border bg-bg px-3 py-2.5"
                       >
                         <AppText variant="caption" className="flex-1" numberOfLines={1}>
-                          <AppText variant="caption" style={{ fontFamily: fonts.bold, color: colors[account.tone] }}>
-                            {account.emoji} {account.label}:{' '}
+                          <AppText variant="caption" style={{ fontFamily: fonts.bold }}>
+                            {account.label}:{' '}
                           </AppText>
-                          <AppText variant="caption" tone="fg2" >
+                          <AppText variant="caption" tone="fg2">
                             {account.identifier} · {account.password}
                           </AppText>
                         </AppText>
-                        <AppText variant="caption" style={{ fontFamily: fonts.semibold, color: colors[account.tone] }}>
-                          Điền mẫu
+                        <AppText variant="caption" tone="primary" style={{ fontFamily: fonts.semibold }}>
+                          Điền
                         </AppText>
                       </Pressable>
                     ))}
@@ -272,14 +258,14 @@ export default function LoginScreen() {
               </AppText>
               <Pressable accessibilityRole="link" onPress={() => router.push('/register')} hitSlop={8} className="min-h-[44px] justify-center">
                 <AppText variant="caption" tone="primary" style={{ fontFamily: fonts.bold }}>
-                  Đăng ký học viên mới
+                  Đăng ký
                 </AppText>
               </Pressable>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
         <View style={{ height: insets.bottom }} />
-      </LinearGradient>
+      </View>
     </View>
   );
 }

@@ -136,7 +136,7 @@ export default function WorkspaceScreen() {
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} retrying={query.isRefetching} />
       ) : !ws ? null : tab === 'chat' ? (
         <View className="flex-1" style={{ paddingBottom: insets.bottom }}>
-          {target ? <ChatRoom target={target} readOnly={channel?.type === 'ANNOUNCEMENT' && !isManager} /> : <EmptyState icon={MessageCircle} title="Nhóm chưa có kênh trò chuyện" body="Trưởng nhóm có thể tạo kênh trên bản web." />}
+          {target ? <ChatRoom target={target} readOnly={channel?.type === 'ANNOUNCEMENT' && !isManager} /> : <EmptyState icon={MessageCircle} title="Nhóm chưa có kênh trò chuyện" body="Tạo kênh trên bản web." />}
         </View>
       ) : tab === 'kanban' ? (
         <ScrollView refreshControl={refresh} contentContainerStyle={{ paddingTop: 12 }}>
@@ -202,7 +202,7 @@ export default function WorkspaceScreen() {
       ) : tab === 'polls' ? (
         <ScrollView refreshControl={refresh} contentContainerClassName="gap-3 p-4 pb-10">
           <AppButton label="Tạo bình chọn" icon={Plus} variant="soft" onPress={() => setPollOpen(true)} />
-          {ws.polls.length === 0 ? <EmptyState compact icon={BarChart3} title="Chưa có bình chọn" body="Tạo bình chọn để cả nhóm chốt lịch họp hoặc phương án nhanh." /> : null}
+          {ws.polls.length === 0 ? <EmptyState compact icon={BarChart3} title="Chưa có bình chọn" body="Chưa có bình chọn." /> : null}
           {ws.polls.map((poll) => (
             <PollCard key={poll.id} poll={poll} myId={user?.id ?? ''} voting={vote.isPending} onVote={(optionId) => vote.mutate({ pollId: poll.id, optionId })} />
           ))}
@@ -210,7 +210,7 @@ export default function WorkspaceScreen() {
       ) : (
         <ScrollView refreshControl={refresh} contentContainerClassName="gap-3 p-4 pb-10">
           {ws.notes.flatMap((n) => [...(n.doc_url ? [{ id: n.id, title: n.title, doc_url: n.doc_url, doc_type: n.doc_type }] : []), ...(n.links ?? [])]).length === 0 ? (
-            <EmptyState compact icon={FileText} title="Chưa có tài liệu chung" body="Nhóm có thể gắn link Google Docs/Sheets/Slides trên bản web để cùng soạn." />
+            <EmptyState compact icon={FileText} title="Chưa có tài liệu chung" body="Gắn link Google Docs trên bản web." />
           ) : (
             <AppCard padded={false}>
               {ws.notes
@@ -218,7 +218,7 @@ export default function WorkspaceScreen() {
                 .map((link, i) => (
                   <View key={link.id}>
                     {i ? <Divider inset={68} /> : null}
-                    <ListItem icon={FileText} iconTone={link.doc_type === 'google_sheets' ? 'success' : link.doc_type === 'google_slides' ? 'warning' : 'primary'} title={link.title} subtitle="Mở trong Google Docs / trình duyệt" right={<ExternalLink size={16} color={colors.muted} />} onPress={() => void Linking.openURL(link.doc_url)} />
+                    <ListItem icon={FileText} iconTone={link.doc_type === 'google_sheets' ? 'success' : link.doc_type === 'google_slides' ? 'warning' : 'primary'} title={link.title} subtitle="Mở trong trình duyệt" right={<ExternalLink size={16} color={colors.muted} />} onPress={() => void Linking.openURL(link.doc_url)} />
                   </View>
                 ))}
             </AppCard>

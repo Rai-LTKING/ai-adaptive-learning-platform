@@ -29,8 +29,8 @@ test('counts remaining leaves only when the quiz auto-submits', () => {
   assert.equal(remainingLeavesBeforeSubmit(5, 3), 0);
   assert.equal(integrityStatusLabel(2, 3), 'Rời trang 2/3');
   assert.equal(integrityStatusLabel(2, 0), 'Rời trang 2 lần');
-  assert.match(integrityRuleText(3), /quá 3 lần, bài sẽ tự động được nộp/);
-  assert.doesNotMatch(integrityRuleText(0), /tự động/);
+  assert.match(integrityRuleText(3), /Quá 3 lần, bài tự nộp/);
+  assert.doesNotMatch(integrityRuleText(0), /tự nộp/);
 });
 
 test('formats how long the student was away', () => {

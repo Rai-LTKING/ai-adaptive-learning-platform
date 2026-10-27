@@ -92,7 +92,7 @@ export default function LessonScreen() {
     return (
       <Screen back title="Bài học">
         {enrolment ? (
-          <EmptyState icon={FileText} title="Cần ghi danh để xem bài" body="Bài học này chỉ dành cho học viên đã ghi danh khóa học." actionLabel="Xem khóa học" onAction={() => courseId && router.replace(`/course/${courseId}`)} />
+          <EmptyState icon={FileText} title="Cần ghi danh để xem bài" body="Ghi danh khóa để xem bài này." actionLabel="Xem khóa học" onAction={() => courseId && router.replace(`/course/${courseId}`)} />
         ) : (
           <ErrorState message={errorMessage(lesson.error)} onRetry={() => void lesson.refetch()} retrying={lesson.isRefetching} />
         )}
@@ -171,13 +171,13 @@ export default function LessonScreen() {
                 </AppText>
               </AppCard>
             ) : null}
-            {l.content ? <HtmlContent html={l.content} /> : <EmptyState icon={FileText} title="Bài học chưa có phần đọc" body="Hãy xem video và tài liệu đính kèm." compact />}
+            {l.content ? <HtmlContent html={l.content} /> : <EmptyState icon={FileText} title="Bài học chưa có phần đọc" body="Xem video và tài liệu." compact />}
           </>
         ) : null}
 
         {tab === 'materials' ? (
           l.materials.length + quizzes.length === 0 ? (
-            <EmptyState icon={Layers} title="Không có tài liệu" body="Bài học này chưa đính kèm tài liệu hay bài kiểm tra." compact />
+            <EmptyState icon={Layers} title="Không có tài liệu" body="Chưa có tài liệu hay bài kiểm tra." compact />
           ) : (
             <AppCard padded={false}>
               {l.materials.map((m) => (

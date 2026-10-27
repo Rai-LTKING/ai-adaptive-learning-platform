@@ -1,5 +1,5 @@
 import { dueLabel, dueUrgency, firstName, formatMinutes, formatScore, parseServerDate, relativeTime } from '@/lib/format';
-import { learningStreak, mergeDaily, minutesOn, pickHeroRecommendation, studyAdvice } from '@/lib/learning-stats';
+import { learningStreak, mergeDaily, minutesOn, pickHeroRecommendation, studyAdvice, vnToday } from '@/lib/learning-stats';
 import { groupByDay } from '@/lib/notification-groups';
 import { recommendationHref, recommendationTitle } from '@/lib/recommendations';
 import { eventHref } from '@/components/calendar/AgendaRow';
@@ -8,6 +8,13 @@ import { filterCourses } from '@/services/courses';
 import type { AppNotification, Recommendation } from '@/types/domain';
 
 const NOW = new Date('2026-10-26T10:00:00Z');
+
+describe('vnToday', () => {
+  it('rolls over at midnight Vietnam time, not UTC', () => {
+    expect(vnToday(Date.parse('2026-10-26T16:59:00Z'))).toBe('2026-10-26');
+    expect(vnToday(Date.parse('2026-10-26T17:00:00Z'))).toBe('2026-10-27');
+  });
+});
 
 describe('format', () => {
   it('reads ai-service timestamps without a zone as UTC', () => {

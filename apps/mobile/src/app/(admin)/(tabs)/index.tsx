@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { usePollInterval } from '@/hooks/usePolling';
 import { useRouter } from 'expo-router';
-import { Activity, BookOpen, CircleCheck, CircleX, Cpu, FolderTree, GraduationCap, HeartPulse, RefreshCw, ShieldCheck, UserCheck, Users } from 'lucide-react-native';
+import { Activity, BookOpen, CircleCheck, CircleX, GraduationCap, HeartPulse, RefreshCw, UserCheck, Users } from 'lucide-react-native';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { LineChart } from '@/components/charts/Charts';
 import { NotificationBell } from '@/components/shell/NotificationBell';
@@ -13,11 +13,9 @@ import {
   Divider,
   ErrorState,
   HeroBanner,
-  HeroPill,
   HeroStatusCover,
   IconButton,
   IconTile,
-  ListItem,
   OfflineBanner,
   Section,
   Skeleton,
@@ -64,9 +62,7 @@ export default function AdminOverviewScreen() {
           name={user?.full_name}
           avatarUrl={user?.avatar_url}
           overlap={0}
-          pills={<HeroPill label="Quản trị hệ thống" />}
-          title={`Xin chào, ${firstName(user?.full_name) || 'Quản trị viên'}! 👋`}
-          subtitle="Theo dõi người dùng, khóa học, AI và tình trạng các dịch vụ."
+          title={`Xin chào, ${firstName(user?.full_name) || 'Quản trị viên'}`}
           right={
             <>
               <ThemeToggle onDark />
@@ -99,26 +95,13 @@ export default function AdminOverviewScreen() {
                   <IconTile icon={UserCheck} tone="warning" size={40} />
                   <View className="flex-1">
                     <AppText variant="bodyStrong">Chờ duyệt giảng viên ({pending})</AppText>
-                    <AppText variant="caption" tone="fg2">
-                      Giảng viên mới đăng ký đang chờ cấp quyền dạy học.
-                    </AppText>
                   </View>
                 </AppCard>
               </View>
             ) : null}
 
             <View className="px-4">
-              <Section title="Thao tác quản trị" subtitle="Các khu vực quản lý chính của hệ thống" icon={ShieldCheck} tone="violet" flush>
-                <ListItem icon={Users} iconTone="info" title="Người dùng & học viên" subtitle="Thêm SV, import danh sách, khóa / mở khóa, duyệt GV" onPress={() => router.push('/(admin)/(tabs)/users')} chevron />
-                <Divider inset={68} />
-                <ListItem icon={FolderTree} iconTone="success" title="Danh mục & khóa học" subtitle="Chuyên ngành, xuất bản / lưu trữ khóa học" onPress={() => router.push('/(admin)/(tabs)/catalog')} chevron />
-                <Divider inset={68} />
-                <ListItem icon={Cpu} iconTone="cyan" title="Sử dụng AI & hạn mức" subtitle="Lượt gọi, token, lỗi, hạn mức mỗi ngày" onPress={() => router.push('/(admin)/(tabs)/ai-usage')} chevron />
-              </Section>
-            </View>
-
-            <View className="px-4">
-              <Section title="Hoạt động học tập 14 ngày" subtitle="Số sự kiện học (xem bài, nộp bài, làm quiz…) mỗi ngày" icon={Activity} tone="primary">
+              <Section title="Hoạt động học tập 14 ngày" icon={Activity} tone="primary">
                 {o.events_per_day.length > 1 ? (
                   <LineChart values={o.events_per_day.map((d) => d.events)} labels={o.events_per_day.map((d) => d.date.slice(5).split('-').reverse().join('/'))} tone="primary" />
                 ) : (
@@ -132,7 +115,7 @@ export default function AdminOverviewScreen() {
         ) : null}
 
         <View className="px-4">
-          <Section title="Sức khỏe dịch vụ" subtitle="LMS · Cộng tác · Phân tích · AI" icon={HeartPulse} tone="success" right={<IconButton icon={RefreshCw} label="Kiểm tra lại" onPress={() => void health.refetch()} />} flush>
+          <Section title="Sức khỏe dịch vụ" icon={HeartPulse} tone="success" right={<IconButton icon={RefreshCw} label="Kiểm tra lại" onPress={() => void health.refetch()} />} flush>
           {health.isPending ? (
             <View className="p-4">
               <Skeleton height={140} radius={16} />

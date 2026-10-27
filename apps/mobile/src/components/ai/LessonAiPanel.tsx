@@ -216,9 +216,9 @@ export function LessonAiPanel({ courseId, lessonId, lessonTitle }: { courseId: s
   return (
     <View className="gap-3">
       <AppCard padded={false}>
-        <ListItem icon={Bot} iconTone="cyan" title="Hỏi AI Tutor về bài này" subtitle={`Trả lời dựa trên tài liệu của "${lessonTitle}", có trích dẫn`} onPress={() => router.push(`/tutor?courseId=${courseId}&lessonId=${lessonId}`)} />
+        <ListItem icon={Bot} iconTone="cyan" title="Hỏi AI Tutor về bài này" subtitle={`Theo tài liệu bài, có trích dẫn`} onPress={() => router.push(`/tutor?courseId=${courseId}&lessonId=${lessonId}`)} />
         <Divider inset={68} />
-        <ListItem icon={Dumbbell} iconTone="violet" title="Luyện tập nhanh" subtitle="5 câu củng cố kiến thức của bài" onPress={() => router.push(`/practice/new?courseId=${courseId}&lessonId=${lessonId}`)} />
+        <ListItem icon={Dumbbell} iconTone="violet" title="Luyện tập nhanh" subtitle="5 câu · không tính điểm" onPress={() => router.push(`/practice/new?courseId=${courseId}&lessonId=${lessonId}`)} />
       </AppCard>
       <NotesCard courseId={courseId} lessonId={lessonId} />
       <CardSetCard courseId={courseId} lessonId={lessonId} />

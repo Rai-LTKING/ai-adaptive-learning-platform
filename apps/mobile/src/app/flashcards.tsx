@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { FlipCard } from '@/components/ai/FlipCard';
 import { CourseListCard } from '@/components/course/CourseCards';
-import { AppButton, AppCard, AppText, EmptyState, PressableScale, ProgressBar, QueryView, Screen, Skeleton, StickyFooter, useToast } from '@/components/ui';
+import { AppButton, AppText, EmptyState, PressableScale, ProgressBar, QueryView, Screen, Skeleton, StickyFooter, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { GRADES, intervalLabel, nextQueue } from '@/lib/flashcards';
 import { haptics } from '@/lib/haptics';
@@ -141,11 +141,11 @@ export default function FlashcardsScreen() {
                 </AppText>
               </View>
               <FlipCard front={current.front} back={current.back} flipped={flipped} onFlip={() => setFlipped((f) => !f)} caption={current.lesson_title ?? undefined} />
-              <AppCard className="flex-row gap-2">
-                <AppText variant="caption" tone="muted" className="flex-1">
-                  Lật thẻ, tự nhớ lại rồi chấm mức độ. "Lại" sẽ đưa thẻ về cuối phiên để ôn tiếp.
+              {reviewed === 0 ? (
+                <AppText variant="caption" tone="muted" align="center">
+                  Chạm để lật · "Quên" đưa thẻ về cuối phiên
                 </AppText>
-              </AppCard>
+              ) : null}
             </View>
           ) : null
         }

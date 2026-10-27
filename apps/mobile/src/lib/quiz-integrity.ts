@@ -1,4 +1,5 @@
 /** Giám sát rời ứng dụng khi làm quiz (port từ apps/web/lib/quiz-integrity.ts, thêm phần cho mobile). */
+import { integrityRuleText as sharedIntegrityRuleText } from '@khoaluanlms/ui-semantics';
 
 /** Rời app ngắn hơn khoảng này (VD: kéo thanh thông báo) không bị tính. */
 export const LEAVE_GRACE_MS = 800;
@@ -12,9 +13,9 @@ export function integrityStatusLabel(count: number, maxTabSwitches: number): str
   return maxTabSwitches > 0 ? `Rời ứng dụng ${count}/${maxTabSwitches}` : `Rời ứng dụng ${count} lần`;
 }
 
+/** Câu chữ chung với web (packages/ui-semantics). */
 export function integrityRuleText(maxTabSwitches: number): string {
-  const base = 'Bài làm được giám sát: mỗi lần thoát ra màn hình chính hoặc chuyển sang ứng dụng khác đều bị ghi nhận và giảng viên có thể xem.';
-  return maxTabSwitches > 0 ? `${base} Rời ứng dụng quá ${maxTabSwitches} lần, bài sẽ tự động được nộp.` : base;
+  return sharedIntegrityRuleText(maxTabSwitches, 'app');
 }
 
 export function formatAwayDuration(ms: number): string {

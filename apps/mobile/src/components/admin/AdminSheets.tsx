@@ -156,7 +156,7 @@ export function CreateUserSheet({ visible, onClose }: { visible: boolean; onClos
       visible={visible}
       onClose={onClose}
       title="Tạo tài khoản"
-      subtitle="Giảng viên tạo tại đây được duyệt sẵn, đăng nhập được ngay"
+      subtitle="Được duyệt sẵn, đăng nhập ngay"
       full
       footer={
         <AppButton
@@ -231,7 +231,7 @@ export function ImportStudentsSheet({ visible, onClose }: { visible: boolean; on
       visible={visible}
       onClose={onClose}
       title="Import danh sách sinh viên"
-      subtitle="Mỗi dòng: MSSV, Họ tên, Email — hoặc tệp CSV có dòng tiêu đề"
+      subtitle="Mỗi dòng: MSSV, họ tên, email"
       full
       footer={
         result ? (

@@ -45,7 +45,7 @@ export function CourseGradesTab({ courseId }: { courseId: string }) {
                 </AppText>
               </View>
             </AppCard>
-            <Section title="Điểm thành phần" subtitle="Trọng số từng cột điểm của khóa" icon={Medal} tone="primary" flush>
+            <Section title="Điểm thành phần" subtitle="Trọng số cột điểm" icon={Medal} tone="primary" flush>
               {data.columns.map((column, index) => (
                 <View key={column.id}>
                   {index > 0 ? <Divider /> : null}
@@ -100,12 +100,12 @@ export function CourseAnalyticsTab({ courseId }: { courseId: string }) {
             </AppCard>
 
             {m?.engagement_breakdown?.length ? (
-              <Section title="5 yếu tố gắn kết" subtitle="Đều đặn · thời gian · nội dung · đánh giá · cộng tác" icon={BarChart3} tone="primary">
+              <Section title="5 yếu tố gắn kết" subtitle="5 thành phần, 14 ngày" icon={BarChart3} tone="primary">
                 <BarChart max={100} unit="%" data={m.engagement_breakdown.map((part) => ({ label: `${ENGAGEMENT_LABEL[part.key] ?? part.key} · ${part.detail}`, value: part.value == null ? 0 : Math.round(part.value * 100) }))} />
               </Section>
             ) : null}
 
-            <Section title="Mức thành thạo theo chủ đề" subtitle="Cập nhật sau mỗi bài kiểm tra, luyện tập" icon={Target} tone="violet">
+            <Section title="Mức thành thạo theo chủ đề" subtitle="Theo bài kiểm tra và luyện tập" icon={Target} tone="violet">
               {mastery.isPending ? (
                 <Skeleton height={220} radius={16} />
               ) : (mastery.data ?? []).length === 0 ? (
@@ -122,7 +122,7 @@ export function CourseAnalyticsTab({ courseId }: { courseId: string }) {
             </Section>
 
             {data.scores.length > 0 ? (
-              <Section title="Điểm gần đây" subtitle="Bài tập và bài kiểm tra đã chấm" icon={Medal} tone="warning">
+              <Section title="Điểm gần đây" subtitle="Bài đã chấm" icon={Medal} tone="warning">
                 <BarChart max={10} data={data.scores.map((s) => ({ label: s.title, value: s.score_on_10, tone: s.score_on_10 >= 5 ? 'success' : 'danger' }))} />
               </Section>
             ) : null}

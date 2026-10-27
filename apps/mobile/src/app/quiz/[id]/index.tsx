@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { AlarmClock, FileQuestion, History, PlayCircle, RotateCcw, ShieldAlert, Target, Timer } from 'lucide-react-native';
+import { AlarmClock, CloudOff, FileQuestion, History, PlayCircle, RotateCcw, ShieldAlert, Target, Timer } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppButton, AppCard, AppText, Badge, Divider, ErrorState, ListItem, QueryView, Screen, Skeleton, SkeletonList, StickyFooter } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
@@ -99,23 +99,21 @@ export default function QuizOverviewScreen() {
               </AppCard>
             </View>
 
-            <AppCard className="gap-2">
-              <AppText variant="h2">Quy chế làm bài</AppText>
-              <AppText variant="body" tone="fg2">
-                • {attemptsLeft === null ? 'Không giới hạn số lần làm.' : `Còn ${attemptsLeft}/${q.max_attempts} lượt làm.`}
-              </AppText>
-              <AppText variant="body" tone="fg2">
-                • Đáp án được lưu ngay trên máy và tự đồng bộ — mất mạng vẫn làm tiếp được.
-              </AppText>
-              <AppText variant="body" tone="fg2">
-                • Hết giờ bài sẽ tự nộp. Trợ lý AI tạm khóa trong lúc làm bài.
-              </AppText>
-              <View className="mt-1 flex-row gap-2 rounded-md bg-warning-soft p-3">
-                <ShieldAlert size={18} color={colors.warning} />
-                <AppText variant="caption" tone="fg2" className="flex-1">
-                  {integrityRuleText(q.max_tab_switches)}
-                </AppText>
-              </View>
+            <AppCard className="gap-3">
+              <AppText variant="h2">Quy chế</AppText>
+              {[
+                { icon: RotateCcw, text: attemptsLeft === null ? 'Không giới hạn lượt' : `Còn ${attemptsLeft}/${q.max_attempts} lượt` },
+                { icon: CloudOff, text: 'Mất mạng vẫn làm tiếp' },
+                { icon: Timer, text: 'Hết giờ tự nộp · AI tạm khóa' },
+                { icon: ShieldAlert, text: integrityRuleText(q.max_tab_switches) },
+              ].map((row) => (
+                <View key={row.text} className="flex-row items-start gap-2.5">
+                  <row.icon size={18} color={colors.fg2} />
+                  <AppText variant="body" tone="fg2" className="flex-1">
+                    {row.text}
+                  </AppText>
+                </View>
+              ))}
             </AppCard>
 
             {active ? (
