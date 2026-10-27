@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Lock, AlertTriangle, TimerReset } from 'lucide-react';
 import { fetchApi, API_BASE_URL } from './api';
+import { authorizedFetch, storeTokens } from './session';
 
 export type Role = 'ADMIN' | 'INSTRUCTOR' | 'STUDENT';
 
@@ -108,10 +109,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLockedReason(reason || 'Tài khoản của bạn đã bị tạm khóa bởi Quản trị viên hệ thống.');
   };
 
-  // Access tokens expire after 1 day with no silent refresh — this is intentional (the user
-  // asked for a hard forced re-login rather than staying silently signed in longer). Without
-  // this handler, an already-open tab whose token expired mid-session just failed every
-  // request silently (401/403 in the console) while the UI kept looking logged in.
+  // Access token ngắn hạn được đổi tự động bằng refresh token (lib/session.ts, tối đa 7 ngày, dùng một lần).
+  // Khi refresh thất bại hoặc phiên bị thu hồi (đặt lại mật khẩu, khóa…), tab đang mở được báo hết phiên
+  // thay vì lặng lẽ lỗi mọi request trong khi giao diện vẫn như đang đăng nhập.
   const handleSessionExpired = () => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('lms_token');
@@ -186,34 +186,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!savedToken) return;
 
       try {
-        const res = await fetch(`${API_BASE_URL}/auth/me`, {
-          headers: {
-            Authorization: `Bearer ${savedToken}`,
-            'Content-Type': 'application/json',
-          },
-        });
+        // authorizedFetch tự đổi refresh token khi access token hết hạn và báo hết phiên nếu không đổi được.
+        const res = await authorizedFetch(`${API_BASE_URL}/auth/me`, { headers: { 'Content-Type': 'application/json' } });
         const data = await res.json();
         if (res.status === 403 && data.code === 'ACCOUNT_LOCKED') {
           handleAccountLocked(data.lock_reason || data.message);
-        } else if (res.status === 403) {
-          // /auth/me has no business logic of its own — any other 403 here can only be the
-          // auth middleware rejecting an expired/invalid token. Checking on window focus (not
-          // just the 5s interval) means coming back to a long-idle tab is caught right away,
-          // instead of waiting for whatever the user clicks next to fail silently.
-          handleSessionExpired();
         }
       } catch (err) {
         // Network error, ignore
       }
     };
 
-    const interval = setInterval(checkLockStatus, 5000);
-    const onFocus = () => checkLockStatus();
-    window.addEventListener('focus', onFocus);
+    // Không poll định kỳ nữa (trước đây 5 giây/tab): khóa/thu hồi phiên được đẩy qua socket (`session_revoked`),
+    // còn khi quay lại tab sau một lúc thì kiểm tra tối đa 1 lần/phút.
+    let lastCheck = 0;
+    const checkWhenBack = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - lastCheck < 60_000) return;
+      lastCheck = Date.now();
+      void checkLockStatus();
+    };
+    window.addEventListener('focus', checkWhenBack);
+    document.addEventListener('visibilitychange', checkWhenBack);
 
     return () => {
-      clearInterval(interval);
-      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('focus', checkWhenBack);
+      document.removeEventListener('visibilitychange', checkWhenBack);
     };
   }, [token, user]);
 
@@ -409,6 +406,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     if (!res.success) {
       throw new Error(res.message || 'Không thể đổi mật khẩu');
+    }
+    // Đổi mật khẩu thu hồi mọi phiên cũ; máy chủ cấp phiên mới cho tab này.
+    if (res.data?.accessToken) {
+      storeTokens(res.data.accessToken, res.data.refreshToken);
+      setToken(res.data.accessToken);
     }
     return res.message;
   };

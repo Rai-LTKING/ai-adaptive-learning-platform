@@ -105,6 +105,10 @@ export function RealtimeBridge() {
       realtime.on('error_event', () => void queryClient.invalidateQueries({ queryKey: ['messages'] })),
       realtime.on('notification:new', () => void queryClient.invalidateQueries({ queryKey: qk.notifications })),
       realtime.on('task_assigned_to_me', () => void queryClient.invalidateQueries({ queryKey: qk.notifications })),
+      // lms-api thu hồi phiên (đặt lại mật khẩu, khóa, xóa tài khoản): đăng xuất ngay.
+      realtime.on('session_revoked', (payload: { reason?: string } | undefined) => {
+        void useAuth.getState().endSession(payload?.reason === 'ACCOUNT_LOCKED' ? { kind: 'LOCKED', reason: 'Tài khoản đã bị Quản trị viên tạm khóa.' } : { kind: 'EXPIRED' });
+      }),
       realtime.on('meeting_incoming_banner', (payload: IncomingMeeting) => {
         haptics.warning();
         setMeeting(payload);

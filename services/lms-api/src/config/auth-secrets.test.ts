@@ -9,8 +9,12 @@ test('JWT secrets must be explicitly configured', () => {
 });
 
 test('JWT secrets are passed through without a hardcoded fallback', () => {
-  assert.deepEqual(requireJwtSecrets({ JWT_SECRET: 'access-example', JWT_REFRESH_SECRET: 'refresh-example' }), {
-    access: 'access-example',
-    refresh: 'refresh-example',
-  });
+  const access = 'a'.repeat(32);
+  const refresh = 'r'.repeat(40);
+  assert.deepEqual(requireJwtSecrets({ JWT_SECRET: access, JWT_REFRESH_SECRET: refresh }), { access, refresh });
+});
+
+test('JWT secrets must be long and different', () => {
+  assert.throws(() => requireJwtSecrets({ JWT_SECRET: 'short', JWT_REFRESH_SECRET: 'r'.repeat(40) }), /at least 32/);
+  assert.throws(() => requireJwtSecrets({ JWT_SECRET: 's'.repeat(40), JWT_REFRESH_SECRET: 's'.repeat(40) }), /different/);
 });

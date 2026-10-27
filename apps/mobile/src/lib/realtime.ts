@@ -36,7 +36,7 @@ let authErrorHandler: (() => void) | null = null;
 
 /** Thông điệp collab-service trả khi token sai / hết hạn lúc bắt tay. */
 export function isAuthConnectError(message: string | undefined): boolean {
-  return !!message && /invalid or expired token|authentication token required/i.test(message);
+  return !!message && /invalid or expired token|authentication token required|session revoked/i.test(message);
 }
 
 function socketTransport(): RealtimeTransport {

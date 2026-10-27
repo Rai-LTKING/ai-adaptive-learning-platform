@@ -1,4 +1,5 @@
 import { ApiError } from './api';
+import { authorizedFetch } from './session';
 import { AI_BASE_URL, authHeaders, fetchAi, handleSessionExpiry } from './ai-api';
 import { createSseParser, type SseEvent, type TutorConversation, type TutorMessage, type TutorStatus } from './ai-tutor-state';
 
@@ -28,7 +29,7 @@ export async function streamTutorAnswer(
 ): Promise<void> {
   let res: Response;
   try {
-    res = await fetch(`${AI_BASE_URL}/tutor/conversations/${conversationId}/messages`, {
+    res = await authorizedFetch(`${AI_BASE_URL}/tutor/conversations/${conversationId}/messages`, {
       method: 'POST',
       headers: authHeaders({ Accept: 'text/event-stream' }),
       body: JSON.stringify(body),
@@ -40,7 +41,7 @@ export async function streamTutorAnswer(
   }
   if (!res.ok || !res.body) {
     const payload = await res.json().catch(() => ({ message: 'AI Tutor không phản hồi.' }));
-    handleSessionExpiry(res.status, payload?.message);
+    handleSessionExpiry(res.status, payload?.message, payload?.code);
     throw new ApiError(payload?.message || 'AI Tutor không phản hồi.', res.status, payload?.code || 'AI_ERROR');
   }
   const reader = res.body.getReader();

@@ -3,7 +3,7 @@ import { checkOutgoingMessage, replyInSameRoom } from '../services/message-rules
 import { Server, Socket } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { pubClient, subClient, redisAvailable, subscribeToCollabSync } from '../redis';
-import { verifyJwtToken } from '../middlewares/auth.middleware';
+import { tokenVersionOf, verifyJwtToken } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
 import { createNotification } from '../services/notification.service';
 import { addContributionPoints } from '../services/contribution.service';
@@ -48,6 +48,8 @@ export function initSocketIO(httpServer: HttpServer): Server {
   // auto-provisioning a course workspace or syncing an enrollment) to the right room.
   subscribeToCollabSync(({ room, event, data }) => {
     io.to(room).emit(event, data);
+    // lms-api thu hồi phiên (đặt lại mật khẩu, khóa, xóa): báo client rồi ngắt mọi socket của người đó.
+    if (event === 'session_revoked' && room.startsWith('user:')) io.in(room).disconnectSockets(true);
   });
   startPresenceSweeper(io);
 
@@ -82,14 +84,19 @@ export function initSocketIO(httpServer: HttpServer): Server {
           student_code: true,
           instructor_code: true,
           is_locked: true,
+          token_version: true,
         },
       });
 
       if (!user || user.is_locked) {
         return next(new Error('User account not found or locked'));
       }
+      if (tokenVersionOf(decoded) !== user.token_version) {
+        return next(new Error('Session revoked'));
+      }
 
-      socket.data.user = user as SocketUser;
+      const { token_version: _version, ...socketUser } = user;
+      socket.data.user = socketUser as SocketUser;
       next();
     } catch (err: any) {
       next(new Error(`Socket authentication failed: ${err.message}`));

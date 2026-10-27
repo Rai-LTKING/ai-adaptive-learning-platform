@@ -17,6 +17,13 @@ export function isFirstLoginPayload(payload: unknown): payload is { id: string; 
   return typeof p.id === 'string' && p.purpose === FIRST_LOGIN_PURPOSE;
 }
 
+/** Phiên bản phiên trong JWT (`tv`); token cũ không có trường này được coi là phiên bản 0. */
+export function tokenVersionOf(payload: unknown): number {
+  if (!payload || typeof payload !== 'object') return 0;
+  const tv = (payload as { tv?: unknown }).tv;
+  return typeof tv === 'number' && Number.isInteger(tv) && tv >= 0 ? tv : 0;
+}
+
 /** Bỏ trường nhạy cảm trước khi trả hồ sơ người dùng cho client. */
 export function toSafeUser<T extends { password_hash?: unknown }>(user: T): Omit<T, 'password_hash'> {
   const { password_hash: _omit, ...safe } = user;

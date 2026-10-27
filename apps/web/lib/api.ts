@@ -1,4 +1,6 @@
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+import { API_BASE_URL, authorizedFetch, clearTokens, isTokenError } from './session.ts';
+
+export { API_BASE_URL };
 
 export class ApiError extends Error {
   readonly status: number;
@@ -20,18 +22,12 @@ export class ApiError extends Error {
 }
 
 export async function fetchApi(endpoint: string, options: RequestInit = {}) {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
-
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
   };
 
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
-  const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+  const res = await authorizedFetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
     headers,
   });
@@ -40,8 +36,7 @@ export async function fetchApi(endpoint: string, options: RequestInit = {}) {
   if (!res.ok) {
     if (res.status === 403 && data.code === 'ACCOUNT_LOCKED') {
       if (typeof window !== 'undefined') {
-        localStorage.removeItem('lms_token');
-        localStorage.removeItem('lms_refresh');
+        clearTokens();
         window.dispatchEvent(
           new CustomEvent('lms:account_locked', {
             detail: { reason: data.lock_reason || data.message },
@@ -57,16 +52,10 @@ export async function fetchApi(endpoint: string, options: RequestInit = {}) {
   return data;
 }
 
-// Both lms-api and collab-service's auth middleware return this exact message for an
-// expired/invalid (but present) token — a missing token is a separate 401 with different
-// wording, and business-logic 403s (e.g. role checks) have their own distinct messages, so
-// matching on this string precisely avoids treating an unrelated 403 as a session expiry.
-const SESSION_EXPIRED_MESSAGE = 'Token không hợp lệ hoặc đã hết hạn.';
-
+// authorizedFetch đã thử refresh và báo hết phiên; ở đây chỉ còn trường hợp không có refresh token.
 function dispatchIfSessionExpired(status: number, data: any) {
-  if (status === 403 && data?.message === SESSION_EXPIRED_MESSAGE && typeof window !== 'undefined') {
-    localStorage.removeItem('lms_token');
-    localStorage.removeItem('lms_refresh');
+  if (isTokenError(status, data) && typeof window !== 'undefined') {
+    clearTokens();
     window.dispatchEvent(new CustomEvent('lms:session_expired'));
   }
 }
@@ -75,7 +64,6 @@ export async function uploadFileApi(
   file: File,
   options?: { folder?: string; type?: 'image' | 'video' | 'auto' }
 ) {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
   const formData = new FormData();
   formData.append('file', file);
   if (options?.folder) {
@@ -89,14 +77,8 @@ export async function uploadFileApi(
       ? '/upload/image'
       : '/upload';
 
-  const headers: Record<string, string> = {};
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
-  const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+  const res = await authorizedFetch(`${API_BASE_URL}${endpoint}`, {
     method: 'POST',
-    headers,
     body: formData,
   });
 
@@ -109,18 +91,11 @@ export async function uploadFileApi(
 }
 
 export async function parseQuizFileApi(file: File) {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
   const formData = new FormData();
   formData.append('file', file);
 
-  const headers: Record<string, string> = {};
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
-  const res = await fetch(`${API_BASE_URL}/quizzes/parse-file`, {
+  const res = await authorizedFetch(`${API_BASE_URL}/quizzes/parse-file`, {
     method: 'POST',
-    headers,
     body: formData,
   });
 
@@ -138,15 +113,13 @@ export async function uploadQuizTemplateXmlApi(file: File, metadata: {
   subject?: string;
   visibility: 'PRIVATE' | 'RESTRICTED' | 'PUBLIC';
 }) {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
   const formData = new FormData();
   formData.append('file', file);
   Object.entries(metadata).forEach(([key, value]) => {
     if (value) formData.append(key, value);
   });
-  const response = await fetch(`${API_BASE_URL}/quiz-templates/import-xml`, {
+  const response = await authorizedFetch(`${API_BASE_URL}/quiz-templates/import-xml`, {
     method: 'POST',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: formData,
   });
   const data = await response.json();
@@ -155,10 +128,7 @@ export async function uploadQuizTemplateXmlApi(file: File, metadata: {
 }
 
 export async function downloadQuizXmlApi(quizId: string, kind: 'blueprint' | 'package') {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
-  const response = await fetch(`${API_BASE_URL}/quizzes/${quizId}/export/${kind}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
+  const response = await authorizedFetch(`${API_BASE_URL}/quizzes/${quizId}/export/${kind}`);
 
   if (!response.ok) {
     let message = 'Không thể xuất XML.';
@@ -176,11 +146,8 @@ export async function downloadQuizXmlApi(quizId: string, kind: 'blueprint' | 'pa
 
 /** Tải tệp đính kèm qua proxy có xác thực rồi lưu với tên gốc (link trần không gửi được token). */
 export async function downloadAttachmentApi(fileUrl: string, filename: string) {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
   const query = new URLSearchParams({ url: fileUrl, filename });
-  const response = await fetch(`${API_BASE_URL}/upload/download?${query}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
+  const response = await authorizedFetch(`${API_BASE_URL}/upload/download?${query}`);
   if (!response.ok) {
     let message = 'Không tải được tệp.';
     try {
@@ -205,18 +172,13 @@ export async function downloadAttachmentApi(fileUrl: string, filename: string) {
 export const COLLAB_BASE_URL = process.env.NEXT_PUBLIC_COLLAB_URL || 'http://localhost:5002';
 
 export async function fetchCollabApi(endpoint: string, options: RequestInit = {}) {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
   };
 
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
-  const res = await fetch(`${COLLAB_BASE_URL}${endpoint}`, {
+  const res = await authorizedFetch(`${COLLAB_BASE_URL}${endpoint}`, {
     ...options,
     headers,
   });

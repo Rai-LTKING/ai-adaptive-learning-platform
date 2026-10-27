@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { claimRefreshToken, issueSession, matchesVersion, revokeSessions } from '../modules/auth/sessions';
 import { profileFor } from '../modules/auth/public-profile';
 import { teachesStudent } from '../modules/course/course-access';
 import * as bcrypt from 'bcryptjs';
@@ -32,22 +33,8 @@ const otpVerifyLimit = rateLimit(LIMITS.otpVerifyPerTarget, { bodyField: 'email'
 // Strong password regex: at least 8 chars, 1 uppercase, 1 lowercase, 1 digit, 1 special char
 const strongPasswordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]).{8,}$/;
 
-// Helper generating tokens
-const generateTokens = (user: { id: string; email?: string | null; role: Role; student_code?: string | null }) => {
-  const accessToken = jwt.sign(
-    { id: user.id, email: user.email, role: user.role, student_code: user.student_code },
-    JWT_SECRET,
-    { expiresIn: '1d' }
-  );
-
-  const refreshToken = jwt.sign(
-    { id: user.id, email: user.email, role: user.role },
-    JWT_REFRESH_SECRET,
-    { expiresIn: '7d' }
-  );
-
-  return { accessToken, refreshToken };
-};
+// Phiên đăng nhập (access + refresh có phiên bản, refresh dùng một lần): xem modules/auth/sessions.ts.
+const generateTokens = issueSession;
 
 // Helper to decode tempToken from header or body
 const extractUserFromTempToken = (req: AuthenticatedRequest): { id: string; student_code?: string } | null => {
@@ -581,6 +568,7 @@ router.post('/first-login/verify-otp', otpVerifyLimit, async (req: Authenticated
         instructor_status: true,
         must_change_password: true,
         first_login_completed: true,
+        token_version: true,
       },
     });
     await invalidateAuthUser(userId);
@@ -683,11 +671,12 @@ router.post('/forgot-password/reset', otpVerifyLimit, async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const password_hash = await bcrypt.hash(newPassword, salt);
 
-    await prisma.users.update({
+    const resetUser = await prisma.users.update({
       where: { email: normalizedEmail },
       data: { password_hash, must_change_password: false },
+      select: { id: true },
     });
-    await invalidateAuthUser((await prisma.users.findUnique({ where: { email: normalizedEmail }, select: { id: true } }))?.id);
+    await revokeSessions(resetUser.id, 'PASSWORD_RESET');
 
     return res.json({
       success: true,
@@ -962,9 +951,11 @@ router.put('/change-password', authenticateToken, async (req: AuthenticatedReque
       where: { id: userId },
       data: { password_hash, must_change_password: false },
     });
-    await invalidateAuthUser(userId);
+    // Đổi mật khẩu: đăng xuất mọi thiết bị khác, cấp phiên mới cho thiết bị đang dùng.
+    const tokenVersion = await revokeSessions(userId, 'PASSWORD_CHANGED');
+    const session = issueSession({ ...user, token_version: tokenVersion });
 
-    return res.json({ success: true, message: 'Đổi mật khẩu thành công!' });
+    return res.json({ success: true, message: 'Đã đổi mật khẩu.', data: { accessToken: session.accessToken, refreshToken: session.refreshToken } });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }
@@ -1371,7 +1362,7 @@ router.post('/admin/students/:id/reset-password', authenticateToken, requireRole
         first_login_completed: false,
       },
     });
-    await invalidateAuthUser(id);
+    await revokeSessions(id, 'PASSWORD_RESET');
 
     return res.json({
       success: true,
@@ -1402,14 +1393,22 @@ router.post('/refresh', async (req, res) => {
   }
 
   try {
-    const decoded = jwt.verify(refreshToken, JWT_REFRESH_SECRET) as { id: string; email: string; role: Role };
+    const decoded = jwt.verify(refreshToken, JWT_REFRESH_SECRET) as { id: string; email: string; role: Role; tv?: number; jti?: string };
     const user = await prisma.users.findUnique({
       where: { id: decoded.id },
-      select: { id: true, email: true, role: true, student_code: true, is_locked: true, lock_reason: true },
+      select: { id: true, email: true, role: true, student_code: true, is_locked: true, lock_reason: true, token_version: true },
     });
 
     if (!user) {
       return res.status(401).json({ success: false, message: 'Tài khoản không hợp lệ.' });
+    }
+    if (!matchesVersion(decoded, user.token_version)) {
+      return res.status(401).json({ success: false, code: 'SESSION_REVOKED', message: 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.' });
+    }
+    // Refresh token chỉ dùng được một lần; dùng lại nghĩa là đã lộ → thu hồi mọi phiên.
+    if (!(await claimRefreshToken(decoded))) {
+      await revokeSessions(user.id, 'TOKEN_REUSE');
+      return res.status(401).json({ success: false, code: 'SESSION_REVOKED', message: 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.' });
     }
     // Tài khoản bị khóa thì không được gia hạn phiên.
     if (user.is_locked) {
@@ -1654,7 +1653,7 @@ router.put('/users/:id/lock', authenticateToken, requireRole([Role.ADMIN]), asyn
         lock_reason: true,
       },
     });
-    await invalidateAuthUser(id);
+    await revokeSessions(id, 'ACCOUNT_LOCKED');
 
     return res.json({
       success: true,
@@ -1723,8 +1722,8 @@ router.delete('/users/:id', authenticateToken, requireRole([Role.ADMIN]), async 
       });
     }
 
+    await revokeSessions(id, 'ACCOUNT_DELETED');
     await prisma.users.delete({ where: { id } });
-    await invalidateAuthUser(id);
 
     return res.json({
       success: true,

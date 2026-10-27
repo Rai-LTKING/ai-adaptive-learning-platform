@@ -28,6 +28,8 @@ export function classifyAuthFailure(status: number, body: { code?: unknown; mess
   const code = typeof body?.code === 'string' ? body.code : '';
   const message = typeof body?.message === 'string' ? body.message : '';
   if (status === 401 && message === ACCOUNT_DISABLED_MESSAGE) return 'DISABLED';
+  // Phiên bị thu hồi (đặt lại mật khẩu…): thử refresh; refresh cũng bị từ chối thì kết thúc phiên.
+  if (status === 401 && code === 'SESSION_REVOKED') return 'EXPIRED';
   if (status === 403 && (code === 'ACCOUNT_LOCKED' || /bị khóa|account( is)? locked|not found or locked/i.test(message))) return 'LOCKED';
   if ((status === 403 || status === 401) && (message === SESSION_EXPIRED_MESSAGE || message === MISSING_TOKEN_MESSAGE || /invalid or expired token/i.test(message))) return 'EXPIRED';
   return null;

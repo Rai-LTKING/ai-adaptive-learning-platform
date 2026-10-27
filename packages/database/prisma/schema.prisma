@@ -281,6 +281,8 @@ model Users {
   must_change_password  Boolean   @default(false)
   first_login_completed Boolean   @default(true)
   last_login_at         DateTime?
+  /// Tăng khi đặt lại mật khẩu / khóa / đổi vai trò: mọi JWT mang phiên bản cũ hết hiệu lực.
+  token_version         Int       @default(0)
   created_at            DateTime  @default(now())
   updated_at            DateTime  @updatedAt
 

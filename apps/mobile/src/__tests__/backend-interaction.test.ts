@@ -101,6 +101,7 @@ describe('auth errors and messages', () => {
 
   it('treats a deleted or disabled account as its own failure, not as an expired token', () => {
     expect(classifyAuthFailure(401, { message: ACCOUNT_DISABLED_MESSAGE })).toBe('DISABLED');
+    expect(classifyAuthFailure(401, { code: 'SESSION_REVOKED', message: 'Phiên đăng nhập đã hết hiệu lực.' })).toBe('EXPIRED');
     expect(classifyAuthFailure(401, { message: 'Không có token xác thực. Vui lòng đăng nhập.' })).toBe('EXPIRED');
   });
 

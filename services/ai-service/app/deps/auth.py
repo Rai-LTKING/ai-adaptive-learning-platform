@@ -15,6 +15,12 @@ from ..db import connect
 SESSION_EXPIRED = "Token không hợp lệ hoặc đã hết hạn."
 
 
+def token_version_of(payload: dict) -> int:
+    """Phiên bản phiên trong JWT (`tv`) do lms-api ký; token cũ không có trường này = 0."""
+    tv = payload.get("tv")
+    return tv if isinstance(tv, int) and not isinstance(tv, bool) and tv >= 0 else 0
+
+
 @dataclass(frozen=True)
 class CurrentUser:
     id: str
@@ -35,11 +41,14 @@ async def current_user(authorization: str | None = Header(default=None)) -> Curr
         raise HTTPException(status.HTTP_403_FORBIDDEN, SESSION_EXPIRED)
 
     async with connect() as conn:
-        row = (await conn.execute(text("SELECT id, role::text AS role, full_name, is_locked FROM users WHERE id = :id"), {"id": user_id})).mappings().first()
+        row = (await conn.execute(text("SELECT id, role::text AS role, full_name, is_locked, token_version FROM users WHERE id = :id"), {"id": user_id})).mappings().first()
     if not row:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Tài khoản không tồn tại hoặc đã bị vô hiệu hóa.")
     if row["is_locked"]:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Tài khoản của bạn đã bị khóa bởi Quản trị viên hệ thống.")
+    # Phiên bị thu hồi ở lms-api (token_version tăng) thì token cũ hết hiệu lực.
+    if token_version_of(payload) != (row.get("token_version") or 0):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.")
     return CurrentUser(id=row["id"], role=row["role"], full_name=row["full_name"])
 
 

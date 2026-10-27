@@ -3,7 +3,7 @@ import * as jwt from 'jsonwebtoken';
 import { Role } from '@prisma/client';
 import { prisma } from '../prisma';
 import { jwtSecrets } from '../config/auth-secrets';
-import { isAccessPayload } from '../modules/auth/session-tokens';
+import { isAccessPayload, tokenVersionOf } from '../modules/auth/session-tokens';
 import { delCache, getCache, setCache } from '../services/redis.service';
 
 /** Người dùng đã xác thực được giữ 30 giây trong Redis; mọi thay đổi tài khoản phải gọi invalidateAuthUser. */
@@ -27,6 +27,7 @@ export interface AuthUser {
   lock_reason?: string | null;
   must_change_password?: boolean;
   first_login_completed?: boolean;
+  token_version?: number;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -52,6 +53,7 @@ async function loadAuthUser(id: string): Promise<AuthUser | null> {
       lock_reason: true,
       must_change_password: true,
       first_login_completed: true,
+      token_version: true,
     },
   });
   if (user) await setCache(authUserKey(id), user, AUTH_USER_TTL_SECONDS);
@@ -85,6 +87,10 @@ export const authenticateToken = async (
         success: false,
         message: 'Tài khoản không tồn tại hoặc đã bị vô hiệu hóa.'
       });
+    }
+    // Phiên đã bị thu hồi (đặt lại mật khẩu, khóa, đổi vai trò): token cũ hết hiệu lực ngay.
+    if (tokenVersionOf(decoded) !== (user.token_version ?? 0)) {
+      return res.status(401).json({ success: false, code: 'SESSION_REVOKED', message: 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.' });
     }
 
     // Kiểm tra tài khoản có bị khóa không
@@ -121,7 +127,7 @@ export const optionalAuth = async (req: AuthenticatedRequest, _res: Response, ne
     const decoded = jwt.verify(token, jwtSecrets.access);
     if (isAccessPayload(decoded)) {
       const user = await loadAuthUser(decoded.id);
-      if (user && !user.is_locked) req.user = user;
+      if (user && !user.is_locked && tokenVersionOf(decoded) === (user.token_version ?? 0)) req.user = user;
     }
   } catch {
     // token sai/hết hạn: coi như khách

@@ -298,3 +298,45 @@ guarded('course data is limited to people who teach or attend the course', async
   assert.equal('password_hash' in publicView.json.data.profile, false);
   await call('DELETE', `/api/courses/${draftId}`, { token: otherToken });
 });
+
+guarded('password reset and lock revoke existing sessions; refresh tokens work once', async () => {
+  const admin = await login('admin@lms.edu.vn', 'Admin@123456');
+  const email = `gv-session-${Date.now()}@lms.edu.vn`;
+  const created = await call('POST', '/api/auth/admin/create-user', { token: admin.data.accessToken, body: { role: 'INSTRUCTOR', full_name: 'GV Phiên', email, password: 'Giangvien@123456' } });
+  assert.equal(created.status, 201);
+  const userId = created.json.data.user.id;
+
+  // Refresh xoay vòng: lần đầu được, dùng lại token cũ bị từ chối và thu hồi luôn phiên mới.
+  const first = await login(email, 'Giangvien@123456');
+  const rotated = await call('POST', '/api/auth/refresh', { body: { refreshToken: first.data.refreshToken } });
+  assert.equal(rotated.status, 200);
+  const reuse = await call('POST', '/api/auth/refresh', { body: { refreshToken: first.data.refreshToken } });
+  assert.equal(reuse.status, 401);
+  assert.equal(reuse.json.code, 'SESSION_REVOKED');
+  assert.equal((await call('GET', '/api/auth/me', { token: rotated.json.data.accessToken })).status, 401);
+
+  // Khóa tài khoản: token đang dùng hết hiệu lực ngay, mở khóa không làm sống lại token cũ.
+  const second = await login(email, 'Giangvien@123456');
+  assert.equal((await call('GET', '/api/auth/me', { token: second.data.accessToken })).status, 200);
+  assert.equal((await call('PUT', `/api/auth/users/${userId}/lock`, { token: admin.data.accessToken, body: { reason: 'Kiểm thử thu hồi phiên' } })).status, 200);
+  await call('PUT', `/api/auth/users/${userId}/unlock`, { token: admin.data.accessToken });
+  const stale = await call('GET', '/api/auth/me', { token: second.data.accessToken });
+  assert.equal(stale.status, 401);
+  assert.equal(stale.json.code, 'SESSION_REVOKED');
+  assert.equal((await call('POST', '/api/auth/refresh', { body: { refreshToken: second.data.refreshToken } })).status, 401);
+
+  // Đăng nhập lại thì dùng được bình thường.
+  const third = await login(email, 'Giangvien@123456');
+  assert.equal((await call('GET', '/api/auth/me', { token: third.data.accessToken })).status, 200);
+});
+
+guarded('admin password reset ends the student\'s current session', async () => {
+  const admin = await login('admin@lms.edu.vn', 'Admin@123456');
+  const code = `8${String(Date.now()).slice(-7)}`;
+  const created = await call('POST', '/api/auth/admin/students', { token: admin.data.accessToken, body: { student_code: code, full_name: 'SV Phiên' } });
+  const temp = await login(code, created.json.data.temporaryPassword);
+  assert.equal(temp.requireFirstLoginSetup, true);
+  await call('POST', `/api/auth/admin/students/${created.json.data.student.id}/reset-password`, { token: admin.data.accessToken });
+  // tempToken cũ (ký trước khi đặt lại) không đổi được mật khẩu nữa vì mật khẩu đã khác; mật khẩu cũ bị từ chối.
+  assert.equal((await call('POST', '/api/auth/login', { body: { identifier: code, password: created.json.data.temporaryPassword } })).status, 401);
+});

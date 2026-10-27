@@ -28,9 +28,15 @@ if (!JWT_SECRET) {
   throw new Error('JWT_SECRET is not set — copy .env.example to .env and fill it in.');
 }
 
-export const verifyJwtToken = (token: string): { id: string; email?: string; role?: Role } | null => {
+/** Phiên bản phiên trong JWT do lms-api ký (`tv`); token cũ không có trường này = 0. */
+export function tokenVersionOf(payload: { tv?: unknown } | null | undefined): number {
+  const tv = payload?.tv;
+  return typeof tv === 'number' && Number.isInteger(tv) && tv >= 0 ? tv : 0;
+}
+
+export const verifyJwtToken = (token: string): { id: string; email?: string; role?: Role; tv?: number } | null => {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { id: string; email?: string; role?: Role; purpose?: string };
+    const decoded = jwt.verify(token, JWT_SECRET) as { id: string; email?: string; role?: Role; purpose?: string; tv?: number };
     // tempToken thiết lập lần đầu (có `purpose`) không được dùng như phiên đăng nhập (REST lẫn Socket.IO).
     return decoded.purpose === undefined ? decoded : null;
   } catch {
@@ -74,6 +80,7 @@ export const authenticateToken = async (
         avatar_url: true,
         instructor_status: true,
         is_locked: true,
+        token_version: true,
       }
     });
 
@@ -90,8 +97,12 @@ export const authenticateToken = async (
         message: 'Tài khoản của bạn đã bị khóa bởi Quản trị viên hệ thống.',
       });
     }
+    if (tokenVersionOf(decoded) !== user.token_version) {
+      return res.status(401).json({ success: false, code: 'SESSION_REVOKED', message: 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.' });
+    }
 
-    req.user = user;
+    const { token_version: _version, ...sessionUser } = user;
+    req.user = sessionUser;
     next();
   } catch (error) {
     return res.status(403).json({

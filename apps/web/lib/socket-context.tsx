@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
+import { clearTokens, refreshAccessToken } from './session';
 import { io, Socket } from 'socket.io-client';
 import { COLLAB_BASE_URL } from './api';
 import { useAuth } from './auth-context';
@@ -141,11 +142,25 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       // The socket auth middleware rejects an expired/invalid token with this exact message —
       // route it through the same forced-re-login flow as an expired REST call, instead of
       // just retrying the handshake forever with a token that will never become valid again.
-      if (err.message === 'Invalid or expired token' && typeof window !== 'undefined') {
-        localStorage.removeItem('lms_token');
-        localStorage.removeItem('lms_refresh');
-        window.dispatchEvent(new CustomEvent('lms:session_expired'));
+      // Access token hết hạn: thử đổi refresh token rồi kết nối lại; không đổi được thì refreshAccessToken đã báo hết phiên.
+      if ((err.message === 'Invalid or expired token' || err.message === 'Session revoked') && typeof window !== 'undefined') {
+        void refreshAccessToken().then((renewed) => {
+          if (renewed) {
+            newSocket.auth = { token: renewed };
+            newSocket.connect();
+          } else {
+            clearTokens();
+            window.dispatchEvent(new CustomEvent('lms:session_expired'));
+          }
+        });
       }
+    });
+
+    // lms-api thu hồi phiên (đặt lại mật khẩu, khóa, xóa tài khoản): đăng xuất ngay thay vì chờ request kế tiếp lỗi.
+    newSocket.on('session_revoked', (data: { reason?: string }) => {
+      if (typeof window === 'undefined') return;
+      clearTokens();
+      window.dispatchEvent(data?.reason === 'ACCOUNT_LOCKED' ? new CustomEvent('lms:account_locked', { detail: {} }) : new CustomEvent('lms:session_expired'));
     });
 
     newSocket.on('workspace_error', (data: { message: string }) => {
