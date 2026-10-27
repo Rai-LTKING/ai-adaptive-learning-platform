@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import AiTutorPanel from '../../../components/ai/AiTutorPanel';
 import { notify } from '../../../lib/notify';
 import { safeHref } from '../../../lib/safe-href';
 import { useParams, useRouter } from 'next/navigation';
@@ -198,17 +199,6 @@ export default function WorkspaceDetailPage() {
 
   // Jitsi Meet modal
   const [showJitsiModal, setShowJitsiModal] = useState(false);
-
-  // AI Co-Pilot Demo state
-  const [aiResponses, setAiResponses] = useState<any[]>([
-    {
-      id: 1,
-      sender: 'AI_TUTOR',
-      text: 'Chào nhóm học tập! Tôi là AI Tutor Co-pilot mô phỏng. Tôi có thể hỗ trợ tóm tắt biên bản họp, gợi ý chia việc hoặc giải đáp thắc mắc tài liệu môn học.',
-      time: 'Vừa xong',
-    },
-  ]);
-  const [isAiThinking, setIsAiThinking] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -1334,51 +1324,11 @@ export default function WorkspaceDetailPage() {
     deleteTask({ workspaceId, taskId }).catch(console.error);
   };
 
-  // 7. AI Co-Pilot Demo Simulation
-  const handleAiAction = (action: 'summary' | 'kanban_suggest' | 'rag_query') => {
-    setIsAiThinking(true);
-    setTimeout(() => {
-      setIsAiThinking(false);
-      if (action === 'summary') {
-        setAiResponses((prev) => [
-          ...prev,
-          {
-            id: Date.now(),
-            sender: 'AI_TUTOR',
-            text: '📌 **TÓM TẮT CUỘC HỌP NHÓM (DEMO)**:\n1. Nhóm đã thống nhất thiết kế lược đồ quan hệ PostgreSQL.\n2. Phân công Tuấn viết API Auth & Workspace, Tiếp phụ trách giao diện Next.js.\n3. Hạn chót nộp báo cáo đồ án: Chủ nhật tới.',
-            time: 'Vừa xong',
-          },
-        ]);
-      } else if (action === 'kanban_suggest') {
-        setAiResponses((prev) => [
-          ...prev,
-          {
-            id: Date.now(),
-            sender: 'AI_TUTOR',
-            text: '💡 **ĐỀ XUẤT 3 ĐẦU VIỆC CHO BẢNG KANBAN**:\n• [To-do] Thiết kế slide thuyết trình đồ án\n• [Doing] Kiểm thử kết nối WebSocket giữa 2 trình duyệt\n• [Review] Rà soát lỗi chính tả bản báo cáo',
-            time: 'Vừa xong',
-          },
-        ]);
-      } else {
-        setAiResponses((prev) => [
-          ...prev,
-          {
-            id: Date.now(),
-            sender: 'AI_TUTOR',
-            text: '📖 **TRÍCH DẪN GIÁO TRÌNH MÔN HỌC (RAG DEMO)**:\n"Kiến trúc Microservices chia nhỏ ứng dụng thành các dịch vụ độc lập kết nối qua API Gateway và Message Broker." (Trích Bài giảng Chương 3, Trang 42).',
-            time: 'Vừa xong',
-          },
-        ]);
-      }
-    }, 900);
-  };
-
   if (loading) {
     return (
       <div className="flex-1 flex items-center justify-center min-h-[60vh] text-slate-500">
         <div className="flex flex-col items-center gap-2">
           <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs font-semibold">Đang tải Không gian Cộng tác...</p>
         </div>
       </div>
     );
@@ -1394,7 +1344,7 @@ export default function WorkspaceDetailPage() {
             Không gian học tập này yêu cầu được duyệt trước khi tham gia. Gửi yêu cầu để Nhóm trưởng hoặc Giảng viên xét duyệt.
           </p>
           {joinRequestSent ? (
-            <p className="mt-4 text-xs font-semibold text-emerald-600">✓ Đã gửi yêu cầu tham gia. Vui lòng chờ được duyệt.</p>
+            <p className="mt-4 text-xs font-semibold text-emerald-600">Đã gửi yêu cầu, chờ duyệt.</p>
           ) : (
             <button
               onClick={handleRequestToJoin}
@@ -1417,7 +1367,7 @@ export default function WorkspaceDetailPage() {
       <div className="flex-1 flex items-center justify-center min-h-[60vh] text-slate-500 text-center p-6">
         <div>
           <AlertCircle className="w-12 h-12 text-rose-500 mx-auto mb-2" />
-          <h2 className="text-base font-bold text-slate-800">Không tìm thấy Không gian làm việc</h2>
+          <h2 className="text-base font-bold text-slate-800">Không tìm thấy nhóm</h2>
           <Link href="/workspaces" className="mt-3 inline-block text-xs font-semibold text-indigo-600 hover:underline">
             Quay lại danh sách Không gian học tập →
           </Link>
@@ -2200,7 +2150,7 @@ export default function WorkspaceDetailPage() {
                       />
                       <span>
                         <span className="block font-semibold text-slate-200">Tự động chia đều</span>
-                        <span className="block text-xs text-slate-500 mt-0.5">Hệ thống tự động phân bổ ngẫu nhiên thành viên vào các nhóm.</span>
+                        <span className="block text-xs text-slate-500 mt-0.5">Chia ngẫu nhiên.</span>
                       </span>
                     </label>
                     <label className="flex items-start gap-2.5 p-2.5 bg-slate-800/60 border border-slate-700 rounded-xl cursor-pointer">
@@ -2212,7 +2162,7 @@ export default function WorkspaceDetailPage() {
                       />
                       <span>
                         <span className="block font-semibold text-slate-200">Để học viên tự chọn</span>
-                        <span className="block text-xs text-slate-500 mt-0.5">Tạo các nhóm trống, học viên tự chọn và tham gia nhóm mình muốn.</span>
+                        <span className="block text-xs text-slate-500 mt-0.5">Sinh viên tự chọn nhóm.</span>
                       </span>
                     </label>
                   </div>
@@ -2247,7 +2197,7 @@ export default function WorkspaceDetailPage() {
                 </div>
                 <div className="p-5 space-y-3 text-xs">
                   <div>
-                    <label className="block text-slate-500 mb-1">Số thành viên tối đa của nhóm mới</label>
+                    <label className="block text-slate-500 mb-1">Tối đa mỗi nhóm</label>
                     <input
                       type="number"
                       min={1}
@@ -2255,7 +2205,7 @@ export default function WorkspaceDetailPage() {
                       onChange={(e) => setAddSubgroupSize(e.target.value)}
                       className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
-                    <p className="text-xs text-slate-500 mt-1">Tạo thêm một nhóm trống — học viên có thể tự tham gia cho tới khi đủ số lượng này.</p>
+                    <p className="text-xs text-slate-500 mt-1">Nhóm trống, tự tham gia đến khi đủ.</p>
                   </div>
                   <button
                     onClick={handleAddSubgroup}
@@ -2287,7 +2237,7 @@ export default function WorkspaceDetailPage() {
                 </div>
                 <div className="flex-1 overflow-y-auto p-3 space-y-2">
                   {pinnedMessagesList.length === 0 ? (
-                    <p className="text-xs text-slate-500 text-center py-6">Chưa có tin nhắn nào được ghim.</p>
+                    <p className="text-xs text-slate-500 text-center py-6">Chưa ghim tin nào.</p>
                   ) : (
                     pinnedMessagesList.map((pm) => (
                       <div key={pm.id} className="bg-slate-800 border border-slate-700/60 rounded-xl p-3">
@@ -2668,8 +2618,8 @@ export default function WorkspaceDetailPage() {
             <div className="flex-1 p-6 overflow-x-auto bg-slate-900">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h2 className="font-bold text-sm text-white">Bảng phân công nhiệm vụ (Kanban)</h2>
-                  <p className="text-xs text-slate-500">Theo dõi tiến độ hoàn thành các đầu việc của đồ án</p>
+                  <h2 className="font-bold text-sm text-white">Công việc</h2>
+                  <p className="text-xs text-slate-500"></p>
                 </div>
                 <button
                   onClick={() => setShowAddTaskModal(true)}
@@ -2769,7 +2719,7 @@ export default function WorkspaceDetailPage() {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="font-bold text-sm text-white">Bình chọn nhóm</h2>
-                  <p className="text-xs text-slate-500">Lấy ý kiến nhanh từ các thành viên trong nhóm</p>
+                  <p className="text-xs text-slate-500"></p>
                 </div>
                 <button
                   onClick={() => setShowCreatePollModal(true)}
@@ -2783,7 +2733,7 @@ export default function WorkspaceDetailPage() {
               {polls.length === 0 ? (
                 <div className="py-16 text-center text-slate-500">
                   <BarChart3 className="w-10 h-10 mx-auto mb-2 text-slate-600" />
-                  <p className="text-xs">Chưa có cuộc bình chọn nào trong nhóm.</p>
+                  <p className="text-xs">Chưa có bình chọn.</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2845,8 +2795,8 @@ export default function WorkspaceDetailPage() {
             <div className="flex-1 p-6 overflow-y-auto bg-slate-900">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h2 className="font-bold text-sm text-white">File, ảnh & liên kết đã chia sẻ</h2>
-                  <p className="text-xs text-slate-500">Toàn bộ nội dung được gửi trong các kênh thảo luận của nhóm</p>
+                  <h2 className="font-bold text-sm text-white">Tệp & liên kết</h2>
+                  <p className="text-xs text-slate-500"></p>
                 </div>
               </div>
 
@@ -2875,7 +2825,7 @@ export default function WorkspaceDetailPage() {
               {mediaItems.length === 0 && !loadingMedia ? (
                 <div className="py-16 text-center text-slate-500">
                   <FolderOpen className="w-10 h-10 mx-auto mb-2 text-slate-600" />
-                  <p className="text-xs">Chưa có nội dung nào trong mục này.</p>
+                  <p className="text-xs">Chưa có nội dung.</p>
                 </div>
               ) : mediaTab === 'images' ? (
                 <div className="grid grid-cols-4 md:grid-cols-6 gap-2">
@@ -3097,69 +3047,13 @@ export default function WorkspaceDetailPage() {
           )}
         </main>
 
-        {/* Right Panel: AI Co-Pilot & Contribution Analytics */}
+        {/* Right Panel: contribution */}
         <aside className="w-80 bg-slate-800/80 border-l border-slate-700/60 flex flex-col flex-shrink-0">
-          {/* AI Co-Pilot Demo Header */}
-          <div className="p-3.5 border-b border-slate-700/60 flex items-center gap-2 bg-gradient-to-r from-purple-900/30 to-indigo-900/30">
-            <Sparkles className="w-4 h-4 text-purple-400" />
-            <div className="min-w-0">
-              <h3 className="font-bold text-xs text-purple-300 leading-none">AI Co-pilot (UI Mockup)</h3>
-              <p className="text-xs text-slate-500 mt-0.5">Mô phỏng trải nghiệm nhóm</p>
-            </div>
-          </div>
-
-          {/* AI Action Buttons */}
-          <div className="p-3 border-b border-slate-700/40 space-y-1.5">
-            <button
-              onClick={() => handleAiAction('summary')}
-              disabled={isAiThinking}
-              className="w-full text-left p-2 rounded-lg bg-slate-700/50 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-2 transition"
-            >
-              <span>📝</span>
-              <span>Tóm tắt cuộc họp nhóm</span>
-            </button>
-            <button
-              onClick={() => handleAiAction('kanban_suggest')}
-              disabled={isAiThinking}
-              className="w-full text-left p-2 rounded-lg bg-slate-700/50 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-2 transition"
-            >
-              <span>💡</span>
-              <span>Gợi ý chia việc Kanban</span>
-            </button>
-            <button
-              onClick={() => handleAiAction('rag_query')}
-              disabled={isAiThinking}
-              className="w-full text-left p-2 rounded-lg bg-slate-700/50 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-2 transition"
-            >
-              <span>❓</span>
-              <span>Truy vấn giáo trình khóa học</span>
-            </button>
-          </div>
-
-          {/* AI Dialogue Feed */}
-          <div className="flex-1 p-3 overflow-y-auto space-y-2 text-xs">
-            {aiResponses.map((res) => (
-              <div key={res.id} className="p-2.5 bg-slate-900/80 rounded-xl border border-purple-500/20 text-slate-300">
-                <div className="flex items-center gap-1.5 text-purple-400 font-bold text-xs mb-1">
-                  <Sparkles className="w-3 h-3" />
-                  <span>AI Academic Assistant</span>
-                </div>
-                <div className="whitespace-pre-line text-xs leading-relaxed">{res.text}</div>
-              </div>
-            ))}
-            {isAiThinking && (
-              <div className="p-2.5 text-purple-400 text-xs italic flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-purple-400 animate-pulse" />
-                <span>AI đang phân tích dữ liệu nhóm...</span>
-              </div>
-            )}
-          </div>
-
           {/* Contribution Analytics Section */}
           <div className="p-3 border-t border-slate-700/60 bg-slate-800/40">
             <h4 className="font-bold text-xs text-slate-500 mb-2 flex items-center gap-1.5">
               <Award className="w-3.5 h-3.5 text-amber-400" />
-              <span>Đo lường đóng góp (Chống Free-rider)</span>
+              <span>Đóng góp</span>
             </h4>
             <div className="space-y-2 text-xs">
               {workspace.members?.length > 0 ? (() => {
@@ -3212,7 +3106,7 @@ export default function WorkspaceDetailPage() {
           <div className="h-12 bg-slate-900 px-4 flex items-center justify-between border-b border-slate-800 text-white">
             <div className="flex items-center gap-2 font-bold text-xs">
               <Video className="w-4 h-4 text-emerald-400" />
-              <span>Phòng họp nhóm trực tuyến (Jitsi Meet): {workspace.jitsi_room_code}</span>
+              <span>Phòng họp: {workspace.jitsi_room_code}</span>
             </div>
             <button
               onClick={() => setShowJitsiModal(false)}
@@ -3243,7 +3137,7 @@ export default function WorkspaceDetailPage() {
                   required
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
-                  placeholder="Ví dụ: Thiết kế giao diện Whiteboard..."
+                  placeholder="Tên công việc"
                   className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
@@ -3389,7 +3283,7 @@ export default function WorkspaceDetailPage() {
                   required
                   value={pollQuestion}
                   onChange={(e) => setPollQuestion(e.target.value)}
-                  placeholder="Ví dụ: Nhóm chọn công nghệ nào cho Backend?"
+                  placeholder="Câu hỏi"
                   className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
@@ -3459,6 +3353,7 @@ export default function WorkspaceDetailPage() {
           </div>
         </div>
       )}
+      {workspace.course?.id ? <AiTutorPanel courseId={workspace.course.id} /> : null}
     </div>
   );
 }

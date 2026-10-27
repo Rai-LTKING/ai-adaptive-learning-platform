@@ -35,6 +35,7 @@ import {
   CheckSquare,
   PlusCircle,
   FolderPlus,
+  UsersRound,
   Shield,
   MessageSquare,
   Crown,
@@ -1319,7 +1320,7 @@ function MessagesPageContent() {
         <div className="flex-1 overflow-y-auto divide-y divide-slate-50">
           {filteredConversations.length === 0 ? (
             <div className="p-8 text-center text-slate-500">
-              <p className="text-xs">Không có cuộc trò chuyện nào trong mục này.</p>
+              <p className="text-xs">Chưa có cuộc trò chuyện.</p>
               <button
                 onClick={() => {
                   setNewChatTab('DIRECT');
@@ -1609,7 +1610,7 @@ function MessagesPageContent() {
                   <MessageSquare className="w-6 h-6" />
                 </div>
                 <p className="text-sm font-semibold text-slate-700">Chưa có tin nhắn nào</p>
-                <p className="text-xs text-slate-500">Gửi tin nhắn hoặc tạo cuộc bình chọn để bắt đầu!</p>
+                <p className="text-xs text-slate-500">Chưa có tin nhắn.</p>
               </div>
             ) : (
               messages.map((m) => {
@@ -2032,7 +2033,7 @@ function MessagesPageContent() {
 
               <input
                 type="text"
-                placeholder={isRecording ? 'Đang ghi âm giọng nói...' : 'Nhập tin nhắn... (Nhấn Enter để gửi)'}
+                placeholder={isRecording ? 'Đang ghi âm giọng nói...' : 'Nhập tin nhắn'}
                 value={inputText}
                 onChange={handleInputChange}
                 disabled={isRecording}
@@ -2054,10 +2055,7 @@ function MessagesPageContent() {
           <div className="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4 shadow-sm">
             <CheckCheck className="w-8 h-8" />
           </div>
-          <h2 className="text-base font-bold text-slate-700 mb-1">Chào mừng bạn đến với Tin Nhắn & Cộng Tác</h2>
-          <p className="text-xs text-slate-500 max-w-sm">
-            Chọn một cuộc trò chuyện ở cột bên trái hoặc bấm dấu (+) để bắt đầu nhắn tin hoặc tạo nhóm học tập liên kết Không gian cộng tác.
-          </p>
+          <h2 className="text-base font-bold text-slate-700 mb-1">Chọn một cuộc trò chuyện</h2>
         </div>
       )}
 
@@ -2165,45 +2163,25 @@ function MessagesPageContent() {
           </div>
 
           {/* Linked Workspace Section */}
-          <div className="py-4 border-b border-slate-100">
-            <h4 className="font-bold text-slate-700 text-xs mb-2 flex items-center gap-1.5">
-              <FolderPlus className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Không gian cộng tác (Workspace)</span>
-            </h4>
-
-            {selectedConv.workspace_id || selectedConv.workspace?.id ? (
-              <div className="p-3 bg-gradient-to-br from-indigo-50 to-purple-50 rounded-2xl border border-indigo-100">
-                <p className="text-xs font-bold text-indigo-900">
-                  {selectedConv.workspace?.title || selectedConv.title}
-                </p>
-                <p className="text-xs text-indigo-700 mt-1">
-                  Đã kết nối Whiteboard, Tài liệu trực tuyến, Bảng Kanban.
-                </p>
-                <Link
-                  href={`/workspaces/${selectedConv.workspace_id || selectedConv.workspace?.id}`}
-                  className="mt-3 flex items-center justify-center gap-1.5 w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-sm transition"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Truy cập Workspace</span>
-                </Link>
-              </div>
-            ) : selectedConv.type === 'GROUP' ? (
-              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
-                <p className="text-xs text-slate-600">
-                  Đây là nhóm chat thường, không có Không gian cộng tác riêng. Để có Whiteboard, Live
-                  Docs và Kanban, hãy tạo nhóm học tập từ trang{' '}
-                  <Link href="/workspaces" className="text-indigo-600 font-semibold hover:underline">
-                    Không gian học tập
-                  </Link>
-                  .
-                </p>
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500 italic">
-                Chỉ áp dụng cho nhóm học tập để làm đồ án chung.
-              </p>
-            )}
-          </div>
+          {/* Chỉ nhóm chat mới có mục nhóm học tập; chat 1-1 thì ẩn hẳn. */}
+          {selectedConv.workspace_id || selectedConv.workspace?.id ? (
+            <div className="py-4 border-b border-slate-100">
+              <Link
+                href={`/workspaces/${selectedConv.workspace_id || selectedConv.workspace?.id}`}
+                className="flex w-full items-center justify-center gap-1.5 rounded-control bg-brand-600 py-2 text-xs font-semibold text-white hover:bg-brand-700"
+              >
+                <UsersRound className="w-3.5 h-3.5" aria-hidden />
+                <span>Mở nhóm học tập</span>
+              </Link>
+            </div>
+          ) : selectedConv.type === 'GROUP' ? (
+            <div className="py-4 border-b border-slate-100">
+              <Link href="/workspaces" className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 hover:underline">
+                <FolderPlus className="w-3.5 h-3.5" aria-hidden />
+                Tạo nhóm học tập
+              </Link>
+            </div>
+          ) : null}
 
           {/* Pinned Messages Section */}
           {pinnedMessagesList.length > 0 && (
@@ -2618,7 +2596,7 @@ function MessagesPageContent() {
                   <input
                     type="text"
                     required
-                    placeholder="VD: Nhóm Đồ Án Chuyên Ngành - Nhóm 4..."
+                    placeholder="Tên nhóm"
                     value={groupTitle}
                     onChange={(e) => setGroupTitle(e.target.value)}
                     className="w-full px-3 py-2 text-xs bg-slate-100 rounded-xl border-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
@@ -2633,7 +2611,7 @@ function MessagesPageContent() {
                     <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
                     <input
                       type="text"
-                      placeholder="Tìm bạn bè thêm vào nhóm..."
+                      placeholder="Tìm người"
                       value={userSearchText}
                       onChange={(e) => handleSearchUsers(e.target.value)}
                       className="w-full pl-9 pr-3 py-2 text-xs bg-slate-100 rounded-xl border-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
@@ -2763,7 +2741,7 @@ function MessagesPageContent() {
                 <input
                   type="text"
                   required
-                  placeholder="VD: Chúng ta nên chọn chủ đề nào cho đồ án?"
+                  placeholder="Câu hỏi"
                   value={pollQuestion}
                   onChange={(e) => setPollQuestion(e.target.value)}
                   className="w-full px-3 py-2 text-xs bg-slate-100 rounded-xl border-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
@@ -2863,7 +2841,7 @@ function MessagesPageContent() {
                 <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
                 <input
                   type="text"
-                  placeholder="Tìm kiếm người dùng để thêm..."
+                  placeholder="Tìm người"
                   value={addMemberSearchText}
                   onChange={(e) => handleSearchUsersToAdd(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 text-xs bg-slate-100 rounded-xl border-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
@@ -2987,7 +2965,7 @@ function MessagesPageContent() {
                   type="text"
                   value={hiddenChatSearch}
                   onChange={(e) => setHiddenChatSearch(e.target.value)}
-                  placeholder="Tìm theo tên người dùng hoặc tên chat..."
+                  placeholder="Tìm cuộc trò chuyện"
                   className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   autoFocus
                 />

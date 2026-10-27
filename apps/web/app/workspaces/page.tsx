@@ -206,30 +206,21 @@ export default function WorkspacesDirectoryPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
-      {/* Header Banner */}
-      <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-purple-900 rounded-3xl p-8 text-white shadow-xl mb-8 relative overflow-hidden">
-        <div className="relative z-10 max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 backdrop-blur rounded-full text-xs font-semibold mb-3 text-indigo-200">
-            <Users className="w-3.5 h-3.5" />
-            <span>Không Gian Học Tập Cộng Tác Thời Gian Thực</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-            Collaborative Study Workspaces
-          </h1>
-          <p className="mt-2 text-sm text-indigo-100/90 leading-relaxed">
-            Không gian làm việc nhóm tích hợp Bảng trắng tương tác Whiteboard, Tài liệu sống Live Docs, Bảng Kanban phân công nhiệm vụ và Họp nhóm trực tuyến Jitsi Meet.
-          </p>
-
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <h1 className="text-2xl font-bold text-slate-900">Nhóm học tập</h1>
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-semibold text-slate-500" title="Số nhóm tự tạo">
+            {myOwnSelfCreatedCount}/{MAX_SELF_CREATED_WORKSPACES}
+          </span>
           <button
             onClick={() => setShowCreateModal(true)}
-            className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 bg-white text-indigo-900 rounded-xl text-xs font-bold shadow hover:bg-indigo-50 hover:scale-105 active:scale-95 transition"
+            disabled={myOwnSelfCreatedCount >= MAX_SELF_CREATED_WORKSPACES}
+            className="inline-flex h-10 items-center gap-2 rounded-control bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
-            <Plus className="w-4 h-4" />
-            <span>Tạo Không Gian Học Tập Mới</span>
+            <Plus className="h-4 w-4" aria-hidden />
+            Tạo nhóm
           </button>
         </div>
-
-        <div className="absolute right-0 bottom-0 top-0 w-1/3 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]" />
       </div>
 
       {/* Filter & Search Bar */}
@@ -238,30 +229,24 @@ export default function WorkspacesDirectoryPage() {
           <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
           <input
             type="text"
-            placeholder="Tìm kiếm nhóm học tập..."
+            placeholder="Tìm nhóm"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm"
           />
         </div>
 
-        <div className="text-xs text-slate-500 font-medium">
-          Đang hiển thị {filteredWorkspaces.length} Không gian làm việc
-        </div>
+
       </div>
 
       {loading ? (
         <div className="py-16 text-center text-slate-500">
           <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-          <p className="text-xs">Đang tải danh sách nhóm...</p>
         </div>
       ) : filteredWorkspaces.length === 0 ? (
         <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-slate-500 shadow-sm">
           <Layers className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-          <h3 className="text-base font-bold text-slate-800">Chưa có Không gian học tập nào</h3>
-          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-            Bạn chưa tham gia nhóm nào. Hãy bấm nút tạo nhóm mới để cùng bạn bè trao đổi và làm đồ án!
-          </p>
+          <h3 className="text-base font-bold text-slate-800">Chưa có nhóm</h3>
           <button
             onClick={() => setShowCreateModal(true)}
             className="mt-4 px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-semibold hover:bg-indigo-700 transition"
@@ -276,7 +261,7 @@ export default function WorkspacesDirectoryPage() {
             <div>
               <h2 className="flex items-center gap-2 text-sm font-bold text-slate-700 mb-3">
                 <GraduationCap className="w-4 h-4 text-indigo-600" />
-                <span>Nhóm Môn Học ({courseWorkspaces.length})</span>
+                <span>Nhóm môn học ({courseWorkspaces.length})</span>
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {courseWorkspaces.map((ws) => (
@@ -292,7 +277,7 @@ export default function WorkspacesDirectoryPage() {
               <div className="flex items-center justify-between mb-3">
                 <h2 className="flex items-center gap-2 text-sm font-bold text-slate-700">
                   <Layers className="w-4 h-4 text-purple-600" />
-                  <span>Nhóm Tự Tạo ({selfCreatedWorkspaces.length})</span>
+                  <span>Nhóm tự tạo ({selfCreatedWorkspaces.length})</span>
                 </h2>
                 <span className="text-xs font-semibold text-slate-500">
                   {myOwnSelfCreatedCount}/{MAX_SELF_CREATED_WORKSPACES} nhóm tự tạo
@@ -331,7 +316,7 @@ export default function WorkspacesDirectoryPage() {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2 text-slate-800">
                 <FolderPlus className="w-5 h-5 text-indigo-600" />
-                <h3 className="font-bold text-base">Tạo Không Gian Học Tập Mới</h3>
+                <h3 className="font-bold text-base">Tạo nhóm</h3>
               </div>
               <button
                 onClick={() => setShowCreateModal(false)}
@@ -351,7 +336,7 @@ export default function WorkspacesDirectoryPage() {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ví dụ: Nhóm 04 - Đồ án Công Nghệ Phần Mềm"
+                  placeholder="VD: Nhóm 4 — Đồ án"
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                 />
               </div>
@@ -364,7 +349,7 @@ export default function WorkspacesDirectoryPage() {
                     onChange={(e) => setCourseId(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                   >
-                    <option value="">-- Nhóm tự học tự do (Không theo môn) --</option>
+                    <option value="">Không theo môn</option>
                     {Array.isArray(courses) && courses.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.course_code ? `[${c.course_code}] ` : ''}{c.title}
@@ -386,31 +371,31 @@ export default function WorkspacesDirectoryPage() {
                     onChange={(e) => setWorkspaceType(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                   >
-                    <option value="ASSIGNMENT_TEAM">Nhóm làm bài tập lớn / Đồ án (Project Team)</option>
-                    <option value="STUDY_POD">Nhóm ôn thi / Tự học tự do</option>
+                    <option value="ASSIGNMENT_TEAM">Nhóm đồ án</option>
+                    <option value="STUDY_POD">Nhóm tự học</option>
                   </select>
                 </div>
               )}
 
               {existingCourseWorkspace && (
                 <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
-                  Khóa học này đã có Không gian cộng tác lớp học ("{existingCourseWorkspace.name}"). Mỗi khóa học chỉ có một không gian chung — hãy vào không gian có sẵn thay vì tạo mới.
+                  Khóa đã có nhóm chung “{existingCourseWorkspace.name}”.
                 </div>
               )}
 
               {workspaceType !== 'COURSE_GROUP' && myOwnSelfCreatedCount >= MAX_SELF_CREATED_WORKSPACES && (
                 <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800">
-                  Bạn đã tự tạo đủ {MAX_SELF_CREATED_WORKSPACES} Không gian học tập — hãy xóa bớt nhóm cũ trong mục "Nhóm Tự Tạo" nếu muốn tạo nhóm mới.
+                  Đã đủ {MAX_SELF_CREATED_WORKSPACES} nhóm tự tạo — xóa bớt để tạo mới.
                 </div>
               )}
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Mô tả mục tiêu của nhóm</label>
+                <label className="block font-semibold text-slate-700 mb-1">Mục tiêu</label>
                 <textarea
                   rows={3}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Mục tiêu hoàn thành đồ án, lịch hẹn học..."
+                  placeholder="Không bắt buộc"
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                 />
               </div>
@@ -423,10 +408,8 @@ export default function WorkspacesDirectoryPage() {
                   className="mt-0.5 w-4 h-4 accent-indigo-600"
                 />
                 <span>
-                  <span className="block font-semibold text-slate-700">Đồng bộ với Nhóm chat</span>
-                  <span className="block text-xs text-slate-500 mt-0.5">
-                    Tự động tạo một Nhóm chat liên kết — thêm/xóa thành viên ở Workspace sẽ tự động cập nhật ở Nhóm chat trong trang Tin nhắn và ngược lại.
-                  </span>
+                  <span className="block font-semibold text-slate-700">Tạo nhóm chat kèm theo</span>
+                  <span className="block text-xs text-slate-500 mt-0.5">Thành viên đồng bộ hai chiều.</span>
                 </span>
               </label>
 
@@ -438,10 +421,8 @@ export default function WorkspacesDirectoryPage() {
                   className="mt-0.5 w-4 h-4 accent-amber-600"
                 />
                 <span>
-                  <span className="block font-semibold text-slate-700">Yêu cầu duyệt thành viên mới</span>
-                  <span className="block text-xs text-slate-500 mt-0.5">
-                    Người ngoài phải gửi yêu cầu và được Nhóm trưởng/Giảng viên duyệt trước khi được tham gia nhóm.
-                  </span>
+                  <span className="block font-semibold text-slate-700">Duyệt thành viên mới</span>
+
                 </span>
               </label>
 
