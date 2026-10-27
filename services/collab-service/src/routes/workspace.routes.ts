@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { revokeRoomAccess } from '../services/room-access';
 import { Server } from 'socket.io';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
@@ -762,6 +763,7 @@ router.post('/:id/subgroups/:subgroupId/join', async (req: AuthenticatedRequest,
       await prisma.workspace_Members.deleteMany({
         where: { workspace_id: { in: otherSubgroups.map((s) => s.id) }, user_id: userId },
       });
+      revokeRoomAccess(getIO(req), userId, otherSubgroups.map((s) => `workspace:${s.id}`));
     }
 
     if (!alreadyInThisGroup) {
@@ -792,6 +794,7 @@ router.post('/:id/subgroups/:subgroupId/leave', async (req: AuthenticatedRequest
     const userId = req.user!.id;
 
     const { count } = await prisma.workspace_Members.deleteMany({ where: { workspace_id: subgroupId, user_id: userId } });
+    revokeRoomAccess(getIO(req), userId, [`workspace:${subgroupId}`]);
 
     getIO(req)?.to(`workspace:${id}`).emit('subgroup_membership_changed', { workspaceId: id });
 
@@ -1253,8 +1256,9 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
       },
     });
 
-    await removeMemberFromLinkedConversation(id, targetUserId);
+    const linkedConversationId = await removeMemberFromLinkedConversation(id, targetUserId);
     getIO(req)?.to(`workspace:${id}`).emit('member_removed', { workspaceId: id, userId: targetUserId });
+    revokeRoomAccess(getIO(req), targetUserId, [`workspace:${id}`, linkedConversationId ? `conv:${linkedConversationId}` : null]);
     await postWorkspaceSystemMessage(
       getIO(req),
       id,

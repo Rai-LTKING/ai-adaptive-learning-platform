@@ -1,4 +1,5 @@
 import { Server as HttpServer } from 'http';
+import { revokeRoomAccess, roomsRevokedBySync, trackAccessCache } from '../services/room-access';
 import { checkOutgoingMessage, replyInSameRoom } from '../services/message-rules';
 import { Server, Socket } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
@@ -48,6 +49,9 @@ export function initSocketIO(httpServer: HttpServer): Server {
   // auto-provisioning a course workspace or syncing an enrollment) to the right room.
   subscribeToCollabSync(({ room, event, data }) => {
     io.to(room).emit(event, data);
+    // lms-api xóa thành viên (sinh viên rời khóa): ra khỏi phòng ngay, không đợi cache quyền hết hạn.
+    const revoked = roomsRevokedBySync(event, data);
+    if (revoked) revokeRoomAccess(io, revoked.userId, revoked.rooms);
     // lms-api thu hồi phiên (đặt lại mật khẩu, khóa, xóa): báo client rồi ngắt mọi socket của người đó.
     if (event === 'session_revoked' && room.startsWith('user:')) io.in(room).disconnectSockets(true);
   });
@@ -116,6 +120,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
     // Quyền theo từng sự kiện: mọi thao tác trên tin nhắn / Kanban / bình chọn / bảng trắng / cuộc họp đều phải
     // thuộc workspace hoặc cuộc trò chuyện mà người dùng có quyền (trước đây chỉ join_* mới kiểm tra).
     const access = createAccessCache(user);
+    const untrackAccess = trackAccessCache(user.id, access);
     const deny = (ack: ((res: any) => void) | undefined, error = 'Bạn không có quyền thực hiện thao tác này.') => {
       if (ack) ack({ success: false, error });
       else socket.emit('error_event', { message: error });
@@ -1012,6 +1017,7 @@ export function initSocketIO(httpServer: HttpServer): Server {
     // DISCONNECT
     // ─────────────────────────────────────────────
     socket.on('disconnect', () => {
+      untrackAccess();
       console.log(`🔌 [Socket Disconnected] ${user.full_name} (${user.id})`);
     });
   });

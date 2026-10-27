@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { revokeRoomAccess } from '../services/room-access';
 import { directorySearch, directorySelect } from '../services/user-directory';
 import { Server } from 'socket.io';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
@@ -746,6 +747,7 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
         where: { workspace_id_user_id: { workspace_id: conv.workspace_id, user_id: targetUserId } },
       }).catch(() => {});
       getIO(req)?.to(`workspace:${conv.workspace_id}`).emit('member_removed', { workspaceId: conv.workspace_id, userId: targetUserId });
+      revokeRoomAccess(getIO(req), targetUserId, [`workspace:${conv.workspace_id}`]);
 
       if (promoted) {
         await prisma.workspace_Members.update({
@@ -770,6 +772,7 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
     }
 
     getIO(req)?.to(`conv:${id}`).emit('conversation_member_removed', { conversationId: id, userId: targetUserId });
+    revokeRoomAccess(getIO(req), targetUserId, [`conv:${id}`]);
 
     res.json({ success: true, message: 'Đã xóa thành viên khỏi nhóm.' });
   } catch (err: any) {

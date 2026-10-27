@@ -134,9 +134,10 @@ export async function removeMemberFromLinkedConversation(workspaceId: string, us
   const conv = await prisma.direct_Conversations.findFirst({ where: { workspace_id: workspaceId } });
   if (!conv) return null;
 
-  return prisma.direct_Conversation_Members
+  await prisma.direct_Conversation_Members
     .delete({ where: { conversation_id_user_id: { conversation_id: conv.id, user_id: userId } } })
     .catch(() => null);
+  return conv.id;
 }
 
 /**
