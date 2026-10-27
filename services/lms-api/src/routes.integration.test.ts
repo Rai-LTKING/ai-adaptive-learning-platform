@@ -383,3 +383,11 @@ guarded('deleting an assignment keeps same-titled events; students are dropped, 
   const users = (await call('GET', '/api/auth/users', { token: admin.data.accessToken })).json.data.users as { id: string }[];
   assert.ok(!users.some((u) => u.id === instructorId));
 });
+
+guarded('public stats are real counts', async () => {
+  const res = await call('GET', '/api/stats/public');
+  assert.equal(res.status, 200);
+  for (const key of ['courses', 'students', 'instructors']) assert.equal(typeof res.json.data[key], 'number', key);
+  const catalog = (await call('GET', '/api/courses?limit=1000')).json.data;
+  assert.ok(res.json.data.courses >= Math.min(1, (catalog.courses ?? []).length));
+});

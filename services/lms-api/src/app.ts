@@ -17,6 +17,7 @@ import enrollmentRoutes from './routes/enrollment.routes';
 import activityRoutes from './routes/activity.routes';
 import { uploadRouter } from './routes/upload.routes';
 import { calendarRouter } from './routes/calendar.routes';
+import { statsRouter } from './routes/stats.routes';
 import { assignmentRouter } from './routes/assignment.routes';
 import { gradeRouter } from './routes/grade.routes';
 import { notificationRouter } from './routes/notification.routes';
@@ -74,6 +75,7 @@ export function createApp() {
   // Register routes
   app.use('/api/auth', authRoutes);
   app.use('/api/categories', categoryRoutes);
+  app.use('/api/stats', statsRouter);
   app.use('/api/grades', gradeRouter);
   app.use('/api/courses', gradeRouter);
   app.use('/api/courses', courseRoutes);
