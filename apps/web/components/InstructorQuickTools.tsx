@@ -25,25 +25,24 @@ interface ToolItem {
   label: string;
   hint: string;
   icon: LucideIcon;
-  tone: string;
 }
 
 const TOOLS: ToolItem[] = [
-  { key: 'grade-import', label: 'Nhập điểm từ Excel', hint: 'Dán bảng điểm vào ma trận', icon: Sheet, tone: 'bg-emerald-600' },
-  { key: 'gradebook', label: 'Sổ điểm', hint: 'Xem & chấm ma trận điểm', icon: FileSpreadsheet, tone: 'bg-blue-600' },
-  { key: 'new-quiz', label: 'Tạo đề kiểm tra', hint: 'Quiz, giữa kỳ, cuối kỳ', icon: ListChecks, tone: 'bg-violet-600' },
-  { key: 'quiz-library', label: 'Thư viện đề XML', hint: 'Import · chia sẻ · dùng lại', icon: FileCode2, tone: 'bg-indigo-600' },
-  { key: 'bulk-enroll', label: 'Ghi danh hàng loạt', hint: 'Thêm học viên từ CSV', icon: UserPlus, tone: 'bg-sky-600' },
-  { key: 'add-lesson', label: 'Thêm bài học', hint: 'Video, tài liệu, nội dung', icon: BookPlus, tone: 'bg-brand-600' },
-  { key: 'calendar', label: 'Lịch giảng dạy', hint: 'Buổi học & sự kiện', icon: CalendarDays, tone: 'bg-purple-600' },
+  { key: 'grade-import', label: 'Nhập điểm từ Excel', hint: 'Dán bảng điểm vào ma trận', icon: Sheet },
+  { key: 'gradebook', label: 'Sổ điểm', hint: 'Xem & chấm ma trận điểm', icon: FileSpreadsheet },
+  { key: 'new-quiz', label: 'Tạo đề kiểm tra', hint: 'Quiz, giữa kỳ, cuối kỳ', icon: ListChecks },
+  { key: 'quiz-library', label: 'Ngân hàng đề', hint: 'Nhập · chia sẻ · dùng lại', icon: FileCode2 },
+  { key: 'bulk-enroll', label: 'Ghi danh hàng loạt', hint: 'Thêm học viên từ CSV', icon: UserPlus },
+  { key: 'add-lesson', label: 'Thêm bài học', hint: 'Video, tài liệu, nội dung', icon: BookPlus },
+  { key: 'calendar', label: 'Lịch giảng dạy', hint: 'Buổi học & sự kiện', icon: CalendarDays },
 ];
 
 const PICKER_COPY: Record<PickerTool, { title: string; description: string }> = {
-  'grade-import': { title: 'Nhập điểm từ Excel', description: 'Chọn khóa học cần nhập điểm vào ma trận.' },
-  gradebook: { title: 'Mở sổ điểm', description: 'Chọn khóa học để xem ma trận điểm.' },
-  'new-quiz': { title: 'Tạo đề kiểm tra', description: 'Chọn khóa học sẽ chứa đề kiểm tra mới.' },
-  'bulk-enroll': { title: 'Ghi danh hàng loạt', description: 'Chọn khóa học cần thêm học viên.' },
-  'add-lesson': { title: 'Thêm bài học', description: 'Chọn khóa học cần thêm bài học.' },
+  'grade-import': { title: 'Chọn khóa học · Nhập điểm', description: '' },
+  gradebook: { title: 'Chọn khóa học · Sổ điểm', description: '' },
+  'new-quiz': { title: 'Chọn khóa học · Đề kiểm tra', description: '' },
+  'bulk-enroll': { title: 'Chọn khóa học · Ghi danh', description: '' },
+  'add-lesson': { title: 'Chọn khóa học · Bài học', description: '' },
 };
 
 interface InstructorQuickToolsProps {
@@ -68,7 +67,12 @@ export default function InstructorQuickTools({ courses, onBulkEnroll, onAddLesso
     if (key === 'quiz-library') return router.push('/instructor/quiz-library');
     if (key === 'calendar') return onOpenCalendar();
     if (!courses.length) {
-      showAlert('Bạn chưa có khóa học nào. Hãy tạo khóa học trước.', 'info');
+      showAlert('Tạo khóa học trước.', 'info');
+      return;
+    }
+    // Chỉ một khóa học: bỏ qua bước chọn.
+    if (courses.length === 1) {
+      handlePickFor(key, courses[0]);
       return;
     }
     setPicking(key);
@@ -87,8 +91,10 @@ export default function InstructorQuickTools({ courses, onBulkEnroll, onAddLesso
     }
   };
 
-  const handlePick = (course: PickableCourse) => {
-    switch (picking) {
+  const handlePick = (course: PickableCourse) => handlePickFor(picking, course);
+
+  function handlePickFor(tool: PickerTool | null, course: PickableCourse) {
+    switch (tool) {
       case 'grade-import':
         openGradeImport(course);
         return;
@@ -106,11 +112,11 @@ export default function InstructorQuickTools({ courses, onBulkEnroll, onAddLesso
         break;
     }
     setPicking(null);
-  };
+  }
 
   return (
     <section className="mt-6" aria-labelledby="instructor-tools-heading">
-      <h2 id="instructor-tools-heading" className="text-xs font-bold text-slate-500 mb-3">
+      <h2 id="instructor-tools-heading" className="sr-only">
         Công cụ nhanh
       </h2>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
@@ -121,15 +127,13 @@ export default function InstructorQuickTools({ courses, onBulkEnroll, onAddLesso
               key={tool.key}
               type="button"
               onClick={() => openTool(tool.key)}
-              className="group text-left p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-brand-300 hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col gap-2.5"
+              title={tool.hint}
+              className="group flex items-center gap-2.5 rounded-chip border border-slate-200 bg-white p-3 text-left transition-colors hover:border-brand-300 hover:bg-brand-50/40"
             >
-              <span className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shadow-sm ${tool.tone}`}>
-                <Icon className="w-4 h-4" />
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-control bg-slate-100 text-slate-600 group-hover:bg-brand-100 group-hover:text-brand-700">
+                <Icon className="h-4 w-4" aria-hidden />
               </span>
-              <span>
-                <span className="block text-xs font-bold text-slate-900 group-hover:text-brand-700">{tool.label}</span>
-                <span className="block text-xs text-slate-500 mt-0.5 leading-snug">{tool.hint}</span>
-              </span>
+              <span className="text-xs font-semibold text-slate-800 group-hover:text-brand-700">{tool.label}</span>
             </button>
           );
         })}

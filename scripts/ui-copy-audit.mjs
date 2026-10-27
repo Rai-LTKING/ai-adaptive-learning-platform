@@ -44,18 +44,21 @@ function stripComments(src) {
     .replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, ' ');
 }
 
+const lineOf = (code, index) => code.slice(0, index).split('\n').length;
+
 function audit(src) {
   const code = stripComments(src);
   const sentences = [];
+  const located = [];
+  const keep = (text, index) => {
+    if (text && VI.test(text) && words(text) >= 6) {
+      sentences.push(text);
+      located.push({ line: lineOf(code, index), text });
+    }
+  };
   // Chữ nằm giữa hai thẻ JSX: >...<
-  for (const m of code.matchAll(/>([^<>{}\n]*(?:\{[^{}<>]*\}[^<>{}\n]*)*)</g)) {
-    const text = m[1].trim();
-    if (text && VI.test(text) && words(text) >= 6) sentences.push(text);
-  }
-  for (const m of code.matchAll(TEXT_PROPS)) {
-    const text = m[3].trim();
-    if (text && VI.test(text) && words(text) >= 6) sentences.push(text);
-  }
+  for (const m of code.matchAll(/>([^<>{}\n]*(?:\{[^{}<>]*\}[^<>{}\n]*)*)</g)) keep(m[1].trim(), m.index);
+  for (const m of code.matchAll(TEXT_PROPS)) keep(m[3].trim(), m.index);
   const count = (re) => (code.match(re) || []).length;
   let emoji = 0;
   for (const line of code.split('\n')) {
@@ -73,6 +76,7 @@ function audit(src) {
     nativeDialogs: count(/\bwindow\.(?:confirm|alert)\s*\(/g),
     uppercase: count(/\buppercase\b|textTransform:\s*['"]uppercase['"]/g),
     samples: sentences.slice(0, 3),
+    located,
   };
 }
 
@@ -105,11 +109,21 @@ const totals = Object.fromEntries(Object.entries(groups).sort().map(([key, rows]
 const args = process.argv.slice(2);
 const jsonAt = args.indexOf('--json');
 if (jsonAt >= 0) {
-  writeFileSync(path.resolve(args[jsonAt + 1]), JSON.stringify({ generatedAt: new Date().toISOString(), totals, files }, null, 2));
+  writeFileSync(path.resolve(args[jsonAt + 1]), JSON.stringify({ generatedAt: new Date().toISOString(), totals, files: files.map(({ located, ...rest }) => rest) }, null, 2));
 }
 
 console.log('Nhóm'.padEnd(20) + METRICS.map((m) => m.padStart(15)).join(''));
 for (const [key, row] of Object.entries(totals)) console.log(key.padEnd(20) + METRICS.map((m) => String(row[m]).padStart(15)).join(''));
+
+// --file <đuôi đường dẫn>: liệt kê từng câu giải thích kèm số dòng để sửa.
+const fileAt = args.indexOf('--file');
+if (fileAt >= 0) {
+  const wanted = args[fileAt + 1].replace(/\\/g, '/');
+  for (const row of files.filter((f) => f.file.endsWith(wanted))) {
+    console.log(`\n${row.file} — ${row.helperSentences} câu`);
+    for (const { line, text } of [...row.located].sort((a, b) => a.line - b.line)) console.log(`  ${String(line).padStart(5)}  ${text.slice(0, 160)}`);
+  }
+}
 
 const topAt = args.indexOf('--top');
 if (topAt >= 0) {
