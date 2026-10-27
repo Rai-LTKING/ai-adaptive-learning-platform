@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useRef, useState } from 'react';
+import { FirstUseHint } from './ui';
 import {
   AlertCircle,
   AlertTriangle,
@@ -391,14 +392,9 @@ export default function GradeImportModal({ courseId, courseTitle, assessments, s
                 />
               </div>
               <div className="space-y-3 text-xs">
-                <div className="p-4 rounded-2xl bg-brand-50/60 border border-brand-100 space-y-2 text-slate-700 leading-relaxed">
-                  <p className="font-bold text-brand-900">Cách làm</p>
-                  <ol className="list-decimal pl-4 space-y-1">
-                    <li>Trong Excel, bôi đen vùng điểm <strong>kèm dòng tiêu đề</strong> (MSSV, Họ tên, TK1, GK, CK...).</li>
-                    <li>Nhấn <kbd className="px-1 py-0.5 rounded bg-white border border-slate-200 font-mono text-xs">Ctrl</kbd>+<kbd className="px-1 py-0.5 rounded bg-white border border-slate-200 font-mono text-xs">C</kbd>, rồi dán vào ô bên cạnh.</li>
-                    <li>Bước sau hệ thống tự ghép cột và đối chiếu sinh viên để bạn kiểm tra trước khi ghi.</li>
-                  </ol>
-                </div>
+                <FirstUseHint id="grade-import-paste">
+                  Bôi đen vùng điểm trong Excel <strong>kèm dòng tiêu đề</strong>, <kbd>Ctrl</kbd>+<kbd>C</kbd> rồi dán vào ô bên cạnh.
+                </FirstUseHint>
                 <button
                   type="button"
                   onClick={handleCopyTemplate}
@@ -487,7 +483,7 @@ export default function GradeImportModal({ courseId, courseTitle, assessments, s
                     <ArrowRightLeft className="w-4 h-4 text-brand-600" />
                     Nhận diện sinh viên
                   </h4>
-                  <p className="text-xs text-slate-500 mt-0.5">Mỗi dòng được khớp với một sinh viên trong lớp theo cột khóa.</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Cột dùng để nhận diện sinh viên.</p>
                 </div>
 
                 <div className="space-y-1.5">
@@ -519,7 +515,7 @@ export default function GradeImportModal({ courseId, courseTitle, assessments, s
                       </select>
                       {config.verify && (
                         <select aria-label="Ghép thêm cột đối chiếu" value={config.verify.columns[1] ?? ''} onChange={(e) => setVerifyColumn(1, e.target.value)} className={`${selectClass} text-slate-500`}>
-                          <option value="">+ Ghép thêm cột (VD: Họ đệm + Tên)</option>
+                          <option value="">+ Ghép thêm cột</option>
                           {profiles
                             .filter((profile) => !config.key.columns.includes(profile.index) && profile.index !== config.verify!.columns[0])
                             .map((profile) => (
@@ -558,7 +554,7 @@ export default function GradeImportModal({ courseId, courseTitle, assessments, s
                   />
                   <span>
                     <span className="font-bold text-slate-800 block">Ghi đè điểm đã có</span>
-                    <span className="text-slate-500">Bỏ chọn để chỉ điền vào các ô chưa có điểm trên ma trận.</span>
+                    <span className="text-slate-500">Tắt: chỉ điền ô trống.</span>
                   </span>
                 </label>
               </section>
@@ -568,9 +564,8 @@ export default function GradeImportModal({ courseId, courseTitle, assessments, s
                 <div>
                   <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <Link2 className="w-4 h-4 text-brand-600" />
-                    Liên kết cột dữ liệu với cột trên ma trận điểm
+                    Ghép cột
                   </h4>
-                  <p className="text-xs text-slate-500 mt-0.5">Hệ thống tự ghép theo tên tiêu đề (TK1, GK, CK...). Kiểm tra và chỉnh lại nếu cần.</p>
                 </div>
                 <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl">
                   {profiles.map((profile) => {
@@ -725,7 +720,7 @@ export default function GradeImportModal({ courseId, courseTitle, assessments, s
 
               {filter === 'missing' ? (
                 <div className="p-4">
-                  <p className="text-xs text-slate-500 mb-3">Các sinh viên này có trong lớp nhưng không khớp với dòng nào trong dữ liệu dán — điểm của họ giữ nguyên.</p>
+                  <p className="text-xs text-slate-500 mb-3">Không có trong dữ liệu dán — giữ nguyên điểm.</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                     {preview.missingStudents.map((student) => (
                       <div key={student.student_id} className="px-3 py-2 rounded-xl border border-slate-100 bg-slate-50 text-xs">
@@ -842,7 +837,7 @@ export default function GradeImportModal({ courseId, courseTitle, assessments, s
         <div className="px-5 sm:px-6 py-4 border-t border-slate-100 bg-slate-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
           {step === 1 ? (
             <>
-              <span className="text-xs text-slate-500">Dữ liệu chỉ được ghi sau khi bạn kiểm tra và xác nhận ở bước 2.</span>
+              <span />
               <div className="flex items-center justify-end gap-3">
                 <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs">
                   Hủy bỏ

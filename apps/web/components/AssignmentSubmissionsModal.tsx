@@ -2,19 +2,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { safeHref } from '../lib/safe-href';
-import { 
-  X, 
-  FileCheck, 
-  Clock, 
-  CheckCircle2, 
-  AlertCircle, 
-  ExternalLink, 
-  Award, 
-  Save, 
-  Loader2, 
-  Search,
-  FileText
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, Minus, Plus, Save, Search, Users } from 'lucide-react';
+import { ASSIGNMENT_STATUS_META } from '@khoaluanlms/ui-semantics';
+import { Button, EmptyState, IconButton, Modal, SkeletonList, StackedProgress, StatusBadge } from './ui';
 import { useAuth } from '../lib/auth-context';
 import { useModal } from '../lib/modal-context';
 import { downloadAttachmentApi, fetchApi } from '../lib/api';
@@ -45,6 +35,8 @@ interface StudentSubmission {
   } | null;
 }
 
+type GradeFilter = 'graded' | 'pending' | 'missing';
+
 interface Props {
   isOpen: boolean;
   onClose: () => void;
@@ -63,11 +55,11 @@ export default function AssignmentSubmissionsModal({
   const [submissions, setSubmissions] = useState<StudentSubmission[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'all' | 'submitted' | 'graded' | 'pending' | 'edited'>('all');
+  const [filter, setFilter] = useState<GradeFilter | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // Grading states per student: studentId -> { score, feedback, saving }
   const [gradingState, setGradingState] = useState<Record<string, { score: string; feedback: string; saving: boolean }>>({});
-  const [gradeSuccessMsg, setGradeSuccessMsg] = useState<string | null>(null);
 
   const fetchSubmissions = async () => {
     if (!token || !assignment?.id) return;
@@ -101,7 +93,7 @@ export default function AssignmentSubmissionsModal({
     }
   }, [isOpen, assignment?.id]);
 
-  if (!isOpen || !assignment) return null;
+  if (!assignment) return null;
 
   const handleScoreChange = (studentId: string, val: string) => {
     setGradingState(prev => {
@@ -129,19 +121,19 @@ export default function AssignmentSubmissionsModal({
     });
   };
 
-  const handleSaveGrade = async (studentId: string) => {
-    if (!token) return;
+  const handleSaveGrade = async (studentId: string): Promise<boolean> => {
+    if (!token) return false;
     const current = gradingState[studentId] || { score: '', feedback: '', saving: false };
     const rawScore = String(current.score ?? '').trim().replace(',', '.');
     if (rawScore === '') {
-      showAlert('Vui lòng nhập điểm trước khi lưu.', 'warning');
-      return;
+      showAlert('Nhập điểm trước khi lưu.', 'warning');
+      return false;
     }
 
     const numScore = parseFloat(rawScore);
     if (isNaN(numScore) || numScore < 0 || numScore > assignment.max_score) {
-      showAlert(`Điểm số phải nằm trong khoảng từ 0 đến ${assignment.max_score}`, 'warning');
-      return;
+      showAlert(`Điểm từ 0 đến ${assignment.max_score}.`, 'warning');
+      return false;
     }
 
     setGradingState(prev => ({
@@ -160,8 +152,7 @@ export default function AssignmentSubmissionsModal({
       });
 
       if (data.success) {
-        setGradeSuccessMsg(`Đã cập nhật điểm thành công cho sinh viên.`);
-        setTimeout(() => setGradeSuccessMsg(null), 3000);
+        showAlert('Đã lưu điểm', 'success');
         
         // Update local submission score
         setSubmissions(prev =>
@@ -187,11 +178,13 @@ export default function AssignmentSubmissionsModal({
         );
 
         if (onGraded) onGraded();
-      } else {
-        showAlert(data.message || 'Lỗi khi lưu điểm', 'error');
+        return true;
       }
+      showAlert(data.message || 'Không lưu được điểm.', 'error');
+      return false;
     } catch (err: any) {
-      showAlert(err.message || 'Lỗi mạng khi lưu điểm', 'error');
+      showAlert(err.message || 'Không lưu được điểm.', 'error');
+      return false;
     } finally {
       setGradingState(prev => ({
         ...prev,
@@ -200,302 +193,170 @@ export default function AssignmentSubmissionsModal({
     }
   };
 
-  const totalEnrolled = submissions.length;
-  const submittedCount = submissions.filter(s => s.has_submitted).length;
-  const gradedCount = submissions.filter(s => s.submission?.score !== null && s.submission?.score !== undefined).length;
-  const pendingCount = submittedCount - gradedCount;
-  const editedCount = submissions.filter(s => (s.submission?.edit_count || 0) > 0).length;
+  const isGradedItem = (item: StudentSubmission) => item.submission?.score !== null && item.submission?.score !== undefined;
+  const statusOf = (item: StudentSubmission): GradeFilter => (isGradedItem(item) ? 'graded' : item.has_submitted ? 'pending' : 'missing');
+  const counts = { graded: 0, pending: 0, missing: 0 };
+  submissions.forEach((item) => (counts[statusOf(item)] += 1));
 
-  const filteredList = submissions.filter(item => {
-    const matchQuery =
-      item.student.full_name.toLowerCase().includes(search.toLowerCase()) ||
-      (item.student.student_code && item.student.student_code.toLowerCase().includes(search.toLowerCase())) ||
-      item.student.email.toLowerCase().includes(search.toLowerCase());
-
-    if (!matchQuery) return false;
-
-    if (filter === 'submitted') return item.has_submitted;
-    if (filter === 'graded') return item.submission?.score !== null && item.submission?.score !== undefined;
-    if (filter === 'pending') return item.has_submitted && (item.submission?.score === null || item.submission?.score === undefined);
-    if (filter === 'edited') return (item.submission?.edit_count || 0) > 0;
-    return true;
+  const needle = search.trim().toLowerCase();
+  const filteredList = submissions.filter((item) => {
+    const matchQuery = !needle || item.student.full_name.toLowerCase().includes(needle) || (item.student.student_code ?? '').toLowerCase().includes(needle);
+    return matchQuery && (!filter || statusOf(item) === filter);
   });
+  const selected = filteredList.find((item) => item.student.id === selectedId) ?? filteredList[0] ?? null;
+  const selectedIndex = selected ? filteredList.indexOf(selected) : -1;
+  const goTo = (offset: number) => {
+    const next = filteredList[selectedIndex + offset];
+    if (next) setSelectedId(next.student.id);
+  };
+  const saveAndNext = async () => {
+    if (!selected) return;
+    if (!(await handleSaveGrade(selected.student.id))) return;
+    const after = filteredList.slice(selectedIndex + 1).find((item) => statusOf(item) === 'pending' && item.student.id !== selected.student.id);
+    if (after) setSelectedId(after.student.id);
+  };
+  const step = (delta: number) => {
+    if (!selected) return;
+    const current = parseFloat(String(gradingState[selected.student.id]?.score ?? '').replace(',', '.'));
+    const base = Number.isFinite(current) ? current : 0;
+    const next = Math.min(assignment.max_score, Math.max(0, Math.round((base + delta) * 10) / 10));
+    handleScoreChange(selected.student.id, String(next));
+  };
+
+  const sub = selected?.submission ?? null;
+  const fileName = (() => {
+    if (!sub?.file_url) return '';
+    try {
+      return decodeURIComponent(new URL(sub.file_url).pathname.split('/').pop() || '') || 'Tệp đính kèm';
+    } catch {
+      return 'Tệp đính kèm';
+    }
+  })();
+  const state = selected ? gradingState[selected.student.id] || { score: '', feedback: '', saving: false } : null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        
-        {/* Header */}
-        <div className="p-5 sm:p-6 bg-gradient-to-r from-slate-50 to-slate-100/70 border-b border-slate-200 flex items-start justify-between">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-brand-50 text-brand-700 border border-brand-200">
-                Thang {assignment.max_score} điểm
-              </span>
-              <span className="text-xs text-slate-500 font-medium">
-                Hạn nộp: {new Date(assignment.due_date).toLocaleString('vi-VN')}
-              </span>
+    <Modal
+      open={isOpen}
+      onClose={onClose}
+      size="xl"
+      title={assignment.title}
+      description={`Thang ${assignment.max_score} · hạn ${new Date(assignment.due_date).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`}
+    >
+      {loading ? (
+        <SkeletonList count={4} />
+      ) : submissions.length === 0 ? (
+        <EmptyState icon={Users} title="Chưa có sinh viên" />
+      ) : (
+        <div className="space-y-4">
+          <StackedProgress
+            selected={filter}
+            onSelect={setFilter}
+            segments={[
+              { key: 'graded', label: 'Đã chấm', value: counts.graded, tone: 'success' },
+              { key: 'pending', label: 'Chờ chấm', value: counts.pending, tone: 'warning' },
+              { key: 'missing', label: 'Chưa nộp', value: counts.missing, tone: 'neutral' },
+            ]}
+          />
+          <div className="grid gap-4 md:grid-cols-[260px_minmax(0,1fr)]">
+            <div className="space-y-2">
+              <label className="relative block">
+                <span className="sr-only">Tìm sinh viên</span>
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm tên, MSSV" className="h-9 w-full rounded-control border border-slate-200 pl-9 pr-3 text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20" />
+              </label>
+              <ul className="max-h-[50vh] divide-y divide-slate-100 overflow-y-auto rounded-chip border border-slate-200">
+                {filteredList.map((item) => {
+                  const status = statusOf(item);
+                  const active = item.student.id === selected?.student.id;
+                  return (
+                    <li key={item.student.id}>
+                      <button type="button" onClick={() => setSelectedId(item.student.id)} aria-current={active ? 'true' : undefined} className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left ${active ? 'bg-brand-50' : 'hover:bg-slate-50'}`}>
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold text-slate-900">{item.student.full_name}</span>
+                          <span className="block font-mono text-xs text-slate-500">{item.student.student_code || '—'}</span>
+                        </span>
+                        {status === 'graded' ? (
+                          <span className="shrink-0 text-xs font-bold text-emerald-700">{item.submission?.score}</span>
+                        ) : status === 'pending' ? (
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" aria-label="Chờ chấm" />
+                        ) : null}
+                      </button>
+                    </li>
+                  );
+                })}
+                {filteredList.length === 0 ? <li className="px-3 py-6 text-center text-xs text-slate-500">Không có sinh viên phù hợp.</li> : null}
+              </ul>
             </div>
-            <h2 className="text-lg sm:text-xl font-bold text-slate-900 leading-snug">
-              Quản Lý Bài Nộp & Chấm Điểm: {assignment.title}
-            </h2>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-slate-500 hover:text-slate-600 rounded-xl hover:bg-slate-200/60 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
 
-        {/* Stats Bar */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 bg-slate-50/70 border-b border-slate-200 text-xs">
-          <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-2xs">
-            <p className="text-slate-500 font-medium">Tổng sĩ số lớp</p>
-            <p className="text-base font-bold text-slate-900 mt-0.5">{totalEnrolled} học viên</p>
-          </div>
-          <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-2xs">
-            <p className="text-slate-500 font-medium">Đã nộp bài</p>
-            <p className="text-base font-bold text-blue-600 mt-0.5">{submittedCount} bài</p>
-          </div>
-          <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-2xs">
-            <p className="text-slate-500 font-medium">Đã chấm điểm</p>
-            <p className="text-base font-bold text-emerald-600 mt-0.5">{gradedCount} bài</p>
-          </div>
-          <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-2xs">
-            <p className="text-slate-500 font-medium">Chờ chấm điểm</p>
-            <p className="text-base font-bold text-amber-600 mt-0.5">{pendingCount} bài</p>
-          </div>
-        </div>
-
-        {/* Filters and Search Bar */}
-        <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Tìm theo tên học viên, MSSV hoặc email..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-            />
-          </div>
-
-          <div className="flex items-center gap-1.5 text-xs">
-            <button
-              onClick={() => setFilter('all')}
-              className={`px-3 py-1.5 rounded-xl font-bold transition-colors ${
-                filter === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              Tất cả ({totalEnrolled})
-            </button>
-            <button
-              onClick={() => setFilter('pending')}
-              className={`px-3 py-1.5 rounded-xl font-bold transition-colors ${
-                filter === 'pending' ? 'bg-amber-500 text-white' : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
-              }`}
-            >
-              Cần chấm ({pendingCount})
-            </button>
-            <button
-              onClick={() => setFilter('graded')}
-              className={`px-3 py-1.5 rounded-xl font-bold transition-colors ${
-                filter === 'graded' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-              }`}
-            >
-              Đã chấm ({gradedCount})
-            </button>
-            <button
-              onClick={() => setFilter('edited')}
-              className={`px-3 py-1.5 rounded-xl font-bold transition-colors ${
-                filter === 'edited' ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
-              }`}
-              title="Sinh viên đã sửa bài sau lần nộp đầu tiên"
-            >
-              Đã sửa sau khi nộp ({editedCount})
-            </button>
-          </div>
-        </div>
-
-        {/* Success alert message */}
-        {gradeSuccessMsg && (
-          <div className="mx-4 mt-3 p-3 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>{gradeSuccessMsg}</span>
-          </div>
-        )}
-
-        {/* Submissions List */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 divide-y divide-slate-100">
-          {loading ? (
-            <div className="py-20 text-center text-slate-500 text-xs flex items-center justify-center gap-2">
-              <Loader2 className="w-4 h-4 animate-spin" />
-              Đang tải danh sách bài nộp...
-            </div>
-          ) : filteredList.length === 0 ? (
-            <div className="py-16 text-center text-slate-500 text-xs">
-              Không tìm thấy học viên nào phù hợp với bộ lọc.
-            </div>
-          ) : (
-            filteredList.map(item => {
-              const sub = item.submission;
-              const isSubmitted = item.has_submitted && !!sub;
-              const isGraded = sub && sub.score !== null && sub.score !== undefined;
-              const timeline = submissionTimeline(sub, assignment.due_date);
-              const state = gradingState[item.student.id] || { score: '', feedback: '', saving: false };
-
-              return (
-                <div key={item.student.id} className="pt-4 first:pt-0 space-y-3">
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={item.student.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(item.student.full_name)}`}
-                        alt={item.student.full_name}
-                        className="w-10 h-10 rounded-xl object-cover ring-2 ring-slate-100 shrink-0"
-                      />
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-900 text-sm">{item.student.full_name}</span>
-                          {item.student.student_code && (
-                            <span className="px-2 py-0.2 rounded-md font-mono text-xs font-bold bg-slate-100 text-slate-700">
-                              {item.student.student_code}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-slate-500">{item.student.email}</p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-end gap-1.5">
-                      {timeline.editCount > 0 && (
-                        <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                          Đã sửa {timeline.editCount} lần
-                        </span>
-                      )}
-                      {isGraded ? (
-                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
-                          <Award className="w-3.5 h-3.5" />
-                          Đã chấm: {sub.score}/{assignment.max_score} điểm
-                        </span>
-                      ) : isSubmitted ? (
-                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 inline-flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5" />
-                          Chờ chấm điểm
-                        </span>
-                      ) : (
-                        <span className="px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-500">
-                          Chưa nộp bài
-                        </span>
-                      )}
+            {selected && state ? (
+              <section aria-label={`Bài của ${selected.student.full_name}`} className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="truncate text-base font-bold text-slate-900">{selected.student.full_name}</h3>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {selected.has_submitted && sub ? <SubmissionTimelineInfo submission={sub} dueDate={assignment.due_date} showGradingWarning /> : <StatusBadge meta={ASSIGNMENT_STATUS_META.missed} label="Chưa nộp" />}
                     </div>
                   </div>
+                  <div className="flex shrink-0 gap-1">
+                    <IconButton icon={ChevronLeft} label="Bài trước" size="sm" disabled={selectedIndex <= 0} onClick={() => goTo(-1)} />
+                    <IconButton icon={ChevronRight} label="Bài sau" size="sm" disabled={selectedIndex >= filteredList.length - 1} onClick={() => goTo(1)} />
+                  </div>
+                </div>
 
-                  {/* Submission Content Box */}
-                  {isSubmitted && (
-                    <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 text-xs space-y-2">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
-                        <SubmissionTimelineInfo submission={sub} dueDate={assignment.due_date} showGradingWarning />
-                        {sub.file_url && (() => {
-                          const fileName = (() => {
-                            try {
-                              const base = new URL(sub.file_url).pathname.split('/').pop() || '';
-                              return decodeURIComponent(base);
-                            } catch {
-                              return 'Mở tệp đính kèm bài làm';
-                            }
-                          })();
-
-                          return (
-                            <div className="flex items-center gap-2">
-                              <a
-                                href={safeHref(sub.file_url)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-brand-600 font-bold hover:underline inline-flex items-center gap-1 max-w-[220px] truncate"
-                                title={fileName}
-                              >
-                                <FileText className="w-3.5 h-3.5 shrink-0" />
-                                <span className="truncate">{fileName || 'Mở tệp đính kèm'}</span>
-                                <ExternalLink className="w-3 h-3 shrink-0" />
-                              </a>
-                              <button
-                                type="button"
-                                onClick={() => downloadAttachmentApi(sub.file_url!, fileName).catch((error) => showAlert(error instanceof Error ? error.message : 'Không tải được tệp.', 'error'))}
-                                className="text-slate-600 hover:text-slate-900 bg-slate-200/80 hover:bg-slate-300/80 px-2 py-0.5 rounded text-xs font-semibold transition-colors shrink-0"
-                                title={`Tải xuống ${fileName}`}
-                              >
-                                Tải về
-                              </button>
-                            </div>
-                          );
-                        })()}
+                {selected.has_submitted && sub ? (
+                  <div className="space-y-2 rounded-chip border border-slate-200 bg-slate-50 p-3 text-sm">
+                    {sub.file_url ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <a href={safeHref(sub.file_url)} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-[260px] items-center gap-1 truncate font-semibold text-brand-700 hover:underline" title={fileName}>
+                          <FileText className="h-4 w-4 shrink-0" aria-hidden />
+                          <span className="truncate">{fileName}</span>
+                          <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
+                        </a>
+                        <Button variant="ghost" size="sm" icon={Download} onClick={() => downloadAttachmentApi(sub.file_url!, fileName).catch((error) => showAlert(error instanceof Error ? error.message : 'Không tải được tệp.', 'error'))}>
+                          Tải về
+                        </Button>
                       </div>
+                    ) : null}
+                    {sub.content ? <p className="whitespace-pre-line leading-relaxed text-slate-700">{sub.content}</p> : null}
+                  </div>
+                ) : null}
 
-                      {sub.content && (
-                        <div className="text-slate-700 bg-white p-3 rounded-xl border border-slate-100 whitespace-pre-line leading-relaxed">
-                          {sub.content}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Instructor Grading Input Row */}
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
-                    <div className="w-full sm:w-32">
+                <div className="flex flex-wrap items-end gap-3">
+                  <div>
+                    <span className="mb-1.5 block text-xs font-semibold text-slate-700">Điểm / {assignment.max_score}</span>
+                    <div className="flex items-center gap-1">
+                      <IconButton icon={Minus} label="Giảm 0,5" size="sm" onClick={() => step(-0.5)} />
                       <input
                         type="number"
                         step="0.1"
                         min="0"
                         max={assignment.max_score}
-                        placeholder={`Điểm (0-${assignment.max_score})`}
+                        aria-label="Điểm"
                         value={state.score}
-                        onChange={e => handleScoreChange(item.student.id, e.target.value)}
-                        className="w-full px-3 py-2 text-xs font-bold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                        onChange={(e) => handleScoreChange(selected.student.id, e.target.value)}
+                        className="h-10 w-20 rounded-control border border-slate-200 text-center text-base font-bold focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                       />
+                      <IconButton icon={Plus} label="Tăng 0,5" size="sm" onClick={() => step(0.5)} />
                     </div>
-
-                    <div className="flex-1">
-                      <input
-                        type="text"
-                        placeholder="Nhận xét bài làm cho sinh viên (tùy chọn)..."
-                        value={state.feedback}
-                        onChange={e => handleFeedbackChange(item.student.id, e.target.value)}
-                        className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                      />
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleSaveGrade(item.student.id)}
-                      disabled={state.saving}
-                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 disabled:opacity-50 shrink-0"
-                    >
-                      {state.saving ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Save className="w-3.5 h-3.5" />
-                      )}
-                      Lưu Điểm
-                    </button>
                   </div>
+                  <label className="min-w-[200px] flex-1">
+                    <span className="mb-1.5 block text-xs font-semibold text-slate-700">Nhận xét</span>
+                    <input value={state.feedback} onChange={(e) => handleFeedbackChange(selected.student.id, e.target.value)} className="h-10 w-full rounded-control border border-slate-200 px-3 text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20" />
+                  </label>
                 </div>
-              );
-            })
-          )}
+                <div className="flex justify-end gap-2">
+                  <Button variant="secondary" icon={Save} loading={state.saving} onClick={() => void handleSaveGrade(selected.student.id)}>
+                    Lưu
+                  </Button>
+                  <Button icon={ChevronRight} loading={state.saving} onClick={() => void saveAndNext()}>
+                    Lưu & bài kế
+                  </Button>
+                </div>
+              </section>
+            ) : null}
+          </div>
         </div>
-
-        {/* Footer */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-sm"
-          >
-            Hoàn tất & Đóng
-          </button>
-        </div>
-      </div>
-    </div>
+      )}
+    </Modal>
   );
 }
