@@ -19,6 +19,7 @@ import { nextTopicCode } from '../modules/lesson/lesson-topics';
 import { CONTENT_EVENT_KEYS } from '@khoaluanlms/learning-events';
 import { publishContentEvent } from '../services/learning-events.service';
 import { publishToUser } from '../services/realtime-bridge.service';
+import { sendServerError } from '../middlewares/server-error';
 
 const router = Router();
 
@@ -97,7 +98,7 @@ router.get('/', optionalAuth, async (req: AuthenticatedRequest, res) => {
 
     return res.json({ success: true, data: { courses } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -117,7 +118,7 @@ router.get('/instructor/my-created', authenticateToken, requireRole([Role.INSTRU
 
     return res.json({ success: true, data: { courses } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -191,7 +192,7 @@ router.get('/:id', optionalAuth, async (req: AuthenticatedRequest, res) => {
 
     return res.json({ success: true, data: { course } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -234,7 +235,7 @@ router.post('/', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), 
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -275,7 +276,7 @@ router.put('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN])
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: error.errors[0]?.message ?? 'Dữ liệu không hợp lệ.' });
     }
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -299,7 +300,7 @@ router.get('/:id/topics', authenticateToken, requireRole([Role.INSTRUCTOR, Role.
     });
     return res.json({ success: true, data: { topics } });
   } catch (error: any) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -317,7 +318,7 @@ router.post('/:id/topics', authenticateToken, requireRole([Role.INSTRUCTOR, Role
     return res.status(201).json({ success: true, data: { topic } });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -338,7 +339,7 @@ router.put('/:id/instructor', authenticateToken, requireRole([Role.ADMIN]), asyn
     const updated = await prisma.courses.update({ where: { id }, data: { instructor_id: instructor.id }, select: { id: true, instructor_id: true } });
     return res.json({ success: true, message: 'Đã chuyển giao khóa học.', data: { course: updated } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -361,7 +362,7 @@ router.delete('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMI
 
     return res.json({ success: true, message: 'Đã xóa khóa học thành công.' });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -377,7 +378,7 @@ router.get('/:id/materials', authenticateToken, async (req: AuthenticatedRequest
     return res.json({ success: true, data: { materials } });
   } catch (error: any) {
     if (sendCourseAccessError(res, error)) return;
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -416,7 +417,7 @@ router.post('/:id/materials', authenticateToken, requireRole([Role.INSTRUCTOR, R
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -443,7 +444,7 @@ router.patch('/:id/materials/:materialId', authenticateToken, requireRole([Role.
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -464,7 +465,7 @@ router.delete('/:id/materials/:materialId', authenticateToken, requireRole([Role
     void publishContentEvent(CONTENT_EVENT_KEYS.MATERIAL_DELETED, { course_id: id, material_id: materialId });
     return res.json({ success: true, message: 'Đã xóa tài liệu.' });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -479,7 +480,7 @@ router.post('/:id/materials/:materialId/reindex', authenticateToken, requireRole
     void publishContentEvent(CONTENT_EVENT_KEYS.MATERIAL_REINDEX, { course_id: id, material_id: materialId, lesson_id: material.lesson_id, requested_by: req.user!.id });
     return res.status(202).json({ success: true, message: 'Đã gửi yêu cầu xử lý lại tài liệu.', data: { material } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -514,7 +515,7 @@ router.get('/:id/quizzes', authenticateToken, async (req: AuthenticatedRequest, 
     });
     return res.json({ success: true, data: { quizzes } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -693,7 +694,7 @@ router.post('/:id/quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -986,7 +987,7 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, code: 'INVALID_QUIZ_PAYLOAD', message: error.errors[0].message, details: error.flatten() });
     }
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -1040,7 +1041,7 @@ router.delete('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTR
 
     return res.json({ success: true, message: 'Đã xóa Quiz và đồng bộ xóa khỏi Lịch học & Sổ điểm thành công.' });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 

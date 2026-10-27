@@ -12,6 +12,7 @@ import { toLegacyCorrectAnswer } from '../modules/quiz/question.types';
 import { canChangeTemplateStatus, canManageQuizTemplate, quizTemplateReadWhere, quizTemplateScopeWhere } from '../modules/quiz/quiz-template.authorization';
 import { classifyQuizTemplateUploadError } from '../modules/quiz/quiz-template-upload';
 import { normalizeMaxAttempts } from '../modules/quiz/quiz-update.validation';
+import { sendServerError } from '../middlewares/server-error';
 
 export const quizTemplateRouter = Router();
 const uploadXml = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
@@ -188,7 +189,7 @@ quizTemplateRouter.post('/', async (req: AuthenticatedRequest, res) => {
     return res.status(201).json({ success: true, data: { template } });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -221,7 +222,7 @@ quizTemplateRouter.patch('/:id', async (req: AuthenticatedRequest, res) => {
     return res.json({ success: true, data: { template: updated } });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -273,7 +274,7 @@ quizTemplateRouter.get('/:id/download', async (req: AuthenticatedRequest, res) =
     res.setHeader('Content-Disposition', `attachment; filename="${safeName}-v${version.version}.xml"`);
     return res.send(xml);
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -442,7 +443,7 @@ quizTemplateRouter.post('/:id/copy', async (req: AuthenticatedRequest, res) => {
     return res.status(targetQuiz ? 200 : 201).json({ success: true, data: { quiz: created, replaced: Boolean(targetQuiz) } });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 

@@ -14,6 +14,7 @@ import {
   updateMemberRoleInLinkedConversation,
   postWorkspaceSystemMessage,
 } from '../services/workspace-sync.service';
+import { sendServerError } from '../middlewares/server-error';
 
 const router = Router();
 router.use(authenticateToken);
@@ -178,7 +179,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, data: workspaces });
   } catch (err: any) {
     console.error('Error fetching workspaces:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -310,7 +311,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
     res.status(201).json({ success: true, data: newWorkspace });
   } catch (err: any) {
     console.error('Error creating workspace:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -360,7 +361,7 @@ router.put('/:id', async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Error updating workspace:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -394,7 +395,7 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, message: 'Đã xóa Không gian học tập.' });
   } catch (err: any) {
     console.error('Error deleting workspace:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -494,7 +495,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, data: workspace });
   } catch (err: any) {
     console.error('Error fetching workspace detail:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -535,7 +536,7 @@ router.get('/:id/subgroups', async (req: AuthenticatedRequest, res: Response) =>
     res.json({ success: true, data: subgroups });
   } catch (err: any) {
     console.error('Error listing subgroups:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -646,7 +647,7 @@ router.post('/:id/subgroups/generate', async (req: AuthenticatedRequest, res: Re
     res.status(201).json({ success: true, data: fullSubgroups });
   } catch (err: any) {
     console.error('Error generating subgroups:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -687,7 +688,7 @@ router.post('/:id/subgroups', async (req: AuthenticatedRequest, res: Response) =
     res.status(201).json({ success: true, data: fullSubgroups });
   } catch (err: any) {
     console.error('Error adding subgroup:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -711,7 +712,7 @@ router.delete('/:id/subgroups', async (req: AuthenticatedRequest, res: Response)
     res.json({ success: true, message: 'Đã xóa toàn bộ nhóm nhỏ.' });
   } catch (err: any) {
     console.error('Error deleting subgroups:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -783,7 +784,7 @@ router.post('/:id/subgroups/:subgroupId/join', async (req: AuthenticatedRequest,
     res.json({ success: true, message: `Đã tham gia "${subgroup.name}".` });
   } catch (err: any) {
     console.error('Error joining subgroup:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -810,7 +811,7 @@ router.post('/:id/subgroups/:subgroupId/leave', async (req: AuthenticatedRequest
     res.json({ success: true, message: 'Đã rời nhóm nhỏ.' });
   } catch (err: any) {
     console.error('Error leaving subgroup:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -865,7 +866,7 @@ router.get('/:id/media', async (req: AuthenticatedRequest, res: Response) => {
     });
   } catch (err: any) {
     console.error('Error fetching workspace media:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -916,7 +917,7 @@ router.get('/:id/channels/:channelId/messages', async (req: AuthenticatedRequest
     res.json({ success: true, data: messages.reverse() });
   } catch (err: any) {
     console.error('Error fetching channel messages:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -940,7 +941,7 @@ router.get('/:id/channels/:channelId/pinned-messages', async (req: Authenticated
     res.json({ success: true, data: pinnedMessages });
   } catch (err: any) {
     console.error('Error fetching pinned channel messages:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1034,7 +1035,7 @@ router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => 
     res.status(201).json({ success: true, data: newMember, pendingApproval: requiresApproval });
   } catch (err: any) {
     console.error('Error adding member:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1094,7 +1095,7 @@ router.post('/:id/join-requests', async (req: AuthenticatedRequest, res: Respons
     res.status(201).json({ success: true, data: newMember, pendingApproval: workspace.is_approval_required });
   } catch (err: any) {
     console.error('Error requesting to join workspace:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1121,7 +1122,7 @@ router.get('/:id/members/pending', async (req: AuthenticatedRequest, res: Respon
     res.json({ success: true, data: pending });
   } catch (err: any) {
     console.error('Error fetching pending members:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1171,7 +1172,7 @@ router.post('/:id/members/:targetUserId/approve', async (req: AuthenticatedReque
     res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Error approving member:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1194,7 +1195,7 @@ router.post('/:id/members/:targetUserId/reject', async (req: AuthenticatedReques
     res.json({ success: true, message: 'Đã từ chối yêu cầu tham gia nhóm.' });
   } catch (err: any) {
     console.error('Error rejecting member:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1286,7 +1287,7 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
     res.json({ success: true, message: 'Đã xóa thành viên khỏi không gian học tập.' });
   } catch (err: any) {
     console.error('Error removing member:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1321,7 +1322,7 @@ router.post('/:id/notes', async (req: AuthenticatedRequest, res: Response) => {
     res.status(201).json({ success: true, data: note });
   } catch (err: any) {
     console.error('Error creating note:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1379,7 +1380,7 @@ router.put('/:id/notes/:noteId', async (req: AuthenticatedRequest, res: Response
     res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Error updating note:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1427,7 +1428,7 @@ router.post('/:id/notes/:noteId/links', async (req: AuthenticatedRequest, res: R
     res.status(201).json({ success: true, data: link });
   } catch (err: any) {
     console.error('Error adding note link:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1458,7 +1459,7 @@ router.delete('/:id/notes/:noteId/links/:linkId', async (req: AuthenticatedReque
     res.json({ success: true });
   } catch (err: any) {
     console.error('Error removing note link:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1514,7 +1515,7 @@ router.put('/:id/tasks/:taskId', async (req: AuthenticatedRequest, res: Response
     res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Error updating task:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1536,7 +1537,7 @@ router.delete('/:id/tasks/:taskId', async (req: AuthenticatedRequest, res: Respo
     res.json({ success: true, message: 'Đã xóa công việc.' });
   } catch (err: any) {
     console.error('Error deleting task:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1563,7 +1564,7 @@ router.get('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, data: polls });
   } catch (err: any) {
     console.error('Error fetching workspace polls:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1608,7 +1609,7 @@ router.post('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
     res.status(201).json({ success: true, data: poll });
   } catch (err: any) {
     console.error('Error creating workspace poll:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1648,7 +1649,7 @@ router.get('/:id/contribution', async (req: AuthenticatedRequest, res: Response)
     res.json({ success: true, data: result, totalPoints: total });
   } catch (err: any) {
     console.error('Error fetching contribution scores:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1693,7 +1694,7 @@ router.put('/:id/members/:targetUserId/role', async (req: AuthenticatedRequest, 
     res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Error changing member role:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1725,7 +1726,7 @@ router.put('/:id/settings', async (req: AuthenticatedRequest, res: Response) => 
     res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Error updating workspace settings:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 

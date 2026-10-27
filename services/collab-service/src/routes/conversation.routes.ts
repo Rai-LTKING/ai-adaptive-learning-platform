@@ -10,6 +10,7 @@ import { publishCollabEvent } from '../rabbitmq';
 import { canAccessConversation, canAccessRoom } from '../services/access.service';
 import { checkVote, isValidReaction, MAX_DISTINCT_REACTIONS } from '../services/poll-rules';
 import { messagePage } from '../services/message-page';
+import { sendServerError } from '../middlewares/server-error';
 
 const router = Router();
 router.use(authenticateToken);
@@ -203,7 +204,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, data: formatted });
   } catch (err: any) {
     console.error('Error fetching conversations:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -242,7 +243,7 @@ router.get('/users/search', async (req: AuthenticatedRequest, res: Response) => 
     res.json({ success: true, data: matchedUsers });
   } catch (err: any) {
     console.error('Error searching users for conversation:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -349,7 +350,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
     res.status(201).json({ success: true, data: newConv });
   } catch (err: any) {
     console.error('Error creating 1-1 conversation:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -432,7 +433,7 @@ router.post('/group', async (req: AuthenticatedRequest, res: Response) => {
     res.status(201).json({ success: true, data: newConv });
   } catch (err: any) {
     console.error('Error creating group conversation:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -491,7 +492,7 @@ router.put('/:id', async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Error updating conversation:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -610,7 +611,7 @@ router.post('/:id/members', async (req: AuthenticatedRequest, res: Response) => 
     });
   } catch (err: any) {
     console.error('Error adding members to conversation:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -635,7 +636,7 @@ router.get('/:id/members/pending', async (req: AuthenticatedRequest, res: Respon
     res.json({ success: true, data: pending });
   } catch (err: any) {
     console.error('Error fetching pending conversation members:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -682,7 +683,7 @@ router.post('/:id/members/:targetUserId/approve', async (req: AuthenticatedReque
     res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Error approving conversation member:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -703,7 +704,7 @@ router.post('/:id/members/:targetUserId/reject', async (req: AuthenticatedReques
     res.json({ success: true, message: 'Đã từ chối yêu cầu tham gia nhóm.' });
   } catch (err: any) {
     console.error('Error rejecting conversation member:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -777,7 +778,7 @@ router.delete('/:id/members/:targetUserId', async (req: AuthenticatedRequest, re
     res.json({ success: true, message: 'Đã xóa thành viên khỏi nhóm.' });
   } catch (err: any) {
     console.error('Error removing member:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -825,7 +826,7 @@ router.put('/:id/members/:targetUserId/role', async (req: AuthenticatedRequest, 
     res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Error changing conversation member role:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -849,7 +850,7 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, message: 'Đã xóa nhóm chat.' });
   } catch (err: any) {
     console.error('Error deleting conversation:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -878,7 +879,7 @@ router.post('/:id/pin', async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, is_pinned: updated.is_pinned });
   } catch (err: any) {
     console.error('Error toggling pin:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -914,7 +915,7 @@ router.post('/:id/mute', async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, is_muted: updated.is_muted, mute_until: updated.mute_until });
   } catch (err: any) {
     console.error('Error toggling mute:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -943,7 +944,7 @@ router.post('/:id/hide', async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, is_hidden: updated.is_hidden });
   } catch (err: any) {
     console.error('Error toggling hide:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -975,7 +976,7 @@ router.get('/hidden/list', async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, data: formatted });
   } catch (err: any) {
     console.error('Error fetching hidden conversations:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1021,7 +1022,7 @@ router.get('/:id/messages', async (req: AuthenticatedRequest, res: Response) => 
     res.json({ success: true, data: messages.reverse() });
   } catch (err: any) {
     console.error('Error fetching conversation messages:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1060,7 +1061,7 @@ router.post('/:id/messages/:msgId/pin', async (req: AuthenticatedRequest, res: R
     res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Error pinning message:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1092,7 +1093,7 @@ router.delete('/:id/messages/:msgId', async (req: AuthenticatedRequest, res: Res
     res.json({ success: true, data: updated });
   } catch (err: any) {
     console.error('Error deleting message:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1148,7 +1149,7 @@ router.post('/:id/messages/:msgId/react', async (req: AuthenticatedRequest, res:
     res.json({ success: true, data: { messageId: msgId, reactions: updated.reactions } });
   } catch (err: any) {
     console.error('Error reacting to message:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1175,7 +1176,7 @@ router.get('/:id/pinned-messages', async (req: AuthenticatedRequest, res: Respon
     res.json({ success: true, data: pinnedMessages });
   } catch (err: any) {
     console.error('Error fetching pinned messages:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1222,7 +1223,7 @@ router.get('/:id/media', async (req: AuthenticatedRequest, res: Response) => {
     });
   } catch (err: any) {
     console.error('Error fetching conversation media:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1280,7 +1281,7 @@ router.post('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
     res.status(201).json({ success: true, data: { poll, message: pollMsg } });
   } catch (err: any) {
     console.error('Error creating poll:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1357,7 +1358,7 @@ router.post('/polls/:pollId/vote', async (req: AuthenticatedRequest, res: Respon
     res.json({ success: true, data: updatedPoll });
   } catch (err: any) {
     console.error('Error voting on poll:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 
@@ -1385,7 +1386,7 @@ router.get('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, data: polls });
   } catch (err: any) {
     console.error('Error fetching polls:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 

@@ -11,6 +11,7 @@ import { addContributionPoints } from '../services/contribution.service';
 import { publishCollabEvent } from '../rabbitmq';
 import { registerLearningAnalyticsHandlers, startPresenceSweeper } from './learning-analytics';
 import { createAccessCache } from '../services/access.service';
+import { isAllowedOrigin, parseOrigins } from '../middlewares/security';
 
 export interface SocketUser {
   id: string;
@@ -23,9 +24,11 @@ export interface SocketUser {
 }
 
 export function initSocketIO(httpServer: HttpServer): Server {
+  const allowedOrigins = parseOrigins(process.env.CORS_ORIGINS);
   const io = new Server(httpServer, {
+    // Cùng quy tắc origin với REST (CORS_ORIGINS); app mobile native không gửi Origin nên luôn được nhận.
     cors: {
-      origin: '*',
+      origin: (origin, callback) => callback(null, isAllowedOrigin(origin, allowedOrigins)),
       methods: ['GET', 'POST'],
       credentials: true,
     },

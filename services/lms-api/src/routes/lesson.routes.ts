@@ -18,6 +18,7 @@ import { loadVideoProgress } from '../modules/lesson/video-progress.service';
 import { isFirstWithin, publishContentEvent, trackEvent } from '../services/learning-events.service';
 import { CONTENT_EVENT_KEYS } from '@khoaluanlms/learning-events';
 import { replaceLessonTopics, topicIdsSchema } from '../modules/lesson/lesson-topics';
+import { sendServerError } from '../middlewares/server-error';
 
 const router = Router({ mergeParams: true });
 
@@ -110,7 +111,7 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
       }
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -145,7 +146,7 @@ router.post('/course/:courseId', authenticateToken, requireRole([Role.INSTRUCTOR
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -256,7 +257,7 @@ router.post('/:id/complete', authenticateToken, async (req: AuthenticatedRequest
       },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -323,7 +324,7 @@ router.post('/:id/video-progress', authenticateToken, async (req: AuthenticatedR
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -381,7 +382,7 @@ router.put('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN])
     return res.json({ success: true, data: { lesson: updated }, message: 'Cập nhật bài học thành công.' });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: 'Danh sách chủ đề không hợp lệ.' });
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -417,7 +418,7 @@ router.delete('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMI
 
     return res.json({ success: true, message: 'Đã xóa bài học. Bài kiểm tra, tài liệu và bài tập của bài được chuyển về mục chung của khóa học.' });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 

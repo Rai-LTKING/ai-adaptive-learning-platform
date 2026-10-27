@@ -3,6 +3,7 @@ import { CourseStatus, Prisma, Role } from '@prisma/client';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { buildGradingQueue, MANUAL_QUESTION_TYPES, REVIEW_ATTEMPT_STATUSES } from '../modules/grading/grading-queue';
+import { sendServerError } from '../middlewares/server-error';
 
 export const gradingRouter = Router();
 
@@ -51,6 +52,6 @@ gradingRouter.get('/queue', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
     );
     return res.json({ success: true, data: queue });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });

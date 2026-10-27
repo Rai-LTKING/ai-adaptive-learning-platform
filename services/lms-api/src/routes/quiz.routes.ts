@@ -42,6 +42,7 @@ const createQuestionSchema = z.object({
 import multer from 'multer';
 import { parseQuizFile } from '../utils/quiz-parser';
 import { trackEvent } from '../services/learning-events.service';
+import { sendServerError } from '../middlewares/server-error';
 
 const uploadMemory = multer({
   storage: multer.memoryStorage(),
@@ -219,7 +220,7 @@ router.post('/', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), 
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -252,7 +253,7 @@ router.post('/:id/questions', authenticateToken, requireRole([Role.INSTRUCTOR, R
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -572,7 +573,7 @@ router.post('/:id/submit', authenticateToken, async (req: AuthenticatedRequest, 
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -592,7 +593,7 @@ router.get('/:id/attempts', authenticateToken, async (req: AuthenticatedRequest,
 
     return res.json({ success: true, data: { attempts } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 

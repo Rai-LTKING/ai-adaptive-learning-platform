@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import multer from 'multer';
 import { CloudinaryService } from '../services/cloudinary.service';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
+import { sendServerError } from '../middlewares/server-error';
 
 const router = Router();
 const upload = multer({
@@ -42,7 +43,7 @@ router.post('/', upload.single('file'), async (req: AuthenticatedRequest, res: R
     });
   } catch (err: any) {
     console.error('Error uploading file in collab-service:', err);
-    res.status(500).json({ success: false, message: err.message });
+    sendServerError(res, err);
   }
 });
 

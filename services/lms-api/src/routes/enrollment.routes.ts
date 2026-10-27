@@ -8,6 +8,7 @@ import { createNotification } from '../services/notification.service';
 import { syncCourseMembership } from '../services/collab-provision.service';
 import { trackEvent } from '../services/learning-events.service';
 import { availabilityFromAttempts } from '../modules/quiz/availability.service';
+import { sendServerError } from '../middlewares/server-error';
 
 const router = Router();
 
@@ -154,7 +155,7 @@ router.post('/:courseId', authenticateToken, async (req: AuthenticatedRequest, r
       data: { enrollment },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -192,7 +193,7 @@ router.get('/my-courses', authenticateToken, async (req: AuthenticatedRequest, r
 
     return res.json({ success: true, data: { enrollments } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -298,7 +299,7 @@ router.get('/:courseId/status', authenticateToken, async (req: AuthenticatedRequ
       },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -367,7 +368,7 @@ router.get(
         },
       });
     } catch (error: any) {
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );
@@ -491,7 +492,7 @@ router.post(
         },
       });
     } catch (error: any) {
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );
@@ -628,7 +629,7 @@ router.post(
         },
       });
     } catch (error: any) {
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );
@@ -682,7 +683,7 @@ router.delete(
         message: `Đã xóa học viên "${enrollment.user.full_name}" khỏi khóa học.`,
       });
     } catch (error: any) {
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );

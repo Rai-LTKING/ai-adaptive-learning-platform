@@ -6,6 +6,7 @@ import { prisma } from '../prisma';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { isFirstWithin, trackEvent } from '../services/learning-events.service';
 import { getRedisClient, isRedisConnected } from '../services/redis.service';
+import { sendServerError } from '../middlewares/server-error';
 
 const router = Router();
 
@@ -99,7 +100,7 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: 'Sự kiện không hợp lệ hoặc không được phép gửi từ trình duyệt.' });
     }
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -113,7 +114,7 @@ router.get('/my', authenticateToken, async (req: AuthenticatedRequest, res) => {
 
     return res.json({ success: true, data: { logs } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 

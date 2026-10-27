@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { prisma } from '../prisma';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { notificationPage } from '../modules/notification/notification-page';
+import { sendServerError } from '../middlewares/server-error';
 
 export const notificationRouter = Router();
 
@@ -34,7 +35,7 @@ notificationRouter.get('/', authenticateToken, async (req: AuthenticatedRequest,
       },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -47,7 +48,7 @@ notificationRouter.get('/unread-count', authenticateToken, async (req: Authentic
     const unreadCount = await prisma.notifications.count({ where: { user_id: req.user!.id, is_read: false } });
     return res.json({ success: true, data: { unreadCount, unread_count: unreadCount } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -75,7 +76,7 @@ notificationRouter.put('/:id/read', authenticateToken, async (req: Authenticated
 
     return res.json({ success: true, data: { notification: updated } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -94,7 +95,7 @@ notificationRouter.put('/mark-all-read', authenticateToken, async (req: Authenti
 
     return res.json({ success: true, message: 'Đã đánh dấu tất cả thông báo là đã đọc.' });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -119,6 +120,6 @@ notificationRouter.delete('/:id', authenticateToken, async (req: AuthenticatedRe
 
     return res.json({ success: true, message: 'Đã xóa thông báo thành công.' });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });

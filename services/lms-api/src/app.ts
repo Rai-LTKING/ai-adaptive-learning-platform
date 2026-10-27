@@ -1,5 +1,4 @@
 import express, { Request, Response, NextFunction } from 'express';
-import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
 
@@ -27,6 +26,8 @@ import { quizAttemptRouter } from './routes/quiz-attempt.routes';
 import { gradingRouter } from './routes/grading.routes';
 import { queryStats } from './prisma';
 import { jsonResponse } from './middlewares/json-response';
+import { securityMiddleware } from './middlewares/security';
+import { describeServerError } from './middlewares/server-error';
 import { invalidateCatalogOnWrite } from './modules/cache/catalog-cache';
 
 /**
@@ -37,13 +38,15 @@ export function createApp() {
   const app = express();
 
   // Middlewares
-  app.use(cors({
-    origin: '*',
-    credentials: true
-  }));
+  app.disable('x-powered-by');
+  app.use(securityMiddleware());
   app.use(jsonResponse());
-  app.use(express.json({ limit: '50mb' }));
-  app.use(express.urlencoded({ limit: '50mb', extended: true }));
+  // Nội dung bài học (HTML có bảng, ảnh nhúng) và bộ câu hỏi quiz được phép lớn hơn; còn lại 1MB là đủ.
+  app.use('/api/lessons', express.json({ limit: '10mb' }));
+  app.use('/api/quizzes', express.json({ limit: '5mb' }));
+  app.use('/api/quiz-templates', express.json({ limit: '5mb' }));
+  app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ limit: '1mb', extended: true }));
 
   // Request logging in dev (tắt khi chạy test để log không lấn kết quả).
   if (process.env.NODE_ENV !== 'test') {
@@ -93,19 +96,16 @@ export function createApp() {
   app.use('/api', assignmentRouter);
 
   // Global Error Handler
-  app.use((err: any, req: Request, res: Response, next: NextFunction) => {
-    console.error('Unhandled Server Error:', err);
+  app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
     if (err.type === 'entity.too.large' || err.status === 413) {
-      return res.status(413).json({
-        success: false,
-        message: 'Dung lượng dữ liệu bài học gửi lên quá lớn (vượt quá giới hạn 50MB).',
-      });
+      return res.status(413).json({ success: false, message: 'Dữ liệu gửi lên quá lớn.' });
     }
-    res.status(err.status || 500).json({
-      success: false,
-      message: err.message || 'Đã xảy ra lỗi máy chủ nội bộ.',
-      error: process.env.NODE_ENV === 'development' ? err.message : undefined
-    });
+    if (err.type === 'entity.parse.failed') {
+      return res.status(400).json({ success: false, message: 'Dữ liệu JSON không hợp lệ.' });
+    }
+    const { status, body } = describeServerError(err);
+    if (status >= 500) console.error('Unhandled Server Error:', req.method, req.originalUrl, err);
+    res.status(status).json(body);
   });
 
   return app;

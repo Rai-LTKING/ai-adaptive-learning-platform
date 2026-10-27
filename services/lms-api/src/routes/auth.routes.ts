@@ -18,6 +18,7 @@ import { buildLoginLookup, loginNotFoundMessage } from '../modules/auth/login-id
 import { FIRST_LOGIN_PURPOSE, isFirstLoginPayload, toSafeUser } from '../modules/auth/session-tokens';
 import { generateTempPassword } from '../modules/auth/temp-password';
 import { clearLimit, clientIp, hitLimit, LIMITS, peekLimit, rateLimit, retryMinutes, sendTooMany } from '../middlewares/rate-limit';
+import { sendServerError } from '../middlewares/server-error';
 
 const router = Router();
 const JWT_SECRET = jwtSecrets.access;
@@ -139,7 +140,7 @@ router.post('/register', otpSendLimit, async (req, res) => {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }
-    return res.status(500).json({ success: false, message: 'Lỗi server khi đăng ký: ' + error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -231,7 +232,7 @@ router.post('/verify-otp', otpVerifyLimit, async (req, res) => {
       },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -241,7 +242,7 @@ router.get('/generate-student-code', async (req, res) => {
     const studentCode = await generateStudentCode(prisma);
     return res.json({ success: true, data: { studentCode } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -375,7 +376,7 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }
     console.error('Lỗi khi đăng nhập:', error);
-    return res.status(500).json({ success: false, message: 'Lỗi server khi đăng nhập: ' + error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -440,7 +441,7 @@ router.post('/first-login/change-password', async (req: AuthenticatedRequest, re
       stepCompleted: 'CHANGE_PASSWORD',
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -507,7 +508,7 @@ router.post('/first-login/send-otp', otpSendLimit, async (req: AuthenticatedRequ
       message: `Mã OTP xác thực đã được gửi đến email ${normalizedEmail}. Vui lòng kiểm tra hộp thư.`,
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -587,7 +588,7 @@ router.post('/first-login/verify-otp', otpVerifyLimit, async (req: Authenticated
       },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -637,7 +638,7 @@ router.post('/forgot-password/request-otp', otpSendLimit, async (req, res) => {
       message: sentMessage,
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -683,7 +684,7 @@ router.post('/forgot-password/reset', otpVerifyLimit, async (req, res) => {
       message: 'Đặt lại mật khẩu thành công! Bạn hiện có thể đăng nhập bằng mật khẩu mới.',
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -713,7 +714,7 @@ router.get('/profile', authenticateToken, async (req: AuthenticatedRequest, res)
     const { password_hash, ...safeData } = user;
     return res.json({ success: true, data: { profile: safeData } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -779,7 +780,7 @@ router.get('/profile/:id', authenticateToken, async (req: AuthenticatedRequest, 
     }
     return res.json({ success: true, data: { profile } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -844,7 +845,7 @@ router.get('/users/:id', authenticateToken, async (req: AuthenticatedRequest, re
     }
     return res.json({ success: true, data: { profile, user: profile } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -911,7 +912,7 @@ router.put('/profile', authenticateToken, async (req: AuthenticatedRequest, res)
       data: { profile: safeData },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -957,7 +958,7 @@ router.put('/change-password', authenticateToken, async (req: AuthenticatedReque
 
     return res.json({ success: true, message: 'Đã đổi mật khẩu.', data: { accessToken: session.accessToken, refreshToken: session.refreshToken } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -1022,7 +1023,7 @@ router.post('/change-email/send-otp', authenticateToken, async (req: Authenticat
       message: `Mã OTP xác thực đã được gửi đến email ${normalizedEmail}. Vui lòng kiểm tra hộp thư.`,
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -1094,7 +1095,7 @@ router.post('/change-email/verify-otp', authenticateToken, async (req: Authentic
       },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -1149,7 +1150,7 @@ router.get('/admin/students', authenticateToken, requireRole([Role.ADMIN]), asyn
 
     return res.json({ success: true, data: { students, total } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -1243,7 +1244,7 @@ router.post('/admin/students', authenticateToken, requireRole([Role.ADMIN]), asy
       data: { student: newStudent, temporaryPassword },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -1337,7 +1338,7 @@ router.post('/admin/students/import', authenticateToken, requireRole([Role.ADMIN
       },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -1370,7 +1371,7 @@ router.post('/admin/students/:id/reset-password', authenticateToken, requireRole
       data: { temporaryPassword },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -1462,7 +1463,7 @@ router.get('/users', authenticateToken, requireRole([Role.ADMIN]), async (req, r
 
     return res.json({ success: true, data: { users } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -1498,7 +1499,7 @@ router.put('/instructors/:id/approve', authenticateToken, requireRole([Role.ADMI
       data: { user: updated },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -1524,7 +1525,7 @@ router.put('/instructors/:id/reject', authenticateToken, requireRole([Role.ADMIN
       data: { user: updated },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -1604,7 +1605,7 @@ router.post('/admin/create-user', authenticateToken, requireRole([Role.ADMIN]), 
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -1618,7 +1619,7 @@ router.get('/admin/notifications', authenticateToken, requireRole([Role.ADMIN]),
 
     return res.json({ success: true, data: { notifications } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -1662,7 +1663,7 @@ router.put('/users/:id/lock', authenticateToken, requireRole([Role.ADMIN]), asyn
       data: { user: updated },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -1697,7 +1698,7 @@ router.put('/users/:id/unlock', authenticateToken, requireRole([Role.ADMIN]), as
       data: { user: updated },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -1745,7 +1746,7 @@ router.delete('/users/:id', authenticateToken, requireRole([Role.ADMIN]), async 
       message: `Đã xóa tài khoản "${targetUser.full_name}".`,
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 

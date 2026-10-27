@@ -1,15 +1,17 @@
 import { config } from './env';
 import express, { NextFunction, Request, Response } from 'express';
-import cors from 'cors';
 import { prisma, queryStats } from './prisma';
 import { connectRedis } from './redis';
 import { startConsumer, stopConsumer } from './consumer';
 import { bootstrap, scheduleNightly } from './jobs/nightly';
 import analyticsRoutes from './routes/analytics.routes';
 import { jsonResponse } from './middlewares/json-response';
+import { securityMiddleware } from './middlewares/security';
+import { describeServerError } from './middlewares/server-error';
 
 const app = express();
-app.use(cors({ origin: '*' }));
+app.disable('x-powered-by');
+app.use(securityMiddleware());
 app.use(jsonResponse());
 app.use(express.json({ limit: '1mb' }));
 
@@ -32,9 +34,10 @@ if (queryStats.enabled) {
 
 app.use('/api/analytics', analyticsRoutes);
 
-app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-  console.error('Unhandled analytics error:', err);
-  res.status(err.status || 500).json({ success: false, message: err.message || 'Lỗi máy chủ phân tích.' });
+app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
+  const { status, body } = describeServerError(err);
+  if (status >= 500) console.error('Unhandled analytics error:', req.method, req.originalUrl, err);
+  res.status(status).json(body);
 });
 
 const server = app.listen(config.port, async () => {

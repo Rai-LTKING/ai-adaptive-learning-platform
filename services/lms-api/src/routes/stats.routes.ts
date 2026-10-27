@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { CourseStatus, Role } from '@prisma/client';
 import { prisma } from '../prisma';
 import { cached } from '../services/redis.service';
+import { sendServerError } from '../middlewares/server-error';
 
 /** Số liệu công khai cho trang chủ (thay cho các con số tự đặt). Cache 10 phút. */
 export const statsRouter = Router();
@@ -18,6 +19,6 @@ statsRouter.get('/public', async (_req, res) => {
     });
     return res.json({ success: true, data });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });

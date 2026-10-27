@@ -12,6 +12,7 @@ import { canRetryCodeGrading, canViewCodeGradingStatus, isRetriableCodeAttempt }
 import { selectedQuestions } from '../modules/quiz/quiz-delivery.service';
 import { resultAccess, studentAttemptResult } from '../modules/quiz/result-visibility.service';
 import { applyIntegrityEvent, integrityEventSchema, parseStoredEvents } from '../modules/quiz/integrity.service';
+import { sendServerError } from '../middlewares/server-error';
 
 export const quizAttemptRouter = Router();
 quizAttemptRouter.use(authenticateToken);
@@ -118,7 +119,7 @@ quizAttemptRouter.get('/:id/attempts/review', async (req: AuthenticatedRequest, 
     });
     return res.json({ success: true, data: { quiz: { id: quiz.id, title: quiz.title }, attempts: versionedAttempts } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -300,7 +301,7 @@ quizAttemptRouter.post('/:id/submit', async (req: AuthenticatedRequest, res) => 
     });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -318,7 +319,7 @@ quizAttemptRouter.patch('/attempts/:attemptId/answers/:answerId/grade', async (r
     return res.json({ success: true, data: { answer: updated, attempt } });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -348,6 +349,6 @@ quizAttemptRouter.patch('/:quizId/questions/:questionId/answer-key', async (req:
     return res.json({ success: true, data: summary });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });

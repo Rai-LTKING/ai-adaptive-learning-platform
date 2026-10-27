@@ -1,6 +1,5 @@
 import express from 'express';
 import http from 'http';
-import cors from 'cors';
 import dotenv from 'dotenv';
 import { initSocketIO } from './socket';
 import workspaceRoutes from './routes/workspace.routes';
@@ -8,23 +7,22 @@ import conversationRoutes from './routes/conversation.routes';
 import uploadRoutes from './routes/upload.routes';
 import { queryStats } from './prisma';
 import { jsonResponse } from './middlewares/json-response';
+import { securityMiddleware } from './middlewares/security';
 
 dotenv.config();
 
 const app = express();
 const server = http.createServer(app);
 
-// CORS configuration
-app.use(
-  cors({
-    origin: '*',
-    credentials: true,
-  })
-);
+// Header bảo mật + CORS theo CORS_ORIGINS (mặc định: localhost và mạng nội bộ).
+app.disable('x-powered-by');
+app.use(securityMiddleware());
 
 app.use(jsonResponse());
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+// Ghi chú nhóm (Live Docs) có thể dài; còn lại 1MB là đủ (tệp đi qua /api/upload dạng multipart).
+app.use('/api/workspaces', express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 // Health check
 app.get('/health', (req, res) => {

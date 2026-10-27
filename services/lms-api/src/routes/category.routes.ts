@@ -5,6 +5,7 @@ import { prisma } from '../prisma';
 import { authenticateToken, requireRole } from '../middlewares/auth.middleware';
 import { CATEGORIES_TTL_SECONDS, catalogVersion } from '../modules/cache/catalog-cache';
 import { cached } from '../services/redis.service';
+import { sendServerError } from '../middlewares/server-error';
 
 const router = Router();
 
@@ -30,7 +31,7 @@ router.get('/', async (req, res) => {
 
     return res.json({ success: true, data: { categories } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -68,7 +69,7 @@ router.post('/', authenticateToken, requireRole([Role.ADMIN]), async (req, res) 
 
     return res.status(201).json({ success: true, data: { category } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -103,7 +104,7 @@ router.put('/:id', authenticateToken, requireRole([Role.ADMIN]), async (req, res
 
     return res.json({ success: true, data: { category } });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -136,7 +137,7 @@ router.delete('/:id', authenticateToken, requireRole([Role.ADMIN]), async (req, 
 
     return res.json({ success: true, message: 'Xóa danh mục thành công' });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 

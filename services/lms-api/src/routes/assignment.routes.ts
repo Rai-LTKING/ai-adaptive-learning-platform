@@ -10,6 +10,7 @@ import { trackEvent } from '../services/learning-events.service';
 import { recalculateCourseProgress } from '../services/course-progress.service';
 import { planSubmission } from '../modules/assignment/submission';
 import { lessonLinkError } from '../modules/course/lesson-link';
+import { sendServerError } from '../middlewares/server-error';
 
 export const assignmentRouter = Router();
 
@@ -121,7 +122,7 @@ assignmentRouter.get(
       });
     } catch (error: any) {
       if (sendCourseAccessError(res, error)) return;
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );
@@ -229,7 +230,7 @@ assignmentRouter.post(
       if (error instanceof z.ZodError) {
         return res.status(400).json({ success: false, message: error.errors[0].message });
       }
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );
@@ -288,7 +289,7 @@ assignmentRouter.get('/assignments/:id', authenticateToken, async (req: Authenti
     });
   } catch (error: any) {
     if (sendCourseAccessError(res, error)) return;
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -405,7 +406,7 @@ assignmentRouter.post('/assignments/:id/submit', authenticateToken, async (req: 
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -542,7 +543,7 @@ assignmentRouter.post(
       if (error instanceof z.ZodError) {
         return res.status(400).json({ success: false, message: error.errors[0].message });
       }
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );
@@ -660,7 +661,7 @@ assignmentRouter.get(
         },
       });
     } catch (error: any) {
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );
@@ -703,7 +704,7 @@ assignmentRouter.patch(
       if (error instanceof z.ZodError) {
         return res.status(400).json({ success: false, message: error.errors[0].message });
       }
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );
@@ -740,7 +741,7 @@ const deleteAssignmentHandler = async (req: AuthenticatedRequest, res: Response)
 
     return res.json({ success: true, message: 'Đã xóa bài tập.' });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 };
 

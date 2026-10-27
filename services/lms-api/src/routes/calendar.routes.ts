@@ -6,6 +6,7 @@ import { Role, CalendarEventType, EnrollmentStatus, QuizStatus } from '@prisma/c
 import { indexAttempts, indexSubmissions, quizAttemptStatus, submissionStatus } from '../modules/calendar/learner-status';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
+import { sendServerError } from '../middlewares/server-error';
 
 export const calendarRouter = Router();
 
@@ -417,7 +418,7 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
     });
   } catch (error: any) {
     console.error('Error fetching calendar events:', error);
-    return res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -476,7 +477,7 @@ calendarRouter.post(
       if (error instanceof z.ZodError) {
         return res.status(400).json({ success: false, message: error.errors[0].message });
       }
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );
@@ -514,7 +515,7 @@ calendarRouter.delete(
 
       return res.json({ success: true, message: 'Xóa sự kiện thành công.' });
     } catch (error: any) {
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );

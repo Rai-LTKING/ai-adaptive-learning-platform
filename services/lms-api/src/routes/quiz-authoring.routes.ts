@@ -11,6 +11,7 @@ import { buildLegacyAnswerKey, normalizeOptions, questionInputSchema, toLegacyCo
 import { validateQuestionsForPublish } from '../modules/quiz/quiz-publish.service';
 import { aiDraftInsertSchema, selectAiDraftQuestions } from '../modules/quiz/ai-drafts.service';
 import { createQuizVersionWithClient } from '../modules/quiz/quiz-version.service';
+import { sendServerError } from '../middlewares/server-error';
 
 export const quizAuthoringRouter = Router();
 const uploadXml = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
@@ -69,7 +70,7 @@ quizAuthoringRouter.get('/:id/taxonomy', async (req: AuthenticatedRequest, res) 
     ]);
     return res.json({ success: true, data: { topics, outcomes } });
   } catch (error: any) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -92,7 +93,7 @@ quizAuthoringRouter.put('/:id/taxonomy', async (req: AuthenticatedRequest, res) 
     return res.json({ success: true });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -103,7 +104,7 @@ quizAuthoringRouter.get('/:id/blueprint', async (req: AuthenticatedRequest, res)
     const validation = await validateQuizBlueprint(req.params.id);
     return res.json({ success: true, data: { blueprint, validation } });
   } catch (error: any) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -125,7 +126,7 @@ quizAuthoringRouter.put('/:id/blueprint', async (req: AuthenticatedRequest, res)
     return res.json({ success: true, data: { blueprint, validation } });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -134,7 +135,7 @@ quizAuthoringRouter.get('/:id/blueprint/validate', async (req: AuthenticatedRequ
     await ownedQuiz(req.params.id, req);
     return res.json({ success: true, data: { validation: await validateQuizBlueprint(req.params.id) } });
   } catch (error: any) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -149,7 +150,7 @@ quizAuthoringRouter.get('/:id/export/:kind', async (req: AuthenticatedRequest, r
     res.setHeader('Content-Disposition', `attachment; filename="${safeName}-${req.params.kind}.xml"`);
     return res.send(xml);
   } catch (error: any) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -163,7 +164,7 @@ quizAuthoringRouter.post('/:id/questions/structured', async (req: AuthenticatedR
     return res.status(201).json({ success: true, data: { question } });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -213,7 +214,7 @@ quizAuthoringRouter.post('/:id/ai-drafts', async (req: AuthenticatedRequest, res
     return res.status(201).json({ success: true, data: { created: created.length, questions: created, rejected: selection.rejected } });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -247,7 +248,7 @@ quizAuthoringRouter.post('/:id/import-xml', uploadXml.single('file'), async (req
     return res.status(201).json({ success: true, data: { imported: inputs.length, metadata: document.metadata } });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -258,7 +259,7 @@ quizAuthoringRouter.post('/:id/results/release', async (req: AuthenticatedReques
     const updated = await prisma.quizzes.update({ where: { id: quiz.id }, data: { grades_released_at: quiz.grades_released_at || new Date() } });
     return res.json({ success: true, data: { gradesReleasedAt: updated.grades_released_at } });
   } catch (error: any) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });
 
@@ -294,6 +295,6 @@ quizAuthoringRouter.post('/:id/publish', async (req: AuthenticatedRequest, res) 
     });
     return res.json({ success: true, data: { quiz: updated, version, validation, snapshots: [blueprintSnapshot, packageSnapshot] } });
   } catch (error: any) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return sendServerError(res, error);
   }
 });

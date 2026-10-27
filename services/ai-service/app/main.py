@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -17,6 +18,7 @@ from sqlalchemy import text
 from . import db, events, realtime
 from .config import get_settings
 from .errors import validation_message
+from .security import SecurityHeadersMiddleware, cors_options
 from .llm.client import llm
 from .risk.model import load_models
 from .rag import store
@@ -71,7 +73,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="AI Service", version="0.1.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Cùng quy tắc origin với các service Node: CORS_ORIGINS, mặc định localhost và mạng nội bộ.
+app.add_middleware(CORSMiddleware, **cors_options(os.getenv("CORS_ORIGINS")))
+app.add_middleware(SecurityHeadersMiddleware)
 # Nén JSON từ 1KB; Starlette GZipMiddleware bỏ qua text/event-stream nên luồng SSE của AI Tutor vẫn chảy từng chữ.
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
@@ -97,6 +101,13 @@ async def http_error(_request, exc: HTTPException):
 async def validation_error(_request, exc: RequestValidationError):
     # 422 mặc định của FastAPI là {"detail": [...]}; trả cùng định dạng để client hiện được lý do.
     return JSONResponse(status_code=422, content={"success": False, "code": "VALIDATION_ERROR", "message": validation_message(exc.errors())})
+
+
+@app.exception_handler(Exception)
+async def server_error(request, exc: Exception):
+    # Không trả chi tiết lỗi nội bộ cho client; log đầy đủ ở server.
+    log.exception("Unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse(status_code=500, content={"success": False, "message": "Đã xảy ra lỗi máy chủ. Vui lòng thử lại."})
 
 
 @app.get("/health")

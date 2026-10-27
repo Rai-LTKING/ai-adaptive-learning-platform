@@ -15,6 +15,7 @@ import {
   groupUpdatesByScore,
   planGradeImport,
 } from '../modules/gradebook/grade-import';
+import { sendServerError } from '../middlewares/server-error';
 
 async function hiddenQuizAssessmentIds(assessments: Array<{ id: string; quiz_id: string | null }>): Promise<Set<string>> {
   const quizIds = assessments.flatMap((assessment) => assessment.quiz_id ? [assessment.quiz_id] : []);
@@ -362,7 +363,7 @@ gradeRouter.get(
       });
     } catch (error: any) {
       console.error('Error fetching academic transcript:', error);
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );
@@ -582,7 +583,7 @@ gradeRouter.get(
       });
     } catch (error: any) {
       console.error('Error fetching teaching analytics:', error);
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );
@@ -803,7 +804,7 @@ gradeRouter.get(
       });
     } catch (error: any) {
       console.error('Error fetching gradebook:', error);
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );
@@ -873,7 +874,7 @@ gradeRouter.post(
       if (error instanceof z.ZodError) {
         return res.status(400).json({ success: false, message: error.errors[0].message });
       }
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );
@@ -953,7 +954,7 @@ gradeRouter.put(
       if (error instanceof z.ZodError) {
         return res.status(400).json({ success: false, message: error.errors[0].message });
       }
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );
@@ -1007,7 +1008,7 @@ gradeRouter.delete(
         message: `Đã xóa cột điểm "${assessment.title}" thành công!`,
       });
     } catch (error: any) {
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );
@@ -1102,7 +1103,7 @@ gradeRouter.post(
       if (error instanceof z.ZodError) {
         return res.status(400).json({ success: false, message: error.errors[0].message });
       }
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );
@@ -1240,7 +1241,7 @@ gradeRouter.post(
         });
       }
       console.error('Error importing grades:', error);
-      return res.status(500).json({ success: false, message: error.message });
+      return sendServerError(res, error);
     }
   }
 );
