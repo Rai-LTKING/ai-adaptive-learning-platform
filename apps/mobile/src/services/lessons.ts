@@ -1,4 +1,6 @@
 import { lmsApi } from '@/lib/api/client';
+import { mapLesson, type RawLesson } from '@/lib/api-mappers';
+export { mapLesson, type RawLesson } from '@/lib/api-mappers';
 import { ApiError } from '@/lib/api/errors';
 import { config } from '@/lib/config';
 import * as db from '@/mocks/data';
@@ -13,17 +15,6 @@ function findLesson(id: string) {
     if (lesson) return { course, lesson };
   }
   return null;
-}
-
-/** lms-api trả chủ đề của bài dạng bảng nối `{ topic_id, topic: { id, name, code } }`. */
-type RawTopic = { id?: string; name?: string; topic_id?: string; topic?: { id: string; name: string } | null };
-export type RawLesson = Omit<LessonDetail, 'topics'> & { topics?: RawTopic[] | null };
-
-export function mapLesson(raw: RawLesson): LessonDetail {
-  const topics = (raw.topics ?? [])
-    .map((t) => (t.topic ? { id: t.topic.id, name: t.topic.name } : t.id && t.name ? { id: t.id, name: t.name } : null))
-    .filter((t): t is { id: string; name: string } => !!t);
-  return { ...raw, topics };
 }
 
 export const lessonsService = {

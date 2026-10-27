@@ -1,0 +1,517 @@
+[
+  {
+    "id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+    "course_id": "5d70093a-1fa2-4061-ab3f-863ac5f6796c",
+    "assignment_id": null,
+    "created_by": "cc77ee93-728e-41ee-840b-f229f8d27b64",
+    "name": "Lập trình Python cho Khoa học dữ liệu",
+    "description": "Không gian cộng tác của khóa học \"Lập trình Python cho Khoa học dữ liệu\"",
+    "avatar_url": null,
+    "workspace_type": "COURSE_GROUP",
+    "jitsi_room_code": "LMS_Course_DS1010",
+    "is_archived": false,
+    "is_approval_required": false,
+    "parent_workspace_id": null,
+    "max_subgroup_size": null,
+    "created_at": "2026-09-05T02:00:00.000Z",
+    "updated_at": "2026-10-26T22:09:39.686Z",
+    "course": {
+      "id": "5d70093a-1fa2-4061-ab3f-863ac5f6796c",
+      "title": "Lập trình Python cho Khoa học dữ liệu",
+      "course_code": "DS1010"
+    },
+    "assignment": null,
+    "creator": {
+      "id": "cc77ee93-728e-41ee-840b-f229f8d27b64",
+      "full_name": "TS. Nguyễn Văn Giảng",
+      "avatar_url": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80"
+    },
+    "members": [
+      {
+        "id": "1179bb84-9d63-4bc5-bb32-68188c0ddc0d",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "cc77ee93-728e-41ee-840b-f229f8d27b64",
+        "role": "OWNER",
+        "nickname": null,
+        "contribution_points": 10,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "cc77ee93-728e-41ee-840b-f229f8d27b64",
+          "full_name": "TS. Nguyễn Văn Giảng",
+          "avatar_url": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80",
+          "role": "INSTRUCTOR"
+        }
+      },
+      {
+        "id": "7bb3affb-79dc-420c-b07d-5ef0a9c2b08a",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "5aabe957-9b71-4cf9-ad84-e10eed8886c4",
+        "role": "DEPUTY",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "5aabe957-9b71-4cf9-ad84-e10eed8886c4",
+          "full_name": "Nguyễn Hoàng Anh",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "01ea1834-29cc-4896-b60d-b396dd8c3e44",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "d40cfe0b-ae21-4241-926b-bf389c49ff39",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "d40cfe0b-ae21-4241-926b-bf389c49ff39",
+          "full_name": "Trần Minh Châu",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "c12c8fb3-a479-4b1c-88d9-30b0d05e67cb",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "f0fa8024-6255-458d-a850-0b6327b65ad1",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "f0fa8024-6255-458d-a850-0b6327b65ad1",
+          "full_name": "Phạm Quốc Bảo",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "91e361c8-275b-4e54-a058-0d8643daddfe",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "1069242e-c6a9-4ec3-a957-e9df3188ccc4",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "1069242e-c6a9-4ec3-a957-e9df3188ccc4",
+          "full_name": "Hoàng Gia Huy",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "447c2e07-4f99-480a-bece-702f4faf34c6",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "f5265f3e-5999-4ac4-8d4b-e5bad03d7ab0",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "f5265f3e-5999-4ac4-8d4b-e5bad03d7ab0",
+          "full_name": "Võ Ngọc Trâm",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "b6dc0244-1f0b-43be-aaf2-d47504a57050",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "858cf276-e211-4ca3-b2a9-475ca37abb72",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "858cf276-e211-4ca3-b2a9-475ca37abb72",
+          "full_name": "Đỗ Minh Khang",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "583d9b32-c676-4c06-820e-0dee374dabda",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "335b0b2a-d318-4c23-9582-27c0bf2b2860",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "335b0b2a-d318-4c23-9582-27c0bf2b2860",
+          "full_name": "Huỳnh Thị Mỹ Duyên",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "98573e43-e531-469d-8d0b-6ba1c98c1f08",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "bcdfac87-3032-4944-9e12-b0e8bb36eb50",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "bcdfac87-3032-4944-9e12-b0e8bb36eb50",
+          "full_name": "Lý Hoàng Phúc",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "3fa0bbb1-eb58-4c60-bd63-dae26b0c2a0c",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "e55738c1-3f9f-4262-80db-56a027443c8b",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "e55738c1-3f9f-4262-80db-56a027443c8b",
+          "full_name": "Trương Bảo Ngọc",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "d968f575-915b-42b5-b964-0ec8504e2aa9",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "5cefc7b6-0302-490b-b414-245edd7d0258",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "5cefc7b6-0302-490b-b414-245edd7d0258",
+          "full_name": "Mai Thanh Hương",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "c3fa2daf-1e9d-4135-b901-8841b1ac92f5",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "40b8c2f4-769a-4f56-9bfb-d86174ee3288",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "40b8c2f4-769a-4f56-9bfb-d86174ee3288",
+          "full_name": "Tạ Đức Thịnh",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "b37a1263-8c32-4504-a8b4-67cc10e2790a",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "f5b685b9-34b8-43c9-ab25-b39d668fbfa0",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "f5b685b9-34b8-43c9-ab25-b39d668fbfa0",
+          "full_name": "Châu Ngọc Hân",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "10518a76-5281-4f01-a49c-2c78482dd763",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "8491975a-d1d7-49a3-9a57-985049b38758",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "8491975a-d1d7-49a3-9a57-985049b38758",
+          "full_name": "Hồ Minh Trí",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "cd17d8eb-515c-46c5-913f-b944b335a01b",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "434c2eae-0166-4afc-8c89-24b317b2c40a",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "434c2eae-0166-4afc-8c89-24b317b2c40a",
+          "full_name": "Vũ Hải Yến",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "7a164bf9-6e41-4f4a-b54a-9ad545acd447",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "aab77e36-e48e-4245-a704-f1bf380234a8",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "aab77e36-e48e-4245-a704-f1bf380234a8",
+          "full_name": "Tô Gia Bảo",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "c03b8845-2c20-44a2-9f2c-b3364e828637",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "6c3533c4-b7dc-43cb-8a69-51c5f03aa355",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "6c3533c4-b7dc-43cb-8a69-51c5f03aa355",
+          "full_name": "Quách Thị Kim Oanh",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "c72fd45e-a09f-41e0-abaf-da71b73f2904",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "1ba07004-e01b-404e-ac98-c8f1874a05cb",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "1ba07004-e01b-404e-ac98-c8f1874a05cb",
+          "full_name": "Trần Thị Hồng Nhung",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "987ab255-21a2-4203-bc21-99b26a723ef5",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "ce7e8dc1-e5f2-404f-821c-88b6a97f6de9",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "ce7e8dc1-e5f2-404f-821c-88b6a97f6de9",
+          "full_name": "Lê Văn Đức",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "bf49dbff-a59c-40de-b14d-e8442af268e7",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "5d1c0a82-b1bb-4db2-a034-657b5d2a34b2",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "5d1c0a82-b1bb-4db2-a034-657b5d2a34b2",
+          "full_name": "Phạm Ngọc Ánh",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "bd09ac4a-27d7-483b-b37b-8ca4c3f92425",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "c9d909c6-cd3e-4ef4-a5b2-c8d58bedaf9f",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "c9d909c6-cd3e-4ef4-a5b2-c8d58bedaf9f",
+          "full_name": "Đoàn Nhật Minh",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "d2b9f1d1-f088-413c-a98a-b5188030ca40",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "697410d8-8af9-40cf-afba-8648aa2e0513",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "697410d8-8af9-40cf-afba-8648aa2e0513",
+          "full_name": "Nguyễn Khánh Linh",
+          "avatar_url": null,
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "77d50005-468a-492c-966c-68909fc15969",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "06b67180-fefc-49e8-ab66-07a7e6cdab05",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:09:39.686Z",
+        "user": {
+          "id": "06b67180-fefc-49e8-ab66-07a7e6cdab05",
+          "full_name": "Lê Văn Cường",
+          "avatar_url": "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80",
+          "role": "STUDENT"
+        }
+      },
+      {
+        "id": "3c0707d0-a5a0-4b61-95c6-d4553037f98c",
+        "workspace_id": "dcf8d550-cd5c-487b-b2d0-d516e0d01bad",
+        "user_id": "3fdcb125-2aea-40dc-a630-d171ef1aafcd",
+        "role": "MEMBER",
+        "nickname": null,
+        "contribution_points": 0,
+        "contribution_percentage": 0,
+        "is_pinned": false,
+        "is_muted": false,
+        "status": "ACTIVE",
+        "joined_at": "2026-10-26T22:09:39.686Z",
+        "last_active_at": "2026-10-26T22:30:03.816Z",
+        "user": {
+          "id": "3fdcb125-2aea-40dc-a630-d171ef1aafcd",
+          "full_name": "Nguyễn Văn An",
+          "avatar_url": "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&auto=format&fit=crop&q=80",
+          "role": "STUDENT"
+        }
+      }
+    ],
+    "_count": {
+      "members": 24,
+      "tasks": 5,
+      "notes": 1
+    }
+  }
+]

@@ -1,4 +1,6 @@
 import { aiApi, analyticsApi, lmsApi } from '@/lib/api/client';
+import { normalizeAdminUser, type AdminUserCore } from '@/lib/api-mappers';
+export { normalizeAdminUser } from '@/lib/api-mappers';
 import { ApiError } from '@/lib/api/errors';
 import { interpretHealth, serviceOrigin, type ImportStudentRow } from '@/lib/admin';
 import { config } from '@/lib/config';
@@ -21,25 +23,6 @@ const notSelf = (id: string, action: string) => {
 };
 
 /** Quản lý tài khoản (lms-api `/auth/users`, `/auth/instructors`, `/auth/admin/students`). */
-type AdminUserCore = Pick<AdminUser, 'id' | 'full_name' | 'role'>;
-
-/** Phản hồi tạo sinh viên / tạo tài khoản chỉ có một phần trường: bổ sung mặc định để danh sách hiển thị đúng. */
-export function normalizeAdminUser(raw: Partial<AdminUser> & AdminUserCore): AdminUser {
-  return {
-    email: null,
-    student_code: null,
-    instructor_code: null,
-    avatar_url: null,
-    is_locked: false,
-    lock_reason: null,
-    instructor_status: null,
-    created_at: new Date().toISOString(),
-    last_login_at: null,
-    _count: { instructed_courses: 0, enrollments: 0 },
-    ...raw,
-  };
-}
-
 export const usersAdminService = {
   list: async (): Promise<AdminUser[]> => {
     if (config.useMock) return mockQuery(() => adb.users, () => []);

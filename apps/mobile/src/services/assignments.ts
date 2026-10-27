@@ -1,4 +1,6 @@
 import { lmsApi } from '@/lib/api/client';
+import { mapTranscriptCourse, type RawTranscriptCourse } from '@/lib/api-mappers';
+export { mapTranscriptCourse, type RawTranscriptCourse } from '@/lib/api-mappers';
 import { ApiError } from '@/lib/api/errors';
 import { config } from '@/lib/config';
 import * as db from '@/mocks/data';
@@ -32,29 +34,6 @@ export function weightedAverage(columns: { weight: number; max_score: number; sc
   if (weight === 0) return { average: null, coveredWeight: 0 };
   const total = graded.reduce((sum, c) => sum + ((c.score as number) / c.max_score) * 10 * c.weight, 0);
   return { average: Math.round((total / weight) * 100) / 100, coveredWeight: weight };
-}
-
-/** Một khóa trong `GET /grades/student/academic-transcript` (lms-api). */
-export interface RawTranscriptCourse {
-  course_id: string;
-  course_title?: string;
-  title?: string;
-  course_code?: string | null;
-  weighted_final?: number | null;
-  letter_grade?: string | null;
-  gpa4?: number | null;
-  assessments?: { id: string; title: string; type: string; weight: number; max_score: number; score: number | null; hidden?: boolean }[];
-}
-
-/** Chuẩn hóa bảng điểm toàn khóa về dạng dùng chung với sổ điểm từng khóa; cột bị ẩn điểm coi như chưa có. */
-export function mapTranscriptCourse(raw: RawTranscriptCourse): CourseGrades {
-  return {
-    course: { id: raw.course_id, title: raw.course_title ?? raw.title ?? '', course_code: raw.course_code ?? null },
-    columns: (raw.assessments ?? []).map((a) => ({ id: a.id, title: a.title, type: a.type, weight: a.weight, max_score: a.max_score, score: a.hidden ? null : a.score })),
-    final_score: raw.weighted_final ?? null,
-    letter_grade: raw.letter_grade ?? null,
-    gpa4: raw.gpa4 ?? null,
-  };
 }
 
 export const assignmentsService = {

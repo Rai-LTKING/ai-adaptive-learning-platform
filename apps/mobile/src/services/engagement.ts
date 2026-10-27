@@ -1,33 +1,12 @@
 import { aiApi, analyticsApi, lmsApi } from '@/lib/api/client';
+import { mapCalendarEvent, mapMasteryUnit, type RawCalendarEvent, type RawMasteryUnit } from '@/lib/api-mappers';
+export { mapCalendarEvent, mapMasteryUnit, type RawCalendarEvent, type RawMasteryUnit } from '@/lib/api-mappers';
 import { ApiError } from '@/lib/api/errors';
 import { config } from '@/lib/config';
 import * as db from '@/mocks/data';
 import { mockMutation, mockQuery } from '@/mocks/runtime';
 import type { AppNotification, CalendarEvent, DailyPoint, MyAnalyticsCourse, MyCourseAnalytics, Recommendation, TopicMastery } from '@/types/domain';
 import { mergeDaily } from '@/lib/learning-stats';
-
-/** Một đơn vị kiến thức trong `GET /api/ai/mastery` (chủ đề, hoặc bài học khi khóa chưa gắn chủ đề). */
-export interface RawMasteryUnit {
-  unit_key: string;
-  topic_id: string | null;
-  lesson_id: string | null;
-  name: string | null;
-  mastery: number;
-  evidence_count: number;
-  weak?: boolean;
-}
-
-/** Chuẩn hóa về TopicMastery; đơn vị theo bài học giữ `lesson_id` để luyện tập theo bài. */
-export function mapMasteryUnit(unit: RawMasteryUnit): TopicMastery {
-  return {
-    topic_id: unit.topic_id ?? unit.unit_key,
-    topic_name: unit.name ?? 'Chủ đề',
-    mastery: Number(unit.mastery) || 0,
-    attempts: unit.evidence_count ?? 0,
-    lesson_id: unit.topic_id ? null : unit.lesson_id,
-    weak: unit.weak,
-  };
-}
 
 /** Gợi ý thích ứng (ai-service `GET /api/ai/recommendations`). */
 export const adaptiveService = {
@@ -55,32 +34,6 @@ export const adaptiveService = {
     return (data.units ?? []).map(mapMasteryUnit);
   },
 };
-
-/** Sự kiện lịch đúng như lms-api trả: tên khóa phẳng (`course_title`), địa điểm và link họp chung một trường. */
-export interface RawCalendarEvent extends Omit<CalendarEvent, 'course' | 'meeting_url' | 'location_or_url'> {
-  course?: { id: string; title: string } | null;
-  course_title?: string | null;
-  meeting_url?: string | null;
-  location_or_url?: string | null;
-}
-
-const isUrl = (value: string | null | undefined): value is string => !!value && /^https?:\/\//i.test(value.trim());
-
-/**
- * lms-api gộp `location_or_url` vào `meeting_url` và chỉ trả `course_title`: tách lại thành link họp (chỉ URL http)
- * và địa điểm (phòng học) để thẻ lịch không gắn nhãn "Trực tuyến" cho buổi học tại lớp, và dựng lại `course`.
- */
-export function mapCalendarEvent(raw: RawCalendarEvent): CalendarEvent {
-  const { course_title, course, meeting_url, location_or_url, ...rest } = raw;
-  const link = [meeting_url, location_or_url].find(isUrl) ?? null;
-  const place = [location_or_url, meeting_url].find((v) => !!v && !isUrl(v)) ?? null;
-  return {
-    ...rest,
-    meeting_url: link,
-    location_or_url: place,
-    course: course ?? (course_title ? { id: raw.course_id, title: course_title } : undefined),
-  };
-}
 
 export const calendarService = {
   /** Sự kiện của tháng (backend trả thêm 7 ngày trước, 14 ngày sau). */
