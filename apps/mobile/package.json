@@ -73,6 +73,7 @@
       "\\.css$": "<rootDir>/jest.style-stub.js",
       "^@/(.*)$": "<rootDir>/src/$1",
       "^@khoaluanlms/quiz-domain$": "<rootDir>/../../packages/quiz-domain/src/index.ts",
+      "^@khoaluanlms/ui-semantics$": "<rootDir>/../../packages/ui-semantics/src/index.ts",
       "^zod$": "<rootDir>/node_modules/zod",
       "^lucide-react-native$": "<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js"
     },

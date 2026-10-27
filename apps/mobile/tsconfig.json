@@ -7,7 +7,8 @@
     "types": ["jest"],
     "paths": {
       "@/*": ["./src/*"],
-      "@khoaluanlms/quiz-domain": ["../../packages/quiz-domain/src/index.ts"]
+      "@khoaluanlms/quiz-domain": ["../../packages/quiz-domain/src/index.ts"],
+      "@khoaluanlms/ui-semantics": ["../../packages/ui-semantics/src/index.ts"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts", "nativewind-env.d.ts"],
