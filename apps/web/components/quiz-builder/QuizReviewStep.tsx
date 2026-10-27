@@ -1,11 +1,12 @@
 'use client';
 
 import React from 'react';
-import { AlertTriangle, BookCopy, CheckCircle2, ChevronDown, Grid3x3, ListChecks, Loader2, Pencil, Rocket, Save, ShieldCheck } from 'lucide-react';
+import { BookCopy, CheckCircle2, ChevronDown, Grid3x3, ListChecks, Loader2, Pencil, Rocket, Save } from 'lucide-react';
 import { formatQuestionAnswerSummary, QuestionDraft } from '../../lib/quiz-types';
 import QuestionContentRenderer from '../QuestionContentRenderer';
 import QuizBlueprintEditor from '../QuizBlueprintEditor';
-import { Badge, btnPrimary, btnSecondary, btnSuccess, Card, CardHeader, formatPoints, iconBtn, Notice, StatTile } from './ui';
+import { Badge, btnPrimary, btnSecondary, btnSuccess, Card, CardHeader, formatPoints, iconBtn, StatTile } from './ui';
+import { ProgressRing } from '../ui';
 import { BLOOM_LEVELS, DIFFICULTY_LEVELS, QUESTION_TYPE_LABEL, questionPreviewText, type QuizTaxonomy } from './taxonomy';
 import { quizTypeLabel, type QuizSettings } from './QuizSettingsStep';
 
@@ -39,15 +40,21 @@ export default function QuizReviewStep({ settings, isPublished, reviewIssues, qu
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
         <div className="space-y-6 min-w-0">
           <Card className="p-6 space-y-4">
-            <CardHeader icon={ShieldCheck} tone={ready ? 'emerald' : 'amber'} title={isPublished ? 'Rà soát phiên bản mới' : 'Kiểm tra trước khi phát hành'} description="Hệ thống kiểm tra thiết lập, nội dung và đáp án của từng câu theo hợp đồng của 18 loại câu hỏi." />
-            {ready
-              ? <Notice tone="emerald" icon={CheckCircle2} title={isPublished ? 'Phiên bản mới hợp lệ để lưu.' : 'Quiz đã sẵn sàng để phát hành.'}>Bạn vẫn có thể quay lại chỉnh sửa trước khi {isPublished ? 'lưu' : 'phát hành'}.</Notice>
-              : <Notice tone="amber" icon={AlertTriangle} title={`Còn ${reviewIssues.length} vấn đề cần hoàn thiện`}><ul className="list-disc pl-4 space-y-0.5">{reviewIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul></Notice>}
+            <div className="flex items-center gap-4">
+              <ProgressRing value={ready ? 100 : Math.max(0, 100 - reviewIssues.length * 10)} tone={ready ? 'success' : 'warning'} label={ready ? 'Sẵn sàng' : `${reviewIssues.length} vấn đề`}>
+                {ready ? <CheckCircle2 className="h-5 w-5 text-emerald-600" aria-hidden /> : reviewIssues.length}
+              </ProgressRing>
+              <div>
+                <h2 className="text-base font-bold text-slate-900">{ready ? (isPublished ? 'Phiên bản mới hợp lệ' : 'Sẵn sàng phát hành') : `${reviewIssues.length} vấn đề cần sửa`}</h2>
+                <p className="text-xs text-slate-500">{questions.length} câu · {formatPoints(totalPoints)} điểm</p>
+              </div>
+            </div>
+            {!ready ? <ul className="list-disc space-y-0.5 pl-5 text-xs text-amber-900">{reviewIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul> : null}
           </Card>
 
           <Card className="overflow-hidden">
-            <div className="p-6 pb-4"><CardHeader icon={ListChecks} title={`Nội dung đề (${questions.length} câu · ${formatPoints(totalPoints)} điểm)`} description="Bấm vào từng câu để xem nội dung, lựa chọn và đáp án sẽ có trong gói XML." /></div>
-            {questions.length === 0 ? <p className="mx-6 mb-6 rounded-2xl border-2 border-dashed border-slate-200 p-6 text-center text-xs font-semibold text-slate-500">Quiz chưa có câu hỏi nào.</p> : (
+            <div className="p-6 pb-4"><CardHeader icon={ListChecks} title="Nội dung đề" /></div>
+            {questions.length === 0 ? <p className="mx-6 mb-6 rounded-2xl border-2 border-dashed border-slate-200 p-6 text-center text-xs font-semibold text-slate-500">Chưa có câu hỏi.</p> : (
               <ol className="divide-y divide-slate-100 border-t border-slate-100">
                 {questions.map((question, index) => {
                   const answer = formatQuestionAnswerSummary(question);
@@ -106,23 +113,19 @@ export default function QuizReviewStep({ settings, isPublished, reviewIssues, qu
               <StatTile label="Loại" value={quizTypeLabel(settings.quizType)} tone="brand" />
               <StatTile label="Lượt làm" value={!settings.allowRetake ? '1' : settings.maxAttempts > 0 ? String(settings.maxAttempts) : '∞'} />
             </div>
-            <div className={`flex items-center gap-2 rounded-2xl px-3 py-2.5 text-xs font-bold ${ready ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>
-              {ready ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}{ready ? 'Đã qua kiểm tra' : `Còn ${reviewIssues.length} vấn đề`}
-            </div>
             {isPublished
               ? <button type="button" disabled={saving || !ready} onClick={onSaveVersion} className={`${btnPrimary} w-full py-3 text-sm`}><Save className="w-4 h-4" /> Lưu phiên bản mới</button>
               : <button type="button" disabled={publishing || saving || !ready} onClick={onPublish} className={`${btnSuccess} w-full py-3 text-sm`}>{publishing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Rocket className="w-4 h-4" />} Phát hành quiz</button>}
-            <button type="button" disabled={saving} onClick={onSaveToBank} className={`${btnSecondary} w-full`}><BookCopy className="w-4 h-4" /> Lưu vào ngân hàng đề</button>
-            <p className="text-xs leading-relaxed text-slate-500">{isPublished ? 'Lượt làm cũ giữ nguyên đề đã làm; sinh viên làm mới sẽ nhận phiên bản này.' : 'Khi phát hành, hệ thống khóa nội dung thành phiên bản và lưu snapshot XML. Chỉnh sửa sau đó sẽ tạo phiên bản mới.'}</p>
+            <button type="button" disabled={saving} onClick={onSaveToBank} className={`${btnSecondary} w-full`}><BookCopy className="w-4 h-4" /> Lưu vào ngân hàng</button>
           </Card>
         </aside>
       </div>
 
       <Card className="p-6 space-y-5">
-        <CardHeader icon={Grid3x3} tone="violet" title="Ma trận đề & gói XML" description="Khai báo số câu mục tiêu theo chủ đề, CLO, Bloom, độ khó và loại câu; đối chiếu với đề thực tế và xuất gói XML." />
+        <CardHeader icon={Grid3x3} tone="violet" title="Ma trận đề" />
         {quizId
           ? <QuizBlueprintEditor quizId={quizId} questions={questions} taxonomy={taxonomy} onTaxonomyChanged={onTaxonomyChanged} />
-          : <Notice tone="brand">Nhập tiêu đề quiz (ít nhất 3 ký tự) để hệ thống tạo bản nháp, sau đó có thể khai báo ma trận và xuất XML.</Notice>}
+          : <p className="text-xs text-slate-500">Cần tiêu đề (từ 3 ký tự) để lưu bản nháp trước.</p>}
       </Card>
     </div>
   );

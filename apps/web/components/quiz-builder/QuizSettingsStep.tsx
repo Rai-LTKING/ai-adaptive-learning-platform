@@ -1,9 +1,11 @@
 'use client';
 
 import React from 'react';
-import { BookOpenCheck, CalendarClock, ClipboardCheck, Eye, EyeOff, FileText, GraduationCap, ListChecks, Lock, Megaphone, NotebookPen, Repeat, ShieldAlert, Timer, Trophy } from 'lucide-react';
+import { CalendarClock, Eye, EyeOff, FileText, ListChecks, Lock, Megaphone, Timer, Trophy } from 'lucide-react';
+import { ASSESSMENT_META } from '@khoaluanlms/ui-semantics';
 import LessonPicker, { type LessonOption } from '../course/LessonPicker';
-import { Badge, btnPrimary, Card, CardHeader, ChoiceCard, Field, fieldClass, formatPoints, Notice, StatTile, Toggle } from './ui';
+import { Disclosure, InfoTip, Switch } from '../ui';
+import { Badge, btnPrimary, Card, CardHeader, Field, fieldClass, formatPoints, StatTile } from './ui';
 
 export type QuizType = 'PRACTICE' | 'REGULAR' | 'MIDTERM' | 'FINAL';
 export type ResultVisibility = 'FULL_REVIEW' | 'SCORE_ONLY' | 'AFTER_DUE_DATE' | 'HIDDEN';
@@ -25,23 +27,23 @@ export interface QuizSettings {
   resultVisibility: ResultVisibility;
 }
 
-export const QUIZ_TYPE_CHOICES: ReadonlyArray<{ value: QuizType; title: string; description: string; icon: typeof NotebookPen }> = [
-  { value: 'PRACTICE', title: 'Luyện tập', description: 'Ôn luyện, không tính vào sổ điểm (0%).', icon: NotebookPen },
-  { value: 'REGULAR', title: 'Thường xuyên', description: 'Thuộc nhóm điểm thường xuyên (20%).', icon: ClipboardCheck },
-  { value: 'MIDTERM', title: 'Giữa kỳ', description: 'Trọng số 30%, mỗi khóa tối đa 1 bài.', icon: BookOpenCheck },
-  { value: 'FINAL', title: 'Cuối kỳ', description: 'Trọng số 50%, mỗi khóa tối đa 1 bài.', icon: GraduationCap },
-];
+// Loại bài kiểm tra = loại đánh giá trong sổ điểm (nhãn & trọng số chung với bài tập và mobile).
+export const QUIZ_TYPE_CHOICES: ReadonlyArray<{ value: QuizType; title: string; weight: number }> = (['REGULAR', 'MIDTERM', 'FINAL', 'PRACTICE'] as const).map((value) => ({
+  value,
+  title: ASSESSMENT_META[value].label,
+  weight: ASSESSMENT_META[value].weight,
+}));
 
-const RESULT_CHOICES: ReadonlyArray<{ value: ResultVisibility; title: string; description: string; icon: typeof Eye }> = [
-  { value: 'FULL_REVIEW', title: 'Điểm và toàn bộ bài làm', description: 'Sinh viên xem điểm và xem lại bài làm ngay sau khi nộp.', icon: Eye },
-  { value: 'SCORE_ONLY', title: 'Chỉ điểm', description: 'Chỉ hiện điểm số, không hiện chi tiết bài làm.', icon: Trophy },
-  { value: 'AFTER_DUE_DATE', title: 'Điểm sau khi hết hạn', description: 'Điểm hiện sau thời điểm đóng quiz. Cần đặt “Đóng lúc”.', icon: CalendarClock },
-  { value: 'HIDDEN', title: 'Ẩn đến khi công bố', description: 'Giảng viên chủ động công bố điểm sau khi chấm xong.', icon: EyeOff },
+const RESULT_CHOICES: ReadonlyArray<{ value: ResultVisibility; title: string; hint: string; icon: typeof Eye }> = [
+  { value: 'SCORE_ONLY', title: 'Chỉ điểm', hint: 'Không hiện chi tiết bài làm.', icon: Trophy },
+  { value: 'FULL_REVIEW', title: 'Điểm và bài làm', hint: 'Xem lại bài làm ngay sau khi nộp.', icon: Eye },
+  { value: 'AFTER_DUE_DATE', title: 'Sau khi đóng', hint: 'Điểm hiện sau thời điểm đóng quiz.', icon: CalendarClock },
+  { value: 'HIDDEN', title: 'Ẩn đến khi công bố', hint: 'Giảng viên công bố sau khi chấm xong.', icon: EyeOff },
 ];
 
 export const quizTypeLabel = (type: QuizType) => QUIZ_TYPE_CHOICES.find((choice) => choice.value === type)?.title || type;
 
-const formatDateTime = (value: string) => value ? new Date(value).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+const formatDateTime = (value: string) => (value ? new Date(value).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
 interface Props {
   settings: QuizSettings;
@@ -59,25 +61,58 @@ interface Props {
 
 export default function QuizSettingsStep({ settings, updateSettings, isLocked, courseLessons, isPublished, quizId, gradesReleasedAt, onReleaseGrades, questionCount, totalPoints, onContinue }: Props) {
   const lesson = courseLessons.find((item) => item.id === settings.lessonId);
+  // Lỗi hiện ngay cạnh ô, thay cho các dòng hướng dẫn luôn hiện.
+  const dueBeforeStart = settings.startDate && settings.dueDate && new Date(settings.dueDate) <= new Date(settings.startDate);
+  const needsDue = settings.resultVisibility === 'AFTER_DUE_DATE' && !settings.dueDate;
+  const attempts = !settings.allowRetake ? '1' : settings.maxAttempts > 0 ? String(settings.maxAttempts) : '∞';
+  const resultTitle = RESULT_CHOICES.find((choice) => choice.value === settings.resultVisibility)?.title ?? '';
+  const advancedSummary = (
+    <span>
+      Nâng cao <span className="font-normal text-slate-500">· {attempts} lượt · {settings.shuffleQuestions ? 'đảo câu' : 'giữ thứ tự'} · {resultTitle}</span>
+    </span>
+  );
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] items-start">
-      <div className="space-y-6 min-w-0">
-        <Card className="p-6 space-y-5">
-          <CardHeader icon={FileText} title="Thông tin chung" description="Tiêu đề, loại bài kiểm tra và vị trí của quiz trong khóa học." />
-          <Field label={<>Tiêu đề quiz <span className="text-rose-500">*</span></>} hint="Bản nháp được tự động lưu khi tiêu đề có từ 3 ký tự.">
-            <input autoFocus disabled={isLocked} value={settings.title} onChange={(event) => updateSettings('title', event.target.value)} placeholder="Ví dụ: Kiểm tra chương 1 – Cấu trúc dữ liệu" className={`${fieldClass} text-base font-bold py-3`} />
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="min-w-0 space-y-6">
+        <Card className="space-y-5 p-6">
+          <CardHeader icon={FileText} title="Thông tin" />
+          <Field label={<>Tiêu đề <span className="text-rose-500">*</span></>}>
+            <input autoFocus disabled={isLocked} value={settings.title} onChange={(event) => updateSettings('title', event.target.value)} placeholder="VD: Kiểm tra chương 1" className={`${fieldClass} py-3 text-base font-bold`} />
           </Field>
           <div>
-            <span className="block text-xs font-bold text-slate-700 mb-1.5">Loại bài kiểm tra</span>
-            <div role="radiogroup" aria-label="Loại bài kiểm tra" className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-              {QUIZ_TYPE_CHOICES.map((choice) => <ChoiceCard key={choice.value} selected={settings.quizType === choice.value} disabled={isLocked} onSelect={() => updateSettings('quizType', choice.value)} title={choice.title} description={choice.description} icon={choice.icon} />)}
+            <span className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-700">
+              Loại
+              <InfoTip label="Trọng số">Thường kỳ 20%, Giữa kỳ 30%, Cuối kỳ 50% điểm học phần; mỗi khóa có tối đa một bài giữa kỳ và một bài cuối kỳ. Ôn tập không tính điểm.</InfoTip>
+            </span>
+            <div role="radiogroup" aria-label="Loại bài kiểm tra" className="inline-flex flex-wrap gap-1 rounded-chip bg-slate-100 p-1">
+              {QUIZ_TYPE_CHOICES.map((choice) => {
+                const active = settings.quizType === choice.value;
+                return (
+                  <button
+                    key={choice.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    disabled={isLocked}
+                    onClick={() => updateSettings('quizType', choice.value)}
+                    className={`rounded-control px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${active ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+                  >
+                    {choice.title} <span className="text-slate-500">{choice.weight}%</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
-          {courseLessons.length > 0 && <div className="text-xs"><LessonPicker lessons={courseLessons} value={settings.lessonId} disabled={isLocked} onChange={(value) => updateSettings('lessonId', value)} label="Thuộc bài học" hint="Quiz gắn với bài học sẽ hiện ngay trong bài; đạt quiz cũng giúp hoàn thành bài học đó." /></div>}
+          {courseLessons.length > 0 ? (
+            <div className="text-xs">
+              <LessonPicker lessons={courseLessons} value={settings.lessonId} disabled={isLocked} onChange={(value) => updateSettings('lessonId', value)} label="Bài học" />
+            </div>
+          ) : null}
         </Card>
 
-        <Card className="p-6 space-y-5">
-          <CardHeader icon={Timer} tone="sky" title="Thời gian & lịch mở" description="Thời lượng mỗi lượt làm, điểm đạt và khoảng thời gian sinh viên được làm bài." />
+        <Card className="space-y-5 p-6">
+          <CardHeader icon={Timer} tone="sky" title="Thời gian" />
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Thời gian làm bài">
               <SuffixInput suffix="phút" value={settings.timeLimit} min={1} disabled={isLocked} onChange={(value) => updateSettings('timeLimit', value)} />
@@ -85,77 +120,105 @@ export default function QuizSettingsStep({ settings, updateSettings, isLocked, c
             <Field label="Điểm đạt">
               <SuffixInput suffix="%" value={settings.passPercentage} min={0} max={100} disabled={isLocked} onChange={(value) => updateSettings('passPercentage', value)} />
             </Field>
-            <Field label="Mở từ" hint="Để trống để mở ngay khi phát hành.">
-              <input type="datetime-local" value={settings.startDate} disabled={isLocked} onChange={(event) => updateSettings('startDate', event.target.value)} className={fieldClass} />
+            <Field label="Mở từ">
+              <input type="datetime-local" value={settings.startDate} disabled={isLocked} onChange={(event) => updateSettings('startDate', event.target.value)} className={fieldClass} aria-describedby="quiz-open-hint" />
+              {!settings.startDate ? <span id="quiz-open-hint" className="mt-1 block text-xs text-slate-500">Trống = mở khi phát hành</span> : null}
             </Field>
-            <Field label="Đóng lúc" hint="Để trống nếu không giới hạn hạn nộp.">
-              <input type="datetime-local" value={settings.dueDate} disabled={isLocked} onChange={(event) => updateSettings('dueDate', event.target.value)} className={fieldClass} />
+            <Field label="Đóng lúc">
+              <input type="datetime-local" value={settings.dueDate} disabled={isLocked} onChange={(event) => updateSettings('dueDate', event.target.value)} className={`${fieldClass} ${dueBeforeStart || needsDue ? 'border-rose-400' : ''}`} aria-invalid={Boolean(dueBeforeStart || needsDue)} />
+              {dueBeforeStart ? <span className="mt-1 block text-xs text-rose-600">Phải sau thời điểm mở.</span> : needsDue ? <span className="mt-1 block text-xs text-rose-600">Cần cho chế độ “Sau khi đóng”.</span> : null}
             </Field>
           </div>
         </Card>
 
-        <Card className="p-6 space-y-5">
-          <CardHeader icon={Repeat} tone="violet" title="Lượt làm & cách ra đề" description="Số lần làm lại, đảo câu hỏi/đáp án và số câu rút ra cho mỗi lượt." />
-          <div className="grid gap-3 md:grid-cols-2">
-            <Toggle checked={settings.allowRetake} disabled={isLocked} onChange={(checked) => updateSettings('allowRetake', checked)} label="Cho phép làm lại" description="Tắt để mỗi sinh viên chỉ được làm 1 lượt." />
-            <Field label="Số lượt tối đa" hint={settings.allowRetake ? '0 = không giới hạn số lượt.' : 'Đã khóa còn 1 lượt vì không cho làm lại.'}>
-              <SuffixInput suffix="lượt" value={settings.allowRetake ? settings.maxAttempts : 1} min={0} disabled={isLocked || !settings.allowRetake} onChange={(value) => updateSettings('maxAttempts', value)} />
-            </Field>
-            <Toggle checked={settings.shuffleQuestions} onChange={(checked) => updateSettings('shuffleQuestions', checked)} label="Đảo thứ tự câu hỏi" description="Mỗi lượt làm có thứ tự câu hỏi khác nhau." />
-            <Toggle checked={settings.shuffleOptions} disabled={isLocked} onChange={(checked) => updateSettings('shuffleOptions', checked)} label="Đảo thứ tự đáp án" description="Áp dụng cho câu hỏi có danh sách lựa chọn." />
-          </div>
-          <Field label="Số câu ra đề cho mỗi lượt" hint={`Để trống = dùng tất cả ${questionCount} câu. Nếu nhập số nhỏ hơn, hệ thống rút ngẫu nhiên đủ số câu.`}>
-            <input type="number" min={1} value={settings.questionLimit ?? ''} onChange={(event) => updateSettings('questionLimit', event.target.value === '' ? null : Number(event.target.value))} placeholder="Tất cả câu hỏi" className={`${fieldClass} sm:max-w-xs`} />
-          </Field>
-        </Card>
-
-        <Card className="p-6 space-y-5">
-          <CardHeader icon={ShieldAlert} tone="rose" title="Giám sát khi làm bài" description="Hệ thống ghi nhận mỗi lần sinh viên rời khỏi trang làm bài." />
-          <Field label="Tự nộp bài khi rời trang quá" hint="0 = chỉ cảnh báo, không tự nộp. Tối đa 50 lần.">
-            <SuffixInput suffix="lần" value={settings.maxTabSwitches} min={0} max={50} disabled={isLocked} onChange={(value) => updateSettings('maxTabSwitches', Math.min(50, Math.max(0, Math.trunc(value) || 0)))} className="sm:max-w-xs" />
-          </Field>
-        </Card>
-
-        <Card className="p-6 space-y-5">
-          <CardHeader icon={Eye} tone="emerald" title="Kết quả cho sinh viên" description="Sau khi nộp bài, sinh viên được xem những gì." />
-          <div role="radiogroup" aria-label="Sau khi nộp bài, sinh viên được xem gì?" className="grid gap-2.5 sm:grid-cols-2">
-            {RESULT_CHOICES.map((choice) => <ChoiceCard key={choice.value} selected={settings.resultVisibility === choice.value} onSelect={() => updateSettings('resultVisibility', choice.value)} title={choice.title} description={choice.description} icon={choice.icon} />)}
-          </div>
-          {settings.resultVisibility === 'AFTER_DUE_DATE' && !settings.dueDate && <Notice tone="amber" icon={CalendarClock} role="alert">Cần đặt <strong>Đóng lúc</strong> ở mục “Thời gian & lịch mở” để dùng chế độ này.</Notice>}
-          {isPublished && settings.resultVisibility === 'HIDDEN' && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-brand-100 bg-brand-50/60 px-4 py-3">
-              <div>
-                <p className="text-xs font-bold text-brand-900 flex items-center gap-1.5"><Megaphone className="w-4 h-4" /> Công bố điểm</p>
-                <p className="text-xs text-brand-800/80 mt-0.5">Khi công bố, sinh viên sẽ thấy điểm và bảng điểm, nhưng không thấy đáp án chi tiết.</p>
-              </div>
-              <button type="button" disabled={!quizId || Boolean(gradesReleasedAt)} onClick={onReleaseGrades} className={btnPrimary}>{gradesReleasedAt ? 'Đã công bố điểm' : 'Công bố điểm cho sinh viên'}</button>
+        <Disclosure summary={advancedSummary}>
+          <div className="space-y-5">
+            <div className="grid gap-x-6 gap-y-1 md:grid-cols-2">
+              <Switch checked={settings.allowRetake} disabled={isLocked} onChange={(checked) => updateSettings('allowRetake', checked)} label="Cho làm lại" />
+              <Switch checked={settings.shuffleQuestions} onChange={(checked) => updateSettings('shuffleQuestions', checked)} label="Đảo thứ tự câu" />
+              <Switch checked={settings.shuffleOptions} disabled={isLocked} onChange={(checked) => updateSettings('shuffleOptions', checked)} label="Đảo thứ tự đáp án" />
             </div>
-          )}
-        </Card>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Số lượt tối đa">
+                <SuffixInput suffix="lượt" value={settings.allowRetake ? settings.maxAttempts : 1} min={0} disabled={isLocked || !settings.allowRetake} onChange={(value) => updateSettings('maxAttempts', value)} />
+                {settings.allowRetake && settings.maxAttempts === 0 ? <span className="mt-1 block text-xs text-slate-500">0 = không giới hạn</span> : null}
+              </Field>
+              <Field label="Số câu mỗi lượt">
+                <input type="number" min={1} value={settings.questionLimit ?? ''} onChange={(event) => updateSettings('questionLimit', event.target.value === '' ? null : Number(event.target.value))} placeholder={`Tất cả (${questionCount})`} className={fieldClass} />
+              </Field>
+              <Field label={<span className="inline-flex items-center gap-1">Tự nộp khi rời trang quá <InfoTip label="Giám sát">Mỗi lần rời trang đều được ghi lại. 0 = chỉ ghi lại, không tự nộp; tối đa 50.</InfoTip></span>}>
+                <SuffixInput suffix="lần" value={settings.maxTabSwitches} min={0} max={50} disabled={isLocked} onChange={(value) => updateSettings('maxTabSwitches', Math.min(50, Math.max(0, Math.trunc(value) || 0)))} />
+              </Field>
+            </div>
+            <div>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">Sinh viên xem sau khi nộp</span>
+              <div role="radiogroup" aria-label="Sinh viên xem sau khi nộp" className="grid gap-2 sm:grid-cols-2">
+                {RESULT_CHOICES.map(({ value, title, hint, icon: Icon }) => {
+                  const active = settings.resultVisibility === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      title={hint}
+                      onClick={() => updateSettings('resultVisibility', value)}
+                      className={`flex items-center gap-2 rounded-chip border px-3 py-2.5 text-left text-xs font-semibold transition-colors ${active ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                      {title}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </Disclosure>
+
+        {isPublished && settings.resultVisibility === 'HIDDEN' ? (
+          <div className="flex flex-col justify-between gap-3 rounded-card border border-slate-200 bg-white px-4 py-3 sm:flex-row sm:items-center">
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+              <Megaphone className="h-4 w-4 text-brand-600" aria-hidden />
+              {gradesReleasedAt ? 'Đã công bố điểm' : 'Điểm đang ẩn với sinh viên'}
+            </p>
+            {!gradesReleasedAt ? (
+              <button type="button" disabled={!quizId} onClick={onReleaseGrades} className={btnPrimary}>
+                Công bố điểm
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
-      <aside className="lg:sticky lg:top-40 space-y-4">
-        <Card className="p-5 space-y-4" as="div">
+      <aside className="space-y-4 lg:sticky lg:top-40">
+        <Card className="space-y-4 p-5" as="div">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2"><ListChecks className="w-4 h-4 text-brand-600" /> Tóm tắt quiz</h3>
-            {isLocked && <Badge tone="amber"><Lock className="w-3 h-3" /> Đã khóa</Badge>}
+            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <ListChecks className="h-4 w-4 text-brand-600" aria-hidden /> Tóm tắt
+            </h3>
+            {isLocked ? (
+              <Badge tone="amber">
+                <Lock className="h-3 w-3" aria-hidden /> Đã khóa
+              </Badge>
+            ) : null}
           </div>
-          <p className={`text-sm font-bold leading-snug ${settings.title.trim() ? 'text-slate-900' : 'text-slate-500 italic font-semibold'}`}>{settings.title.trim() || 'Chưa có tiêu đề'}</p>
+          <p className={`text-sm font-bold leading-snug ${settings.title.trim() ? 'text-slate-900' : 'font-semibold italic text-slate-500'}`}>{settings.title.trim() || 'Chưa có tiêu đề'}</p>
           <div className="grid grid-cols-2 gap-2.5">
             <StatTile label="Loại" value={quizTypeLabel(settings.quizType)} tone="brand" />
             <StatTile label="Thời gian" value={`${settings.timeLimit || 0} phút`} />
             <StatTile label="Điểm đạt" value={`${settings.passPercentage}%`} />
-            <StatTile label="Lượt làm" value={!settings.allowRetake ? '1' : settings.maxAttempts > 0 ? String(settings.maxAttempts) : '∞'} />
+            <StatTile label="Lượt làm" value={attempts} />
             <StatTile label="Câu hỏi" value={settings.questionLimit ? `${settings.questionLimit}/${questionCount}` : questionCount} />
             <StatTile label="Tổng điểm" value={formatPoints(totalPoints)} />
           </div>
-          <dl className="space-y-2 text-xs border-t border-slate-100 pt-4">
-            <SummaryRow label="Bài học" value={lesson ? lesson.title : 'Chung của khóa học'} />
-            <SummaryRow label="Mở từ" value={formatDateTime(settings.startDate) || 'Ngay khi phát hành'} />
-            <SummaryRow label="Đóng lúc" value={formatDateTime(settings.dueDate) || 'Không giới hạn'} />
-            <SummaryRow label="Kết quả" value={RESULT_CHOICES.find((choice) => choice.value === settings.resultVisibility)?.title || ''} />
+          <dl className="space-y-2 border-t border-slate-100 pt-4 text-xs">
+            <SummaryRow label="Bài học" value={lesson ? lesson.title : 'Chung của khóa'} />
+            <SummaryRow label="Mở" value={formatDateTime(settings.startDate) || 'Khi phát hành'} />
+            <SummaryRow label="Đóng" value={formatDateTime(settings.dueDate) || 'Không giới hạn'} />
           </dl>
-          <button type="button" onClick={onContinue} className={`${btnPrimary} w-full`}>Tiếp tục: Soạn câu hỏi</button>
+          <button type="button" onClick={onContinue} className={`${btnPrimary} w-full`}>
+            Soạn câu hỏi
+          </button>
         </Card>
       </aside>
     </div>
@@ -163,7 +226,14 @@ export default function QuizSettingsStep({ settings, updateSettings, isLocked, c
 }
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
-  return <div className="flex justify-between gap-3"><dt className="text-slate-500 shrink-0">{label}</dt><dd className="font-semibold text-slate-800 text-right min-w-0 truncate" title={value}>{value}</dd></div>;
+  return (
+    <div className="flex justify-between gap-3">
+      <dt className="shrink-0 text-slate-500">{label}</dt>
+      <dd className="min-w-0 truncate text-right font-semibold text-slate-800" title={value}>
+        {value}
+      </dd>
+    </div>
+  );
 }
 
 function SuffixInput({ value, onChange, suffix, min, max, disabled, className = '' }: { value: number; onChange: (value: number) => void; suffix: string; min?: number; max?: number; disabled?: boolean; className?: string }) {

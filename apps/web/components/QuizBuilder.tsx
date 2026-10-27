@@ -22,13 +22,9 @@ type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
 interface Props { courseId: string; quizId?: string; creationMode?: boolean; initialLessonId?: string }
 
-const initialSettings: QuizSettings = { title: '', timeLimit: 15, passPercentage: 60, quizType: 'REGULAR', startDate: '', dueDate: '', allowRetake: true, maxAttempts: 0, maxTabSwitches: 0, lessonId: null, shuffleOptions: false, shuffleQuestions: false, questionLimit: null, resultVisibility: 'FULL_REVIEW' };
+const initialSettings: QuizSettings = { title: '', timeLimit: 15, passPercentage: 60, quizType: 'REGULAR', startDate: '', dueDate: '', allowRetake: false, maxAttempts: 1, maxTabSwitches: 0, lessonId: null, shuffleOptions: true, shuffleQuestions: true, questionLimit: null, resultVisibility: 'SCORE_ONLY' };
 
-const STEPS = [
-  { title: 'Thiết lập', description: 'Thông tin, thời gian, lượt làm' },
-  { title: 'Câu hỏi', description: 'Soạn, import hoặc chọn từ ngân hàng' },
-  { title: 'Rà soát & phát hành', description: 'Kiểm tra, ma trận đề, phát hành' },
-] as const;
+const STEPS = [{ title: 'Thiết lập' }, { title: 'Câu hỏi' }, { title: 'Phát hành' }] as const;
 
 export default function QuizBuilder({ courseId, quizId: initialQuizId, creationMode = false, initialLessonId }: Props) {
   const router = useRouter();
@@ -323,10 +319,9 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
     }
   };
 
-  if (loading) return <div className="flex-1 grid place-items-center py-32"><div className="text-center"><Loader2 className="w-8 h-8 animate-spin text-brand-600 mx-auto" /><p className="mt-3 text-xs font-semibold text-slate-500">Đang tải quiz...</p></div></div>;
+  if (loading) return <div className="flex-1 grid place-items-center py-32" role="status" aria-label="Đang tải"><Loader2 className="w-8 h-8 animate-spin text-brand-600" /></div>;
 
   const heading = creationMode || !initialQuizId ? 'Tạo quiz mới' : 'Chỉnh sửa quiz';
-  const subtitle = isPublished ? 'Thay đổi nội dung sẽ tạo version mới; lượt cũ giữ nguyên đề đã làm' : quizId ? 'Bản nháp được tự động lưu trên máy chủ' : 'Bản nháp sẽ được tạo khi có tiêu đề';
 
   return <div className="flex-1 text-slate-900">
     <div className="md:sticky md:top-16 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
@@ -338,12 +333,12 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
               <h1 className="text-base font-bold text-slate-900 truncate">{settings.title.trim() || heading}</h1>
               <Badge tone={isPublished ? 'emerald' : status === 'CLOSED' ? 'slate' : 'amber'}>{isPublished ? 'Đã phát hành' : status === 'CLOSED' ? 'Đã đóng' : 'Bản nháp'}</Badge>
             </div>
-            <p className="text-xs text-slate-500 truncate">{settings.title.trim() ? `${heading} · ` : ''}{subtitle}</p>
+            {isPublished ? <p className="text-xs text-slate-500 truncate">Sửa nội dung sẽ tạo phiên bản mới</p> : null}
           </div>
         </div>
         <div className="flex items-center gap-2">
           <SaveIndicator state={saveState} hasQuiz={Boolean(quizId)} lastSavedAt={lastSavedAt} />
-          <button type="button" disabled={saveState === 'saving'} onClick={() => void openTemplateDialog()} className={`${btnSecondary} hidden sm:inline-flex`}><BookCopy className="w-4 h-4" /> Lưu vào ngân hàng đề</button>
+          <button type="button" disabled={saveState === 'saving'} onClick={() => void openTemplateDialog()} className={`${btnSecondary} hidden sm:inline-flex`}><BookCopy className="w-4 h-4" /> Lưu vào ngân hàng</button>
           <button type="button" disabled={saveState === 'saving'} onClick={() => void saveDraft(true)} className={btnDark}><Save className="w-4 h-4" /> Lưu</button>
         </div>
       </div>
@@ -356,7 +351,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
             const number = index + 1;
             const active = step === number;
             const done = !active && stepDone[index] && number < 3;
-            const description = number === 2 ? `${meaningfulQuestions.length} câu · ${formatPoints(totalPoints)} điểm` : item.description;
+            const description = number === 2 ? `${meaningfulQuestions.length} câu · ${formatPoints(totalPoints)} điểm` : '';
             return (
               <li key={item.title}>
                 <button type="button" onClick={() => goToStep(number)} aria-current={active ? 'step' : undefined} className={`w-full h-full flex flex-col sm:flex-row items-center sm:items-center gap-1.5 sm:gap-3 rounded-2xl border px-2 py-2.5 sm:px-4 sm:py-3 text-center sm:text-left transition-all ${active ? 'border-brand-300 bg-white ring-2 ring-brand-500/15 shadow-sm' : 'border-slate-200/80 bg-white/70 hover:bg-white'}`}>
@@ -372,14 +367,14 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
         </ol>
       </nav>
 
-      {stepIssues.length > 0 && <Notice tone="amber" icon={AlertTriangle} role="alert" title="Hãy hoàn thiện bước hiện tại trước khi tiếp tục"><ul className="list-disc pl-4 space-y-0.5">{stepIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul></Notice>}
+      {stepIssues.length > 0 && <Notice tone="amber" icon={AlertTriangle} role="alert" title="Cần sửa trước khi tiếp tục"><ul className="list-disc pl-4 space-y-0.5">{stepIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul></Notice>}
       {saveState === 'error' && saveMessage && <Notice tone="rose" icon={AlertCircle} role="alert">{saveMessage}</Notice>}
       {importNotice && <div className="relative"><Notice tone="emerald" icon={CheckCircle2} role="status">{importNotice}</Notice><button type="button" onClick={() => setImportNotice('')} aria-label="Đóng thông báo" className="absolute right-3 top-3 text-emerald-700/70 hover:text-emerald-900"><X className="w-4 h-4" /></button></div>}
       {isPublished && hasAnswerCorrection && (
         <div className="rounded-3xl border border-amber-300 bg-amber-50 p-5 space-y-2">
           <label className="block text-sm font-bold text-amber-950" htmlFor="answer-correction-reason">Lý do đính chính đáp án</label>
-          <textarea id="answer-correction-reason" rows={2} value={correctionReason} onChange={(event) => { setCorrectionReason(event.target.value); markDirty(); }} placeholder="Mô tả lỗi đáp án và lý do cần chấm lại các bài đã nộp (ít nhất 10 ký tự)" className="w-full rounded-xl border border-amber-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30" />
-          <p className="text-xs text-amber-800">Khi lưu, hệ thống sẽ chấm lại các lượt đã nộp và thông báo nếu điểm thay đổi.</p>
+          <textarea id="answer-correction-reason" rows={2} value={correctionReason} onChange={(event) => { setCorrectionReason(event.target.value); markDirty(); }} placeholder="Ít nhất 10 ký tự" className="w-full rounded-xl border border-amber-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30" />
+          <p className="text-xs text-amber-800">Lưu sẽ chấm lại các lượt đã nộp.</p>
         </div>
       )}
 
@@ -429,7 +424,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
       <div className="flex items-center justify-between gap-3 border-t border-slate-200/80 pt-5">
         <button type="button" disabled={step === 1} onClick={() => goToStep(Math.max(1, step - 1))} className={btnSecondary}><ArrowLeft className="w-4 h-4" /> Quay lại</button>
         <span className="text-xs font-semibold text-slate-500">Bước {step}/3</span>
-        {step < 3 ? <button type="button" onClick={() => goToStep(step + 1)} className={btnPrimary}>Tiếp tục: {STEPS[step].title} <ArrowRight className="w-4 h-4" /></button> : <span className="w-24" />}
+        {step < 3 ? <button type="button" onClick={() => goToStep(step + 1)} className={btnPrimary}>{STEPS[step].title} <ArrowRight className="w-4 h-4" /></button> : <span className="w-24" />}
       </div>
     </div>
 

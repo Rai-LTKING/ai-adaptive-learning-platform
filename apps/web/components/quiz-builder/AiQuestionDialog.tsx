@@ -147,7 +147,7 @@ export default function AiQuestionDialog({ open, onClose, courseId, quizId, less
             <div className="grid gap-4 md:grid-cols-2">
               <label className="flex items-center gap-2 text-xs font-bold text-slate-700 md:col-span-2">
                 <input type="checkbox" checked={useBlueprint} onChange={(event) => setUseBlueprint(event.target.checked)} className="rounded text-violet-600" />
-                Theo ma trận đề của quiz (AI soạn bù các dòng còn thiếu câu: chủ đề, độ khó, Bloom, loại câu, điểm)
+                Soạn bù theo ma trận đề
               </label>
               <div className="space-y-1.5">
                 <p className="text-xs font-bold text-slate-700">Bài học nguồn (tối đa 5)</p>
@@ -188,7 +188,7 @@ export default function AiQuestionDialog({ open, onClose, courseId, quizId, less
                         </button>
                       ))}
                     </div>
-                    <p className="text-xs font-bold text-slate-700 pt-2">Mức Bloom (để trống = AI tự phân bổ)</p>
+                    <p className="text-xs font-bold text-slate-700 pt-2">Mức Bloom</p>
                     <div className="flex flex-wrap gap-1.5">
                       {BLOOMS.map((bloom) => (
                         <button key={bloom.value} type="button" onClick={() => setBlooms((current) => toggle(current, bloom.value))}
@@ -201,7 +201,7 @@ export default function AiQuestionDialog({ open, onClose, courseId, quizId, less
                   <div className="space-y-1.5">
                     <label className="flex items-center gap-2 text-xs font-bold text-slate-700">
                       <input type="checkbox" checked={autoDifficulty} onChange={(event) => setAutoDifficulty(event.target.checked)} className="rounded text-violet-600" />
-                      Tự phân bổ độ khó (30% dễ · 50% trung bình · 20% khó)
+                      Tự chia độ khó 30 · 50 · 20%
                     </label>
                     {!autoDifficulty && (
                       <div className="flex gap-2">
@@ -232,7 +232,7 @@ export default function AiQuestionDialog({ open, onClose, courseId, quizId, less
           {content && (
             <div className="space-y-3">
               <p className="text-xs text-slate-600">
-                AI soạn <strong>{content.questions.length}/{content.requested}</strong> câu hợp lệ{content.rejected.length ? `, loại ${content.rejected.length} câu không đạt kiểm tra` : ''}. Chọn câu muốn thêm; câu được thêm vào quiz nháp với nhãn “AI”, bạn vẫn sửa được và tự bấm công bố.
+                <strong>{content.questions.length}/{content.requested}</strong> câu hợp lệ{content.rejected.length ? ` · loại ${content.rejected.length}` : ''}
               </p>
               {content.notes?.map((note) => <p key={note} className="text-xs text-amber-700">{note}</p>)}
               <ol className="space-y-2">

@@ -19,7 +19,7 @@ const VISIBILITY_OPTIONS: ReadonlyArray<[TemplateVisibility, string]> = [
   ['PUBLIC', 'Công khai cho giảng viên'],
 ];
 
-function DialogShell({ title, description, icon: Icon, onClose, children, footer }: { title: string; description: string; icon: typeof BookCopy; onClose: () => void; children: React.ReactNode; footer: React.ReactNode }) {
+function DialogShell({ title, description, icon: Icon, onClose, children, footer }: { title: string; description?: string; icon: typeof BookCopy; onClose: () => void; children: React.ReactNode; footer: React.ReactNode }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -30,7 +30,7 @@ function DialogShell({ title, description, icon: Icon, onClose, children, footer
       <div className="flex items-start justify-between gap-3 px-6 pt-6">
         <div className="flex items-start gap-3">
           <span className="w-10 h-10 shrink-0 rounded-2xl bg-brand-50 text-brand-600 grid place-items-center"><Icon className="w-5 h-5" /></span>
-          <div><h2 className="text-lg font-bold text-slate-900">{title}</h2><p className="mt-0.5 text-xs text-slate-500">{description}</p></div>
+          <div><h2 className="text-lg font-bold text-slate-900">{title}</h2>{description ? <p className="mt-0.5 text-xs text-slate-500">{description}</p> : null}</div>
         </div>
         <button type="button" onClick={onClose} aria-label="Đóng" className="w-8 h-8 rounded-xl grid place-items-center text-slate-500 hover:bg-slate-100 hover:text-slate-700"><X className="w-4 h-4" /></button>
       </div>
@@ -79,7 +79,7 @@ export function QuizTemplateSaveDialog({ open, onClose, quizId, defaultTitle, so
     }
   };
 
-  return <DialogShell title="Lưu vào ngân hàng đề XML" description="Nếu quiz đã được lưu trước đó, thao tác này sẽ tạo version XML mới thay vì tạo bản trùng." icon={BookCopy} onClose={onClose} footer={<>
+  return <DialogShell title="Lưu vào ngân hàng đề" icon={BookCopy} onClose={onClose} footer={<>
     <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-2xl text-xs font-bold text-slate-600 hover:bg-slate-100">Hủy</button>
     <button type="button" disabled={busy} onClick={() => void save()} className={btnPrimary}>{busy && <Loader2 className="w-4 h-4 animate-spin" />}{busy ? 'Đang lưu...' : 'Lưu đề'}</button>
   </>}>
@@ -119,7 +119,7 @@ export function QuizTemplateImportDialog({ open, file, onClose, onImported, onEr
       onError?.(error.message || 'Không thể import XML vào ngân hàng đề.');
     } finally { setBusy(false); }
   };
-  return <DialogShell title="Import đề XML" description="Hệ thống kiểm tra schema, câu hỏi và đáp án trước khi lưu." icon={FileUp} onClose={onClose} footer={<>
+  return <DialogShell title="Nhập đề XML" icon={FileUp} onClose={onClose} footer={<>
     <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-2xl text-xs font-bold text-slate-600 hover:bg-slate-100">Hủy</button>
     <button type="button" disabled={busy} onClick={() => void submit()} className={btnPrimary}>{busy && <Loader2 className="w-4 h-4 animate-spin" />}{busy ? 'Đang kiểm tra...' : 'Import XML'}</button>
   </>}>

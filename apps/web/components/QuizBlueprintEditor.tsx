@@ -186,7 +186,7 @@ export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTax
   return (
     <div className="space-y-6">
       <section className="space-y-3">
-        <SubHeading>Danh mục chủ đề & chuẩn đầu ra của khóa học</SubHeading>
+        <SubHeading>Chủ đề & CLO của khóa</SubHeading>
         <div className="grid gap-3 md:grid-cols-2">
           <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3 space-y-2.5">
             <p className="text-xs font-bold text-slate-700">Chủ đề / chương <span className="text-slate-500 font-semibold">({taxonomy.topics.length})</span></p>
@@ -199,7 +199,7 @@ export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTax
             <div className="flex gap-1.5"><div className="w-24 shrink-0"><input aria-label="Mã CLO" value={outcomeDraft.code} onChange={(event) => setOutcomeDraft((draft) => ({ ...draft, code: event.target.value }))} placeholder="Mã, VD: CLO1" className={compactFieldClass} /></div><input value={outcomeDraft.description} onChange={(event) => setOutcomeDraft((draft) => ({ ...draft, description: event.target.value }))} placeholder="Mô tả chuẩn đầu ra" aria-label="Mô tả chuẩn đầu ra" className={`${compactFieldClass} flex-1 min-w-0`} /><button type="button" disabled={taxonomyBusy || !outcomeDraft.code.trim()} onClick={() => void addTaxonomy('outcome')} className={btnSoft}><Plus className="w-3.5 h-3.5" /> Thêm</button></div>
           </div>
         </div>
-        <p className="text-xs text-slate-500">Gán chủ đề, CLO, mức Bloom và độ khó cho từng câu ở mục “Phân loại cho ma trận đề” trong bước Câu hỏi.</p>
+        
       </section>
 
       <section className="space-y-3">
@@ -236,7 +236,7 @@ export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTax
       <Notice tone={matrixMatches ? 'emerald' : 'amber'} icon={matrixMatches ? CheckCircle2 : AlertTriangle} role="status">
         Mục tiêu: <strong>{totals.targetCount} câu / {formatPoints(totals.targetPoints)} điểm</strong> · Đề đang có: <strong>{totals.actualCount} câu / {formatPoints(totals.actualPoints)} điểm</strong>
         {matrixDirty ? ' — Ma trận vừa thay đổi, hãy lưu để đối chiếu.' : !configured ? ' — Chưa lưu ma trận cho quiz này.' : matrixMatches ? ' — Đề đã khớp ma trận.' : ' — Có sai lệch; bạn vẫn có thể xác nhận để phát hành.'}
-        <span className="block mt-1 text-xs opacity-80">Đối chiếu theo các câu đã lưu trên máy chủ (quiz tự lưu sau mỗi thay đổi).</span>
+        
       </Notice>
 
       {message && <p role="status" className={`text-xs font-semibold ${message.tone === 'emerald' ? 'text-emerald-700' : 'text-rose-600'}`}>{message.text}</p>}

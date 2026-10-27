@@ -90,12 +90,12 @@ export default function QuizQuestionEditorCard({
         <section className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 space-y-3">
           <SubHeading>{contentLocked ? 'Hiệu chỉnh đáp án' : 'Đáp án & chấm điểm'}</SubHeading>
           <QuestionTypeEditor question={question} answerOnly={contentLocked} onChange={onChange} />
-          {contentLocked && <Notice tone="amber">Nội dung và lựa chọn được khóa. Đáp án mới sẽ được lưu lịch sử và dùng để chấm lại các lượt đã nộp.</Notice>}
+          {contentLocked && <Notice tone="amber">Nội dung đã khóa; đổi đáp án sẽ chấm lại bài đã nộp.</Notice>}
         </section>
 
         <details className="group rounded-2xl border border-slate-200/80 bg-white" open={classified > 0}>
           <summary className="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
-            <span className="flex items-center gap-2"><Tags className="w-4 h-4 text-violet-500" /> Phân loại cho ma trận đề <span className="font-medium text-slate-500">(tùy chọn{classified ? ` · ${classified}/4` : ''})</span></span>
+            <span className="flex items-center gap-2"><Tags className="w-4 h-4 text-violet-500" /> Phân loại <span className="font-medium text-slate-500">(tùy chọn{classified ? ` · ${classified}/4` : ''})</span></span>
             <ChevronDown className="w-4 h-4 text-slate-500 transition-transform group-open:rotate-180" />
           </summary>
           <div className="px-4 pb-4 grid gap-3 sm:grid-cols-2">
@@ -123,7 +123,7 @@ export default function QuizQuestionEditorCard({
                 {DIFFICULTY_LEVELS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </Field>
-            {taxonomy.topics.length + taxonomy.outcomes.length === 0 && <p className="sm:col-span-2 text-xs text-slate-500">Khóa học chưa có chủ đề/CLO. Thêm ở bước “Rà soát & phát hành” → “Ma trận đề & gói XML”.</p>}
+            {taxonomy.topics.length + taxonomy.outcomes.length === 0 && <p className="sm:col-span-2 text-xs text-slate-500">Chưa có chủ đề/CLO — thêm ở bước Phát hành.</p>}
           </div>
         </details>
 
@@ -133,7 +133,7 @@ export default function QuizQuestionEditorCard({
             <ChevronDown className="w-4 h-4 text-slate-500 transition-transform group-open:rotate-180" />
           </summary>
           <div className="px-4 pb-4">
-            <textarea disabled={contentLocked} rows={3} aria-label={`Giải thích câu ${index + 1}`} value={question.explanation} onChange={(event) => update({ explanation: event.target.value })} placeholder="Giải thích hiện cho sinh viên khi xem lại bài (nếu chế độ kết quả cho phép)." className={`${compactFieldClass} resize-y`} />
+            <textarea disabled={contentLocked} rows={3} aria-label={`Giải thích câu ${index + 1}`} value={question.explanation} onChange={(event) => update({ explanation: event.target.value })} placeholder="Hiện khi sinh viên xem lại bài" className={`${compactFieldClass} resize-y`} />
           </div>
         </details>
       </div>

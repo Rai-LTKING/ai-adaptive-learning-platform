@@ -76,8 +76,8 @@ export default function QuizTemplatePicker({ onUse, disabledReason }: Props) {
     <div className="flex items-start gap-3">
       <span className="w-10 h-10 shrink-0 rounded-2xl bg-brand-50 text-brand-600 grid place-items-center"><Library className="w-5 h-5" /></span>
       <div>
-        <h2 className="text-base font-bold text-slate-900">Chọn nguyên bộ đề từ ngân hàng XML</h2>
-        <p className="mt-1 text-xs text-slate-500 leading-relaxed">Toàn bộ câu hỏi, đáp án, cấu hình chấm và ma trận của đề được đưa vào quiz hiện tại. <strong className="text-slate-700">Các câu đang có sẽ bị thay thế.</strong></p>
+        <h2 className="text-base font-bold text-slate-900">Dùng đề từ ngân hàng</h2>
+        <p className="mt-1 text-xs font-semibold text-slate-700">Thay toàn bộ câu hiện có.</p>
       </div>
     </div>
     {disabledReason && <Notice tone="amber" icon={Lock}>{disabledReason}</Notice>}
@@ -86,7 +86,7 @@ export default function QuizTemplatePicker({ onUse, disabledReason }: Props) {
       <form onSubmit={(event) => { event.preventDefault(); void load(); }} className="flex flex-1 flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm tên đề, môn học hoặc tác giả..." className={`${compactFieldClass} pl-9 py-2.5`} />
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm đề" className={`${compactFieldClass} pl-9 py-2.5`} />
         </div>
         <select aria-label="Quyền chia sẻ" value={visibility} onChange={(event) => setVisibility(event.target.value)} className={`${compactFieldClass} sm:w-48 py-2.5`}>
           <option value="">Mọi quyền chia sẻ</option>
@@ -98,7 +98,7 @@ export default function QuizTemplatePicker({ onUse, disabledReason }: Props) {
       </form>
     </div>
     {error && <Notice tone="rose" role="alert">{error}</Notice>}
-    {loading ? <div className="py-16 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-brand-600" /></div> : templates.length === 0 ? <div className="py-14 text-center border-2 border-dashed border-slate-200 rounded-3xl text-sm font-semibold text-slate-500">Chưa có đề XML phù hợp.<span className="block mt-1 text-xs font-normal">Có thể import đề tại trang Thư viện đề XML.</span></div> : <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
+    {loading ? <div className="py-16 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-brand-600" /></div> : templates.length === 0 ? <div className="py-14 text-center border-2 border-dashed border-slate-200 rounded-3xl text-sm font-semibold text-slate-500">Chưa có đề phù hợp.</div> : <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
       {templates.map((template) => {
         const latest = template.versions?.[0];
         const meta = VISIBILITY[template.visibility] || VISIBILITY.PRIVATE;

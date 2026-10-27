@@ -69,26 +69,25 @@ export default function QuizQuestionsStep(props: Props) {
   return (
     <div className="space-y-5">
       <Card className="px-4 py-3 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3" as="div">
-        <PillTabs value={source} onChange={onSourceChange} items={[{ value: 'editor', label: 'Soạn trực tiếp', icon: PenLine, count: questions.length }, { value: 'bank', label: 'Chọn từ ngân hàng đề XML', icon: Library }]} />
+        <PillTabs value={source} onChange={onSourceChange} items={[{ value: 'editor', label: 'Soạn trực tiếp', icon: PenLine, count: questions.length }, { value: 'bank', label: 'Ngân hàng đề', icon: Library }]} />
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500 mr-1"><strong className="text-slate-800">{questionCount}</strong> câu · <strong className="text-slate-800">{formatPoints(totalPoints)}</strong> điểm · <strong className={readyCount === questions.length ? 'text-emerald-600' : 'text-amber-600'}>{readyCount}/{questions.length}</strong> câu hoàn chỉnh</span>
-          <button type="button" disabled={isLocked || importing} onClick={onImportClick} className={btnSecondary} title="Nhập câu hỏi một lựa chọn từ tệp DOCX, TXT, CSV hoặc JSON">
-            {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4" />} {importing ? 'Đang đọc tệp...' : 'Import tệp'}
+          <span className="text-xs font-semibold text-slate-500 mr-1"><strong className="text-slate-800">{questionCount}</strong> câu · <strong className="text-slate-800">{formatPoints(totalPoints)}</strong> điểm{readyCount < questions.length ? <> · <strong className="text-amber-600">{questions.length - readyCount}</strong> câu chưa xong</> : null}</span>
+          <button type="button" disabled={isLocked || importing} onClick={onImportClick} className={btnSecondary} title="DOCX, TXT, CSV hoặc JSON">
+            {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4" />} Nhập tệp
           </button>
           {aiButton}
         </div>
       </Card>
 
       {source === 'bank' ? (
-        <Card className="overflow-hidden"><QuizTemplatePicker onUse={onUseTemplate} disabledReason={isPublished ? 'Quiz đã phát hành nên không thể thay toàn bộ đề. Hãy tạo quiz mới từ Thư viện đề XML.' : undefined} /></Card>
+        <Card className="overflow-hidden"><QuizTemplatePicker onUse={onUseTemplate} disabledReason={isPublished ? 'Quiz đã phát hành: tạo quiz mới để dùng đề khác.' : undefined} /></Card>
       ) : questions.length === 0 ? (
         <Card className="p-10 sm:p-14 text-center border-dashed">
           <span className="w-14 h-14 mx-auto rounded-3xl bg-brand-50 text-brand-600 grid place-items-center"><ListOrdered className="w-7 h-7" /></span>
-          <h2 className="mt-4 text-lg font-bold text-slate-900">Quiz chưa có câu hỏi</h2>
-          <p className="mt-1 text-sm text-slate-500">Soạn câu hỏi mới, nhập từ tệp hoặc dùng nguyên bộ đề trong ngân hàng.</p>
+          <h2 className="mt-4 text-lg font-bold text-slate-900">Chưa có câu hỏi</h2>
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <button type="button" onClick={onAdd} className={btnPrimary}><Plus className="w-4 h-4" /> Thêm câu hỏi</button>
-            <button type="button" onClick={onImportClick} disabled={isLocked || importing} className={btnSecondary}><FileUp className="w-4 h-4" /> Import tệp</button>
+            <button type="button" onClick={onImportClick} disabled={isLocked || importing} className={btnSecondary}><FileUp className="w-4 h-4" /> Nhập tệp</button>
             <button type="button" onClick={() => onSourceChange('bank')} className={btnSecondary}><BookCopy className="w-4 h-4" /> Chọn từ ngân hàng</button>
             {aiButton}
           </div>
@@ -139,7 +138,7 @@ function EditorWorkspace({ questions, selectedIndex, onSelect, onAdd, onUpdate, 
       <div className="min-w-0 space-y-3">
         {current.is_ai_generated && (
           <div className="rounded-2xl border border-violet-200 bg-violet-50/60 px-4 py-2.5 text-xs text-violet-900">
-            <span className="font-bold">Câu do AI soạn</span> — hãy kiểm tra đáp án và giải thích trước khi công bố.
+            <span className="font-bold">Câu do AI soạn</span> — kiểm tra đáp án trước khi phát hành.
             {current.ai_source?.title && <> Nguồn: <strong>{current.ai_source.title}{current.ai_source.page ? `, trang ${current.ai_source.page}` : ''}</strong>{current.ai_source.snippet ? ` — “${current.ai_source.snippet.slice(0, 160)}…”` : ''}</>}
           </div>
         )}
@@ -161,7 +160,7 @@ function EditorWorkspace({ questions, selectedIndex, onSelect, onAdd, onUpdate, 
 
       <Card as="aside" className="p-5 space-y-4 lg:col-start-2 xl:col-start-auto xl:sticky xl:top-40">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-slate-800 flex items-center gap-2"><Eye className="w-4 h-4 text-emerald-600" /> Xem trước như sinh viên</span>
+          <span className="text-xs font-bold text-slate-800 flex items-center gap-2"><Eye className="w-4 h-4 text-emerald-600" /> Xem trước</span>
           <button type="button" onClick={() => onPreviewChange({})} className={iconBtn} title="Xóa câu trả lời thử" aria-label="Xóa câu trả lời thử"><RotateCcw className="w-4 h-4" /></button>
         </div>
         <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 space-y-4">
@@ -169,10 +168,9 @@ function EditorWorkspace({ questions, selectedIndex, onSelect, onAdd, onUpdate, 
             <span className="text-xs font-bold text-slate-500">Câu {index + 1}</span>
             <Badge tone="brand">{current.points} điểm</Badge>
           </div>
-          {questionPreviewText(current) ? <QuestionContentRenderer content={current.content} blocks={current.content_blocks} /> : <p className="text-sm italic text-slate-500">Nội dung câu hỏi sẽ hiện ở đây.</p>}
+          {questionPreviewText(current) ? <QuestionContentRenderer content={current.content} blocks={current.content_blocks} /> : <p className="text-sm italic text-slate-500">Chưa có nội dung.</p>}
           <QuestionResponseInput question={previewQuestion(current)} value={previewValue} onChange={onPreviewChange} />
         </div>
-        <p className="text-xs text-slate-500 leading-relaxed">Bạn có thể thử trả lời; câu trả lời thử không được lưu.</p>
       </Card>
     </div>
   );
