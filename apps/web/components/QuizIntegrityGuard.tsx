@@ -191,7 +191,6 @@ export function QuizIntegrityWarningDialog({ warning, onDismiss }: { warning: In
               ? `Bạn đã rời trang ${warning.count} lần, vượt giới hạn ${warning.max} lần của bài kiểm tra này.`
               : `Bạn đã rời trang ${warning.count} lần${warning.max > 0 ? ` (tối đa ${warning.max})` : ''}. Lần này kéo dài ${formatAwayDuration(warning.awayMs)}.`}
           </p>
-          <p className="text-xs text-slate-500">Hành vi này đã được ghi lại và giảng viên có thể xem trong kết quả bài làm.</p>
           {remaining !== null && !warning.autoSubmitted && (
             <p className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
               {remaining === 0
@@ -206,7 +205,7 @@ export function QuizIntegrityWarningDialog({ warning, onDismiss }: { warning: In
           onClick={onDismiss}
           className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-sm transition-colors"
         >
-          {warning.autoSubmitted ? 'Xem kết quả' : 'Tôi đã hiểu, tiếp tục làm bài'}
+          {warning.autoSubmitted ? 'Xem kết quả' : 'Tiếp tục làm bài'}
         </button>
       </div>
     </div>

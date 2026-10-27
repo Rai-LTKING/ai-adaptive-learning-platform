@@ -109,14 +109,14 @@ export default function FlashcardReviewDialog({ courseId, onClose, onReviewed }:
           ) : !current ? (
             <div className="text-center py-8 space-y-2">
               <p className="text-sm font-bold text-slate-900">{reviewed ? `Xong! Bạn đã ôn ${reviewed} thẻ.` : 'Không có thẻ nào đến hạn.'}</p>
-              <p className="text-xs text-slate-500">{stats?.total ? 'Thẻ sẽ quay lại đúng lúc bạn sắp quên (thuật toán SM-2).' : 'Mở một bài học và bấm “Thêm vào bộ ôn” ở phần Thẻ ghi nhớ để bắt đầu.'}</p>
+              <p className="text-xs text-slate-500">{stats?.total ? '' : 'Mở một bài học và bấm “Thêm vào bộ ôn” ở phần Thẻ ghi nhớ để bắt đầu.'}</p>
             </div>
           ) : (
             <>
               <button type="button" onClick={() => setFlipped((value) => !value)} className="w-full min-h-[220px] rounded-3xl border-2 border-slate-200 hover:border-emerald-300 bg-gradient-to-br from-white to-slate-50 p-6 text-center flex flex-col items-center justify-center gap-3 transition-colors">
                 <span className="text-xs font-bold text-slate-500">{flipped ? 'Mặt sau' : 'Mặt trước'}{current.lesson_title ? ` · ${current.lesson_title}` : ''}</span>
                 <span className={`whitespace-pre-line ${flipped ? 'text-sm text-slate-700' : 'text-lg font-bold text-slate-900'}`}>{flipped ? current.back : current.front}</span>
-                {!flipped && <span className="text-xs text-slate-500 flex items-center gap-1"><RotateCw className="w-3 h-3" /> Bấm (hoặc phím cách) để lật thẻ</span>}
+                {!flipped && <span className="text-xs text-slate-500 flex items-center gap-1"><RotateCw className="w-3 h-3" /> Lật thẻ</span>}
               </button>
               {flipped ? (
                 <div className="grid grid-cols-4 gap-2">
@@ -127,9 +127,7 @@ export default function FlashcardReviewDialog({ courseId, onClose, onReviewed }:
                     </button>
                   ))}
                 </div>
-              ) : (
-                <p className="text-center text-xs text-slate-500">Tự nhớ lại câu trả lời trước khi lật thẻ.</p>
-              )}
+              ) : null}
             </>
           )}
         </div>

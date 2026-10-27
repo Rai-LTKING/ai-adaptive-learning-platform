@@ -168,10 +168,10 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
           )}
 
           <label className="block">
-            <span className="block font-bold text-slate-700 mb-1.5">Nội dung bài làm / Lời giải</span>
+            <span className="block font-bold text-slate-700 mb-1.5">Bài làm</span>
             <textarea
               rows={4}
-              placeholder="Ghi chú câu trả lời, lời giải hoặc tóm tắt nội dung bài nộp..."
+              placeholder="Không bắt buộc"
               value={content}
               onChange={(event) => setContent(event.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs"
@@ -246,13 +246,13 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
                   {uploading ? (
                     <>
                       <Loader2 className="w-7 h-7 text-brand-600 animate-spin" />
-                      <span className="font-bold text-brand-700">Đang tải tệp bài làm lên...</span>
+                      <span className="font-bold text-brand-700">Đang tải lên…</span>
                     </>
                   ) : (
                     <>
                       <UploadCloud className="w-7 h-7 text-brand-600" />
                       <span className="font-bold text-slate-800">{dragging ? 'Thả tệp vào đây...' : 'Bấm để chọn tệp hoặc kéo thả vào đây'}</span>
-                      <span className="text-xs text-slate-500">PDF, DOCX, ZIP, JPG, PNG... (tối đa 50MB)</span>
+                      <span className="text-xs text-slate-500">PDF, DOCX, ZIP, ảnh · tối đa 50MB</span>
                     </>
                   )}
                 </div>
@@ -266,7 +266,7 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
                   onChange={(event) => { setFileUrl(event.target.value); setFileName(''); }}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 font-mono"
                 />
-                <p className="text-xs text-slate-500 mt-1">Liên kết bài làm từ Google Drive, GitHub hoặc tài liệu trực tuyến</p>
+                <p className="text-xs text-slate-500 mt-1">Liên kết</p>
               </div>
             )}
           </div>

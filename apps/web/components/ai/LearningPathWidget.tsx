@@ -115,14 +115,13 @@ export default function LearningPathWidget({ courseId, limit = 5, compact = fals
           <RefreshCw className="w-3.5 h-3.5" />
         </button>
       </div>
-      {!compact && <p className="text-xs text-slate-500 -mt-1">Gợi ý dựa trên hạn nộp, kết quả làm bài theo từng chủ đề và tiến độ học. Tự cập nhật khi bạn làm bài.</p>}
 
       {loading ? (
         <div className="py-4 text-center text-xs text-slate-500"><Loader2 className="w-4 h-4 animate-spin inline mr-1" /> Đang tải lộ trình...</div>
       ) : error ? (
         <p className="text-xs text-rose-600">{error}</p>
       ) : items.length === 0 ? (
-        <p className="text-xs text-slate-500 py-2">Chưa có gợi ý nào. Bạn đang theo kịp tiến độ, hãy tiếp tục giữ nhịp nhé.</p>
+        <p className="text-xs text-slate-500 py-2">Đã theo kịp tiến độ.</p>
       ) : (
         <ul className={compact ? 'space-y-1.5' : 'grid gap-2 md:grid-cols-2'}>
           {items.map((item) => {

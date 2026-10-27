@@ -76,7 +76,7 @@ export default function QuizOverviewPage() {
     return () => { active = false; };
   }, [authLoading, user, quizId, courseId, router]);
 
-  if (loading || authLoading) return <div className="mx-auto max-w-3xl px-5 py-20 text-center text-slate-500">Đang tải thông tin bài kiểm tra...</div>;
+  if (loading || authLoading) return <div className="mx-auto max-w-3xl px-5 py-20 text-center text-slate-500"></div>;
   if (error || !quiz) return <div className="mx-auto max-w-3xl px-5 py-20 text-center space-y-4"><ShieldAlert className="mx-auto h-10 w-10 text-rose-500" /><h1 className="text-xl font-bold">Không thể mở bài kiểm tra</h1><p className="text-sm text-slate-600">{error}</p><Link className="inline-flex rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white" href={`/courses/${courseId}?tab=quizzes`}>Quay lại khóa học</Link></div>;
 
   const isTeacher = user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN';
@@ -111,7 +111,7 @@ export default function QuizOverviewPage() {
       </div>
       {!isTeacher && availability && <div className={`mt-5 rounded-2xl border p-4 text-sm ${availability.canStart ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}><strong>{availability.canResume ? 'Có bài đang làm' : availability.canStart ? attemptsUsed > 0 ? 'Có thể làm lại' : 'Sẵn sàng làm bài' : 'Chưa thể bắt đầu'}</strong><p className="mt-1">{availability.message}</p>{availability.attemptsRemaining !== null && <p className="mt-1">Còn {availability.attemptsRemaining} lượt làm mới.</p>}</div>}
       <p className="mt-5 flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" /><span>{integrityRuleText(quiz.max_tab_switches || 0)}{isTeacher && ' (Sinh viên sẽ thấy thông báo này trước khi làm bài.)'}</span></p>
-      <p className="mt-5 text-xs leading-relaxed text-slate-500">Thời gian bắt đầu tính khi bạn nhấn nút bên dưới. Sau khi bắt đầu, hãy giữ kết nối Internet ổn định và nộp bài trước hạn.</p>
+      <p className="mt-5 text-xs leading-relaxed text-slate-500">Giờ tính từ lúc bắt đầu.</p>
       <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-6">
         {isTeacher ? <Link href={takeHref} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white"><Play className="h-4 w-4" /> Xem trước đề</Link> : availability?.canStart ? <Link href={takeHref} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white"><Play className="h-4 w-4" /> {display.kind === 'resume' ? 'Tiếp tục làm bài' : display.kind === 'retake' ? 'Bắt đầu lượt làm lại' : 'Bắt đầu làm bài'}</Link> : <span className="rounded-xl bg-slate-100 px-5 py-3 text-sm font-bold text-slate-500">{display.action}</span>}
         {latestSubmitted && !availability?.canResume && <Link href={`/courses/${courseId}/quiz/${quizId}/take`} className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Xem lần làm gần nhất</Link>}

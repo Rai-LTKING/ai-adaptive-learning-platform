@@ -198,8 +198,7 @@ export default function AIAssistantPanel({ courseId, lessonId, lessonTitle, canM
 
         {tab === 'search' && (
           <div className="p-4 space-y-2">
-            <CourseSearchBox courseId={courseId} lessonId={lessonId || undefined} placeholder="Tìm trong bài giảng và tài liệu của khóa..." />
-            <p className="text-xs text-slate-500">Tìm theo ý nghĩa (không cần đúng từ khóa) trong nội dung bài học và tài liệu đã được xử lý của khóa.</p>
+            <CourseSearchBox courseId={courseId} lessonId={lessonId || undefined} placeholder="Tìm trong tài liệu…" />
           </div>
         )}
 
@@ -234,12 +233,12 @@ export default function AIAssistantPanel({ courseId, lessonId, lessonTitle, canM
             <div className="space-y-2">
               <p className="text-xs font-bold text-slate-700">Chủ đề nên luyện thêm</p>
               {mastery === null ? <p className="text-xs text-slate-500">Đang tải...</p> : weak.length === 0 ? (
-                <p className="text-xs text-slate-500">Chưa có chủ đề yếu. Làm quiz hoặc luyện tập để hệ thống hiểu bạn hơn.</p>
+                <p className="text-xs text-slate-500">Chưa có chủ đề yếu.</p>
               ) : weak.map((unit) => (
                 <button key={unit.unit_key} type="button" onClick={() => onOpenPractice?.({ topicId: unit.topic_id, lessonId: unit.topic_id ? null : unit.lesson_id, title: unit.name })}
                   className="w-full rounded-2xl bg-white border border-slate-200 hover:border-violet-300 p-3 text-left">
                   <span className="block text-xs font-bold text-slate-900">{unit.name}</span>
-                  <span className="block text-xs text-slate-500">Thành thạo {Math.round(unit.mastery * 100)}% · bấm để luyện 5 câu</span>
+                  <span className="block text-xs text-slate-500">Thành thạo {Math.round(unit.mastery * 100)}%</span>
                 </button>
               ))}
             </div>
@@ -269,7 +268,7 @@ export default function AIAssistantPanel({ courseId, lessonId, lessonTitle, canM
 
 function MasteryList({ units }: { units: MasteryUnit[] | null }) {
   if (!units) return null;
-  if (!units.length) return <p className="text-xs text-slate-500">Mức thành thạo theo chủ đề sẽ hiện sau khi bạn làm quiz hoặc luyện tập.</p>;
+  if (!units.length) return <p className="text-xs text-slate-500">Làm quiz để xem mức thành thạo.</p>;
   return (
     <div className="space-y-2">
       <p className="text-xs font-bold text-slate-500">Mức thành thạo theo chủ đề</p>
@@ -283,7 +282,6 @@ function MasteryList({ units }: { units: MasteryUnit[] | null }) {
           </div>
         );
       })}
-      <p className="text-xs text-slate-500">Tính từ các câu đã chấm, kết quả gần đây quan trọng hơn (giảm một nửa sau 14 ngày).</p>
     </div>
   );
 }

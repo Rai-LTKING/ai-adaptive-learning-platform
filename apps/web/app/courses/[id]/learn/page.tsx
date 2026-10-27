@@ -267,7 +267,7 @@ export default function CourseLearnPage() {
   useLearningPresence(courseId, activeLessonId, isEnrolled && !canManage && user?.role === 'STUDENT');
 
   if (loading) {
-    return <div className="text-center py-20 text-slate-500">Đang khởi tạo không gian học tập...</div>;
+    return <div className="text-center py-20 text-slate-500"></div>;
   }
   if (!course) {
     return <div className="text-center py-20 text-slate-500 font-bold">Không tìm thấy khóa học.</div>;
@@ -333,7 +333,7 @@ export default function CourseLearnPage() {
       </div>
       {hasFullAccess && (
         <div className="p-3 border-b border-slate-100">
-          <CourseSearchBox courseId={courseId} lessonId={activeLessonId} compact placeholder="Tìm trong tài liệu khóa học..." />
+          <CourseSearchBox courseId={courseId} lessonId={activeLessonId} compact placeholder="Tìm trong tài liệu…" />
         </div>
       )}
       {isStudent && (
@@ -410,7 +410,7 @@ export default function CourseLearnPage() {
 
         {hasFullAccess && grouped.general.quizzes.length + grouped.general.assignments.length > 0 && (
           <div className="mt-3 pt-3 border-t border-slate-100 px-1 space-y-1">
-            <p className="px-2 pb-1 text-xs font-bold text-slate-500">Kiểm tra & bài tập chung</p>
+            <p className="px-2 pb-1 text-xs font-bold text-slate-500">Chung của khóa</p>
             {grouped.general.quizzes.map((quiz) => (
               <Link key={quiz.id} href={quizOverviewHref(courseId, quiz.id)} className="flex items-center gap-2 px-2 py-2 rounded-xl hover:bg-slate-50 text-xs text-slate-700">
                 {isStudent ? <StatusDot done={(quizAvailability[quiz.id]?.attemptsUsed ?? 0) > 0} /> : <HelpCircle className="w-4 h-4 text-amber-600" />}
@@ -570,7 +570,7 @@ export default function CourseLearnPage() {
                   {activeLesson.content ? (
                     <div className="lesson-rich-body leading-relaxed text-slate-800 text-sm sm:text-base space-y-3" dangerouslySetInnerHTML={{ __html: sanitizeLessonHtml(activeLesson.content) }} />
                   ) : (
-                    <p className="text-sm text-slate-500 italic">Nội dung chi tiết của bài học đang được giảng viên hoàn thiện.</p>
+                    <p className="text-sm text-slate-500 italic">Chưa có nội dung.</p>
                   )}
                   {activeLesson.summary && (
                     <div className="mt-5 p-4 rounded-2xl bg-brand-50 border border-brand-100 text-brand-900 text-sm">
@@ -601,7 +601,7 @@ export default function CourseLearnPage() {
                 {/* Tài liệu của bài */}
                 {section.materials.length > 0 && (
                   <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 space-y-3">
-                    <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2"><FolderOpen className="w-4 h-4 text-slate-500" /> Tài liệu của bài ({section.materials.length})</h2>
+                    <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2"><FolderOpen className="w-4 h-4 text-slate-500" /> Tài liệu ({section.materials.length})</h2>
                     <div className="space-y-2">
                       {section.materials.map((material) => <MaterialRow key={material.id} material={material} courseId={courseId} />)}
                     </div>
@@ -611,7 +611,7 @@ export default function CourseLearnPage() {
                 {/* Bài tập & kiểm tra của bài */}
                 {lessonTaskCount > 0 && (
                   <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 space-y-3">
-                    <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2"><ClipboardCheck className="w-4 h-4 text-brand-600" /> Bài tập & kiểm tra của bài ({lessonTaskCount})</h2>
+                    <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2"><ClipboardCheck className="w-4 h-4 text-brand-600" /> Bài tập & kiểm tra ({lessonTaskCount})</h2>
                     <div className="space-y-2">
                       {section.quizzes.map((quiz) => (
                         <QuizRow
@@ -652,7 +652,7 @@ export default function CourseLearnPage() {
 
                   <div className="flex-1 flex flex-col items-center gap-1">
                     {canManage ? (
-                      <span className="text-xs font-semibold text-slate-500">Giảng viên xem trước — tiến độ không được ghi nhận.</span>
+                      <span className="text-xs font-semibold text-slate-500">Xem trước — không ghi tiến độ.</span>
                     ) : hasFullAccess ? (
                       <>
                         <button
@@ -694,8 +694,7 @@ export default function CourseLearnPage() {
                 {isCurrentCompleted && !neighbors.next && isStudent && (
                   <div className="p-5 rounded-3xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div>
-                      <p className="text-sm font-bold">Bạn đã học đến bài cuối cùng 🎉</p>
-                      <p className="text-xs text-emerald-100">Kiểm tra lại các bài tập và bài kiểm tra chung của khóa để hoàn tất học phần.</p>
+                      <p className="text-sm font-bold">Đã đến bài cuối</p>
                     </div>
                     <Link href={`/courses/${courseId}?tab=tasks`} className="px-4 py-2 rounded-xl bg-white text-emerald-800 text-xs font-bold inline-flex items-center gap-1.5">
                       Bài tập & kiểm tra <ArrowRight className="w-4 h-4" />

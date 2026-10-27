@@ -103,7 +103,7 @@ export default function LessonFlashcardsPanel({ lessonId, canManage = false, onA
           </div>
         </>
       ) : job?.status === 'REJECTED' ? (
-        <p className="text-xs text-slate-500">Giảng viên đã ẩn bộ thẻ AI của bài này.</p>
+        <p className="text-xs text-slate-500">Bộ thẻ AI đang ẩn.</p>
       ) : isJobActive(job) ? (
         <div className="space-y-1">
           <div className="h-1.5 bg-emerald-100 rounded-full overflow-hidden"><div className="h-full bg-emerald-500 transition-all" style={{ width: `${Math.max(5, job!.progress)}%` }} /></div>

@@ -120,7 +120,7 @@ export default function PracticeDialog({ courseId, topicId, lessonId, title, onC
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-100">
           <div>
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2"><Dumbbell className="w-4 h-4 text-violet-600" /> Luyện tập{session?.topic_name || title ? `: ${session?.topic_name || title}` : ''}</h2>
-            <p className="text-xs text-slate-500">Không tính điểm, không ảnh hưởng tiến độ khóa. Kết quả giúp cập nhật lộ trình gợi ý của bạn.</p>
+            <p className="text-xs text-slate-500">Không tính điểm</p>
           </div>
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Đóng"><X className="w-4 h-4" /></button>
         </div>
@@ -130,7 +130,7 @@ export default function PracticeDialog({ courseId, topicId, lessonId, title, onC
           {loading && !session && !job && <p className="text-xs text-slate-500"><Loader2 className="w-4 h-4 animate-spin inline mr-1" /> Đang chuẩn bị câu hỏi...</p>}
           {!session && job && isJobActive(job) && (
             <div className="space-y-2">
-              <p className="text-xs text-slate-600">Ngân hàng đề chưa đủ câu cho nội dung này, AI đang soạn câu luyện tập từ tài liệu của khóa (chỉ soạn một lần, dùng chung cho cả lớp).</p>
+              <p className="text-xs text-slate-600">AI đang soạn câu luyện tập…</p>
               <div className="h-1.5 bg-violet-100 rounded-full overflow-hidden"><div className="h-full bg-violet-500 transition-all" style={{ width: `${Math.max(5, job.progress)}%` }} /></div>
               <p className="text-xs text-violet-700 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> {jobStatusText(job)} {job.progress}%</p>
             </div>
@@ -167,7 +167,7 @@ export default function PracticeDialog({ courseId, topicId, lessonId, title, onC
                           <p className="text-xs text-amber-700">Đã báo câu này cho giảng viên.</p>
                         ) : reporting?.id === question.id ? (
                           <div className="flex gap-2 pt-1">
-                            <input value={reporting.reason} onChange={(event) => setReporting({ id: question.id, reason: event.target.value })} placeholder="Câu này sai ở đâu? (đáp án, nội dung...)" className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs" />
+                            <input value={reporting.reason} onChange={(event) => setReporting({ id: question.id, reason: event.target.value })} placeholder="Sai ở đâu?" className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs" />
                             <button type="button" onClick={() => void sendReport()} className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold">Gửi</button>
                           </div>
                         ) : (

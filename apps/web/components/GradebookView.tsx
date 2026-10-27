@@ -315,7 +315,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
     return (
       <div className="py-24 flex flex-col items-center justify-center text-slate-500 gap-3">
         <div className="w-9 h-9 border-3 border-brand-600 border-t-transparent rounded-full animate-spin" />
-        <p className="text-xs font-semibold">Đang tổng hợp sổ điểm học phần...</p>
+        <p className="text-xs font-semibold"></p>
       </div>
     );
   }
@@ -577,7 +577,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
 
             <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold text-slate-500">Tỷ Lệ Đạt (Score ≥ 5.0)</p>
+                <p className="text-xs font-bold text-slate-500">Tỉ lệ đạt (≥ 5)</p>
                 <h3 className="text-2xl font-bold text-emerald-600 mt-1">{stats.passRate}%</h3>
               </div>
               <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
@@ -603,7 +603,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
         <div className="bg-gradient-to-br from-brand-600 to-indigo-700 p-5 rounded-3xl text-white shadow-lg shadow-brand-500/20 flex items-center justify-between">
           <div>
             <h4 className="text-sm font-bold">Cột Điểm Đánh Giá</h4>
-            <p className="text-xs text-indigo-100 mt-0.5">Hiện có {assessments.length} cột điểm trọng số</p>
+            <p className="text-xs text-indigo-100 mt-0.5">{assessments.length} cột</p>
           </div>
           <button
             onClick={() => {
@@ -833,7 +833,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900">Thêm Cột Điểm Đánh Giá</h3>
-                  <p className="text-xs text-slate-500">Tạo đầu điểm thành phần trong cấu trúc môn</p>
+                  <p className="text-xs text-slate-500"></p>
                 </div>
               </div>
               <button
@@ -857,7 +857,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                 <input
                   type="text"
                   required
-                  placeholder="VD: Kiểm tra giữa kỳ, Chuyên cần, Đồ án lớn..."
+                  placeholder="VD: Chuyên cần"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs font-semibold"
@@ -909,7 +909,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">Hạn nộp / Ngày kiểm tra</label>
+                  <label className="block font-bold text-slate-700 mb-1.5">Hạn</label>
                   <input
                     type="date"
                     value={newDueDate}
@@ -953,7 +953,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900">Chỉnh Sửa Cột Điểm</h3>
-                  <p className="text-xs text-slate-500">Cập nhật thông tin và trọng số đánh giá</p>
+                  <p className="text-xs text-slate-500"></p>
                 </div>
               </div>
               <button
@@ -1029,7 +1029,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">Hạn nộp / Ngày kiểm tra</label>
+                  <label className="block font-bold text-slate-700 mb-1.5">Hạn</label>
                   <input
                     type="datetime-local"
                     value={editDueDate}
@@ -1132,7 +1132,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                 </label>
                 <textarea
                   rows={3}
-                  placeholder="Nhận xét ưu điểm, điểm cần khắc phục của bài làm..."
+                  placeholder="Nhận xét"
                   value={inputFeedback}
                   onChange={(e) => setInputFeedback(e.target.value)}
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs"

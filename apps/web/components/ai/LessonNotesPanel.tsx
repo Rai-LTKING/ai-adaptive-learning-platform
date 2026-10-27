@@ -79,10 +79,10 @@ export default function LessonNotesPanel({ lessonId, canManage = false }: { less
               {content.takeaways.map((item) => <li key={item}>{item}</li>)}
             </ul>
           </div>
-          <p className="text-xs text-slate-500">Ghi chú do AI tóm từ nội dung bài và tài liệu; hãy đối chiếu với bài giảng khi ôn tập.</p>
+          <p className="text-xs text-slate-500">AI tóm tắt — có thể nhầm.</p>
         </div>
       ) : hidden ? (
-        <p className="text-xs text-slate-500">Giảng viên đã ẩn ghi chú AI của bài này.</p>
+        <p className="text-xs text-slate-500">Ghi chú AI đang ẩn.</p>
       ) : isJobActive(job) ? (
         <div className="space-y-1">
           <div className="h-1.5 bg-violet-100 rounded-full overflow-hidden">

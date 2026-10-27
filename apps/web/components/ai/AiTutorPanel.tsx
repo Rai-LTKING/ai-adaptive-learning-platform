@@ -388,7 +388,7 @@ export default function AiTutorPanel({
           <div className={`px-3 py-2.5 rounded-2xl rounded-tl-md ${message.mode === 'NO_SOURCE' ? 'bg-slate-100' : 'bg-white border border-slate-200'}`}>
             {message.mode === 'NO_SOURCE' && <SearchX className="w-4 h-4 text-slate-500 mb-1" />}
             {message.status === 'STREAMING' ? (
-              <p className="text-xs text-slate-500 flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> AI Tutor đang trả lời câu hỏi này...</p>
+              <p className="text-xs text-slate-500 flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Đang trả lời…</p>
             ) : message.message ? (
               <AiMarkdown text={message.message} citations={citations} onCite={(n) => showSource(message.id, n)} />
             ) : null}
@@ -453,7 +453,7 @@ export default function AiTutorPanel({
 
       {showHistory ? (
         <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
-          {conversations.length === 0 && <p className="text-xs text-slate-500 text-center py-8">Chưa có cuộc trò chuyện nào.</p>}
+          {conversations.length === 0 && <p className="text-xs text-slate-500 text-center py-8">Chưa có cuộc trò chuyện.</p>}
           {conversations.map((conversation) => (
             <div key={conversation.id} className={`group flex items-start gap-2 p-2.5 rounded-xl border ${conversation.id === activeId ? 'border-violet-300 bg-violet-50' : 'border-slate-200 bg-white'}`}>
               <button type="button" onClick={() => void openConversation(conversation.id)} className="min-w-0 flex-1 text-left">
@@ -474,7 +474,6 @@ export default function AiTutorPanel({
           {!loadingConversation && messages.length === 0 && !pending && (
             <div className="text-center py-6 space-y-3">
               <p className="text-sm font-bold text-slate-800">Bạn cần giải thích phần nào?</p>
-              <p className="text-xs text-slate-500">AI Tutor chỉ trả lời dựa trên tài liệu của khóa học và ghi rõ nguồn để bạn đối chiếu.</p>
               {!blocked && (
                 <div className="space-y-1.5 text-left">
                   {suggestions.map((suggestion) => (
@@ -533,7 +532,7 @@ export default function AiTutorPanel({
                 }
               }}
               rows={Math.min(5, Math.max(1, input.split('\n').length))}
-              placeholder="Hỏi về nội dung bài học..."
+              placeholder="Hỏi về bài học…"
               className="flex-1 resize-none px-3 py-2 rounded-xl border border-slate-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-violet-200 focus:border-violet-400"
             />
             <button type="submit" disabled={busy || !input.trim()} title="Gửi" className="p-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white disabled:opacity-40">

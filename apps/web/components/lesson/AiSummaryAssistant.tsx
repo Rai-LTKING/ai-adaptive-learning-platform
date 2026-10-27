@@ -53,7 +53,7 @@ export default function AiSummaryAssistant({ lessonId, onApplied }: { lessonId?:
   }, [job?.id, job?.status, job?.content?.summary]);
 
   if (!lessonId) {
-    return <p className="text-xs text-slate-500">Lưu bài học trước, sau đó có thể tạo tóm tắt bằng AI từ nội dung bài và tài liệu đính kèm.</p>;
+    return <p className="text-xs text-slate-500">Lưu bài học trước khi tạo tóm tắt.</p>;
   }
 
   const wantsNew = Boolean(job) || status?.summary_source === 'AI' || forceNext;
@@ -105,7 +105,7 @@ export default function AiSummaryAssistant({ lessonId, onApplied }: { lessonId?:
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-bold text-violet-800 flex items-center gap-1.5">
           <Sparkles className="w-3.5 h-3.5" /> Tóm tắt bằng AI
-          <span className="font-normal text-violet-600/80">— dựa trên nội dung đã lưu và tài liệu đính kèm, cần bạn duyệt</span>
+          <span className="font-normal text-violet-600/80">· cần duyệt</span>
         </p>
         <div className="flex items-center gap-1.5">
           <select value={length} onChange={(event) => setLength(event.target.value)} disabled={running} className="px-2 py-1 rounded-lg border border-violet-200 bg-white text-xs">
@@ -128,7 +128,7 @@ export default function AiSummaryAssistant({ lessonId, onApplied }: { lessonId?:
           <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Nội dung bài hoặc tài liệu đã thay đổi sau khi duyệt tóm tắt AI. Tóm tắt có thể đã cũ.
         </p>
       )}
-      {status?.has_source === false && <p className="text-xs text-slate-500">Bài chưa có nội dung hoặc tài liệu đã xử lý để AI đọc.</p>}
+      {status?.has_source === false && <p className="text-xs text-slate-500">Bài chưa có nội dung để tóm tắt.</p>}
       {error && <p className="text-xs text-rose-600">{error}</p>}
 
       {job && running && (
@@ -157,7 +157,7 @@ export default function AiSummaryAssistant({ lessonId, onApplied }: { lessonId?:
             </div>
           )}
           {job.content?.sources && job.content.sources.length > 0 && <p className="text-xs text-slate-500">Nguồn: {job.content.sources.join('; ')}</p>}
-          {job.content?.truncated && <p className="text-xs text-amber-700">Tài liệu rất dài, AI chỉ đọc phần đầu. Hãy kiểm tra kỹ trước khi duyệt.</p>}
+          {job.content?.truncated && <p className="text-xs text-amber-700">Tài liệu dài: AI chỉ đọc phần đầu.</p>}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => void reject()} disabled={saving !== null} className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-600 inline-flex items-center gap-1">
               {saving === 'reject' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <X className="w-3.5 h-3.5" />} Bỏ bản nháp

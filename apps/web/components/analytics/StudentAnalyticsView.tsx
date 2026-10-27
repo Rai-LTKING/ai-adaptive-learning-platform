@@ -85,7 +85,7 @@ export default function StudentAnalyticsView() {
     };
   }, [socket, isConnected, selectedId, loadDetail]);
 
-  if (loading) return <div className="py-16 text-center text-xs text-slate-500">Đang tải phân tích học tập...</div>;
+  if (loading) return <div className="py-16 text-center text-xs text-slate-500"></div>;
   if (error) {
     return (
       <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-3">
@@ -95,7 +95,7 @@ export default function StudentAnalyticsView() {
       </div>
     );
   }
-  if (courses.length === 0) return <p className="py-16 text-center text-xs text-slate-500">Bạn chưa theo học khóa nào.</p>;
+  if (courses.length === 0) return <p className="py-16 text-center text-xs text-slate-500">Chưa theo học khóa nào.</p>;
 
   const selected = courses.find((item) => item.course.id === selectedId) ?? courses[0];
   const metrics = detail?.course.id === selected.course.id ? detail.metrics : selected.metrics;
@@ -113,7 +113,7 @@ export default function StudentAnalyticsView() {
           >
             <p className={`text-xs font-bold truncate ${item.course.id === selected.course.id ? 'text-white' : 'text-slate-900'}`}>{item.course.title}</p>
             <p className={`text-xs mt-1 ${item.course.id === selected.course.id ? 'text-slate-300' : 'text-slate-500'}`}>
-              Tiến độ {Math.round(item.progress_percentage)}% · Engagement {item.metrics ? Math.round(item.metrics.engagement_score) : '—'}
+              Tiến độ {Math.round(item.progress_percentage)}% · Điểm gắn kết {item.metrics ? Math.round(item.metrics.engagement_score) : '—'}
             </p>
           </button>
         ))}
@@ -143,15 +143,12 @@ export default function StudentAnalyticsView() {
             <div className="p-3 rounded-2xl bg-slate-50"><p className="text-xs text-slate-500">Điểm TB đã công bố</p><p className="text-sm font-bold text-slate-900">{metrics?.avg_score ?? '—'}</p></div>
           </div>
           {average ? (
-            <p className="text-xs text-slate-500 mt-3">So với lớp ({average.students} sinh viên): tiến độ TB {average.progress_percentage}%, Engagement TB {average.engagement_score}, học TB {formatMinutes(average.active_minutes_14d)} / 14 ngày.</p>
-          ) : (
-            <p className="text-xs text-slate-500 mt-3">Số liệu trung bình lớp chỉ hiển thị khi lớp có từ 5 sinh viên.</p>
-          )}
+            <p className="text-xs text-slate-500 mt-3">TB lớp: tiến độ {average.progress_percentage}% · gắn kết {average.engagement_score} · {formatMinutes(average.active_minutes_14d)}/14 ngày</p>
+          ) : null}
         </Card>
 
         <Card title="Mức độ tham gia" icon={Gauge} action={metrics ? <EngagementBadge level={metrics.engagement_level} score={metrics.engagement_score} /> : null}>
           <EngagementBreakdown components={metrics?.engagement_breakdown} showTips />
-          <p className="text-xs text-slate-500 mt-3 flex items-start gap-1"><HelpCircle className="w-3 h-3 mt-0.5 shrink-0" /> Tính trên 14 ngày gần nhất; mục không áp dụng (ví dụ chưa có bài tới hạn) không làm giảm điểm.</p>
         </Card>
       </div>
 
@@ -161,7 +158,7 @@ export default function StudentAnalyticsView() {
         </Card>
         <Card title="Sắp đến hạn (7 ngày)" icon={CalendarClock}>
           {!detail ? <p className="text-xs text-slate-500">Đang tải...</p> : detail.deadlines.length === 0 ? (
-            <p className="text-xs text-slate-500">Không có bài nào sắp đến hạn mà bạn chưa nộp.</p>
+            <p className="text-xs text-slate-500">Không có hạn sắp tới.</p>
           ) : (
             <ul className="space-y-2">
               {detail.deadlines.map((item) => (

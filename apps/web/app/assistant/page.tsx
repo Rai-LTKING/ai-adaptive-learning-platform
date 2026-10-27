@@ -79,7 +79,6 @@ function AssistantPage() {
           <Link href={user.role === 'STUDENT' ? '/student' : '/instructor'} className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><ArrowLeft className="w-4 h-4" /></Link>
           <div>
             <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2"><Bot className="w-5 h-5 text-violet-600" /> Trợ lý học tập AI</h1>
-            <p className="text-xs text-slate-500">Hỏi đáp dựa trên tài liệu khóa học, có trích dẫn nguồn để đối chiếu.</p>
           </div>
         </div>
         <select value={courseId ?? ''} onChange={(event) => pickCourse(event.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm max-w-xs">
@@ -97,9 +96,9 @@ function AssistantPage() {
       </div>
 
       {!course ? (
-        <p className="text-sm text-slate-500 py-10 text-center">Bạn cần ghi danh một khóa học để dùng Trợ lý AI.</p>
+        <p className="text-sm text-slate-500 py-10 text-center">Cần ghi danh một khóa học.</p>
       ) : course.ai_enabled === false ? (
-        <p className="text-sm text-slate-500 py-10 text-center">Giảng viên đang tắt các chức năng AI của khóa “{course.title}”.</p>
+        <p className="text-sm text-slate-500 py-10 text-center">AI đang tắt ở khóa này.</p>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)_300px] items-start">
           <aside className={`${mobileView === 'list' ? 'block' : 'hidden'} lg:block bg-white rounded-3xl border border-slate-200 p-3 space-y-2 lg:sticky lg:top-24`}>
@@ -107,7 +106,7 @@ function AssistantPage() {
               <MessageSquarePlus className="w-4 h-4" /> Cuộc trò chuyện mới
             </button>
             <div className="max-h-[60vh] overflow-y-auto space-y-1">
-              {conversations.length === 0 && <p className="text-xs text-slate-500 text-center py-4">Chưa có hội thoại trong khóa này.</p>}
+              {conversations.length === 0 && <p className="text-xs text-slate-500 text-center py-4">Chưa có hội thoại.</p>}
               {conversations.map((conversation) => (
                 <button key={conversation.id} type="button" onClick={() => { setSelectedId(conversation.id); setMobileView('chat'); }}
                   className={`w-full text-left p-2.5 rounded-xl border ${conversation.id === activeId ? 'border-violet-300 bg-violet-50' : 'border-transparent hover:bg-slate-50'}`}>
@@ -134,7 +133,7 @@ function AssistantPage() {
           <aside className="hidden lg:block space-y-4 lg:sticky lg:top-24">
             <div className="bg-white rounded-3xl border border-slate-200 p-4 space-y-2">
               <p className="text-xs font-bold text-slate-500">Nguồn của câu trả lời</p>
-              {sources.list.length === 0 ? <p className="text-xs text-slate-500">Nguồn trích dẫn sẽ hiện ở đây.</p> : sources.list.map((source) => (
+              {sources.list.length === 0 ? <p className="text-xs text-slate-500">Chưa có nguồn.</p> : sources.list.map((source) => (
                 <button key={source.n} type="button" onClick={() => sources.open(source)} className={`w-full text-left p-2 rounded-xl border text-xs ${source.cited ? 'border-violet-200 bg-violet-50/50' : 'border-slate-200'}`}>
                   <span className="flex items-center gap-1.5 font-bold text-slate-700">
                     <span className="w-4 h-4 rounded bg-violet-100 text-violet-700 text-xs font-bold grid place-items-center">{source.n}</span>
