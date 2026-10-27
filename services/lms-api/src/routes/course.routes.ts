@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { courseAccessDecision, requireCourseManager as requireCourseManagerAccess, requireCourseMember, sendCourseAccessError } from '../modules/course/course-access';
 import { httpUrl } from '../modules/security/html';
 import { CATALOG_TTL_SECONDS, catalogListKey, catalogVersion } from '../modules/cache/catalog-cache';
 import { cached } from '../services/redis.service';
@@ -131,7 +132,7 @@ router.get('/:id', optionalAuth, async (req: AuthenticatedRequest, res) => {
       where: { id },
       include: {
         instructor: {
-          select: { id: true, full_name: true, avatar_url: true, email: true }
+          select: { id: true, full_name: true, avatar_url: true, academic_title: true }
         },
         category: true,
         lessons: {
@@ -171,6 +172,13 @@ router.get('/:id', optionalAuth, async (req: AuthenticatedRequest, res) => {
     const course = mightManage ? await loadCourse() : await cached(`cache:course:${id}:v${await catalogVersion()}`, CATALOG_TTL_SECONDS, loadCourse);
 
     if (!course) {
+      return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
+    }
+    // Bản nháp / khóa riêng tư: người ngoài nhận 404 như khóa không tồn tại.
+    const enrollmentStatus = req.user
+      ? (await prisma.enrollments.findFirst({ where: { course_id: id, user_id: req.user.id }, select: { status: true } }))?.status ?? null
+      : null;
+    if (!courseAccessDecision(course, req.user ?? null, enrollmentStatus).preview) {
       return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
     }
 
@@ -337,15 +345,17 @@ router.delete('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMI
 });
 
 // 7. Materials Management
-router.get('/:id/materials', async (req, res) => {
+router.get('/:id/materials', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
+    await requireCourseMember(id, req.user!);
     const materials = await prisma.course_Materials.findMany({
       where: { course_id: id },
       orderBy: { uploaded_at: 'desc' }
     });
     return res.json({ success: true, data: { materials } });
   } catch (error: any) {
+    if (sendCourseAccessError(res, error)) return;
     return res.status(500).json({ success: false, message: error.message });
   }
 });
@@ -353,6 +363,7 @@ router.get('/:id/materials', async (req, res) => {
 router.post('/:id/materials', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
+    await requireCourseManagerAccess(id, req.user!);
     const materialSchema = z.object({
       file_name: z.string().min(1, 'Tên tài liệu không được để trống'),
       file_url: httpUrl('Đường dẫn tập tin phải bắt đầu bằng http:// hoặc https://'),
@@ -380,6 +391,7 @@ router.post('/:id/materials', authenticateToken, requireRole([Role.INSTRUCTOR, R
 
     return res.status(201).json({ success: true, data: { material }, message: 'Thêm tài liệu thành công.' });
   } catch (error: any) {
+    if (sendCourseAccessError(res, error)) return;
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }

@@ -1,4 +1,6 @@
 import { Router, Response } from 'express';
+import { profileFor } from '../modules/auth/public-profile';
+import { teachesStudent } from '../modules/course/course-access';
 import * as bcrypt from 'bcryptjs';
 import * as jwt from 'jsonwebtoken';
 import { z } from 'zod';
@@ -742,6 +744,7 @@ router.get('/profile/:id', authenticateToken, async (req: AuthenticatedRequest, 
             course_code: true,
             thumbnail_url: true,
             status: true,
+            is_private: true,
             level: true,
             created_at: true,
             _count: {
@@ -779,8 +782,13 @@ router.get('/profile/:id', authenticateToken, async (req: AuthenticatedRequest, 
       return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng này.' });
     }
 
-    const { password_hash, ...safeData } = targetUser;
-    return res.json({ success: true, data: { profile: safeData } });
+    const viewer = req.user!;
+    const viewerTeachesTarget = viewer.role === Role.INSTRUCTOR && targetUser.role === Role.STUDENT && (await teachesStudent(viewer.id, targetUser.id));
+    const profile = profileFor(targetUser, viewer, { viewerTeachesTarget });
+    if (viewerTeachesTarget && Array.isArray(profile.enrollments)) {
+      profile.enrollments = profile.enrollments.filter((enrollment: { course?: { instructor?: { id: string } } }) => enrollment.course?.instructor?.id === viewer.id);
+    }
+    return res.json({ success: true, data: { profile } });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }
@@ -801,6 +809,7 @@ router.get('/users/:id', authenticateToken, async (req: AuthenticatedRequest, re
             course_code: true,
             thumbnail_url: true,
             status: true,
+            is_private: true,
             level: true,
             created_at: true,
             _count: {
@@ -838,8 +847,13 @@ router.get('/users/:id', authenticateToken, async (req: AuthenticatedRequest, re
       return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng này.' });
     }
 
-    const { password_hash, ...safeData } = targetUser;
-    return res.json({ success: true, data: { profile: safeData, user: safeData } });
+    const viewer = req.user!;
+    const viewerTeachesTarget = viewer.role === Role.INSTRUCTOR && targetUser.role === Role.STUDENT && (await teachesStudent(viewer.id, targetUser.id));
+    const profile = profileFor(targetUser, viewer, { viewerTeachesTarget });
+    if (viewerTeachesTarget && Array.isArray(profile.enrollments)) {
+      profile.enrollments = profile.enrollments.filter((enrollment: { course?: { instructor?: { id: string } } }) => enrollment.course?.instructor?.id === viewer.id);
+    }
+    return res.json({ success: true, data: { profile, user: profile } });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }

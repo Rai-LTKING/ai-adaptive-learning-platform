@@ -677,7 +677,7 @@ export default function CourseDetailPage() {
                   />
                   <div className="min-w-0">
                     <h4 className="text-sm font-bold text-slate-900 truncate">{course.instructor?.full_name}</h4>
-                    <p className="text-xs text-slate-500 mt-0.5 truncate">{course.instructor?.email}</p>
+                    <p className="text-xs text-slate-500 mt-0.5 truncate">{course.instructor?.academic_title}</p>
                   </div>
                 </div>
               </div>

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { requireCourseManager, sendCourseAccessError } from '../modules/course/course-access';
 import { z } from 'zod';
 import { Role, QuestionType, AssessmentType } from '@prisma/client';
 import { prisma } from '../prisma';
@@ -201,13 +202,20 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
 router.post('/', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
   try {
     const validated = createQuizSchema.parse(req.body);
+    // Route cũ chỉ nhận lesson_id: bắt buộc có bài học và người tạo phải phụ trách khóa của bài học đó.
+    const lesson = validated.lesson_id ? await prisma.lessons.findUnique({ where: { id: validated.lesson_id }, select: { course_id: true } }) : null;
+    if (!lesson) {
+      return res.status(400).json({ success: false, message: 'Cần chọn bài học thuộc khóa của bạn.' });
+    }
+    await requireCourseManager(lesson.course_id, req.user!);
 
     const quiz = await prisma.quizzes.create({
-      data: { ...validated, max_attempts: normalizeMaxAttempts(validated.allow_retake, validated.max_attempts) }
+      data: { ...validated, course_id: lesson.course_id, max_attempts: normalizeMaxAttempts(validated.allow_retake, validated.max_attempts) }
     });
 
     return res.status(201).json({ success: true, data: { quiz } });
   } catch (error: any) {
+    if (sendCourseAccessError(res, error)) return;
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }
@@ -220,6 +228,12 @@ router.post('/:id/questions', authenticateToken, requireRole([Role.INSTRUCTOR, R
   try {
     const { id } = req.params;
     const validated = createQuestionSchema.parse(req.body);
+    const owner = await prisma.quizzes.findUnique({ where: { id }, select: { course_id: true, lesson: { select: { course_id: true } } } });
+    const ownerCourseId = owner?.course_id ?? owner?.lesson?.course_id;
+    if (!ownerCourseId) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy bài kiểm tra.' });
+    }
+    await requireCourseManager(ownerCourseId, req.user!);
 
     const question = await prisma.questions.create({
       data: {
@@ -234,6 +248,7 @@ router.post('/:id/questions', authenticateToken, requireRole([Role.INSTRUCTOR, R
 
     return res.status(201).json({ success: true, data: { question } });
   } catch (error: any) {
+    if (sendCourseAccessError(res, error)) return;
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, message: error.errors[0].message });
     }

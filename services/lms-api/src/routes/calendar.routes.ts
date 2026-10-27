@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { loadCourseAccess } from '../modules/course/course-access';
 import { httpUrl } from '../modules/security/html';
 import { z } from 'zod';
 import { Role, CalendarEventType, EnrollmentStatus, QuizStatus } from '@prisma/client';
@@ -64,6 +65,13 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
     let eligibleCourseIds: string[] = [];
     if (course_id) {
       eligibleCourseIds = [course_id as string];
+      // Lọc theo một khóa: chỉ khóa mình học/dạy (admin xem mọi khóa).
+      if (!eligibleCourses.some((c) => c.id === course_id)) {
+        const found = await loadCourseAccess(String(course_id), req.user!);
+        if (!found || (!found.access.manage && !found.access.learn)) {
+          return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Bạn chưa tham gia khóa học này.' });
+        }
+      }
       if (!eligibleCourses.some((c) => c.id === course_id)) {
         const cObj = await prisma.courses.findUnique({
           where: { id: course_id as string },

@@ -257,3 +257,44 @@ guarded('lesson HTML is sanitised and non-http links are rejected', async () => 
     await call('DELETE', `/api/lessons/${lessonId}`, { token });
   }
 });
+
+guarded('course data is limited to people who teach or attend the course', async () => {
+  const admin = await login('admin@lms.edu.vn', 'Admin@123456');
+  const owner = await login('giangvien@lms.edu.vn', 'Giangvien@123456');
+  const student = await login('22692271', 'Sinhvien@123456');
+  const ownedCourse = (await call('GET', '/api/courses/instructor/my-created', { token: owner.data.accessToken })).json.data.courses[0];
+
+  // Một giảng viên khác (tạo mới mỗi lần chạy) không xem được bài tập / tài liệu / bảng điểm của khóa người khác.
+  const email = `gv-idor-${Date.now()}@lms.edu.vn`;
+  const created = await call('POST', '/api/auth/admin/create-user', { token: admin.data.accessToken, body: { role: 'INSTRUCTOR', full_name: 'GV Khác', email, password: 'Giangvien@123456' } });
+  assert.equal(created.status, 201, JSON.stringify(created.json));
+  const other = await login(email, 'Giangvien@123456');
+  const otherToken = other.data.accessToken;
+  assert.equal((await call('GET', `/api/courses/${ownedCourse.id}/assignments`, { token: otherToken })).status, 403);
+  assert.equal((await call('GET', `/api/courses/${ownedCourse.id}/materials`, { token: otherToken })).status, 403);
+  assert.equal((await call('GET', `/api/calendar/events?course_id=${ownedCourse.id}`, { token: otherToken })).status, 403);
+  const studentId = student.data.user.id;
+  assert.equal((await call('GET', `/api/grades/student/academic-transcript?student_id=${studentId}`, { token: otherToken })).status, 403);
+  assert.equal((await call('GET', `/api/grades/student/academic-transcript?student_id=${studentId}`, { token: owner.data.accessToken })).status, 200);
+
+  // Khóa nháp của giảng viên mới: sinh viên nhận 404, chính chủ xem được.
+  const categories = (await call('GET', '/api/categories')).json.data;
+  const categoryId = (categories.categories ?? categories)[0].id;
+  const draft = await call('POST', '/api/courses', { token: otherToken, body: { title: 'Khóa nháp IDOR', category_id: categoryId } });
+  assert.equal(draft.status, 201, JSON.stringify(draft.json));
+  const draftId = draft.json.data.course.id;
+  assert.equal((await call('GET', `/api/courses/${draftId}`, { token: student.data.accessToken })).status, 404);
+  assert.equal((await call('GET', `/api/courses/${draftId}`)).status, 404);
+  assert.equal((await call('GET', `/api/courses/${draftId}`, { token: otherToken })).status, 200);
+  assert.equal((await call('GET', `/api/courses/${draftId}/assignments`, { token: student.data.accessToken })).status, 403);
+
+  // Hồ sơ: sinh viên không thấy liên hệ / MSSV của sinh viên khác.
+  const users = (await call('GET', '/api/auth/users', { token: admin.data.accessToken })).json.data.users as { id: string; role: string }[];
+  const classmate = users.find((u) => u.role === 'STUDENT' && u.id !== studentId)!;
+  const peer = (await call('GET', `/api/auth/profile/${classmate.id}`, { token: student.data.accessToken })).json.data.profile;
+  for (const field of ['phone', 'email', 'student_code', 'date_of_birth', 'enrollments']) assert.equal(field in peer, false, field);
+  const publicView = await call('GET', `/api/auth/profile/${owner.data.user.id}`, { token: student.data.accessToken });
+  assert.equal('phone' in publicView.json.data.profile, false);
+  assert.equal('password_hash' in publicView.json.data.profile, false);
+  await call('DELETE', `/api/courses/${draftId}`, { token: otherToken });
+});

@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { teachesStudent } from '../modules/course/course-access';
 import { z } from 'zod';
 import { Prisma, Role, AssessmentType, EnrollmentStatus } from '@prisma/client';
 import { prisma } from '../prisma';
@@ -203,11 +204,14 @@ gradeRouter.get(
       const user = req.user!;
       const requestedStudentId = (req.query.student_id as string) || user.id;
 
-      // Privacy guard: A student can only view their own transcript
-      if (user.role === Role.STUDENT && requestedStudentId !== user.id) {
+      // Sinh viên chỉ xem bảng điểm của mình; giảng viên chỉ xem sinh viên mình đang/đã dạy.
+      if (
+        requestedStudentId !== user.id &&
+        (user.role === Role.STUDENT || (user.role === Role.INSTRUCTOR && !(await teachesStudent(user.id, requestedStudentId))))
+      ) {
         return res.status(403).json({
           success: false,
-          message: 'Bạn không có quyền xem kết quả học tập của sinh viên khác.',
+          message: 'Bạn không có quyền xem kết quả học tập của sinh viên này.',
         });
       }
 

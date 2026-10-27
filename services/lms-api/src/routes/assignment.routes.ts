@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { requireCourseMember, sendCourseAccessError } from '../modules/course/course-access';
 import { httpUrl } from '../modules/security/html';
 import { z } from 'zod';
 import { Role, SubmissionStatus, EnrollmentStatus } from '@prisma/client';
@@ -45,6 +46,7 @@ assignmentRouter.get(
     try {
       const user = req.user!;
       const { courseId } = req.params;
+      await requireCourseMember(courseId, user);
 
       const [assignments, totalEnrolled] = await Promise.all([
         prisma.assignments.findMany({
@@ -118,6 +120,7 @@ assignmentRouter.get(
         data: { assignments: mappedAssignments },
       });
     } catch (error: any) {
+      if (sendCourseAccessError(res, error)) return;
       return res.status(500).json({ success: false, message: error.message });
     }
   }
@@ -273,12 +276,18 @@ assignmentRouter.get('/assignments/:id', authenticateToken, async (req: Authenti
     if (!assignment) {
       return res.status(404).json({ success: false, message: 'Bài tập không tồn tại.' });
     }
+    // Sinh viên ngoài khóa / giảng viên khóa khác không xem được đề và bài nộp.
+    const { access } = await requireCourseMember(assignment.course_id, user);
+    if (!access.manage) {
+      assignment.submissions = assignment.submissions.filter((submission: { user_id: string }) => submission.user_id === user.id);
+    }
 
     return res.json({
       success: true,
       data: { assignment },
     });
   } catch (error: any) {
+    if (sendCourseAccessError(res, error)) return;
     return res.status(500).json({ success: false, message: error.message });
   }
 });
