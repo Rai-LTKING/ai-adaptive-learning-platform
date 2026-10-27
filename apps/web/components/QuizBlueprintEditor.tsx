@@ -186,7 +186,7 @@ export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTax
   return (
     <div className="space-y-6">
       <section className="space-y-3">
-        <SubHeading>Chủ đề & CLO của khóa</SubHeading>
+        <SubHeading>Chủ đề & CLO</SubHeading>
         <div className="grid gap-3 md:grid-cols-2">
           <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3 space-y-2.5">
             <p className="text-xs font-bold text-slate-700">Chủ đề / chương <span className="text-slate-500 font-semibold">({taxonomy.topics.length})</span></p>
@@ -203,10 +203,10 @@ export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTax
       </section>
 
       <section className="space-y-3">
-        <SubHeading action={<button type="button" onClick={() => { setRows((current) => [...current, emptyRow()]); setMatrixDirty(true); }} className={btnSoft}><Plus className="w-3.5 h-3.5" /> Thêm dòng</button>}>Ma trận phân bổ câu hỏi</SubHeading>
+        <SubHeading action={<button type="button" onClick={() => { setRows((current) => [...current, emptyRow()]); setMatrixDirty(true); }} className={btnSoft}><Plus className="w-3.5 h-3.5" /> Thêm dòng</button>}>Ma trận câu hỏi</SubHeading>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Tên ma trận"><input value={title} onChange={(event) => { setTitle(event.target.value); setMatrixDirty(true); }} placeholder="VD: Ma trận đề giữa kỳ" className={compactFieldClass} /></Field>
-          <Field label="Ghi chú"><input value={notes} onChange={(event) => { setNotes(event.target.value); setMatrixDirty(true); }} placeholder="Ghi chú cho người ra đề" className={compactFieldClass} /></Field>
+          <Field label="Tên ma trận"><input value={title} onChange={(event) => { setTitle(event.target.value); setMatrixDirty(true); }} placeholder="Đề giữa kỳ" className={compactFieldClass} /></Field>
+          <Field label="Ghi chú"><input value={notes} onChange={(event) => { setNotes(event.target.value); setMatrixDirty(true); }} placeholder="Không bắt buộc" className={compactFieldClass} /></Field>
         </div>
         <div className="overflow-x-auto rounded-2xl border border-slate-200/80">
           <table className="w-full min-w-[920px] text-xs">

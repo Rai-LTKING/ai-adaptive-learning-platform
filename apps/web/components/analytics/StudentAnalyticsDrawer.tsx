@@ -89,7 +89,7 @@ export default function StudentAnalyticsDrawer({ courseId, courseTitle, studentI
 
             <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5"><Gauge className="w-4 h-4 text-brand-600" /> Engagement 14 ngày</h3>
+                <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5"><Gauge className="w-4 h-4 text-brand-600" /> Điểm gắn kết 14 ngày</h3>
                 {m && <EngagementBadge level={m.engagement_level} score={m.engagement_score} />}
               </div>
               <EngagementBreakdown components={m?.engagement_breakdown} />

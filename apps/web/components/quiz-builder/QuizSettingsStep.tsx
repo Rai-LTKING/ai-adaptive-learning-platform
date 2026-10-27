@@ -122,11 +122,11 @@ export default function QuizSettingsStep({ settings, updateSettings, isLocked, c
             </Field>
             <Field label="Mở từ">
               <input type="datetime-local" value={settings.startDate} disabled={isLocked} onChange={(event) => updateSettings('startDate', event.target.value)} className={fieldClass} aria-describedby="quiz-open-hint" />
-              {!settings.startDate ? <span id="quiz-open-hint" className="mt-1 block text-xs text-slate-500">Trống = mở khi phát hành</span> : null}
+              {!settings.startDate ? <span id="quiz-open-hint" className="mt-1 block text-xs text-slate-500">Trống: mở khi phát hành</span> : null}
             </Field>
             <Field label="Đóng lúc">
               <input type="datetime-local" value={settings.dueDate} disabled={isLocked} onChange={(event) => updateSettings('dueDate', event.target.value)} className={`${fieldClass} ${dueBeforeStart || needsDue ? 'border-rose-400' : ''}`} aria-invalid={Boolean(dueBeforeStart || needsDue)} />
-              {dueBeforeStart ? <span className="mt-1 block text-xs text-rose-600">Phải sau thời điểm mở.</span> : needsDue ? <span className="mt-1 block text-xs text-rose-600">Cần cho chế độ “Sau khi đóng”.</span> : null}
+              {dueBeforeStart ? <span className="mt-1 block text-xs text-rose-600">Phải sau thời điểm mở.</span> : needsDue ? <span className="mt-1 block text-xs text-rose-600">Cần cho “Sau khi đóng”</span> : null}
             </Field>
           </div>
         </Card>
@@ -151,7 +151,7 @@ export default function QuizSettingsStep({ settings, updateSettings, isLocked, c
               </Field>
             </div>
             <div>
-              <span className="mb-1.5 block text-xs font-bold text-slate-700">Sinh viên xem sau khi nộp</span>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">Kết quả cho sinh viên</span>
               <div role="radiogroup" aria-label="Sinh viên xem sau khi nộp" className="grid gap-2 sm:grid-cols-2">
                 {RESULT_CHOICES.map(({ value, title, hint, icon: Icon }) => {
                   const active = settings.resultVisibility === value;

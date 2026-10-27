@@ -307,7 +307,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
 
         <div className={`grid gap-3 ${correctResponse ? 'lg:grid-cols-2' : ''}`}>
           <div>
-            <p className="mb-1 text-xs font-bold text-slate-500">Câu trả lời của sinh viên</p>
+            <p className="mb-1 text-xs font-bold text-slate-500">Bài làm</p>
             {responseView(answer)}
           </div>
           {correctResponse && (
@@ -383,7 +383,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
         {loading ? (
           <div className="py-24"><Loader2 className="w-7 h-7 animate-spin mx-auto" /></div>
         ) : attempts.length === 0 ? (
-          <div className="py-24 text-center text-slate-500">Chưa có bài làm cần xem.</div>
+          <div className="py-24 text-center text-slate-500">Chưa có bài làm</div>
         ) : (
           <div className="flex-1 min-h-0 grid md:grid-cols-[300px_minmax(0,1fr)]">
             <aside className="border-b md:border-b-0 md:border-r overflow-y-auto p-3 max-h-56 md:max-h-none" aria-label="Danh sách sinh viên">
@@ -527,7 +527,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                     <section className="space-y-4 border-t pt-5">
                       <div className="flex flex-wrap justify-between items-center gap-2">
                         <div>
-                          <h4 className="font-bold">Chi tiết lần làm đã chọn</h4>
+                          <h4 className="font-bold">Lần làm</h4>
                           <p className="text-xs text-slate-500">
                             Nộp lúc {selected.submitted_at ? new Date(selected.submitted_at).toLocaleString('vi-VN') : '—'}
                           </p>

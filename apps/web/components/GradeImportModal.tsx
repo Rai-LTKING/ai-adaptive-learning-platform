@@ -363,7 +363,7 @@ export default function GradeImportModal({ courseId, courseTitle, assessments, s
               <div className="flex items-center gap-2 text-xs font-bold mt-0.5">
                 <span className={step === 1 ? 'text-brand-600' : 'text-slate-500'}>1. Dán dữ liệu</span>
                 <ArrowRight className="w-3 h-3 text-slate-300" />
-                <span className={step === 2 ? 'text-brand-600' : 'text-slate-500'}>2. Ghép cột & kiểm tra</span>
+                <span className={step === 2 ? 'text-brand-600' : 'text-slate-500'}>2. Ghép cột</span>
               </div>
             </div>
           </div>
@@ -483,7 +483,7 @@ export default function GradeImportModal({ courseId, courseTitle, assessments, s
                     <ArrowRightLeft className="w-4 h-4 text-brand-600" />
                     Nhận diện sinh viên
                   </h4>
-                  <p className="text-xs text-slate-500 mt-0.5">Cột dùng để nhận diện sinh viên.</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Cột nhận diện sinh viên</p>
                 </div>
 
                 <div className="space-y-1.5">
@@ -596,7 +596,7 @@ export default function GradeImportModal({ courseId, courseTitle, assessments, s
                               onChange={(e) => handleTargetSelect(profile, e.target.value)}
                               className={`${selectClass} ${target.kind === 'ignore' ? 'text-slate-500' : 'text-slate-900 border-brand-300 bg-brand-50/40'}`}
                             >
-                              <option value="ignore">— Bỏ qua cột này —</option>
+                              <option value="ignore">Bỏ qua</option>
                               {assessments.length > 0 && (
                                 <optgroup label="Cột điểm trên ma trận">
                                   {assessments.map((assessment) => {
@@ -720,7 +720,7 @@ export default function GradeImportModal({ courseId, courseTitle, assessments, s
 
               {filter === 'missing' ? (
                 <div className="p-4">
-                  <p className="text-xs text-slate-500 mb-3">Không có trong dữ liệu dán — giữ nguyên điểm.</p>
+                  <p className="text-xs text-slate-500 mb-3">Giữ nguyên điểm</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                     {preview.missingStudents.map((student) => (
                       <div key={student.student_id} className="px-3 py-2 rounded-xl border border-slate-100 bg-slate-50 text-xs">

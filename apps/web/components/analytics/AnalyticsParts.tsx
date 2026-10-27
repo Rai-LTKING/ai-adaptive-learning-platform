@@ -31,20 +31,16 @@ export function Card({ title, icon: Icon, action, children, className = '' }: {
   );
 }
 
-export function StatTile({ label, value, sub, icon: Icon, live }: { label: string; value: React.ReactNode; sub?: React.ReactNode; icon: LucideIcon; live?: boolean }) {
+export function StatTile({ label, value, sub, icon: Icon, live, hint, compact }: { label: string; value: React.ReactNode; sub?: React.ReactNode; icon: LucideIcon; live?: boolean; hint?: string; compact?: boolean }) {
   return (
-    <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex items-start gap-3 min-w-0">
+    <div title={hint} className={`${compact ? 'p-3' : 'p-4'} rounded-card bg-white border border-slate-200 flex items-start gap-3 min-w-0`}>
       <span className="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><Icon className="w-4 h-4" /></span>
       <div className="min-w-0">
         <p className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
           {label}
           {live && (
             <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-600">
-              <span className="relative flex w-2 h-2">
-                <span className="absolute inline-flex w-full h-full rounded-full opacity-60 animate-ping" style={{ background: CHART.status.good }} />
-                <span className="relative inline-flex w-2 h-2 rounded-full" style={{ background: CHART.status.good }} />
-              </span>
-              Trực tiếp
+              <span className="inline-flex w-2 h-2 rounded-full" style={{ background: CHART.status.good }} aria-label="Trực tiếp" title="Cập nhật trực tiếp" />
             </span>
           )}
         </p>

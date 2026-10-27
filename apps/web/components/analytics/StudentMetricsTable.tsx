@@ -14,7 +14,7 @@ const FILTERS: Array<{ key: StudentFilter; label: string }> = [
   { key: 'online', label: 'Đang học' },
   { key: 'risk', label: 'Cần chú ý' },
   { key: 'risk_high', label: 'Nguy cơ cao' },
-  { key: 'low', label: 'Engagement thấp' },
+  { key: 'low', label: 'Gắn kết thấp' },
   { key: 'behind', label: 'Chậm tiến độ' },
   { key: 'inactive', label: `Không học ≥ ${INACTIVE_DAYS_THRESHOLD} ngày` },
 ];
@@ -86,7 +86,7 @@ export default function StudentMetricsTable({ rows, onlineIds, flashing, onSelec
               {header('name', 'Sinh viên')}
               {header('risk', 'Nguy cơ')}
               {header('progress', 'Tiến độ')}
-              {header('engagement', 'Engagement')}
+              {header('engagement', 'Gắn kết')}
               <th className="py-3 px-3 text-right">Học 14 ngày</th>
               <th className="py-3 px-3 text-center">Đúng hạn</th>
               {header('score', 'Điểm TB', 'text-right')}

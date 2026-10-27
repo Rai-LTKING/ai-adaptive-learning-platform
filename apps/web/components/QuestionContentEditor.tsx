@@ -75,10 +75,10 @@ export default function QuestionContentEditor({ question, disabled = false, onCh
           {block.type === 'image' && <div className="space-y-2">
             {block.url && <div className="rounded-xl border border-slate-200 bg-slate-50 p-2"><img src={block.url} alt={block.alt || 'Xem trước'} className="max-h-56 mx-auto rounded-lg object-contain" /></div>}
             <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-              <input type="url" value={block.url} onChange={(event) => update(index, { ...block, url: event.target.value })} placeholder="Dán URL ảnh (https://...) hoặc tải ảnh lên" className={compactFieldClass} />
+              <input type="url" value={block.url} onChange={(event) => update(index, { ...block, url: event.target.value })} placeholder="URL ảnh https://…" className={compactFieldClass} />
               <label className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5">{uploadingId === block.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <UploadCloud className="w-4 h-4" />} Tải ảnh<input type="file" accept="image/*" className="hidden" disabled={uploadingId === block.id} onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; if (file.size > 10 * 1024 * 1024) { setError('Ảnh không được vượt quá 10 MB.'); return; } setUploadingId(block.id); setError(''); try { const uploaded = await uploadFileApi(file, { folder: 'quiz-content', type: 'image' }); update(index, { ...block, url: uploaded.secure_url || uploaded.url, alt: block.alt || file.name }); } catch (uploadError: any) { setError(uploadError.message || 'Không thể tải ảnh.'); } finally { setUploadingId(null); } }} /></label>
             </div>
-            <input value={block.alt || ''} onChange={(event) => update(index, { ...block, alt: event.target.value })} placeholder="Mô tả ảnh (hỗ trợ người dùng đọc màn hình)" className={compactFieldClass} />
+            <input value={block.alt || ''} onChange={(event) => update(index, { ...block, alt: event.target.value })} placeholder="Mô tả ảnh (alt)" className={compactFieldClass} />
           </div>}
           {block.type === 'code' && <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
             <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-3 py-1.5">
@@ -86,9 +86,9 @@ export default function QuestionContentEditor({ question, disabled = false, onCh
                 {CODE_LANGUAGES.some(([value]) => value === block.language) ? null : <option value={block.language}>{block.language}</option>}
                 {CODE_LANGUAGES.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
               </select>
-              <span className="text-xs font-semibold text-slate-500">Giữ nguyên thụt lề và xuống dòng</span>
+              <span className="text-xs font-semibold text-slate-500">Giữ thụt lề</span>
             </div>
-            <textarea rows={8} value={block.code} onChange={(event) => update(index, { ...block, code: event.target.value })} placeholder="Dán đoạn mã dùng trong đề bài..." spellCheck={false} className="block w-full resize-y bg-transparent p-3 font-mono text-xs leading-relaxed text-emerald-300 placeholder:text-slate-600 focus:outline-none" />
+            <textarea rows={8} value={block.code} onChange={(event) => update(index, { ...block, code: event.target.value })} placeholder="Đoạn mã" spellCheck={false} className="block w-full resize-y bg-transparent p-3 font-mono text-xs leading-relaxed text-emerald-300 placeholder:text-slate-600 focus:outline-none" />
           </div>}
         </div>
       </div>;

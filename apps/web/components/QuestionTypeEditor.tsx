@@ -113,7 +113,7 @@ export default function QuestionTypeEditor({ question, answerOnly = false, onCha
               <input type={multipleChoice ? 'checkbox' : 'radio'} name={`answer-${fieldId}`} checked={checked} onChange={() => setChoice(id, checked)} className="sr-only peer" aria-label={`Lựa chọn ${label} là đáp án đúng`} />
               <span className={`w-8 h-8 grid place-items-center border-2 text-xs font-bold transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500/40 ${multipleChoice ? 'rounded-xl' : 'rounded-full'} ${checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'bg-white border-slate-300 text-slate-500 hover:border-emerald-400'}`}>{checked ? <Check className="w-4 h-4" /> : label}</span>
             </label>
-            <textarea disabled={answerOnly} rows={2} value={option.text} onChange={(event) => updateOption(index, { text: event.target.value })} placeholder={`Nội dung lựa chọn ${label}`} className={`${compactFieldClass} flex-1 resize-y`} />
+            <textarea disabled={answerOnly} rows={2} value={option.text} onChange={(event) => updateOption(index, { text: event.target.value })} placeholder={`Lựa chọn ${label}`} className={`${compactFieldClass} flex-1 resize-y`} />
           </div>
           {question.type === 'IMAGE_CHOICE' && <div className="sm:w-60 space-y-2">
             {option.imageUrl ? <img src={option.imageUrl} alt={option.text || `Lựa chọn ${label}`} className="h-24 w-full rounded-xl border border-slate-200 bg-slate-50 object-contain" /> : <div className="h-24 rounded-xl border-2 border-dashed border-slate-200 grid place-items-center text-xs font-semibold text-slate-500">Chưa có ảnh</div>}
@@ -149,13 +149,13 @@ export default function QuestionTypeEditor({ question, answerOnly = false, onCha
       <Field label="Đơn vị (tùy chọn)"><input value={question.answer_key.unit || ''} onChange={(event) => update({ answer_key: { ...question.answer_key, unit: event.target.value } })} placeholder="VD: m/s" className={compactFieldClass} /></Field>
       <Field label="Sai số tuyệt đối"><input type="number" min="0" step="any" value={question.grading_config.absoluteTolerance ?? 0} onChange={(event) => update({ grading_config: { ...question.grading_config, absoluteTolerance: Number(event.target.value) } })} className={compactFieldClass} /></Field>
       <Field label="Sai số tương đối"><input type="number" min="0" step="any" value={question.grading_config.relativeTolerance ?? 0} onChange={(event) => update({ grading_config: { ...question.grading_config, relativeTolerance: Number(event.target.value) } })} className={compactFieldClass} /></Field>
-      <p className="sm:col-span-2 xl:col-span-4 text-xs text-slate-500">Sai số tương đối: 0.05 = 5%. Lấy sai số lớn hơn.</p>
+      <p className="sm:col-span-2 xl:col-span-4 text-xs text-slate-500">Sai số tương đối 0.05 = 5%</p>
     </div>}
 
     {question.type === 'MATCHING' && <PairEditor question={question} answerOnly={answerOnly} mode="MATCHING" update={update} />}
     {question.type === 'DRAG_DROP' && <PairEditor question={question} answerOnly={answerOnly} mode="DRAG_DROP" update={update} />}
 
-    {question.type === 'ORDERING' && <Field label="Các mục theo thứ tự đúng" hint="Mỗi dòng một mục; sẽ được xáo khi làm bài.">
+    {question.type === 'ORDERING' && <Field label="Các mục theo thứ tự đúng" hint="Mỗi dòng một mục">
       <MultilineListTextarea resetKey={`${question.client_key}-ordering`} disabled={answerOnly} rows={5} values={(question.interaction_config.items || question.options).map((item: any) => item.text)} onValuesChange={(values) => { const current = question.interaction_config.items || question.options; const items = values.map((text, index) => ({ id: current[index]?.id || createQuizOptionId(), text })); update({ options: items, interaction_config: { ...question.interaction_config, items }, answer_key: { order: items.map((item) => item.id) } }); }} placeholder={'Bước 1\nBước 2\nBước 3'} className={`${compactFieldClass} resize-y leading-relaxed`} />
     </Field>}
 
@@ -174,14 +174,14 @@ export default function QuestionTypeEditor({ question, answerOnly = false, onCha
         <span className="block text-xs font-bold text-slate-700 mb-1.5">Ảnh nền</span>
         <div className="flex flex-col sm:flex-row gap-2"><input value={question.interaction_config.imageUrl || ''} onChange={(event) => update({ interaction_config: { ...question.interaction_config, imageUrl: event.target.value } })} placeholder="https://…" className={`${compactFieldClass} flex-1`} /><label className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5">{uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />} {uploading ? 'Đang tải...' : 'Tải ảnh'}<input type="file" accept="image/*" disabled={uploading} className="hidden" onChange={(event) => uploadHotspotImage(event.target.files?.[0])} /></label></div>
       </div>}
-      {question.interaction_config.imageUrl ? <HotspotRegionEditor question={question} update={update} /> : <div className="rounded-2xl border-2 border-dashed border-slate-200 py-8 text-center text-xs font-semibold text-slate-500">Thêm ảnh để đặt vùng đáp án.</div>}
+      {question.interaction_config.imageUrl ? <HotspotRegionEditor question={question} update={update} /> : <div className="rounded-2xl border-2 border-dashed border-slate-200 py-8 text-center text-xs font-semibold text-slate-500">Thêm ảnh trước</div>}
     </section>}
 
     {question.type === 'CODE' && <CodeEditor question={question} answerOnly={answerOnly} update={update} />}
 
     {question.type === 'ESSAY' && <div className="space-y-3">
       
-      <Field label="Rubric (chấm tay)" hint="Mỗi dòng một tiêu chí."><MultilineListTextarea resetKey={`${question.client_key}-essay-rubric`} rows={4} values={question.grading_config.rubric || []} onValuesChange={(rubric) => update({ grading_config: { ...question.grading_config, mode: 'MANUAL', rubric } })} placeholder={'Nêu đúng khái niệm – 1 điểm\nCó ví dụ minh họa – 1 điểm'} className={`${compactFieldClass} resize-y leading-relaxed`} /></Field>
+      <Field label="Rubric (chấm tay)" hint="Mỗi dòng một tiêu chí."><MultilineListTextarea resetKey={`${question.client_key}-essay-rubric`} rows={4} values={question.grading_config.rubric || []} onValuesChange={(rubric) => update({ grading_config: { ...question.grading_config, mode: 'MANUAL', rubric } })} placeholder={'Khái niệm – 1đ\nVí dụ – 1đ'} className={`${compactFieldClass} resize-y leading-relaxed`} /></Field>
     </div>}
 
     {question.type === 'FILE_UPLOAD' && <div className="space-y-3">
@@ -199,7 +199,7 @@ function TextAnswerEditor({ question, update }: { question: QuestionDraft; updat
   const answers: string[] = question.answer_key.acceptedAnswers || [''];
   return <section className="space-y-2">
     <SubHeading action={<button type="button" onClick={() => update({ answer_key: { acceptedAnswers: [...answers, ''] } })} className={btnSoft}><Plus className="w-3.5 h-3.5" /> Thêm đáp án</button>}>Đáp án được chấp nhận</SubHeading>
-    {answers.map((answer, index) => <div key={index} className="flex items-start gap-2"><span className="mt-2 w-6 shrink-0 text-center text-xs font-bold text-slate-500">{index + 1}</span><textarea rows={2} value={answer} onChange={(event) => update({ answer_key: { acceptedAnswers: answers.map((item, current) => current === index ? event.target.value : item) } })} placeholder={`Đáp án ${index + 1} (có thể nhiều dòng)`} className={`${compactFieldClass} flex-1 resize-y`} />{answers.length > 1 && <button type="button" aria-label={`Xóa đáp án ${index + 1}`} onClick={() => update({ answer_key: { acceptedAnswers: answers.filter((_, current) => current !== index) } })} className={iconBtnDanger}><Trash2 className="w-4 h-4" /></button>}</div>)}
+    {answers.map((answer, index) => <div key={index} className="flex items-start gap-2"><span className="mt-2 w-6 shrink-0 text-center text-xs font-bold text-slate-500">{index + 1}</span><textarea rows={2} value={answer} onChange={(event) => update({ answer_key: { acceptedAnswers: answers.map((item, current) => current === index ? event.target.value : item) } })} placeholder={`Đáp án ${index + 1}`} className={`${compactFieldClass} flex-1 resize-y`} />{answers.length > 1 && <button type="button" aria-label={`Xóa đáp án ${index + 1}`} onClick={() => update({ answer_key: { acceptedAnswers: answers.filter((_, current) => current !== index) } })} className={iconBtnDanger}><Trash2 className="w-4 h-4" /></button>}</div>)}
     <NormalizationOptions question={question} update={update} />
   </section>;
 }
@@ -235,7 +235,7 @@ function FillBlankEditor({ question, answerOnly, update }: { question: QuestionD
           <input disabled={answerOnly} value={configs[index]?.label || ''} onChange={(event) => updateBlank(index, event.target.value, answers)} placeholder="Nhãn ô trống" className={compactFieldClass} />
         </div>
         <div className="space-y-2">
-          {answers.map((answer, answerIndex) => <div key={answerIndex} className="flex gap-1.5"><textarea rows={2} value={answer} onChange={(event) => updateBlank(index, configs[index]?.label || '', answers.map((item, current) => current === answerIndex ? event.target.value : item))} placeholder={`Đáp án ${answerIndex + 1} (có thể nhiều dòng)`} className={`${compactFieldClass} flex-1 resize-y`} />{answers.length > 1 && <button type="button" aria-label={`Xóa đáp án ${answerIndex + 1}`} onClick={() => updateBlank(index, configs[index]?.label || '', answers.filter((_, current) => current !== answerIndex))} className={iconBtnDanger}><Trash2 className="w-4 h-4" /></button>}</div>)}
+          {answers.map((answer, answerIndex) => <div key={answerIndex} className="flex gap-1.5"><textarea rows={2} value={answer} onChange={(event) => updateBlank(index, configs[index]?.label || '', answers.map((item, current) => current === answerIndex ? event.target.value : item))} placeholder={`Đáp án ${answerIndex + 1}`} className={`${compactFieldClass} flex-1 resize-y`} />{answers.length > 1 && <button type="button" aria-label={`Xóa đáp án ${answerIndex + 1}`} onClick={() => updateBlank(index, configs[index]?.label || '', answers.filter((_, current) => current !== answerIndex))} className={iconBtnDanger}><Trash2 className="w-4 h-4" /></button>}</div>)}
           <button type="button" onClick={() => updateBlank(index, configs[index]?.label || '', [...answers, ''])} className="text-xs font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> Thêm đáp án chấp nhận</button>
         </div>
       </div>;
@@ -265,7 +265,7 @@ function PairEditor({ question, answerOnly, mode, update }: { question: Question
       <textarea rows={2} disabled={answerOnly} value={row.right} onChange={(event) => apply(rows.map((item, current) => current === index ? { ...item, right: event.target.value } : item))} placeholder={matching ? `Vế phải ${index + 1}` : `Vùng đích ${index + 1}`} className={`${compactFieldClass} resize-y`} />
       {!answerOnly && rows.length > 1 ? <button type="button" aria-label={`Xóa dòng ${index + 1}`} onClick={() => apply(rows.filter((_, current) => current !== index))} className={iconBtnDanger}><Trash2 className="w-4 h-4" /></button> : <span />}
     </div>)}
-    <p className="text-xs text-slate-500">Mỗi dòng là một cặp đúng. Khi làm bài, sinh viên chọn {matching ? 'vế phải' : 'vùng đích'} cho từng {matching ? 'vế trái' : 'mục'}.</p>
+    <p className="text-xs text-slate-500">Mỗi dòng một cặp đúng</p>
   </section>;
 }
 
@@ -281,7 +281,7 @@ function DropdownEditor({ question, answerOnly, update }: { question: QuestionDr
       <div className="flex items-center gap-2"><span className="w-6 h-6 shrink-0 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold grid place-items-center">{index + 1}</span><input disabled={answerOnly} value={blank.label || ''} onChange={(event) => apply(blanks.map((item: any, current: number) => current === index ? { ...item, label: event.target.value } : item))} placeholder="VD: Vị trí (1)" className={`${compactFieldClass} flex-1`} />{!answerOnly && blanks.length > 1 && <button type="button" aria-label={`Xóa danh sách ${index + 1}`} onClick={() => removeList(index)} className={iconBtnDanger}><Trash2 className="w-4 h-4" /></button>}</div>
       <div className="grid sm:grid-cols-2 gap-3">
         <Field label="Các lựa chọn" hint="Mỗi dòng một lựa chọn."><MultilineListTextarea resetKey={`${question.client_key}-dropdown-${blank.id}`} disabled={answerOnly} rows={3} values={(blank.options || []).map((option: any) => option.text)} onValuesChange={(values) => { const currentOptions = blank.options || []; const options = values.map((text, optionIndex) => ({ id: currentOptions[optionIndex]?.id || createQuizOptionId(), text })); const selectedId = options.some((option) => option.id === selections[blank.id]) ? selections[blank.id] : options[0]?.id || ''; apply(blanks.map((item: any, current: number) => current === index ? { ...item, options } : item), { ...selections, [blank.id]: selectedId }); }} placeholder="Mỗi dòng một lựa chọn" className={`${compactFieldClass} resize-y`} /></Field>
-        <Field label="Đáp án đúng"><select value={selections[blank.id] || ''} onChange={(event) => apply(blanks, { ...selections, [blank.id]: event.target.value })} className={compactFieldClass}><option value="">-- Chọn đáp án đúng --</option>{(blank.options || []).map((option: any, optionIndex: number) => <option key={option.id} value={option.id}>{formatDropdownOptionLabel(option, optionIndex)}</option>)}</select></Field>
+        <Field label="Đáp án đúng"><select value={selections[blank.id] || ''} onChange={(event) => apply(blanks, { ...selections, [blank.id]: event.target.value })} className={compactFieldClass}><option value="">Chọn đáp án</option>{(blank.options || []).map((option: any, optionIndex: number) => <option key={option.id} value={option.id}>{formatDropdownOptionLabel(option, optionIndex)}</option>)}</select></Field>
       </div>
     </div>)}
   </section>;
@@ -308,9 +308,9 @@ function LikertEditor({ question, answerOnly, update }: { question: QuestionDraf
   const scored = question.grading_config.scored !== false;
   return <section className="space-y-3">
     <CheckChip checked={scored} onChange={(checked) => update({ grading_config: { ...question.grading_config, scored: checked }, ...(checked ? { answer_key: { scores: buildLikertAnswerScores(statements, levels, scores) } } : {}) })} label="Tính điểm câu hỏi này" />
-    <div className="grid sm:grid-cols-2 gap-3"><Field label="Phát biểu" hint="Mỗi dòng một phát biểu"><MultilineListTextarea resetKey={`${question.client_key}-likert-statements`} disabled={answerOnly} rows={5} values={statementTexts} onValuesChange={(values) => apply(values, levelTexts)} className={`${compactFieldClass} resize-y`} /></Field><Field label="Các mức" hint="Mỗi dòng một mức, thấp → cao"><MultilineListTextarea resetKey={`${question.client_key}-likert-levels`} disabled={answerOnly} rows={5} values={levelTexts} onValuesChange={(values) => apply(statementTexts, values)} className={`${compactFieldClass} resize-y`} /></Field></div>
+    <div className="grid sm:grid-cols-2 gap-3"><Field label="Phát biểu" hint="Mỗi dòng một phát biểu"><MultilineListTextarea resetKey={`${question.client_key}-likert-statements`} disabled={answerOnly} rows={5} values={statementTexts} onValuesChange={(values) => apply(values, levelTexts)} className={`${compactFieldClass} resize-y`} /></Field><Field label="Các mức" hint="Thấp → cao"><MultilineListTextarea resetKey={`${question.client_key}-likert-levels`} disabled={answerOnly} rows={5} values={levelTexts} onValuesChange={(values) => apply(statementTexts, values)} className={`${compactFieldClass} resize-y`} /></Field></div>
     {scored ? <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2">
-      <p className="text-xs font-bold text-emerald-800">Đáp án chuẩn theo từng phát biểu</p>
+      <p className="text-xs font-bold text-emerald-800">Đáp án từng phát biểu</p>
       {statements.map((statement) => <label key={statement.id} className="grid sm:grid-cols-[minmax(0,1fr)_220px] gap-2 items-center text-xs"><span className="font-semibold text-slate-700">{statement.text || 'Phát biểu chưa có nội dung'}</span><select value={getLikertCorrectLevelId(scores, statement.id, levels)} onChange={(event) => update({ answer_key: { scores: setLikertCorrectLevel(scores, statement.id, levels, event.target.value) } })} className={compactFieldClass}><option value="">-- Chọn mức đúng --</option>{levels.map((level) => <option key={level.id} value={level.id}>{level.text}</option>)}</select></label>)}
     </div> : <p className="text-xs text-slate-500">Khảo sát: không tính điểm.</p>}
   </section>;
@@ -348,7 +348,7 @@ function HotspotRegionEditor({ question, update }: { question: QuestionDraft; up
   const setRegion = (patch: Record<string, number>) => update({ answer_key: { regions: [{ ...region, id: region.id || 'region-1', shape: 'rect', ...patch }] } });
   return <div className="space-y-3">
     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-2 text-center"><div className="relative inline-block max-w-full"><img src={question.interaction_config.imageUrl} alt="Chọn tâm vùng đáp án" className="max-w-full rounded-xl cursor-crosshair" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); const x = Math.max(0, Math.min(1 - region.width, (event.clientX - rect.left) / rect.width - region.width / 2)); const y = Math.max(0, Math.min(1 - region.height, (event.clientY - rect.top) / rect.height - region.height / 2)); setRegion({ x, y }); }} /><span className="absolute rounded-md border-2 border-emerald-500 bg-emerald-400/25 pointer-events-none" style={{ left: `${region.x * 100}%`, top: `${region.y * 100}%`, width: `${region.width * 100}%`, height: `${region.height * 100}%` }} /></div></div>
-    <p className="text-xs text-slate-500">Nhấp lên ảnh để đặt vùng đúng.</p>
+    <p className="text-xs text-slate-500">Nhấp ảnh để đặt vùng</p>
     <div className="grid grid-cols-2 gap-4"><label className="text-xs font-bold text-slate-700">Chiều rộng vùng <span className="font-medium text-slate-500">{Math.round(region.width * 100)}%</span><input type="range" min="0.05" max="1" step="0.01" value={region.width} onChange={(event) => setRegion({ width: Number(event.target.value) })} className="mt-1 w-full accent-brand-600" /></label><label className="text-xs font-bold text-slate-700">Chiều cao vùng <span className="font-medium text-slate-500">{Math.round(region.height * 100)}%</span><input type="range" min="0.05" max="1" step="0.01" value={region.height} onChange={(event) => setRegion({ height: Number(event.target.value) })} className="mt-1 w-full accent-brand-600" /></label></div>
   </div>;
 }
@@ -404,7 +404,7 @@ function CodeEditor({ question, answerOnly, update }: { question: QuestionDraft;
     </Field>
     <div className="rounded-2xl border border-slate-200/80 bg-white p-4 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div><h3 className="text-xs font-bold text-slate-800">Test case tự chấm <span className="font-bold text-slate-500">({tests.length}/{MAX_CODE_TEST_CASES} · tổng trọng số {totalWeight})</span></h3></div>
+        <div><h3 className="text-xs font-bold text-slate-800">Test case tự chấm <span className="font-bold text-slate-500">{tests.length}/{MAX_CODE_TEST_CASES} · trọng số {totalWeight}</span></h3></div>
         <div className="flex gap-2"><button type="button" onClick={downloadTemplate} className="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 flex items-center gap-1.5"><Download className="w-3.5 h-3.5" /> Mẫu CSV</button><button type="button" disabled={tests.length >= MAX_CODE_TEST_CASES} onClick={() => saveTests([...tests, { stdin: '', expectedOutput: '', weight: 1, hidden: false }])} className={btnSoft}><Plus className="w-3.5 h-3.5" /> Thêm test</button></div>
       </div>
       <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
