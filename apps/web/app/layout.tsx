@@ -28,15 +28,15 @@ export default function RootLayout({
       <body className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
         <AuthProvider>
           <SocketProvider>
-            <ModalProvider>
-              <ToastProvider>
+            <ToastProvider>
+              <ModalProvider>
                 <Navbar />
                 <ActiveQuizResumePopup />
                 <main className="flex-1 flex flex-col">{children}</main>
                 <FloatingChatBubble />
                 <Footer />
-              </ToastProvider>
-            </ModalProvider>
+              </ModalProvider>
+            </ToastProvider>
           </SocketProvider>
         </AuthProvider>
       </body>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useModal } from '../lib/modal-context';
 import { fromLocalInput, toLocalInput } from '../lib/datetime';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -31,6 +32,7 @@ const STEPS = [
 
 export default function QuizBuilder({ courseId, quizId: initialQuizId, creationMode = false, initialLessonId }: Props) {
   const router = useRouter();
+  const { showConfirm } = useModal();
   const [step, setStep] = useState(1);
   const [quizId, setQuizId] = useState(initialQuizId || '');
   const [status, setStatus] = useState<'DRAFT' | 'PUBLISHED' | 'CLOSED'>('DRAFT');
@@ -206,9 +208,14 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
   const updateQuestion = (index: number, question: QuestionDraft) => { setQuestions((current) => current.map((item, itemIndex) => itemIndex === index ? question : item)); markDirty(); };
   const addQuestions = (items: QuestionDraft[]) => { setQuestions((current) => [...current.filter(hasQuestionContent), ...items]); setSource('editor'); setSelectedIndex(Math.max(0, meaningfulQuestions.length)); markDirty(); };
   const addEmptyQuestion = () => { setQuestions((items) => [...items, createEmptyQuestion()]); setSelectedIndex(questions.length); setSource('editor'); markDirty(); };
-  const removeQuestion = (index: number) => {
+  const removeQuestion = async (index: number) => {
     const question = questions[index];
-    if (question && hasQuestionContent(question) && !window.confirm(isPublished ? 'Câu hỏi sẽ bị loại khỏi version mới. Các lượt làm cũ vẫn giữ câu này. Tiếp tục?' : 'Xóa câu hỏi này?')) return;
+    if (
+      question &&
+      hasQuestionContent(question) &&
+      !(await showConfirm({ title: 'Xóa câu hỏi?', message: isPublished ? 'Câu hỏi bị loại khỏi phiên bản mới; lượt làm cũ vẫn giữ.' : '', type: 'danger', confirmText: 'Xóa' }))
+    )
+      return;
     setQuestions((current) => current.filter((_, itemIndex) => itemIndex !== index));
     setSelectedIndex((current) => Math.max(0, Math.min(current, questions.length - 2)));
     markDirty();
@@ -268,7 +275,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
         await fetchApi(`/quizzes/${currentId}/publish`, { method: 'POST', body: JSON.stringify({}) });
       } catch (error) {
         if (!(error instanceof ApiError) || error.code !== 'BLUEPRINT_MISMATCH') throw error;
-        if (!window.confirm('Đề hiện tại chưa khớp ma trận đề đã khai báo (số câu hoặc điểm theo từng dòng). Vẫn phát hành quiz?')) return;
+        if (!(await showConfirm({ title: 'Phát hành khi đề chưa khớp ma trận?', message: 'Số câu hoặc điểm một số dòng khác ma trận đã khai báo.', confirmText: 'Vẫn phát hành' }))) return;
         await fetchApi(`/quizzes/${currentId}/publish`, { method: 'POST', body: JSON.stringify({ acknowledge_blueprint_mismatch: true }) });
       }
       setStatus('PUBLISHED'); router.replace(`/courses/${courseId}?tab=quizzes`); router.refresh();

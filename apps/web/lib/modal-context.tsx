@@ -1,15 +1,9 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import {
-  CheckCircle2,
-  AlertCircle,
-  AlertTriangle,
-  Info,
-  X,
-  Sparkles,
-} from 'lucide-react';
+import React, { createContext, ReactNode, useCallback, useContext, useState } from 'react';
+import { AlertCircle } from 'lucide-react';
+import { Button, ConfirmDialog, Modal } from '../components/ui';
+import { notify } from './notify';
 
 export type ModalType = 'success' | 'error' | 'warning' | 'info' | 'danger';
 
@@ -30,300 +24,110 @@ export interface ConfirmOptions {
 }
 
 interface ModalContextType {
+  /** Thành công / thông tin / cảnh báo → toast (không chặn); lỗi → hộp thoại có nút "Đóng". */
   showAlert: (messageOrOptions: string | AlertOptions, type?: ModalType) => Promise<void>;
+  /** Hộp xác nhận: tiêu đề nêu hành động + đối tượng, thân chỉ nêu hệ quả, nút là động từ. */
   showConfirm: (messageOrOptions: string | ConfirmOptions, type?: ModalType) => Promise<boolean>;
 }
 
 const ModalContext = createContext<ModalContextType | undefined>(undefined);
 
+interface ErrorState {
+  title: string;
+  message: string;
+  buttonText: string;
+  resolve: () => void;
+}
+
+interface ConfirmState {
+  title: string;
+  message: string;
+  danger: boolean;
+  confirmText: string;
+  cancelText: string;
+  resolve: (value: boolean) => void;
+}
+
 export function ModalProvider({ children }: { children: ReactNode }) {
-  const [mounted, setMounted] = useState(false);
+  const [errorState, setErrorState] = useState<ErrorState | null>(null);
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
 
-  // Alert Modal State
-  const [alertState, setAlertState] = useState<{
-    isOpen: boolean;
-    title: string;
-    message: string;
-    type: ModalType;
-    buttonText: string;
-    resolve?: () => void;
-  }>({
-    isOpen: false,
-    title: '',
-    message: '',
-    type: 'info',
-    buttonText: 'Đồng ý',
-  });
-
-  // Confirm Modal State
-  const [confirmState, setConfirmState] = useState<{
-    isOpen: boolean;
-    title: string;
-    message: string;
-    type: ModalType;
-    confirmText: string;
-    cancelText: string;
-    resolve?: (value: boolean) => void;
-  }>({
-    isOpen: false,
-    title: '',
-    message: '',
-    type: 'warning',
-    confirmText: 'Xác nhận',
-    cancelText: 'Hủy',
-  });
-
-  useEffect(() => {
-    setMounted(true);
+  const showAlert = useCallback((messageOrOptions: string | AlertOptions, defaultType: ModalType = 'info'): Promise<void> => {
+    const opts: AlertOptions = typeof messageOrOptions === 'string' ? { message: messageOrOptions, type: defaultType } : messageOrOptions;
+    const type = opts.type || defaultType;
+    if (type !== 'error' && type !== 'danger') {
+      notify(opts.message, type === 'success' ? 'success' : type === 'warning' ? 'error' : 'info');
+      opts.onClose?.();
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      setErrorState({
+        title: opts.title || 'Chưa thực hiện được',
+        message: opts.message,
+        buttonText: opts.buttonText || 'Đóng',
+        resolve: () => {
+          opts.onClose?.();
+          resolve();
+        },
+      });
+    });
   }, []);
 
-  const showAlert = useCallback(
-    (messageOrOptions: string | AlertOptions, defaultType: ModalType = 'info'): Promise<void> => {
-      return new Promise<void>((resolve) => {
-        let opts: AlertOptions;
-        if (typeof messageOrOptions === 'string') {
-          opts = {
-            message: messageOrOptions,
-            type: defaultType,
-          };
-        } else {
-          opts = messageOrOptions;
-        }
-
-        const type = opts.type || defaultType;
-        let defaultTitle = 'Thông báo';
-        if (type === 'success') defaultTitle = 'Thành công';
-        if (type === 'error' || type === 'danger') defaultTitle = 'Đã có lỗi xảy ra';
-        if (type === 'warning') defaultTitle = 'Lưu ý';
-
-        setAlertState({
-          isOpen: true,
-          title: opts.title || defaultTitle,
-          message: opts.message,
-          type,
-          buttonText: opts.buttonText || 'Đồng ý',
-          resolve: () => {
-            if (opts.onClose) opts.onClose();
-            resolve();
-          },
-        });
+  const showConfirm = useCallback((messageOrOptions: string | ConfirmOptions, defaultType: ModalType = 'warning'): Promise<boolean> => {
+    const opts: ConfirmOptions = typeof messageOrOptions === 'string' ? { message: messageOrOptions, type: defaultType } : messageOrOptions;
+    const type = opts.type || defaultType;
+    return new Promise<boolean>((resolve) => {
+      setConfirmState({
+        // Không có tiêu đề riêng thì câu hỏi chính là tiêu đề.
+        title: opts.title || opts.message,
+        message: opts.title ? opts.message : '',
+        danger: type === 'danger' || type === 'error',
+        confirmText: opts.confirmText || 'Tiếp tục',
+        cancelText: opts.cancelText || 'Hủy',
+        resolve,
       });
-    },
-    []
-  );
-
-  const showConfirm = useCallback(
-    (messageOrOptions: string | ConfirmOptions, defaultType: ModalType = 'warning'): Promise<boolean> => {
-      return new Promise<boolean>((resolve) => {
-        let opts: ConfirmOptions;
-        if (typeof messageOrOptions === 'string') {
-          opts = {
-            message: messageOrOptions,
-            type: defaultType,
-          };
-        } else {
-          opts = messageOrOptions;
-        }
-
-        const type = opts.type || defaultType;
-        let defaultTitle = 'Xác nhận hành động';
-        if (type === 'danger') defaultTitle = 'Cảnh báo nguy hiểm';
-
-        setConfirmState({
-          isOpen: true,
-          title: opts.title || defaultTitle,
-          message: opts.message,
-          type,
-          confirmText: opts.confirmText || 'Xác nhận',
-          cancelText: opts.cancelText || 'Hủy bỏ',
-          resolve: (val: boolean) => resolve(val),
-        });
-      });
-    },
-    []
-  );
-
-  // Global window.alert replacement on client side
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const originalAlert = window.alert;
-    window.alert = (message?: any) => {
-      const msgStr = typeof message === 'string' ? message : String(message ?? '');
-      // Deduce type from keywords
-      let type: ModalType = 'info';
-      const lower = msgStr.toLowerCase();
-      if (lower.includes('thành công') || lower.includes('hoàn thành') || lower.includes('chúc mừng')) {
-        type = 'success';
-      } else if (lower.includes('lỗi') || lower.includes('thất bại') || lower.includes('không thể')) {
-        type = 'error';
-      } else if (lower.includes('cảnh báo') || lower.includes('vui lòng') || lower.includes('yêu cầu')) {
-        type = 'warning';
-      }
-      showAlert(msgStr, type);
-    };
-
-    return () => {
-      window.alert = originalAlert;
-    };
-  }, [showAlert]);
-
-  const handleCloseAlert = () => {
-    setAlertState((prev) => {
-      if (prev.resolve) prev.resolve();
-      return { ...prev, isOpen: false };
     });
+  }, []);
+
+  const closeError = () => {
+    errorState?.resolve();
+    setErrorState(null);
   };
 
-  const handleConfirmAction = (confirmed: boolean) => {
-    setConfirmState((prev) => {
-      if (prev.resolve) prev.resolve(confirmed);
-      return { ...prev, isOpen: false };
-    });
-  };
-
-  const getIconForType = (type: ModalType) => {
-    switch (type) {
-      case 'success':
-        return (
-          <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3.5 ring-8 ring-emerald-50/50 shadow-xs">
-            <CheckCircle2 className="w-7 h-7" />
-          </div>
-        );
-      case 'error':
-      case 'danger':
-        return (
-          <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3.5 ring-8 ring-rose-50/50 shadow-xs">
-            <AlertCircle className="w-7 h-7" />
-          </div>
-        );
-      case 'warning':
-        return (
-          <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3.5 ring-8 ring-amber-50/50 shadow-xs">
-            <AlertTriangle className="w-7 h-7" />
-          </div>
-        );
-      default:
-        return (
-          <div className="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-3.5 ring-8 ring-brand-50/50 shadow-xs">
-            <Info className="w-7 h-7" />
-          </div>
-        );
-    }
-  };
-
-  const getConfirmButtonClass = (type: ModalType) => {
-    switch (type) {
-      case 'danger':
-      case 'error':
-        return 'bg-rose-600 hover:bg-rose-700 text-white shadow-rose-500/20';
-      case 'warning':
-        return 'bg-amber-600 hover:bg-amber-700 text-white shadow-amber-500/20';
-      case 'success':
-        return 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/20';
-      default:
-        return 'bg-brand-600 hover:bg-brand-700 text-white shadow-brand-500/20';
-    }
+  const answer = (value: boolean) => {
+    confirmState?.resolve(value);
+    setConfirmState(null);
   };
 
   return (
     <ModalContext.Provider value={{ showAlert, showConfirm }}>
       {children}
 
-      {/* 1. Alert Modal Popup */}
-      {mounted &&
-        alertState.isOpen &&
-        createPortal(
-          <div
-            style={{ zIndex: 9999999 }}
-            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150"
-          >
-            <div
-              className="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-7 shadow-2xl border border-slate-100 text-center animate-in zoom-in-95 duration-150 relative"
-              role="dialog"
-              aria-modal="true"
-            >
-              <button
-                onClick={handleCloseAlert}
-                className="absolute top-4 right-4 p-1.5 text-slate-500 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors"
-                aria-label="Đóng"
-              >
-                <X className="w-4 h-4" />
-              </button>
+      <Modal
+        open={!!errorState}
+        onClose={closeError}
+        size="sm"
+        title={
+          <span className="flex items-start gap-2">
+            <AlertCircle className="mt-1 h-5 w-5 shrink-0 text-rose-600" aria-hidden />
+            <span>{errorState?.title}</span>
+          </span>
+        }
+        footer={<Button onClick={closeError}>{errorState?.buttonText}</Button>}
+      >
+        <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">{errorState?.message}</p>
+      </Modal>
 
-              {getIconForType(alertState.type)}
-
-              <h3 className="text-lg font-bold text-slate-900 mb-1.5">{alertState.title}</h3>
-              <p className="text-xs sm:text-sm text-slate-600 mb-6 leading-relaxed whitespace-pre-line">
-                {alertState.message}
-              </p>
-
-              <button
-                type="button"
-                onClick={handleCloseAlert}
-                autoFocus
-                className={`w-full py-3 px-5 font-bold rounded-xl text-xs sm:text-sm shadow-md transition-all cursor-pointer ${getConfirmButtonClass(
-                  alertState.type
-                )}`}
-              >
-                {alertState.buttonText}
-              </button>
-            </div>
-          </div>,
-          document.body
-        )}
-
-      {/* 2. Confirm Modal Popup */}
-      {mounted &&
-        confirmState.isOpen &&
-        createPortal(
-          <div
-            style={{ zIndex: 9999999 }}
-            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150"
-          >
-            <div
-              className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 text-center animate-in zoom-in-95 duration-150 relative"
-              role="dialog"
-              aria-modal="true"
-            >
-              <button
-                onClick={() => handleConfirmAction(false)}
-                className="absolute top-4 right-4 p-1.5 text-slate-500 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors"
-                aria-label="Hủy"
-              >
-                <X className="w-4 h-4" />
-              </button>
-
-              {getIconForType(confirmState.type)}
-
-              <h3 className="text-lg font-bold text-slate-900 mb-1.5">{confirmState.title}</h3>
-              <p className="text-xs sm:text-sm text-slate-600 mb-6 leading-relaxed whitespace-pre-line">
-                {confirmState.message}
-              </p>
-
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => handleConfirmAction(false)}
-                  className="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-xl transition-colors cursor-pointer"
-                >
-                  {confirmState.cancelText}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleConfirmAction(true)}
-                  autoFocus
-                  className={`flex-1 py-2.5 px-4 font-bold rounded-xl text-xs sm:text-sm shadow-md transition-all cursor-pointer ${getConfirmButtonClass(
-                    confirmState.type
-                  )}`}
-                >
-                  {confirmState.confirmText}
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+      <ConfirmDialog
+        open={!!confirmState}
+        title={confirmState?.title ?? ''}
+        body={confirmState?.message ? <span className="whitespace-pre-line">{confirmState.message}</span> : undefined}
+        confirmLabel={confirmState?.confirmText ?? 'Tiếp tục'}
+        cancelLabel={confirmState?.cancelText}
+        danger={confirmState?.danger}
+        onCancel={() => answer(false)}
+        onConfirm={() => answer(true)}
+      />
     </ModalContext.Provider>
   );
 }

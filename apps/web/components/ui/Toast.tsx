@@ -42,6 +42,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     return () => pending.forEach((timer) => clearTimeout(timer));
   }, []);
 
+
   const dismiss = useCallback((id: number) => {
     setItems((current) => current.filter((item) => item.id !== id));
     const timer = timers.current.get(id);
@@ -58,6 +59,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     },
     [dismiss],
   );
+
+  // lib/notify.ts phát sự kiện này cho code không dùng được hook.
+  useEffect(() => {
+    const onToast = (event: Event) => {
+      const detail = (event as CustomEvent<{ message: string; tone?: ToastTone }>).detail;
+      if (detail?.message) show(detail.message, { tone: detail.tone ?? 'info' });
+    };
+    window.addEventListener('lms:toast', onToast);
+    return () => window.removeEventListener('lms:toast', onToast);
+  }, [show]);
 
   const api = useMemo<ToastApi>(
     () => ({

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { notify } from '../../../lib/notify';
 import { safeHref } from '../../../lib/safe-href';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '../../../lib/auth-context';
@@ -302,7 +303,7 @@ export default function WorkspaceDetailPage() {
         }
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể gửi yêu cầu tham gia.');
+      notify.error(err.message || 'Không thể gửi yêu cầu tham gia.');
     } finally {
       setRequestingJoin(false);
     }
@@ -449,7 +450,7 @@ export default function WorkspaceDetailPage() {
         loadWorkspace();
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể duyệt thành viên.');
+      notify.error(err.message || 'Không thể duyệt thành viên.');
     }
   };
 
@@ -464,7 +465,7 @@ export default function WorkspaceDetailPage() {
         setWorkspace((prev: any) => (prev ? { ...prev, is_approval_required: checked } : prev));
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể cập nhật cài đặt nhóm.');
+      notify.error(err.message || 'Không thể cập nhật cài đặt nhóm.');
     } finally {
       setIsSavingApprovalSetting(false);
     }
@@ -477,7 +478,7 @@ export default function WorkspaceDetailPage() {
         setPendingMembers((prev) => prev.filter((m) => m.user_id !== targetUserId));
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể từ chối thành viên.');
+      notify.error(err.message || 'Không thể từ chối thành viên.');
     }
   };
 
@@ -549,12 +550,12 @@ export default function WorkspaceDetailPage() {
   const handleCreatePollSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pollQuestion.trim()) {
-      alert('Vui lòng nhập câu hỏi bình chọn.');
+      notify.error('Vui lòng nhập câu hỏi bình chọn.');
       return;
     }
     const cleanOptions = pollOptions.map((o) => o.trim()).filter((o) => o.length > 0);
     if (cleanOptions.length < 2) {
-      alert('Vui lòng nhập ít nhất 2 phương án bình chọn.');
+      notify.error('Vui lòng nhập ít nhất 2 phương án bình chọn.');
       return;
     }
 
@@ -576,10 +577,10 @@ export default function WorkspaceDetailPage() {
         setPollOptions(['', '']);
         setPollIsMultiple(false);
       } else {
-        alert(res.message || 'Không thể tạo cuộc bình chọn.');
+        notify.error(res.message || 'Không thể tạo cuộc bình chọn.');
       }
     } catch (err: any) {
-      alert(err.message || 'Lỗi khi tạo bình chọn.');
+      notify.error(err.message || 'Lỗi khi tạo bình chọn.');
     } finally {
       setIsSubmittingPoll(false);
     }
@@ -681,7 +682,7 @@ export default function WorkspaceDetailPage() {
       setReplyingToMessage(null);
     } catch (err) {
       console.error(err);
-      alert('Không thể tải tệp tin lên. Vui lòng thử lại.');
+      notify.error('Không thể tải tệp tin lên. Vui lòng thử lại.');
     } finally {
       setUploadingFile(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -726,7 +727,7 @@ export default function WorkspaceDetailPage() {
       mediaRecorder.start();
       setIsRecording(true);
     } catch (err) {
-      alert('Không thể truy cập microphone của bạn.');
+      notify.error('Không thể truy cập microphone của bạn.');
     }
   };
 
@@ -1193,10 +1194,10 @@ export default function WorkspaceDetailPage() {
         setActiveNote(res.data);
         setIsEditingDocUrl(false);
       } else {
-        alert(res.message || 'Không thể lưu liên kết tài liệu.');
+        notify.error(res.message || 'Không thể lưu liên kết tài liệu.');
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể lưu liên kết tài liệu.');
+      notify.error(err.message || 'Không thể lưu liên kết tài liệu.');
     } finally {
       setIsSavingDoc(false);
     }

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { notify } from '../../lib/notify';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '../../lib/auth-context';
@@ -553,7 +554,7 @@ function MessagesPageContent() {
       setReplyingToMessage(null);
     } catch (err) {
       console.error(err);
-      alert('Không thể tải tệp tin lên. Vui lòng thử lại.');
+      notify.error('Không thể tải tệp tin lên. Vui lòng thử lại.');
     } finally {
       setUploadingFile(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -597,7 +598,7 @@ function MessagesPageContent() {
       mediaRecorder.start();
       setIsRecording(true);
     } catch (err) {
-      alert('Không thể truy cập microphone của bạn.');
+      notify.error('Không thể truy cập microphone của bạn.');
     }
   };
 
@@ -685,11 +686,11 @@ function MessagesPageContent() {
   const handleCreateGroupChat = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!groupTitle.trim()) {
-      alert('Vui lòng nhập tên nhóm chat.');
+      notify.error('Vui lòng nhập tên nhóm chat.');
       return;
     }
     if (selectedGroupMembers.length === 0) {
-      alert('Vui lòng chọn ít nhất 1 thành viên cho nhóm.');
+      notify.error('Vui lòng chọn ít nhất 1 thành viên cho nhóm.');
       return;
     }
 
@@ -710,10 +711,10 @@ function MessagesPageContent() {
         await loadConversations();
         selectConversation(res.data);
       } else {
-        alert(res.message || 'Không thể tạo nhóm.');
+        notify.error(res.message || 'Không thể tạo nhóm.');
       }
     } catch (err: any) {
-      alert(err.message || 'Lỗi khi tạo nhóm.');
+      notify.error(err.message || 'Lỗi khi tạo nhóm.');
     } finally {
       setIsCreatingGroup(false);
     }
@@ -806,12 +807,12 @@ function MessagesPageContent() {
   const handleCreatePollSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pollQuestion.trim()) {
-      alert('Vui lòng nhập câu hỏi bình chọn.');
+      notify.error('Vui lòng nhập câu hỏi bình chọn.');
       return;
     }
     const cleanOptions = pollOptions.map((o) => o.trim()).filter((o) => o.length > 0);
     if (cleanOptions.length < 2) {
-      alert('Vui lòng nhập ít nhất 2 phương án bình chọn.');
+      notify.error('Vui lòng nhập ít nhất 2 phương án bình chọn.');
       return;
     }
 
@@ -832,10 +833,10 @@ function MessagesPageContent() {
         setPollOptions(['', '']);
         setPollIsMultiple(false);
       } else {
-        alert(res.message || 'Không thể tạo cuộc bình chọn.');
+        notify.error(res.message || 'Không thể tạo cuộc bình chọn.');
       }
     } catch (err: any) {
-      alert(err.message || 'Lỗi khi tạo bình chọn.');
+      notify.error(err.message || 'Lỗi khi tạo bình chọn.');
     } finally {
       setIsSubmittingPoll(false);
     }
@@ -961,11 +962,11 @@ function MessagesPageContent() {
         setSelectedMembersToAdd([]);
         loadConversations();
         if (res.pendingApproval) {
-          alert('Yêu cầu thêm thành viên đang chờ Nhóm trưởng/Nhóm phó duyệt.');
+          notify.info('Đã gửi, chờ trưởng nhóm duyệt.');
         }
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể thêm thành viên.');
+      notify.error(err.message || 'Không thể thêm thành viên.');
     }
   };
 
@@ -999,7 +1000,7 @@ function MessagesPageContent() {
         loadConversations();
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể duyệt thành viên.');
+      notify.error(err.message || 'Không thể duyệt thành viên.');
     } finally {
       setMemberActionBusy(null);
     }
@@ -1014,7 +1015,7 @@ function MessagesPageContent() {
         setPendingMembers((prev) => prev.filter((m) => m.user_id !== targetUserId));
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể từ chối thành viên.');
+      notify.error(err.message || 'Không thể từ chối thành viên.');
     } finally {
       setMemberActionBusy(null);
     }
@@ -1038,7 +1039,7 @@ function MessagesPageContent() {
         setConversations((prev) => prev.map((c) => (c.id === selectedConv.id ? { ...c, title: groupNameInput.trim() } : c)));
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể đổi tên nhóm.');
+      notify.error(err.message || 'Không thể đổi tên nhóm.');
     } finally {
       setIsEditingGroupName(false);
     }
@@ -1060,7 +1061,7 @@ function MessagesPageContent() {
         setConversations((prev) => prev.map((c) => (c.id === selectedConv.id ? { ...c, avatar_url: avatarUrl } : c)));
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể đổi ảnh đại diện nhóm.');
+      notify.error(err.message || 'Không thể đổi ảnh đại diện nhóm.');
     } finally {
       setUploadingGroupAvatar(false);
       if (groupAvatarInputRef.current) groupAvatarInputRef.current.value = '';
@@ -1078,7 +1079,7 @@ function MessagesPageContent() {
         setSelectedConv((prev: any) => (prev ? { ...prev, is_approval_required: checked } : prev));
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể cập nhật cài đặt nhóm.');
+      notify.error(err.message || 'Không thể cập nhật cài đặt nhóm.');
     }
   };
 
@@ -1098,7 +1099,7 @@ function MessagesPageContent() {
         );
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể thay đổi vai trò.');
+      notify.error(err.message || 'Không thể thay đổi vai trò.');
     } finally {
       setMemberActionBusy(null);
     }
@@ -1117,7 +1118,7 @@ function MessagesPageContent() {
         loadConversations();
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể xóa thành viên.');
+      notify.error(err.message || 'Không thể xóa thành viên.');
     } finally {
       setMemberActionBusy(null);
     }
@@ -1134,7 +1135,7 @@ function MessagesPageContent() {
         setConversations((prev) => prev.filter((c) => c.id !== target.id));
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể rời nhóm.');
+      notify.error(err.message || 'Không thể rời nhóm.');
     }
   };
 
@@ -1149,7 +1150,7 @@ function MessagesPageContent() {
         setConversations((prev) => prev.filter((c) => c.id !== target.id));
       }
     } catch (err: any) {
-      alert(err.message || 'Không thể xóa nhóm chat.');
+      notify.error(err.message || 'Không thể xóa nhóm chat.');
     }
   };
 

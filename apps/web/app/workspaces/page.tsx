@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { notify } from '../../lib/notify';
 import { useAuth } from '../../lib/auth-context';
 import { useSocket } from '../../lib/socket-context';
 import { fetchCollabApi, fetchApi } from '../../lib/api';
@@ -136,7 +137,7 @@ export default function WorkspacesDirectoryPage() {
         loadData();
       }
     } catch (err: any) {
-      alert(err.message || 'Lỗi khi tạo Không gian làm việc.');
+      notify.error(err.message || 'Lỗi khi tạo Không gian làm việc.');
     } finally {
       setSubmitting(false);
     }

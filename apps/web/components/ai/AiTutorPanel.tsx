@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useModal } from '../../lib/modal-context';
 import {
   AlertTriangle, ArrowUp, BookOpen, Bot, FileText, History, Lightbulb, Loader2, Lock, MessageSquarePlus,
   RotateCcw, SearchX, ThumbsDown, ThumbsUp, Trash2, X,
@@ -47,6 +48,7 @@ export default function AiTutorPanel({
   courseId, lessonId, lessonTitle, onOpenLesson, embedded = false, ask, conversationId, hideHistory = false, onConversationsChange, onSourcesChange,
 }: Props) {
   const { socket } = useSocket();
+  const { showConfirm } = useModal();
   const [open, setOpen] = useState(embedded);
   const [status, setStatus] = useState<TutorStatus | null>(null);
   const [conversations, setConversations] = useState<TutorConversation[]>([]);
@@ -275,7 +277,7 @@ export default function AiTutorPanel({
   }, [ask, status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const removeConversation = async (conversation: TutorConversation) => {
-    if (!window.confirm(`Xóa cuộc trò chuyện "${conversation.title}"?`)) return;
+    if (!(await showConfirm({ title: `Xóa “${conversation.title}”?`, message: '', type: 'danger', confirmText: 'Xóa' }))) return;
     try {
       await tutorApi.remove(conversation.id);
       setConversations((list) => list.filter((c) => c.id !== conversation.id));
