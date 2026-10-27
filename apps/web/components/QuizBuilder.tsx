@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { fromLocalInput, toLocalInput } from '../lib/datetime';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, AlertTriangle, ArrowLeft, ArrowRight, BookCopy, Check, CheckCircle2, CloudOff, Loader2, Save, X } from 'lucide-react';
@@ -27,10 +28,6 @@ const STEPS = [
   { title: 'Câu hỏi', description: 'Soạn, import hoặc chọn từ ngân hàng' },
   { title: 'Rà soát & phát hành', description: 'Kiểm tra, ma trận đề, phát hành' },
 ] as const;
-
-function toLocalDate(value?: string | null) {
-  return value ? new Date(value).toISOString().slice(0, 16) : '';
-}
 
 export default function QuizBuilder({ courseId, quizId: initialQuizId, creationMode = false, initialLessonId }: Props) {
   const router = useRouter();
@@ -91,7 +88,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
         setGradesReleasedAt(quiz.grades_released_at || null);
         setSettings({
           title: quiz.title || '', timeLimit: quiz.time_limit || 15, passPercentage: quiz.pass_percentage ?? 60,
-          quizType: quiz.quiz_type || 'REGULAR', startDate: toLocalDate(quiz.start_date), dueDate: toLocalDate(quiz.due_date),
+          quizType: quiz.quiz_type || 'REGULAR', startDate: toLocalInput(quiz.start_date), dueDate: toLocalInput(quiz.due_date),
           allowRetake: quiz.allow_retake !== false, maxAttempts: quiz.max_attempts || 0, maxTabSwitches: quiz.max_tab_switches || 0, lessonId: quiz.lesson_id || null, shuffleOptions: Boolean(quiz.shuffle_options),
           shuffleQuestions: Boolean(quiz.shuffle_questions), questionLimit: quiz.question_limit ?? null, resultVisibility: quiz.result_visibility || 'FULL_REVIEW',
         });
@@ -118,8 +115,8 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
 
   const payload = useCallback(() => ({
     title: settings.title.trim(), time_limit: settings.timeLimit, pass_percentage: settings.passPercentage,
-    quiz_type: settings.quizType, start_date: settings.startDate ? new Date(settings.startDate).toISOString() : null,
-    due_date: settings.dueDate ? new Date(settings.dueDate).toISOString() : null, allow_retake: settings.allowRetake,
+    quiz_type: settings.quizType, start_date: fromLocalInput(settings.startDate),
+    due_date: fromLocalInput(settings.dueDate), allow_retake: settings.allowRetake,
     max_attempts: settings.allowRetake ? settings.maxAttempts : 1, max_tab_switches: settings.maxTabSwitches, lesson_id: settings.lessonId, shuffle_options: settings.shuffleOptions,
     shuffle_questions: settings.shuffleQuestions, question_limit: settings.questionLimit, result_visibility: settings.resultVisibility,
     questions: meaningfulQuestions.map(serializeQuestionDraft),

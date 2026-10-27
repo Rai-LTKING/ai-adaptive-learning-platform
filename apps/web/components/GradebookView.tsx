@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
+import { fromLocalInput, toLocalInput } from '../lib/datetime';
 import Link from 'next/link';
 import { fetchApi } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
@@ -173,7 +174,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
     setEditType(a.type || 'ASSIGNMENT');
     setEditWeight(a.weight ?? 10);
     setEditMaxScore(a.max_score ?? 10);
-    setEditDueDate(a.due_date ? a.due_date.slice(0, 10) : '');
+    setEditDueDate(toLocalInput(a.due_date));
     setEditModalError(null);
   };
 
@@ -196,7 +197,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
           type: editType,
           weight: Number(editWeight),
           max_score: Number(editMaxScore),
-          due_date: editDueDate ? new Date(editDueDate).toISOString() : null,
+          due_date: fromLocalInput(editDueDate),
         }),
       });
 
@@ -1030,7 +1031,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                 <div>
                   <label className="block font-bold text-slate-700 mb-1.5">Hạn nộp / Ngày kiểm tra</label>
                   <input
-                    type="date"
+                    type="datetime-local"
                     value={editDueDate}
                     onChange={(e) => setEditDueDate(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs"

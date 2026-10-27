@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import { localNowInput } from '../lib/datetime';
 import {
   X,
   FileText,
@@ -467,7 +468,7 @@ export default function CreateAssignmentModal({
               </label>
               <input
                 type="datetime-local"
-                min={new Date().toISOString().slice(0, 16)}
+                min={localNowInput()}
                 required
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
