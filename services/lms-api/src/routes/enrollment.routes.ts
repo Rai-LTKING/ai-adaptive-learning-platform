@@ -96,6 +96,8 @@ router.post('/:courseId', authenticateToken, async (req: AuthenticatedRequest, r
       },
       update: {
         last_accessed_at: new Date(),
+        // Tự ghi danh lại sau khi bị bỏ khỏi khóa: mở lại quyền học.
+        status: EnrollmentStatus.ACTIVE,
       },
       create: {
         user_id: userId,
@@ -166,8 +168,10 @@ router.get('/my-courses', authenticateToken, async (req: AuthenticatedRequest, r
     const enrollments = await prisma.enrollments.findMany({
       where: {
         user_id: userId,
+        status: { not: EnrollmentStatus.DROPPED },
         course: {
           instructor_id: { not: userId },
+          deleted_at: null,
         },
       },
       include: {
@@ -315,7 +319,7 @@ router.get(
         return res.status(check.status).json({ success: false, message: check.error });
       }
 
-      const whereEnrollment: any = { course_id: courseId };
+      const whereEnrollment: any = { course_id: courseId, status: { not: EnrollmentStatus.DROPPED } };
       if (search) {
         const q = String(search).trim();
         whereEnrollment.user = {
@@ -432,6 +436,10 @@ router.post(
         },
       });
 
+      if (existingEnrollment?.status === EnrollmentStatus.DROPPED) {
+        await prisma.enrollments.update({ where: { id: existingEnrollment.id }, data: { status: EnrollmentStatus.ACTIVE, enrolled_by: req.user!.id } });
+        return res.status(201).json({ success: true, message: `Đã thêm lại ${studentUser.full_name} vào khóa học.`, data: { enrollment: { ...existingEnrollment, status: EnrollmentStatus.ACTIVE } } });
+      }
       if (existingEnrollment) {
         return res.status(400).json({
           success: false,
@@ -558,6 +566,11 @@ router.post(
           },
         });
 
+        if (existing?.status === EnrollmentStatus.DROPPED) {
+          await prisma.enrollments.update({ where: { id: existing.id }, data: { status: EnrollmentStatus.ACTIVE, enrolled_by: req.user!.id } });
+          added.push({ student_code: cleanCode, full_name: studentUser.full_name });
+          continue;
+        }
         if (existing) {
           alreadyEnrolled.push({
             student_code: cleanCode,
@@ -648,7 +661,8 @@ router.delete(
         return res.status(404).json({ success: false, message: 'Học viên không có trong khóa học này.' });
       }
 
-      await prisma.enrollments.delete({ where: { id: enrollment.id } });
+      // Giữ bản ghi (điểm, bài nộp, tiến độ vẫn còn); chỉ đổi trạng thái để sinh viên mất quyền vào khóa.
+      await prisma.enrollments.update({ where: { id: enrollment.id }, data: { status: EnrollmentStatus.DROPPED } });
 
       void trackEvent({
         event_type: 'COURSE_DROP',

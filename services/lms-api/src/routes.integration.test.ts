@@ -340,3 +340,46 @@ guarded('admin password reset ends the student\'s current session', async () => 
   // tempToken cũ (ký trước khi đặt lại) không đổi được mật khẩu nữa vì mật khẩu đã khác; mật khẩu cũ bị từ chối.
   assert.equal((await call('POST', '/api/auth/login', { body: { identifier: code, password: created.json.data.temporaryPassword } })).status, 401);
 });
+
+guarded('deleting an assignment keeps same-titled events; students are dropped, not deleted; courses and accounts are soft-deleted', async () => {
+  const admin = await login('admin@lms.edu.vn', 'Admin@123456');
+  const student = await login('22692271', 'Sinhvien@123456');
+  const email = `gv-data-${Date.now()}@lms.edu.vn`;
+  const created = await call('POST', '/api/auth/admin/create-user', { token: admin.data.accessToken, body: { role: 'INSTRUCTOR', full_name: 'GV Dữ liệu', email, password: 'Giangvien@123456' } });
+  const instructorId = created.json.data.user.id;
+  const gv = (await login(email, 'Giangvien@123456')).data.accessToken;
+  const categories = (await call('GET', '/api/categories')).json.data;
+  const course = (await call('POST', '/api/courses', { token: gv, body: { title: 'Khóa dữ liệu', category_id: (categories.categories ?? categories)[0].id, status: 'PUBLISHED' } })).json.data.course;
+
+  // Bài tập "Báo cáo" và một sự kiện tự tạo có cùng tiêu đề: xóa bài tập không được xóa sự kiện.
+  const due = new Date(Date.now() + 7 * 86_400_000).toISOString();
+  const assignment = await call('POST', `/api/courses/${course.id}/assignments`, { token: gv, body: { title: 'Báo cáo', due_date: due } });
+  assert.equal(assignment.status, 201, JSON.stringify(assignment.json));
+  const event = await call('POST', '/api/calendar/events', { token: gv, body: { course_id: course.id, title: 'Hạn nộp: Báo cáo', event_type: 'COURSE_EVENT', start_time: due, end_time: due } });
+  assert.equal(event.status, 201, JSON.stringify(event.json));
+  const assignmentId = assignment.json.data.assignment.id;
+  assert.equal((await call('DELETE', `/api/assignments/${assignmentId}`, { token: gv })).status, 200);
+  const month = new Date(due);
+  const events = (await call('GET', `/api/calendar/events?course_id=${course.id}&month=${month.getMonth() + 1}&year=${month.getFullYear()}`, { token: gv })).json.data.events as { id: string }[];
+  assert.ok(events.some((e) => e.id === event.json.data.event.id), 'manual event with the same title survives');
+  assert.ok(!events.some((e) => String(e.id).includes(assignmentId)), 'assignment deadline is gone');
+
+  // Bỏ sinh viên: mất quyền nhưng bản ghi còn; thêm lại thì có quyền ngay.
+  assert.equal((await call('POST', `/api/enrollments/courses/${course.id}/add-student`, { token: gv, body: { studentCode: '22692271' } })).status, 201);
+  assert.equal((await call('GET', `/api/courses/${course.id}/assignments`, { token: student.data.accessToken })).status, 200);
+  assert.equal((await call('DELETE', `/api/enrollments/courses/${course.id}/students/${student.data.user.id}`, { token: gv })).status, 200);
+  assert.equal((await call('GET', `/api/courses/${course.id}/assignments`, { token: student.data.accessToken })).status, 403);
+  const roster = (await call('GET', `/api/enrollments/courses/${course.id}/students`, { token: gv })).json.data;
+  assert.equal((roster.students ?? roster.enrollments ?? []).length, 0);
+  assert.equal((await call('POST', `/api/enrollments/courses/${course.id}/add-student`, { token: gv, body: { studentCode: '22692271' } })).status, 201);
+  assert.equal((await call('GET', `/api/courses/${course.id}/assignments`, { token: student.data.accessToken })).status, 200);
+
+  // Giảng viên còn khóa thì không xóa được tài khoản; xóa khóa (mềm) rồi mới xóa được.
+  assert.equal((await call('DELETE', `/api/auth/users/${instructorId}`, { token: admin.data.accessToken })).status, 409);
+  assert.equal((await call('DELETE', `/api/courses/${course.id}`, { token: gv })).status, 200);
+  assert.equal((await call('GET', `/api/courses/${course.id}`, { token: gv })).status, 404);
+  assert.equal((await call('DELETE', `/api/auth/users/${instructorId}`, { token: admin.data.accessToken })).status, 200);
+  assert.equal((await call('POST', '/api/auth/login', { body: { identifier: email, password: 'Giangvien@123456' } })).status, 401);
+  const users = (await call('GET', '/api/auth/users', { token: admin.data.accessToken })).json.data.users as { id: string }[];
+  assert.ok(!users.some((u) => u.id === instructorId));
+});

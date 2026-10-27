@@ -378,7 +378,7 @@ gradeRouter.get(
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const user = req.user!;
-      const whereCourse: any = user.role === Role.ADMIN ? {} : { instructor_id: user.id };
+      const whereCourse: any = user.role === Role.ADMIN ? { deleted_at: null } : { instructor_id: user.id, deleted_at: null };
 
       const courses = await prisma.courses.findMany({
         where: whereCourse,

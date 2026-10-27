@@ -57,7 +57,7 @@ router.get('/', optionalAuth, async (req: AuthenticatedRequest, res) => {
     // Khóa nháp / lưu trữ chỉ dành cho giảng viên (khóa của mình) và admin; admin thấy cả khóa riêng tư.
     const scope = catalogScope(status, req.user ? { id: req.user.id, role: req.user.role } : null, req.query.include_private === '1');
     if (!scope.ok) return res.status(scope.status).json({ success: false, message: scope.message });
-    const whereClause: any = { ...scope.where };
+    const whereClause: any = { ...scope.where, deleted_at: null };
 
     if (category_id) {
       whereClause.category_id = String(category_id);
@@ -105,7 +105,7 @@ router.get('/', optionalAuth, async (req: AuthenticatedRequest, res) => {
 router.get('/instructor/my-created', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
   try {
     const courses = await prisma.courses.findMany({
-      where: { instructor_id: req.user!.id },
+      where: { instructor_id: req.user!.id, deleted_at: null },
       include: {
         category: true,
         _count: {
@@ -171,7 +171,7 @@ router.get('/:id', optionalAuth, async (req: AuthenticatedRequest, res) => {
     const mightManage = req.user?.role === Role.ADMIN || req.user?.role === Role.INSTRUCTOR;
     const course = mightManage ? await loadCourse() : await cached(`cache:course:${id}:v${await catalogVersion()}`, CATALOG_TTL_SECONDS, loadCourse);
 
-    if (!course) {
+    if (!course || course.deleted_at) {
       return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
     }
     // Bản nháp / khóa riêng tư: người ngoài nhận 404 như khóa không tồn tại.
@@ -244,7 +244,7 @@ router.put('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN])
     const { id } = req.params;
 
     const existingCourse = await prisma.courses.findUnique({ where: { id } });
-    if (!existingCourse) {
+    if (!existingCourse || existingCourse.deleted_at) {
       return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
     }
 
@@ -322,12 +322,32 @@ router.post('/:id/topics', authenticateToken, requireRole([Role.INSTRUCTOR, Role
 });
 
 // 6. Delete Course
+// Chuyển giao khóa học cho giảng viên khác (admin) — bắt buộc trước khi xóa tài khoản giảng viên.
+router.put('/:id/instructor', authenticateToken, requireRole([Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const instructorId = typeof req.body?.instructor_id === 'string' ? req.body.instructor_id : '';
+    const [course, instructor] = await Promise.all([
+      prisma.courses.findUnique({ where: { id }, select: { id: true, deleted_at: true } }),
+      prisma.users.findUnique({ where: { id: instructorId }, select: { id: true, role: true, deleted_at: true, is_locked: true, instructor_status: true } }),
+    ]);
+    if (!course || course.deleted_at) return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
+    if (!instructor || instructor.deleted_at || instructor.is_locked || instructor.role !== Role.INSTRUCTOR || instructor.instructor_status === 'PENDING') {
+      return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Chọn một giảng viên đang hoạt động.' });
+    }
+    const updated = await prisma.courses.update({ where: { id }, data: { instructor_id: instructor.id }, select: { id: true, instructor_id: true } });
+    return res.json({ success: true, message: 'Đã chuyển giao khóa học.', data: { course: updated } });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 router.delete('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
 
     const existingCourse = await prisma.courses.findUnique({ where: { id } });
-    if (!existingCourse) {
+    if (!existingCourse || existingCourse.deleted_at) {
       return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
     }
 
@@ -335,7 +355,8 @@ router.delete('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMI
       return res.status(403).json({ success: false, message: 'Bạn không có quyền xóa khóa học này.' });
     }
 
-    await prisma.courses.delete({ where: { id } });
+    // Xóa mềm: ẩn khỏi danh mục và mọi danh sách, giữ điểm/bài nộp của sinh viên.
+    await prisma.courses.update({ where: { id }, data: { deleted_at: new Date(), status: 'ARCHIVED' } });
     void publishContentEvent(CONTENT_EVENT_KEYS.COURSE_DELETED, { course_id: id, requested_by: req.user!.id });
 
     return res.json({ success: true, message: 'Đã xóa khóa học thành công.' });

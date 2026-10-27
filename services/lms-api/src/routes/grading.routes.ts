@@ -15,7 +15,7 @@ gradingRouter.get('/queue', authenticateToken, requireRole([Role.INSTRUCTOR, Rol
     const user = req.user!;
     const courseFilter = typeof req.query.course_id === 'string' && req.query.course_id ? req.query.course_id : null;
     const courses = await prisma.courses.findMany({
-      where: { status: { not: CourseStatus.DRAFT }, ...(user.role === Role.ADMIN ? {} : { instructor_id: user.id }) },
+      where: { status: { not: CourseStatus.DRAFT }, deleted_at: null, ...(user.role === Role.ADMIN ? {} : { instructor_id: user.id }) },
       select: { id: true, title: true, course_code: true },
       orderBy: { created_at: 'desc' },
     });

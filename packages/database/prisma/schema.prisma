@@ -283,6 +283,8 @@ model Users {
   last_login_at         DateTime?
   /// Tăng khi đặt lại mật khẩu / khóa / đổi vai trò: mọi JWT mang phiên bản cũ hết hiệu lực.
   token_version         Int       @default(0)
+  /// Xóa mềm: tài khoản bị xóa giữ lại lịch sử học tập/điểm, không đăng nhập được, ẩn khỏi danh sách.
+  deleted_at            DateTime?
   created_at            DateTime  @default(now())
   updated_at            DateTime  @updatedAt
 
@@ -411,8 +413,10 @@ model Courses {
   end_date      DateTime?
   created_at    DateTime      @default(now())
   updated_at    DateTime      @updatedAt
+  /// Xóa mềm: khóa bị xóa ẩn khỏi danh mục, giữ lại điểm và bài nộp của sinh viên.
+  deleted_at    DateTime?
 
-  instructor    Users         @relation("InstructorCourses", fields: [instructor_id], references: [id], onDelete: Cascade)
+  instructor    Users         @relation("InstructorCourses", fields: [instructor_id], references: [id], onDelete: Restrict)
   category      Categories    @relation(fields: [category_id], references: [id], onDelete: Restrict)
   lessons       Lessons[]
   enrollments   Enrollments[]

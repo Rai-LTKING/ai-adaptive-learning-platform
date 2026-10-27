@@ -54,8 +54,11 @@ async function loadAuthUser(id: string): Promise<AuthUser | null> {
       must_change_password: true,
       first_login_completed: true,
       token_version: true,
+      deleted_at: true,
     },
   });
+  // Tài khoản đã xóa (xóa mềm) coi như không tồn tại.
+  if (user?.deleted_at) return null;
   if (user) await setCache(authUserKey(id), user, AUTH_USER_TTL_SECONDS);
   return user;
 }

@@ -730,41 +730,15 @@ const deleteAssignmentHandler = async (req: AuthenticatedRequest, res: Response)
       return res.status(403).json({ success: false, message: 'Bạn không có quyền xóa bài tập của khóa học này.' });
     }
 
-    // 1. Delete linked calendar events
-    const calEvents = await prisma.calendar_Events.findMany({
-      where: { course_id: assignment.course_id },
-    });
-    const matchedCalEventIds = calEvents
-      .filter((e) => {
-        const meta = (e.metadata as any) || {};
-        return meta.assignment_id === id || (e.title && e.title.includes(assignment.title));
-      })
-      .map((e) => e.id);
+    // Chỉ xóa đúng dữ liệu gắn với bài tập này (theo id, không theo tiêu đề), tất cả trong một giao dịch.
+    await prisma.$transaction([
+      prisma.calendar_Events.deleteMany({ where: { course_id: assignment.course_id, metadata: { path: ['assignment_id'], equals: id } } }),
+      prisma.assessments.deleteMany({ where: { assignment_id: id } }),
+      prisma.assignment_Submissions.deleteMany({ where: { assignment_id: id } }),
+      prisma.assignments.delete({ where: { id } }),
+    ]);
 
-    if (matchedCalEventIds.length > 0) {
-      await prisma.calendar_Events.deleteMany({
-        where: { id: { in: matchedCalEventIds } },
-      });
-    }
-
-    // 2. Delete linked assessment in Gradebook
-    await prisma.assessments.deleteMany({
-      where: {
-        course_id: assignment.course_id,
-        OR: [
-          { assignment_id: id },
-          { title: assignment.title, type: 'ASSIGNMENT' },
-        ],
-      },
-    });
-
-    // 3. Delete submissions
-    await prisma.assignment_Submissions.deleteMany({ where: { assignment_id: id } });
-
-    // 4. Delete the assignment
-    await prisma.assignments.delete({ where: { id } });
-
-    return res.json({ success: true, message: 'Đã xóa bài tập và đồng bộ xóa khỏi Lịch học & Sổ điểm thành công.' });
+    return res.json({ success: true, message: 'Đã xóa bài tập.' });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }

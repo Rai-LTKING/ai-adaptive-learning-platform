@@ -46,18 +46,19 @@ calendarRouter.get('/events', authenticateToken, async (req: AuthenticatedReques
 
     if (user.role === Role.INSTRUCTOR) {
       eligibleCourses = await prisma.courses.findMany({
-        where: { instructor_id: user.id },
+        where: { instructor_id: user.id, deleted_at: null },
         select: { id: true, title: true, course_code: true },
         orderBy: { title: 'asc' },
       });
     } else if (user.role === Role.ADMIN) {
       eligibleCourses = await prisma.courses.findMany({
+        where: { deleted_at: null },
         select: { id: true, title: true, course_code: true },
         orderBy: { title: 'asc' },
       });
     } else {
       eligibleCourses = await prisma.courses.findMany({
-        where: { enrollments: { some: { user_id: user.id, status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] } } } },
+        where: { deleted_at: null, enrollments: { some: { user_id: user.id, status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] } } } },
         select: { id: true, title: true, course_code: true },
       });
     }

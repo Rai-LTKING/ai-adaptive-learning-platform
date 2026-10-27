@@ -41,8 +41,8 @@ export class CourseAccessError extends Error {
 }
 
 export async function loadCourseAccess(courseId: string, viewer: Viewer | null): Promise<{ course: CourseFacts; access: CourseAccess } | null> {
-  const course = await prisma.courses.findUnique({ where: { id: courseId }, select: { id: true, instructor_id: true, status: true, is_private: true } });
-  if (!course) return null;
+  const course = await prisma.courses.findUnique({ where: { id: courseId }, select: { id: true, instructor_id: true, status: true, is_private: true, deleted_at: true } });
+  if (!course || course.deleted_at) return null;
   const enrollment = viewer
     ? await prisma.enrollments.findFirst({ where: { course_id: courseId, user_id: viewer.id }, select: { status: true } })
     : null;

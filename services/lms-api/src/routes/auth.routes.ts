@@ -276,7 +276,7 @@ router.post('/login', async (req, res) => {
       return sendTooMany(res, blocked.retryAfterSeconds, `Đăng nhập sai quá nhiều lần. Thử lại sau ${retryMinutes(blocked.retryAfterSeconds)} phút.`);
     }
     const user: any = await prisma.users.findFirst({
-      where: lookup.where,
+      where: { AND: [lookup.where, { deleted_at: null }] },
       include: {
         student: true,
         instructor: true,
@@ -1107,7 +1107,7 @@ router.get('/admin/students', authenticateToken, requireRole([Role.ADMIN]), asyn
     const take = Number(limit) || 50;
     const skip = ((Number(page) || 1) - 1) * take;
 
-    const where: any = { role: Role.STUDENT };
+    const where: any = { role: Role.STUDENT, deleted_at: null };
     if (search) {
       const q = String(search).trim();
       where.OR = [
@@ -1433,6 +1433,7 @@ router.post('/refresh', async (req, res) => {
 router.get('/users', authenticateToken, requireRole([Role.ADMIN]), async (req, res) => {
   try {
     const users = await prisma.users.findMany({
+      where: { deleted_at: null },
       select: {
         id: true,
         email: true,
@@ -1712,8 +1713,18 @@ router.delete('/users/:id', authenticateToken, requireRole([Role.ADMIN]), async 
     }
 
     const targetUser = await prisma.users.findUnique({ where: { id } });
-    if (!targetUser) {
+    if (!targetUser || targetUser.deleted_at) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng này.' });
+    }
+
+    // Giảng viên còn khóa học: phải chuyển giao khóa cho giảng viên khác trước.
+    const activeCourses = await prisma.courses.count({ where: { instructor_id: id, deleted_at: null } });
+    if (activeCourses > 0) {
+      return res.status(409).json({
+        success: false,
+        code: 'HAS_COURSES',
+        message: `Tài khoản đang phụ trách ${activeCourses} khóa học. Chuyển giao khóa học trước khi xóa.`,
+      });
     }
 
     if (targetUser.email) {
@@ -1722,12 +1733,16 @@ router.delete('/users/:id', authenticateToken, requireRole([Role.ADMIN]), async 
       });
     }
 
+    // Xóa mềm: giữ điểm, bài nộp, lịch sử học; khóa đăng nhập và giải phóng email để dùng lại.
     await revokeSessions(id, 'ACCOUNT_DELETED');
-    await prisma.users.delete({ where: { id } });
+    await prisma.users.update({
+      where: { id },
+      data: { deleted_at: new Date(), is_locked: true, lock_reason: 'Tài khoản đã bị xóa.', email: null },
+    });
 
     return res.json({
       success: true,
-      message: `Đã xóa vĩnh viễn tài khoản "${targetUser.full_name}" khỏi hệ thống!`,
+      message: `Đã xóa tài khoản "${targetUser.full_name}".`,
     });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
