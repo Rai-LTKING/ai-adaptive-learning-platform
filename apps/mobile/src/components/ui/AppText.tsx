@@ -2,7 +2,7 @@ import { Children, type ReactNode } from 'react';
 import { Text, type TextProps } from 'react-native';
 import { typography, type TextVariant } from '@/theme/tokens';
 
-export type TextTone = 'fg' | 'fg2' | 'muted' | 'primary' | 'onPrimary' | 'onInk' | 'success' | 'warning' | 'danger' | 'cyan' | 'violet' | 'info' | 'white';
+export type TextTone = 'fg' | 'fg2' | 'muted' | 'primary' | 'onPrimary' | 'onInk' | 'success' | 'warning' | 'danger' | 'cyan' | 'violet' | 'info' | 'orange' | 'white';
 
 const TONE_CLASS: Record<TextTone, string> = {
   fg: 'text-fg',
@@ -19,6 +19,7 @@ const TONE_CLASS: Record<TextTone, string> = {
   danger: 'text-danger',
   cyan: 'text-cyan',
   violet: 'text-violet',
+  orange: 'text-orange',
 };
 
 /** Nhãn kiểu web: chữ hoa, giãn chữ (uppercase tracking-wider). */

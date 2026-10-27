@@ -7,12 +7,12 @@ import { errorMessage } from '@/lib/api/errors';
 import { dueLabel, dueUrgency, formatDateTime, formatScore } from '@/lib/format';
 import { integrityRuleText } from '@/lib/quiz-integrity';
 import { qk } from '@/lib/query-keys';
+import { ATTEMPT_STATUS_META, PASS_META } from '@/lib/semantics';
 import { quizzesService } from '@/services/quizzes';
 import { useAuth } from '@/stores/auth';
 import { useQuizDrafts } from '@/stores/quiz-draft';
 import { useTheme } from '@/theme/ThemeProvider';
 
-const STATUS_LABEL: Record<string, string> = { IN_PROGRESS: 'Đang làm', AUTO_GRADING: 'Đang chấm', PENDING_MANUAL: 'Chờ chấm tay', COMPLETED: 'Đã chấm', FAILED: 'Đang xử lý' };
 
 export default function QuizOverviewScreen() {
   const { id, courseId } = useLocalSearchParams<{ id: string; courseId?: string }>();
@@ -142,7 +142,7 @@ export default function QuizOverviewScreen() {
                       {index > 0 ? <Divider inset={16} /> : null}
                       <ListItem
                         title={`Lượt ${q.my_attempts.length - q.my_attempts.indexOf(attempt)} · ${formatDateTime(attempt.submitted_at ?? attempt.started_at)}`}
-                        subtitle={attempt.score != null ? `${formatScore(attempt.score)}/10 điểm · ${attempt.is_passed ? 'Đạt' : 'Chưa đạt'}` : STATUS_LABEL[attempt.status] ?? attempt.status}
+                        subtitle={attempt.score != null ? `${formatScore(attempt.score)}/10 điểm · ${PASS_META[attempt.is_passed ? 'passed' : 'failed'].label}` : ATTEMPT_STATUS_META[attempt.status as keyof typeof ATTEMPT_STATUS_META]?.label ?? attempt.status}
                         onPress={() => router.push(`/quiz/attempt/${attempt.id}?courseId=${courseId ?? q.course_id ?? ''}&quizId=${id}`)}
                       />
                     </View>

@@ -1,22 +1,14 @@
 /** Logic thuần cho khu vực giảng viên: nguy cơ, hàng đợi chấm, Speed Grader, can thiệp, tạo buổi học. */
+import { COURSE_STATUS_META as SHARED_COURSE_STATUS_META, RISK_META as SHARED_RISK_META, type Tone } from '@khoaluanlms/ui-semantics';
 import type { Assignment, CourseStatus, RiskLevel } from '@/types/domain';
 import type { InstructorCourseKpi, InterventionAction, StudentRiskRow, SubmissionRow } from '@/types/instructor';
 import { parseServerDate } from './format';
 
-export const COURSE_STATUS_META: Record<CourseStatus, { label: string; tone: 'success' | 'warning' | 'neutral' }> = {
-  PUBLISHED: { label: 'Đang mở', tone: 'success' },
-  DRAFT: { label: 'Bản nháp', tone: 'warning' },
-  ARCHIVED: { label: 'Lưu trữ', tone: 'neutral' },
-};
+export const COURSE_STATUS_META: Record<CourseStatus, { label: string; tone: Tone }> = SHARED_COURSE_STATUS_META;
 
 // ---------- Nguy cơ ----------
 
-export const RISK_META: Record<RiskLevel | 'NONE', { label: string; tone: 'danger' | 'warning' | 'success' | 'neutral'; rank: number }> = {
-  HIGH: { label: 'Nguy cơ cao', tone: 'danger', rank: 0 },
-  MEDIUM: { label: 'Nguy cơ trung bình', tone: 'warning', rank: 1 },
-  LOW: { label: 'Nguy cơ thấp', tone: 'success', rank: 2 },
-  NONE: { label: 'Chưa đủ dữ liệu', tone: 'neutral', rank: 3 },
-};
+export const RISK_META: Record<RiskLevel | 'NONE', { label: string; tone: Tone; rank: number }> = SHARED_RISK_META;
 
 export function riskOf(row: Pick<StudentRiskRow, 'metrics'>): RiskLevel | 'NONE' {
   return row.metrics?.risk_level ?? 'NONE';

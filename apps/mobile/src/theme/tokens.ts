@@ -32,6 +32,9 @@ export interface Palette {
   successSoft: string;
   warning: string;
   warningSoft: string;
+  /** Nộp muộn (phân biệt với "chưa nộp" màu warning). */
+  orange: string;
+  orangeSoft: string;
   danger: string;
   dangerSoft: string;
   overlay: string;
@@ -63,6 +66,8 @@ export const palettes: Record<ColorScheme, Palette> = {
     successSoft: '#ECFDF5',
     warning: '#D97706',
     warningSoft: '#FFFBEB',
+    orange: '#EA580C',
+    orangeSoft: '#FFF7ED',
     danger: '#DC2626',
     dangerSoft: '#FEF2F2',
     overlay: '#0F172A',
@@ -91,6 +96,8 @@ export const palettes: Record<ColorScheme, Palette> = {
     successSoft: '#052E25',
     warning: '#FBBF24',
     warningSoft: '#3A2A05',
+    orange: '#FB923C',
+    orangeSoft: '#431407',
     danger: '#F87171',
     dangerSoft: '#3B0A0A',
     overlay: '#000000',
@@ -127,6 +134,8 @@ export const CSS_VAR: Record<keyof Palette, string> = {
   successSoft: '--c-success-soft',
   warning: '--c-warning',
   warningSoft: '--c-warning-soft',
+  orange: '--c-orange',
+  orangeSoft: '--c-orange-soft',
   danger: '--c-danger',
   dangerSoft: '--c-danger-soft',
   overlay: '--c-overlay',

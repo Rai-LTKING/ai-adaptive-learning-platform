@@ -1,4 +1,5 @@
 import { lmsApi } from '@/lib/api/client';
+import { ASSIGNMENT_STATUS_META, type Tone } from '@khoaluanlms/ui-semantics';
 import { mapTranscriptCourse, type RawTranscriptCourse } from '@/lib/api-mappers';
 export { mapTranscriptCourse, type RawTranscriptCourse } from '@/lib/api-mappers';
 import { ApiError } from '@/lib/api/errors';
@@ -19,13 +20,7 @@ export function assignmentState(assignment: Pick<Assignment, 'due_date' | 'my_su
   return new Date(assignment.due_date).getTime() < now.getTime() ? 'missed' : 'todo';
 }
 
-export const ASSIGNMENT_STATE_META: Record<AssignmentState, { label: string; tone: 'neutral' | 'primary' | 'success' | 'warning' | 'danger' }> = {
-  todo: { label: 'Chưa nộp', tone: 'warning' },
-  submitted: { label: 'Đã nộp', tone: 'primary' },
-  late: { label: 'Nộp trễ', tone: 'warning' },
-  graded: { label: 'Đã chấm', tone: 'success' },
-  missed: { label: 'Quá hạn', tone: 'danger' },
-};
+export const ASSIGNMENT_STATE_META: Record<AssignmentState, { label: string; tone: Tone }> = ASSIGNMENT_STATUS_META;
 
 /** Điểm tổng kết theo trọng số (bỏ qua cột chưa có điểm, chuẩn hóa về thang 10). */
 export function weightedAverage(columns: { weight: number; max_score: number; score: number | null }[]): { average: number | null; coveredWeight: number } {

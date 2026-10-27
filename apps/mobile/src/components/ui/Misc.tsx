@@ -75,6 +75,7 @@ const SOFT: Partial<Record<keyof Palette, keyof Palette>> = {
   violet: 'violetSoft',
   success: 'successSoft',
   warning: 'warningSoft',
+  orange: 'orangeSoft',
   danger: 'dangerSoft',
 };
 

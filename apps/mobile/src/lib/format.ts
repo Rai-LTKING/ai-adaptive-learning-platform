@@ -1,4 +1,5 @@
 /** Định dạng thời gian/số theo tiếng Việt (hàm thuần, test được). */
+import { dueLabel as sharedDueLabel, dueUrgency as sharedDueUrgency } from '@khoaluanlms/ui-semantics';
 
 /** ai-service trả thời gian UTC không có hậu tố "Z" → coi là UTC. */
 export function parseServerDate(value: string | null | undefined): Date | null {
@@ -56,26 +57,12 @@ export type DueUrgency = 'overdue' | 'urgent' | 'soon' | 'later';
 
 /** Mức gấp của hạn chót: quá hạn · <24h · <72h · còn xa. */
 export function dueUrgency(due: string | null | undefined, now: Date = new Date()): DueUrgency {
-  const d = parseServerDate(due);
-  if (!d) return 'later';
-  const hours = (d.getTime() - now.getTime()) / 3_600_000;
-  if (hours < 0) return 'overdue';
-  if (hours < 24) return 'urgent';
-  if (hours < 72) return 'soon';
-  return 'later';
+  return sharedDueUrgency(parseServerDate(due), now);
 }
 
 /** "Còn 20 giờ", "Còn 3 ngày", "Quá hạn 2 ngày". */
 export function dueLabel(due: string | null | undefined, now: Date = new Date()): string {
-  const d = parseServerDate(due);
-  if (!d) return 'Không có hạn';
-  const ms = d.getTime() - now.getTime();
-  const abs = Math.abs(ms);
-  const minutes = Math.floor(abs / 60_000);
-  const hours = Math.floor(abs / 3_600_000);
-  const days = Math.floor(abs / 86_400_000);
-  const span = days >= 1 ? `${days} ngày` : hours >= 1 ? `${hours} giờ` : `${Math.max(1, minutes)} phút`;
-  return ms < 0 ? `Quá hạn ${span}` : `Còn ${span}`;
+  return sharedDueLabel(parseServerDate(due), now);
 }
 
 export function formatMinutes(total: number): string {

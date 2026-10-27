@@ -1,15 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, BookOpenCheck, ClipboardCheck, FileQuestion, LogIn, MessageSquare, ShieldAlert, ShieldCheck, ShieldQuestion, Video, type LucideIcon } from 'lucide-react-native';
+import { BookOpenCheck, ClipboardCheck, FileQuestion, LogIn, MessageSquare, Video, type LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppText, Avatar, Badge, Metric, PressableScale, ProgressBar, Select, Skeleton } from '@/components/ui';
 import { relativeTime } from '@/lib/format';
+import { iconOf, RISK_META as SHARED_RISK_META } from '@/lib/semantics';
 import { RISK_META, riskOf, topReasons } from '@/lib/instructor';
 import { qk } from '@/lib/query-keys';
 import { teachingService } from '@/services/instructor';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ActivityItem, StudentRiskRow } from '@/types/instructor';
 
-export const RISK_ICON: Record<keyof typeof RISK_META, LucideIcon> = { HIGH: ShieldAlert, MEDIUM: AlertTriangle, LOW: ShieldCheck, NONE: ShieldQuestion };
+export const RISK_ICON = Object.fromEntries((Object.keys(RISK_META) as (keyof typeof RISK_META)[]).map((level) => [level, iconOf(SHARED_RISK_META[level].icon)])) as Record<keyof typeof RISK_META, LucideIcon>;
 
 /** Nhãn mức nguy cơ: luôn có icon + chữ, không chỉ dựa vào màu. */
 export function RiskBadge({ row }: { row: Pick<StudentRiskRow, 'metrics'> }) {

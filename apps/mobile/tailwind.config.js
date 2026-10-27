@@ -31,6 +31,8 @@ module.exports = {
         'success-soft': token('--c-success-soft'),
         warning: token('--c-warning'),
         'warning-soft': token('--c-warning-soft'),
+        orange: token('--c-orange'),
+        'orange-soft': token('--c-orange-soft'),
         danger: token('--c-danger'),
         'danger-soft': token('--c-danger-soft'),
         overlay: token('--c-overlay'),

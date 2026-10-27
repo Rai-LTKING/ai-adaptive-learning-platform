@@ -1,3 +1,4 @@
+import { ROLE_META } from '@khoaluanlms/ui-semantics';
 import type { Role, User } from '@/types/auth';
 
 export type RoleGroup = '(student)' | '(instructor)' | '(admin)';
@@ -19,7 +20,7 @@ export function isPendingInstructor(user: Pick<User, 'role' | 'instructor_status
 }
 
 export const ROLE_LABEL: Record<Role, string> = {
-  STUDENT: 'Sinh viên',
-  INSTRUCTOR: 'Giảng viên',
-  ADMIN: 'Quản trị viên',
+  STUDENT: ROLE_META.STUDENT.label,
+  INSTRUCTOR: ROLE_META.INSTRUCTOR.label,
+  ADMIN: ROLE_META.ADMIN.label,
 };

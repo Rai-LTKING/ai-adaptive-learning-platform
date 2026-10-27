@@ -1,17 +1,25 @@
-import { ClipboardList, FileQuestion, Video, CalendarClock, type LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import { CALENDAR_EVENT_META, iconOf, toneColor } from '@/lib/semantics';
 import { AppText, Badge, PressableScale } from '@/components/ui';
 import { dueLabel, dueUrgency, formatTime, parseServerDate, weekdayShort } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, type Palette } from '@/theme/tokens';
 import type { CalendarEvent, CalendarEventType } from '@/types/domain';
 
-export const EVENT_META: Record<CalendarEventType, { label: string; icon: LucideIcon; tone: keyof Palette }> = {
-  CLASS_SESSION: { label: 'Buổi học', icon: Video, tone: 'cyan' },
-  ASSIGNMENT_DEADLINE: { label: 'Hạn bài tập', icon: ClipboardList, tone: 'warning' },
-  QUIZ_DEADLINE: { label: 'Hạn kiểm tra', icon: FileQuestion, tone: 'danger' },
-  COURSE_EVENT: { label: 'Sự kiện', icon: CalendarClock, tone: 'primary' },
-};
+type EventMeta = { label: string; icon: LucideIcon; tone: keyof Palette };
+
+export const EVENT_META = Object.fromEntries(
+  (Object.keys(CALENDAR_EVENT_META) as CalendarEventType[]).map((type) => {
+    const meta = CALENDAR_EVENT_META[type];
+    return [type, { label: meta.label, icon: iconOf(meta.icon), tone: toneColor(meta.tone) }];
+  }),
+) as Record<CalendarEventType, EventMeta>;
+
+/** Loại sự kiện lạ hiển thị như sự kiện khóa học thay vì làm vỡ màn. */
+export function eventMeta(type: string | null | undefined): EventMeta {
+  return EVENT_META[type as CalendarEventType] ?? EVENT_META.COURSE_EVENT;
+}
 
 /** Route mở khi chạm sự kiện lịch. */
 export function eventHref(event: Pick<CalendarEvent, 'event_type' | 'assignment_id' | 'quiz_id' | 'course_id' | 'meeting_url'>): string {
@@ -25,7 +33,7 @@ export function eventHref(event: Pick<CalendarEvent, 'event_type' | 'assignment_
 export function AgendaRow({ event, onPress, variant = 'card' }: { event: CalendarEvent; onPress: () => void; variant?: 'card' | 'row' }) {
   const { colors } = useTheme();
   const start = parseServerDate(event.start_time) ?? new Date();
-  const meta = EVENT_META[event.event_type];
+  const meta = eventMeta(event.event_type);
   const Icon = meta.icon;
   const isDeadline = event.event_type === 'ASSIGNMENT_DEADLINE' || event.event_type === 'QUIZ_DEADLINE';
   const urgency = isDeadline ? dueUrgency(event.start_time) : 'later';

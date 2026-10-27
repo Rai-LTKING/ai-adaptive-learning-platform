@@ -1,4 +1,5 @@
 /** Logic thuần cho chat, Kanban, bình chọn và phòng họp — test được, không phụ thuộc UI. */
+import { TASK_PRIORITY_META, TASK_STATUS_META, TASK_STATUS_ORDER, type Tone } from '@khoaluanlms/ui-semantics';
 import type { ChatMessage, Conversation, Poll, TaskPriority, TaskStatus, WorkspaceTask } from '@/types/collab';
 import { formatDate, isSameDay, parseServerDate } from './format';
 
@@ -127,19 +128,9 @@ export function typingLabel(names: string[]): string | null {
 
 // ---------- Kanban ----------
 
-export const TASK_COLUMNS: { status: TaskStatus; label: string; tone: 'muted' | 'primary' | 'warning' | 'success' }[] = [
-  { status: 'TODO', label: 'Cần làm', tone: 'muted' },
-  { status: 'IN_PROGRESS', label: 'Đang làm', tone: 'primary' },
-  { status: 'REVIEW', label: 'Chờ duyệt', tone: 'warning' },
-  { status: 'DONE', label: 'Hoàn thành', tone: 'success' },
-];
+export const TASK_COLUMNS: { status: TaskStatus; label: string; tone: Tone }[] = TASK_STATUS_ORDER.map((status) => ({ status, label: TASK_STATUS_META[status].label, tone: TASK_STATUS_META[status].tone }));
 
-export const PRIORITY_META: Record<TaskPriority, { label: string; tone: 'neutral' | 'primary' | 'warning' | 'danger' }> = {
-  LOW: { label: 'Thấp', tone: 'neutral' },
-  MEDIUM: { label: 'Vừa', tone: 'primary' },
-  HIGH: { label: 'Cao', tone: 'warning' },
-  URGENT: { label: 'Khẩn', tone: 'danger' },
-};
+export const PRIORITY_META: Record<TaskPriority, { label: string; tone: Tone }> = TASK_PRIORITY_META;
 
 const PRIORITY_RANK: Record<TaskPriority, number> = { URGENT: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
 

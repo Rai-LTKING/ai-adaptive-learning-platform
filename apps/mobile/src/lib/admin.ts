@@ -1,14 +1,15 @@
 /** Logic thuần khu vực quản trị: lọc người dùng, trạng thái tài khoản, thống kê AI, sức khỏe dịch vụ. */
+import { ACCOUNT_STATUS_META, type Tone } from '@khoaluanlms/ui-semantics';
 import type { Role } from '@/types/auth';
 import type { AdminUser, AiLimits, AiStats } from '@/types/admin';
 
 export type UserStatus = 'ACTIVE' | 'LOCKED' | 'PENDING' | 'REJECTED';
 
-export const USER_STATUS_META: Record<UserStatus, { label: string; tone: 'success' | 'danger' | 'warning' | 'neutral' }> = {
-  ACTIVE: { label: 'Hoạt động', tone: 'success' },
-  LOCKED: { label: 'Đã khóa', tone: 'danger' },
-  PENDING: { label: 'Chờ duyệt', tone: 'warning' },
-  REJECTED: { label: 'Bị từ chối', tone: 'neutral' },
+export const USER_STATUS_META: Record<UserStatus, { label: string; tone: Tone }> = {
+  ACTIVE: ACCOUNT_STATUS_META.ACTIVE,
+  LOCKED: ACCOUNT_STATUS_META.LOCKED,
+  PENDING: ACCOUNT_STATUS_META.PENDING,
+  REJECTED: ACCOUNT_STATUS_META.REJECTED,
 };
 
 export function userStatus(user: Pick<AdminUser, 'is_locked' | 'role' | 'instructor_status'>): UserStatus {

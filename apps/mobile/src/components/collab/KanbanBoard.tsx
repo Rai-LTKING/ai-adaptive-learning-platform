@@ -1,4 +1,5 @@
 import { ArrowRightLeft, CalendarClock, Plus, Trash2 } from 'lucide-react-native';
+import { toneColor } from '@/lib/semantics';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { AppButton, AppInput, AppText, Avatar, Badge, BottomSheet, Chip, ChipRow, ConfirmSheet, Divider, ListItem, PressableScale, Select } from '@/components/ui';
@@ -106,7 +107,7 @@ export function KanbanBoard({
         {TASK_COLUMNS.map((column) => (
           <View key={column.status} style={{ width: columnWidth }} className="gap-2 rounded-card bg-surface/60 p-2" accessibilityLabel={`Cột ${column.label}, ${groups[column.status].length} công việc`}>
             <View className="flex-row items-center gap-2 px-1 py-1">
-              <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colors[column.tone] }} />
+              <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colors[toneColor(column.tone)] }} />
               <AppText variant="h2" className="flex-1">
                 {column.label}
               </AppText>
@@ -139,7 +140,7 @@ export function KanbanBoard({
               {i ? <Divider inset={68} /> : null}
               <ListItem
                 icon={ArrowRightLeft}
-                iconTone={column.tone === 'muted' ? 'primary' : column.tone}
+                iconTone={column.tone === 'neutral' ? 'primary' : toneColor(column.tone)}
                 title={column.label}
                 meta={moving?.status === column.status ? 'Hiện tại' : undefined}
                 onPress={() => {

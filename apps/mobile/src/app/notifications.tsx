@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePollInterval } from '@/hooks/usePolling';
 import { useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
-import { Award, Bell, BellOff, BookOpen, CalendarClock, CheckCheck, ClipboardList, HeartHandshake, MessageSquare, Trash2, Users, Video, type LucideIcon } from 'lucide-react-native';
+import { Bell, BellOff, CheckCheck, Trash2, type LucideIcon } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, SectionList, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
@@ -10,6 +10,7 @@ import { AppText, EmptyState, ErrorState, IconButton, Screen, Select, SkeletonLi
 import { errorMessage } from '@/lib/api/errors';
 import { resolveDeepLink } from '@/lib/deep-link';
 import { relativeTime } from '@/lib/format';
+import { iconOf, notificationMeta, toneColor } from '@/lib/semantics';
 import { groupByDay } from '@/lib/notification-groups';
 import { qk } from '@/lib/query-keys';
 import { notificationsService } from '@/services/engagement';
@@ -28,19 +29,11 @@ const FILTERS: { value: Filter; label: string; types?: NotificationType[] }[] = 
   { value: 'social', label: 'Nhóm & tin nhắn', types: ['WORKSPACE_INVITE', 'WORKSPACE_JOIN_REQUEST', 'WORKSPACE_MEMBER_APPROVED', 'TASK_ASSIGNED', 'MESSAGE_MENTION', 'MEETING_STARTED'] },
 ];
 
-const TYPE_ICON: Partial<Record<NotificationType, { icon: LucideIcon; tone: keyof Palette }>> = {
-  REMINDER: { icon: HeartHandshake, tone: 'violet' },
-  ASSIGNMENT_GRADED: { icon: Award, tone: 'success' },
-  ASSIGNMENT_SUBMITTED: { icon: ClipboardList, tone: 'primary' },
-  ASSIGNMENT_DUE: { icon: ClipboardList, tone: 'warning' },
-  CLASS_SESSION_REMINDER: { icon: CalendarClock, tone: 'cyan' },
-  CLASS: { icon: CalendarClock, tone: 'cyan' },
-  QUIZ_AVAILABLE: { icon: BookOpen, tone: 'primary' },
-  COURSE_ENROLLMENT: { icon: BookOpen, tone: 'primary' },
-  TASK_ASSIGNED: { icon: Users, tone: 'violet' },
-  MEETING_STARTED: { icon: Video, tone: 'cyan' },
-  MESSAGE_MENTION: { icon: MessageSquare, tone: 'primary' },
-};
+/** Icon & tông theo loại thông báo (bảng chung với web). */
+function typeMeta(type: string): { icon: LucideIcon; tone: keyof Palette } {
+  const meta = notificationMeta(type);
+  return { icon: iconOf(meta.icon), tone: toneColor(meta.tone) };
+}
 
 export default function NotificationsScreen() {
   const router = useRouter();
@@ -113,7 +106,7 @@ export default function NotificationsScreen() {
             </AppText>
           )}
           renderItem={({ item }) => {
-            const meta = TYPE_ICON[item.type] ?? { icon: Bell, tone: 'primary' as const };
+            const meta = typeMeta(item.type);
             const Icon = meta.icon;
             return (
               <Swipeable

@@ -4,7 +4,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, type Palette } from '@/theme/tokens';
 import { AppText, type TextTone } from './AppText';
 
-export type BadgeTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'cyan' | 'info' | 'violet';
+export type BadgeTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'cyan' | 'info' | 'violet' | 'orange';
 
 const TONES: Record<BadgeTone, { box: string; text: TextTone; icon: keyof Palette }> = {
   neutral: { box: 'bg-subtle', text: 'fg2', icon: 'fg2' },
@@ -15,6 +15,7 @@ const TONES: Record<BadgeTone, { box: string; text: TextTone; icon: keyof Palett
   cyan: { box: 'bg-cyan-soft', text: 'cyan', icon: 'cyan' },
   info: { box: 'bg-info-soft', text: 'info', icon: 'info' },
   violet: { box: 'bg-violet-soft', text: 'violet', icon: 'violet' },
+  orange: { box: 'bg-orange-soft', text: 'orange', icon: 'orange' },
 };
 
 /** Nhãn trạng thái kiểu web: chữ hoa, rất đậm, giãn chữ. */

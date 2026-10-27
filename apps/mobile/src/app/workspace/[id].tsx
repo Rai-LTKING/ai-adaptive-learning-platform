@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { WORKSPACE_ROLE_META, type Tone } from '@khoaluanlms/ui-semantics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BarChart3, ExternalLink, FileText, MessageCircle, Plus, Video } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -21,12 +22,7 @@ import type { Poll, TaskStatus, WorkspaceDetail, WorkspaceRole, WorkspaceTask } 
 
 type Tab = 'chat' | 'kanban' | 'members' | 'polls' | 'docs';
 
-const ROLE_META: Record<WorkspaceRole, { label: string; tone: 'primary' | 'cyan' | 'success' | 'neutral' }> = {
-  OWNER: { label: 'Trưởng nhóm', tone: 'primary' },
-  DEPUTY: { label: 'Nhóm phó', tone: 'cyan' },
-  MENTOR: { label: 'Giảng viên', tone: 'success' },
-  MEMBER: { label: 'Thành viên', tone: 'neutral' },
-};
+const ROLE_META: Record<WorkspaceRole, { label: string; tone: Tone }> = WORKSPACE_ROLE_META;
 
 export default function WorkspaceScreen() {
   const { id, tab: tabParam } = useLocalSearchParams<{ id: string; tab?: Tab }>();

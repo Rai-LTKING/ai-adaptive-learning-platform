@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ATTEMPT_STATUS_META, type Tone } from '@khoaluanlms/ui-semantics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CheckCircle2, ChevronDown, ChevronUp, FileText, FileQuestion, MonitorX } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
@@ -18,12 +19,7 @@ import type { ReviewAnswer, ReviewAttempt } from '@/types/instructor';
 
 type Filter = 'pending' | 'all';
 
-const STATUS_META: Record<ReviewAttempt['status'], { label: string; tone: 'warning' | 'success' | 'danger' | 'primary' }> = {
-  PENDING_MANUAL: { label: 'Chờ chấm tay', tone: 'warning' },
-  AUTO_GRADING: { label: 'Đang chấm tự động', tone: 'primary' },
-  FAILED: { label: 'Chấm lỗi', tone: 'danger' },
-  COMPLETED: { label: 'Đã có điểm', tone: 'success' },
-};
+const STATUS_META: Record<ReviewAttempt['status'], { label: string; tone: Tone }> = ATTEMPT_STATUS_META;
 
 /** Chấm câu tự luận / nộp tệp theo từng câu (`PATCH .../answers/:answerId/grade`). */
 export default function QuizGradingScreen() {
