@@ -451,7 +451,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
               : isSubmitted
               ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-500/10'
               : 'bg-rose-600 hover:bg-rose-700 text-white shadow-rose-500/10'
-          } font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 ${isMini ? 'text-[11px]' : 'text-xs'}`}
+          } font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 ${isMini ? 'text-xs' : 'text-xs'}`}
         >
           <HelpCircle className="w-3.5 h-3.5" />
           {isInstructorOrAdmin
@@ -487,7 +487,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
               : isSubmitted
               ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-500/10'
               : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/10'
-          } font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 ${isMini ? 'text-[11px]' : 'text-xs'}`}
+          } font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 ${isMini ? 'text-xs' : 'text-xs'}`}
         >
           <FileCheck className="w-3.5 h-3.5" />
           {isInstructorOrAdmin
@@ -507,7 +507,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
           href={meetingUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className={`px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 ${isMini ? 'text-[11px]' : 'text-xs'}`}
+          className={`px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 ${isMini ? 'text-xs' : 'text-xs'}`}
         >
           <Video className="w-3.5 h-3.5" />
           Vào Lớp Trực Tuyến
@@ -519,7 +519,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
       return (
         <a
           href={`/courses/${evCourseId}`}
-          className={`px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 ${isMini ? 'text-[11px]' : 'text-xs'}`}
+          className={`px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 ${isMini ? 'text-xs' : 'text-xs'}`}
         >
           Trang Khóa Học
         </a>
@@ -649,7 +649,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
-                <span className="px-3 text-xs font-black text-slate-800 tracking-wide">
+                <span className="px-3 text-xs font-bold text-slate-800 tracking-wide">
                   Tháng {currentMonth} / {currentYear}
                 </span>
                 <button
@@ -676,7 +676,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
           {/* Course filter if not locked */}
           {!courseId && courses.length > 0 && (
             <div className="flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
-              <Filter className="w-3.5 h-3.5 text-slate-400" />
+              <Filter className="w-3.5 h-3.5 text-slate-500" />
               <select
                 value={selectedCourseFilter}
                 onChange={(e) => setSelectedCourseFilter(e.target.value)}
@@ -769,7 +769,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
 
             {/* Search Input */}
             <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
@@ -782,7 +782,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
 
           {/* Grouped Events List */}
           {loading ? (
-            <div className="py-24 flex flex-col items-center justify-center text-slate-400 gap-2 bg-white rounded-3xl border border-slate-200/80">
+            <div className="py-24 flex flex-col items-center justify-center text-slate-500 gap-2 bg-white rounded-3xl border border-slate-200/80">
               <div className="w-8 h-8 border-2 border-brand-600 border-t-transparent rounded-full animate-spin" />
               <span className="text-xs font-semibold">Đang tải danh sách lịch học...</span>
             </div>
@@ -790,7 +790,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
             <div className="py-16 text-center bg-white rounded-3xl border border-dashed border-slate-200 space-y-2">
               <CalendarDays className="w-10 h-10 text-slate-300 mx-auto" />
               <p className="text-sm font-bold text-slate-700">Không có lịch học hoặc hoạt động nào phù hợp.</p>
-              <p className="text-xs text-slate-400">Hãy thử đổi bộ lọc hoặc thêm lịch học trực tuyến mới.</p>
+              <p className="text-xs text-slate-500">Hãy thử đổi bộ lọc hoặc thêm lịch học trực tuyến mới.</p>
             </div>
           ) : (
             <div className="space-y-6">
@@ -799,7 +799,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                   {/* Date Header */}
                   <div className="flex items-center gap-3">
                     <span
-                      className={`text-xs font-black px-3.5 py-1.5 rounded-xl flex items-center gap-1.5 shadow-2xs ${
+                      className={`text-xs font-bold px-3.5 py-1.5 rounded-xl flex items-center gap-1.5 shadow-2xs ${
                         group.isToday
                           ? 'bg-brand-600 text-white shadow-brand-500/20'
                           : 'bg-slate-200/80 text-slate-800'
@@ -808,12 +808,12 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                       <CalendarDays className="w-3.5 h-3.5" />
                       {group.dateLabel}
                       {group.isToday && (
-                        <span className="text-[10px] uppercase font-black tracking-wider bg-white/20 px-1.5 py-0.5 rounded-md ml-1">
+                        <span className="text-xs font-bold bg-white/20 px-1.5 py-0.5 rounded-md ml-1">
                           Hôm nay
                         </span>
                       )}
                     </span>
-                    <span className="text-xs font-bold text-slate-400">({group.events.length} hoạt động)</span>
+                    <span className="text-xs font-bold text-slate-500">({group.events.length} hoạt động)</span>
                     <div className="h-px flex-1 bg-slate-200/80" />
                   </div>
 
@@ -840,11 +840,11 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                             </div>
                             <div className="space-y-1.5">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${cfg.badge}`}>
+                                <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${cfg.badge}`}>
                                   {cfg.label}
                                 </span>
                                 <span className="text-xs font-bold text-slate-600 flex items-center gap-1">
-                                  <Clock className="w-3.5 h-3.5 text-slate-400" />
+                                  <Clock className="w-3.5 h-3.5 text-slate-500" />
                                   {timeString}
                                 </span>
                                 {ev.course_title && (
@@ -853,7 +853,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                                   </span>
                                 )}
                               </div>
-                              <h4 className="text-sm font-black text-slate-900">{ev.title}</h4>
+                              <h4 className="text-sm font-bold text-slate-900">{ev.title}</h4>
                               {ev.description && (
                                 <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">{ev.description}</p>
                               )}
@@ -873,7 +873,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                               <button
                                 type="button"
                                 onClick={() => handleDeleteEvent(ev.id)}
-                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors border border-transparent hover:border-rose-200"
+                                className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors border border-transparent hover:border-rose-200"
                                 title="Xóa lịch này"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -902,7 +902,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                 {WEEKDAYS.map((wd, idx) => (
                   <div
                     key={wd}
-                    className={`text-xs font-bold uppercase tracking-wider ${
+                    className={`text-xs font-bold ${
                       idx >= 5 ? 'text-amber-600' : 'text-slate-500'
                     }`}
                   >
@@ -913,7 +913,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
 
               {/* Days Grid */}
               {loading ? (
-                <div className="py-32 flex flex-col items-center justify-center text-slate-400 gap-2">
+                <div className="py-32 flex flex-col items-center justify-center text-slate-500 gap-2">
                   <div className="w-8 h-8 border-2 border-brand-600 border-t-transparent rounded-full animate-spin" />
                   <span className="text-xs font-semibold">Đang cập nhật lịch học...</span>
                 </div>
@@ -941,21 +941,21 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                         {/* Day number */}
                         <div className="flex items-center justify-between mb-1">
                           <span
-                            className={`text-xs font-black inline-flex items-center justify-center w-6 h-6 rounded-lg ${
+                            className={`text-xs font-bold inline-flex items-center justify-center w-6 h-6 rounded-lg ${
                               isToday
                                 ? 'bg-brand-600 text-white shadow-sm shadow-brand-500/30'
                                 : isSelected
                                 ? 'bg-slate-900 text-white shadow-xs'
                                 : dayObj.isCurrentMonth
                                 ? 'text-slate-700'
-                                : 'text-slate-400'
+                                : 'text-slate-500'
                             }`}
                           >
                             {dayObj.dayNumber}
                           </span>
 
                           {dayEvents.length > 0 && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200/60">
+                            <span className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200/60">
                               {dayEvents.length}
                             </span>
                           )}
@@ -974,7 +974,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                                   e.stopPropagation();
                                   openEvent(ev);
                                 }}
-                                className={`w-full text-left px-2 py-1 rounded-lg border text-[11px] font-bold transition-all truncate flex items-center gap-1.5 ${cfg.bg} ${cfg.text} ${cfg.border} shadow-2xs`}
+                                className={`w-full text-left px-2 py-1 rounded-lg border text-xs font-bold transition-all truncate flex items-center gap-1.5 ${cfg.bg} ${cfg.text} ${cfg.border} shadow-2xs`}
                                 title={ev.title}
                               >
                                 <IconComponent className="w-3 h-3 flex-shrink-0" />
@@ -989,7 +989,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                                 e.stopPropagation();
                                 setSelectedDayKey(dayObj.dateString);
                               }}
-                              className="text-left text-[10px] font-bold text-slate-500 hover:text-brand-600 px-1"
+                              className="text-left text-xs font-bold text-slate-500 hover:text-brand-600 px-1"
                             >
                               +{dayEvents.length - 2} sự kiện khác
                             </button>
@@ -1018,7 +1018,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
             {/* Selected Day Agenda Section */}
             <div className="mt-6 pt-5 border-t border-slate-100 space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                <h4 className="text-xs font-bold text-slate-800 flex items-center gap-2">
                   <CalendarDays className="w-4 h-4 text-brand-600" />
                   Lịch học & hoạt động ngày {(() => {
                     const parts = selectedDayKey.split('-');
@@ -1061,16 +1061,16 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                           </div>
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className={`text-[10px] font-bold px-2 py-0.2 rounded-md ${cfg.badge}`}>
+                              <span className={`text-xs font-bold px-2 py-0.2 rounded-md ${cfg.badge}`}>
                                 {cfg.label}
                               </span>
                               <span className="text-xs font-bold text-slate-500">
                                 {timeFormatted}
                               </span>
                             </div>
-                            <h5 className="text-xs font-black text-slate-900 mt-0.5">{ev.title}</h5>
+                            <h5 className="text-xs font-bold text-slate-900 mt-0.5">{ev.title}</h5>
                             {ev.description && (
-                              <p className="text-[11px] text-slate-600 line-clamp-1 mt-0.5">{ev.description}</p>
+                              <p className="text-xs text-slate-600 line-clamp-1 mt-0.5">{ev.description}</p>
                             )}
                           </div>
                         </div>
@@ -1097,17 +1097,17 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
           <div className="space-y-6">
             <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Clock className="w-4 h-4 text-brand-600" />
                   Sự Kiện Sắp Tới
                 </h3>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-brand-50 text-brand-700">
+                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-brand-50 text-brand-700">
                   {upcomingEvents.length}
                 </span>
               </div>
 
               {upcomingEvents.length === 0 ? (
-                <div className="py-10 text-center text-xs text-slate-400 font-medium">
+                <div className="py-10 text-center text-xs text-slate-500 font-medium">
                   Không có sự kiện hoặc hạn nộp nào sắp tới.
                 </div>
               ) : (
@@ -1127,14 +1127,14 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                         className={`p-3 rounded-2xl border transition-all cursor-pointer hover:shadow-sm ${cfg.bg} ${cfg.border}`}
                       >
                         <div className="flex items-center justify-between gap-2 mb-1.5">
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${cfg.badge}`}>
+                          <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${cfg.badge}`}>
                             {cfg.label}
                           </span>
-                          <span className="text-[11px] font-bold text-slate-500">{timeFormatted}</span>
+                          <span className="text-xs font-bold text-slate-500">{timeFormatted}</span>
                         </div>
                         <h4 className="text-xs font-bold text-slate-900 line-clamp-1">{ev.title}</h4>
                         {ev.course_title && (
-                          <p className="text-[10px] text-slate-500 mt-1 line-clamp-1">{ev.course_title}</p>
+                          <p className="text-xs text-slate-500 mt-1 line-clamp-1">{ev.course_title}</p>
                         )}
                       </div>
                     );
@@ -1148,7 +1148,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
               <div className="w-10 h-10 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20">
                 <Video className="w-5 h-5 text-indigo-200" />
               </div>
-              <h4 className="text-sm font-black">Lớp Học Trực Tuyến Tương Tác</h4>
+              <h4 className="text-sm font-bold">Lớp Học Trực Tuyến Tương Tác</h4>
               <p className="text-xs text-indigo-200 leading-relaxed">
                 Tích hợp phòng học video tương tác Jitsi Meet trực tiếp từ lịch học, kèm bảng trắng cộng tác và điểm danh tự động.
               </p>
@@ -1177,18 +1177,18 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                 </div>
                 <div>
                   <span
-                    className={`inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                    className={`inline-block text-xs font-bold px-2.5 py-0.5 rounded-full ${
                       EVENT_CONFIG[activeEvent.event_type]?.badge
                     } mb-1`}
                   >
                     {EVENT_CONFIG[activeEvent.event_type]?.label}
                   </span>
-                  <h3 className="text-base font-black text-slate-900 leading-snug">{activeEvent.title}</h3>
+                  <h3 className="text-base font-bold text-slate-900 leading-snug">{activeEvent.title}</h3>
                 </div>
               </div>
               <button
                 onClick={() => setActiveEvent(null)}
-                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100 transition-colors"
+                className="text-slate-500 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1233,13 +1233,13 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                 <div className="flex justify-between items-center py-1 border-t border-slate-200/60 pt-2">
                   <span className="font-semibold text-slate-500">Trạng thái nộp bài:</span>
                   {activeEvent.metadata?.is_submitted || (activeEvent.metadata?.submission_status && activeEvent.metadata?.submission_status !== 'NOT_SUBMITTED') ? (
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-blue-100 text-blue-800 border border-blue-200 flex items-center gap-1">
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-200 flex items-center gap-1">
                       <CheckCircle2 className="w-3 h-3 text-blue-600" />
                       Đã nộp bài
                       {activeEvent.metadata?.score !== null && activeEvent.metadata?.score !== undefined && ` • Điểm: ${activeEvent.metadata.score}đ`}
                     </span>
                   ) : (
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
                       Chưa nộp bài
                     </span>
                   )}
@@ -1250,7 +1250,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
             {/* Description */}
             {activeEvent.description && (
               <div className="space-y-1">
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Mô tả chi tiết</p>
+                <p className="text-xs font-bold text-slate-500">Mô tả chi tiết</p>
                 <p className="text-xs text-slate-700 bg-slate-50/60 p-3 rounded-xl border border-slate-100 leading-relaxed whitespace-pre-line">
                   {activeEvent.description}
                 </p>
@@ -1297,13 +1297,13 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                   <CalendarIcon className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-slate-900">Tạo Lịch Học / Sự Kiện Mới</h3>
+                  <h3 className="text-base font-bold text-slate-900">Tạo Lịch Học / Sự Kiện Mới</h3>
                   <p className="text-xs text-slate-500">Thêm buổi học trực tuyến hoặc lịch hẹn cho học viên</p>
                 </div>
               </div>
               <button
                 onClick={() => setShowCreateModal(false)}
-                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100"
+                className="text-slate-500 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1402,7 +1402,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                         const roomCode = `LMS-${(newEventCourseId || 'online').slice(0, 6)}-${Math.floor(1000 + Math.random() * 9000)}`;
                         setNewEventMeetingUrl(`https://meet.jit.si/${roomCode}`);
                       }}
-                      className="text-[11px] font-bold text-brand-600 hover:text-brand-700 hover:underline flex items-center gap-1 cursor-pointer"
+                      className="text-xs font-bold text-brand-600 hover:text-brand-700 hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       <Sparkles className="w-3 h-3 text-amber-500" />
                       Tự động tạo link phòng học Jitsi

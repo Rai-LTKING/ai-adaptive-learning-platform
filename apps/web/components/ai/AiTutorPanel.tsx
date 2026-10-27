@@ -345,13 +345,13 @@ export default function AiTutorPanel({
               id={`tutor-src-${key}`}
               type="button"
               onClick={() => openSource(source)}
-              className={`w-full text-left p-2 rounded-xl border text-[11px] transition-colors ${
+              className={`w-full text-left p-2 rounded-xl border text-xs transition-colors ${
                 highlight === key ? 'border-violet-400 bg-violet-50' : 'border-slate-200 bg-white hover:bg-slate-50'
               }`}
             >
               <span className="flex items-center gap-1.5 font-bold text-slate-700">
-                <span className="w-4 h-4 shrink-0 rounded bg-violet-100 text-violet-700 text-[10px] font-black flex items-center justify-center">{source.n}</span>
-                {source.source_type === 'MATERIAL' ? <FileText className="w-3.5 h-3.5 shrink-0 text-slate-400" /> : <BookOpen className="w-3.5 h-3.5 shrink-0 text-slate-400" />}
+                <span className="w-4 h-4 shrink-0 rounded bg-violet-100 text-violet-700 text-xs font-bold flex items-center justify-center">{source.n}</span>
+                {source.source_type === 'MATERIAL' ? <FileText className="w-3.5 h-3.5 shrink-0 text-slate-500" /> : <BookOpen className="w-3.5 h-3.5 shrink-0 text-slate-500" />}
                 <span className="truncate">{labels[source.n]}</span>
               </span>
               {(isOpen || highlight === key) && <span className="block mt-1 text-slate-500 line-clamp-3">{source.snippet}</span>}
@@ -359,7 +359,7 @@ export default function AiTutorPanel({
           );
         })}
         {message.sources.length > cited.length && (
-          <button type="button" onClick={() => setExpanded((s) => ({ ...s, [message.id]: !isOpen }))} className="text-[11px] font-bold text-violet-700 hover:underline">
+          <button type="button" onClick={() => setExpanded((s) => ({ ...s, [message.id]: !isOpen }))} className="text-xs font-bold text-violet-700 hover:underline">
             {isOpen ? 'Thu gọn nguồn' : cited.length ? `Xem thêm ${message.sources.length - cited.length} nguồn liên quan` : `Xem ${message.sources.length} nguồn liên quan`}
           </button>
         )}
@@ -376,7 +376,7 @@ export default function AiTutorPanel({
         <div className="w-7 h-7 shrink-0 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center"><Bot className="w-4 h-4" /></div>
         <div className="min-w-0 flex-1">
           {message.mode === 'HINT' && (
-            <p className="mb-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex gap-1.5">
+            <p className="mb-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex gap-1.5">
               <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               <span>
                 Chế độ gợi ý: câu hỏi giống đề {message.hintAssignment ? <strong>{message.hintAssignment}</strong> : 'một bài tập'} chưa tới hạn nộp, nên AI chỉ gợi ý hướng làm.
@@ -384,14 +384,14 @@ export default function AiTutorPanel({
             </p>
           )}
           <div className={`px-3 py-2.5 rounded-2xl rounded-tl-md ${message.mode === 'NO_SOURCE' ? 'bg-slate-100' : 'bg-white border border-slate-200'}`}>
-            {message.mode === 'NO_SOURCE' && <SearchX className="w-4 h-4 text-slate-400 mb-1" />}
+            {message.mode === 'NO_SOURCE' && <SearchX className="w-4 h-4 text-slate-500 mb-1" />}
             {message.status === 'STREAMING' ? (
               <p className="text-xs text-slate-500 flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> AI Tutor đang trả lời câu hỏi này...</p>
             ) : message.message ? (
               <AiMarkdown text={message.message} citations={citations} onCite={(n) => showSource(message.id, n)} />
             ) : null}
             {failed && (
-              <p className="mt-1.5 text-[11px] text-rose-700 flex items-center gap-1.5">
+              <p className="mt-1.5 text-xs text-rose-700 flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5" /> Câu trả lời bị gián đoạn.
                 {retryQuestion && !busy && !blocked && (
                   <button type="button" onClick={() => void send(retryQuestion)} className="inline-flex items-center gap-1 font-bold hover:underline">
@@ -403,7 +403,7 @@ export default function AiTutorPanel({
           </div>
           {renderSources(message)}
           {message.status === 'COMPLETED' && !message.id.startsWith('pending-') && (
-            <div className="mt-1 flex items-center gap-1 text-slate-400">
+            <div className="mt-1 flex items-center gap-1 text-slate-500">
               <button type="button" onClick={() => void rate(message, 1)} title="Hữu ích" className={`p-1 rounded-lg hover:bg-slate-100 ${message.feedback === 1 ? 'text-emerald-600' : ''}`}>
                 <ThumbsUp className="w-3.5 h-3.5" />
               </button>
@@ -431,8 +431,8 @@ export default function AiTutorPanel({
       <div className="flex items-center gap-2 px-4 py-3 bg-white border-b border-slate-200">
         <div className="w-8 h-8 rounded-xl bg-violet-600 text-white flex items-center justify-center"><Bot className="w-4 h-4" /></div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-black text-slate-900">AI Tutor</p>
-          <p className="text-[11px] text-slate-500 truncate">{lessonTitle ? `Đang học: ${lessonTitle}` : 'Hỏi về tài liệu của khóa học'}</p>
+          <p className="text-sm font-bold text-slate-900">AI Tutor</p>
+          <p className="text-xs text-slate-500 truncate">{lessonTitle ? `Đang học: ${lessonTitle}` : 'Hỏi về tài liệu của khóa học'}</p>
         </div>
         {!hideHistory && (
           <button type="button" onClick={() => setShowHistory((v) => !v)} title="Lịch sử hỏi đáp" className={`p-2 rounded-xl hover:bg-slate-100 ${showHistory ? 'text-violet-700 bg-violet-50' : 'text-slate-500'}`}>
@@ -456,11 +456,11 @@ export default function AiTutorPanel({
             <div key={conversation.id} className={`group flex items-start gap-2 p-2.5 rounded-xl border ${conversation.id === activeId ? 'border-violet-300 bg-violet-50' : 'border-slate-200 bg-white'}`}>
               <button type="button" onClick={() => void openConversation(conversation.id)} className="min-w-0 flex-1 text-left">
                 <p className="text-xs font-bold text-slate-800 truncate">{conversation.title}</p>
-                <p className="text-[11px] text-slate-500 truncate">
+                <p className="text-xs text-slate-500 truncate">
                   {[conversation.lesson_title, `${conversation.question_count} câu hỏi`, relativeTime(conversation.updated_at)].filter(Boolean).join(' · ')}
                 </p>
               </button>
-              <button type="button" onClick={() => void removeConversation(conversation)} disabled={busy && conversation.id === activeId} title="Xóa" className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30">
+              <button type="button" onClick={() => void removeConversation(conversation)} disabled={busy && conversation.id === activeId} title="Xóa" className="p-1 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30">
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -507,8 +507,8 @@ export default function AiTutorPanel({
       )}
 
       <div className="p-3 bg-white border-t border-slate-200 space-y-2">
-        {notice && <p className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-700">{notice}</p>}
-        {status.unavailable && !blocked && <p className="px-3 py-2 rounded-xl bg-slate-100 text-[11px] text-slate-600">{status.unavailable}</p>}
+        {notice && <p className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">{notice}</p>}
+        {status.unavailable && !blocked && <p className="px-3 py-2 rounded-xl bg-slate-100 text-xs text-slate-600">{status.unavailable}</p>}
         {blocked ? (
           <p className="px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex gap-2">
             <Lock className="w-4 h-4 shrink-0" /> {blocked.message}
@@ -539,7 +539,7 @@ export default function AiTutorPanel({
             </button>
           </form>
         )}
-        <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400">
+        <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
           <span>AI có thể nhầm — hãy đối chiếu với nguồn được trích dẫn.</span>
           <span className={input.length > maxChars ? 'text-rose-600 font-bold' : ''}>
             {input.length > maxChars * 0.8 ? `${input.length}/${maxChars}` : quota}

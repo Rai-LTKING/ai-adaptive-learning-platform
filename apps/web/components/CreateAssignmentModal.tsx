@@ -285,14 +285,14 @@ export default function CreateAssignmentModal({
               <FileText className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-black text-slate-900">Giao Bài Tập & Tạo Cột Điểm Mới</h3>
+              <h3 className="text-base font-bold text-slate-900">Giao Bài Tập & Tạo Cột Điểm Mới</h3>
               <p className="text-xs text-slate-500">Tự động thiết lập hạn nộp trên Lịch học và đồng bộ vào Sổ điểm</p>
             </div>
           </div>
           <button
             type="button"
             onClick={handleCloseModal}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-200/60 transition-colors"
+            className="p-1.5 text-slate-500 hover:text-slate-600 rounded-xl hover:bg-slate-200/60 transition-colors"
             title="Đóng (tự động lưu nháp)"
           >
             <X className="w-5 h-5" />
@@ -354,7 +354,7 @@ export default function CreateAssignmentModal({
               <label className="block font-bold text-slate-700">
                 Phân loại bài tập & Trọng số tính điểm *
               </label>
-              <span className="text-[11px] text-slate-400 font-medium">
+              <span className="text-xs text-slate-500 font-medium">
                 Tự động gán vào Sổ điểm môn học
               </span>
             </div>
@@ -371,15 +371,15 @@ export default function CreateAssignmentModal({
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-extrabold text-xs flex items-center gap-1.5">
+                  <span className="font-bold text-xs flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-500" />
                     Ôn tập kiến thức
                   </span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                     0% Điểm
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                   Luyện tập củng cố kiến thức, không tính vào điểm tổng kết môn học.
                 </p>
               </button>
@@ -395,15 +395,15 @@ export default function CreateAssignmentModal({
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-extrabold text-xs flex items-center gap-1.5">
+                  <span className="font-bold text-xs flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-blue-500" />
                     Điểm thường kỳ
                   </span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
                     20% Điểm
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                   Lấy điểm trung bình các bài tập thường kỳ (chiếm 20% điểm môn học).
                 </p>
               </button>
@@ -419,15 +419,15 @@ export default function CreateAssignmentModal({
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-extrabold text-xs flex items-center gap-1.5">
+                  <span className="font-bold text-xs flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-purple-500" />
                     Điểm giữa kỳ
                   </span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">
                     30% Điểm
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                   Bài tập lớn hoặc đồ án giữa kỳ (chiếm 30% điểm môn học).
                 </p>
               </button>
@@ -443,15 +443,15 @@ export default function CreateAssignmentModal({
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-extrabold text-xs flex items-center gap-1.5">
+                  <span className="font-bold text-xs flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-rose-500" />
                     Điểm cuối kỳ
                   </span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">
                     50% Điểm
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                   Đồ án tốt nghiệp / Báo cáo kết thúc học phần (chiếm 50% điểm môn học).
                 </p>
               </button>
@@ -533,7 +533,7 @@ export default function CreateAssignmentModal({
                       href={attachmentUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[11px] text-emerald-700 hover:underline flex items-center gap-1 mt-0.5"
+                      className="text-xs text-emerald-700 hover:underline flex items-center gap-1 mt-0.5"
                     >
                       <ExternalLink className="w-3 h-3" />
                       Xem tài liệu đã tải lên
@@ -546,7 +546,7 @@ export default function CreateAssignmentModal({
                     setAttachmentUrl('');
                     setAttachmentName('');
                   }}
-                  className="p-1.5 text-slate-400 hover:text-rose-600 rounded-xl hover:bg-rose-50 transition-colors shrink-0"
+                  className="p-1.5 text-slate-500 hover:text-rose-600 rounded-xl hover:bg-rose-50 transition-colors shrink-0"
                   title="Xóa tệp"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -593,7 +593,7 @@ export default function CreateAssignmentModal({
                     <span className="font-bold text-slate-700 text-xs">
                       {isDraggingAttachment ? 'Thả file đề bài vào đây ngay...' : 'Đính kèm file đề bài (PDF, DOCX, ZIP...)'}
                     </span>
-                    <span className="text-[10px] text-slate-400">Bấm hoặc kéo thả tệp vào đây (Tối đa 50MB)</span>
+                    <span className="text-xs text-slate-500">Bấm hoặc kéo thả tệp vào đây (Tối đa 50MB)</span>
                   </>
                 )}
               </div>

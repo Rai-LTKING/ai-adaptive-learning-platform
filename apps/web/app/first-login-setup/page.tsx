@@ -259,7 +259,7 @@ export default function FirstLoginSetupPage() {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-3xl bg-gradient-to-tr from-brand-600 via-indigo-600 to-indigo-700 text-white shadow-xl shadow-brand-500/25 mb-4">
             <Sparkles className="w-8 h-8 text-amber-300" />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
             Thiết Lập Tài Khoản Lần Đầu
           </h1>
           <p className="text-sm text-slate-500 mt-2 font-medium">
@@ -271,14 +271,14 @@ export default function FirstLoginSetupPage() {
         <div className="bg-white/95 backdrop-blur-xl border border-slate-200 rounded-3xl p-6 sm:p-10 shadow-2xl shadow-slate-200/80 relative overflow-hidden">
           {/* Progress Bar 3 Steps */}
           <div className="mb-8">
-            <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider mb-3">
-              <span className={currentStep >= 1 ? 'text-brand-600' : 'text-slate-400'}>
+            <div className="flex items-center justify-between text-xs font-bold mb-3">
+              <span className={currentStep >= 1 ? 'text-brand-600' : 'text-slate-500'}>
                 1. Đổi Mật Khẩu
               </span>
-              <span className={currentStep >= 2 ? 'text-brand-600' : 'text-slate-400'}>
+              <span className={currentStep >= 2 ? 'text-brand-600' : 'text-slate-500'}>
                 2. Cập Nhật Email
               </span>
-              <span className={currentStep >= 3 ? 'text-brand-600' : 'text-slate-400'}>
+              <span className={currentStep >= 3 ? 'text-brand-600' : 'text-slate-500'}>
                 3. Xác Thực OTP
               </span>
             </div>
@@ -316,11 +316,11 @@ export default function FirstLoginSetupPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-bold text-slate-700 mb-2">
                   Mật Khẩu Hiện Tại (Mặc định)
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                     <Lock className="w-4 h-4" />
                   </div>
                   <input
@@ -334,11 +334,11 @@ export default function FirstLoginSetupPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-bold text-slate-700 mb-2">
                   Mật Khẩu Mới
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                     <Lock className="w-4 h-4" />
                   </div>
                   <input
@@ -352,31 +352,31 @@ export default function FirstLoginSetupPage() {
                   <button
                     type="button"
                     onClick={() => setShowNewPassword(!showNewPassword)}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600"
+                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-600"
                   >
                     {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
 
                 {/* Password Criteria Checklist */}
-                <div className="grid grid-cols-2 gap-2 mt-3 text-[11px]">
-                  <div className={`flex items-center gap-1.5 ${hasMinLength ? 'text-emerald-600 font-semibold' : 'text-slate-400'}`}>
+                <div className="grid grid-cols-2 gap-2 mt-3 text-xs">
+                  <div className={`flex items-center gap-1.5 ${hasMinLength ? 'text-emerald-600 font-semibold' : 'text-slate-500'}`}>
                     <CheckCircle2 className="w-3.5 h-3.5" /> Ít nhất 8 ký tự
                   </div>
-                  <div className={`flex items-center gap-1.5 ${hasUpperLower ? 'text-emerald-600 font-semibold' : 'text-slate-400'}`}>
+                  <div className={`flex items-center gap-1.5 ${hasUpperLower ? 'text-emerald-600 font-semibold' : 'text-slate-500'}`}>
                     <CheckCircle2 className="w-3.5 h-3.5" /> Chữ hoa & chữ thường
                   </div>
-                  <div className={`flex items-center gap-1.5 ${hasNumber ? 'text-emerald-600 font-semibold' : 'text-slate-400'}`}>
+                  <div className={`flex items-center gap-1.5 ${hasNumber ? 'text-emerald-600 font-semibold' : 'text-slate-500'}`}>
                     <CheckCircle2 className="w-3.5 h-3.5" /> Chứa số (0-9)
                   </div>
-                  <div className={`flex items-center gap-1.5 ${hasSpecial ? 'text-emerald-600 font-semibold' : 'text-slate-400'}`}>
+                  <div className={`flex items-center gap-1.5 ${hasSpecial ? 'text-emerald-600 font-semibold' : 'text-slate-500'}`}>
                     <CheckCircle2 className="w-3.5 h-3.5" /> Ký tự đặc biệt (!@#$)
                   </div>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-bold text-slate-700 mb-2">
                   Xác Nhận Mật Khẩu Mới
                 </label>
                 <input
@@ -411,11 +411,11 @@ export default function FirstLoginSetupPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-bold text-slate-700 mb-2">
                   Địa Chỉ Email / Gmail Của Bạn
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                     <Mail className="w-4 h-4" />
                   </div>
                   <input
@@ -430,7 +430,7 @@ export default function FirstLoginSetupPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-bold text-slate-700 mb-2">
                   Xác Nhận Lại Email
                 </label>
                 <input
@@ -470,10 +470,10 @@ export default function FirstLoginSetupPage() {
                 <p className="text-sm text-slate-600 mb-1">
                   Mã xác thực 6 chữ số đã được gửi tới:
                 </p>
-                <p className="text-sm font-extrabold text-brand-700 bg-brand-50 inline-block px-3 py-1 rounded-full border border-brand-200">
+                <p className="text-sm font-bold text-brand-700 bg-brand-50 inline-block px-3 py-1 rounded-full border border-brand-200">
                   {email}
                 </p>
-                <p className="text-xs text-slate-400 mt-2">
+                <p className="text-xs text-slate-500 mt-2">
                   Vui lòng kiểm tra hộp thư đến (hoặc thư mục Spam).
                 </p>
               </div>

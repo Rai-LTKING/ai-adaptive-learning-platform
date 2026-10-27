@@ -165,7 +165,7 @@ export function QuizIntegrityBadge({ count, max }: { count: number; max: number 
   const danger = count > 0;
   return (
     <span
-      className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 ${danger ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-slate-50 text-slate-600 border-slate-200'}`}
+      className={`px-2.5 py-0.5 rounded-full text-xs font-bold border inline-flex items-center gap-1 ${danger ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-slate-50 text-slate-600 border-slate-200'}`}
       title="Mỗi lần chuyển sang tab hoặc cửa sổ khác đều bị ghi nhận"
     >
       {danger ? <ShieldAlert className="w-3 h-3" /> : <ShieldCheck className="w-3 h-3" />}
@@ -183,7 +183,7 @@ export function QuizIntegrityWarningDialog({ warning, onDismiss }: { warning: In
           <AlertTriangle className="w-7 h-7" />
         </div>
         <div className="space-y-2">
-          <h3 id="integrity-warning-title" className="text-lg font-black text-slate-900">
+          <h3 id="integrity-warning-title" className="text-lg font-bold text-slate-900">
             {warning.autoSubmitted ? 'Bài làm đã được tự động nộp' : 'Cảnh báo: bạn vừa rời khỏi trang làm bài'}
           </h3>
           <p className="text-sm text-slate-600 leading-relaxed">

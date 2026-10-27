@@ -44,10 +44,10 @@ export default function QuizQuestionEditorCard({
     <Card as="article" className="overflow-hidden">
       <header className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <span className="w-10 h-10 shrink-0 rounded-2xl bg-brand-600 text-white font-black grid place-items-center text-sm shadow-md shadow-brand-500/20">{index + 1}</span>
+          <span className="w-10 h-10 shrink-0 rounded-2xl bg-brand-600 text-white font-bold grid place-items-center text-sm shadow-md shadow-brand-500/20">{index + 1}</span>
           <div className="min-w-0">
-            <p className="text-sm font-black text-slate-900">Câu {index + 1}<span className="text-slate-400 font-bold"> / {totalQuestions}</span></p>
-            <p className="text-[11px] font-semibold text-slate-500 truncate">{QUESTION_TYPE_LABEL.get(question.type) || question.type} · {question.points} điểm</p>
+            <p className="text-sm font-bold text-slate-900">Câu {index + 1}<span className="text-slate-500 font-bold"> / {totalQuestions}</span></p>
+            <p className="text-xs font-semibold text-slate-500 truncate">{QUESTION_TYPE_LABEL.get(question.type) || question.type} · {question.points} điểm</p>
           </div>
         </div>
         {!contentLocked && (
@@ -80,7 +80,7 @@ export default function QuizQuestionEditorCard({
           <Field label="Điểm">
             <div className="relative">
               <input disabled={contentLocked} type="number" min="0.1" step="0.1" value={question.points} onChange={(event) => update({ points: Number(event.target.value) })} className={`${fieldClass} pr-14`} />
-              <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs font-bold text-slate-400">điểm</span>
+              <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs font-bold text-slate-500">điểm</span>
             </div>
           </Field>
         </div>
@@ -95,8 +95,8 @@ export default function QuizQuestionEditorCard({
 
         <details className="group rounded-2xl border border-slate-200/80 bg-white" open={classified > 0}>
           <summary className="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
-            <span className="flex items-center gap-2"><Tags className="w-4 h-4 text-violet-500" /> Phân loại cho ma trận đề <span className="font-medium text-slate-400">(tùy chọn{classified ? ` · ${classified}/4` : ''})</span></span>
-            <ChevronDown className="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" />
+            <span className="flex items-center gap-2"><Tags className="w-4 h-4 text-violet-500" /> Phân loại cho ma trận đề <span className="font-medium text-slate-500">(tùy chọn{classified ? ` · ${classified}/4` : ''})</span></span>
+            <ChevronDown className="w-4 h-4 text-slate-500 transition-transform group-open:rotate-180" />
           </summary>
           <div className="px-4 pb-4 grid gap-3 sm:grid-cols-2">
             <Field label="Chủ đề / chương">
@@ -123,14 +123,14 @@ export default function QuizQuestionEditorCard({
                 {DIFFICULTY_LEVELS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </Field>
-            {taxonomy.topics.length + taxonomy.outcomes.length === 0 && <p className="sm:col-span-2 text-[11px] text-slate-400">Khóa học chưa có chủ đề/CLO. Thêm ở bước “Rà soát & phát hành” → “Ma trận đề & gói XML”.</p>}
+            {taxonomy.topics.length + taxonomy.outcomes.length === 0 && <p className="sm:col-span-2 text-xs text-slate-500">Khóa học chưa có chủ đề/CLO. Thêm ở bước “Rà soát & phát hành” → “Ma trận đề & gói XML”.</p>}
           </div>
         </details>
 
         <details className="group rounded-2xl border border-slate-200/80 bg-white" open={Boolean(question.explanation)}>
           <summary className="cursor-pointer list-none px-4 py-3 flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
-            <span className="flex items-center gap-2"><Lightbulb className="w-4 h-4 text-amber-500" /> Giải thích đáp án <span className="font-medium text-slate-400">(tùy chọn)</span></span>
-            <ChevronDown className="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" />
+            <span className="flex items-center gap-2"><Lightbulb className="w-4 h-4 text-amber-500" /> Giải thích đáp án <span className="font-medium text-slate-500">(tùy chọn)</span></span>
+            <ChevronDown className="w-4 h-4 text-slate-500 transition-transform group-open:rotate-180" />
           </summary>
           <div className="px-4 pb-4">
             <textarea disabled={contentLocked} rows={3} aria-label={`Giải thích câu ${index + 1}`} value={question.explanation} onChange={(event) => update({ explanation: event.target.value })} placeholder="Giải thích hiện cho sinh viên khi xem lại bài (nếu chế độ kết quả cho phép)." className={`${compactFieldClass} resize-y`} />

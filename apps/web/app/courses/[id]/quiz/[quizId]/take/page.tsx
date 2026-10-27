@@ -461,15 +461,15 @@ export default function QuizTakePage() {
   };
 
   if (loading) {
-    return <div className="text-center py-20 text-slate-400">Đang chuẩn bị đề thi...</div>;
+    return <div className="text-center py-20 text-slate-500">Đang chuẩn bị đề thi...</div>;
   }
 
   if (!quiz) {
     return <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
       <div className="w-16 h-16 mx-auto rounded-3xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center"><AlertCircle className="w-8 h-8" /></div>
-      <h2 className="text-xl font-black text-slate-900">{loadError?.code === 'QUIZ_NOT_FOUND' ? 'Không tìm thấy bài kiểm tra' : 'Không thể mở bài kiểm tra'}</h2>
+      <h2 className="text-xl font-bold text-slate-900">{loadError?.code === 'QUIZ_NOT_FOUND' ? 'Không tìm thấy bài kiểm tra' : 'Không thể mở bài kiểm tra'}</h2>
       <p className="text-sm text-slate-600">{loadError?.message || 'Bài kiểm tra không tồn tại hoặc đã bị xóa.'}</p>
-      {loadError?.code && <p className="text-[11px] font-mono text-slate-400">Mã lỗi: {loadError.code}</p>}
+      {loadError?.code && <p className="text-xs font-mono text-slate-500">Mã lỗi: {loadError.code}</p>}
       <Link href={`/courses/${courseId}`} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold"><ArrowLeft className="w-4 h-4" /> Quay lại khóa học</Link>
     </div>;
   }
@@ -485,7 +485,7 @@ export default function QuizTakePage() {
     };
     return <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
       <div className="w-16 h-16 mx-auto rounded-3xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center"><Shield className="w-8 h-8" /></div>
-      <h2 className="text-xl font-black text-slate-900">{lockedTitle[availability.code] || 'Bài kiểm tra chưa sẵn sàng'}</h2>
+      <h2 className="text-xl font-bold text-slate-900">{lockedTitle[availability.code] || 'Bài kiểm tra chưa sẵn sàng'}</h2>
       <p className="text-sm text-slate-600">{availability.message}</p>
       {availability.opensAt && availability.code === 'QUIZ_NOT_OPEN' && <p className="font-mono text-sm font-bold">Mở lúc {new Date(availability.opensAt).toLocaleString('vi-VN')}</p>}
       {availability.closesAt && availability.code === 'QUIZ_CLOSED' && <p className="font-mono text-sm font-bold">Đóng lúc {new Date(availability.closesAt).toLocaleString('vi-VN')}</p>}
@@ -510,14 +510,14 @@ export default function QuizTakePage() {
           <Clock className="w-8 h-8" />
         </div>
         <div className="space-y-2">
-          <h2 className="text-xl font-black text-slate-900">Bài Kiểm Tra Chưa Mở</h2>
+          <h2 className="text-xl font-bold text-slate-900">Bài Kiểm Tra Chưa Mở</h2>
           <p className="text-xs text-slate-600">
             Giảng viên đã lên lịch mở bài kiểm tra này vào lúc:
           </p>
           <div className="p-3 bg-slate-100 rounded-2xl font-mono text-sm font-bold text-slate-800">
             {new Date(quiz.start_date).toLocaleString('vi-VN')}
           </div>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-xs text-slate-500">
             Vui lòng quay lại sau khi đề thi chính thức mở.
           </p>
         </div>
@@ -541,7 +541,7 @@ export default function QuizTakePage() {
           <AlertCircle className="w-8 h-8" />
         </div>
         <div className="space-y-2">
-          <h2 className="text-xl font-black text-slate-900">Hạn Làm Bài Đã Kết Thúc</h2>
+          <h2 className="text-xl font-bold text-slate-900">Hạn Làm Bài Đã Kết Thúc</h2>
           <p className="text-xs text-slate-600 leading-relaxed">
             Bài kiểm tra đã kết thúc vào lúc: <strong className="text-slate-800 font-bold">{new Date(quiz.due_date).toLocaleString('vi-VN')}</strong>.
             Hệ thống không còn tiếp nhận bài làm của quiz này.
@@ -573,7 +573,7 @@ export default function QuizTakePage() {
           <RotateCcw className="w-8 h-8" />
         </div>
         <div className="space-y-2">
-          <h2 className="text-xl font-black text-slate-900">Đã Đạt Giới Hạn Số Lần Làm Bài</h2>
+          <h2 className="text-xl font-bold text-slate-900">Đã Đạt Giới Hạn Số Lần Làm Bài</h2>
           <p className="text-xs text-slate-600 leading-relaxed">
             {!allowRetake
               ? 'Bài kiểm tra này được thiết lập chỉ cho phép làm bài đúng 1 lần duy nhất và bạn đã hoàn thành bài thi.'
@@ -616,8 +616,8 @@ export default function QuizTakePage() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-sm font-black text-indigo-950">Chế Độ Xem Trước Đề Thi (Giảng Viên / Quản Trị Viên)</h2>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                <h2 className="text-sm font-bold text-indigo-950">Chế Độ Xem Trước Đề Thi (Giảng Viên / Quản Trị Viên)</h2>
+                <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
                   Preview Mode
                 </span>
               </div>
@@ -643,7 +643,7 @@ export default function QuizTakePage() {
             <Clock className="w-8 h-8 animate-pulse" />
           </div>
           <div>
-            <h2 className="text-lg sm:text-xl font-black text-slate-900">{quiz.title}</h2>
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900">{quiz.title}</h2>
             <p className="text-xs text-slate-500 mt-1">
               Thời gian làm bài: <strong>{quiz.time_limit || 10} phút</strong> • Điểm đạt: <strong>{quiz.pass_percentage}%</strong> • {questionsList.length || quiz.question_count || 0} câu hỏi
             </p>
@@ -681,14 +681,14 @@ export default function QuizTakePage() {
                 <ArrowLeft className="w-4 h-4" /> Quay lại bài học
               </Link>
               <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900">{quiz.title}</h1>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900">{quiz.title}</h1>
             {quiz.shuffle_options && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 inline-flex items-center gap-1">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 inline-flex items-center gap-1">
                 <Shuffle className="w-3 h-3 text-indigo-600" /> Tráo đáp án
               </span>
             )}
             {!isTeacherMode && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
                 <RotateCcw className="w-3 h-3 text-emerald-600" />
                 Lần làm: {result ? myAttemptsCount : myAttemptsCount + 1} / {allowRetake ? (maxAttempts > 0 ? maxAttempts : 'Không giới hạn') : '1 lần'}
               </span>
@@ -739,7 +739,7 @@ export default function QuizTakePage() {
                   <Award className="w-8 h-8" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-black">
+                  <h2 className="text-lg font-bold">
                     {isAutoGrading ? 'Đang xử lý kết quả' : isFailedAutoGrading ? 'Kết quả cần được kiểm tra lại' : isPendingManual ? 'Bài làm đang chờ giảng viên chấm' : !showScore ? 'Đã nộp bài thành công' : result.isPassed ? '🎉 Chúc Mừng Bạn Đã Vượt Qua!' : 'Rất Tiếc, Bạn Chưa Đạt Yêu Cầu'}
                   </h2>
                   <p className="text-xs opacity-80 mt-0.5">
@@ -749,7 +749,7 @@ export default function QuizTakePage() {
               </div>
 
               <div className="text-right">
-                <span className="text-3xl font-black font-mono">{showScore && !isAwaitingGrade ? result.score : '??'}</span>
+                <span className="text-3xl font-bold font-mono">{showScore && !isAwaitingGrade ? result.score : '??'}</span>
                 <span className="text-sm font-semibold opacity-70"> / 10 điểm</span>
               </div>
             </div>
@@ -824,16 +824,16 @@ export default function QuizTakePage() {
               <div className="flex items-start justify-between gap-4 mb-5">
                 <div className="space-y-1.5 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-brand-600 font-black text-xs sm:text-sm uppercase tracking-wider">
+                    <span className="text-brand-600 font-bold text-xs sm:text-sm">
                       Câu hỏi {qIndex + 1}
                     </span>
                     {quiz.shuffle_options && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center gap-1">
+                      <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center gap-1">
                         <Shuffle className="w-2.5 h-2.5" /> Đã xáo trộn
                       </span>
                     )}
                     {isTeacherMode && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
+                      <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
                         <Shield className="w-2.5 h-2.5 text-amber-600" /> Xem trước
                       </span>
                     )}
@@ -903,7 +903,7 @@ export default function QuizTakePage() {
                     } else if (isChecked && !isCorrect) {
                       optionStyle = 'bg-rose-50/90 border-rose-500 text-rose-950 font-bold line-through ring-2 ring-rose-500/20 shadow-xs';
                     } else {
-                      optionStyle = 'border-slate-200 text-slate-400 opacity-50 bg-slate-50/40';
+                      optionStyle = 'border-slate-200 text-slate-500 opacity-50 bg-slate-50/40';
                     }
                   } else if (isChecked) {
                     optionStyle = 'bg-brand-50/80 border-brand-600 text-brand-950 font-bold ring-2 ring-brand-600/20 shadow-xs';
@@ -919,7 +919,7 @@ export default function QuizTakePage() {
                     >
                       <div className="flex items-center gap-3.5 flex-1">
                         <span
-                          className={`w-7 h-7 rounded-xl font-black text-xs flex items-center justify-center shrink-0 transition-all ${
+                          className={`w-7 h-7 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 transition-all ${
                             isTeacherMode
                               ? isCorrectTeacherOption
                                 ? 'bg-emerald-600 text-white shadow-xs'
@@ -945,17 +945,17 @@ export default function QuizTakePage() {
                       <div className="shrink-0 flex items-center">
                         {isTeacherMode ? (
                           isCorrectTeacherOption ? (
-                            <span className="px-2.5 py-1 rounded-lg bg-emerald-100/90 text-emerald-800 text-[11px] font-black flex items-center gap-1 shadow-2xs">
+                            <span className="px-2.5 py-1 rounded-lg bg-emerald-100/90 text-emerald-800 text-xs font-bold flex items-center gap-1 shadow-2xs">
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" /> Đáp án đúng
                             </span>
                           ) : null
                         ) : result ? (
                           isCorrectResultOption ? (
-                            <span className="px-2.5 py-1 rounded-lg bg-emerald-100/90 text-emerald-800 text-[11px] font-black flex items-center gap-1 shadow-2xs">
+                            <span className="px-2.5 py-1 rounded-lg bg-emerald-100/90 text-emerald-800 text-xs font-bold flex items-center gap-1 shadow-2xs">
                               <CheckCircle2 className="w-3.5 h-3.5" /> Đáp án đúng
                             </span>
                           ) : isChecked && !isCorrect ? (
-                            <span className="px-2.5 py-1 rounded-lg bg-rose-100/90 text-rose-800 text-[11px] font-black flex items-center gap-1 shadow-2xs">
+                            <span className="px-2.5 py-1 rounded-lg bg-rose-100/90 text-rose-800 text-xs font-bold flex items-center gap-1 shadow-2xs">
                               <XCircle className="w-3.5 h-3.5" /> Bạn đã chọn
                             </span>
                           ) : null
@@ -979,14 +979,14 @@ export default function QuizTakePage() {
               {/* Explanation (For Teacher Mode or After Student submission) */}
               {isTeacherMode && q.explanation ? (
                 <div className="mt-4 p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 text-xs text-indigo-950 space-y-1">
-                  <span className="font-black text-indigo-900 flex items-center gap-1.5">
+                  <span className="font-bold text-indigo-900 flex items-center gap-1.5">
                     💡 Hướng dẫn & Giải thích đáp án (Dành cho Giảng viên):
                   </span>
                   <p className="leading-relaxed text-indigo-800">{q.explanation}</p>
                 </div>
               ) : result && (q.explanation || rev?.explanation) ? (
                 <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 space-y-1">
-                  <span className="font-black text-slate-900 flex items-center gap-1.5">
+                  <span className="font-bold text-slate-900 flex items-center gap-1.5">
                     💡 Giải thích chi tiết:
                   </span>
                   <p className="leading-relaxed text-slate-600">{q.explanation || rev?.explanation}</p>
@@ -1036,14 +1036,14 @@ export default function QuizTakePage() {
               >
                 <RotateCcw className="w-4 h-4" /> Làm lại bài Quiz
                 {maxAttempts > 0 && (
-                  <span className="text-[11px] text-amber-300 font-mono">
+                  <span className="text-xs text-amber-300 font-mono">
                     (Còn lại {maxAttempts - myAttemptsCount} lượt)
                   </span>
                 )}
               </button>
             ) : (
               <div className="px-4 py-2.5 bg-slate-100 text-slate-600 font-bold text-xs rounded-xl border border-slate-200 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-slate-400" />
+                <AlertCircle className="w-4 h-4 text-slate-500" />
                 Đã đạt số lần làm bài tối đa (Không thể làm lại)
               </div>
             )}

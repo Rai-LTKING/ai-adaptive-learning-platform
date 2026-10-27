@@ -33,10 +33,10 @@ export default function Navbar() {
             <GraduationCap className="w-6 h-6" />
           </div>
           <div>
-            <span className="font-extrabold text-xl tracking-tight bg-gradient-to-r from-brand-700 to-indigo-600 bg-clip-text text-transparent">
+            <span className="font-bold text-xl tracking-tight bg-gradient-to-r from-brand-700 to-indigo-600 bg-clip-text text-transparent">
               Smart LMS
             </span>
-            <span className="hidden sm:inline-block ml-2 px-2 py-0.5 text-[10px] font-semibold bg-brand-50 text-brand-700 rounded-full border border-brand-200">
+            <span className="hidden sm:inline-block ml-2 px-2 py-0.5 text-xs font-semibold bg-brand-50 text-brand-700 rounded-full border border-brand-200">
               AI EdTech
             </span>
           </div>
@@ -52,7 +52,7 @@ export default function Navbar() {
                 : 'text-slate-600 hover:text-brand-600 hover:bg-slate-50'
             }`}
           >
-            <BookOpen className={`w-4 h-4 ${pathname === '/' ? 'text-brand-600' : 'text-slate-400'}`} />
+            <BookOpen className={`w-4 h-4 ${pathname === '/' ? 'text-brand-600' : 'text-slate-500'}`} />
             <span>Khám phá</span>
           </Link>
 
@@ -65,7 +65,7 @@ export default function Navbar() {
                   : 'text-slate-600 hover:text-blue-600 hover:bg-slate-50'
               }`}
             >
-              <GraduationCap className={`w-4 h-4 ${isActive('/student') ? 'text-blue-600' : 'text-slate-400'}`} />
+              <GraduationCap className={`w-4 h-4 ${isActive('/student') ? 'text-blue-600' : 'text-slate-500'}`} />
               <span>Bảng Học Tập</span>
             </Link>
           )}
@@ -79,7 +79,7 @@ export default function Navbar() {
                   : 'text-slate-600 hover:text-violet-600 hover:bg-slate-50'
               }`}
             >
-              <Bot className={`w-4 h-4 ${isActive('/assistant') ? 'text-violet-600' : 'text-slate-400'}`} />
+              <Bot className={`w-4 h-4 ${isActive('/assistant') ? 'text-violet-600' : 'text-slate-500'}`} />
               <span>Trợ lý AI</span>
             </Link>
           )}
@@ -93,7 +93,7 @@ export default function Navbar() {
                   : 'text-slate-600 hover:text-emerald-600 hover:bg-slate-50'
               }`}
             >
-              <LayoutDashboard className={`w-4 h-4 ${isActive('/instructor') ? 'text-emerald-600' : 'text-slate-400'}`} />
+              <LayoutDashboard className={`w-4 h-4 ${isActive('/instructor') ? 'text-emerald-600' : 'text-slate-500'}`} />
               <span>Không gian Giảng viên</span>
             </Link>
           )}
@@ -108,7 +108,7 @@ export default function Navbar() {
                     : 'text-slate-600 hover:text-purple-600 hover:bg-slate-50'
                 }`}
               >
-                <ShieldCheck className={`w-4 h-4 ${isActive('/admin') ? 'text-purple-600' : 'text-slate-400'}`} />
+                <ShieldCheck className={`w-4 h-4 ${isActive('/admin') ? 'text-purple-600' : 'text-slate-500'}`} />
                 <span>Quản Trị Hệ Thống</span>
               </Link>
               <Link
@@ -119,7 +119,7 @@ export default function Navbar() {
                     : 'text-slate-600 hover:text-emerald-600 hover:bg-slate-50'
                 }`}
               >
-                <LayoutDashboard className={`w-4 h-4 ${isActive('/instructor') ? 'text-emerald-600' : 'text-slate-400'}`} />
+                <LayoutDashboard className={`w-4 h-4 ${isActive('/instructor') ? 'text-emerald-600' : 'text-slate-500'}`} />
                 <span>Quản lý Đào tạo</span>
               </Link>
             </>
@@ -134,7 +134,7 @@ export default function Navbar() {
                   : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-50'
               }`}
             >
-              <Users className={`w-4 h-4 ${isActive('/workspaces') ? 'text-indigo-600' : 'text-slate-400'}`} />
+              <Users className={`w-4 h-4 ${isActive('/workspaces') ? 'text-indigo-600' : 'text-slate-500'}`} />
               <span>Không Gian Học Tập</span>
             </Link>
           )}
@@ -179,7 +179,7 @@ export default function Navbar() {
                   </p>
                   <div className="flex items-center gap-1 mt-0.5">
                     <span
-                      className={`inline-block text-[10px] font-extrabold uppercase tracking-wider px-1.5 py-0.2 rounded border ${
+                      className={`inline-block text-xs font-bold px-1.5 py-0.2 rounded border ${
                         user.role === 'ADMIN'
                           ? 'bg-purple-100 text-purple-800 border-purple-200'
                           : user.role === 'INSTRUCTOR'
@@ -190,7 +190,7 @@ export default function Navbar() {
                       {user.role}
                     </span>
                     {user.student_code && (
-                      <span className="text-[10px] font-mono text-slate-500">
+                      <span className="text-xs font-mono text-slate-500">
                         {user.student_code}
                       </span>
                     )}
@@ -201,7 +201,7 @@ export default function Navbar() {
               <button
                 onClick={() => setShowLogoutModal(true)}
                 title="Đăng xuất"
-                className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors"
+                className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -235,7 +235,7 @@ export default function Navbar() {
             <LogOut className="w-7 h-7" />
           </div>
 
-          <h3 className="text-lg font-extrabold text-slate-900 mb-2">
+          <h3 className="text-lg font-bold text-slate-900 mb-2">
             Xác nhận đăng xuất
           </h3>
           <p className="text-sm text-slate-500 mb-6 leading-relaxed">

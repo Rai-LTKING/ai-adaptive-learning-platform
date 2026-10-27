@@ -48,28 +48,28 @@ export default function LessonNotesPanel({ lessonId, canManage = false }: { less
   return (
     <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+        <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
           <NotebookPen className="w-4 h-4 text-violet-600" /> Ghi chú học tập
-          <span className="px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-700 text-[10px] font-bold">AI tạo</span>
+          <span className="px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-700 text-xs font-bold">AI tạo</span>
         </h2>
         {canManage && content && (
-          <button type="button" onClick={() => void hide()} disabled={hiding} className="text-[11px] font-bold text-slate-500 hover:text-rose-600 inline-flex items-center gap-1">
+          <button type="button" onClick={() => void hide()} disabled={hiding} className="text-xs font-bold text-slate-500 hover:text-rose-600 inline-flex items-center gap-1">
             {hiding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <EyeOff className="w-3.5 h-3.5" />} Ẩn với sinh viên
           </button>
         )}
       </div>
 
       {!loaded ? (
-        <p className="text-xs text-slate-400"><Loader2 className="w-3.5 h-3.5 animate-spin inline mr-1" /> Đang tải...</p>
+        <p className="text-xs text-slate-500"><Loader2 className="w-3.5 h-3.5 animate-spin inline mr-1" /> Đang tải...</p>
       ) : content ? (
         <div className="space-y-3">
           <dl className="grid gap-2 sm:grid-cols-2">
             {content.concepts.map((concept) => (
               <div key={concept.term} className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                <dt className="text-xs font-black text-slate-900">{concept.term}</dt>
+                <dt className="text-xs font-bold text-slate-900">{concept.term}</dt>
                 <dd className="text-xs text-slate-700 mt-1 leading-relaxed">{concept.definition}</dd>
-                {concept.example && <dd className="text-[11px] text-slate-500 mt-1 italic">Ví dụ: {concept.example}</dd>}
-                {concept.source && <dd className="text-[10px] text-slate-400 mt-1">Nguồn: {concept.source}</dd>}
+                {concept.example && <dd className="text-xs text-slate-500 mt-1 italic">Ví dụ: {concept.example}</dd>}
+                {concept.source && <dd className="text-xs text-slate-500 mt-1">Nguồn: {concept.source}</dd>}
               </div>
             ))}
           </dl>
@@ -79,7 +79,7 @@ export default function LessonNotesPanel({ lessonId, canManage = false }: { less
               {content.takeaways.map((item) => <li key={item}>{item}</li>)}
             </ul>
           </div>
-          <p className="text-[10px] text-slate-400">Ghi chú do AI tóm từ nội dung bài và tài liệu; hãy đối chiếu với bài giảng khi ôn tập.</p>
+          <p className="text-xs text-slate-500">Ghi chú do AI tóm từ nội dung bài và tài liệu; hãy đối chiếu với bài giảng khi ôn tập.</p>
         </div>
       ) : hidden ? (
         <p className="text-xs text-slate-500">Giảng viên đã ẩn ghi chú AI của bài này.</p>
@@ -88,7 +88,7 @@ export default function LessonNotesPanel({ lessonId, canManage = false }: { less
           <div className="h-1.5 bg-violet-100 rounded-full overflow-hidden">
             <div className="h-full bg-violet-500 rounded-full transition-all" style={{ width: `${Math.max(5, job!.progress)}%` }} />
           </div>
-          <p className="text-[11px] text-violet-700 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> {jobStatusText(job!)}</p>
+          <p className="text-xs text-violet-700 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> {jobStatusText(job!)}</p>
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -97,13 +97,13 @@ export default function LessonNotesPanel({ lessonId, canManage = false }: { less
             type="button"
             onClick={() => void start({ kind: 'NOTES', lesson_id: lessonId })}
             disabled={starting}
-            className="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold inline-flex items-center gap-1 disabled:opacity-50"
+            className="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold inline-flex items-center gap-1 disabled:opacity-50"
           >
             {starting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />} {job?.status === 'FAILED' ? 'Thử lại' : 'Tạo ghi chú'}
           </button>
         </div>
       )}
-      {error && <p className="text-[11px] text-rose-600">{error}</p>}
+      {error && <p className="text-xs text-rose-600">{error}</p>}
     </section>
   );
 }

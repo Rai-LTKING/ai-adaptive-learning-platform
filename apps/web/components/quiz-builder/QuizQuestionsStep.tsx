@@ -71,7 +71,7 @@ export default function QuizQuestionsStep(props: Props) {
       <Card className="px-4 py-3 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3" as="div">
         <PillTabs value={source} onChange={onSourceChange} items={[{ value: 'editor', label: 'Soạn trực tiếp', icon: PenLine, count: questions.length }, { value: 'bank', label: 'Chọn từ ngân hàng đề XML', icon: Library }]} />
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold text-slate-500 mr-1"><strong className="text-slate-800">{questionCount}</strong> câu · <strong className="text-slate-800">{formatPoints(totalPoints)}</strong> điểm · <strong className={readyCount === questions.length ? 'text-emerald-600' : 'text-amber-600'}>{readyCount}/{questions.length}</strong> câu hoàn chỉnh</span>
+          <span className="text-xs font-semibold text-slate-500 mr-1"><strong className="text-slate-800">{questionCount}</strong> câu · <strong className="text-slate-800">{formatPoints(totalPoints)}</strong> điểm · <strong className={readyCount === questions.length ? 'text-emerald-600' : 'text-amber-600'}>{readyCount}/{questions.length}</strong> câu hoàn chỉnh</span>
           <button type="button" disabled={isLocked || importing} onClick={onImportClick} className={btnSecondary} title="Nhập câu hỏi một lựa chọn từ tệp DOCX, TXT, CSV hoặc JSON">
             {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4" />} {importing ? 'Đang đọc tệp...' : 'Import tệp'}
           </button>
@@ -84,7 +84,7 @@ export default function QuizQuestionsStep(props: Props) {
       ) : questions.length === 0 ? (
         <Card className="p-10 sm:p-14 text-center border-dashed">
           <span className="w-14 h-14 mx-auto rounded-3xl bg-brand-50 text-brand-600 grid place-items-center"><ListOrdered className="w-7 h-7" /></span>
-          <h2 className="mt-4 text-lg font-black text-slate-900">Quiz chưa có câu hỏi</h2>
+          <h2 className="mt-4 text-lg font-bold text-slate-900">Quiz chưa có câu hỏi</h2>
           <p className="mt-1 text-sm text-slate-500">Soạn câu hỏi mới, nhập từ tệp hoặc dùng nguyên bộ đề trong ngân hàng.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <button type="button" onClick={onAdd} className={btnPrimary}><Plus className="w-4 h-4" /> Thêm câu hỏi</button>
@@ -111,7 +111,7 @@ function EditorWorkspace({ questions, selectedIndex, onSelect, onAdd, onUpdate, 
     <div className="grid gap-5 items-start lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_340px]">
       <Card as="aside" className="p-3 lg:sticky lg:top-40">
         <div className="flex items-center justify-between px-1.5 pb-2">
-          <span className="text-xs font-black text-slate-800">Danh sách câu hỏi</span>
+          <span className="text-xs font-bold text-slate-800">Danh sách câu hỏi</span>
           <button type="button" disabled={isLocked} onClick={onAdd} className={`${iconBtn} bg-brand-50 text-brand-600 hover:bg-brand-100 hover:text-brand-700`} aria-label="Thêm câu hỏi" title="Thêm câu hỏi"><Plus className="w-4 h-4" /></button>
         </div>
         <ol className="space-y-1 max-h-64 lg:max-h-[calc(100vh-17rem)] overflow-y-auto pr-0.5">
@@ -122,10 +122,10 @@ function EditorWorkspace({ questions, selectedIndex, onSelect, onAdd, onUpdate, 
             return (
               <li key={question.client_key}>
                 <button type="button" onClick={() => onSelect(itemIndex)} aria-current={selected ? 'true' : undefined} className={`w-full flex items-start gap-2.5 rounded-2xl border p-2.5 text-left transition-all ${selected ? 'border-brand-300 bg-brand-50 ring-2 ring-brand-500/10' : 'border-transparent hover:bg-slate-50'}`}>
-                  <span className={`w-7 h-7 shrink-0 rounded-xl grid place-items-center text-[11px] font-black ${selected ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{itemIndex + 1}</span>
+                  <span className={`w-7 h-7 shrink-0 rounded-xl grid place-items-center text-xs font-bold ${selected ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{itemIndex + 1}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400"><span className="truncate">{QUESTION_TYPE_LABEL.get(question.type) || question.type}</span><span className="shrink-0 normal-case">· {question.points}đ</span>{question.is_ai_generated && <span className="shrink-0 rounded bg-violet-100 px-1 text-violet-700" title="Câu do AI soạn">AI</span>}</span>
-                    <span className={`block truncate text-xs font-semibold ${preview ? 'text-slate-800' : 'text-slate-400 italic'}`}>{preview || 'Chưa có nội dung'}</span>
+                    <span className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-slate-500"><span className="truncate">{QUESTION_TYPE_LABEL.get(question.type) || question.type}</span><span className="shrink-0 normal-case">· {question.points}đ</span>{question.is_ai_generated && <span className="shrink-0 rounded bg-violet-100 px-1 text-violet-700" title="Câu do AI soạn">AI</span>}</span>
+                    <span className={`block truncate text-xs font-semibold ${preview ? 'text-slate-800' : 'text-slate-500 italic'}`}>{preview || 'Chưa có nội dung'}</span>
                   </span>
                   <span className={`mt-1 w-2 h-2 shrink-0 rounded-full ${ok ? 'bg-emerald-500' : 'bg-amber-400'}`} title={ok ? 'Câu hỏi hoàn chỉnh' : 'Câu hỏi chưa hoàn chỉnh'} />
                 </button>
@@ -138,8 +138,8 @@ function EditorWorkspace({ questions, selectedIndex, onSelect, onAdd, onUpdate, 
 
       <div className="min-w-0 space-y-3">
         {current.is_ai_generated && (
-          <div className="rounded-2xl border border-violet-200 bg-violet-50/60 px-4 py-2.5 text-[11px] text-violet-900">
-            <span className="font-black">Câu do AI soạn</span> — hãy kiểm tra đáp án và giải thích trước khi công bố.
+          <div className="rounded-2xl border border-violet-200 bg-violet-50/60 px-4 py-2.5 text-xs text-violet-900">
+            <span className="font-bold">Câu do AI soạn</span> — hãy kiểm tra đáp án và giải thích trước khi công bố.
             {current.ai_source?.title && <> Nguồn: <strong>{current.ai_source.title}{current.ai_source.page ? `, trang ${current.ai_source.page}` : ''}</strong>{current.ai_source.snippet ? ` — “${current.ai_source.snippet.slice(0, 160)}…”` : ''}</>}
           </div>
         )}
@@ -161,18 +161,18 @@ function EditorWorkspace({ questions, selectedIndex, onSelect, onAdd, onUpdate, 
 
       <Card as="aside" className="p-5 space-y-4 lg:col-start-2 xl:col-start-auto xl:sticky xl:top-40">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-black text-slate-800 flex items-center gap-2"><Eye className="w-4 h-4 text-emerald-600" /> Xem trước như sinh viên</span>
+          <span className="text-xs font-bold text-slate-800 flex items-center gap-2"><Eye className="w-4 h-4 text-emerald-600" /> Xem trước như sinh viên</span>
           <button type="button" onClick={() => onPreviewChange({})} className={iconBtn} title="Xóa câu trả lời thử" aria-label="Xóa câu trả lời thử"><RotateCcw className="w-4 h-4" /></button>
         </div>
         <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">Câu {index + 1}</span>
+            <span className="text-xs font-bold text-slate-500">Câu {index + 1}</span>
             <Badge tone="brand">{current.points} điểm</Badge>
           </div>
-          {questionPreviewText(current) ? <QuestionContentRenderer content={current.content} blocks={current.content_blocks} /> : <p className="text-sm italic text-slate-400">Nội dung câu hỏi sẽ hiện ở đây.</p>}
+          {questionPreviewText(current) ? <QuestionContentRenderer content={current.content} blocks={current.content_blocks} /> : <p className="text-sm italic text-slate-500">Nội dung câu hỏi sẽ hiện ở đây.</p>}
           <QuestionResponseInput question={previewQuestion(current)} value={previewValue} onChange={onPreviewChange} />
         </div>
-        <p className="text-[11px] text-slate-400 leading-relaxed">Bạn có thể thử trả lời; câu trả lời thử không được lưu.</p>
+        <p className="text-xs text-slate-500 leading-relaxed">Bạn có thể thử trả lời; câu trả lời thử không được lưu.</p>
       </Card>
     </div>
   );

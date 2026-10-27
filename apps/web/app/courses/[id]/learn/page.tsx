@@ -266,7 +266,7 @@ export default function CourseLearnPage() {
   useLearningPresence(courseId, activeLessonId, isEnrolled && !canManage && user?.role === 'STUDENT');
 
   if (loading) {
-    return <div className="text-center py-20 text-slate-400">Đang khởi tạo không gian học tập...</div>;
+    return <div className="text-center py-20 text-slate-500">Đang khởi tạo không gian học tập...</div>;
   }
   if (!course) {
     return <div className="text-center py-20 text-slate-500 font-bold">Không tìm thấy khóa học.</div>;
@@ -323,10 +323,10 @@ export default function CourseLearnPage() {
   const sidebar = (
     <div className="flex flex-col h-full">
       <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-        <p className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+        <p className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
           <ListChecks className="w-4 h-4" /> Mục lục ({lessons.length} bài)
         </p>
-        <button type="button" onClick={() => setSidebarOpen(false)} className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:bg-slate-100" aria-label="Đóng mục lục">
+        <button type="button" onClick={() => setSidebarOpen(false)} className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Đóng mục lục">
           <X className="w-4 h-4" />
         </button>
       </div>
@@ -369,15 +369,15 @@ export default function CourseLearnPage() {
                 aria-current={isActive ? 'page' : undefined}
               >
                 <span
-                  className={`mt-0.5 w-7 h-7 rounded-xl flex items-center justify-center shrink-0 text-[11px] font-black ${
-                    isDone ? 'bg-emerald-100 text-emerald-700' : isLocked ? 'bg-slate-100 text-slate-400' : isActive ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600'
+                  className={`mt-0.5 w-7 h-7 rounded-xl flex items-center justify-center shrink-0 text-xs font-bold ${
+                    isDone ? 'bg-emerald-100 text-emerald-700' : isLocked ? 'bg-slate-100 text-slate-500' : isActive ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600'
                   }`}
                 >
                   {isDone ? <CheckCheck className="w-4 h-4" /> : isLocked ? <Lock className="w-3.5 h-3.5" /> : position}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className={`block text-xs font-bold leading-snug line-clamp-2 ${isActive ? 'text-brand-800' : 'text-slate-800'}`}>{lesson.title}</span>
-                  <span className="flex flex-wrap items-center gap-2 mt-1 text-[10px] text-slate-500">
+                  <span className="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-500">
                     {lesson.video_url && <span className="inline-flex items-center gap-0.5"><Video className="w-3 h-3" /> Video</span>}
                     {materials.length > 0 && <span className="inline-flex items-center gap-0.5"><FolderOpen className="w-3 h-3" /> {materials.length}</span>}
                     {lessonQuizzes.length > 0 && <span className="inline-flex items-center gap-0.5 text-amber-700"><HelpCircle className="w-3 h-3" /> {lessonQuizzes.length}</span>}
@@ -390,13 +390,13 @@ export default function CourseLearnPage() {
               {isActive && hasFullAccess && lessonQuizzes.length + lessonAssignments.length > 0 && (
                 <div className="pl-12 pr-3 pb-3 space-y-1">
                   {lessonQuizzes.map((quiz) => (
-                    <Link key={quiz.id} href={quizOverviewHref(courseId, quiz.id)} className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white text-[11px] text-slate-700">
+                    <Link key={quiz.id} href={quizOverviewHref(courseId, quiz.id)} className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white text-xs text-slate-700">
                       {isStudent ? <StatusDot done={(quizAvailability[quiz.id]?.attemptsUsed ?? 0) > 0} /> : <HelpCircle className="w-3.5 h-3.5 text-amber-600" />}
                       <span className="truncate">{quiz.title}</span>
                     </Link>
                   ))}
                   {lessonAssignments.map((assignment) => (
-                    <button key={assignment.id} type="button" onClick={() => (isStudent ? setSubmitTarget(assignment) : router.push(`/courses/${courseId}?tab=tasks&action=grade&assignmentId=${assignment.id}`))} className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white text-[11px] text-slate-700 text-left">
+                    <button key={assignment.id} type="button" onClick={() => (isStudent ? setSubmitTarget(assignment) : router.push(`/courses/${courseId}?tab=tasks&action=grade&assignmentId=${assignment.id}`))} className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white text-xs text-slate-700 text-left">
                       {isStudent ? <StatusDot done={Boolean(assignment.my_submission?.content || assignment.my_submission?.file_url)} /> : <FileText className="w-3.5 h-3.5 text-blue-600" />}
                       <span className="truncate">{assignment.title}</span>
                     </button>
@@ -409,7 +409,7 @@ export default function CourseLearnPage() {
 
         {hasFullAccess && grouped.general.quizzes.length + grouped.general.assignments.length > 0 && (
           <div className="mt-3 pt-3 border-t border-slate-100 px-1 space-y-1">
-            <p className="px-2 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">Kiểm tra & bài tập chung</p>
+            <p className="px-2 pb-1 text-xs font-bold text-slate-500">Kiểm tra & bài tập chung</p>
             {grouped.general.quizzes.map((quiz) => (
               <Link key={quiz.id} href={quizOverviewHref(courseId, quiz.id)} className="flex items-center gap-2 px-2 py-2 rounded-xl hover:bg-slate-50 text-xs text-slate-700">
                 {isStudent ? <StatusDot done={(quizAvailability[quiz.id]?.attemptsUsed ?? 0) > 0} /> : <HelpCircle className="w-4 h-4 text-amber-600" />}
@@ -434,13 +434,13 @@ export default function CourseLearnPage() {
       {!hasFullAccess && (
         <div className={`text-white px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0 ${course.is_private ? 'bg-gradient-to-r from-amber-700 to-orange-700' : 'bg-gradient-to-r from-emerald-600 to-teal-600'}`}>
           <p className="text-xs sm:text-sm font-semibold flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-black uppercase tracking-wider">{course.is_private ? 'Khóa học riêng tư' : 'Học thử miễn phí'}</span>
+            <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-xs font-bold">{course.is_private ? 'Khóa học riêng tư' : 'Học thử miễn phí'}</span>
             {course.is_private
               ? 'Bạn chỉ xem được toàn bộ nội dung khi được giảng viên thêm vào lớp.'
               : `Đăng ký để mở khóa toàn bộ ${lessons.length} bài học, bài tập và bài kiểm tra.`}
           </p>
           {!course.is_private && (
-            <button onClick={handleEnroll} disabled={enrolling} className="px-4 py-1.5 bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-black rounded-xl flex items-center gap-1.5 disabled:opacity-50">
+            <button onClick={handleEnroll} disabled={enrolling} className="px-4 py-1.5 bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-bold rounded-xl flex items-center gap-1.5 disabled:opacity-50">
               <Sparkles className="w-3.5 h-3.5 text-emerald-600" /> {enrolling ? 'Đang ghi danh...' : 'Đăng ký khóa học'}
             </button>
           )}
@@ -456,15 +456,15 @@ export default function CourseLearnPage() {
           <ArrowLeft className="w-4 h-4" />
         </Link>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold text-slate-400 truncate">{course.title}</p>
-          <p className="text-sm font-black text-slate-900 truncate">
+          <p className="text-xs font-bold text-slate-500 truncate">{course.title}</p>
+          <p className="text-sm font-bold text-slate-900 truncate">
             {neighbors.position > 0 ? `Bài ${neighbors.position}/${neighbors.total}` : 'Bài học'}
             {section && <span className="font-semibold text-slate-600"> · {section.lesson.title}</span>}
           </p>
         </div>
         {hasFullAccess && !canManage && (
           <div className="hidden sm:block w-48">
-            <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
+            <div className="flex justify-between text-xs font-bold text-slate-600 mb-1">
               <span>{doneLessons}/{lessons.length} bài học</span>
               <span className="text-emerald-600">Tiến độ {progress}%</span>
             </div>
@@ -474,7 +474,7 @@ export default function CourseLearnPage() {
           </div>
         )}
         {canManage && (
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">
+          <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">
             <Shield className="w-3.5 h-3.5" /> Xem trước (giảng viên)
           </span>
         )}
@@ -505,25 +505,25 @@ export default function CourseLearnPage() {
             )}
 
             {!activeLesson || !section ? (
-              <div className="py-24 text-center text-slate-400 text-sm">{activeLessonId ? 'Đang tải bài học...' : lessons.length ? 'Chọn một bài học trong mục lục để bắt đầu.' : 'Khóa học chưa có bài học nào.'}</div>
+              <div className="py-24 text-center text-slate-500 text-sm">{activeLessonId ? 'Đang tải bài học...' : lessons.length ? 'Chọn một bài học trong mục lục để bắt đầu.' : 'Khóa học chưa có bài học nào.'}</div>
             ) : (
               <>
                 {/* Tiêu đề bài học */}
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-black uppercase tracking-wider text-brand-600">Bài {section.position}</span>
-                    {isCurrentCompleted && <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1"><CheckCheck className="w-3 h-3" /> Đã hoàn thành</span>}
-                    {activeLesson.is_preview && !hasFullAccess && <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Học thử miễn phí</span>}
+                    <span className="text-xs font-bold text-brand-600">Bài {section.position}</span>
+                    {isCurrentCompleted && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1"><CheckCheck className="w-3 h-3" /> Đã hoàn thành</span>}
+                    {activeLesson.is_preview && !hasFullAccess && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Học thử miễn phí</span>}
                   </div>
-                  <h1 className="text-2xl sm:text-3xl font-black text-slate-900 leading-tight">{activeLesson.title}</h1>
+                  <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 leading-tight">{activeLesson.title}</h1>
                 </div>
 
                 {/* Việc cần làm trong bài */}
                 {steps.length > 0 && (
                   <section className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 space-y-3">
                     <div className="flex items-center justify-between gap-3">
-                      <h2 className="text-sm font-black text-slate-900 flex items-center gap-2"><ClipboardCheck className="w-4 h-4 text-brand-600" /> Việc cần làm trong bài</h2>
-                      <span className={`text-xs font-black ${doneSteps === steps.length ? 'text-emerald-600' : 'text-slate-500'}`}>{doneSteps}/{steps.length}</span>
+                      <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2"><ClipboardCheck className="w-4 h-4 text-brand-600" /> Việc cần làm trong bài</h2>
+                      <span className={`text-xs font-bold ${doneSteps === steps.length ? 'text-emerald-600' : 'text-slate-500'}`}>{doneSteps}/{steps.length}</span>
                     </div>
                     <ol className="space-y-1.5">
                       {steps.map((step) => (
@@ -531,15 +531,15 @@ export default function CourseLearnPage() {
                           <StatusDot done={step.done} />
                           <span className="min-w-0 flex-1">
                             <span className={`block text-xs font-bold ${step.done ? 'text-emerald-800' : 'text-slate-800'}`}>{step.label}</span>
-                            {step.detail && <span className="block text-[11px] text-slate-500">{step.detail}</span>}
+                            {step.detail && <span className="block text-xs text-slate-500">{step.detail}</span>}
                           </span>
                           {step.href && (
-                            <Link href={step.href} className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-brand-300 hover:text-brand-700 shrink-0">
+                            <Link href={step.href} className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:border-brand-300 hover:text-brand-700 shrink-0">
                               {step.actionLabel}
                             </Link>
                           )}
                           {step.onClick && (
-                            <button type="button" onClick={step.onClick} className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-brand-300 hover:text-brand-700 shrink-0">
+                            <button type="button" onClick={step.onClick} className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:border-brand-300 hover:text-brand-700 shrink-0">
                               {step.actionLabel}
                             </button>
                           )}
@@ -565,7 +565,7 @@ export default function CourseLearnPage() {
 
                 {/* Nội dung */}
                 <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-8">
-                  <h2 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-4">Nội dung bài học</h2>
+                  <h2 className="text-xs font-bold text-slate-500 mb-4">Nội dung bài học</h2>
                   {activeLesson.content ? (
                     <div className="lesson-rich-body leading-relaxed text-slate-800 text-sm sm:text-base space-y-3" dangerouslySetInnerHTML={{ __html: activeLesson.content }} />
                   ) : (
@@ -576,7 +576,7 @@ export default function CourseLearnPage() {
                       <p className="font-bold flex items-center gap-1.5 mb-1">
                         <FileText className="w-4 h-4 text-brand-600" /> Tóm tắt cốt lõi
                         {activeLesson.summary_source === 'AI' && (
-                          <span className="ml-1 px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-700 text-[10px] font-bold" title="Tóm tắt do AI tạo, giảng viên đã kiểm tra và duyệt">
+                          <span className="ml-1 px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-700 text-xs font-bold" title="Tóm tắt do AI tạo, giảng viên đã kiểm tra và duyệt">
                             AI tạo · GV đã duyệt
                           </span>
                         )}
@@ -589,18 +589,18 @@ export default function CourseLearnPage() {
                 {/* Công cụ AI cho bài đang học: mở đúng tab của Trợ lý AI */}
                 {hasFullAccess && course?.ai_enabled !== false && (
                   <section className="rounded-3xl border border-violet-200 bg-violet-50/50 p-4 flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-black text-violet-900 mr-1">Học cùng AI:</span>
-                    <button type="button" onClick={() => openAssistant('notes')} className="px-3 py-1.5 rounded-xl bg-white border border-violet-200 text-[11px] font-bold text-violet-800 hover:bg-violet-100">Ghi chú bài học</button>
-                    <button type="button" onClick={() => openAssistant('review')} className="px-3 py-1.5 rounded-xl bg-white border border-violet-200 text-[11px] font-bold text-violet-800 hover:bg-violet-100">Thẻ ghi nhớ</button>
-                    <button type="button" onClick={() => setPractice({ topicId: null, lessonId: activeLesson.id, title: activeLesson.title })} className="px-3 py-1.5 rounded-xl bg-white border border-violet-200 text-[11px] font-bold text-violet-800 hover:bg-violet-100">Kiểm tra nhanh 5 câu</button>
-                    <button type="button" onClick={() => openAssistant('chat')} className="px-3 py-1.5 rounded-xl bg-violet-600 text-white text-[11px] font-bold hover:bg-violet-700">Hỏi AI về bài này</button>
+                    <span className="text-xs font-bold text-violet-900 mr-1">Học cùng AI:</span>
+                    <button type="button" onClick={() => openAssistant('notes')} className="px-3 py-1.5 rounded-xl bg-white border border-violet-200 text-xs font-bold text-violet-800 hover:bg-violet-100">Ghi chú bài học</button>
+                    <button type="button" onClick={() => openAssistant('review')} className="px-3 py-1.5 rounded-xl bg-white border border-violet-200 text-xs font-bold text-violet-800 hover:bg-violet-100">Thẻ ghi nhớ</button>
+                    <button type="button" onClick={() => setPractice({ topicId: null, lessonId: activeLesson.id, title: activeLesson.title })} className="px-3 py-1.5 rounded-xl bg-white border border-violet-200 text-xs font-bold text-violet-800 hover:bg-violet-100">Kiểm tra nhanh 5 câu</button>
+                    <button type="button" onClick={() => openAssistant('chat')} className="px-3 py-1.5 rounded-xl bg-violet-600 text-white text-xs font-bold hover:bg-violet-700">Hỏi AI về bài này</button>
                   </section>
                 )}
 
                 {/* Tài liệu của bài */}
                 {section.materials.length > 0 && (
                   <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 space-y-3">
-                    <h2 className="text-sm font-black text-slate-900 flex items-center gap-2"><FolderOpen className="w-4 h-4 text-slate-500" /> Tài liệu của bài ({section.materials.length})</h2>
+                    <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2"><FolderOpen className="w-4 h-4 text-slate-500" /> Tài liệu của bài ({section.materials.length})</h2>
                     <div className="space-y-2">
                       {section.materials.map((material) => <MaterialRow key={material.id} material={material} courseId={courseId} />)}
                     </div>
@@ -610,7 +610,7 @@ export default function CourseLearnPage() {
                 {/* Bài tập & kiểm tra của bài */}
                 {lessonTaskCount > 0 && (
                   <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 space-y-3">
-                    <h2 className="text-sm font-black text-slate-900 flex items-center gap-2"><ClipboardCheck className="w-4 h-4 text-brand-600" /> Bài tập & kiểm tra của bài ({lessonTaskCount})</h2>
+                    <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2"><ClipboardCheck className="w-4 h-4 text-brand-600" /> Bài tập & kiểm tra của bài ({lessonTaskCount})</h2>
                     <div className="space-y-2">
                       {section.quizzes.map((quiz) => (
                         <QuizRow
@@ -651,7 +651,7 @@ export default function CourseLearnPage() {
 
                   <div className="flex-1 flex flex-col items-center gap-1">
                     {canManage ? (
-                      <span className="text-[11px] font-semibold text-slate-500">Giảng viên xem trước — tiến độ không được ghi nhận.</span>
+                      <span className="text-xs font-semibold text-slate-500">Giảng viên xem trước — tiến độ không được ghi nhận.</span>
                     ) : hasFullAccess ? (
                       <>
                         <button
@@ -666,7 +666,7 @@ export default function CourseLearnPage() {
                           {isCurrentCompleted ? <><CheckCheck className="w-4 h-4" /> Đã hoàn thành bài học</> : <><CheckCircle2 className="w-4 h-4" /> {completing ? 'Đang lưu...' : 'Hoàn thành bài học'}</>}
                         </button>
                         {videoLocksCompletion && (
-                          <span className="text-[11px] font-semibold text-amber-700 text-center">
+                          <span className="text-xs font-semibold text-amber-700 text-center">
                             Xem tối thiểu {requiredPercent}% video để mở khóa (đã xem {watchedPercent(videoProgress)}%).
                           </span>
                         )}
@@ -693,7 +693,7 @@ export default function CourseLearnPage() {
                 {isCurrentCompleted && !neighbors.next && isStudent && (
                   <div className="p-5 rounded-3xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div>
-                      <p className="text-sm font-black">Bạn đã học đến bài cuối cùng 🎉</p>
+                      <p className="text-sm font-bold">Bạn đã học đến bài cuối cùng 🎉</p>
                       <p className="text-xs text-emerald-100">Kiểm tra lại các bài tập và bài kiểm tra chung của khóa để hoàn tất học phần.</p>
                     </div>
                     <Link href={`/courses/${courseId}?tab=tasks`} className="px-4 py-2 rounded-xl bg-white text-emerald-800 text-xs font-bold inline-flex items-center gap-1.5">

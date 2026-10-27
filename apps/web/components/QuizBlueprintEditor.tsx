@@ -189,17 +189,17 @@ export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTax
         <SubHeading>Danh mục chủ đề & chuẩn đầu ra của khóa học</SubHeading>
         <div className="grid gap-3 md:grid-cols-2">
           <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3 space-y-2.5">
-            <p className="text-xs font-bold text-slate-700">Chủ đề / chương <span className="text-slate-400 font-semibold">({taxonomy.topics.length})</span></p>
-            <div className="flex flex-wrap gap-1.5">{taxonomy.topics.length ? taxonomy.topics.map((topic) => <span key={topic.id} className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700">{taxonomyLabel(topic)}</span>) : <span className="text-[11px] text-slate-400">Chưa có chủ đề.</span>}</div>
+            <p className="text-xs font-bold text-slate-700">Chủ đề / chương <span className="text-slate-500 font-semibold">({taxonomy.topics.length})</span></p>
+            <div className="flex flex-wrap gap-1.5">{taxonomy.topics.length ? taxonomy.topics.map((topic) => <span key={topic.id} className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700">{taxonomyLabel(topic)}</span>) : <span className="text-xs text-slate-500">Chưa có chủ đề.</span>}</div>
             <div className="flex gap-1.5"><div className="w-24 shrink-0"><input aria-label="Mã chủ đề" value={topicDraft.code} onChange={(event) => setTopicDraft((draft) => ({ ...draft, code: event.target.value }))} placeholder="Mã, VD: C1" className={compactFieldClass} /></div><input value={topicDraft.name} onChange={(event) => setTopicDraft((draft) => ({ ...draft, name: event.target.value }))} placeholder="Tên chủ đề" aria-label="Tên chủ đề" className={`${compactFieldClass} flex-1 min-w-0`} /><button type="button" disabled={taxonomyBusy || !topicDraft.code.trim()} onClick={() => void addTaxonomy('topic')} className={btnSoft}><Plus className="w-3.5 h-3.5" /> Thêm</button></div>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3 space-y-2.5">
-            <p className="text-xs font-bold text-slate-700">Chuẩn đầu ra (CLO) <span className="text-slate-400 font-semibold">({taxonomy.outcomes.length})</span></p>
-            <div className="flex flex-wrap gap-1.5">{taxonomy.outcomes.length ? taxonomy.outcomes.map((outcome) => <span key={outcome.id} title={outcome.description} className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700">{outcome.code || taxonomyLabel(outcome)}</span>) : <span className="text-[11px] text-slate-400">Chưa có CLO.</span>}</div>
+            <p className="text-xs font-bold text-slate-700">Chuẩn đầu ra (CLO) <span className="text-slate-500 font-semibold">({taxonomy.outcomes.length})</span></p>
+            <div className="flex flex-wrap gap-1.5">{taxonomy.outcomes.length ? taxonomy.outcomes.map((outcome) => <span key={outcome.id} title={outcome.description} className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700">{outcome.code || taxonomyLabel(outcome)}</span>) : <span className="text-xs text-slate-500">Chưa có CLO.</span>}</div>
             <div className="flex gap-1.5"><div className="w-24 shrink-0"><input aria-label="Mã CLO" value={outcomeDraft.code} onChange={(event) => setOutcomeDraft((draft) => ({ ...draft, code: event.target.value }))} placeholder="Mã, VD: CLO1" className={compactFieldClass} /></div><input value={outcomeDraft.description} onChange={(event) => setOutcomeDraft((draft) => ({ ...draft, description: event.target.value }))} placeholder="Mô tả chuẩn đầu ra" aria-label="Mô tả chuẩn đầu ra" className={`${compactFieldClass} flex-1 min-w-0`} /><button type="button" disabled={taxonomyBusy || !outcomeDraft.code.trim()} onClick={() => void addTaxonomy('outcome')} className={btnSoft}><Plus className="w-3.5 h-3.5" /> Thêm</button></div>
           </div>
         </div>
-        <p className="text-[11px] text-slate-400">Gán chủ đề, CLO, mức Bloom và độ khó cho từng câu ở mục “Phân loại cho ma trận đề” trong bước Câu hỏi.</p>
+        <p className="text-xs text-slate-500">Gán chủ đề, CLO, mức Bloom và độ khó cho từng câu ở mục “Phân loại cho ma trận đề” trong bước Câu hỏi.</p>
       </section>
 
       <section className="space-y-3">
@@ -210,7 +210,7 @@ export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTax
         </div>
         <div className="overflow-x-auto rounded-2xl border border-slate-200/80">
           <table className="w-full min-w-[920px] text-xs">
-            <thead className="bg-slate-50 text-left text-[10px] font-black uppercase tracking-wider text-slate-500">
+            <thead className="bg-slate-50 text-left text-xs font-bold text-slate-500">
               <tr><th className="px-3 py-2.5">Chủ đề</th><th className="px-3 py-2.5">CLO</th><th className="px-3 py-2.5">Bloom</th><th className="px-3 py-2.5">Độ khó</th><th className="px-3 py-2.5">Loại câu</th><th className="px-3 py-2.5 w-24">Số câu</th><th className="px-3 py-2.5 w-24">Điểm/câu</th><th className="px-3 py-2.5 w-28">Đề hiện có</th><th className="w-10" /></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">{rows.map((row, index) => {
@@ -224,7 +224,7 @@ export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTax
                   <td className="px-2 py-2"><select aria-label={`Loại câu dòng ${index + 1}`} value={row.question_type || ''} onChange={(event) => updateRow(index, 'question_type', event.target.value)} className={`${compactFieldClass} min-w-[150px]`}><option value="">Tất cả</option>{QUESTION_TYPE_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td>
                   <td className="px-2 py-2"><input aria-label={`Số câu dòng ${index + 1}`} type="number" min="0" value={row.target_count} onChange={(event) => updateRow(index, 'target_count', Number(event.target.value))} className={compactFieldClass} /></td>
                   <td className="px-2 py-2"><input aria-label={`Điểm mỗi câu dòng ${index + 1}`} type="number" min="0.1" step="0.1" value={row.points_per_question} onChange={(event) => updateRow(index, 'points_per_question', Number(event.target.value))} className={compactFieldClass} /></td>
-                  <td className="px-3 py-2">{status ? <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-bold ${status.matches ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{status.matches ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}{status.actualCount} câu · {formatPoints(status.actualPoints)}đ</span> : <span className="text-[11px] text-slate-400">Lưu để đối chiếu</span>}</td>
+                  <td className="px-3 py-2">{status ? <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-xs font-bold ${status.matches ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{status.matches ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}{status.actualCount} câu · {formatPoints(status.actualPoints)}đ</span> : <span className="text-xs text-slate-500">Lưu để đối chiếu</span>}</td>
                   <td className="px-2 py-2"><button type="button" onClick={() => { setRows((current) => current.filter((_, rowIndex) => rowIndex !== index)); setMatrixDirty(true); }} className={iconBtnDanger} aria-label={`Xóa dòng ma trận ${index + 1}`}><Trash2 className="h-4 w-4" /></button></td>
                 </tr>
               );
@@ -236,7 +236,7 @@ export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTax
       <Notice tone={matrixMatches ? 'emerald' : 'amber'} icon={matrixMatches ? CheckCircle2 : AlertTriangle} role="status">
         Mục tiêu: <strong>{totals.targetCount} câu / {formatPoints(totals.targetPoints)} điểm</strong> · Đề đang có: <strong>{totals.actualCount} câu / {formatPoints(totals.actualPoints)} điểm</strong>
         {matrixDirty ? ' — Ma trận vừa thay đổi, hãy lưu để đối chiếu.' : !configured ? ' — Chưa lưu ma trận cho quiz này.' : matrixMatches ? ' — Đề đã khớp ma trận.' : ' — Có sai lệch; bạn vẫn có thể xác nhận để phát hành.'}
-        <span className="block mt-1 text-[11px] opacity-80">Đối chiếu theo các câu đã lưu trên máy chủ (quiz tự lưu sau mỗi thay đổi).</span>
+        <span className="block mt-1 text-xs opacity-80">Đối chiếu theo các câu đã lưu trên máy chủ (quiz tự lưu sau mỗi thay đổi).</span>
       </Notice>
 
       {message && <p role="status" className={`text-xs font-semibold ${message.tone === 'emerald' ? 'text-emerald-700' : 'text-rose-600'}`}>{message.text}</p>}

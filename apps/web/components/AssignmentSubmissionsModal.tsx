@@ -228,20 +228,20 @@ export default function AssignmentSubmissionsModal({
         <div className="p-5 sm:p-6 bg-gradient-to-r from-slate-50 to-slate-100/70 border-b border-slate-200 flex items-start justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-brand-50 text-brand-700 border border-brand-200">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-brand-50 text-brand-700 border border-brand-200">
                 Thang {assignment.max_score} điểm
               </span>
               <span className="text-xs text-slate-500 font-medium">
                 Hạn nộp: {new Date(assignment.due_date).toLocaleString('vi-VN')}
               </span>
             </div>
-            <h2 className="text-lg sm:text-xl font-black text-slate-900 leading-snug">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 leading-snug">
               Quản Lý Bài Nộp & Chấm Điểm: {assignment.title}
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-200/60 transition-colors"
+            className="p-1.5 text-slate-500 hover:text-slate-600 rounded-xl hover:bg-slate-200/60 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -251,26 +251,26 @@ export default function AssignmentSubmissionsModal({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 bg-slate-50/70 border-b border-slate-200 text-xs">
           <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-2xs">
             <p className="text-slate-500 font-medium">Tổng sĩ số lớp</p>
-            <p className="text-base font-black text-slate-900 mt-0.5">{totalEnrolled} học viên</p>
+            <p className="text-base font-bold text-slate-900 mt-0.5">{totalEnrolled} học viên</p>
           </div>
           <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-2xs">
             <p className="text-slate-500 font-medium">Đã nộp bài</p>
-            <p className="text-base font-black text-blue-600 mt-0.5">{submittedCount} bài</p>
+            <p className="text-base font-bold text-blue-600 mt-0.5">{submittedCount} bài</p>
           </div>
           <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-2xs">
             <p className="text-slate-500 font-medium">Đã chấm điểm</p>
-            <p className="text-base font-black text-emerald-600 mt-0.5">{gradedCount} bài</p>
+            <p className="text-base font-bold text-emerald-600 mt-0.5">{gradedCount} bài</p>
           </div>
           <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-2xs">
             <p className="text-slate-500 font-medium">Chờ chấm điểm</p>
-            <p className="text-base font-black text-amber-600 mt-0.5">{pendingCount} bài</p>
+            <p className="text-base font-bold text-amber-600 mt-0.5">{pendingCount} bài</p>
           </div>
         </div>
 
         {/* Filters and Search Bar */}
         <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Tìm theo tên học viên, MSSV hoặc email..."
@@ -328,12 +328,12 @@ export default function AssignmentSubmissionsModal({
         {/* Submissions List */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 divide-y divide-slate-100">
           {loading ? (
-            <div className="py-20 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
+            <div className="py-20 text-center text-slate-500 text-xs flex items-center justify-center gap-2">
               <Loader2 className="w-4 h-4 animate-spin" />
               Đang tải danh sách bài nộp...
             </div>
           ) : filteredList.length === 0 ? (
-            <div className="py-16 text-center text-slate-400 text-xs">
+            <div className="py-16 text-center text-slate-500 text-xs">
               Không tìm thấy học viên nào phù hợp với bộ lọc.
             </div>
           ) : (
@@ -357,23 +357,23 @@ export default function AssignmentSubmissionsModal({
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-slate-900 text-sm">{item.student.full_name}</span>
                           {item.student.student_code && (
-                            <span className="px-2 py-0.2 rounded-md font-mono text-[10px] font-bold bg-slate-100 text-slate-700">
+                            <span className="px-2 py-0.2 rounded-md font-mono text-xs font-bold bg-slate-100 text-slate-700">
                               {item.student.student_code}
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-500">{item.student.email}</p>
+                        <p className="text-xs text-slate-500">{item.student.email}</p>
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
                       {timeline.editCount > 0 && (
-                        <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                        <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
                           Đã sửa {timeline.editCount} lần
                         </span>
                       )}
                       {isGraded ? (
-                        <span className="px-3 py-1 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
+                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
                           <Award className="w-3.5 h-3.5" />
                           Đã chấm: {sub.score}/{assignment.max_score} điểm
                         </span>
@@ -393,7 +393,7 @@ export default function AssignmentSubmissionsModal({
                   {/* Submission Content Box */}
                   {isSubmitted && (
                     <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 text-xs space-y-2">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-500">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
                         <SubmissionTimelineInfo submission={sub} dueDate={assignment.due_date} showGradingWarning />
                         {sub.file_url && (() => {
                           const fileName = (() => {
@@ -422,7 +422,7 @@ export default function AssignmentSubmissionsModal({
                               <a
                                 href={downloadProxyUrl}
                                 download={fileName}
-                                className="text-slate-600 hover:text-slate-900 bg-slate-200/80 hover:bg-slate-300/80 px-2 py-0.5 rounded text-[10px] font-semibold transition-colors shrink-0"
+                                className="text-slate-600 hover:text-slate-900 bg-slate-200/80 hover:bg-slate-300/80 px-2 py-0.5 rounded text-xs font-semibold transition-colors shrink-0"
                                 title={`Tải xuống ${fileName}`}
                               >
                                 Tải về

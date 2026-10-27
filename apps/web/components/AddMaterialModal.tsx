@@ -142,13 +142,13 @@ export default function AddMaterialModal({
               <Upload className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-black text-slate-900">Thêm Tài Liệu Môn Học</h3>
+              <h3 className="text-base font-bold text-slate-900">Thêm Tài Liệu Môn Học</h3>
               <p className="text-xs text-slate-500">Tải lên slide, giáo trình PDF hoặc mã nguồn mẫu</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100"
+            className="p-1.5 text-slate-500 hover:text-slate-600 rounded-xl hover:bg-slate-100"
           >
             <X className="w-5 h-5" />
           </button>
@@ -246,8 +246,8 @@ export default function AddMaterialModal({
                   <div className="flex flex-col items-center justify-center gap-1.5 text-emerald-600">
                     <CheckCircle2 className="w-7 h-7" />
                     <span className="font-bold text-xs">Đã tải tệp lên thành công!</span>
-                    <span className="text-[11px] text-slate-500 font-mono truncate max-w-xs">{fileUrl}</span>
-                    <span className="text-[10px] text-brand-600 underline mt-1">Bấm hoặc kéo thả để đổi tệp khác</span>
+                    <span className="text-xs text-slate-500 font-mono truncate max-w-xs">{fileUrl}</span>
+                    <span className="text-xs text-brand-600 underline mt-1">Bấm hoặc kéo thả để đổi tệp khác</span>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center justify-center gap-1.5 text-slate-500">
@@ -259,7 +259,7 @@ export default function AddMaterialModal({
                     <span className="font-bold text-slate-700 text-xs">
                       {isDragging ? 'Thả tệp vào đây ngay...' : 'Bấm để chọn tệp tài liệu hoặc kéo thả vào đây'}
                     </span>
-                    <span className="text-[10px] text-slate-400">PDF, Word (.docx), PowerPoint (.pptx), Zip</span>
+                    <span className="text-xs text-slate-500">PDF, Word (.docx), PowerPoint (.pptx), Zip</span>
                   </div>
                 )}
               </div>

@@ -200,7 +200,7 @@ export default function CategoryManagementView() {
             <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
             {successMsg}
           </div>
-          <button onClick={() => setSuccessMsg('')} className="text-emerald-600 hover:text-emerald-800 font-black">
+          <button onClick={() => setSuccessMsg('')} className="text-emerald-600 hover:text-emerald-800 font-bold">
             ✕
           </button>
         </div>
@@ -212,7 +212,7 @@ export default function CategoryManagementView() {
             <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0" />
             {errorMsg}
           </div>
-          <button onClick={() => setErrorMsg('')} className="text-red-500 hover:text-red-700 font-black">
+          <button onClick={() => setErrorMsg('')} className="text-red-500 hover:text-red-700 font-bold">
             ✕
           </button>
         </div>
@@ -222,42 +222,42 @@ export default function CategoryManagementView() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-black uppercase tracking-wider text-slate-500">Tổng Số Danh Mục</p>
+            <p className="text-xs font-bold text-slate-500">Tổng Số Danh Mục</p>
             <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
               <FolderTree className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-3xl font-black text-slate-900 mt-2">{categories.length}</div>
-          <p className="text-[11px] text-slate-500 mt-1">Danh mục chuyên ngành chuẩn hóa</p>
+          <div className="text-3xl font-bold text-slate-900 mt-2">{categories.length}</div>
+          <p className="text-xs text-slate-500 mt-1">Danh mục chuyên ngành chuẩn hóa</p>
         </div>
 
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-black uppercase tracking-wider text-slate-500">Khóa Học Đã Phân Loại</p>
+            <p className="text-xs font-bold text-slate-500">Khóa Học Đã Phân Loại</p>
             <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
               <BookOpen className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-3xl font-black text-slate-900 mt-2">{totalCourses}</div>
-          <p className="text-[11px] text-slate-500 mt-1">Gắn kết chặt chẽ trong hệ thống</p>
+          <div className="text-3xl font-bold text-slate-900 mt-2">{totalCourses}</div>
+          <p className="text-xs text-slate-500 mt-1">Gắn kết chặt chẽ trong hệ thống</p>
         </div>
 
         <div className="p-5 rounded-2xl bg-gradient-to-br from-purple-900 to-indigo-900 text-white shadow-md">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-black uppercase tracking-wider text-purple-200">Chuẩn Hóa Đào Tạo</p>
+            <p className="text-xs font-bold text-purple-200">Chuẩn Hóa Đào Tạo</p>
             <Sparkles className="w-4 h-4 text-amber-400" />
           </div>
           <div className="text-sm font-bold text-white mt-2 leading-relaxed">
             Admin độc quyền quản lý danh mục để đảm bảo dữ liệu khóa học chuẩn mực.
           </div>
-          <p className="text-[10px] text-purple-200 mt-1">Giảng viên chỉ việc chọn khi tạo môn</p>
+          <p className="text-xs text-purple-200 mt-1">Giảng viên chỉ việc chọn khi tạo môn</p>
         </div>
       </div>
 
       {/* Action Toolbar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
         <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Tìm theo tên hoặc slug danh mục..."
@@ -296,8 +296,8 @@ export default function CategoryManagementView() {
       ) : filteredCategories.length === 0 ? (
         <div className="p-12 text-center bg-white rounded-2xl border border-slate-200">
           <FolderTree className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-          <h3 className="text-sm font-black text-slate-700">Không tìm thấy danh mục nào</h3>
-          <p className="text-xs text-slate-400 mt-1">Thử thay đổi từ khóa tìm kiếm hoặc bấm nút "+ Thêm Danh Mục Mới".</p>
+          <h3 className="text-sm font-bold text-slate-700">Không tìm thấy danh mục nào</h3>
+          <p className="text-xs text-slate-500 mt-1">Thử thay đổi từ khóa tìm kiếm hoặc bấm nút "+ Thêm Danh Mục Mới".</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -311,18 +311,18 @@ export default function CategoryManagementView() {
                   <div className="w-9 h-9 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-700 font-bold flex-shrink-0 group-hover:scale-105 transition-transform">
                     <Layers className="w-4 h-4" />
                   </div>
-                  <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-blue-50 text-blue-700 border border-blue-100 flex items-center gap-1">
+                  <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-100 flex items-center gap-1">
                     <BookOpen className="w-3 h-3" />
                     {cat._count?.courses || 0} khóa học
                   </span>
                 </div>
 
-                <h3 className="text-sm font-black text-slate-900 group-hover:text-purple-600 transition-colors">
+                <h3 className="text-sm font-bold text-slate-900 group-hover:text-purple-600 transition-colors">
                   {cat.name}
                 </h3>
 
                 <div className="mt-1">
-                  <span className="inline-block px-2 py-0.5 rounded bg-slate-100 text-[10px] font-mono text-slate-600">
+                  <span className="inline-block px-2 py-0.5 rounded bg-slate-100 text-xs font-mono text-slate-600">
                     /{cat.slug}
                   </span>
                 </div>
@@ -335,20 +335,20 @@ export default function CategoryManagementView() {
               <div className="flex items-center justify-end gap-1.5 mt-5 pt-3 border-t border-slate-100">
                 <button
                   onClick={() => openEditModal(cat)}
-                  className="p-1.5 text-slate-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-colors text-xs font-bold inline-flex items-center gap-1"
+                  className="p-1.5 text-slate-500 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-colors text-xs font-bold inline-flex items-center gap-1"
                   title="Chỉnh sửa danh mục"
                 >
                   <Edit2 className="w-3.5 h-3.5" />
-                  <span className="text-[11px]">Sửa</span>
+                  <span className="text-xs">Sửa</span>
                 </button>
 
                 <button
                   onClick={() => setDeleteConfirmCat(cat)}
-                  className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors text-xs font-bold inline-flex items-center gap-1"
+                  className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors text-xs font-bold inline-flex items-center gap-1"
                   title="Xóa danh mục"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span className="text-[11px]">Xóa</span>
+                  <span className="text-xs">Xóa</span>
                 </button>
               </div>
             </div>
@@ -365,7 +365,7 @@ export default function CategoryManagementView() {
                 <div className="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">
                   <FolderTree className="w-4 h-4" />
                 </div>
-                <h3 className="text-base font-black text-slate-900">
+                <h3 className="text-base font-bold text-slate-900">
                   {editingCategory ? 'Chỉnh Sửa Danh Mục' : 'Thêm Danh Mục Khóa Học Mới'}
                 </h3>
               </div>
@@ -386,7 +386,7 @@ export default function CategoryManagementView() {
 
             <form onSubmit={handleSubmit} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-black uppercase text-slate-600 tracking-wider mb-1">
+                <label className="block text-xs font-bold text-slate-600 mb-1">
                   Tên danh mục <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -401,7 +401,7 @@ export default function CategoryManagementView() {
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-black uppercase text-slate-600 tracking-wider">
+                  <label className="block text-xs font-bold text-slate-600">
                     Đường dẫn (Slug URL) <span className="text-red-500">*</span>
                   </label>
                   <button
@@ -409,7 +409,7 @@ export default function CategoryManagementView() {
                     onClick={() => {
                       setIsCustomSlug(true);
                     }}
-                    className="text-[10px] text-purple-600 hover:underline font-bold"
+                    className="text-xs text-purple-600 hover:underline font-bold"
                   >
                     Tự tùy chỉnh slug
                   </button>
@@ -430,13 +430,13 @@ export default function CategoryManagementView() {
                     className="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"
                   />
                 </div>
-                <p className="text-[10px] text-slate-400 mt-1">
+                <p className="text-xs text-slate-500 mt-1">
                   Đường dẫn định danh duy nhất không dấu, dùng để lọc và điều hướng.
                 </p>
               </div>
 
               <div>
-                <label className="block text-xs font-black uppercase text-slate-600 tracking-wider mb-1">
+                <label className="block text-xs font-bold text-slate-600 mb-1">
                   Mô tả danh mục
                 </label>
                 <textarea
@@ -478,7 +478,7 @@ export default function CategoryManagementView() {
               <Trash2 className="w-6 h-6" />
             </div>
 
-            <h3 className="text-center text-lg font-black text-slate-900 mb-2">
+            <h3 className="text-center text-lg font-bold text-slate-900 mb-2">
               Xác Nhận Xóa Danh Mục?
             </h3>
 

@@ -1435,7 +1435,7 @@ export default function WorkspaceDetailPage() {
         <div className="flex items-center gap-3">
           <Link
             href={workspace.parent ? `/workspaces/${workspace.parent.id}` : '/workspaces'}
-            className="p-1.5 hover:bg-slate-700 text-slate-400 hover:text-white rounded-lg transition"
+            className="p-1.5 hover:bg-slate-700 text-slate-500 hover:text-white rounded-lg transition"
             title={workspace.parent ? `Về ${workspace.parent.name}` : 'Trở về danh sách'}
           >
             <ArrowLeft className="w-4 h-4" />
@@ -1448,7 +1448,7 @@ export default function WorkspaceDetailPage() {
               <h1 className="font-bold text-sm text-white leading-tight truncate max-w-xs md:max-w-md">
                 {workspace.name}
               </h1>
-              <span className="px-2 py-0.5 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded text-[10px] font-bold">
+              <span className="px-2 py-0.5 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded text-xs font-bold">
                 {workspace.workspace_type === 'ASSIGNMENT_TEAM'
                   ? 'Nhóm Đồ Án'
                   : workspace.workspace_type === 'SUBGROUP'
@@ -1461,14 +1461,14 @@ export default function WorkspaceDetailPage() {
             {workspace.parent ? (
               <Link
                 href={`/workspaces/${workspace.parent.id}`}
-                className="text-[11px] text-indigo-400 hover:text-indigo-300 hover:underline leading-none mt-0.5 flex items-center gap-1"
+                className="text-xs text-indigo-400 hover:text-indigo-300 hover:underline leading-none mt-0.5 flex items-center gap-1"
               >
                 <ArrowLeft className="w-3 h-3" />
                 <span>{workspace.parent.name}</span>
               </Link>
             ) : (
               workspace.course && (
-                <p className="text-[11px] text-slate-400 leading-none mt-0.5">
+                <p className="text-xs text-slate-500 leading-none mt-0.5">
                   Môn học: {workspace.course.title}
                 </p>
               )
@@ -1520,7 +1520,7 @@ export default function WorkspaceDetailPage() {
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'chat'
                   ? 'bg-indigo-600 text-white shadow'
-                  : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
+                  : 'text-slate-500 hover:bg-slate-700/50 hover:text-slate-200'
               }`}
             >
               <MessageSquare className="w-4 h-4 flex-shrink-0" />
@@ -1532,7 +1532,7 @@ export default function WorkspaceDetailPage() {
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'whiteboard'
                   ? 'bg-indigo-600 text-white shadow'
-                  : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
+                  : 'text-slate-500 hover:bg-slate-700/50 hover:text-slate-200'
               }`}
             >
               <Layout className="w-4 h-4 flex-shrink-0" />
@@ -1544,7 +1544,7 @@ export default function WorkspaceDetailPage() {
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'docs'
                   ? 'bg-indigo-600 text-white shadow'
-                  : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
+                  : 'text-slate-500 hover:bg-slate-700/50 hover:text-slate-200'
               }`}
             >
               <FileText className="w-4 h-4 flex-shrink-0" />
@@ -1556,7 +1556,7 @@ export default function WorkspaceDetailPage() {
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'kanban'
                   ? 'bg-indigo-600 text-white shadow'
-                  : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
+                  : 'text-slate-500 hover:bg-slate-700/50 hover:text-slate-200'
               }`}
             >
               <CheckSquare className="w-4 h-4 flex-shrink-0" />
@@ -1568,7 +1568,7 @@ export default function WorkspaceDetailPage() {
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'polls'
                   ? 'bg-indigo-600 text-white shadow'
-                  : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
+                  : 'text-slate-500 hover:bg-slate-700/50 hover:text-slate-200'
               }`}
             >
               <BarChart3 className="w-4 h-4 flex-shrink-0" />
@@ -1580,7 +1580,7 @@ export default function WorkspaceDetailPage() {
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'media'
                   ? 'bg-indigo-600 text-white shadow'
-                  : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
+                  : 'text-slate-500 hover:bg-slate-700/50 hover:text-slate-200'
               }`}
             >
               <ImageIcon className="w-4 h-4 flex-shrink-0" />
@@ -1593,7 +1593,7 @@ export default function WorkspaceDetailPage() {
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                   activeTab === 'subgroups'
                     ? 'bg-indigo-600 text-white shadow'
-                    : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
+                    : 'text-slate-500 hover:bg-slate-700/50 hover:text-slate-200'
                 }`}
               >
                 <Layers className="w-4 h-4 flex-shrink-0" />
@@ -1605,24 +1605,24 @@ export default function WorkspaceDetailPage() {
           {/* Pending join requests (managers only) */}
           {pendingMembers.length > 0 && (
             <div className="p-3 border-t border-slate-700/50 hidden md:block">
-              <h4 className="text-[10px] font-bold uppercase text-amber-400 tracking-wider mb-2">
+              <h4 className="text-xs font-bold text-amber-400 mb-2">
                 Chờ duyệt ({pendingMembers.length})
               </h4>
               <div className="space-y-2 max-h-40 overflow-y-auto">
                 {pendingMembers.map((m: any) => (
                   <div key={m.id} className="flex items-center justify-between gap-1.5 bg-slate-800/60 rounded-lg px-2 py-1.5">
-                    <span className="text-[11px] text-slate-300 truncate flex-1">{m.user?.full_name}</span>
+                    <span className="text-xs text-slate-300 truncate flex-1">{m.user?.full_name}</span>
                     <button
                       onClick={() => handleApproveMember(m.user_id)}
                       title="Duyệt"
-                      className="text-emerald-400 hover:text-emerald-300 text-[10px] font-bold px-1.5"
+                      className="text-emerald-400 hover:text-emerald-300 text-xs font-bold px-1.5"
                     >
                       ✓
                     </button>
                     <button
                       onClick={() => handleRejectMember(m.user_id)}
                       title="Từ chối"
-                      className="text-rose-400 hover:text-rose-300 text-[10px] font-bold px-1.5"
+                      className="text-rose-400 hover:text-rose-300 text-xs font-bold px-1.5"
                     >
                       ✕
                     </button>
@@ -1643,7 +1643,7 @@ export default function WorkspaceDetailPage() {
                   onChange={(e) => handleToggleApprovalRequired(e.target.checked)}
                   className="mt-0.5 w-3.5 h-3.5 accent-amber-500"
                 />
-                <span className="text-[11px] text-slate-300 leading-snug">
+                <span className="text-xs text-slate-300 leading-snug">
                   Yêu cầu duyệt thành viên mới
                 </span>
               </label>
@@ -1653,13 +1653,13 @@ export default function WorkspaceDetailPage() {
           {/* Members quick list */}
           <div className="p-3 border-t border-slate-700/50 hidden md:block">
             <div className="flex items-center justify-between mb-2">
-              <h4 className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">
+              <h4 className="text-xs font-bold text-slate-500">
                 Thành viên ({workspace.members?.length || 0})
               </h4>
               {isManager && (
                 <button
                   onClick={() => setShowAddMemberModal(true)}
-                  className="p-1 text-slate-400 hover:text-indigo-400 hover:bg-slate-700 rounded-lg transition"
+                  className="p-1 text-slate-500 hover:text-indigo-400 hover:bg-slate-700 rounded-lg transition"
                   title="Thêm thành viên"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -1676,7 +1676,7 @@ export default function WorkspaceDetailPage() {
                       href={`/profile/${m.user_id}`}
                       className="flex items-center gap-2 text-xs text-slate-300 hover:text-indigo-400 transition min-w-0 flex-1"
                     >
-                      <div className="w-5 h-5 rounded-full bg-slate-700 text-white flex items-center justify-center text-[10px] font-bold overflow-hidden flex-shrink-0">
+                      <div className="w-5 h-5 rounded-full bg-slate-700 text-white flex items-center justify-center text-xs font-bold overflow-hidden flex-shrink-0">
                         {m.user?.avatar_url ? (
                           <img src={m.user.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
                         ) : (
@@ -1686,16 +1686,16 @@ export default function WorkspaceDetailPage() {
                       <span className="truncate">{m.user?.full_name}</span>
                     </Link>
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      {m.role === 'OWNER' && <span className="text-[10px] text-amber-400 font-bold" title="Nhóm trưởng">👑</span>}
+                      {m.role === 'OWNER' && <span className="text-xs text-amber-400 font-bold" title="Nhóm trưởng">👑</span>}
                       {m.role === 'DEPUTY' && <Shield className="w-3 h-3 text-sky-400" aria-label="Nhóm phó" />}
-                      {m.role === 'MENTOR' && <span className="text-[9px] font-bold text-purple-400" title="Cố vấn">CV</span>}
+                      {m.role === 'MENTOR' && <span className="text-xs font-bold text-purple-400" title="Cố vấn">CV</span>}
                       {canManageThis && (
                         <select
                           value={m.role}
                           disabled={memberActionBusy === m.user_id}
                           onClick={(e) => e.preventDefault()}
                           onChange={(e) => handleChangeMemberRole(m.user_id, e.target.value)}
-                          className="hidden group-hover:block text-[9px] border border-slate-600 rounded px-0.5 py-0.5 bg-slate-800 text-slate-200 max-w-[58px] disabled:opacity-40"
+                          className="hidden group-hover:block text-xs border border-slate-600 rounded px-0.5 py-0.5 bg-slate-800 text-slate-200 max-w-[58px] disabled:opacity-40"
                           title="Cấp quyền"
                         >
                           <option value="MEMBER">Thành viên</option>
@@ -1745,7 +1745,7 @@ export default function WorkspaceDetailPage() {
                   </button>
                   <button
                     onClick={() => setShowPinnedPanel(true)}
-                    className="text-[11px] text-amber-300 hover:text-amber-100 underline font-semibold flex-shrink-0 ml-2"
+                    className="text-xs text-amber-300 hover:text-amber-100 underline font-semibold flex-shrink-0 ml-2"
                   >
                     Xem tất cả ({pinnedMessagesList.length})
                   </button>
@@ -1765,7 +1765,7 @@ export default function WorkspaceDetailPage() {
                   if (m.type === 'SYSTEM') {
                     return (
                       <div key={m.id} id={`msg-${m.id}`} className="flex justify-center py-1">
-                        <span className="text-[11px] text-slate-500 bg-slate-800/60 px-3 py-1 rounded-full text-center">
+                        <span className="text-xs text-slate-500 bg-slate-800/60 px-3 py-1 rounded-full text-center">
                           {m.message}
                         </span>
                       </div>
@@ -1804,7 +1804,7 @@ export default function WorkspaceDetailPage() {
                               {m.user?.full_name}
                             </Link>
                             {m.user?.role === 'INSTRUCTOR' && (
-                              <span className="px-1 py-0.2 text-[9px] bg-purple-500/20 text-purple-300 rounded font-bold">
+                              <span className="px-1 py-0.2 text-xs bg-purple-500/20 text-purple-300 rounded font-bold">
                                 Giảng Viên
                               </span>
                             )}
@@ -1814,13 +1814,13 @@ export default function WorkspaceDetailPage() {
                         {/* Reply quote block */}
                         {m.reply_to && !isDeleted && (
                           <div
-                            className={`mb-1 px-3 py-1.5 rounded-lg border-l-4 text-[11px] max-w-full ${
+                            className={`mb-1 px-3 py-1.5 rounded-lg border-l-4 text-xs max-w-full ${
                               isMe
                                 ? 'bg-indigo-500/20 border-indigo-500 text-indigo-100'
                                 : 'bg-slate-700/60 border-slate-500 text-slate-200'
                             }`}
                           >
-                            <p className="font-semibold text-[10px]">{m.reply_to.user?.full_name || 'Người dùng'}</p>
+                            <p className="font-semibold text-xs">{m.reply_to.user?.full_name || 'Người dùng'}</p>
                             <p className="truncate opacity-85">{m.reply_to.message}</p>
                           </div>
                         )}
@@ -1874,7 +1874,7 @@ export default function WorkspaceDetailPage() {
                               <FileText className="w-5 h-5" />
                               <div className="text-left">
                                 <p className="font-semibold text-xs truncate max-w-[200px]">{m.file_name || 'Tệp đính kèm'}</p>
-                                {m.file_size && <p className="text-[10px] opacity-75">{(m.file_size / 1024).toFixed(1)} KB</p>}
+                                {m.file_size && <p className="text-xs opacity-75">{(m.file_size / 1024).toFixed(1)} KB</p>}
                               </div>
                             </button>
                           ) : (
@@ -1892,10 +1892,10 @@ export default function WorkspaceDetailPage() {
                                 <button
                                   key={emoji}
                                   onClick={() => handleReactMessage(m.id, emoji)}
-                                  className={`text-[11px] px-2 py-0.5 rounded-full border flex items-center gap-1 transition ${
+                                  className={`text-xs px-2 py-0.5 rounded-full border flex items-center gap-1 transition ${
                                     didReact
                                       ? 'bg-indigo-500/20 border-indigo-400 text-indigo-300 font-bold'
-                                      : 'bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700'
+                                      : 'bg-slate-800 border-slate-700 text-slate-500 hover:bg-slate-700'
                                   }`}
                                 >
                                   <span>{emoji}</span>
@@ -1906,7 +1906,7 @@ export default function WorkspaceDetailPage() {
                           </div>
                         )}
 
-                        <div className="flex items-center gap-1 text-[10px] text-slate-500 mt-1 px-1">
+                        <div className="flex items-center gap-1 text-xs text-slate-500 mt-1 px-1">
                           {m.is_pinned && <Pin className="w-3 h-3 text-amber-400 fill-amber-400" />}
                           <span>{new Date(m.sent_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                         </div>
@@ -1940,7 +1940,7 @@ export default function WorkspaceDetailPage() {
 
                           <button
                             onClick={() => setReplyingToMessage(m)}
-                            className="p-1 text-slate-400 hover:text-indigo-400 hover:bg-slate-700 rounded-full transition"
+                            className="p-1 text-slate-500 hover:text-indigo-400 hover:bg-slate-700 rounded-full transition"
                             title="Trả lời tin nhắn"
                           >
                             <CornerUpLeft className="w-3.5 h-3.5" />
@@ -1949,7 +1949,7 @@ export default function WorkspaceDetailPage() {
                           <div className="relative">
                             <button
                               onClick={() => setActiveActionMenuMsgId(activeActionMenuMsgId === m.id ? null : m.id)}
-                              className="p-1 text-slate-400 hover:text-slate-200 hover:bg-slate-700 rounded-full transition"
+                              className="p-1 text-slate-500 hover:text-slate-200 hover:bg-slate-700 rounded-full transition"
                               title="Tùy chọn khác"
                             >
                               <MoreVertical className="w-3.5 h-3.5" />
@@ -1975,7 +1975,7 @@ export default function WorkspaceDetailPage() {
                                     </>
                                   ) : (
                                     <>
-                                      <Copy className="w-3.5 h-3.5 text-slate-400" />
+                                      <Copy className="w-3.5 h-3.5 text-slate-500" />
                                       <span>Sao chép nội dung</span>
                                     </>
                                   )}
@@ -1987,14 +1987,14 @@ export default function WorkspaceDetailPage() {
                                   }}
                                   className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-700 text-slate-200 transition"
                                 >
-                                  <Forward className="w-3.5 h-3.5 text-slate-400" />
+                                  <Forward className="w-3.5 h-3.5 text-slate-500" />
                                   <span>Chuyển tiếp</span>
                                 </button>
                                 <button
                                   onClick={() => handleDeleteMessageForMe(m.id)}
                                   className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-700 text-slate-200 transition"
                                 >
-                                  <EyeOff className="w-3.5 h-3.5 text-slate-400" />
+                                  <EyeOff className="w-3.5 h-3.5 text-slate-500" />
                                   <span>Xóa (chỉ phía tôi)</span>
                                 </button>
                                 {isMe && (
@@ -2025,7 +2025,7 @@ export default function WorkspaceDetailPage() {
                     <span className="font-semibold text-indigo-300 flex-shrink-0">
                       Đang trả lời {replyingToMessage.user?.full_name}:
                     </span>
-                    <span className="truncate text-slate-400">{replyingToMessage.message}</span>
+                    <span className="truncate text-slate-500">{replyingToMessage.message}</span>
                   </div>
                   <button
                     onClick={() => setReplyingToMessage(null)}
@@ -2041,7 +2041,7 @@ export default function WorkspaceDetailPage() {
               <form onSubmit={handleSendMessage} className="p-3 bg-slate-800/80 border-t border-slate-700/60 flex flex-col gap-2">
                 {/* Typing indicator */}
                 {typingUser && (
-                  <div className="flex items-center gap-1.5 px-2 text-[11px] text-slate-400 italic">
+                  <div className="flex items-center gap-1.5 px-2 text-xs text-slate-500 italic">
                     <span className="flex gap-0.5">
                       <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
                       <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
@@ -2061,7 +2061,7 @@ export default function WorkspaceDetailPage() {
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={uploadingFile}
-                    className="p-2 text-slate-400 hover:text-indigo-400 hover:bg-slate-700 rounded-xl transition disabled:opacity-40"
+                    className="p-2 text-slate-500 hover:text-indigo-400 hover:bg-slate-700 rounded-xl transition disabled:opacity-40"
                     title="Đính kèm tệp / hình ảnh"
                   >
                     <Paperclip className="w-5 h-5" />
@@ -2073,7 +2073,7 @@ export default function WorkspaceDetailPage() {
                     onTouchStart={startRecording}
                     onTouchEnd={stopRecording}
                     className={`p-2 rounded-xl transition ${
-                      isRecording ? 'bg-rose-500 text-white animate-pulse' : 'text-slate-400 hover:text-indigo-400 hover:bg-slate-700'
+                      isRecording ? 'bg-rose-500 text-white animate-pulse' : 'text-slate-500 hover:text-indigo-400 hover:bg-slate-700'
                     }`}
                     title="Nhấn và giữ để ghi âm voice note"
                   >
@@ -2119,7 +2119,7 @@ export default function WorkspaceDetailPage() {
               >
                 <div className="flex items-center justify-between px-5 py-4 border-b border-slate-700">
                   <h3 className="text-sm font-bold text-white">Thêm thành viên</h3>
-                  <button onClick={() => setShowAddMemberModal(false)} className="p-1 text-slate-400 hover:text-white rounded-lg transition">
+                  <button onClick={() => setShowAddMemberModal(false)} className="p-1 text-slate-500 hover:text-white rounded-lg transition">
                     <X className="w-4 h-4" />
                   </button>
                 </div>
@@ -2157,14 +2157,14 @@ export default function WorkspaceDetailPage() {
               >
                 <div className="flex items-center justify-between px-5 py-4 border-b border-slate-700">
                   <h3 className="text-sm font-bold text-white">Chia nhóm nhỏ</h3>
-                  <button onClick={() => setShowGenerateSubgroupsModal(false)} className="p-1 text-slate-400 hover:text-white rounded-lg transition">
+                  <button onClick={() => setShowGenerateSubgroupsModal(false)} className="p-1 text-slate-500 hover:text-white rounded-lg transition">
                     <X className="w-4 h-4" />
                   </button>
                 </div>
                 <div className="p-5 space-y-3 text-xs">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-slate-400 mb-1">Số nhóm cần tạo</label>
+                      <label className="block text-slate-500 mb-1">Số nhóm cần tạo</label>
                       <input
                         type="number"
                         min={1}
@@ -2174,7 +2174,7 @@ export default function WorkspaceDetailPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-400 mb-1">Tối đa mỗi nhóm</label>
+                      <label className="block text-slate-500 mb-1">Tối đa mỗi nhóm</label>
                       <input
                         type="number"
                         min={1}
@@ -2184,7 +2184,7 @@ export default function WorkspaceDetailPage() {
                       />
                     </div>
                   </div>
-                  <p className="text-[10px] text-slate-500">
+                  <p className="text-xs text-slate-500">
                     Sẽ tạo {parseInt(generateGroupCount, 10) || 0} nhóm, mỗi nhóm tối đa {parseInt(generateMaxSize, 10) || 0} thành viên (sức chứa {(parseInt(generateGroupCount, 10) || 0) * (parseInt(generateMaxSize, 10) || 0)} người).
                   </p>
 
@@ -2198,7 +2198,7 @@ export default function WorkspaceDetailPage() {
                       />
                       <span>
                         <span className="block font-semibold text-slate-200">Tự động chia đều</span>
-                        <span className="block text-[10px] text-slate-500 mt-0.5">Hệ thống tự động phân bổ ngẫu nhiên thành viên vào các nhóm.</span>
+                        <span className="block text-xs text-slate-500 mt-0.5">Hệ thống tự động phân bổ ngẫu nhiên thành viên vào các nhóm.</span>
                       </span>
                     </label>
                     <label className="flex items-start gap-2.5 p-2.5 bg-slate-800/60 border border-slate-700 rounded-xl cursor-pointer">
@@ -2210,7 +2210,7 @@ export default function WorkspaceDetailPage() {
                       />
                       <span>
                         <span className="block font-semibold text-slate-200">Để học viên tự chọn</span>
-                        <span className="block text-[10px] text-slate-500 mt-0.5">Tạo các nhóm trống, học viên tự chọn và tham gia nhóm mình muốn.</span>
+                        <span className="block text-xs text-slate-500 mt-0.5">Tạo các nhóm trống, học viên tự chọn và tham gia nhóm mình muốn.</span>
                       </span>
                     </label>
                   </div>
@@ -2239,13 +2239,13 @@ export default function WorkspaceDetailPage() {
               >
                 <div className="flex items-center justify-between px-5 py-4 border-b border-slate-700">
                   <h3 className="text-sm font-bold text-white">Thêm nhóm nhỏ</h3>
-                  <button onClick={() => setShowAddSubgroupModal(false)} className="p-1 text-slate-400 hover:text-white rounded-lg transition">
+                  <button onClick={() => setShowAddSubgroupModal(false)} className="p-1 text-slate-500 hover:text-white rounded-lg transition">
                     <X className="w-4 h-4" />
                   </button>
                 </div>
                 <div className="p-5 space-y-3 text-xs">
                   <div>
-                    <label className="block text-slate-400 mb-1">Số thành viên tối đa của nhóm mới</label>
+                    <label className="block text-slate-500 mb-1">Số thành viên tối đa của nhóm mới</label>
                     <input
                       type="number"
                       min={1}
@@ -2253,7 +2253,7 @@ export default function WorkspaceDetailPage() {
                       onChange={(e) => setAddSubgroupSize(e.target.value)}
                       className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
-                    <p className="text-[10px] text-slate-500 mt-1">Tạo thêm một nhóm trống — học viên có thể tự tham gia cho tới khi đủ số lượng này.</p>
+                    <p className="text-xs text-slate-500 mt-1">Tạo thêm một nhóm trống — học viên có thể tự tham gia cho tới khi đủ số lượng này.</p>
                   </div>
                   <button
                     onClick={handleAddSubgroup}
@@ -2279,7 +2279,7 @@ export default function WorkspaceDetailPage() {
                     <Pin className="w-4 h-4 text-amber-400 fill-amber-400" />
                     <h3 className="text-sm font-bold text-white">Tin nhắn đã ghim ({pinnedMessagesList.length})</h3>
                   </div>
-                  <button onClick={() => setShowPinnedPanel(false)} className="p-1 text-slate-400 hover:text-white rounded-lg transition">
+                  <button onClick={() => setShowPinnedPanel(false)} className="p-1 text-slate-500 hover:text-white rounded-lg transition">
                     <X className="w-4 h-4" />
                   </button>
                 </div>
@@ -2299,7 +2299,7 @@ export default function WorkspaceDetailPage() {
                         >
                           <div className="flex items-center justify-between mb-1">
                             <span className="text-xs font-semibold text-slate-200">{pm.user?.full_name || 'Người dùng'}</span>
-                            <span className="text-[10px] text-slate-500">
+                            <span className="text-xs text-slate-500">
                               {new Date(pm.pinned_at || pm.sent_at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
                             </span>
                           </div>
@@ -2309,7 +2309,7 @@ export default function WorkspaceDetailPage() {
                         </button>
                         <button
                           onClick={() => handlePinMessage(pm.id)}
-                          className="mt-2 text-[11px] text-amber-400 hover:text-amber-300 underline font-semibold"
+                          className="mt-2 text-xs text-amber-400 hover:text-amber-300 underline font-semibold"
                         >
                           Bỏ ghim
                         </button>
@@ -2328,14 +2328,14 @@ export default function WorkspaceDetailPage() {
               <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 bg-slate-800/90 backdrop-blur border border-slate-700 rounded-2xl px-4 py-2 flex items-center gap-3 shadow-2xl">
                 <button
                   onClick={() => setWbTool('pen')}
-                  className={`p-2 rounded-xl transition ${wbTool === 'pen' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-700'}`}
+                  className={`p-2 rounded-xl transition ${wbTool === 'pen' ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:bg-slate-700'}`}
                   title="Bút vẽ"
                 >
                   <Palette className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => setWbTool('eraser')}
-                  className={`p-2 rounded-xl transition ${wbTool === 'eraser' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-700'}`}
+                  className={`p-2 rounded-xl transition ${wbTool === 'eraser' ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:bg-slate-700'}`}
                   title="Tẩy xóa"
                 >
                   <Eraser className="w-4 h-4" />
@@ -2389,14 +2389,14 @@ export default function WorkspaceDetailPage() {
                     onChange={(e) => setWbSize(Number(e.target.value))}
                     className="w-16 accent-indigo-500"
                   />
-                  <span className="text-[10px] text-slate-400 w-4 text-center">{wbSize}</span>
+                  <span className="text-xs text-slate-500 w-4 text-center">{wbSize}</span>
                 </div>
 
                 <div className="h-5 w-px bg-slate-700" />
 
                 <button
                   onClick={() => wbImageInputRef.current?.click()}
-                  className="p-2 rounded-xl text-slate-400 hover:bg-slate-700 transition"
+                  className="p-2 rounded-xl text-slate-500 hover:bg-slate-700 transition"
                   title="Chèn hình ảnh"
                 >
                   <ImageIcon className="w-4 h-4" />
@@ -2446,7 +2446,7 @@ export default function WorkspaceDetailPage() {
             <div className="flex-1 flex overflow-hidden bg-slate-900">
               {/* Document list sidebar */}
               <div className="w-60 border-r border-slate-700/60 flex flex-col overflow-y-auto p-3 flex-shrink-0 hidden md:flex">
-                <h3 className="text-[10px] font-bold uppercase text-slate-500 tracking-wider mb-2 px-1">
+                <h3 className="text-xs font-bold text-slate-500 mb-2 px-1">
                   Danh sách tài liệu
                 </h3>
                 {activeNote?.doc_url && (
@@ -2478,7 +2478,7 @@ export default function WorkspaceDetailPage() {
                     </button>
                     <button
                       onClick={() => handleDeleteDocLink(link.id)}
-                      className="p-1.5 opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-400 transition flex-shrink-0 mr-1"
+                      className="p-1.5 opacity-0 group-hover:opacity-100 text-slate-500 hover:text-rose-400 transition flex-shrink-0 mr-1"
                       title="Xóa liên kết"
                     >
                       <Trash2 className="w-3 h-3" />
@@ -2493,26 +2493,26 @@ export default function WorkspaceDetailPage() {
                       value={newLinkTitle}
                       onChange={(e) => setNewLinkTitle(e.target.value)}
                       placeholder="Tên tài liệu..."
-                      className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white focus:outline-none"
+                      className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white focus:outline-none"
                     />
                     <input
                       type="url"
                       value={newLinkUrl}
                       onChange={(e) => setNewLinkUrl(e.target.value)}
                       placeholder="https://..."
-                      className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white focus:outline-none"
+                      className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white focus:outline-none"
                     />
                     <div className="flex gap-1.5">
                       <button
                         onClick={handleAddDocLink}
                         disabled={addingLink || !newLinkUrl.trim()}
-                        className="flex-1 py-1 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded text-[11px] font-semibold transition"
+                        className="flex-1 py-1 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded text-xs font-semibold transition"
                       >
                         {addingLink ? '...' : 'Thêm'}
                       </button>
                       <button
                         onClick={() => setShowAddLinkForm(false)}
-                        className="flex-1 py-1 bg-slate-700 text-slate-300 rounded text-[11px] transition"
+                        className="flex-1 py-1 bg-slate-700 text-slate-300 rounded text-xs transition"
                       >
                         Hủy
                       </button>
@@ -2556,7 +2556,7 @@ export default function WorkspaceDetailPage() {
                           )}
                           {currentUrl && !(isEditingDocUrl && !selectedLink) && (
                             <div className="flex items-center gap-2 flex-shrink-0">
-                              <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-slate-700 text-slate-300">
+                              <span className="text-xs font-bold px-2 py-1 rounded-full bg-slate-700 text-slate-300">
                                 {docTypeLabel(currentType)}
                               </span>
                               <a
@@ -2589,7 +2589,7 @@ export default function WorkspaceDetailPage() {
                             <FileText className="w-12 h-12 text-slate-600" />
                             <div>
                               <h3 className="font-bold text-sm text-white">Liên kết Tài liệu sống</h3>
-                              <p className="text-xs text-slate-400 mt-1 max-w-md">
+                              <p className="text-xs text-slate-500 mt-1 max-w-md">
                                 Dán liên kết Google Docs, Google Sheets hoặc Google Slides đã bật chia sẻ
                                 "Bất kỳ ai có liên kết" để cả nhóm cùng xem và chỉnh sửa trực tiếp trên Google —
                                 đồng bộ thời gian thực do Google xử lý.
@@ -2618,7 +2618,7 @@ export default function WorkspaceDetailPage() {
                                   setIsEditingDocUrl(false);
                                   setDocUrlInput(activeNote.doc_url || '');
                                 }}
-                                className="text-[11px] text-slate-500 hover:text-slate-300"
+                                className="text-xs text-slate-500 hover:text-slate-300"
                               >
                                 Hủy
                               </button>
@@ -2636,7 +2636,7 @@ export default function WorkspaceDetailPage() {
                             ) : (
                               <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center">
                                 <LinkIcon className="w-10 h-10 text-slate-600" />
-                                <p className="text-xs text-slate-400 max-w-sm">
+                                <p className="text-xs text-slate-500 max-w-sm">
                                   Đây là liên kết ngoài, không phải Google Docs/Sheets/Slides nên không thể
                                   nhúng trực tiếp tại đây.
                                 </p>
@@ -2667,7 +2667,7 @@ export default function WorkspaceDetailPage() {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="font-bold text-sm text-white">Bảng phân công nhiệm vụ (Kanban)</h2>
-                  <p className="text-xs text-slate-400">Theo dõi tiến độ hoàn thành các đầu việc của đồ án</p>
+                  <p className="text-xs text-slate-500">Theo dõi tiến độ hoàn thành các đầu việc của đồ án</p>
                 </div>
                 <button
                   onClick={() => setShowAddTaskModal(true)}
@@ -2691,7 +2691,7 @@ export default function WorkspaceDetailPage() {
                     <div key={col.key} className="bg-slate-800/60 rounded-2xl p-3 border border-slate-700/60 flex flex-col">
                       <div className="flex items-center justify-between pb-2 border-b border-slate-700/40 mb-3">
                         <span className="font-bold text-xs text-slate-300">{col.label}</span>
-                        <span className="px-2 py-0.5 bg-slate-700 text-slate-300 rounded-full text-[10px] font-bold">
+                        <span className="px-2 py-0.5 bg-slate-700 text-slate-300 rounded-full text-xs font-bold">
                           {colTasks.length}
                         </span>
                       </div>
@@ -2707,14 +2707,14 @@ export default function WorkspaceDetailPage() {
                               <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition flex-shrink-0">
                                 <button
                                   onClick={() => openEditTask(t)}
-                                  className="p-1 text-slate-400 hover:text-indigo-400 hover:bg-slate-700 rounded transition"
+                                  className="p-1 text-slate-500 hover:text-indigo-400 hover:bg-slate-700 rounded transition"
                                   title="Sửa công việc"
                                 >
                                   <Pencil className="w-3 h-3" />
                                 </button>
                                 <button
                                   onClick={() => handleDeleteTask(t.id)}
-                                  className="p-1 text-slate-400 hover:text-rose-400 hover:bg-slate-700 rounded transition"
+                                  className="p-1 text-slate-500 hover:text-rose-400 hover:bg-slate-700 rounded transition"
                                   title="Xóa công việc"
                                 >
                                   <Trash2 className="w-3 h-3" />
@@ -2724,18 +2724,18 @@ export default function WorkspaceDetailPage() {
 
                             {t.assignee && (
                               <div className="mt-2 flex items-center gap-1.5">
-                                <div className="w-4 h-4 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[8px] font-bold overflow-hidden flex-shrink-0">
+                                <div className="w-4 h-4 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold overflow-hidden flex-shrink-0">
                                   {t.assignee.avatar_url ? (
                                     <img src={t.assignee.avatar_url} alt="" className="w-full h-full object-cover" />
                                   ) : (
                                     t.assignee.full_name?.charAt(0) || 'U'
                                   )}
                                 </div>
-                                <span className="text-[10px] text-slate-400 truncate">{t.assignee.full_name}</span>
+                                <span className="text-xs text-slate-500 truncate">{t.assignee.full_name}</span>
                               </div>
                             )}
 
-                            <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
+                            <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
                               <span className="px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 font-bold">
                                 {t.priority}
                               </span>
@@ -2743,7 +2743,7 @@ export default function WorkspaceDetailPage() {
                               <select
                                 value={t.status}
                                 onChange={(e) => handleMoveTask(t.id, e.target.value)}
-                                className="bg-slate-900 border border-slate-700 rounded text-[10px] text-slate-300 px-1 py-0.5"
+                                className="bg-slate-900 border border-slate-700 rounded text-xs text-slate-300 px-1 py-0.5"
                               >
                                 <option value="TODO">To-Do</option>
                                 <option value="IN_PROGRESS">Doing</option>
@@ -2767,7 +2767,7 @@ export default function WorkspaceDetailPage() {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="font-bold text-sm text-white">Bình chọn nhóm</h2>
-                  <p className="text-xs text-slate-400">Lấy ý kiến nhanh từ các thành viên trong nhóm</p>
+                  <p className="text-xs text-slate-500">Lấy ý kiến nhanh từ các thành viên trong nhóm</p>
                 </div>
                 <button
                   onClick={() => setShowCreatePollModal(true)}
@@ -2796,7 +2796,7 @@ export default function WorkspaceDetailPage() {
                         <div className="flex items-center gap-2 mb-1">
                           <BarChart3 className="w-4 h-4 text-indigo-400" />
                           {poll.is_multiple_choice && (
-                            <span className="text-[9px] px-1.5 py-0.5 bg-slate-700 text-slate-300 rounded font-bold">
+                            <span className="text-xs px-1.5 py-0.5 bg-slate-700 text-slate-300 rounded font-bold">
                               Nhiều lựa chọn
                             </span>
                           )}
@@ -2829,7 +2829,7 @@ export default function WorkspaceDetailPage() {
                             );
                           })}
                         </div>
-                        <p className="text-[10px] text-slate-500 mt-2">{totalVotes} lượt bình chọn</p>
+                        <p className="text-xs text-slate-500 mt-2">{totalVotes} lượt bình chọn</p>
                       </div>
                     );
                   })}
@@ -2844,7 +2844,7 @@ export default function WorkspaceDetailPage() {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="font-bold text-sm text-white">File, ảnh & liên kết đã chia sẻ</h2>
-                  <p className="text-xs text-slate-400">Toàn bộ nội dung được gửi trong các kênh thảo luận của nhóm</p>
+                  <p className="text-xs text-slate-500">Toàn bộ nội dung được gửi trong các kênh thảo luận của nhóm</p>
                 </div>
               </div>
 
@@ -2861,7 +2861,7 @@ export default function WorkspaceDetailPage() {
                     key={tab.key}
                     onClick={() => handleOpenMediaTab(tab.key)}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                      mediaTab === tab.key ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                      mediaTab === tab.key ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-200'
                     }`}
                   >
                     <tab.icon className="w-3.5 h-3.5" />
@@ -2899,10 +2899,10 @@ export default function WorkspaceDetailPage() {
                         rel="noreferrer"
                         className="flex items-center gap-3 p-3 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/50 text-xs text-slate-300 transition"
                       >
-                        <LinkIcon className="w-4 h-4 flex-shrink-0 text-slate-400" />
+                        <LinkIcon className="w-4 h-4 flex-shrink-0 text-slate-500" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate">{m.message}</p>
-                          <p className="text-[10px] text-slate-500">{m.user?.full_name}</p>
+                          <p className="text-xs text-slate-500">{m.user?.full_name}</p>
                         </div>
                       </a>
                     ) : (
@@ -2919,13 +2919,13 @@ export default function WorkspaceDetailPage() {
                         className="flex items-center gap-3 p-3 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/50 text-xs text-slate-300 transition w-full text-left"
                       >
                         {mediaTab === 'videos' ? (
-                          <Film className="w-4 h-4 flex-shrink-0 text-slate-400" />
+                          <Film className="w-4 h-4 flex-shrink-0 text-slate-500" />
                         ) : (
-                          <FileText className="w-4 h-4 flex-shrink-0 text-slate-400" />
+                          <FileText className="w-4 h-4 flex-shrink-0 text-slate-500" />
                         )}
                         <div className="min-w-0 flex-1">
                           <p className="truncate">{m.file_name || m.message}</p>
-                          <p className="text-[10px] text-slate-500">{m.user?.full_name}</p>
+                          <p className="text-xs text-slate-500">{m.user?.full_name}</p>
                         </div>
                       </button>
                     )
@@ -2951,7 +2951,7 @@ export default function WorkspaceDetailPage() {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="font-bold text-sm text-white">Chia nhóm nhỏ</h2>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     {isManager
                       ? 'Chia lớp thành các nhóm nhỏ để làm việc riêng — mỗi nhóm có thảo luận, bảng trắng, tài liệu và Kanban riêng.'
                       : 'Chọn một nhóm nhỏ để cùng làm việc — bạn chỉ có thể ở trong một nhóm tại một thời điểm.'}
@@ -3023,14 +3023,14 @@ export default function WorkspaceDetailPage() {
                             {isMyGroup && (
                               <span
                                 title="Nhóm của bạn"
-                                className="flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300"
+                                className="flex items-center gap-0.5 text-xs font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300"
                               >
                                 <Pin className="w-2.5 h-2.5" />
                                 Của bạn
                               </span>
                             )}
                           </h3>
-                          <span className={`text-[11px] flex items-center gap-1 ${isFull ? 'text-amber-400' : 'text-slate-400'}`}>
+                          <span className={`text-xs flex items-center gap-1 ${isFull ? 'text-amber-400' : 'text-slate-500'}`}>
                             <Users className="w-3.5 h-3.5" />
                             {sg.max_subgroup_size ? `${memberCount}/${sg.max_subgroup_size}` : memberCount}
                           </span>
@@ -3040,7 +3040,7 @@ export default function WorkspaceDetailPage() {
                             <div
                               key={m.id}
                               title={m.user?.full_name}
-                              className="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold border-2 border-slate-800 overflow-hidden"
+                              className="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold border-2 border-slate-800 overflow-hidden"
                             >
                               {m.user?.avatar_url ? (
                                 <img src={m.user.avatar_url} alt="" className="w-full h-full object-cover" />
@@ -3050,7 +3050,7 @@ export default function WorkspaceDetailPage() {
                             </div>
                           ))}
                           {(sg.members?.length || 0) === 0 && (
-                            <span className="text-[11px] text-slate-500 italic">Chưa có thành viên</span>
+                            <span className="text-xs text-slate-500 italic">Chưa có thành viên</span>
                           )}
                         </div>
                         <div className="flex items-center gap-2">
@@ -3102,7 +3102,7 @@ export default function WorkspaceDetailPage() {
             <Sparkles className="w-4 h-4 text-purple-400" />
             <div className="min-w-0">
               <h3 className="font-bold text-xs text-purple-300 leading-none">AI Co-pilot (UI Mockup)</h3>
-              <p className="text-[10px] text-slate-400 mt-0.5">Mô phỏng trải nghiệm nhóm</p>
+              <p className="text-xs text-slate-500 mt-0.5">Mô phỏng trải nghiệm nhóm</p>
             </div>
           </div>
 
@@ -3138,11 +3138,11 @@ export default function WorkspaceDetailPage() {
           <div className="flex-1 p-3 overflow-y-auto space-y-2 text-xs">
             {aiResponses.map((res) => (
               <div key={res.id} className="p-2.5 bg-slate-900/80 rounded-xl border border-purple-500/20 text-slate-300">
-                <div className="flex items-center gap-1.5 text-purple-400 font-bold text-[10px] mb-1">
+                <div className="flex items-center gap-1.5 text-purple-400 font-bold text-xs mb-1">
                   <Sparkles className="w-3 h-3" />
                   <span>AI Academic Assistant</span>
                 </div>
-                <div className="whitespace-pre-line text-[11px] leading-relaxed">{res.text}</div>
+                <div className="whitespace-pre-line text-xs leading-relaxed">{res.text}</div>
               </div>
             ))}
             {isAiThinking && (
@@ -3155,11 +3155,11 @@ export default function WorkspaceDetailPage() {
 
           {/* Contribution Analytics Section */}
           <div className="p-3 border-t border-slate-700/60 bg-slate-800/40">
-            <h4 className="font-bold text-[10px] uppercase text-slate-400 tracking-wider mb-2 flex items-center gap-1.5">
+            <h4 className="font-bold text-xs text-slate-500 mb-2 flex items-center gap-1.5">
               <Award className="w-3.5 h-3.5 text-amber-400" />
               <span>Đo lường đóng góp (Chống Free-rider)</span>
             </h4>
-            <div className="space-y-2 text-[11px]">
+            <div className="space-y-2 text-xs">
               {workspace.members?.length > 0 ? (() => {
                 // Compute real contribution percentages from DB data
                 const totalPts = workspace.members.reduce(
@@ -3183,7 +3183,7 @@ export default function WorkspaceDetailPage() {
                           {m.user?.full_name}
                         </span>
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] text-slate-500">{pts}pt</span>
+                          <span className="text-xs text-slate-500">{pts}pt</span>
                           <span className="font-bold text-indigo-400">{percent}%</span>
                         </div>
                       </div>
@@ -3197,7 +3197,7 @@ export default function WorkspaceDetailPage() {
                   );
                 });
               })() : (
-                <p className="text-slate-500 text-[11px]">Chưa có dữ liệu đóng góp.</p>
+                <p className="text-slate-500 text-xs">Chưa có dữ liệu đóng góp.</p>
               )}
             </div>
           </div>
@@ -3214,7 +3214,7 @@ export default function WorkspaceDetailPage() {
             </div>
             <button
               onClick={() => setShowJitsiModal(false)}
-              className="p-1 text-slate-400 hover:text-white rounded-lg"
+              className="p-1 text-slate-500 hover:text-white rounded-lg"
             >
               <X className="w-5 h-5" />
             </button>
@@ -3235,7 +3235,7 @@ export default function WorkspaceDetailPage() {
             <h3 className="font-bold text-sm mb-3">Tạo công việc mới (Kanban)</h3>
             <form onSubmit={handleCreateTask} className="space-y-3 text-xs">
               <div>
-                <label className="block text-slate-400 mb-1">Tên nhiệm vụ</label>
+                <label className="block text-slate-500 mb-1">Tên nhiệm vụ</label>
                 <input
                   type="text"
                   required
@@ -3247,7 +3247,7 @@ export default function WorkspaceDetailPage() {
               </div>
 
               <div>
-                <label className="block text-slate-400 mb-1">Mức độ ưu tiên</label>
+                <label className="block text-slate-500 mb-1">Mức độ ưu tiên</label>
                 <select
                   value={newTaskPriority}
                   onChange={(e) => setNewTaskPriority(e.target.value)}
@@ -3261,7 +3261,7 @@ export default function WorkspaceDetailPage() {
               </div>
 
               <div>
-                <label className="block text-slate-400 mb-1">Giao cho</label>
+                <label className="block text-slate-500 mb-1">Giao cho</label>
                 <select
                   value={newTaskAssignee}
                   onChange={(e) => setNewTaskAssignee(e.target.value)}
@@ -3303,7 +3303,7 @@ export default function WorkspaceDetailPage() {
             <h3 className="font-bold text-sm mb-3">Sửa công việc</h3>
             <form onSubmit={handleUpdateTask} className="space-y-3 text-xs">
               <div>
-                <label className="block text-slate-400 mb-1">Tên nhiệm vụ</label>
+                <label className="block text-slate-500 mb-1">Tên nhiệm vụ</label>
                 <input
                   type="text"
                   required
@@ -3314,7 +3314,7 @@ export default function WorkspaceDetailPage() {
               </div>
 
               <div>
-                <label className="block text-slate-400 mb-1">Mức độ ưu tiên</label>
+                <label className="block text-slate-500 mb-1">Mức độ ưu tiên</label>
                 <select
                   value={editTaskPriority}
                   onChange={(e) => setEditTaskPriority(e.target.value)}
@@ -3328,7 +3328,7 @@ export default function WorkspaceDetailPage() {
               </div>
 
               <div>
-                <label className="block text-slate-400 mb-1">Giao cho</label>
+                <label className="block text-slate-500 mb-1">Giao cho</label>
                 <select
                   value={editTaskAssignee}
                   onChange={(e) => setEditTaskAssignee(e.target.value)}
@@ -3374,14 +3374,14 @@ export default function WorkspaceDetailPage() {
               </h3>
               <button
                 onClick={() => setShowCreatePollModal(false)}
-                className="text-slate-400 hover:text-slate-200"
+                className="text-slate-500 hover:text-slate-200"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <form onSubmit={handleCreatePollSubmit} className="space-y-3 text-xs">
               <div>
-                <label className="block text-slate-400 mb-1">Câu hỏi bình chọn</label>
+                <label className="block text-slate-500 mb-1">Câu hỏi bình chọn</label>
                 <input
                   type="text"
                   required
@@ -3393,7 +3393,7 @@ export default function WorkspaceDetailPage() {
               </div>
 
               <div>
-                <label className="block text-slate-400 mb-1">Các phương án</label>
+                <label className="block text-slate-500 mb-1">Các phương án</label>
                 <div className="space-y-2">
                   {pollOptions.map((opt, idx) => (
                     <div key={idx} className="flex items-center gap-2">
@@ -3420,7 +3420,7 @@ export default function WorkspaceDetailPage() {
                   <button
                     type="button"
                     onClick={handleAddPollOption}
-                    className="mt-2 text-indigo-400 hover:text-indigo-300 text-[11px] font-semibold flex items-center gap-1"
+                    className="mt-2 text-indigo-400 hover:text-indigo-300 text-xs font-semibold flex items-center gap-1"
                   >
                     <Plus className="w-3 h-3" /> Thêm phương án
                   </button>

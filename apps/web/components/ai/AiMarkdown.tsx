@@ -26,7 +26,7 @@ function BlockView({ block, citations, onCite }: { block: Block } & Omit<Props, 
   const inline = (items: Inline[]) => <InlineView items={items} citations={citations} onCite={onCite} />;
   switch (block.type) {
     case 'heading':
-      return <p className={block.level <= 2 ? 'text-sm font-black text-slate-900 pt-1' : 'font-bold text-slate-900 pt-1'}>{inline(block.content)}</p>;
+      return <p className={block.level <= 2 ? 'text-sm font-bold text-slate-900 pt-1' : 'font-bold text-slate-900 pt-1'}>{inline(block.content)}</p>;
     case 'paragraph':
       return <p className="whitespace-pre-line">{inline(block.content)}</p>;
     case 'hr':
@@ -95,7 +95,7 @@ function InlineView({ items, citations, onCite }: { items: Inline[] } & Omit<Pro
                 type="button"
                 onClick={() => onCite?.(item.n)}
                 title={citations[item.n]}
-                className="inline-flex items-center justify-center min-w-[1.15rem] h-[1.05rem] px-1 mx-0.5 rounded-md bg-violet-100 text-violet-700 text-[10px] font-black align-[1px] hover:bg-violet-200"
+                className="inline-flex items-center justify-center min-w-[1.15rem] h-[1.05rem] px-1 mx-0.5 rounded-md bg-violet-100 text-violet-700 text-xs font-bold align-[1px] hover:bg-violet-200"
               >
                 {item.n}
               </button>

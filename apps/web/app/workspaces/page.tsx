@@ -212,7 +212,7 @@ export default function WorkspacesDirectoryPage() {
             <Users className="w-3.5 h-3.5" />
             <span>Không Gian Học Tập Cộng Tác Thời Gian Thực</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
             Collaborative Study Workspaces
           </h1>
           <p className="mt-2 text-sm text-indigo-100/90 leading-relaxed">
@@ -234,7 +234,7 @@ export default function WorkspacesDirectoryPage() {
       {/* Filter & Search Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
         <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
           <input
             type="text"
             placeholder="Tìm kiếm nhóm học tập..."
@@ -250,7 +250,7 @@ export default function WorkspacesDirectoryPage() {
       </div>
 
       {loading ? (
-        <div className="py-16 text-center text-slate-400">
+        <div className="py-16 text-center text-slate-500">
           <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
           <p className="text-xs">Đang tải danh sách nhóm...</p>
         </div>
@@ -258,7 +258,7 @@ export default function WorkspacesDirectoryPage() {
         <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-slate-500 shadow-sm">
           <Layers className="w-12 h-12 text-slate-300 mx-auto mb-3" />
           <h3 className="text-base font-bold text-slate-800">Chưa có Không gian học tập nào</h3>
-          <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
             Bạn chưa tham gia nhóm nào. Hãy bấm nút tạo nhóm mới để cùng bạn bè trao đổi và làm đồ án!
           </p>
           <button
@@ -293,7 +293,7 @@ export default function WorkspacesDirectoryPage() {
                   <Layers className="w-4 h-4 text-purple-600" />
                   <span>Nhóm Tự Tạo ({selfCreatedWorkspaces.length})</span>
                 </h2>
-                <span className="text-[11px] font-semibold text-slate-400">
+                <span className="text-xs font-semibold text-slate-500">
                   {myOwnSelfCreatedCount}/{MAX_SELF_CREATED_WORKSPACES} nhóm tự tạo
                 </span>
               </div>
@@ -334,7 +334,7 @@ export default function WorkspacesDirectoryPage() {
               </div>
               <button
                 onClick={() => setShowCreateModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg"
+                className="p-1 text-slate-500 hover:text-slate-600 rounded-lg"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -374,7 +374,7 @@ export default function WorkspacesDirectoryPage() {
               )}
 
               {courseId ? (
-                <div className="p-3 bg-indigo-50/60 border border-indigo-100 rounded-xl text-[11px] text-indigo-700">
+                <div className="p-3 bg-indigo-50/60 border border-indigo-100 rounded-xl text-xs text-indigo-700">
                   Đây sẽ là Không gian cộng tác chính thức của môn học đã chọn — dùng chung cho cả lớp, không thể đổi tên/xóa và không tính vào giới hạn nhóm tự tạo.
                 </div>
               ) : (
@@ -392,13 +392,13 @@ export default function WorkspacesDirectoryPage() {
               )}
 
               {existingCourseWorkspace && (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800">
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
                   Khóa học này đã có Không gian cộng tác lớp học ("{existingCourseWorkspace.name}"). Mỗi khóa học chỉ có một không gian chung — hãy vào không gian có sẵn thay vì tạo mới.
                 </div>
               )}
 
               {workspaceType !== 'COURSE_GROUP' && myOwnSelfCreatedCount >= MAX_SELF_CREATED_WORKSPACES && (
-                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-[11px] text-rose-800">
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800">
                   Bạn đã tự tạo đủ {MAX_SELF_CREATED_WORKSPACES} Không gian học tập — hãy xóa bớt nhóm cũ trong mục "Nhóm Tự Tạo" nếu muốn tạo nhóm mới.
                 </div>
               )}
@@ -423,7 +423,7 @@ export default function WorkspacesDirectoryPage() {
                 />
                 <span>
                   <span className="block font-semibold text-slate-700">Đồng bộ với Nhóm chat</span>
-                  <span className="block text-[11px] text-slate-500 mt-0.5">
+                  <span className="block text-xs text-slate-500 mt-0.5">
                     Tự động tạo một Nhóm chat liên kết — thêm/xóa thành viên ở Workspace sẽ tự động cập nhật ở Nhóm chat trong trang Tin nhắn và ngược lại.
                   </span>
                 </span>
@@ -438,7 +438,7 @@ export default function WorkspacesDirectoryPage() {
                 />
                 <span>
                   <span className="block font-semibold text-slate-700">Yêu cầu duyệt thành viên mới</span>
-                  <span className="block text-[11px] text-slate-500 mt-0.5">
+                  <span className="block text-xs text-slate-500 mt-0.5">
                     Người ngoài phải gửi yêu cầu và được Nhóm trưởng/Giảng viên duyệt trước khi được tham gia nhóm.
                   </span>
                 </span>
@@ -508,11 +508,11 @@ function WorkspaceCard({
     <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md hover:border-indigo-300 transition flex flex-col justify-between group relative">
       <div>
         <div className="flex items-center justify-between gap-2 mb-3">
-          <span className="px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded-lg text-[10px] font-bold">
+          <span className="px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded-lg text-xs font-bold">
             {ws.workspace_type === 'ASSIGNMENT_TEAM' ? 'Nhóm Đồ Án' : ws.workspace_type === 'STUDY_POD' ? 'Nhóm Tự Học' : 'Nhóm Môn Học'}
           </span>
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] text-slate-400 flex items-center gap-1">
+            <span className="text-xs text-slate-500 flex items-center gap-1">
               <Users className="w-3.5 h-3.5" />
               <span>{ws.members?.length || 1} thành viên</span>
             </span>
@@ -520,7 +520,7 @@ function WorkspaceCard({
               <div className="relative">
                 <button
                   onClick={onToggleMenu}
-                  className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition"
+                  className="p-1 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition"
                   title="Tùy chọn"
                 >
                   <MoreVertical className="w-3.5 h-3.5" />
@@ -533,7 +533,7 @@ function WorkspaceCard({
                         onClick={onStartRename}
                         className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-50 text-slate-700 transition"
                       >
-                        <Pencil className="w-3.5 h-3.5 text-slate-400" />
+                        <Pencil className="w-3.5 h-3.5 text-slate-500" />
                         <span>Đổi tên</span>
                       </button>
                       <button
@@ -561,10 +561,10 @@ function WorkspaceCard({
               autoFocus
               className="flex-1 min-w-0 px-2 py-1 border border-indigo-300 rounded-lg text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
-            <button onClick={onSaveRename} className="text-emerald-600 hover:text-emerald-700 text-[11px] font-bold flex-shrink-0">
+            <button onClick={onSaveRename} className="text-emerald-600 hover:text-emerald-700 text-xs font-bold flex-shrink-0">
               Lưu
             </button>
-            <button onClick={onCancelRename} className="text-slate-400 hover:text-slate-600 text-[11px] flex-shrink-0">
+            <button onClick={onCancelRename} className="text-slate-500 hover:text-slate-600 text-xs flex-shrink-0">
               Hủy
             </button>
           </div>
@@ -576,7 +576,7 @@ function WorkspaceCard({
 
         {ws.course && (
           <p className="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
-            <BookOpen className="w-3.5 h-3.5 text-slate-400" />
+            <BookOpen className="w-3.5 h-3.5 text-slate-500" />
             <span className="truncate">{ws.course.title}</span>
           </p>
         )}
@@ -589,8 +589,8 @@ function WorkspaceCard({
       </div>
 
       <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-xs text-slate-400">
-          <CheckSquare className="w-3.5 h-3.5 text-slate-400" />
+        <div className="flex items-center gap-2 text-xs text-slate-500">
+          <CheckSquare className="w-3.5 h-3.5 text-slate-500" />
           <span>{ws._count?.tasks || 0} công việc</span>
         </div>
 

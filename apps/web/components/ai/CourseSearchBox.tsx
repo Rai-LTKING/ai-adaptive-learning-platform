@@ -75,7 +75,7 @@ export default function CourseSearchBox({ courseId, lessonId, placeholder, compa
   return (
     <div ref={boxRef} className="relative w-full">
       <label className="relative block">
-        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
         <input
           value={query}
           onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
@@ -86,9 +86,9 @@ export default function CourseSearchBox({ courseId, lessonId, placeholder, compa
           className={`w-full pl-9 pr-9 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20 ${compact ? 'py-2' : 'py-2.5'}`}
         />
         {loading ? (
-          <Loader2 className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 animate-spin" />
+          <Loader2 className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 animate-spin" />
         ) : query && (
-          <button type="button" onClick={() => { setQuery(''); setResults(null); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-700" aria-label="Xóa tìm kiếm">
+          <button type="button" onClick={() => { setQuery(''); setResults(null); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-500 hover:text-slate-700" aria-label="Xóa tìm kiếm">
             <X className="w-3.5 h-3.5" />
           </button>
         )}
@@ -99,7 +99,7 @@ export default function CourseSearchBox({ courseId, lessonId, placeholder, compa
           {error ? (
             <p className="p-4 text-xs text-slate-600">{error}</p>
           ) : results === null ? (
-            <p className="p-4 text-xs text-slate-400">Đang tìm...</p>
+            <p className="p-4 text-xs text-slate-500">Đang tìm...</p>
           ) : results.length === 0 ? (
             <p className="p-4 text-xs text-slate-500">Không tìm thấy nội dung phù hợp trong tài liệu môn học.</p>
           ) : (
@@ -111,11 +111,11 @@ export default function CourseSearchBox({ courseId, lessonId, placeholder, compa
                     <button type="button" onClick={() => openResult(result)} className="w-full text-left p-3 hover:bg-slate-50 flex gap-3">
                       <span className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><Icon className="w-4 h-4" /></span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-xs font-black text-slate-900 truncate">{result.title}</span>
-                        <span className="block text-[11px] text-slate-500 truncate">
+                        <span className="block text-xs font-bold text-slate-900 truncate">{result.title}</span>
+                        <span className="block text-xs text-slate-500 truncate">
                           {[!courseId && result.course_title, result.lesson_title, result.page ? `trang ${result.page}` : null, result.matches > 1 ? `${result.matches} đoạn khớp` : null].filter(Boolean).join(' · ')}
                         </span>
-                        <span className="block text-[11px] text-slate-600 leading-relaxed mt-1 line-clamp-3">
+                        <span className="block text-xs text-slate-600 leading-relaxed mt-1 line-clamp-3">
                           {highlightSegments(result.snippet, result.highlights).map((segment, index) => (
                             segment.mark ? <mark key={index} className="bg-amber-100 text-slate-900 rounded px-0.5">{segment.text}</mark> : <React.Fragment key={index}>{segment.text}</React.Fragment>
                           ))}
@@ -127,7 +127,7 @@ export default function CourseSearchBox({ courseId, lessonId, placeholder, compa
               })}
             </ul>
           )}
-          <p className="px-3 py-2 border-t border-slate-100 text-[10px] text-slate-400 flex items-center gap-1"><Sparkles className="w-3 h-3" /> Tìm theo ý nghĩa, không cần đúng từ khóa</p>
+          <p className="px-3 py-2 border-t border-slate-100 text-xs text-slate-500 flex items-center gap-1"><Sparkles className="w-3 h-3" /> Tìm theo ý nghĩa, không cần đúng từ khóa</p>
         </div>
       )}
     </div>

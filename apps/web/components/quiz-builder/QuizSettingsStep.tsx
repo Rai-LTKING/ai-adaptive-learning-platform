@@ -126,7 +126,7 @@ export default function QuizSettingsStep({ settings, updateSettings, isLocked, c
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-brand-100 bg-brand-50/60 px-4 py-3">
               <div>
                 <p className="text-xs font-bold text-brand-900 flex items-center gap-1.5"><Megaphone className="w-4 h-4" /> Công bố điểm</p>
-                <p className="text-[11px] text-brand-800/80 mt-0.5">Khi công bố, sinh viên sẽ thấy điểm và bảng điểm, nhưng không thấy đáp án chi tiết.</p>
+                <p className="text-xs text-brand-800/80 mt-0.5">Khi công bố, sinh viên sẽ thấy điểm và bảng điểm, nhưng không thấy đáp án chi tiết.</p>
               </div>
               <button type="button" disabled={!quizId || Boolean(gradesReleasedAt)} onClick={onReleaseGrades} className={btnPrimary}>{gradesReleasedAt ? 'Đã công bố điểm' : 'Công bố điểm cho sinh viên'}</button>
             </div>
@@ -137,10 +137,10 @@ export default function QuizSettingsStep({ settings, updateSettings, isLocked, c
       <aside className="lg:sticky lg:top-40 space-y-4">
         <Card className="p-5 space-y-4" as="div">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-black text-slate-900 flex items-center gap-2"><ListChecks className="w-4 h-4 text-brand-600" /> Tóm tắt quiz</h3>
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2"><ListChecks className="w-4 h-4 text-brand-600" /> Tóm tắt quiz</h3>
             {isLocked && <Badge tone="amber"><Lock className="w-3 h-3" /> Đã khóa</Badge>}
           </div>
-          <p className={`text-sm font-black leading-snug ${settings.title.trim() ? 'text-slate-900' : 'text-slate-400 italic font-semibold'}`}>{settings.title.trim() || 'Chưa có tiêu đề'}</p>
+          <p className={`text-sm font-bold leading-snug ${settings.title.trim() ? 'text-slate-900' : 'text-slate-500 italic font-semibold'}`}>{settings.title.trim() || 'Chưa có tiêu đề'}</p>
           <div className="grid grid-cols-2 gap-2.5">
             <StatTile label="Loại" value={quizTypeLabel(settings.quizType)} tone="brand" />
             <StatTile label="Thời gian" value={`${settings.timeLimit || 0} phút`} />
@@ -170,7 +170,7 @@ function SuffixInput({ value, onChange, suffix, min, max, disabled, className = 
   return (
     <div className={`relative ${className}`}>
       <input type="number" value={value} min={min} max={max} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))} className={`${fieldClass} pr-14`} />
-      <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs font-bold text-slate-400">{suffix}</span>
+      <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs font-bold text-slate-500">{suffix}</span>
     </div>
   );
 }

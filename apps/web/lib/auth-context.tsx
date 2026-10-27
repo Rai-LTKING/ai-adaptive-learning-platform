@@ -461,11 +461,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               <Lock className="w-8 h-8 text-red-600" />
             </div>
 
-            <div className="inline-block px-3 py-1 rounded-full bg-red-100 text-red-800 text-[11px] font-extrabold uppercase tracking-wider mb-2 border border-red-200">
+            <div className="inline-block px-3 py-1 rounded-full bg-red-100 text-red-800 text-xs font-bold mb-2 border border-red-200">
               Tài Khoản Đã Bị Khóa
             </div>
 
-            <h3 className="text-xl font-extrabold text-slate-900 mb-2">
+            <h3 className="text-xl font-bold text-slate-900 mb-2">
               Phiên Đăng Nhập Đã Bị Chấm Dứt
             </h3>
 
@@ -506,11 +506,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               <TimerReset className="w-8 h-8 text-amber-600" />
             </div>
 
-            <div className="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold uppercase tracking-wider mb-2 border border-amber-200">
+            <div className="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold mb-2 border border-amber-200">
               Phiên Đăng Nhập Đã Hết Hạn
             </div>
 
-            <h3 className="text-xl font-extrabold text-slate-900 mb-2">
+            <h3 className="text-xl font-bold text-slate-900 mb-2">
               Vui Lòng Đăng Nhập Lại
             </h3>
 

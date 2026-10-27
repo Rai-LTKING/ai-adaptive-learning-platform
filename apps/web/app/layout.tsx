@@ -1,4 +1,5 @@
 import './globals.css';
+import { Be_Vietnam_Pro } from 'next/font/google';
 import Navbar from '../components/Navbar';
 import ActiveQuizResumePopup from '../components/ActiveQuizResumePopup';
 import FloatingChatBubble from '../components/FloatingChatBubble';
@@ -7,6 +8,9 @@ import { ModalProvider } from '../lib/modal-context';
 import { SocketProvider } from '../lib/socket-context';
 
 import Footer from '../components/Footer';
+
+// Cùng font với app mobile; chỉ 3 độ đậm theo quy tắc chữ (docs/ui/STYLE.md).
+const sans = Be_Vietnam_Pro({ subsets: ['latin', 'vietnamese'], weight: ['400', '600', '700'], display: 'swap', variable: '--font-sans' });
 
 export const metadata = {
   title: 'Smart LMS - AI-Driven Adaptive Learning Platform',
@@ -19,7 +23,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi">
+    <html lang="vi" className={sans.variable}>
       <body className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
         <AuthProvider>
           <SocketProvider>

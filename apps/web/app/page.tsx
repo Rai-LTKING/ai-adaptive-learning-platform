@@ -87,7 +87,7 @@ export default function HomePage() {
             Nền Tảng Giáo Dục Số Thế Hệ Mới • Ứng Dụng AI Cá Nhân Hóa
           </div>
 
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight text-white">
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight text-white">
             Nâng Tầm Tri Thức Với <br className="hidden sm:inline" />
             <span className="bg-gradient-to-r from-amber-300 via-indigo-200 to-white bg-clip-text text-transparent">
               Lộ Trình Học Cá Nhân Hóa
@@ -120,8 +120,8 @@ export default function HomePage() {
                 <BookOpen className="w-4 h-4" />
                 <span className="text-xs text-indigo-200 font-semibold">Chương trình</span>
               </div>
-              <p className="text-lg font-black text-white">100+ Khóa Học</p>
-              <p className="text-[11px] text-indigo-300 mt-0.5">Kiến thức thực chiến cập nhật</p>
+              <p className="text-lg font-bold text-white">100+ Khóa Học</p>
+              <p className="text-xs text-indigo-300 mt-0.5">Kiến thức thực chiến cập nhật</p>
             </div>
 
             <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-sm hover:bg-white/10 transition-colors">
@@ -129,8 +129,8 @@ export default function HomePage() {
                 <CheckCircle2 className="w-4 h-4" />
                 <span className="text-xs text-indigo-200 font-semibold">Chất lượng</span>
               </div>
-              <p className="text-lg font-black text-white">98.5% Hài Lòng</p>
-              <p className="text-[11px] text-indigo-300 mt-0.5">Đánh giá 5 sao từ học viên</p>
+              <p className="text-lg font-bold text-white">98.5% Hài Lòng</p>
+              <p className="text-xs text-indigo-300 mt-0.5">Đánh giá 5 sao từ học viên</p>
             </div>
 
             <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-sm hover:bg-white/10 transition-colors">
@@ -138,8 +138,8 @@ export default function HomePage() {
                 <Sparkles className="w-4 h-4" />
                 <span className="text-xs text-indigo-200 font-semibold">Trợ lý AI</span>
               </div>
-              <p className="text-lg font-black text-white">24/7 AI Tutor</p>
-              <p className="text-[11px] text-indigo-300 mt-0.5">Hỏi đáp tài liệu tức thì</p>
+              <p className="text-lg font-bold text-white">24/7 AI Tutor</p>
+              <p className="text-xs text-indigo-300 mt-0.5">Hỏi đáp tài liệu tức thì</p>
             </div>
 
             <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-sm hover:bg-white/10 transition-colors">
@@ -147,8 +147,8 @@ export default function HomePage() {
                 <Award className="w-4 h-4" />
                 <span className="text-xs text-indigo-200 font-semibold">Đầu ra</span>
               </div>
-              <p className="text-lg font-black text-white">Chứng Nhận</p>
-              <p className="text-[11px] text-indigo-300 mt-0.5">Xác thực kỹ năng toàn diện</p>
+              <p className="text-lg font-bold text-white">Chứng Nhận</p>
+              <p className="text-xs text-indigo-300 mt-0.5">Xác thực kỹ năng toàn diện</p>
             </div>
           </div>
         </div>
@@ -216,11 +216,11 @@ export default function HomePage() {
                       title={`Xem hồ sơ giảng viên ${item.course.instructor.full_name}`}
                     >
                       <span className="truncate">GV: {item.course.instructor.full_name}</span>
-                      <ChevronRight className="w-3 h-3 text-slate-400 group-hover/inst:text-brand-600 group-hover/inst:translate-x-0.5 transition-all shrink-0" />
+                      <ChevronRight className="w-3 h-3 text-slate-500 group-hover/inst:text-brand-600 group-hover/inst:translate-x-0.5 transition-all shrink-0" />
                     </Link>
                   ) : (
                     <span className="text-xs text-slate-500 flex items-center gap-1">
-                      <PlayCircle className="w-4 h-4 text-slate-400" />
+                      <PlayCircle className="w-4 h-4 text-slate-500" />
                       {item.course._count?.lessons || 0} bài học
                     </span>
                   )}
@@ -278,7 +278,7 @@ export default function HomePage() {
         </div>
 
         {isLoading ? (
-          <div className="text-center py-20 text-slate-400">Đang tải dữ liệu khóa học...</div>
+          <div className="text-center py-20 text-slate-500">Đang tải dữ liệu khóa học...</div>
         ) : filteredCourses.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-2xl border border-dashed border-slate-300">
             <p className="text-slate-500 font-medium">Chưa có khóa học nào trong danh mục này.</p>
@@ -298,10 +298,10 @@ export default function HomePage() {
                       alt={course.title}
                       className="w-full h-full object-cover"
                     />
-                    <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-700 shadow-sm">
+                    <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 shadow-sm">
                       {course.category?.name}
                     </div>
-                    <div className="absolute top-3 right-3 bg-slate-900/80 backdrop-blur-md text-white px-2 py-0.5 rounded text-[10px] font-semibold uppercase">
+                    <div className="absolute top-3 right-3 bg-slate-900/80 backdrop-blur-md text-white px-2 py-0.5 rounded text-xs font-semibold">
                       {course.level}
                     </div>
                   </div>
@@ -335,9 +335,9 @@ export default function HomePage() {
                         <div className="text-xs min-w-0">
                           <p className="font-bold text-slate-800 group-hover/inst:text-brand-600 transition-colors flex items-center gap-1 truncate">
                             {course.instructor.full_name}
-                            <ChevronRight className="w-3 h-3 text-slate-400 group-hover/inst:text-brand-600 group-hover/inst:translate-x-0.5 transition-all shrink-0" />
+                            <ChevronRight className="w-3 h-3 text-slate-500 group-hover/inst:text-brand-600 group-hover/inst:translate-x-0.5 transition-all shrink-0" />
                           </p>
-                          <p className="text-slate-400 text-[11px]">Giảng viên phụ trách</p>
+                          <p className="text-slate-500 text-xs">Giảng viên phụ trách</p>
                         </div>
                       </Link>
                     ) : (
@@ -354,7 +354,7 @@ export default function HomePage() {
                         />
                         <div className="text-xs">
                           <p className="font-semibold text-slate-800">{course.instructor?.full_name || 'Chưa cập nhật'}</p>
-                          <p className="text-slate-400 text-[11px]">Giảng viên phụ trách</p>
+                          <p className="text-slate-500 text-xs">Giảng viên phụ trách</p>
                         </div>
                       </div>
                     )}
@@ -364,7 +364,7 @@ export default function HomePage() {
                 {/* Footer action */}
                 <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
                   <span className="text-xs text-slate-500 flex items-center gap-1.5 font-medium">
-                    <BookOpen className="w-4 h-4 text-slate-400" />
+                    <BookOpen className="w-4 h-4 text-slate-500" />
                     {course._count?.lessons || 0} bài học
                   </span>
                   <Link

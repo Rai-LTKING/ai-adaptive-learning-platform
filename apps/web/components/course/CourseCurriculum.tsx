@@ -61,7 +61,7 @@ interface CourseCurriculumProps {
 function ItemGroup({ icon: Icon, title, count, tone, children }: { icon: typeof FileText; title: string; count: number; tone: string; children: React.ReactNode }) {
   return (
     <div className="space-y-2">
-      <p className={`text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 ${tone}`}>
+      <p className={`text-xs font-bold flex items-center gap-1.5 ${tone}`}>
         <Icon className="w-3.5 h-3.5" /> {title} ({count})
       </p>
       <div className="space-y-2">{children}</div>
@@ -71,7 +71,7 @@ function ItemGroup({ icon: Icon, title, count, tone, children }: { icon: typeof 
 
 function AddButtons({ courseId, lessonId, actions }: { courseId: string; lessonId: string | null; actions: CurriculumActions }) {
   const quizHref = `/courses/${courseId}/quizzes/new${lessonId ? `?lessonId=${lessonId}` : ''}`;
-  const base = 'px-3 py-1.5 rounded-xl border border-dashed text-[11px] font-bold inline-flex items-center gap-1 transition-colors';
+  const base = 'px-3 py-1.5 rounded-xl border border-dashed text-xs font-bold inline-flex items-center gap-1 transition-colors';
   return (
     <div className="flex flex-wrap gap-2">
       <button type="button" onClick={() => actions.onAddMaterial(lessonId)} className={`${base} border-slate-300 text-slate-600 hover:border-brand-400 hover:text-brand-700 hover:bg-brand-50`}>
@@ -192,7 +192,7 @@ export default function CourseCurriculum({
       {/* Tổng quan nội dung */}
       <div className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+          <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
             <Layers className="w-5 h-5 text-brand-600" /> Nội dung khóa học
           </h3>
           <p className="text-xs text-slate-500 mt-1">
@@ -200,7 +200,7 @@ export default function CourseCurriculum({
           </p>
           {isEnrolled && !canManage && lessons.length > 0 && (
             <div className="mt-3 max-w-xs">
-              <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
+              <div className="flex justify-between text-xs font-bold text-slate-600 mb-1">
                 <span>Đã hoàn thành {doneCount}/{lessons.length} bài học</span>
                 <span className="text-emerald-600">{Math.round((doneCount / lessons.length) * 100)}%</span>
               </div>
@@ -236,7 +236,7 @@ export default function CourseCurriculum({
       {lessons.length === 0 && (
         <div className="py-14 px-4 text-center rounded-3xl border-2 border-dashed border-slate-200 bg-white space-y-3">
           <BookOpen className="w-10 h-10 mx-auto text-brand-500" />
-          <h4 className="text-sm font-black text-slate-800">Khóa học chưa có bài học nào</h4>
+          <h4 className="text-sm font-bold text-slate-800">Khóa học chưa có bài học nào</h4>
           <p className="text-xs text-slate-500 max-w-md mx-auto">
             {canManage ? 'Thêm bài học đầu tiên, rồi gắn tài liệu, bài kiểm tra và bài tập vào từng bài.' : 'Giảng viên đang biên soạn nội dung cho học phần này.'}
           </p>
@@ -260,21 +260,21 @@ export default function CourseCurriculum({
             <div className="flex items-center gap-3 sm:gap-4 p-4 sm:p-5">
               <button type="button" onClick={() => toggle(lesson.id)} className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1 text-left" aria-expanded={open}>
                 <span
-                  className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 text-sm font-black border ${
-                    done ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : !accessible ? 'bg-slate-50 text-slate-400 border-slate-200' : isNext ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 text-slate-700 border-slate-200'
+                  className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 text-sm font-bold border ${
+                    done ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : !accessible ? 'bg-slate-50 text-slate-500 border-slate-200' : isNext ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 text-slate-700 border-slate-200'
                   }`}
                 >
                   {done ? <CheckCircle2 className="w-5 h-5" /> : !accessible ? <Lock className="w-4 h-4" /> : position}
                 </span>
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Bài {position}</span>
-                    {isNext && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-50 text-brand-700 border border-brand-200">Học tiếp</span>}
-                    {done && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Đã hoàn thành</span>}
-                    {lesson.is_preview && !isEnrolled && !canManage && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Học thử miễn phí</span>}
+                    <span className="text-xs font-bold text-slate-500">Bài {position}</span>
+                    {isNext && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-brand-50 text-brand-700 border border-brand-200">Học tiếp</span>}
+                    {done && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Đã hoàn thành</span>}
+                    {lesson.is_preview && !isEnrolled && !canManage && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Học thử miễn phí</span>}
                   </span>
                   <span className="block text-sm sm:text-base font-bold text-slate-900 truncate">{lesson.title}</span>
-                  <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5 text-[11px] text-slate-500">
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5 text-xs text-slate-500">
                     {lesson.video_url && <span className="inline-flex items-center gap-1"><Video className="w-3 h-3" /> Video</span>}
                     {materials.length > 0 && <span className="inline-flex items-center gap-1"><FolderOpen className="w-3 h-3" /> {materials.length} tài liệu</span>}
                     {quizzes.length > 0 && <span className="inline-flex items-center gap-1 text-amber-700"><HelpCircle className="w-3 h-3" /> {quizzes.length} kiểm tra</span>}
@@ -299,15 +299,15 @@ export default function CourseCurriculum({
                 )}
                 {canManage && (
                   <>
-                    <button type="button" onClick={() => actions.onEditLesson(lesson)} className="p-2 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-brand-50" title="Sửa bài học">
+                    <button type="button" onClick={() => actions.onEditLesson(lesson)} className="p-2 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-brand-50" title="Sửa bài học">
                       <Edit3 className="w-4 h-4" />
                     </button>
-                    <button type="button" onClick={() => actions.onDeleteLesson(lesson)} className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="Xóa bài học">
+                    <button type="button" onClick={() => actions.onDeleteLesson(lesson)} className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50" title="Xóa bài học">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </>
                 )}
-                <button type="button" onClick={() => toggle(lesson.id)} className="p-2 rounded-lg text-slate-400 hover:bg-slate-100" aria-label={open ? 'Thu gọn' : 'Mở rộng'}>
+                <button type="button" onClick={() => toggle(lesson.id)} className="p-2 rounded-lg text-slate-500 hover:bg-slate-100" aria-label={open ? 'Thu gọn' : 'Mở rộng'}>
                   <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
                 </button>
               </div>
@@ -323,7 +323,7 @@ export default function CourseCurriculum({
                 )}
                 {renderItems(materials, quizzes, assignments)}
                 {itemCount === 0 && (
-                  <p className="text-[11px] text-slate-400 italic">
+                  <p className="text-xs text-slate-500 italic">
                     {canManage ? 'Bài học chưa có tài liệu, bài kiểm tra hay bài tập đi kèm. Thêm ngay bên dưới hoặc gắn nội dung có sẵn từ mục "Tài nguyên chung".' : 'Bài học này không có tài liệu, bài kiểm tra hay bài tập đi kèm.'}
                   </p>
                 )}
@@ -338,16 +338,16 @@ export default function CourseCurriculum({
       {(hasGeneral || canManage) && (
         <section className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-4 sm:p-5 space-y-4">
           <div>
-            <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
+            <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <FolderOpen className="w-4 h-4 text-slate-500" /> Tài nguyên chung của khóa học
             </h4>
-            <p className="text-[11px] text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               Tài liệu, bài kiểm tra và bài tập dùng cho cả khóa, không thuộc riêng bài học nào (VD: đề cương, thi giữa kỳ, cuối kỳ).
               {canManage && ' Dùng ô "Chung của khóa" ở mỗi dòng để gắn nội dung vào bài học.'}
             </p>
           </div>
           {renderItems(general.materials, general.quizzes, general.assignments)}
-          {!hasGeneral && <p className="text-[11px] text-slate-400 italic">Chưa có nội dung chung.</p>}
+          {!hasGeneral && <p className="text-xs text-slate-500 italic">Chưa có nội dung chung.</p>}
           {canManage && <AddButtons courseId={courseId} lessonId={null} actions={actions} />}
         </section>
       )}

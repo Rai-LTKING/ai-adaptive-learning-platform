@@ -24,7 +24,7 @@ interface CourseOption {
  */
 export default function AssistantPageRoute() {
   return (
-    <Suspense fallback={<div className="min-h-[60vh] grid place-items-center text-sm text-slate-400">Đang tải...</div>}>
+    <Suspense fallback={<div className="min-h-[60vh] grid place-items-center text-sm text-slate-500">Đang tải...</div>}>
       <AssistantPage />
     </Suspense>
   );
@@ -70,7 +70,7 @@ function AssistantPage() {
     window.history.replaceState(null, '', `/assistant?course=${id}`);
   };
 
-  if (isLoading || !user) return <div className="min-h-[60vh] grid place-items-center text-sm text-slate-400">Đang tải...</div>;
+  if (isLoading || !user) return <div className="min-h-[60vh] grid place-items-center text-sm text-slate-500">Đang tải...</div>;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-4">
@@ -78,7 +78,7 @@ function AssistantPage() {
         <div className="flex items-center gap-3">
           <Link href={user.role === 'STUDENT' ? '/student' : '/instructor'} className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><ArrowLeft className="w-4 h-4" /></Link>
           <div>
-            <h1 className="text-xl font-black text-slate-900 flex items-center gap-2"><Bot className="w-5 h-5 text-violet-600" /> Trợ lý học tập AI</h1>
+            <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2"><Bot className="w-5 h-5 text-violet-600" /> Trợ lý học tập AI</h1>
             <p className="text-xs text-slate-500">Hỏi đáp dựa trên tài liệu khóa học, có trích dẫn nguồn để đối chiếu.</p>
           </div>
         </div>
@@ -107,12 +107,12 @@ function AssistantPage() {
               <MessageSquarePlus className="w-4 h-4" /> Cuộc trò chuyện mới
             </button>
             <div className="max-h-[60vh] overflow-y-auto space-y-1">
-              {conversations.length === 0 && <p className="text-[11px] text-slate-400 text-center py-4">Chưa có hội thoại trong khóa này.</p>}
+              {conversations.length === 0 && <p className="text-xs text-slate-500 text-center py-4">Chưa có hội thoại trong khóa này.</p>}
               {conversations.map((conversation) => (
                 <button key={conversation.id} type="button" onClick={() => { setSelectedId(conversation.id); setMobileView('chat'); }}
                   className={`w-full text-left p-2.5 rounded-xl border ${conversation.id === activeId ? 'border-violet-300 bg-violet-50' : 'border-transparent hover:bg-slate-50'}`}>
                   <span className="block text-xs font-bold text-slate-800 truncate">{conversation.title}</span>
-                  <span className="block text-[10px] text-slate-500 truncate">{[conversation.lesson_title, `${conversation.question_count} câu`, relativeTime(conversation.updated_at)].filter(Boolean).join(' · ')}</span>
+                  <span className="block text-xs text-slate-500 truncate">{[conversation.lesson_title, `${conversation.question_count} câu`, relativeTime(conversation.updated_at)].filter(Boolean).join(' · ')}</span>
                 </button>
               ))}
             </div>
@@ -133,12 +133,12 @@ function AssistantPage() {
 
           <aside className="hidden lg:block space-y-4 lg:sticky lg:top-24">
             <div className="bg-white rounded-3xl border border-slate-200 p-4 space-y-2">
-              <p className="text-xs font-black uppercase tracking-wider text-slate-500">Nguồn của câu trả lời</p>
-              {sources.list.length === 0 ? <p className="text-[11px] text-slate-400">Nguồn trích dẫn sẽ hiện ở đây.</p> : sources.list.map((source) => (
-                <button key={source.n} type="button" onClick={() => sources.open(source)} className={`w-full text-left p-2 rounded-xl border text-[11px] ${source.cited ? 'border-violet-200 bg-violet-50/50' : 'border-slate-200'}`}>
+              <p className="text-xs font-bold text-slate-500">Nguồn của câu trả lời</p>
+              {sources.list.length === 0 ? <p className="text-xs text-slate-500">Nguồn trích dẫn sẽ hiện ở đây.</p> : sources.list.map((source) => (
+                <button key={source.n} type="button" onClick={() => sources.open(source)} className={`w-full text-left p-2 rounded-xl border text-xs ${source.cited ? 'border-violet-200 bg-violet-50/50' : 'border-slate-200'}`}>
                   <span className="flex items-center gap-1.5 font-bold text-slate-700">
-                    <span className="w-4 h-4 rounded bg-violet-100 text-violet-700 text-[10px] font-black grid place-items-center">{source.n}</span>
-                    {source.source_type === 'MATERIAL' ? <FileText className="w-3.5 h-3.5 text-slate-400" /> : <BookOpen className="w-3.5 h-3.5 text-slate-400" />}
+                    <span className="w-4 h-4 rounded bg-violet-100 text-violet-700 text-xs font-bold grid place-items-center">{source.n}</span>
+                    {source.source_type === 'MATERIAL' ? <FileText className="w-3.5 h-3.5 text-slate-500" /> : <BookOpen className="w-3.5 h-3.5 text-slate-500" />}
                     <span className="truncate">{labels[source.n]}</span>
                   </span>
                   <span className="block mt-1 text-slate-500 line-clamp-3">{source.snippet}</span>

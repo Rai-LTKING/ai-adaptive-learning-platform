@@ -167,8 +167,8 @@ export default function AIAssistantPanel({ courseId, lessonId, lessonTitle, canM
       <div className="flex items-center gap-2 px-4 py-3 bg-white border-b border-slate-200">
         <div className="w-8 h-8 rounded-xl bg-violet-600 text-white flex items-center justify-center"><Sparkles className="w-4 h-4" /></div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-black text-slate-900">Trợ lý học tập AI</p>
-          <p className="text-[11px] text-slate-500 truncate">{lessonTitle ? `Đang học: ${lessonTitle}` : 'Ngữ cảnh: cả khóa học'}</p>
+          <p className="text-sm font-bold text-slate-900">Trợ lý học tập AI</p>
+          <p className="text-xs text-slate-500 truncate">{lessonTitle ? `Đang học: ${lessonTitle}` : 'Ngữ cảnh: cả khóa học'}</p>
         </div>
         <Link href={`/assistant?course=${courseId}`} title="Mở trang Trợ lý đầy đủ" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><Maximize2 className="w-4 h-4" /></Link>
         <button type="button" onClick={() => setOpen(false)} title="Đóng" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><X className="w-4 h-4" /></button>
@@ -177,7 +177,7 @@ export default function AIAssistantPanel({ courseId, lessonId, lessonTitle, canM
       <nav className="flex gap-1 px-2 py-2 bg-white border-b border-slate-200 overflow-x-auto" aria-label="Chức năng trợ lý">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button key={id} type="button" onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}
-            className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 ${tab === id ? 'bg-violet-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+            className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1 ${tab === id ? 'bg-violet-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
             <Icon className="w-3.5 h-3.5" /> {label}
           </button>
         ))}
@@ -185,11 +185,11 @@ export default function AIAssistantPanel({ courseId, lessonId, lessonTitle, canM
 
       {lessonId && (
         <div className="flex flex-wrap gap-1.5 px-3 py-2 bg-violet-50/60 border-b border-violet-100">
-          <button type="button" onClick={explainSelection} className="px-2 py-1 rounded-lg bg-white border border-violet-200 text-[10px] font-bold text-violet-800 hover:bg-violet-100">Giải thích đoạn đang chọn</button>
-          <button type="button" onClick={() => setTab('notes')} className="px-2 py-1 rounded-lg bg-white border border-violet-200 text-[10px] font-bold text-violet-800 hover:bg-violet-100">Tóm tắt bài này</button>
-          <button type="button" onClick={() => setTab('review')} className="px-2 py-1 rounded-lg bg-white border border-violet-200 text-[10px] font-bold text-violet-800 hover:bg-violet-100">Tạo flashcard</button>
-          <button type="button" onClick={quickCheck} className="px-2 py-1 rounded-lg bg-white border border-violet-200 text-[10px] font-bold text-violet-800 hover:bg-violet-100">Kiểm tra nhanh 5 câu</button>
-          {notice && <p className="w-full text-[10px] text-amber-700">{notice}</p>}
+          <button type="button" onClick={explainSelection} className="px-2 py-1 rounded-lg bg-white border border-violet-200 text-xs font-bold text-violet-800 hover:bg-violet-100">Giải thích đoạn đang chọn</button>
+          <button type="button" onClick={() => setTab('notes')} className="px-2 py-1 rounded-lg bg-white border border-violet-200 text-xs font-bold text-violet-800 hover:bg-violet-100">Tóm tắt bài này</button>
+          <button type="button" onClick={() => setTab('review')} className="px-2 py-1 rounded-lg bg-white border border-violet-200 text-xs font-bold text-violet-800 hover:bg-violet-100">Tạo flashcard</button>
+          <button type="button" onClick={quickCheck} className="px-2 py-1 rounded-lg bg-white border border-violet-200 text-xs font-bold text-violet-800 hover:bg-violet-100">Kiểm tra nhanh 5 câu</button>
+          {notice && <p className="w-full text-xs text-amber-700">{notice}</p>}
         </div>
       )}
 
@@ -199,7 +199,7 @@ export default function AIAssistantPanel({ courseId, lessonId, lessonTitle, canM
         {tab === 'search' && (
           <div className="p-4 space-y-2">
             <CourseSearchBox courseId={courseId} lessonId={lessonId || undefined} placeholder="Tìm trong bài giảng và tài liệu của khóa..." />
-            <p className="text-[11px] text-slate-500">Tìm theo ý nghĩa (không cần đúng từ khóa) trong nội dung bài học và tài liệu đã được xử lý của khóa.</p>
+            <p className="text-xs text-slate-500">Tìm theo ý nghĩa (không cần đúng từ khóa) trong nội dung bài học và tài liệu đã được xử lý của khóa.</p>
           </div>
         )}
 
@@ -214,8 +214,8 @@ export default function AIAssistantPanel({ courseId, lessonId, lessonTitle, canM
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             <div className="rounded-2xl bg-white border border-slate-200 p-4 flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-black text-slate-900">{cardStats ? `${cardStats.due} thẻ đến hạn` : 'Bộ ôn của bạn'}</p>
-                <p className="text-[11px] text-slate-500">{cardStats ? `${cardStats.total} thẻ trong khóa · đã ôn hôm nay ${cardStats.reviewed_today}` : 'Đang tải...'}</p>
+                <p className="text-sm font-bold text-slate-900">{cardStats ? `${cardStats.due} thẻ đến hạn` : 'Bộ ôn của bạn'}</p>
+                <p className="text-xs text-slate-500">{cardStats ? `${cardStats.total} thẻ trong khóa · đã ôn hôm nay ${cardStats.reviewed_today}` : 'Đang tải...'}</p>
               </div>
               <button type="button" onClick={onOpenFlashcards} disabled={!cardStats?.due} className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-40">Ôn ngay</button>
             </div>
@@ -227,27 +227,27 @@ export default function AIAssistantPanel({ courseId, lessonId, lessonTitle, canM
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {lessonId && (
               <button type="button" onClick={quickCheck} className="w-full rounded-2xl bg-violet-600 hover:bg-violet-700 text-white p-3 text-left">
-                <span className="block text-sm font-black">Kiểm tra nhanh 5 câu</span>
-                <span className="block text-[11px] text-violet-100">Bài “{lessonTitle}” · không tính điểm</span>
+                <span className="block text-sm font-bold">Kiểm tra nhanh 5 câu</span>
+                <span className="block text-xs text-violet-100">Bài “{lessonTitle}” · không tính điểm</span>
               </button>
             )}
             <div className="space-y-2">
-              <p className="text-xs font-black text-slate-700">Chủ đề nên luyện thêm</p>
-              {mastery === null ? <p className="text-[11px] text-slate-400">Đang tải...</p> : weak.length === 0 ? (
-                <p className="text-[11px] text-slate-500">Chưa có chủ đề yếu. Làm quiz hoặc luyện tập để hệ thống hiểu bạn hơn.</p>
+              <p className="text-xs font-bold text-slate-700">Chủ đề nên luyện thêm</p>
+              {mastery === null ? <p className="text-xs text-slate-500">Đang tải...</p> : weak.length === 0 ? (
+                <p className="text-xs text-slate-500">Chưa có chủ đề yếu. Làm quiz hoặc luyện tập để hệ thống hiểu bạn hơn.</p>
               ) : weak.map((unit) => (
                 <button key={unit.unit_key} type="button" onClick={() => onOpenPractice?.({ topicId: unit.topic_id, lessonId: unit.topic_id ? null : unit.lesson_id, title: unit.name })}
                   className="w-full rounded-2xl bg-white border border-slate-200 hover:border-violet-300 p-3 text-left">
                   <span className="block text-xs font-bold text-slate-900">{unit.name}</span>
-                  <span className="block text-[11px] text-slate-500">Thành thạo {Math.round(unit.mastery * 100)}% · bấm để luyện 5 câu</span>
+                  <span className="block text-xs text-slate-500">Thành thạo {Math.round(unit.mastery * 100)}% · bấm để luyện 5 câu</span>
                 </button>
               ))}
             </div>
             {history.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-xs font-black text-slate-700">Lượt luyện tập gần đây</p>
+                <p className="text-xs font-bold text-slate-700">Lượt luyện tập gần đây</p>
                 {history.slice(0, 5).map((item) => (
-                  <p key={item.id} className="text-[11px] text-slate-600 flex justify-between gap-2">
+                  <p key={item.id} className="text-xs text-slate-600 flex justify-between gap-2">
                     <span className="truncate">{item.topic_name || 'Luyện tập'}</span>
                     <span className="shrink-0 font-bold">{item.status === 'COMPLETED' ? `${item.correct_count}/${item.total} · ${item.score}/10` : 'Đang làm'}</span>
                   </p>
@@ -269,21 +269,21 @@ export default function AIAssistantPanel({ courseId, lessonId, lessonTitle, canM
 
 function MasteryList({ units }: { units: MasteryUnit[] | null }) {
   if (!units) return null;
-  if (!units.length) return <p className="text-[11px] text-slate-500">Mức thành thạo theo chủ đề sẽ hiện sau khi bạn làm quiz hoặc luyện tập.</p>;
+  if (!units.length) return <p className="text-xs text-slate-500">Mức thành thạo theo chủ đề sẽ hiện sau khi bạn làm quiz hoặc luyện tập.</p>;
   return (
     <div className="space-y-2">
-      <p className="text-xs font-black uppercase tracking-wider text-slate-500">Mức thành thạo theo chủ đề</p>
+      <p className="text-xs font-bold text-slate-500">Mức thành thạo theo chủ đề</p>
       {units.map((unit) => {
         const pct = Math.round(unit.mastery * 100);
         const tone = unit.mastery >= 0.75 ? 'bg-emerald-500' : unit.mastery >= 0.6 ? 'bg-sky-500' : unit.mastery >= 0.45 ? 'bg-amber-500' : 'bg-rose-500';
         return (
           <div key={unit.unit_key} className="space-y-1">
-            <p className="flex justify-between gap-2 text-[11px] text-slate-700"><span className="truncate">{unit.name}</span><span className="font-bold">{pct}%</span></p>
+            <p className="flex justify-between gap-2 text-xs text-slate-700"><span className="truncate">{unit.name}</span><span className="font-bold">{pct}%</span></p>
             <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden"><div className={`h-full ${tone} rounded-full`} style={{ width: `${pct}%` }} /></div>
           </div>
         );
       })}
-      <p className="text-[10px] text-slate-400">Tính từ các câu đã chấm, kết quả gần đây quan trọng hơn (giảm một nửa sau 14 ngày).</p>
+      <p className="text-xs text-slate-500">Tính từ các câu đã chấm, kết quả gần đây quan trọng hơn (giảm một nửa sau 14 ngày).</p>
     </div>
   );
 }

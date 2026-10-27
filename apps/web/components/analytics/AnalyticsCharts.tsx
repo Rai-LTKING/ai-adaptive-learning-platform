@@ -16,7 +16,7 @@ export function EngagementDistribution({ distribution }: { distribution: Record<
   const [hover, setHover] = useState<EngagementLevel | null>(null);
   const order: EngagementLevel[] = ['HIGH', 'MEDIUM', 'LOW'];
   const total = order.reduce((sum, level) => sum + (distribution[level] ?? 0), 0);
-  if (total === 0) return <p className="text-xs text-slate-400">Chưa có sinh viên.</p>;
+  if (total === 0) return <p className="text-xs text-slate-500">Chưa có sinh viên.</p>;
   return (
     <div>
       <div className="flex h-6 w-full gap-[2px] rounded-md overflow-hidden" style={{ background: CHART.surface }}>
@@ -37,8 +37,8 @@ export function EngagementDistribution({ distribution }: { distribution: Record<
             <span className="inline-flex items-center gap-1.5 text-slate-500 font-bold">
               <span className="w-2.5 h-2.5 rounded-sm" style={{ background: ENGAGEMENT_LEVEL_COLOR[level] }} /> {ENGAGEMENT_LEVEL_LABEL[level]}
             </span>
-            <span className="block text-base font-black text-slate-900 tabular-nums">
-              {distribution[level] ?? 0} <span className="text-[11px] font-bold text-slate-400">({Math.round(((distribution[level] ?? 0) / total) * 100)}%)</span>
+            <span className="block text-base font-bold text-slate-900 tabular-nums">
+              {distribution[level] ?? 0} <span className="text-xs font-bold text-slate-500">({Math.round(((distribution[level] ?? 0) / total) * 100)}%)</span>
             </span>
           </li>
         ))}
@@ -53,7 +53,7 @@ export function LessonFunnelChart({ lessons, totalStudents }: { lessons: LessonF
     ...lesson,
     label: `Bài ${index + 1}`,
   })), [lessons]);
-  if (data.length === 0) return <p className="text-xs text-slate-400">Khóa học chưa có bài học.</p>;
+  if (data.length === 0) return <p className="text-xs text-slate-500">Khóa học chưa có bài học.</p>;
   return (
     <div style={{ height: Math.max(160, data.length * 46 + 60) }}>
       <ResponsiveContainer width="100%" height="100%">
@@ -103,11 +103,11 @@ export function ActivityHeatmap({ cells, days }: { cells: HeatmapCell[]; days: n
           <div className="grid gap-[2px]" style={{ gridTemplateColumns: '28px repeat(24, minmax(0, 1fr))' }}>
             <span />
             {hours.map((hour) => (
-              <span key={hour} className="text-[9px] text-center tabular-nums" style={{ color: CHART.inkMuted }}>{hour % 3 === 0 ? hour : ''}</span>
+              <span key={hour} className="text-xs text-center tabular-nums" style={{ color: CHART.inkMuted }}>{hour % 3 === 0 ? hour : ''}</span>
             ))}
             {[1, 2, 3, 4, 5, 6, 7].map((dow) => (
               <React.Fragment key={dow}>
-                <span className="text-[10px] font-bold self-center" style={{ color: CHART.inkMuted }}>{WEEKDAY_LABEL[dow]}</span>
+                <span className="text-xs font-bold self-center" style={{ color: CHART.inkMuted }}>{WEEKDAY_LABEL[dow]}</span>
                 {hours.map((hour) => {
                   const events = grid.map.get(`${dow}-${hour}`) ?? 0;
                   return (
@@ -125,7 +125,7 @@ export function ActivityHeatmap({ cells, days }: { cells: HeatmapCell[]; days: n
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 mt-3 text-[11px] text-slate-500">
+      <div className="flex flex-wrap items-center justify-between gap-2 mt-3 text-xs text-slate-500">
         <span>{hover ? <><b className="text-slate-900">{WEEKDAY_LABEL[hover.dow]}, {hover.hour}:00–{hover.hour}:59</b> · {hover.events} hoạt động</> : `Hoạt động của sinh viên trong ${days} ngày qua (giờ Việt Nam)`}</span>
         <span className="inline-flex items-center gap-1">
           Ít
@@ -176,7 +176,7 @@ export function DailyMinutesChart({ points, height = 160 }: { points: DailyPoint
 
 // ── Diễn biến điểm (thang 10) ─────────────────────────────────────────────────────
 export function ScoreTrendChart({ scores, height = 160 }: { scores: ScorePoint[]; height?: number }) {
-  if (scores.length === 0) return <p className="text-xs text-slate-400">Chưa có điểm được công bố.</p>;
+  if (scores.length === 0) return <p className="text-xs text-slate-500">Chưa có điểm được công bố.</p>;
   const data = scores.map((score, index) => ({ ...score, index: index + 1 }));
   return (
     <div style={{ height }}>

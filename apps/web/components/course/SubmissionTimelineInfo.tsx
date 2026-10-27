@@ -17,7 +17,7 @@ export default function SubmissionTimelineInfo({ submission, dueDate, showGradin
   const timeline = submissionTimeline(submission, dueDate);
   if (!timeline.firstSubmittedAt) return null;
   return (
-    <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 ${className}`}>
+    <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 ${className}`}>
       <span className="inline-flex items-center gap-1">
         <Send className="w-3 h-3" />
         Nộp lần đầu: <strong className="text-slate-700">{formatDateTime(timeline.firstSubmittedAt)}</strong>

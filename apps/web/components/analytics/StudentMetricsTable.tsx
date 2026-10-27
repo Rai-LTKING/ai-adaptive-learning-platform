@@ -62,14 +62,14 @@ export default function StudentMetricsTable({ rows, onlineIds, flashing, onSelec
               key={item.key}
               type="button"
               onClick={() => setFilter(item.key)}
-              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-colors ${filter === item.key ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors ${filter === item.key ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
             >
-              {item.label} <span className={filter === item.key ? 'text-slate-300' : 'text-slate-400'}>{counts[item.key]}</span>
+              {item.label} <span className={filter === item.key ? 'text-slate-300' : 'text-slate-500'}>{counts[item.key]}</span>
             </button>
           ))}
         </div>
         <label className="relative">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -81,7 +81,7 @@ export default function StudentMetricsTable({ rows, onlineIds, flashing, onSelec
 
       <div className="overflow-x-auto rounded-2xl border border-slate-200">
         <table className="w-full text-xs">
-          <thead className="bg-slate-50 text-slate-600 font-bold text-[11px] border-b border-slate-200 whitespace-nowrap">
+          <thead className="bg-slate-50 text-slate-600 font-bold text-xs border-b border-slate-200 whitespace-nowrap">
             <tr>
               {header('name', 'Sinh viên')}
               {header('risk', 'Nguy cơ')}
@@ -96,7 +96,7 @@ export default function StudentMetricsTable({ rows, onlineIds, flashing, onSelec
           </thead>
           <tbody className="divide-y divide-slate-100">
             {visible.length === 0 ? (
-              <tr><td colSpan={9} className="py-10 text-center text-slate-400">Không có sinh viên phù hợp.</td></tr>
+              <tr><td colSpan={9} className="py-10 text-center text-slate-500">Không có sinh viên phù hợp.</td></tr>
             ) : visible.map((row) => {
               const m = row.metrics;
               const online = onlineIds.has(row.student.id);
@@ -112,12 +112,12 @@ export default function StudentMetricsTable({ rows, onlineIds, flashing, onSelec
                       <span className="relative shrink-0">
                         {row.student.avatar_url
                           ? <img src={row.student.avatar_url} alt="" className="w-8 h-8 rounded-full object-cover" />
-                          : <span className="w-8 h-8 rounded-full bg-slate-200 text-slate-600 font-black flex items-center justify-center">{row.student.full_name.charAt(0)}</span>}
+                          : <span className="w-8 h-8 rounded-full bg-slate-200 text-slate-600 font-bold flex items-center justify-center">{row.student.full_name.charAt(0)}</span>}
                         {online && <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white" style={{ background: CHART.status.good }} title="Đang học" />}
                       </span>
                       <span className="min-w-0">
-                        <span className="block font-black text-slate-900 truncate">{row.student.full_name}</span>
-                        <span className="block text-[11px] text-slate-500">{row.student.student_code ?? '—'}{online && ' · đang học'}</span>
+                        <span className="block font-bold text-slate-900 truncate">{row.student.full_name}</span>
+                        <span className="block text-xs text-slate-500">{row.student.student_code ?? '—'}{online && ' · đang học'}</span>
                       </span>
                     </div>
                   </td>
@@ -125,13 +125,13 @@ export default function StudentMetricsTable({ rows, onlineIds, flashing, onSelec
                   <td className="py-2.5 px-3">
                     <div className="flex items-center gap-2">
                       <ProgressMeter value={row.progress_percentage} expected={m?.expected_progress} compact />
-                      <span className="font-black text-slate-900 tabular-nums">{Math.round(row.progress_percentage)}%</span>
+                      <span className="font-bold text-slate-900 tabular-nums">{Math.round(row.progress_percentage)}%</span>
                     </div>
                   </td>
-                  <td className="py-2.5 px-3">{m ? <EngagementBadge level={m.engagement_level} score={m.engagement_score} /> : <span className="text-slate-400">—</span>}</td>
+                  <td className="py-2.5 px-3">{m ? <EngagementBadge level={m.engagement_level} score={m.engagement_score} /> : <span className="text-slate-500">—</span>}</td>
                   <td className="py-2.5 px-3 text-right tabular-nums text-slate-700 whitespace-nowrap">{m ? `${formatMinutes(m.active_minutes_14d)} · ${m.active_days_14d} ngày` : '—'}</td>
                   <td className="py-2.5 px-3 text-center tabular-nums text-slate-700">{m && m.due_count > 0 ? `${Math.round((m.on_time_rate ?? 0) * m.due_count)}/${m.due_count}` : '—'}</td>
-                  <td className="py-2.5 px-3 text-right font-black text-slate-900 tabular-nums">{m?.avg_score ?? '—'}</td>
+                  <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums">{m?.avg_score ?? '—'}</td>
                   <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">{online ? 'Đang học' : formatRelativeTime(m?.last_active_at)}</td>
                   <td className="py-2.5 px-3">
                     <div className="flex flex-wrap gap-1">

@@ -101,7 +101,7 @@ export default function LoginPage() {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-600 via-indigo-600 to-indigo-700 text-white shadow-xl shadow-brand-500/25 mb-4">
             <GraduationCap className="w-9 h-9" />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
             Đăng Nhập Smart LMS
           </h1>
           <p className="text-sm text-slate-500 mt-2 font-medium">
@@ -178,11 +178,11 @@ export default function LoginPage() {
           <form onSubmit={handleLoginSubmit} className="space-y-4">
             {loginMode === 'EMAIL' ? (
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-bold text-slate-700 mb-2">
                   Địa Chỉ Email / Gmail
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                     <Mail className="w-4 h-4" />
                   </div>
                   <input
@@ -197,11 +197,11 @@ export default function LoginPage() {
               </div>
             ) : (
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-bold text-slate-700 mb-2">
                   Mã Sinh Viên / Mã Giảng Viên
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                     <IdCard className="w-4 h-4" />
                   </div>
                   <input
@@ -218,7 +218,7 @@ export default function LoginPage() {
 
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                <label className="block text-xs font-bold text-slate-700">
                   Mật Khẩu
                 </label>
                 <Link
@@ -229,7 +229,7 @@ export default function LoginPage() {
                 </Link>
               </div>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                   <Lock className="w-4 h-4" />
                 </div>
                 <input
@@ -243,7 +243,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600"
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-600"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -268,7 +268,7 @@ export default function LoginPage() {
 
           {/* Quick Demo Credentials Card */}
           <div className="mt-8 pt-6 border-t border-slate-100">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+            <p className="text-xs font-bold text-slate-500 mb-2">
               Tài Khoản Mẫu Đánh Giá Đồ Án:
             </p>
             <div className="grid grid-cols-1 gap-2 text-xs">
@@ -283,9 +283,9 @@ export default function LoginPage() {
                 className="text-left px-3 py-2 rounded-xl bg-purple-50 hover:bg-purple-100/80 border border-purple-100 text-purple-900 flex items-center justify-between group transition-colors"
               >
                 <span>
-                  <strong className="font-bold">👑 Admin:</strong> admin@lms.edu.vn <span className="text-purple-600 font-mono text-[11px]">(Pass: Admin@123456)</span>
+                  <strong className="font-bold">👑 Admin:</strong> admin@lms.edu.vn <span className="text-purple-600 font-mono text-xs">(Pass: Admin@123456)</span>
                 </span>
-                <span className="text-[10px] text-purple-600 font-semibold group-hover:underline">Điền mẫu</span>
+                <span className="text-xs text-purple-600 font-semibold group-hover:underline">Điền mẫu</span>
               </button>
 
               <button
@@ -299,9 +299,9 @@ export default function LoginPage() {
                 className="text-left px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-100 text-emerald-900 flex items-center justify-between group transition-colors"
               >
                 <span>
-                  <strong className="font-bold">👨‍🏫 Giảng viên:</strong> giangvien@lms.edu.vn <span className="text-emerald-600 font-mono text-[11px]">(Pass: Giangvien@123456)</span>
+                  <strong className="font-bold">👨‍🏫 Giảng viên:</strong> giangvien@lms.edu.vn <span className="text-emerald-600 font-mono text-xs">(Pass: Giangvien@123456)</span>
                 </span>
-                <span className="text-[10px] text-emerald-600 font-semibold group-hover:underline">Điền mẫu</span>
+                <span className="text-xs text-emerald-600 font-semibold group-hover:underline">Điền mẫu</span>
               </button>
 
               <button
@@ -315,9 +315,9 @@ export default function LoginPage() {
                 className="text-left px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100/80 border border-blue-100 text-blue-900 flex items-center justify-between group transition-colors"
               >
                 <span>
-                  <strong className="font-bold">🎓 Sinh viên:</strong> Mã 22692271 <span className="text-blue-600 font-mono text-[11px]">(Pass: Sinhvien@123456)</span>
+                  <strong className="font-bold">🎓 Sinh viên:</strong> Mã 22692271 <span className="text-blue-600 font-mono text-xs">(Pass: Sinhvien@123456)</span>
                 </span>
-                <span className="text-[10px] text-blue-600 font-semibold group-hover:underline">Điền mẫu</span>
+                <span className="text-xs text-blue-600 font-semibold group-hover:underline">Điền mẫu</span>
               </button>
 
               <button
@@ -331,9 +331,9 @@ export default function LoginPage() {
                 className="text-left px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100/80 border border-amber-100 text-amber-900 flex items-center justify-between group transition-colors"
               >
                 <span>
-                  <strong className="font-bold">⚡ First Login:</strong> Mã 22692272 <span className="text-amber-700 font-mono text-[11px]">(Pass: 123456789)</span>
+                  <strong className="font-bold">⚡ First Login:</strong> Mã 22692272 <span className="text-amber-700 font-mono text-xs">(Pass: 123456789)</span>
                 </span>
-                <span className="text-[10px] text-amber-600 font-semibold group-hover:underline">Thử First Login</span>
+                <span className="text-xs text-amber-600 font-semibold group-hover:underline">Thử First Login</span>
               </button>
             </div>
           </div>

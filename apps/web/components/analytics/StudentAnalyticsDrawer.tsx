@@ -55,10 +55,10 @@ export default function StudentAnalyticsDrawer({ courseId, courseTitle, studentI
       <aside className="relative w-full max-w-xl h-full bg-slate-50 shadow-2xl overflow-y-auto">
         <header className="sticky top-0 z-10 bg-white border-b border-slate-200 px-5 py-4 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold text-slate-500">Chi tiết học tập</p>
-            <h2 className="text-base font-black text-slate-900 truncate">{detail?.student.full_name ?? 'Đang tải...'}</h2>
+            <p className="text-xs font-bold text-slate-500">Chi tiết học tập</p>
+            <h2 className="text-base font-bold text-slate-900 truncate">{detail?.student.full_name ?? 'Đang tải...'}</h2>
             {detail && (
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 {detail.student.student_code ?? '—'} · {online ? 'đang học' : `hoạt động ${formatRelativeTime(m?.last_active_at).toLowerCase()}`}
               </p>
             )}
@@ -89,35 +89,35 @@ export default function StudentAnalyticsDrawer({ courseId, courseTitle, studentI
 
             <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-black text-slate-900 flex items-center gap-1.5"><Gauge className="w-4 h-4 text-brand-600" /> Engagement 14 ngày</h3>
+                <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5"><Gauge className="w-4 h-4 text-brand-600" /> Engagement 14 ngày</h3>
                 {m && <EngagementBadge level={m.engagement_level} score={m.engagement_score} />}
               </div>
               <EngagementBreakdown components={m?.engagement_breakdown} />
             </section>
 
             <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-              <h3 className="text-xs font-black text-slate-900">Tiến độ khóa học</h3>
+              <h3 className="text-xs font-bold text-slate-900">Tiến độ khóa học</h3>
               <ProgressMeter value={detail.enrollment.progress_percentage} expected={m?.expected_progress} />
               <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="p-2 rounded-xl bg-slate-50"><p className="text-sm font-black text-slate-900">{m ? `${m.submitted_count}/${m.due_count}` : '—'}</p><p className="text-[10px] text-slate-500">Đã nộp / tới hạn</p></div>
-                <div className="p-2 rounded-xl bg-slate-50"><p className="text-sm font-black text-slate-900">{m?.on_time_rate === null || m?.on_time_rate === undefined ? '—' : `${Math.round(m.on_time_rate * 100)}%`}</p><p className="text-[10px] text-slate-500">Đúng hạn</p></div>
-                <div className="p-2 rounded-xl bg-slate-50"><p className="text-sm font-black text-slate-900">{m?.avg_score ?? '—'}</p><p className="text-[10px] text-slate-500">Điểm TB (/10)</p></div>
+                <div className="p-2 rounded-xl bg-slate-50"><p className="text-sm font-bold text-slate-900">{m ? `${m.submitted_count}/${m.due_count}` : '—'}</p><p className="text-xs text-slate-500">Đã nộp / tới hạn</p></div>
+                <div className="p-2 rounded-xl bg-slate-50"><p className="text-sm font-bold text-slate-900">{m?.on_time_rate === null || m?.on_time_rate === undefined ? '—' : `${Math.round(m.on_time_rate * 100)}%`}</p><p className="text-xs text-slate-500">Đúng hạn</p></div>
+                <div className="p-2 rounded-xl bg-slate-50"><p className="text-sm font-bold text-slate-900">{m?.avg_score ?? '—'}</p><p className="text-xs text-slate-500">Điểm TB (/10)</p></div>
               </div>
             </section>
 
             <section className="bg-white rounded-2xl border border-slate-200 p-4">
-              <h3 className="text-xs font-black text-slate-900 mb-1">Phút học thực 30 ngày</h3>
-              <p className="text-[11px] text-slate-500 mb-2">Tổng 14 ngày gần nhất: {formatMinutes(m?.active_minutes_14d ?? 0)} trong {m?.active_days_14d ?? 0} ngày</p>
+              <h3 className="text-xs font-bold text-slate-900 mb-1">Phút học thực 30 ngày</h3>
+              <p className="text-xs text-slate-500 mb-2">Tổng 14 ngày gần nhất: {formatMinutes(m?.active_minutes_14d ?? 0)} trong {m?.active_days_14d ?? 0} ngày</p>
               <DailyMinutesChart points={detail.daily} />
             </section>
 
             <section className="bg-white rounded-2xl border border-slate-200 p-4">
-              <h3 className="text-xs font-black text-slate-900 mb-2 flex items-center gap-1.5"><LineIcon className="w-4 h-4 text-brand-600" /> Diễn biến điểm</h3>
+              <h3 className="text-xs font-bold text-slate-900 mb-2 flex items-center gap-1.5"><LineIcon className="w-4 h-4 text-brand-600" /> Diễn biến điểm</h3>
               <ScoreTrendChart scores={detail.scores} />
             </section>
 
             <section className="bg-white rounded-2xl border border-slate-200 p-4">
-              <h3 className="text-xs font-black text-slate-900 mb-2 flex items-center gap-1.5"><Activity className="w-4 h-4 text-brand-600" /> Hoạt động gần đây</h3>
+              <h3 className="text-xs font-bold text-slate-900 mb-2 flex items-center gap-1.5"><Activity className="w-4 h-4 text-brand-600" /> Hoạt động gần đây</h3>
               <LiveActivityFeed items={detail.activity} />
             </section>
           </div>

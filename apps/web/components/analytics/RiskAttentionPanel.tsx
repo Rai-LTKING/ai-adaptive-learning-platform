@@ -39,20 +39,20 @@ export default function RiskAttentionPanel({ rows, flashing, onSelect, onShowAll
               >
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-black text-slate-900">{row.student.full_name}</span>
+                    <span className="text-xs font-bold text-slate-900">{row.student.full_name}</span>
                     <RiskBadge level={m.risk_level} factors={m.risk_factors} />
-                    {m.projected_completion != null && <span className="text-[11px] text-slate-500">Dự kiến hoàn thành {Math.round(m.projected_completion)}%</span>}
+                    {m.projected_completion != null && <span className="text-xs text-slate-500">Dự kiến hoàn thành {Math.round(m.projected_completion)}%</span>}
                   </p>
-                  {reasons.length > 0 && <p className="text-[11px] text-slate-600 mt-0.5 truncate">{reasons.map((r) => r.text).join(' · ')}</p>}
+                  {reasons.length > 0 && <p className="text-xs text-slate-600 mt-0.5 truncate">{reasons.map((r) => r.text).join(' · ')}</p>}
                 </div>
-                <span className="text-[11px] font-bold text-brand-700 inline-flex items-center gap-0.5 shrink-0">Xử lý <ChevronRight className="w-3.5 h-3.5" /></span>
+                <span className="text-xs font-bold text-brand-700 inline-flex items-center gap-0.5 shrink-0">Xử lý <ChevronRight className="w-3.5 h-3.5" /></span>
               </button>
             </li>
           );
         })}
       </ul>
       {total > items.length && (
-        <button type="button" onClick={onShowAll} className="text-[11px] font-bold text-brand-700 hover:underline">
+        <button type="button" onClick={onShowAll} className="text-xs font-bold text-brand-700 hover:underline">
           Xem tất cả {total} sinh viên cần chú ý trong bảng
         </button>
       )}

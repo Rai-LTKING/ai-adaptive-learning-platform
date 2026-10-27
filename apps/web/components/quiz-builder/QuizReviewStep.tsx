@@ -47,7 +47,7 @@ export default function QuizReviewStep({ settings, isPublished, reviewIssues, qu
 
           <Card className="overflow-hidden">
             <div className="p-6 pb-4"><CardHeader icon={ListChecks} title={`Nội dung đề (${questions.length} câu · ${formatPoints(totalPoints)} điểm)`} description="Bấm vào từng câu để xem nội dung, lựa chọn và đáp án sẽ có trong gói XML." /></div>
-            {questions.length === 0 ? <p className="mx-6 mb-6 rounded-2xl border-2 border-dashed border-slate-200 p-6 text-center text-xs font-semibold text-slate-400">Quiz chưa có câu hỏi nào.</p> : (
+            {questions.length === 0 ? <p className="mx-6 mb-6 rounded-2xl border-2 border-dashed border-slate-200 p-6 text-center text-xs font-semibold text-slate-500">Quiz chưa có câu hỏi nào.</p> : (
               <ol className="divide-y divide-slate-100 border-t border-slate-100">
                 {questions.map((question, index) => {
                   const answer = formatQuestionAnswerSummary(question);
@@ -56,7 +56,7 @@ export default function QuizReviewStep({ settings, isPublished, reviewIssues, qu
                     <li key={question.client_key}>
                       <details className="group">
                         <summary className="flex cursor-pointer list-none items-center gap-3 px-6 py-3.5 hover:bg-slate-50/80">
-                          <span className="w-8 h-8 shrink-0 rounded-xl bg-slate-100 text-slate-600 grid place-items-center text-xs font-black">{index + 1}</span>
+                          <span className="w-8 h-8 shrink-0 rounded-xl bg-slate-100 text-slate-600 grid place-items-center text-xs font-bold">{index + 1}</span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-bold text-slate-800">{questionPreviewText(question) || QUESTION_TYPE_LABEL.get(question.type)}</span>
                             <span className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -65,9 +65,9 @@ export default function QuizReviewStep({ settings, isPublished, reviewIssues, qu
                               {tags.map((tag) => <Badge key={tag} tone="violet">{tag}</Badge>)}
                             </span>
                           </span>
-                          <span className="hidden md:block max-w-[34%] truncate rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800" title={answer}>Đáp án: {answer}</span>
+                          <span className="hidden md:block max-w-[34%] truncate rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800" title={answer}>Đáp án: {answer}</span>
                           <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); onEditQuestion(question.client_key); }} className={iconBtn} title="Sửa câu hỏi" aria-label={`Sửa câu ${index + 1}`}><Pencil className="w-4 h-4" /></button>
-                          <ChevronDown className="w-4 h-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+                          <ChevronDown className="w-4 h-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
                         </summary>
                         <div className="space-y-3 bg-slate-50/60 px-6 py-4 border-t border-slate-100">
                           <QuestionContentRenderer content={question.content} blocks={question.content_blocks} />
@@ -94,10 +94,10 @@ export default function QuizReviewStep({ settings, isPublished, reviewIssues, qu
         <aside className="lg:sticky lg:top-40 space-y-4">
           <Card className="p-5 space-y-4" as="div">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-black text-slate-900">Tổng quan</h3>
+              <h3 className="text-sm font-bold text-slate-900">Tổng quan</h3>
               <Badge tone={isPublished ? 'emerald' : 'amber'}>{isPublished ? 'Đã phát hành' : 'Bản nháp'}</Badge>
             </div>
-            <p className="text-sm font-black text-slate-900 leading-snug">{settings.title.trim() || <span className="italic font-semibold text-slate-400">Chưa có tiêu đề</span>}</p>
+            <p className="text-sm font-bold text-slate-900 leading-snug">{settings.title.trim() || <span className="italic font-semibold text-slate-500">Chưa có tiêu đề</span>}</p>
             <div className="grid grid-cols-2 gap-2.5">
               <StatTile label="Số câu" value={settings.questionLimit ? `${settings.questionLimit}/${questions.length}` : questions.length} />
               <StatTile label="Tổng điểm" value={formatPoints(totalPoints)} />
@@ -113,7 +113,7 @@ export default function QuizReviewStep({ settings, isPublished, reviewIssues, qu
               ? <button type="button" disabled={saving || !ready} onClick={onSaveVersion} className={`${btnPrimary} w-full py-3 text-sm`}><Save className="w-4 h-4" /> Lưu phiên bản mới</button>
               : <button type="button" disabled={publishing || saving || !ready} onClick={onPublish} className={`${btnSuccess} w-full py-3 text-sm`}>{publishing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Rocket className="w-4 h-4" />} Phát hành quiz</button>}
             <button type="button" disabled={saving} onClick={onSaveToBank} className={`${btnSecondary} w-full`}><BookCopy className="w-4 h-4" /> Lưu vào ngân hàng đề</button>
-            <p className="text-[11px] leading-relaxed text-slate-400">{isPublished ? 'Lượt làm cũ giữ nguyên đề đã làm; sinh viên làm mới sẽ nhận phiên bản này.' : 'Khi phát hành, hệ thống khóa nội dung thành phiên bản và lưu snapshot XML. Chỉnh sửa sau đó sẽ tạo phiên bản mới.'}</p>
+            <p className="text-xs leading-relaxed text-slate-500">{isPublished ? 'Lượt làm cũ giữ nguyên đề đã làm; sinh viên làm mới sẽ nhận phiên bản này.' : 'Khi phát hành, hệ thống khóa nội dung thành phiên bản và lưu snapshot XML. Chỉnh sửa sau đó sẽ tạo phiên bản mới.'}</p>
           </Card>
         </aside>
       </div>

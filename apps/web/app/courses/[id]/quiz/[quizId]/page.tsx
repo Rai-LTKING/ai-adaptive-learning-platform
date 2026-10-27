@@ -94,7 +94,7 @@ export default function QuizOverviewPage() {
         <div className="rounded-2xl bg-indigo-50 p-3 text-indigo-600"><HelpCircle className="h-7 w-7" /></div>
         <div className="min-w-0 space-y-2">
           <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">{quizTypeName[quiz.quiz_type] || 'Bài kiểm tra'}</span>
-          <h1 className="text-2xl font-black text-slate-900 sm:text-3xl">{quiz.title}</h1>
+          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">{quiz.title}</h1>
           <p className="text-sm text-slate-600">{quiz.course?.title ? <>Khóa học: <strong>{quiz.course.title}</strong></> : quiz.lesson?.title ? <>Bài học: <strong>{quiz.lesson.title}</strong></> : 'Bài kiểm tra thuộc khóa học này'}</p>
         </div>
       </div>

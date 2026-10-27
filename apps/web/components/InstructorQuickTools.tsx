@@ -110,7 +110,7 @@ export default function InstructorQuickTools({ courses, onBulkEnroll, onAddLesso
 
   return (
     <section className="mt-6" aria-labelledby="instructor-tools-heading">
-      <h2 id="instructor-tools-heading" className="text-xs font-black uppercase tracking-wider text-slate-500 mb-3">
+      <h2 id="instructor-tools-heading" className="text-xs font-bold text-slate-500 mb-3">
         Công cụ nhanh
       </h2>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
@@ -127,8 +127,8 @@ export default function InstructorQuickTools({ courses, onBulkEnroll, onAddLesso
                 <Icon className="w-4 h-4" />
               </span>
               <span>
-                <span className="block text-xs font-black text-slate-900 group-hover:text-brand-700">{tool.label}</span>
-                <span className="block text-[11px] text-slate-500 mt-0.5 leading-snug">{tool.hint}</span>
+                <span className="block text-xs font-bold text-slate-900 group-hover:text-brand-700">{tool.label}</span>
+                <span className="block text-xs text-slate-500 mt-0.5 leading-snug">{tool.hint}</span>
               </span>
             </button>
           );

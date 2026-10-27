@@ -414,7 +414,7 @@ export default function InstructorDashboard() {
   };
 
   if (authLoading || loading) {
-    return <div className="text-center py-20 text-slate-400">Đang kiểm tra quyền truy cập...</div>;
+    return <div className="text-center py-20 text-slate-500">Đang kiểm tra quyền truy cập...</div>;
   }
 
   // Instructor pending
@@ -425,10 +425,10 @@ export default function InstructorDashboard() {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 mb-4 ring-8 ring-amber-50/50">
             <Clock className="w-8 h-8" />
           </div>
-          <span className="inline-block px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-amber-100 text-amber-800 mb-3">
+          <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 mb-3">
             Trạng thái: Chờ Admin Phê Duyệt
           </span>
-          <h2 className="text-2xl font-black text-slate-900 mb-2">Hồ Sơ Giảng Viên Đang Được Xét Duyệt</h2>
+          <h2 className="text-2xl font-bold text-slate-900 mb-2">Hồ Sơ Giảng Viên Đang Được Xét Duyệt</h2>
           <p className="text-sm text-slate-600 leading-relaxed mb-6">
             Xin chào <strong>{user.full_name}</strong>! Yêu cầu cấp quyền Giảng viên của bạn đã được tiếp nhận và gửi đến <strong>Ban Quản Trị Hệ Thống (Admin)</strong>.
             Sau khi Admin phê duyệt hồ sơ trong bảng quản lý, bạn sẽ có toàn quyền tạo khóa học và quản lý học viên.
@@ -462,7 +462,7 @@ export default function InstructorDashboard() {
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 text-xs font-bold mb-2">
             <ShieldCheck className="w-3.5 h-3.5" /> Bảng điều khiển Giảng viên (Instructor Studio)
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">
             Quản Lý Khóa Học & Học Viên
           </h1>
           <p className="text-sm text-slate-500 mt-1">
@@ -494,7 +494,7 @@ export default function InstructorDashboard() {
       <div className="flex items-center gap-2 my-6 border-b border-slate-200 pb-3">
         <button
           onClick={() => setCurrentTab('courses')}
-          className={`px-5 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 ${
+          className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 ${
             currentTab === 'courses'
               ? 'bg-slate-900 text-white shadow-sm'
               : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
@@ -506,7 +506,7 @@ export default function InstructorDashboard() {
 
         <button
           onClick={() => setCurrentTab('calendar')}
-          className={`px-5 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 ${
+          className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 ${
             currentTab === 'calendar'
               ? 'bg-slate-900 text-white shadow-sm'
               : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
@@ -558,12 +558,12 @@ export default function InstructorDashboard() {
 
                       <div className="flex items-center gap-1.5 shrink-0">
                         {c.course_code && (
-                          <span className="font-mono text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                          <span className="font-mono text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
                             {c.course_code}
                           </span>
                         )}
                         <span
-                          className={`font-bold px-2.5 py-0.5 rounded-full text-[10px] tracking-wide uppercase whitespace-nowrap ${
+                          className={`font-bold px-2.5 py-0.5 rounded-full text-xs tracking-wide whitespace-nowrap ${
                             c.status === 'PUBLISHED'
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : 'bg-slate-100 text-slate-600 border border-slate-200'
@@ -575,7 +575,7 @@ export default function InstructorDashboard() {
                           type="button"
                           onClick={() => setEditingCourse(c)}
                           title="Chỉnh sửa thông tin và chế độ khóa học"
-                          className="p-1 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-brand-50 transition-colors"
+                          className="p-1 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-brand-50 transition-colors"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -587,12 +587,12 @@ export default function InstructorDashboard() {
 
                     <div className="grid grid-cols-2 gap-2 mt-4 pt-4 border-t border-slate-100 text-xs">
                       <div className="p-3 rounded-xl bg-slate-50">
-                        <span className="text-slate-400 block text-[11px]">Bài học</span>
-                        <span className="font-black text-slate-800 text-base">{c._count?.lessons || 0}</span>
+                        <span className="text-slate-500 block text-xs">Bài học</span>
+                        <span className="font-bold text-slate-800 text-base">{c._count?.lessons || 0}</span>
                       </div>
                       <div className="p-3 rounded-xl bg-blue-50/60">
-                        <span className="text-blue-500 block text-[11px] font-bold">Học viên đã ghi danh</span>
-                        <span className="font-black text-blue-700 text-base">{c._count?.enrollments || 0}</span>
+                        <span className="text-blue-500 block text-xs font-bold">Học viên đã ghi danh</span>
+                        <span className="font-bold text-blue-700 text-base">{c._count?.enrollments || 0}</span>
                       </div>
                     </div>
                   </div>
@@ -642,16 +642,16 @@ export default function InstructorDashboard() {
           <div className="bg-white rounded-3xl max-w-4xl w-full p-6 sm:p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto relative animate-in zoom-in-95">
             <button
               onClick={() => setManagingCourse(null)}
-              className="absolute top-6 right-6 p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600"
+              className="absolute top-6 right-6 p-2 rounded-full hover:bg-slate-100 text-slate-500 hover:text-slate-600"
             >
               <X className="w-5 h-5" />
             </button>
 
             <div>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-blue-50 text-blue-700 mb-1">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 mb-1">
                 Quản lý học viên khóa học
               </div>
-              <h2 className="text-xl font-black text-slate-900 leading-tight">
+              <h2 className="text-xl font-bold text-slate-900 leading-tight">
                 {managingCourse.title}
               </h2>
               <p className="text-xs text-slate-500 mt-1">
@@ -686,7 +686,7 @@ export default function InstructorDashboard() {
                 </label>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
-                    <IdCard className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <IdCard className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       required
@@ -704,7 +704,7 @@ export default function InstructorDashboard() {
                     {addingSingleStudent ? 'Đang thêm...' : '+ Thêm Vào Lớp'}
                   </button>
                 </div>
-                <span className="text-[10px] text-slate-400 block">
+                <span className="text-xs text-slate-500 block">
                   * Giảng viên chỉ có thể thêm sinh viên đã tồn tại trong hệ thống.
                 </span>
               </form>
@@ -715,7 +715,7 @@ export default function InstructorDashboard() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Import Hàng Loạt Danh Sách Học Viên
                   </label>
-                  <p className="text-[11px] text-slate-500 mb-2">
+                  <p className="text-xs text-slate-500 mb-2">
                     Dán danh sách nhiều Mã số sinh viên để tự động ghi danh cùng một lúc.
                   </p>
                 </div>
@@ -732,11 +732,11 @@ export default function InstructorDashboard() {
             {/* Students Table */}
             <div>
               <div className="flex items-center justify-between mb-3">
-                <h3 className="font-extrabold text-sm text-slate-900">
+                <h3 className="font-bold text-sm text-slate-900">
                   Danh Sách Học Viên Đang Học ({courseStudents.length})
                 </h3>
                 <div className="relative w-64">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={studentSearch}
@@ -748,15 +748,15 @@ export default function InstructorDashboard() {
               </div>
 
               {loadingStudents ? (
-                <div className="p-8 text-center text-xs text-slate-400">Đang tải danh sách học viên...</div>
+                <div className="p-8 text-center text-xs text-slate-500">Đang tải danh sách học viên...</div>
               ) : filteredCourseStudents.length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                <div className="p-8 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
                   Chưa có học viên nào trong khóa học này. Hãy thêm học viên bằng mã số ở trên!
                 </div>
               ) : (
                 <div className="border border-slate-200 rounded-2xl overflow-hidden">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 border-b border-slate-200 font-extrabold text-slate-600 text-[11px] uppercase">
+                    <thead className="bg-slate-50 border-b border-slate-200 font-bold text-slate-600 text-xs">
                       <tr>
                         <th className="py-2.5 px-4">Học Viên</th>
                         <th className="py-2.5 px-3">Mã SV</th>
@@ -770,7 +770,7 @@ export default function InstructorDashboard() {
                         <tr key={item.enrollmentId} className="hover:bg-slate-50/60 transition-colors">
                           <td className="py-2.5 px-4 font-bold text-slate-900">
                             {item.student.full_name}
-                            <span className="block text-[11px] font-normal text-slate-400">
+                            <span className="block text-xs font-normal text-slate-500">
                               {item.student.email || 'Chưa có email'}
                             </span>
                           </td>
@@ -791,7 +791,7 @@ export default function InstructorDashboard() {
                             </div>
                           </td>
                           <td className="py-2.5 px-3">
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">
+                            <span className="px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-600">
                               {item.enrollmentSource || 'SELF'}
                             </span>
                           </td>
@@ -799,7 +799,7 @@ export default function InstructorDashboard() {
                             <button
                               onClick={() => handleRemoveStudent(item.student.id, item.student.full_name)}
                               title="Xóa học viên khỏi lớp"
-                              className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                              className="p-1 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -821,7 +821,7 @@ export default function InstructorDashboard() {
           <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl space-y-4 relative animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setShowImportModal(false)}
-              className="absolute top-5 right-5 p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600"
+              className="absolute top-5 right-5 p-2 rounded-full hover:bg-slate-100 text-slate-500 hover:text-slate-600"
             >
               <X className="w-5 h-5" />
             </button>
@@ -831,7 +831,7 @@ export default function InstructorDashboard() {
                 <div className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg">
                   <FileSpreadsheet className="w-5 h-5" />
                 </div>
-                <h3 className="text-lg font-black text-slate-900">
+                <h3 className="text-lg font-bold text-slate-900">
                   Import Danh Sách Học Viên
                 </h3>
               </div>
@@ -871,11 +871,11 @@ export default function InstructorDashboard() {
             {importResult && (
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="font-extrabold text-slate-900 flex items-center gap-1.5">
+                  <h4 className="font-bold text-slate-900 flex items-center gap-1.5">
                     <CheckCheck className="w-4 h-4 text-emerald-600" /> Báo Cáo Kết Quả Import:
                   </h4>
                   {importResult.validCsvCodesCount !== undefined && (
-                    <span className="text-[11px] font-medium text-slate-500">
+                    <span className="text-xs font-medium text-slate-500">
                       MSSV đọc được: <strong className="text-slate-800">{importResult.validCsvCodesCount}</strong>
                     </span>
                   )}
@@ -883,20 +883,20 @@ export default function InstructorDashboard() {
 
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="p-2.5 bg-emerald-50 text-emerald-800 rounded-xl border border-emerald-200">
-                    <span className="font-black text-xl leading-tight block">{importResult.addedCount}</span>
-                    <p className="text-[10px] font-bold uppercase mt-0.5 text-emerald-700">Đã Thêm Vào Lớp</p>
+                    <span className="font-bold text-xl leading-tight block">{importResult.addedCount}</span>
+                    <p className="text-xs font-bold mt-0.5 text-emerald-700">Đã Thêm Vào Lớp</p>
                   </div>
                   <div className="p-2.5 bg-blue-50 text-blue-800 rounded-xl border border-blue-200">
-                    <span className="font-black text-xl leading-tight block">{importResult.alreadyEnrolledCount}</span>
-                    <p className="text-[10px] font-bold uppercase mt-0.5 text-blue-700">Đã Có Sẵn</p>
+                    <span className="font-bold text-xl leading-tight block">{importResult.alreadyEnrolledCount}</span>
+                    <p className="text-xs font-bold mt-0.5 text-blue-700">Đã Có Sẵn</p>
                   </div>
                   <div className="p-2.5 bg-amber-50 text-amber-800 rounded-xl border border-amber-200">
-                    <span className="font-black text-xl leading-tight block">{importResult.notFoundCount}</span>
-                    <p className="text-[10px] font-bold uppercase mt-0.5 text-amber-700">Không Tìm Thấy</p>
+                    <span className="font-bold text-xl leading-tight block">{importResult.notFoundCount}</span>
+                    <p className="text-xs font-bold mt-0.5 text-amber-700">Không Tìm Thấy</p>
                   </div>
                 </div>
 
-                <p className="text-[11px] text-slate-500 italic">
+                <p className="text-xs text-slate-500 italic">
                   * Tổng cộng: Đã xử lý {importResult.validCsvCodesCount ?? (importResult.addedCount + importResult.alreadyEnrolledCount + importResult.notFoundCount)} mã số học viên.
                 </p>
               </div>
@@ -912,7 +912,7 @@ export default function InstructorDashboard() {
                     <a
                       href="/sample_students_import.csv"
                       download="sample_students_import.csv"
-                      className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-800 font-bold hover:underline"
+                      className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 font-bold hover:underline"
                     >
                       <Download className="w-3.5 h-3.5" /> Tải file CSV mẫu (nhiều cột)
                     </a>
@@ -931,11 +931,11 @@ export default function InstructorDashboard() {
                           : 'border-slate-300 hover:border-emerald-500 hover:bg-emerald-50/20'
                       }`}
                     >
-                      <UploadCloud className={`w-8 h-8 mb-2 transition-colors ${csvIsDragging ? 'text-emerald-600' : 'text-slate-400'}`} />
+                      <UploadCloud className={`w-8 h-8 mb-2 transition-colors ${csvIsDragging ? 'text-emerald-600' : 'text-slate-500'}`} />
                       <span className="text-xs font-bold text-slate-700">
                         {csvIsDragging ? 'Thả file CSV vào đây ngay...' : 'Nhấn để chọn file CSV hoặc kéo thả vào đây'}
                       </span>
-                      <span className="text-[11px] text-slate-400 mt-1">
+                      <span className="text-xs text-slate-500 mt-1">
                         Hỗ trợ file CSV chứa cột: MSSV, Mã SV, student_code, student_id... (hoa hay thường đều được)
                       </span>
                       <input
@@ -956,17 +956,17 @@ export default function InstructorDashboard() {
                         <button
                           type="button"
                           onClick={handleClearCsvFile}
-                          className="text-[11px] text-red-600 hover:underline font-semibold flex-shrink-0"
+                          className="text-xs text-red-600 hover:underline font-semibold flex-shrink-0"
                         >
                           Chọn file khác
                         </button>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] pt-1 border-t border-emerald-100">
+                      <div className="flex flex-wrap items-center gap-2 text-xs pt-1 border-t border-emerald-100">
                         <span className="text-slate-600">
                           Cột nhận diện: <strong className="text-emerald-800 font-mono">{detectedColumn || 'Tự động quét cột'}</strong>
                         </span>
-                        <span className="text-slate-400">•</span>
+                        <span className="text-slate-500">•</span>
                         <span className="text-slate-600">
                           Mã hợp lệ đọc được: <strong className="text-emerald-700 font-bold">{parsedCsvCodes.length}</strong>
                         </span>
@@ -974,18 +974,18 @@ export default function InstructorDashboard() {
 
                       {parsedCsvCodes.length > 0 && (
                         <div className="pt-1">
-                          <p className="text-[10px] text-slate-500 font-semibold mb-1">Xem trước các mã số:</p>
+                          <p className="text-xs text-slate-500 font-semibold mb-1">Xem trước các mã số:</p>
                           <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto">
                             {parsedCsvCodes.slice(0, 15).map((code) => (
                               <span
                                 key={code}
-                                className="px-1.5 py-0.5 bg-white border border-emerald-200 rounded text-[10px] font-mono text-emerald-900 font-bold"
+                                className="px-1.5 py-0.5 bg-white border border-emerald-200 rounded text-xs font-mono text-emerald-900 font-bold"
                               >
                                 {code}
                               </span>
                             ))}
                             {parsedCsvCodes.length > 15 && (
-                              <span className="text-[10px] text-slate-400 self-center">
+                              <span className="text-xs text-slate-500 self-center">
                                 +{parsedCsvCodes.length - 15} mã khác
                               </span>
                             )}
@@ -996,13 +996,13 @@ export default function InstructorDashboard() {
                   )}
 
                   {csvParseError && (
-                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800 flex items-start gap-2">
+                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-start gap-2">
                       <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
                       <span>{csvParseError}</span>
                     </div>
                   )}
 
-                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-500">
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-500">
                     💡 <strong>Lưu ý:</strong> Bộ lọc tự động nhận diện cột MSSV kể cả viết hoa hay thường (ví dụ: <code>MSSV</code>, <code>mssv</code>, <code>Mã SV</code>, <code>student_code</code>). File mẫu bao gồm cả các cột STT, Họ tên, Email, Lớp, v.v.
                   </div>
                 </div>
@@ -1018,7 +1018,7 @@ export default function InstructorDashboard() {
                     placeholder="22692271&#10;22692272&#10;22692273"
                     className="w-full p-3 font-mono text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 text-slate-800"
                   />
-                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-500">
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-500">
                     ⚠️ Hệ thống sẽ kiểm tra và chỉ ghi danh những sinh viên đã có tài khoản trong hệ thống.
                   </div>
                 </div>
@@ -1058,7 +1058,7 @@ export default function InstructorDashboard() {
       {showCreateModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-8 max-w-lg w-full shadow-2xl space-y-4">
-            <h2 className="text-xl font-black text-slate-900">Tạo Khóa Học Mới</h2>
+            <h2 className="text-xl font-bold text-slate-900">Tạo Khóa Học Mới</h2>
 
             <form onSubmit={handleCreateCourse} className="space-y-4 text-xs">
               <div>
@@ -1139,7 +1139,7 @@ export default function InstructorDashboard() {
                       <span className="font-bold text-slate-800 text-xs block">
                         Khóa học riêng tư (Private Course)
                       </span>
-                      <span className="text-[11px] text-slate-500 block">
+                      <span className="text-xs text-slate-500 block">
                         {newIsPrivate
                           ? 'Chỉ học viên được giảng viên thêm vào danh sách lớp mới có thể xem và học.'
                           : 'Công khai hiển thị trên trang chủ và danh mục khóa học.'}
@@ -1157,7 +1157,7 @@ export default function InstructorDashboard() {
                   </label>
                 </div>
                 {newIsPrivate && (
-                  <p className="text-[10px] text-amber-900 bg-amber-50/90 p-2.5 rounded-xl border border-amber-200/80 leading-relaxed">
+                  <p className="text-xs text-amber-900 bg-amber-50/90 p-2.5 rounded-xl border border-amber-200/80 leading-relaxed">
                     🔒 <strong>Khóa học riêng tư</strong>: Sẽ không xuất hiện tại trang chủ hoặc danh mục tìm kiếm. Sinh viên không thể tự đăng ký mà chỉ có thể tham gia khi được giảng viên thêm qua <strong>Quản lý học viên</strong> hoặc <strong>Import danh sách</strong>.
                   </p>
                 )}

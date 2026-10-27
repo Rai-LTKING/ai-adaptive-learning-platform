@@ -281,7 +281,7 @@ export default function RegisterPage() {
             >
               <CurrentIcon className="w-7 h-7" />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
               Tạo Tài Khoản Smart LMS
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -309,7 +309,7 @@ export default function RegisterPage() {
             <form onSubmit={handleFormSubmit} className="space-y-4">
               {/* Role Selection Cards (STUDENT & INSTRUCTOR only) */}
               <div>
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-2">
+                <label className="block text-xs font-bold text-slate-600 mb-2">
                   Chọn Vai Trò Đăng Ký:
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -346,10 +346,10 @@ export default function RegisterPage() {
                           )}
                         </div>
                         <div>
-                          <div className="font-extrabold text-sm text-slate-900">
+                          <div className="font-bold text-sm text-slate-900">
                             {info.displayName}
                           </div>
-                          <div className="text-[11px] text-slate-500 leading-relaxed mt-1">
+                          <div className="text-xs text-slate-500 leading-relaxed mt-1">
                             {info.desc}
                           </div>
                         </div>
@@ -375,7 +375,7 @@ export default function RegisterPage() {
                   Họ và Tên
                 </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
                   <input
                     type="text"
                     required
@@ -393,7 +393,7 @@ export default function RegisterPage() {
                   Địa Chỉ Email (Nhận mã OTP kích hoạt)
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
                   <input
                     type="email"
                     required
@@ -412,7 +412,7 @@ export default function RegisterPage() {
                     Mật Khẩu Phức Tạp
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                    <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
                     <input
                       type="password"
                       required
@@ -429,7 +429,7 @@ export default function RegisterPage() {
                     Xác Nhận Mật Khẩu
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                    <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
                     <input
                       type="password"
                       required
@@ -445,13 +445,13 @@ export default function RegisterPage() {
               {/* Live Password Strength Checklist */}
               {password.length > 0 && (
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5 text-xs">
-                  <div className="font-extrabold text-[11px] text-slate-600 uppercase tracking-wider mb-1">
+                  <div className="font-bold text-xs text-slate-600 mb-1">
                     Tiêu chuẩn mật khẩu an toàn:
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
                     <div
-                      className={`flex items-center gap-1.5 text-[11px] font-semibold ${
-                        hasMinLength ? 'text-emerald-700' : 'text-slate-400'
+                      className={`flex items-center gap-1.5 text-xs font-semibold ${
+                        hasMinLength ? 'text-emerald-700' : 'text-slate-500'
                       }`}
                     >
                       {hasMinLength ? (
@@ -462,8 +462,8 @@ export default function RegisterPage() {
                       Tối thiểu 8 ký tự
                     </div>
                     <div
-                      className={`flex items-center gap-1.5 text-[11px] font-semibold ${
-                        hasLowerAndUpper ? 'text-emerald-700' : 'text-slate-400'
+                      className={`flex items-center gap-1.5 text-xs font-semibold ${
+                        hasLowerAndUpper ? 'text-emerald-700' : 'text-slate-500'
                       }`}
                     >
                       {hasLowerAndUpper ? (
@@ -474,8 +474,8 @@ export default function RegisterPage() {
                       Chữ hoa (A-Z) & thường (a-z)
                     </div>
                     <div
-                      className={`flex items-center gap-1.5 text-[11px] font-semibold ${
-                        hasNumber ? 'text-emerald-700' : 'text-slate-400'
+                      className={`flex items-center gap-1.5 text-xs font-semibold ${
+                        hasNumber ? 'text-emerald-700' : 'text-slate-500'
                       }`}
                     >
                       {hasNumber ? (
@@ -486,8 +486,8 @@ export default function RegisterPage() {
                       Chữ số (0-9)
                     </div>
                     <div
-                      className={`flex items-center gap-1.5 text-[11px] font-semibold ${
-                        hasSpecialChar ? 'text-emerald-700' : 'text-slate-400'
+                      className={`flex items-center gap-1.5 text-xs font-semibold ${
+                        hasSpecialChar ? 'text-emerald-700' : 'text-slate-500'
                       }`}
                     >
                       {hasSpecialChar ? (
@@ -505,7 +505,7 @@ export default function RegisterPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className={`w-full mt-3 py-3.5 px-4 bg-gradient-to-r ${currentRole.color} hover:opacity-95 text-white font-black rounded-xl shadow-lg shadow-indigo-500/20 transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50`}
+                className={`w-full mt-3 py-3.5 px-4 bg-gradient-to-r ${currentRole.color} hover:opacity-95 text-white font-bold rounded-xl shadow-lg shadow-indigo-500/20 transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50`}
               >
                 <UserPlus className="w-4 h-4" />
                 {loading
@@ -522,7 +522,7 @@ export default function RegisterPage() {
                 <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-indigo-100 text-indigo-700 mb-2">
                   <KeyRound className="w-5 h-5" />
                 </div>
-                <h3 className="text-sm font-extrabold text-indigo-950">
+                <h3 className="text-sm font-bold text-indigo-950">
                   Xác Thực Email Kích Hoạt Tài Khoản
                 </h3>
                 <p className="text-xs text-indigo-700 mt-1">
@@ -534,7 +534,7 @@ export default function RegisterPage() {
                   Mã OTP hết hạn sau:{' '}
                   <span
                     className={`font-mono ${
-                      countdown < 60 ? 'text-red-600 font-extrabold' : 'text-slate-800'
+                      countdown < 60 ? 'text-red-600 font-bold' : 'text-slate-800'
                     }`}
                   >
                     {formatTime(countdown)}
@@ -543,7 +543,7 @@ export default function RegisterPage() {
               </div>
 
               <div>
-                <label className="block text-center text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-3">
+                <label className="block text-center text-xs font-bold text-slate-600 mb-3">
                   Nhập mã OTP 6 chữ số:
                 </label>
                 <div className="my-3">
@@ -560,7 +560,7 @@ export default function RegisterPage() {
                 type="button"
                 onClick={() => submitOtp()}
                 disabled={loading || countdown <= 0}
-                className={`w-full py-3 px-4 bg-gradient-to-r ${currentRole.color} hover:opacity-95 text-white font-extrabold rounded-xl shadow-lg shadow-indigo-500/25 transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50`}
+                className={`w-full py-3 px-4 bg-gradient-to-r ${currentRole.color} hover:opacity-95 text-white font-bold rounded-xl shadow-lg shadow-indigo-500/25 transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50`}
               >
                 <CheckCircle2 className="w-4 h-4" />
                 {loading ? 'Đang xác thực mã...' : 'Kích Hoạt Tài Khoản Ngay'}
@@ -612,7 +612,7 @@ export default function RegisterPage() {
             Đã có tài khoản?{' '}
             <Link
               href="/login"
-              className="font-extrabold text-indigo-600 hover:underline"
+              className="font-bold text-indigo-600 hover:underline"
             >
               Đăng nhập ngay
             </Link>

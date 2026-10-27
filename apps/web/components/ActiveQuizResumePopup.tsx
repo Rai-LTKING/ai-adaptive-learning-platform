@@ -132,9 +132,9 @@ export default function ActiveQuizResumePopup() {
           <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
           <Clock className="w-4 h-4 text-amber-400" />
           <span className="text-xs font-bold tracking-tight">
-            Quiz dở dang: <span className="font-mono text-amber-300 font-black">{formatTime(timeLeft)}</span>
+            Quiz dở dang: <span className="font-mono text-amber-300 font-bold">{formatTime(timeLeft)}</span>
           </span>
-          <Maximize2 className="w-3.5 h-3.5 text-slate-400 group-hover:text-white transition-colors" />
+          <Maximize2 className="w-3.5 h-3.5 text-slate-500 group-hover:text-white transition-colors" />
         </button>
       </div>
     );
@@ -151,11 +151,11 @@ export default function ActiveQuizResumePopup() {
           <div>
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
-              <h3 className="text-[11px] font-black uppercase tracking-wider text-amber-800">
+              <h3 className="text-xs font-bold text-amber-800">
                 Bài kiểm tra đang làm dở dang
               </h3>
             </div>
-            <h4 className="text-sm font-black text-slate-900 line-clamp-1 mt-0.5">
+            <h4 className="text-sm font-bold text-slate-900 line-clamp-1 mt-0.5">
               {activeSession.quizTitle}
             </h4>
           </div>
@@ -165,14 +165,14 @@ export default function ActiveQuizResumePopup() {
           <button
             onClick={() => setIsMinimized(true)}
             title="Thu nhỏ"
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <Minimize2 className="w-4 h-4" />
           </button>
           <button
             onClick={() => setIsDismissed(true)}
             title="Đóng tạm thời"
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -182,7 +182,7 @@ export default function ActiveQuizResumePopup() {
       <div className="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs">
           <span className="text-slate-500 font-semibold">Thời gian còn lại:</span>
-          <span className="px-2.5 py-1 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 font-mono font-black text-xs flex items-center gap-1 shadow-2xs">
+          <span className="px-2.5 py-1 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 font-mono font-bold text-xs flex items-center gap-1 shadow-2xs">
             <Clock className="w-3.5 h-3.5 text-amber-600" />
             {formatTime(timeLeft)}
           </span>
@@ -190,7 +190,7 @@ export default function ActiveQuizResumePopup() {
 
         <button
           onClick={handleResume}
-          className="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-black text-xs rounded-xl shadow-md shadow-amber-600/25 flex items-center gap-1.5 transition-all hover:scale-105 cursor-pointer"
+          className="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold text-xs rounded-xl shadow-md shadow-amber-600/25 flex items-center gap-1.5 transition-all hover:scale-105 cursor-pointer"
         >
           <span>Tiếp tục làm bài</span>
           <ArrowRight className="w-3.5 h-3.5" />

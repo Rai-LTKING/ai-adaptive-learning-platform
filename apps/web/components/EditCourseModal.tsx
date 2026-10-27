@@ -99,13 +99,13 @@ export default function EditCourseModal({
               <BookOpen className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-black text-slate-900">Chỉnh Sửa Thông Tin Khóa Học</h3>
+              <h3 className="text-base font-bold text-slate-900">Chỉnh Sửa Thông Tin Khóa Học</h3>
               <p className="text-xs text-slate-500">Cập nhật giáo trình, thời gian và thông tin tổng quan</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-200/60 transition-colors"
+            className="p-1.5 text-slate-500 hover:text-slate-600 rounded-xl hover:bg-slate-200/60 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -215,7 +215,7 @@ export default function EditCourseModal({
                   <span className="font-bold text-slate-800 text-xs block">
                     Khóa học riêng tư (Private Course)
                   </span>
-                  <span className="text-[11px] text-slate-500 block">
+                  <span className="text-xs text-slate-500 block">
                     {isPrivate
                       ? 'Chỉ học viên được giảng viên thêm vào danh sách lớp mới có thể xem và học.'
                       : 'Công khai hiển thị trên trang chủ và danh mục khóa học.'}
@@ -233,7 +233,7 @@ export default function EditCourseModal({
               </label>
             </div>
             {isPrivate && (
-              <p className="text-[10px] text-amber-900 bg-amber-50/90 p-2.5 rounded-xl border border-amber-200/80 leading-relaxed">
+              <p className="text-xs text-amber-900 bg-amber-50/90 p-2.5 rounded-xl border border-amber-200/80 leading-relaxed">
                 🔒 <strong>Khóa học riêng tư</strong>: Sẽ không xuất hiện tại trang chủ hoặc danh mục tìm kiếm. Sinh viên không thể tự đăng ký mà chỉ có thể tham gia khi được giảng viên thêm vào danh sách lớp.
               </p>
             )}
@@ -252,7 +252,7 @@ export default function EditCourseModal({
                 </div>
                 <div>
                   <span className="font-bold text-slate-800 text-xs block">AI Tutor cho sinh viên</span>
-                  <span className="text-[11px] text-slate-500 block">
+                  <span className="text-xs text-slate-500 block">
                     {aiEnabled
                       ? 'Sinh viên được hỏi AI Tutor; câu trả lời chỉ dựa trên tài liệu của khóa và có trích dẫn nguồn.'
                       : 'Đã tắt: sinh viên không dùng được AI Tutor trong khóa này (ví dụ trong tuần thi).'}

@@ -30,9 +30,9 @@ function DialogShell({ title, description, icon: Icon, onClose, children, footer
       <div className="flex items-start justify-between gap-3 px-6 pt-6">
         <div className="flex items-start gap-3">
           <span className="w-10 h-10 shrink-0 rounded-2xl bg-brand-50 text-brand-600 grid place-items-center"><Icon className="w-5 h-5" /></span>
-          <div><h2 className="text-lg font-black text-slate-900">{title}</h2><p className="mt-0.5 text-xs text-slate-500">{description}</p></div>
+          <div><h2 className="text-lg font-bold text-slate-900">{title}</h2><p className="mt-0.5 text-xs text-slate-500">{description}</p></div>
         </div>
-        <button type="button" onClick={onClose} aria-label="Đóng" className="w-8 h-8 rounded-xl grid place-items-center text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="w-4 h-4" /></button>
+        <button type="button" onClick={onClose} aria-label="Đóng" className="w-8 h-8 rounded-xl grid place-items-center text-slate-500 hover:bg-slate-100 hover:text-slate-700"><X className="w-4 h-4" /></button>
       </div>
       <div className="px-6 py-5 space-y-4">{children}</div>
       <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-4">{footer}</div>

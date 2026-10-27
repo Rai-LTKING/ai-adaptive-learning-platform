@@ -37,17 +37,17 @@ export default function CoursePickerDialog({ title, description, courses, busyCo
       >
         <div className="p-5 border-b border-slate-100 flex items-start justify-between gap-4">
           <div>
-            <h3 className="text-base font-black text-slate-900">{title}</h3>
+            <h3 className="text-base font-bold text-slate-900">{title}</h3>
             {description && <p className="text-xs text-slate-500 mt-0.5">{description}</p>}
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100" aria-label="Đóng">
+          <button onClick={onClose} className="text-slate-500 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100" aria-label="Đóng">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div className="px-5 pt-4">
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               autoFocus
               type="text"
@@ -61,7 +61,7 @@ export default function CoursePickerDialog({ title, description, courses, busyCo
 
         <div className="p-3 overflow-y-auto">
           {filtered.length === 0 ? (
-            <p className="py-10 text-center text-xs text-slate-400">Không có khóa học phù hợp.</p>
+            <p className="py-10 text-center text-xs text-slate-500">Không có khóa học phù hợp.</p>
           ) : (
             filtered.map((course) => {
               const busy = busyCourseId === course.id;
@@ -78,7 +78,7 @@ export default function CoursePickerDialog({ title, description, courses, busyCo
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-xs font-bold text-slate-900 truncate">{course.title}</span>
-                    <span className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500">
+                    <span className="flex items-center gap-2 mt-0.5 text-xs text-slate-500">
                       {course.course_code && <span className="font-mono font-bold text-slate-600">{course.course_code}</span>}
                       <span className="inline-flex items-center gap-1">
                         <Users className="w-3 h-3" />

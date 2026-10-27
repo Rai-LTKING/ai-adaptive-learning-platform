@@ -14,8 +14,8 @@ export const btnSuccess = 'inline-flex items-center justify-center gap-2 px-4 py
 export const btnDark = 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed';
 export const btnSecondary = 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed';
 export const btnSoft = 'inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed';
-export const iconBtn = 'inline-flex items-center justify-center w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed';
-export const iconBtnDanger = 'inline-flex items-center justify-center w-8 h-8 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed';
+export const iconBtn = 'inline-flex items-center justify-center w-8 h-8 rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed';
+export const iconBtnDanger = 'inline-flex items-center justify-center w-8 h-8 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed';
 
 type Tone = 'brand' | 'emerald' | 'amber' | 'rose' | 'sky' | 'violet' | 'slate';
 
@@ -59,7 +59,7 @@ export function CardHeader({ icon: Icon, tone = 'brand', title, description, act
       <div className="flex items-start gap-3 min-w-0">
         {Icon && <span className={`w-10 h-10 shrink-0 rounded-2xl grid place-items-center ${toneChip[tone]}`}><Icon className="w-5 h-5" /></span>}
         <div className="min-w-0">
-          <h2 className="text-base font-black text-slate-900 leading-tight">{title}</h2>
+          <h2 className="text-base font-bold text-slate-900 leading-tight">{title}</h2>
           {description && <p className="text-xs text-slate-500 mt-1 leading-relaxed">{description}</p>}
         </div>
       </div>
@@ -69,7 +69,7 @@ export function CardHeader({ icon: Icon, tone = 'brand', title, description, act
 }
 
 export function Badge({ children, tone = 'slate', className = '' }: { children: React.ReactNode; tone?: Tone; className?: string }) {
-  return <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap ${toneBadge[tone]} ${className}`}>{children}</span>;
+  return <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-xs font-bold whitespace-nowrap ${toneBadge[tone]} ${className}`}>{children}</span>;
 }
 
 export function Field({ label, hint, children, className = '' }: { label: React.ReactNode; hint?: React.ReactNode; children: React.ReactNode; className?: string }) {
@@ -77,7 +77,7 @@ export function Field({ label, hint, children, className = '' }: { label: React.
     <label className={`block ${className}`}>
       <span className={`${labelClass} mb-1.5`}>{label}</span>
       {children}
-      {hint && <span className="block text-[11px] text-slate-400 mt-1.5 font-normal leading-relaxed">{hint}</span>}
+      {hint && <span className="block text-xs text-slate-500 mt-1.5 font-normal leading-relaxed">{hint}</span>}
     </label>
   );
 }
@@ -85,7 +85,7 @@ export function Field({ label, hint, children, className = '' }: { label: React.
 export function SubHeading({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">{children}</span>
+      <span className="text-xs font-bold text-slate-500">{children}</span>
       {action}
     </div>
   );
@@ -96,7 +96,7 @@ export function Toggle({ checked, onChange, label, description, disabled }: { ch
     <label className={`flex items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/60 px-4 py-3 ${disabled ? 'opacity-60' : 'cursor-pointer hover:bg-slate-50'}`}>
       <span className="min-w-0">
         <span className="block text-xs font-bold text-slate-800">{label}</span>
-        {description && <span className="block text-[11px] text-slate-500 mt-0.5 leading-relaxed">{description}</span>}
+        {description && <span className="block text-xs text-slate-500 mt-0.5 leading-relaxed">{description}</span>}
       </span>
       <span className="relative inline-flex shrink-0 mt-0.5">
         <input type="checkbox" className="sr-only peer" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
@@ -114,9 +114,9 @@ export function PillTabs<T extends string>({ value, onChange, items, className =
         const active = itemValue === value;
         return (
           <button key={itemValue} type="button" role="tab" aria-selected={active} onClick={() => onChange(itemValue)} className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 ${active ? 'bg-slate-900 text-white shadow-sm' : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200/80'}`}>
-            {Icon && <Icon className={`w-4 h-4 ${active ? 'text-white' : 'text-slate-400'}`} />}
+            {Icon && <Icon className={`w-4 h-4 ${active ? 'text-white' : 'text-slate-500'}`} />}
             {label}
-            {count !== undefined && <span className={`px-1.5 rounded-md text-[10px] ${active ? 'bg-white/20' : 'bg-slate-100 text-slate-500'}`}>{count}</span>}
+            {count !== undefined && <span className={`px-1.5 rounded-md text-xs ${active ? 'bg-white/20' : 'bg-slate-100 text-slate-500'}`}>{count}</span>}
           </button>
         );
       })}
@@ -128,11 +128,11 @@ export function ChoiceCard({ selected, onSelect, title, description, icon: Icon,
   return (
     <button type="button" role="radio" aria-checked={selected} disabled={disabled} onClick={onSelect} className={`text-left rounded-2xl border px-4 py-3 transition-all disabled:opacity-50 disabled:cursor-not-allowed ${selected ? 'border-brand-500 bg-brand-50/70 ring-2 ring-brand-500/15' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}`}>
       <span className="flex items-center gap-2">
-        {Icon && <Icon className={`w-4 h-4 shrink-0 ${selected ? 'text-brand-600' : 'text-slate-400'}`} />}
-        <span className={`text-xs font-black ${selected ? 'text-brand-700' : 'text-slate-800'}`}>{title}</span>
+        {Icon && <Icon className={`w-4 h-4 shrink-0 ${selected ? 'text-brand-600' : 'text-slate-500'}`} />}
+        <span className={`text-xs font-bold ${selected ? 'text-brand-700' : 'text-slate-800'}`}>{title}</span>
         <span className={`ml-auto w-4 h-4 shrink-0 rounded-full border-2 ${selected ? 'border-brand-600 bg-brand-600 shadow-[inset_0_0_0_3px_white]' : 'border-slate-300'}`} />
       </span>
-      {description && <span className="block mt-1 text-[11px] leading-relaxed text-slate-500">{description}</span>}
+      {description && <span className="block mt-1 text-xs leading-relaxed text-slate-500">{description}</span>}
     </button>
   );
 }
@@ -140,8 +140,8 @@ export function ChoiceCard({ selected, onSelect, title, description, icon: Icon,
 export function StatTile({ label, value, tone = 'slate' }: { label: string; value: React.ReactNode; tone?: Tone }) {
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-3">
-      <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
-      <span className={`block mt-1 text-base font-black ${toneText[tone]}`}>{value}</span>
+      <span className="block text-xs font-bold text-slate-500">{label}</span>
+      <span className={`block mt-1 text-base font-bold ${toneText[tone]}`}>{value}</span>
     </div>
   );
 }

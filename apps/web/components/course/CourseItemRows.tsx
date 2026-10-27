@@ -44,7 +44,7 @@ export function LessonLinkSelect({ value, lessons, onChange }: { value: string |
       onChange={(event) => onChange(event.target.value || null)}
       title="Gắn vào bài học"
       aria-label="Gắn vào bài học"
-      className="max-w-[170px] px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+      className="max-w-[170px] px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
     >
       <option value="">Chung của khóa</option>
       {lessons.map((lesson, index) => (
@@ -55,10 +55,10 @@ export function LessonLinkSelect({ value, lessons, onChange }: { value: string |
 }
 
 function LessonChip({ label }: { label: string }) {
-  return <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold whitespace-nowrap">{label}</span>;
+  return <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-xs font-bold whitespace-nowrap">{label}</span>;
 }
 
-const iconButton = 'p-1.5 rounded-lg text-slate-400 transition-colors';
+const iconButton = 'p-1.5 rounded-lg text-slate-500 transition-colors';
 
 // ---------------------------------------------------------------------------
 // Tài liệu
@@ -95,7 +95,7 @@ export function MaterialAiBadge({ status, chunkCount, error, onReindex }: {
   onReindex?: () => void;
 }) {
   if (!status) return null;
-  const base = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap border';
+  const base = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold whitespace-nowrap border';
   if (status === 'PROCESSED') {
     return <span className={`${base} bg-emerald-50 text-emerald-700 border-emerald-200`} title="AI Tutor và tìm kiếm có thể dùng tài liệu này"><Sparkles className="w-3 h-3" /> Sẵn sàng cho AI{chunkCount ? ` · ${chunkCount} đoạn` : ''}</span>;
   }
@@ -103,7 +103,7 @@ export function MaterialAiBadge({ status, chunkCount, error, onReindex }: {
     return (
       <span className="inline-flex items-center gap-1.5">
         <span className={`${base} bg-rose-50 text-rose-700 border-rose-200`} title={error || undefined}><AlertTriangle className="w-3 h-3" /> AI chưa đọc được</span>
-        {onReindex && <button type="button" onClick={onReindex} className="text-[10px] font-bold text-slate-500 hover:text-slate-900 underline">Xử lý lại</button>}
+        {onReindex && <button type="button" onClick={onReindex} className="text-xs font-bold text-slate-500 hover:text-slate-900 underline">Xử lý lại</button>}
       </span>
     );
   }
@@ -140,7 +140,7 @@ export function MaterialRow({ material, courseId, canManage, lessons = [], onLin
         <a href={material.file_url} target="_blank" rel="noopener noreferrer" onClick={trackOpen} className="block text-xs font-bold text-slate-900 hover:text-brand-700 truncate" title={material.file_name}>
           {material.file_name}
         </a>
-        <p className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <p className="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-1">
           <span>
             {style.label}
             {material.uploaded_at && ` · ${new Date(material.uploaded_at).toLocaleDateString('vi-VN')}`}
@@ -161,7 +161,7 @@ export function MaterialRow({ material, courseId, canManage, lessons = [], onLin
           target="_blank"
           rel="noopener noreferrer"
           onClick={trackOpen}
-          className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1"
+          className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1"
         >
           <Download className="w-3.5 h-3.5" /> Mở / tải
         </a>
@@ -227,16 +227,16 @@ export function QuizRow({ quiz, courseId, canManage, availability, locked, lesso
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-xs font-bold text-slate-900">{quiz.title}</span>
-            {canManage && isDraft && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">Bản nháp</span>}
-            {!canManage && display.badge && <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${display.kind === 'resume' ? 'bg-amber-100 text-amber-800' : display.kind === 'locked' ? 'bg-slate-200 text-slate-700' : 'bg-blue-100 text-blue-700'}`}>{display.badge}</span>}
-            {quiz.is_ai_generated && <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 inline-flex items-center gap-0.5"><Sparkles className="w-2.5 h-2.5" /> AI</span>}
+            {canManage && isDraft && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700">Bản nháp</span>}
+            {!canManage && display.badge && <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${display.kind === 'resume' ? 'bg-amber-100 text-amber-800' : display.kind === 'locked' ? 'bg-slate-200 text-slate-700' : 'bg-blue-100 text-blue-700'}`}>{display.badge}</span>}
+            {quiz.is_ai_generated && <span className="px-1.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-700 inline-flex items-center gap-0.5"><Sparkles className="w-2.5 h-2.5" /> AI</span>}
             {lessonLabel && <LessonChip label={lessonLabel} />}
           </div>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500 mt-0.5">
             {quiz.time_limit || 15} phút · đạt {quiz.pass_percentage ?? 60}%{questionCount ? ` · ${questionCount} câu` : ''}
             {quiz.due_date && <> · <span className="inline-flex items-center gap-0.5"><CalendarClock className="w-3 h-3" /> hạn {formatDateTime(quiz.due_date)}</span></>}
           </p>
-          {!canManage && display.explanation && <p className="text-[11px] text-slate-500 mt-0.5">{display.explanation}</p>}
+          {!canManage && display.explanation && <p className="text-xs text-slate-500 mt-0.5">{display.explanation}</p>}
         </div>
       </div>
 
@@ -244,7 +244,7 @@ export function QuizRow({ quiz, courseId, canManage, availability, locked, lesso
         {canManage ? (
           <>
             {onRelease && quiz.status === 'PUBLISHED' && quiz.result_visibility === 'HIDDEN' && !quiz.grades_released_at && (
-              <button type="button" onClick={onRelease} className="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 text-[11px] font-bold text-indigo-700 inline-flex items-center gap-1">
+              <button type="button" onClick={onRelease} className="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 text-xs font-bold text-indigo-700 inline-flex items-center gap-1">
                 <Megaphone className="w-3.5 h-3.5" /> Công bố điểm
               </button>
             )}
@@ -262,18 +262,18 @@ export function QuizRow({ quiz, courseId, canManage, availability, locked, lesso
               </button>
             )}
             {onLink && <LessonLinkSelect value={quiz.lesson_id} lessons={lessons} onChange={onLink} />}
-            <Link href={quizOverviewHref(courseId, quiz.id)} className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold inline-flex items-center gap-1">
+            <Link href={quizOverviewHref(courseId, quiz.id)} className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold inline-flex items-center gap-1">
               <Eye className="w-3.5 h-3.5" /> Xem trước
             </Link>
           </>
         ) : locked ? (
-          <button type="button" onClick={onLocked} className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-bold inline-flex items-center gap-1 border border-slate-200">
+          <button type="button" onClick={onLocked} className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold inline-flex items-center gap-1 border border-slate-200">
             <Lock className="w-3.5 h-3.5" /> Đăng ký để làm
           </button>
         ) : (
           <Link
             href={quizOverviewHref(courseId, quiz.id)}
-            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 ${display.canStart ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 ${display.canStart ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
           >
             {display.canStart ? display.action : 'Xem thông tin'} <ArrowRight className="w-3.5 h-3.5" />
           </Link>
@@ -351,14 +351,14 @@ export function AssignmentRow({ assignment, canManage, locked, lessonLabel, less
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-xs font-bold text-slate-900">{assignment.title}</span>
-            {!canManage && !locked && <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${status.tone}`}>{status.label}</span>}
+            {!canManage && !locked && <span className={`px-2 py-0.5 rounded-full text-xs font-bold border ${status.tone}`}>{status.label}</span>}
             {lessonLabel && <LessonChip label={lessonLabel} />}
           </div>
-          <p className={`text-[11px] ${overdue && !submitted && !canManage ? 'text-rose-600 font-semibold' : 'text-slate-500'}`}>
+          <p className={`text-xs ${overdue && !submitted && !canManage ? 'text-rose-600 font-semibold' : 'text-slate-500'}`}>
             <CalendarClock className="w-3 h-3 inline -mt-0.5" /> Hạn nộp {formatDateTime(assignment.due_date)}
             {assignment.max_score ? ` · thang ${assignment.max_score} điểm` : ''}
           </p>
-          {assignment.description && <p className="text-[11px] text-slate-500 line-clamp-1">{assignment.description}</p>}
+          {assignment.description && <p className="text-xs text-slate-500 line-clamp-1">{assignment.description}</p>}
           {!canManage && submitted && <SubmissionTimelineInfo submission={sub} dueDate={assignment.due_date} />}
         </div>
       </div>
@@ -366,11 +366,11 @@ export function AssignmentRow({ assignment, canManage, locked, lessonLabel, less
       <div className="flex items-center gap-1.5 flex-wrap sm:justify-end shrink-0">
         {canManage ? (
           <>
-            <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+            <span className="px-2 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
               {assignment.submissions_count || 0}/{assignment.total_enrolled || 0} đã nộp
             </span>
             {(assignment.pending_count || 0) > 0 && (
-              <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">{assignment.pending_count} chờ chấm</span>
+              <span className="px-2 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">{assignment.pending_count} chờ chấm</span>
             )}
             {onDelete && (
               <button type="button" onClick={onDelete} className={`${iconButton} hover:text-rose-600 hover:bg-rose-50`} title="Xóa bài tập">
@@ -379,13 +379,13 @@ export function AssignmentRow({ assignment, canManage, locked, lessonLabel, less
             )}
             {onLink && <LessonLinkSelect value={assignment.lesson_id} lessons={lessons} onChange={onLink} />}
             {onGrade && (
-              <button type="button" onClick={onGrade} className="px-3 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-[11px] font-bold inline-flex items-center gap-1">
+              <button type="button" onClick={onGrade} className="px-3 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-xs font-bold inline-flex items-center gap-1">
                 <Award className="w-3.5 h-3.5" /> Bài nộp & chấm
               </button>
             )}
           </>
         ) : locked ? (
-          <button type="button" onClick={onLocked} className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-bold inline-flex items-center gap-1 border border-slate-200">
+          <button type="button" onClick={onLocked} className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold inline-flex items-center gap-1 border border-slate-200">
             <Lock className="w-3.5 h-3.5" /> Đăng ký để nộp
           </button>
         ) : (
@@ -393,7 +393,7 @@ export function AssignmentRow({ assignment, canManage, locked, lessonLabel, less
             <button
               type="button"
               onClick={onSubmit}
-              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 ${submitted ? 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm'}`}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 ${submitted ? 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm'}`}
             >
               <Send className="w-3.5 h-3.5" /> {submitted ? 'Xem / sửa bài nộp' : 'Nộp bài'}
             </button>

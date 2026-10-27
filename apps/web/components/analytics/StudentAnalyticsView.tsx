@@ -85,17 +85,17 @@ export default function StudentAnalyticsView() {
     };
   }, [socket, isConnected, selectedId, loadDetail]);
 
-  if (loading) return <div className="py-16 text-center text-xs text-slate-400">Đang tải phân tích học tập...</div>;
+  if (loading) return <div className="py-16 text-center text-xs text-slate-500">Đang tải phân tích học tập...</div>;
   if (error) {
     return (
       <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-3">
-        <WifiOff className="w-8 h-8 text-slate-400 mx-auto" />
+        <WifiOff className="w-8 h-8 text-slate-500 mx-auto" />
         <p className="text-sm font-bold text-slate-700">{error}</p>
         <button type="button" onClick={() => { setLoading(true); void loadCourses(); }} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Thử lại</button>
       </div>
     );
   }
-  if (courses.length === 0) return <p className="py-16 text-center text-xs text-slate-400">Bạn chưa theo học khóa nào.</p>;
+  if (courses.length === 0) return <p className="py-16 text-center text-xs text-slate-500">Bạn chưa theo học khóa nào.</p>;
 
   const selected = courses.find((item) => item.course.id === selectedId) ?? courses[0];
   const metrics = detail?.course.id === selected.course.id ? detail.metrics : selected.metrics;
@@ -111,8 +111,8 @@ export default function StudentAnalyticsView() {
             onClick={() => setSelectedId(item.course.id)}
             className={`text-left px-4 py-3 rounded-2xl border min-w-[220px] max-w-[260px] transition-colors ${item.course.id === selected.course.id ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-200 hover:bg-slate-50'}`}
           >
-            <p className={`text-xs font-black truncate ${item.course.id === selected.course.id ? 'text-white' : 'text-slate-900'}`}>{item.course.title}</p>
-            <p className={`text-[11px] mt-1 ${item.course.id === selected.course.id ? 'text-slate-300' : 'text-slate-500'}`}>
+            <p className={`text-xs font-bold truncate ${item.course.id === selected.course.id ? 'text-white' : 'text-slate-900'}`}>{item.course.title}</p>
+            <p className={`text-xs mt-1 ${item.course.id === selected.course.id ? 'text-slate-300' : 'text-slate-500'}`}>
               Tiến độ {Math.round(item.progress_percentage)}% · Engagement {item.metrics ? Math.round(item.metrics.engagement_score) : '—'}
             </p>
           </button>
@@ -124,7 +124,7 @@ export default function StudentAnalyticsView() {
           <Link href={`/courses/${selected.course.id}/learn`} className="text-xs font-bold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1"><PlayCircle className="w-3.5 h-3.5" /> Vào học</Link>
         }>
           <div className="flex items-end justify-between gap-3 mb-3">
-            <p className="text-3xl font-black text-slate-900">{Math.round(selected.progress_percentage)}%</p>
+            <p className="text-3xl font-bold text-slate-900">{Math.round(selected.progress_percentage)}%</p>
             {metrics?.expected_progress !== null && metrics?.expected_progress !== undefined && (
               <p className="text-xs text-slate-600 text-right max-w-[60%]">
                 {selected.progress_percentage - metrics.expected_progress < -20
@@ -137,31 +137,31 @@ export default function StudentAnalyticsView() {
           </div>
           <ProgressMeter value={selected.progress_percentage} expected={metrics?.expected_progress} classAverage={average?.progress_percentage} />
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
-            <div className="p-3 rounded-2xl bg-slate-50"><p className="text-[11px] text-slate-500 flex items-center gap-1"><Timer className="w-3 h-3" /> Học 14 ngày</p><p className="text-sm font-black text-slate-900">{formatMinutes(metrics?.active_minutes_14d ?? 0)}</p></div>
-            <div className="p-3 rounded-2xl bg-slate-50"><p className="text-[11px] text-slate-500">Số ngày có học</p><p className="text-sm font-black text-slate-900">{metrics?.active_days_14d ?? 0}/14</p></div>
-            <div className="p-3 rounded-2xl bg-slate-50"><p className="text-[11px] text-slate-500">Nộp đúng hạn</p><p className="text-sm font-black text-slate-900">{metrics?.on_time_rate === null || metrics?.on_time_rate === undefined ? '—' : `${Math.round(metrics.on_time_rate * 100)}%`}</p></div>
-            <div className="p-3 rounded-2xl bg-slate-50"><p className="text-[11px] text-slate-500">Điểm TB đã công bố</p><p className="text-sm font-black text-slate-900">{metrics?.avg_score ?? '—'}</p></div>
+            <div className="p-3 rounded-2xl bg-slate-50"><p className="text-xs text-slate-500 flex items-center gap-1"><Timer className="w-3 h-3" /> Học 14 ngày</p><p className="text-sm font-bold text-slate-900">{formatMinutes(metrics?.active_minutes_14d ?? 0)}</p></div>
+            <div className="p-3 rounded-2xl bg-slate-50"><p className="text-xs text-slate-500">Số ngày có học</p><p className="text-sm font-bold text-slate-900">{metrics?.active_days_14d ?? 0}/14</p></div>
+            <div className="p-3 rounded-2xl bg-slate-50"><p className="text-xs text-slate-500">Nộp đúng hạn</p><p className="text-sm font-bold text-slate-900">{metrics?.on_time_rate === null || metrics?.on_time_rate === undefined ? '—' : `${Math.round(metrics.on_time_rate * 100)}%`}</p></div>
+            <div className="p-3 rounded-2xl bg-slate-50"><p className="text-xs text-slate-500">Điểm TB đã công bố</p><p className="text-sm font-bold text-slate-900">{metrics?.avg_score ?? '—'}</p></div>
           </div>
           {average ? (
-            <p className="text-[11px] text-slate-500 mt-3">So với lớp ({average.students} sinh viên): tiến độ TB {average.progress_percentage}%, Engagement TB {average.engagement_score}, học TB {formatMinutes(average.active_minutes_14d)} / 14 ngày.</p>
+            <p className="text-xs text-slate-500 mt-3">So với lớp ({average.students} sinh viên): tiến độ TB {average.progress_percentage}%, Engagement TB {average.engagement_score}, học TB {formatMinutes(average.active_minutes_14d)} / 14 ngày.</p>
           ) : (
-            <p className="text-[11px] text-slate-400 mt-3">Số liệu trung bình lớp chỉ hiển thị khi lớp có từ 5 sinh viên.</p>
+            <p className="text-xs text-slate-500 mt-3">Số liệu trung bình lớp chỉ hiển thị khi lớp có từ 5 sinh viên.</p>
           )}
         </Card>
 
         <Card title="Mức độ tham gia" icon={Gauge} action={metrics ? <EngagementBadge level={metrics.engagement_level} score={metrics.engagement_score} /> : null}>
           <EngagementBreakdown components={metrics?.engagement_breakdown} showTips />
-          <p className="text-[11px] text-slate-400 mt-3 flex items-start gap-1"><HelpCircle className="w-3 h-3 mt-0.5 shrink-0" /> Tính trên 14 ngày gần nhất; mục không áp dụng (ví dụ chưa có bài tới hạn) không làm giảm điểm.</p>
+          <p className="text-xs text-slate-500 mt-3 flex items-start gap-1"><HelpCircle className="w-3 h-3 mt-0.5 shrink-0" /> Tính trên 14 ngày gần nhất; mục không áp dụng (ví dụ chưa có bài tới hạn) không làm giảm điểm.</p>
         </Card>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <Card title="Thời gian học thực 14 ngày" icon={Timer} className="lg:col-span-2">
-          {detail ? <DailyMinutesChart points={detail.daily} height={180} /> : <p className="text-xs text-slate-400">Đang tải...</p>}
+          {detail ? <DailyMinutesChart points={detail.daily} height={180} /> : <p className="text-xs text-slate-500">Đang tải...</p>}
         </Card>
         <Card title="Sắp đến hạn (7 ngày)" icon={CalendarClock}>
-          {!detail ? <p className="text-xs text-slate-400">Đang tải...</p> : detail.deadlines.length === 0 ? (
-            <p className="text-xs text-slate-400">Không có bài nào sắp đến hạn mà bạn chưa nộp.</p>
+          {!detail ? <p className="text-xs text-slate-500">Đang tải...</p> : detail.deadlines.length === 0 ? (
+            <p className="text-xs text-slate-500">Không có bài nào sắp đến hạn mà bạn chưa nộp.</p>
           ) : (
             <ul className="space-y-2">
               {detail.deadlines.map((item) => (
@@ -173,7 +173,7 @@ export default function StudentAnalyticsView() {
                     <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">{item.type === 'QUIZ' ? <HelpCircle className="w-3.5 h-3.5" /> : <ClipboardList className="w-3.5 h-3.5" />}</span>
                     <span className="min-w-0">
                       <span className="block text-xs font-bold text-slate-900 truncate">{item.title}</span>
-                      <span className="block text-[11px] text-slate-500">{new Date(item.due_date).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })} · {hoursLeft(item.due_date)}</span>
+                      <span className="block text-xs text-slate-500">{new Date(item.due_date).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })} · {hoursLeft(item.due_date)}</span>
                     </span>
                   </Link>
                 </li>
@@ -184,8 +184,8 @@ export default function StudentAnalyticsView() {
       </div>
 
       <Card title="Diễn biến điểm đã công bố" icon={LineIcon}>
-        {detail ? <ScoreTrendChart scores={detail.scores} height={200} /> : <p className="text-xs text-slate-400">Đang tải...</p>}
-        {metrics?.last_active_at && <p className="text-[11px] text-slate-400 mt-2">Lần học gần nhất: {formatRelativeTime(metrics.last_active_at).toLowerCase()}</p>}
+        {detail ? <ScoreTrendChart scores={detail.scores} height={200} /> : <p className="text-xs text-slate-500">Đang tải...</p>}
+        {metrics?.last_active_at && <p className="text-xs text-slate-500 mt-2">Lần học gần nhất: {formatRelativeTime(metrics.last_active_at).toLowerCase()}</p>}
       </Card>
     </div>
   );

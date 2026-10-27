@@ -209,7 +209,7 @@ export default function NotificationBell() {
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
           <span
-            className="absolute -top-1 -right-1 flex items-center justify-center min-w-[19px] h-[19px] px-1 text-[10px] font-black leading-none text-white bg-red-600 rounded-full shadow-md ring-2 ring-white select-none transition-transform"
+            className="absolute -top-1 -right-1 flex items-center justify-center min-w-[19px] h-[19px] px-1 text-xs font-bold leading-none text-white bg-red-600 rounded-full shadow-md ring-2 ring-white select-none transition-transform"
             title={`${unreadCount} thông báo chưa đọc`}
           >
             {unreadCount > 99 ? '99+' : unreadCount}
@@ -279,11 +279,11 @@ export default function NotificationBell() {
           <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-100">
             {filteredNotifications.length === 0 ? (
               <div className="py-10 text-center px-4">
-                <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-2 text-slate-400">
+                <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-2 text-slate-500">
                   <Bell className="w-6 h-6" />
                 </div>
                 <p className="text-sm font-medium text-slate-600">Không có thông báo nào</p>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="text-xs text-slate-500 mt-1">
                   Các thông báo nộp bài, chấm điểm và lịch học sẽ xuất hiện ở đây.
                 </p>
               </div>
@@ -312,7 +312,7 @@ export default function NotificationBell() {
                     <p className="text-xs text-slate-600 line-clamp-2 mt-0.5">
                       {item.message}
                     </p>
-                    <div className="flex items-center justify-between mt-2 text-[10px] text-slate-400">
+                    <div className="flex items-center justify-between mt-2 text-xs text-slate-500">
                       <span className="flex items-center gap-1">
                         <Clock className="w-3 h-3" />
                         {formatTimeAgo(item.created_at)}

@@ -124,14 +124,14 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
       <div className="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-start justify-between gap-3 p-5 border-b border-slate-100">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-brand-600">{hasSubmitted ? 'Sửa bài đã nộp' : 'Nộp bài tập'}</p>
-            <h3 className="text-base font-black text-slate-900 leading-snug">{assignment.title}</h3>
+            <p className="text-xs font-bold text-brand-600">{hasSubmitted ? 'Sửa bài đã nộp' : 'Nộp bài tập'}</p>
+            <h3 className="text-base font-bold text-slate-900 leading-snug">{assignment.title}</h3>
             <p className={`mt-1 text-xs flex items-center gap-1 ${isOverdue ? 'text-rose-600 font-bold' : 'text-slate-500'}`}>
               <CalendarClock className="w-3.5 h-3.5" /> Hạn nộp: {formatDateTime(assignment.due_date)}{isOverdue && ' · đã quá hạn'}
-              {assignment.max_score ? <span className="text-slate-400 font-normal"> · thang {assignment.max_score} điểm</span> : null}
+              {assignment.max_score ? <span className="text-slate-500 font-normal"> · thang {assignment.max_score} điểm</span> : null}
             </p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100" aria-label="Đóng">
+          <button onClick={onClose} className="text-slate-500 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100" aria-label="Đóng">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -159,7 +159,7 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
             <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 space-y-1.5">
               <p className="font-bold flex items-center gap-1.5"><Info className="w-4 h-4" /> Bạn đã nộp bài này</p>
               <SubmissionTimelineInfo submission={existing} dueDate={assignment.due_date} />
-              <p className="text-[11px] leading-relaxed">
+              <p className="text-xs leading-relaxed">
                 Nếu thay đổi và nộp lại, hệ thống ghi nhận là <strong>một lần sửa bài</strong> kèm thời gian; giảng viên sẽ thấy bài đã được sửa
                 {isGraded ? ' (bài đã được chấm, sửa bây giờ giảng viên sẽ thấy là sửa sau khi chấm)' : ''}.
               </p>
@@ -180,7 +180,7 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="block font-bold text-slate-700">Tệp bài nộp đính kèm</span>
-              <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-[11px] font-semibold">
+              <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-xs font-semibold">
                 {(['upload', 'url'] as const).map((mode) => (
                   <button
                     key={mode}
@@ -209,7 +209,7 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
                     </div>
                     <div className="min-w-0">
                       <p className="font-bold text-slate-900 truncate">{fileName || 'Tệp bài nộp đã đính kèm'}</p>
-                      <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="text-[11px] text-emerald-700 hover:underline inline-flex items-center gap-1 mt-0.5">
+                      <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-emerald-700 hover:underline inline-flex items-center gap-1 mt-0.5">
                         <ExternalLink className="w-3 h-3" /> Xem tệp đã tải lên
                       </a>
                     </div>
@@ -251,7 +251,7 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
                     <>
                       <UploadCloud className="w-7 h-7 text-brand-600" />
                       <span className="font-bold text-slate-800">{dragging ? 'Thả tệp vào đây...' : 'Bấm để chọn tệp hoặc kéo thả vào đây'}</span>
-                      <span className="text-[11px] text-slate-400">PDF, DOCX, ZIP, JPG, PNG... (tối đa 50MB)</span>
+                      <span className="text-xs text-slate-500">PDF, DOCX, ZIP, JPG, PNG... (tối đa 50MB)</span>
                     </>
                   )}
                 </div>
@@ -265,7 +265,7 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
                   onChange={(event) => { setFileUrl(event.target.value); setFileName(''); }}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 font-mono"
                 />
-                <p className="text-[11px] text-slate-400 mt-1">Liên kết bài làm từ Google Drive, GitHub hoặc tài liệu trực tuyến</p>
+                <p className="text-xs text-slate-500 mt-1">Liên kết bài làm từ Google Drive, GitHub hoặc tài liệu trực tuyến</p>
               </div>
             )}
           </div>

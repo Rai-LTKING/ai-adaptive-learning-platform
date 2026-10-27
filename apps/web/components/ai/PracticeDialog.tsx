@@ -119,10 +119,10 @@ export default function PracticeDialog({ courseId, topicId, lessonId, title, onC
       <div className="bg-white w-full sm:max-w-2xl max-h-[92vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col">
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-100">
           <div>
-            <h2 className="text-sm font-black text-slate-900 flex items-center gap-2"><Dumbbell className="w-4 h-4 text-violet-600" /> Luyện tập{session?.topic_name || title ? `: ${session?.topic_name || title}` : ''}</h2>
-            <p className="text-[11px] text-slate-500">Không tính điểm, không ảnh hưởng tiến độ khóa. Kết quả giúp cập nhật lộ trình gợi ý của bạn.</p>
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2"><Dumbbell className="w-4 h-4 text-violet-600" /> Luyện tập{session?.topic_name || title ? `: ${session?.topic_name || title}` : ''}</h2>
+            <p className="text-xs text-slate-500">Không tính điểm, không ảnh hưởng tiến độ khóa. Kết quả giúp cập nhật lộ trình gợi ý của bạn.</p>
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100" aria-label="Đóng"><X className="w-4 h-4" /></button>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Đóng"><X className="w-4 h-4" /></button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
@@ -132,7 +132,7 @@ export default function PracticeDialog({ courseId, topicId, lessonId, title, onC
             <div className="space-y-2">
               <p className="text-xs text-slate-600">Ngân hàng đề chưa đủ câu cho nội dung này, AI đang soạn câu luyện tập từ tài liệu của khóa (chỉ soạn một lần, dùng chung cho cả lớp).</p>
               <div className="h-1.5 bg-violet-100 rounded-full overflow-hidden"><div className="h-full bg-violet-500 transition-all" style={{ width: `${Math.max(5, job.progress)}%` }} /></div>
-              <p className="text-[11px] text-violet-700 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> {jobStatusText(job)} {job.progress}%</p>
+              <p className="text-xs text-violet-700 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> {jobStatusText(job)} {job.progress}%</p>
             </div>
           )}
 
@@ -140,8 +140,8 @@ export default function PracticeDialog({ courseId, topicId, lessonId, title, onC
             <>
               {completed && (
                 <div className="rounded-2xl bg-slate-900 text-white p-4 flex items-center justify-between">
-                  <span className="text-sm font-black">Kết quả: {session.correct_count}/{session.questions.length} câu đúng</span>
-                  <span className="text-2xl font-black">{session.score}<span className="text-sm font-bold text-slate-300">/10</span></span>
+                  <span className="text-sm font-bold">Kết quả: {session.correct_count}/{session.questions.length} câu đúng</span>
+                  <span className="text-2xl font-bold">{session.score}<span className="text-sm font-bold text-slate-300">/10</span></span>
                 </div>
               )}
               <ol className="space-y-4">
@@ -157,21 +157,21 @@ export default function PracticeDialog({ courseId, topicId, lessonId, title, onC
                       onChange={(value) => setAnswers((current) => ({ ...current, [question.id]: value }))}
                       disabled={completed}
                     />
-                    <p className="text-[10px] text-slate-400">{question.origin === 'AI' ? 'Câu hỏi do AI tạo để luyện tập' : 'Câu hỏi từ ngân hàng đề của giảng viên'}</p>
+                    <p className="text-xs text-slate-500">{question.origin === 'AI' ? 'Câu hỏi do AI tạo để luyện tập' : 'Câu hỏi từ ngân hàng đề của giảng viên'}</p>
                     {completed && (
                       <div className="text-xs space-y-1">
                         {!question.correct && <p className="text-emerald-700 font-bold">Đáp án đúng: {question.correct_answer}</p>}
                         {question.explanation && <p className="text-slate-600">{question.explanation}</p>}
-                        {question.source?.title && <p className="text-[10px] text-slate-400">Nguồn: {question.source.title}{question.source.page ? `, trang ${question.source.page}` : ''}</p>}
+                        {question.source?.title && <p className="text-xs text-slate-500">Nguồn: {question.source.title}{question.source.page ? `, trang ${question.source.page}` : ''}</p>}
                         {session.reported.includes(question.id) ? (
-                          <p className="text-[11px] text-amber-700">Đã báo câu này cho giảng viên.</p>
+                          <p className="text-xs text-amber-700">Đã báo câu này cho giảng viên.</p>
                         ) : reporting?.id === question.id ? (
                           <div className="flex gap-2 pt-1">
                             <input value={reporting.reason} onChange={(event) => setReporting({ id: question.id, reason: event.target.value })} placeholder="Câu này sai ở đâu? (đáp án, nội dung...)" className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs" />
-                            <button type="button" onClick={() => void sendReport()} className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-[11px] font-bold">Gửi</button>
+                            <button type="button" onClick={() => void sendReport()} className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold">Gửi</button>
                           </div>
                         ) : (
-                          <button type="button" onClick={() => setReporting({ id: question.id, reason: '' })} className="text-[11px] font-bold text-slate-500 hover:text-amber-700 inline-flex items-center gap-1"><Flag className="w-3 h-3" /> Báo câu sai</button>
+                          <button type="button" onClick={() => setReporting({ id: question.id, reason: '' })} className="text-xs font-bold text-slate-500 hover:text-amber-700 inline-flex items-center gap-1"><Flag className="w-3 h-3" /> Báo câu sai</button>
                         )}
                       </div>
                     )}
@@ -183,7 +183,7 @@ export default function PracticeDialog({ courseId, topicId, lessonId, title, onC
         </div>
 
         <div className="px-5 py-4 border-t border-slate-100 flex items-center justify-between gap-2">
-          <span className="text-[11px] text-slate-500">{session && !completed ? `Đã trả lời ${answeredCount}/${session.questions.length}` : ''}</span>
+          <span className="text-xs text-slate-500">{session && !completed ? `Đã trả lời ${answeredCount}/${session.questions.length}` : ''}</span>
           {session && !completed && (
             <button type="button" onClick={() => void submit()} disabled={submitting || answeredCount === 0} className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50">
               {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />} Nộp và xem kết quả

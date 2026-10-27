@@ -77,7 +77,7 @@ function IntegrityLog({ attempt }: { attempt: GradingAttempt }) {
   }
   return (
     <details className="rounded-xl border border-rose-200 bg-rose-50/60 p-3 text-sm" open={(attempt.tab_switch_count || 0) > 0}>
-      <summary className="cursor-pointer font-black text-rose-800 flex flex-wrap items-center gap-2">
+      <summary className="cursor-pointer font-bold text-rose-800 flex flex-wrap items-center gap-2">
         <ShieldAlert className="w-4 h-4" />
         Giám sát làm bài: rời trang {attempt.tab_switch_count || summary.leaves} lần
         {summary.totalAwayMs > 0 && <span className="font-semibold text-rose-700">· tổng {formatAwayDuration(summary.totalAwayMs)}</span>}
@@ -221,7 +221,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
         <a href={fileUrl} target="_blank" rel="noreferrer" className="inline-flex gap-1 text-indigo-600 font-bold">
           {fileName || 'Mở file bài làm'} <ExternalLink className="w-3.5 h-3.5" />
         </a>
-      ) : <span className="text-slate-400">Không có file</span>;
+      ) : <span className="text-slate-500">Không có file</span>;
     }
     if (answer.question.type === 'CODE') {
       return <pre className="p-3 bg-slate-950 text-emerald-300 rounded-xl overflow-x-auto text-xs">{code || '(trống)'}</pre>;
@@ -259,7 +259,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h6 className="font-bold text-sm">Câu {questionNumber}: {answer.question.content}</h6>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">
                 {questionTypeLabel(answer.question.type)}
               </span>
             </div>
@@ -291,7 +291,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
 
         {rubric.length > 0 && (
           <div className="rounded-xl border border-slate-200 bg-white p-3">
-            <p className="mb-1 text-[11px] font-black uppercase text-slate-500">Rubric</p>
+            <p className="mb-1 text-xs font-bold text-slate-500">Rubric</p>
             <ul className="list-disc pl-5 text-xs text-slate-600">
               {rubric.map((item) => <li key={item}>{item}</li>)}
             </ul>
@@ -300,12 +300,12 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
 
         <div className={`grid gap-3 ${correctResponse ? 'lg:grid-cols-2' : ''}`}>
           <div>
-            <p className="mb-1 text-[11px] font-black uppercase text-slate-500">Câu trả lời của sinh viên</p>
+            <p className="mb-1 text-xs font-bold text-slate-500">Câu trả lời của sinh viên</p>
             {responseView(answer)}
           </div>
           {correctResponse && (
             <div>
-              <p className="mb-1 text-[11px] font-black uppercase text-emerald-700">Đáp án đúng</p>
+              <p className="mb-1 text-xs font-bold text-emerald-700">Đáp án đúng</p>
               <div className="whitespace-pre-wrap rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
                 {correctResponse}
               </div>
@@ -365,7 +365,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
       <div className="bg-white w-full max-w-7xl max-h-[94vh] rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col">
         <header className="p-4 sm:p-5 border-b flex items-center justify-between gap-4">
           <div>
-            <h2 className="font-black text-lg">Chấm bài: {quiz.title}</h2>
+            <h2 className="font-bold text-lg">Chấm bài: {quiz.title}</h2>
             <p className="text-xs text-slate-500">Chọn sinh viên, sau đó chọn lần làm cần xem hoặc chấm điểm</p>
           </div>
           <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100" aria-label="Đóng cửa sổ chấm bài">
@@ -382,8 +382,8 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
             <aside className="border-b md:border-b-0 md:border-r overflow-y-auto p-3 max-h-56 md:max-h-none" aria-label="Danh sách sinh viên">
               <div className="flex items-center justify-between px-1 pb-3">
                 <div>
-                  <p className="text-xs font-black uppercase tracking-wide text-slate-500">Sinh viên</p>
-                  <p className="text-[11px] text-slate-400">{studentGroups.length} sinh viên · {attempts.length} lượt làm</p>
+                  <p className="text-xs font-bold tracking-wide text-slate-500">Sinh viên</p>
+                  <p className="text-xs text-slate-500">{studentGroups.length} sinh viên · {attempts.length} lượt làm</p>
                 </div>
               </div>
               <div className="space-y-2">
@@ -403,7 +403,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                       }`}
                     >
                       <div className="flex items-center gap-3">
-                        <div className={`w-10 h-10 rounded-full grid place-items-center shrink-0 text-xs font-black ${
+                        <div className={`w-10 h-10 rounded-full grid place-items-center shrink-0 text-xs font-bold ${
                           isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
                         }`}>
                           {group.user.avatar_url ? (
@@ -413,33 +413,33 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                         </div>
                         <div className="min-w-0 flex-1">
                           <strong className="block text-sm truncate">{group.user.full_name || 'Sinh viên'}</strong>
-                          <span className="block text-[11px] text-slate-500 truncate">
+                          <span className="block text-xs text-slate-500 truncate">
                             {group.user.student_code || group.user.email}
                           </span>
                         </div>
                         <ChevronRight className={`w-4 h-4 shrink-0 ${isSelected ? 'text-indigo-600' : 'text-slate-300'}`} />
                       </div>
-                      <div className="mt-3 flex items-center justify-between gap-2 text-[11px]">
+                      <div className="mt-3 flex items-center justify-between gap-2 text-xs">
                         <span className="font-bold text-slate-600">{group.attempts.length} lần làm</span>
                         {group.failedCount > 0 ? (
-                          <span className="rounded-full bg-rose-100 px-2 py-1 font-black text-rose-700">
+                          <span className="rounded-full bg-rose-100 px-2 py-1 font-bold text-rose-700">
                             {group.failedCount} cần thử lại
                           </span>
                         ) : group.pendingCount > 0 ? (
-                          <span className="rounded-full bg-amber-100 px-2 py-1 font-black text-amber-700">
+                          <span className="rounded-full bg-amber-100 px-2 py-1 font-bold text-amber-700">
                             {group.pendingCount} cần chấm
                           </span>
                         ) : (
-                          <span className="rounded-full bg-emerald-100 px-2 py-1 font-black text-emerald-700">Đã chấm xong</span>
+                          <span className="rounded-full bg-emerald-100 px-2 py-1 font-bold text-emerald-700">Đã chấm xong</span>
                         )}
                       </div>
                       {(group.latestAttempt.tab_switch_count || 0) > 0 && (
-                        <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2 py-0.5 text-[11px] font-bold text-rose-700">
+                        <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2 py-0.5 text-xs font-bold text-rose-700">
                           <ShieldAlert className="w-3 h-3" /> Lượt gần nhất rời trang {group.latestAttempt.tab_switch_count} lần
                         </p>
                       )}
                       {latestScore !== null && (
-                        <p className="mt-2 text-[11px] text-slate-500">{group.latestAttempt.status === 'COMPLETED' ? 'Điểm lượt gần nhất' : 'Điểm tạm tính'}: <strong>{latestScore}/10</strong></p>
+                        <p className="mt-2 text-xs text-slate-500">{group.latestAttempt.status === 'COMPLETED' ? 'Điểm lượt gần nhất' : 'Điểm tạm tính'}: <strong>{latestScore}/10</strong></p>
                       )}
                     </button>
                   );
@@ -454,7 +454,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                     <div className="mx-auto mb-3 w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 grid place-items-center">
                       <UserRound className="w-6 h-6" />
                     </div>
-                    <h3 className="font-black text-slate-800">Chọn một sinh viên</h3>
+                    <h3 className="font-bold text-slate-800">Chọn một sinh viên</h3>
                     <p className="mt-1 text-sm text-slate-500">
                       Nhấn vào thẻ sinh viên bên trái để xem các lần làm và chấm bài.
                     </p>
@@ -468,7 +468,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                         <UserRound className="w-5 h-5" />
                       </div>
                       <div>
-                        <h3 className="font-black">{selectedGroup.user.full_name || 'Sinh viên'}</h3>
+                        <h3 className="font-bold">{selectedGroup.user.full_name || 'Sinh viên'}</h3>
                         <p className="text-xs text-slate-500">
                           {selectedGroup.user.student_code || selectedGroup.user.email} · {selectedGroup.attempts.length} lần làm
                         </p>
@@ -476,7 +476,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                     </div>
 
                     <div>
-                      <p className="mb-2 text-xs font-black uppercase tracking-wide text-slate-500">Các lần làm</p>
+                      <p className="mb-2 text-xs font-bold tracking-wide text-slate-500">Các lần làm</p>
                       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-2">
                         {selectedGroup.attempts.map((attempt, index) => {
                           const score = displayedAttemptScore(attempt);
@@ -496,18 +496,18 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <strong className="text-sm">Lần {attemptNumber}</strong>
-                                <span className={`text-[10px] font-black ${
+                                <span className={`text-xs font-bold ${
                                   attempt.status === 'COMPLETED' ? 'text-emerald-600' : 'text-amber-600'
                                 }`}>
                                   {statusLabel(attempt.status)}
                                 </span>
                               </div>
-                              <p className="mt-1 text-[11px] text-slate-500">
+                              <p className="mt-1 text-xs text-slate-500">
                                 {attempt.submitted_at ? new Date(attempt.submitted_at).toLocaleString('vi-VN') : 'Chưa có thời gian nộp'}
                               </p>
                               <p className="mt-2 text-xs font-bold text-slate-700">Điểm: {score ?? '—'}/10</p>
                               {(attempt.tab_switch_count || 0) > 0 && (
-                                <p className="mt-1 text-[11px] font-bold text-rose-600">Rời trang {attempt.tab_switch_count} lần</p>
+                                <p className="mt-1 text-xs font-bold text-rose-600">Rời trang {attempt.tab_switch_count} lần</p>
                               )}
                             </button>
                           );
@@ -520,7 +520,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                     <section className="space-y-4 border-t pt-5">
                       <div className="flex flex-wrap justify-between items-center gap-2">
                         <div>
-                          <h4 className="font-black">Chi tiết lần làm đã chọn</h4>
+                          <h4 className="font-bold">Chi tiết lần làm đã chọn</h4>
                           <p className="text-xs text-slate-500">
                             Nộp lúc {selected.submitted_at ? new Date(selected.submitted_at).toLocaleString('vi-VN') : '—'}
                           </p>
@@ -566,7 +566,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                             <section className="space-y-3" aria-labelledby="needs-grading-heading">
                               <div className="flex items-center gap-2 border-b border-amber-200 pb-2">
                                 <AlertCircle className="w-4 h-4 text-amber-600" />
-                                <h5 id="needs-grading-heading" className="font-black text-sm text-amber-800">
+                                <h5 id="needs-grading-heading" className="font-bold text-sm text-amber-800">
                                   Cần chấm thủ công ({answerGroups.needsGrading.length})
                                 </h5>
                               </div>
@@ -577,14 +577,14 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                           )}
 
                           {answerGroups.needsRetry.length > 0 && <section className="space-y-3" aria-labelledby="needs-retry-heading">
-                            <div className="flex items-center gap-2 border-b border-rose-200 pb-2"><AlertCircle className="w-4 h-4 text-rose-600" /><h5 id="needs-retry-heading" className="font-black text-sm text-rose-800">Chờ bộ chấm Code ({answerGroups.needsRetry.length})</h5></div>
+                            <div className="flex items-center gap-2 border-b border-rose-200 pb-2"><AlertCircle className="w-4 h-4 text-rose-600" /><h5 id="needs-retry-heading" className="font-bold text-sm text-rose-800">Chờ bộ chấm Code ({answerGroups.needsRetry.length})</h5></div>
                             {answerGroups.needsRetry.map(({ answer, questionNumber }) => answerCard(answer, questionNumber, 'retry'))}
                           </section>}
 
                           <section className="space-y-3" aria-labelledby="reviewed-answers-heading">
                             <div className="flex items-center gap-2 border-b border-emerald-200 pb-2">
                               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                              <h5 id="reviewed-answers-heading" className="font-black text-sm text-emerald-800">
+                              <h5 id="reviewed-answers-heading" className="font-bold text-sm text-emerald-800">
                                 Đã chấm hoặc không cần chấm ({answerGroups.reviewed.length})
                               </h5>
                             </div>

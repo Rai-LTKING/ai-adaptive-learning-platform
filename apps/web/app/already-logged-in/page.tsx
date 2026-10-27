@@ -47,7 +47,7 @@ export default function AlreadyLoggedInPage() {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-600 via-indigo-600 to-indigo-700 text-white shadow-xl shadow-brand-500/25 mb-4">
             <GraduationCap className="w-9 h-9" />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
             Smart LMS
           </h1>
           <p className="text-sm text-slate-500 mt-2 font-medium">
@@ -63,18 +63,18 @@ export default function AlreadyLoggedInPage() {
             <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 mx-auto flex items-center justify-center">
               <ShieldCheck className="w-7 h-7" />
             </div>
-            <h2 className="text-lg font-black text-slate-900">Tài Khoản Đang Đăng Nhập</h2>
+            <h2 className="text-lg font-bold text-slate-900">Tài Khoản Đang Đăng Nhập</h2>
             <p className="text-xs text-slate-500">
               Hệ thống nhận diện bạn đã có phiên đăng nhập hoạt động với thông tin sau:
             </p>
           </div>
 
           <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-1.5">
-            <div className="text-sm font-black text-slate-900">{user.full_name}</div>
+            <div className="text-sm font-bold text-slate-900">{user.full_name}</div>
             <div className="text-xs text-slate-600 font-mono">
               {user.email || user.student?.student_code || user.student_code}
             </div>
-            <div className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-brand-50 text-brand-700 border border-brand-200">
+            <div className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-brand-50 text-brand-700 border border-brand-200">
               Vai trò: {user.role === 'ADMIN' ? 'Quản trị viên' : user.role === 'INSTRUCTOR' ? 'Giảng viên' : 'Sinh viên'}
             </div>
           </div>

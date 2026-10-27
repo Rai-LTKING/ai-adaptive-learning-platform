@@ -1240,7 +1240,7 @@ function MessagesPageContent() {
         {/* Search */}
         <div className="px-4 py-2 border-b border-slate-100 flex-shrink-0">
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
             <input
               type="text"
               placeholder="Tìm kiếm bạn bè, nhóm..."
@@ -1251,7 +1251,7 @@ function MessagesPageContent() {
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600"
+                className="absolute right-2.5 top-2.5 text-slate-500 hover:text-slate-600"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -1263,17 +1263,17 @@ function MessagesPageContent() {
         {searchQuery.trim() && (
           <div className="max-h-64 overflow-y-auto bg-indigo-50/40 border-b border-indigo-100 p-2.5">
             <div className="flex items-center justify-between mb-1.5 px-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 flex items-center gap-1">
+              <span className="text-xs font-bold text-indigo-700 flex items-center gap-1">
                 <User className="w-3 h-3" />
                 <span>Mọi người ({liveUserResults.length})</span>
               </span>
               {isSearchingLive && (
-                <span className="text-[10px] text-slate-400 animate-pulse">Đang tìm...</span>
+                <span className="text-xs text-slate-500 animate-pulse">Đang tìm...</span>
               )}
             </div>
 
             {liveUserResults.length === 0 && !isSearchingLive ? (
-              <p className="text-[11px] text-slate-500 italic px-2 py-1">
+              <p className="text-xs text-slate-500 italic px-2 py-1">
                 Không tìm thấy người dùng phù hợp với &quot;{searchQuery}&quot;
               </p>
             ) : (
@@ -1299,11 +1299,11 @@ function MessagesPageContent() {
                         <h4 className="font-bold text-xs text-slate-800 group-hover:text-white truncate">
                           {u.full_name}
                         </h4>
-                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-700 group-hover:bg-white/20 group-hover:text-white">
+                        <span className="text-xs font-bold px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-700 group-hover:bg-white/20 group-hover:text-white">
                           {u.role === 'INSTRUCTOR' ? 'Giảng Viên' : u.role === 'ADMIN' ? 'Admin' : 'Sinh Viên'}
                         </span>
                       </div>
-                      <p className="text-[10px] text-slate-400 group-hover:text-indigo-100 truncate">
+                      <p className="text-xs text-slate-500 group-hover:text-indigo-100 truncate">
                         {u.student_code ? `MSSV: ${u.student_code}` : u.instructor_code ? `Mã GV: ${u.instructor_code}` : u.email}
                       </p>
                     </div>
@@ -1317,7 +1317,7 @@ function MessagesPageContent() {
         {/* Conversation list */}
         <div className="flex-1 overflow-y-auto divide-y divide-slate-50">
           {filteredConversations.length === 0 ? (
-            <div className="p-8 text-center text-slate-400">
+            <div className="p-8 text-center text-slate-500">
               <p className="text-xs">Không có cuộc trò chuyện nào trong mục này.</p>
               <button
                 onClick={() => {
@@ -1363,7 +1363,7 @@ function MessagesPageContent() {
                     )}
                     {isSynced && (
                       <span
-                        className="w-4 h-4 rounded-full bg-emerald-500 text-white absolute -bottom-1 -right-1 flex items-center justify-center text-[8px] font-bold shadow-xs"
+                        className="w-4 h-4 rounded-full bg-emerald-500 text-white absolute -bottom-1 -right-1 flex items-center justify-center text-xs font-bold shadow-xs"
                         title="Nhóm chat đồng bộ với Không gian cộng tác"
                       >
                         W
@@ -1377,17 +1377,17 @@ function MessagesPageContent() {
                         <h3 className="font-semibold text-xs text-slate-900 truncate">{conv.title}</h3>
                         {isGroup && (
                           <span
-                            className={`text-[9px] font-bold px-1.5 py-0.2 rounded flex-shrink-0 ${
+                            className={`text-xs font-bold px-1.5 py-0.2 rounded flex-shrink-0 ${
                               isSynced ? 'bg-emerald-50 text-emerald-700' : 'bg-indigo-50 text-indigo-700'
                             }`}
                           >
                             {isSynced ? 'Nhóm • Workspace' : 'Nhóm chat'}
                           </span>
                         )}
-                        {conv.is_muted && <BellOff className="w-3 h-3 text-slate-400 flex-shrink-0" />}
+                        {conv.is_muted && <BellOff className="w-3 h-3 text-slate-500 flex-shrink-0" />}
                       </div>
                       {conv.lastMessage && !isSelected && (
-                        <span className="text-[10px] text-slate-400 flex-shrink-0 group-hover:hidden">
+                        <span className="text-xs text-slate-500 flex-shrink-0 group-hover:hidden">
                           {new Date(conv.lastMessage.sent_at).toLocaleTimeString([], {
                             hour: '2-digit',
                             minute: '2-digit',
@@ -1395,7 +1395,7 @@ function MessagesPageContent() {
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                    <p className="text-xs text-slate-500 truncate mt-0.5">
                       {conv.lastMessage ? (
                         conv.lastMessage.type === 'POLL' ? (
                           '📊 [Cuộc bình chọn mới]'
@@ -1421,7 +1421,7 @@ function MessagesPageContent() {
                         e.stopPropagation();
                         setOpenQuickMenuId(openQuickMenuId === conv.id ? null : conv.id);
                       }}
-                      className={`p-1.5 rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition ${
+                      className={`p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition ${
                         openQuickMenuId === conv.id ? 'bg-slate-200 text-slate-700' : 'opacity-0 group-hover:opacity-100'
                       }`}
                       title="Tùy chọn"
@@ -1447,14 +1447,14 @@ function MessagesPageContent() {
                             onClick={() => { handleToggleMuteConversation(conv); setOpenQuickMenuId(null); }}
                             className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-50 text-slate-700 transition"
                           >
-                            {conv.is_muted ? <Bell className="w-3.5 h-3.5 text-slate-400" /> : <BellOff className="w-3.5 h-3.5 text-slate-400" />}
+                            {conv.is_muted ? <Bell className="w-3.5 h-3.5 text-slate-500" /> : <BellOff className="w-3.5 h-3.5 text-slate-500" />}
                             <span>{conv.is_muted ? 'Bật lại thông báo' : 'Tắt thông báo'}</span>
                           </button>
                           <button
                             onClick={() => { setOpenQuickMenuId(null); handleHideConversation(conv); }}
                             className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-50 text-slate-700 transition"
                           >
-                            <Trash2 className="w-3.5 h-3.5 text-slate-400" />
+                            <Trash2 className="w-3.5 h-3.5 text-slate-500" />
                             <span>Xóa cuộc trò chuyện</span>
                           </button>
                           {isGroup && (
@@ -1528,16 +1528,16 @@ function MessagesPageContent() {
                     <h2 className="font-bold text-sm text-slate-900">{selectedConv.title}</h2>
                   )}
                   {selectedConv.type === 'GROUP' ? (
-                    <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-indigo-50 text-indigo-700">
+                    <span className="px-1.5 py-0.5 text-xs font-bold rounded-md bg-indigo-50 text-indigo-700">
                       {selectedConv.membersCount || selectedConv.members?.length || 2} thành viên
                     </span>
                   ) : selectedConv.otherUser?.role ? (
-                    <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-indigo-50 text-indigo-700">
+                    <span className="px-1.5 py-0.5 text-xs font-bold rounded-md bg-indigo-50 text-indigo-700">
                       {selectedConv.otherUser.role === 'INSTRUCTOR' ? 'Giảng Viên' : 'Sinh Viên'}
                     </span>
                   ) : null}
                 </div>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-xs text-slate-500">
                   {selectedConv.type === 'GROUP'
                     ? 'Nhóm thảo luận & học tập'
                     : isConnected
@@ -1589,7 +1589,7 @@ function MessagesPageContent() {
               </button>
               <button
                 onClick={() => handlePinMessage(pinnedMessage.id)}
-                className="text-[11px] text-amber-700 hover:text-amber-900 underline font-semibold flex-shrink-0 ml-2"
+                className="text-xs text-amber-700 hover:text-amber-900 underline font-semibold flex-shrink-0 ml-2"
               >
                 Bỏ ghim
               </button>
@@ -1603,12 +1603,12 @@ function MessagesPageContent() {
               pinned banner above. */}
           <div ref={messagesContainerRef} className="flex-1 px-4 pb-4 pt-10 overflow-y-auto overflow-x-hidden space-y-3 bg-slate-50/50">
             {messages.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-slate-400">
+              <div className="h-full flex flex-col items-center justify-center text-slate-500">
                 <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2 shadow-xs">
                   <MessageSquare className="w-6 h-6" />
                 </div>
                 <p className="text-sm font-semibold text-slate-700">Chưa có tin nhắn nào</p>
-                <p className="text-xs text-slate-400">Gửi tin nhắn hoặc tạo cuộc bình chọn để bắt đầu!</p>
+                <p className="text-xs text-slate-500">Gửi tin nhắn hoặc tạo cuộc bình chọn để bắt đầu!</p>
               </div>
             ) : (
               messages.map((m) => {
@@ -1618,7 +1618,7 @@ function MessagesPageContent() {
                 if (m.type === 'SYSTEM') {
                   return (
                     <div key={m.id} id={`msg-${m.id}`} className="flex justify-center py-1">
-                      <span className="text-[11px] text-slate-400 bg-slate-100 px-3 py-1 rounded-full text-center">
+                      <span className="text-xs text-slate-500 bg-slate-100 px-3 py-1 rounded-full text-center">
                         {m.message}
                       </span>
                     </div>
@@ -1655,7 +1655,7 @@ function MessagesPageContent() {
                     <div className={`min-w-0 max-w-[75%] sm:max-w-[65%] flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                       {!isMe && (
                         <span className="flex items-center gap-1 mb-1 ml-1">
-                          <Link href={`/profile/${m.user_id}`} className="text-[11px] font-semibold text-slate-600 hover:text-indigo-600 hover:underline">
+                          <Link href={`/profile/${m.user_id}`} className="text-xs font-semibold text-slate-600 hover:text-indigo-600 hover:underline">
                             {m.user?.full_name}
                           </Link>
                           {selectedConv.type === 'GROUP' &&
@@ -1671,13 +1671,13 @@ function MessagesPageContent() {
                       {/* Reply quote block if replying to another message */}
                       {m.reply_to && !isDeleted && (
                         <div
-                          className={`mb-1 px-3 py-1.5 rounded-lg border-l-4 text-[11px] max-w-full ${
+                          className={`mb-1 px-3 py-1.5 rounded-lg border-l-4 text-xs max-w-full ${
                             isMe
                               ? 'bg-indigo-100/70 border-indigo-500 text-indigo-900'
                               : 'bg-slate-200/80 border-slate-400 text-slate-700'
                           }`}
                         >
-                          <p className="font-semibold text-[10px]">{m.reply_to.user?.full_name || 'Người dùng'}</p>
+                          <p className="font-semibold text-xs">{m.reply_to.user?.full_name || 'Người dùng'}</p>
                           <p className="truncate opacity-85">{m.reply_to.message}</p>
                         </div>
                       )}
@@ -1690,11 +1690,11 @@ function MessagesPageContent() {
                             <span className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600">
                               <BarChart2 className="w-4 h-4" />
                             </span>
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
+                            <span className="text-xs font-bold text-indigo-600">
                               Cuộc bình chọn
                             </span>
                             {m.poll.is_multiple_choice && (
-                              <span className="text-[10px] text-slate-400 ml-auto">Chọn nhiều</span>
+                              <span className="text-xs text-slate-500 ml-auto">Chọn nhiều</span>
                             )}
                           </div>
                           <h4 className="font-bold text-sm text-slate-900 mb-3">{m.poll.question}</h4>
@@ -1737,7 +1737,7 @@ function MessagesPageContent() {
                                         </div>
                                         <span className="font-medium text-slate-800">{opt.text}</span>
                                       </div>
-                                      <span className="text-[11px] font-semibold text-slate-500">
+                                      <span className="text-xs font-semibold text-slate-500">
                                         {voteCount} ({percent}%)
                                       </span>
                                     </div>
@@ -1752,7 +1752,7 @@ function MessagesPageContent() {
                         <div
                           className={`rounded-2xl px-4 py-2.5 shadow-xs text-xs leading-relaxed break-words relative ${
                             isDeleted
-                              ? 'bg-slate-100 text-slate-400 italic border border-slate-200'
+                              ? 'bg-slate-100 text-slate-500 italic border border-slate-200'
                               : isMe
                               ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white rounded-tr-none'
                               : 'bg-white text-slate-800 border border-slate-200 rounded-tl-none'
@@ -1798,7 +1798,7 @@ function MessagesPageContent() {
                               <FileText className="w-5 h-5" />
                               <div className="text-left">
                                 <p className="font-semibold text-xs truncate max-w-[200px]">{m.file_name || 'Tệp đính kèm'}</p>
-                                {m.file_size && <p className="text-[10px] opacity-75">{(m.file_size / 1024).toFixed(1)} KB</p>}
+                                {m.file_size && <p className="text-xs opacity-75">{(m.file_size / 1024).toFixed(1)} KB</p>}
                               </div>
                             </button>
                           ) : (
@@ -1817,7 +1817,7 @@ function MessagesPageContent() {
                               <button
                                 key={emoji}
                                 onClick={() => handleReactMessage(m.id, emoji)}
-                                className={`text-[11px] px-2 py-0.5 rounded-full border flex items-center gap-1 transition ${
+                                className={`text-xs px-2 py-0.5 rounded-full border flex items-center gap-1 transition ${
                                   didReact
                                     ? 'bg-indigo-50 border-indigo-400 text-indigo-700 font-bold'
                                     : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -1832,7 +1832,7 @@ function MessagesPageContent() {
                       )}
 
                       {/* Timestamp & Pin indicator */}
-                      <div className="flex items-center gap-1 text-[10px] text-slate-400 mt-1 px-1">
+                      <div className="flex items-center gap-1 text-xs text-slate-500 mt-1 px-1">
                         {m.is_pinned && <Pin className="w-3 h-3 text-amber-500 fill-amber-500" />}
                         <span>
                           {new Date(m.sent_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -1909,7 +1909,7 @@ function MessagesPageContent() {
                                   </>
                                 ) : (
                                   <>
-                                    <Copy className="w-3.5 h-3.5 text-slate-400" />
+                                    <Copy className="w-3.5 h-3.5 text-slate-500" />
                                     <span>Sao chép nội dung</span>
                                   </>
                                 )}
@@ -1921,14 +1921,14 @@ function MessagesPageContent() {
                                 }}
                                 className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-50 text-slate-700 transition"
                               >
-                                <Forward className="w-3.5 h-3.5 text-slate-400" />
+                                <Forward className="w-3.5 h-3.5 text-slate-500" />
                                 <span>Chuyển tiếp</span>
                               </button>
                               <button
                                 onClick={() => handleDeleteMessageForMe(m.id)}
                                 className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-50 text-slate-700 transition"
                               >
-                                <EyeOff className="w-3.5 h-3.5 text-slate-400" />
+                                <EyeOff className="w-3.5 h-3.5 text-slate-500" />
                                 <span>Xóa (chỉ phía tôi)</span>
                               </button>
                               {isMe && (
@@ -1954,7 +1954,7 @@ function MessagesPageContent() {
           {/* Typing Indicator */}
           {typingUser && (
             <div className="px-4 py-1.5 text-xs text-slate-500 italic bg-white border-t border-slate-100 flex items-center gap-2 flex-shrink-0">
-              <div className="w-4 h-4 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-[8px] font-bold overflow-hidden flex-shrink-0">
+              <div className="w-4 h-4 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold overflow-hidden flex-shrink-0">
                 {typingUserAvatar ? (
                   <img src={typingUserAvatar} alt="" className="w-full h-full object-cover" />
                 ) : (
@@ -1977,7 +1977,7 @@ function MessagesPageContent() {
               </div>
               <button
                 onClick={() => setReplyingToMessage(null)}
-                className="text-slate-400 hover:text-slate-700 p-1"
+                className="text-slate-500 hover:text-slate-700 p-1"
                 title="Hủy trả lời"
               >
                 <X className="w-4 h-4" />
@@ -1998,7 +1998,7 @@ function MessagesPageContent() {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploadingFile}
-                className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-slate-100 rounded-xl transition"
+                className="p-2 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 rounded-xl transition"
                 title="Đính kèm tệp / hình ảnh"
               >
                 <Paperclip className="w-5 h-5" />
@@ -2008,7 +2008,7 @@ function MessagesPageContent() {
               <button
                 type="button"
                 onClick={() => setShowCreatePollModal(true)}
-                className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-slate-100 rounded-xl transition"
+                className="p-2 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 rounded-xl transition"
                 title="Tạo cuộc bình chọn"
               >
                 <BarChart2 className="w-5 h-5" />
@@ -2022,7 +2022,7 @@ function MessagesPageContent() {
                 onTouchStart={startRecording}
                 onTouchEnd={stopRecording}
                 className={`p-2 rounded-xl transition ${
-                  isRecording ? 'bg-rose-500 text-white animate-pulse' : 'text-slate-400 hover:text-indigo-600 hover:bg-slate-100'
+                  isRecording ? 'bg-rose-500 text-white animate-pulse' : 'text-slate-500 hover:text-indigo-600 hover:bg-slate-100'
                 }`}
                 title="Nhấn và giữ để ghi âm voice note"
               >
@@ -2049,7 +2049,7 @@ function MessagesPageContent() {
           </div>
         </div>
       ) : (
-        <div className="flex-1 flex flex-col items-center justify-center bg-slate-50 text-slate-400 p-8 text-center">
+        <div className="flex-1 flex flex-col items-center justify-center bg-slate-50 text-slate-500 p-8 text-center">
           <div className="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4 shadow-sm">
             <CheckCheck className="w-8 h-8" />
           </div>
@@ -2123,7 +2123,7 @@ function MessagesPageContent() {
                       <button onClick={handleSaveGroupTitle} className="text-emerald-600 hover:text-emerald-700">
                         <Check className="w-4 h-4" />
                       </button>
-                      <button onClick={() => setIsEditingGroupName(false)} className="text-slate-400 hover:text-slate-600">
+                      <button onClick={() => setIsEditingGroupName(false)} className="text-slate-500 hover:text-slate-600">
                         <X className="w-4 h-4" />
                       </button>
                     </div>
@@ -2137,7 +2137,7 @@ function MessagesPageContent() {
                       title="Đổi tên nhóm"
                     >
                       <h3 className="font-bold text-sm text-slate-800">{selectedConv.title}</h3>
-                      <Pencil className="w-3 h-3 text-slate-400" />
+                      <Pencil className="w-3 h-3 text-slate-500" />
                     </button>
                   )
                 ) : (
@@ -2152,7 +2152,7 @@ function MessagesPageContent() {
             ) : (
               <>
                 {selectedConv.otherUser?.email && (
-                  <p className="text-xs text-slate-400 mt-0.5">{selectedConv.otherUser.email}</p>
+                  <p className="text-xs text-slate-500 mt-0.5">{selectedConv.otherUser.email}</p>
                 )}
                 {selectedConv.otherUser?.student_code && (
                   <p className="text-xs font-mono text-indigo-600 mt-1">
@@ -2165,7 +2165,7 @@ function MessagesPageContent() {
 
           {/* Linked Workspace Section */}
           <div className="py-4 border-b border-slate-100">
-            <h4 className="font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-2 flex items-center gap-1.5">
+            <h4 className="font-bold text-slate-700 text-xs mb-2 flex items-center gap-1.5">
               <FolderPlus className="w-3.5 h-3.5 text-indigo-600" />
               <span>Không gian cộng tác (Workspace)</span>
             </h4>
@@ -2175,7 +2175,7 @@ function MessagesPageContent() {
                 <p className="text-xs font-bold text-indigo-900">
                   {selectedConv.workspace?.title || selectedConv.title}
                 </p>
-                <p className="text-[11px] text-indigo-700 mt-1">
+                <p className="text-xs text-indigo-700 mt-1">
                   Đã kết nối Whiteboard, Tài liệu trực tuyến, Bảng Kanban.
                 </p>
                 <Link
@@ -2198,7 +2198,7 @@ function MessagesPageContent() {
                 </p>
               </div>
             ) : (
-              <p className="text-xs text-slate-400 italic">
+              <p className="text-xs text-slate-500 italic">
                 Chỉ áp dụng cho nhóm học tập để làm đồ án chung.
               </p>
             )}
@@ -2207,7 +2207,7 @@ function MessagesPageContent() {
           {/* Pinned Messages Section */}
           {pinnedMessagesList.length > 0 && (
             <div className="py-4 border-b border-slate-100">
-              <h4 className="font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-2 flex items-center gap-1.5">
+              <h4 className="font-bold text-slate-700 text-xs mb-2 flex items-center gap-1.5">
                 <Pin className="w-3.5 h-3.5 text-indigo-600" />
                 <span>Tin nhắn đã ghim ({pinnedMessagesList.length})</span>
               </h4>
@@ -2217,7 +2217,7 @@ function MessagesPageContent() {
                     key={pm.id}
                     type="button"
                     onClick={() => scrollToMessage(pm.id)}
-                    className="w-full text-left p-2 bg-slate-50 hover:bg-slate-100 rounded-lg text-[11px] text-slate-600 transition"
+                    className="w-full text-left p-2 bg-slate-50 hover:bg-slate-100 rounded-lg text-xs text-slate-600 transition"
                   >
                     <span className="font-semibold text-slate-700">{pm.user?.full_name}: </span>
                     {pm.message}
@@ -2229,7 +2229,7 @@ function MessagesPageContent() {
 
           {/* Media / Files / Links Section */}
           <div className="py-4 border-b border-slate-100">
-            <h4 className="font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-2">
+            <h4 className="font-bold text-slate-700 text-xs mb-2">
               File phương tiện, ảnh, liên kết
             </h4>
             <div className="grid grid-cols-4 gap-1.5">
@@ -2238,28 +2238,28 @@ function MessagesPageContent() {
                 className="flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-slate-50 text-slate-500 transition"
               >
                 <ImageIcon className="w-4 h-4" />
-                <span className="text-[9px] font-semibold">Ảnh</span>
+                <span className="text-xs font-semibold">Ảnh</span>
               </button>
               <button
                 onClick={() => handleOpenMediaTab('videos')}
                 className="flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-slate-50 text-slate-500 transition"
               >
                 <Film className="w-4 h-4" />
-                <span className="text-[9px] font-semibold">Video</span>
+                <span className="text-xs font-semibold">Video</span>
               </button>
               <button
                 onClick={() => handleOpenMediaTab('files')}
                 className="flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-slate-50 text-slate-500 transition"
               >
                 <FileText className="w-4 h-4" />
-                <span className="text-[9px] font-semibold">Tệp</span>
+                <span className="text-xs font-semibold">Tệp</span>
               </button>
               <button
                 onClick={() => handleOpenMediaTab('links')}
                 className="flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-slate-50 text-slate-500 transition"
               >
                 <LinkIcon className="w-4 h-4" />
-                <span className="text-[9px] font-semibold">Liên kết</span>
+                <span className="text-xs font-semibold">Liên kết</span>
               </button>
             </div>
 
@@ -2281,7 +2281,7 @@ function MessagesPageContent() {
                 ) : (
                   <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                     {mediaItems.length === 0 && !loadingMedia && (
-                      <p className="text-[11px] text-slate-400 text-center py-4">Chưa có nội dung.</p>
+                      <p className="text-xs text-slate-500 text-center py-4">Chưa có nội dung.</p>
                     )}
                     {mediaItems.map((m) =>
                       mediaTab === 'links' ? (
@@ -2290,9 +2290,9 @@ function MessagesPageContent() {
                           href={m.message}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex items-center gap-2 p-2 rounded-lg hover:bg-slate-50 text-[11px] text-slate-600 truncate"
+                          className="flex items-center gap-2 p-2 rounded-lg hover:bg-slate-50 text-xs text-slate-600 truncate"
                         >
-                          <LinkIcon className="w-3.5 h-3.5 flex-shrink-0 text-slate-400" />
+                          <LinkIcon className="w-3.5 h-3.5 flex-shrink-0 text-slate-500" />
                           <span className="truncate">{m.message}</span>
                         </a>
                       ) : (
@@ -2306,9 +2306,9 @@ function MessagesPageContent() {
                               name: m.file_name,
                             })
                           }
-                          className="flex items-center gap-2 p-2 rounded-lg hover:bg-slate-50 text-[11px] text-slate-600 truncate w-full text-left"
+                          className="flex items-center gap-2 p-2 rounded-lg hover:bg-slate-50 text-xs text-slate-600 truncate w-full text-left"
                         >
-                          {mediaTab === 'videos' ? <Film className="w-3.5 h-3.5 flex-shrink-0 text-slate-400" /> : <FileText className="w-3.5 h-3.5 flex-shrink-0 text-slate-400" />}
+                          {mediaTab === 'videos' ? <Film className="w-3.5 h-3.5 flex-shrink-0 text-slate-500" /> : <FileText className="w-3.5 h-3.5 flex-shrink-0 text-slate-500" />}
                           <span className="truncate">{m.file_name || m.message}</span>
                         </button>
                       )
@@ -2319,7 +2319,7 @@ function MessagesPageContent() {
                   <button
                     onClick={() => loadConversationMedia(mediaTab, false)}
                     disabled={loadingMedia}
-                    className="mt-2 w-full py-1.5 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 rounded-lg transition disabled:opacity-50"
+                    className="mt-2 w-full py-1.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-50 rounded-lg transition disabled:opacity-50"
                   >
                     {loadingMedia ? 'Đang tải...' : 'Xem thêm'}
                   </button>
@@ -2331,7 +2331,7 @@ function MessagesPageContent() {
           {/* Pending join requests (managers only) */}
           {selectedConv.type === 'GROUP' && pendingMembers.length > 0 && (
             <div className="py-4 border-b border-slate-100">
-              <h4 className="font-bold text-amber-600 uppercase tracking-wider text-[10px] mb-2">
+              <h4 className="font-bold text-amber-600 text-xs mb-2">
                 Chờ duyệt ({pendingMembers.length})
               </h4>
               <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
@@ -2364,7 +2364,7 @@ function MessagesPageContent() {
           {selectedConv.type === 'GROUP' && (
             <div className="py-4 border-b border-slate-100">
               <div className="flex items-center justify-between mb-2">
-                <h4 className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">
+                <h4 className="font-bold text-slate-700 text-xs">
                   Thành viên nhóm ({selectedConv.members?.length || 0})
                 </h4>
                 <button
@@ -2395,23 +2395,23 @@ function MessagesPageContent() {
                         </div>
                         <div className="min-w-0">
                           <p className="text-xs font-semibold text-slate-800 truncate hover:text-indigo-600 hover:underline">{m.user?.full_name}</p>
-                          <p className="text-[10px] text-slate-400 truncate">{m.user?.email}</p>
+                          <p className="text-xs text-slate-500 truncate">{m.user?.email}</p>
                         </div>
                       </Link>
 
                       <div className="flex items-center gap-1.5 flex-shrink-0">
                         {m.role === 'OWNER' && (
-                          <span title="Nhóm trưởng" className="flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">
+                          <span title="Nhóm trưởng" className="flex items-center gap-0.5 text-xs font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">
                             <Crown className="w-3 h-3" /> Trưởng nhóm
                           </span>
                         )}
                         {m.role === 'DEPUTY' && (
-                          <span title="Nhóm phó" className="flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">
+                          <span title="Nhóm phó" className="flex items-center gap-0.5 text-xs font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">
                             <Shield className="w-3 h-3" /> Nhóm phó
                           </span>
                         )}
                         {m.role === 'MENTOR' && (
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700">
+                          <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700">
                             Cố vấn
                           </span>
                         )}
@@ -2421,7 +2421,7 @@ function MessagesPageContent() {
                             value={m.role}
                             disabled={memberActionBusy === m.user_id}
                             onChange={(e) => handleChangeConvMemberRole(m.user_id, e.target.value)}
-                            className="hidden group-hover:block text-[10px] border border-slate-200 rounded px-1 py-0.5 bg-white"
+                            className="hidden group-hover:block text-xs border border-slate-200 rounded px-1 py-0.5 bg-white"
                             title="Cấp quyền"
                           >
                             <option value="MEMBER">Thành viên</option>
@@ -2434,7 +2434,7 @@ function MessagesPageContent() {
                             onClick={() => handleRemoveConvMember(m.user_id)}
                             disabled={memberActionBusy === m.user_id}
                             title="Xóa khỏi nhóm"
-                            className="hidden group-hover:block text-slate-400 hover:text-rose-600 disabled:opacity-40"
+                            className="hidden group-hover:block text-slate-500 hover:text-rose-600 disabled:opacity-40"
                           >
                             <UserMinus className="w-3.5 h-3.5" />
                           </button>
@@ -2453,7 +2453,7 @@ function MessagesPageContent() {
                     onChange={(e) => handleToggleConvApprovalRequired(e.target.checked)}
                     className="mt-0.5 w-3.5 h-3.5 accent-amber-500"
                   />
-                  <span className="text-[11px] text-slate-500 leading-snug">
+                  <span className="text-xs text-slate-500 leading-snug">
                     Yêu cầu Nhóm trưởng/Nhóm phó duyệt khi có thành viên mới
                   </span>
                 </label>
@@ -2463,26 +2463,26 @@ function MessagesPageContent() {
 
           {/* Options */}
           <div className="py-4 space-y-1.5 text-xs">
-            <h4 className="font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-2">Cài đặt</h4>
+            <h4 className="font-bold text-slate-700 text-xs mb-2">Cài đặt</h4>
             <button
               onClick={() => handleTogglePinConversation()}
               className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 text-slate-700 transition"
             >
-              <Pin className="w-4 h-4 text-slate-400" />
+              <Pin className="w-4 h-4 text-slate-500" />
               <span>{selectedConv.is_pinned ? 'Bỏ ghim cuộc trò chuyện' : 'Ghim cuộc trò chuyện'}</span>
             </button>
             <button
               onClick={() => handleToggleMuteConversation()}
               className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 text-slate-700 transition"
             >
-              {selectedConv.is_muted ? <Bell className="w-4 h-4 text-slate-400" /> : <BellOff className="w-4 h-4 text-slate-400" />}
+              {selectedConv.is_muted ? <Bell className="w-4 h-4 text-slate-500" /> : <BellOff className="w-4 h-4 text-slate-500" />}
               <span>{selectedConv.is_muted ? 'Bật lại thông báo' : 'Tắt thông báo'}</span>
             </button>
             <button
               onClick={() => handleHideConversation()}
               className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 text-slate-700 transition"
             >
-              <Trash2 className="w-4 h-4 text-slate-400" />
+              <Trash2 className="w-4 h-4 text-slate-500" />
               <span>Xóa cuộc trò chuyện</span>
             </button>
 
@@ -2521,7 +2521,7 @@ function MessagesPageContent() {
               </h3>
               <button
                 onClick={() => setShowNewChatModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg"
+                className="p-1 text-slate-500 hover:text-slate-600 rounded-lg"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2555,7 +2555,7 @@ function MessagesPageContent() {
                   Tìm kiếm người nhận (Tên, Email, MSSV)
                 </label>
                 <div className="relative">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
                   <input
                     type="text"
                     placeholder="Nhập tên, email hoặc MSSV..."
@@ -2566,13 +2566,13 @@ function MessagesPageContent() {
                 </div>
 
                 <div className="mt-3 max-h-64 overflow-y-auto space-y-1.5 divide-y divide-slate-100">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 px-1">
+                  <p className="text-xs font-bold text-slate-500 mb-1 px-1">
                     {userSearchText ? 'Kết quả tìm kiếm' : 'Người dùng đề xuất'}
                   </p>
                   {isSearchingUser ? (
-                    <div className="py-6 text-center text-xs text-slate-400">Đang tìm kiếm...</div>
+                    <div className="py-6 text-center text-xs text-slate-500">Đang tìm kiếm...</div>
                   ) : userSearchResults.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-slate-400">
+                    <div className="py-6 text-center text-xs text-slate-500">
                       {userSearchText ? 'Không tìm thấy người dùng phù hợp.' : 'Chưa có người dùng nào.'}
                     </div>
                   ) : (
@@ -2594,11 +2594,11 @@ function MessagesPageContent() {
                             <h4 className="font-bold text-xs text-slate-800 group-hover:text-indigo-700 truncate">
                               {u.full_name}
                             </h4>
-                            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-700">
+                            <span className="text-xs font-bold px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-700">
                               {u.role === 'INSTRUCTOR' ? 'Giảng Viên' : u.role === 'ADMIN' ? 'Admin' : 'Sinh Viên'}
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                          <p className="text-xs text-slate-500 truncate mt-0.5">
                             {u.student_code ? `MSSV: ${u.student_code}` : u.instructor_code ? `Mã GV: ${u.instructor_code}` : u.email}
                           </p>
                         </div>
@@ -2629,7 +2629,7 @@ function MessagesPageContent() {
                     Chọn thành viên ({selectedGroupMembers.length} đã chọn)
                   </label>
                   <div className="relative mb-2">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                    <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
                     <input
                       type="text"
                       placeholder="Tìm bạn bè thêm vào nhóm..."
@@ -2686,7 +2686,7 @@ function MessagesPageContent() {
                             </div>
                             <div>
                               <p className="text-xs font-semibold text-slate-800">{u.full_name}</p>
-                              <p className="text-[10px] text-slate-400">{u.email}</p>
+                              <p className="text-xs text-slate-500">{u.email}</p>
                             </div>
                           </div>
                           <div
@@ -2704,7 +2704,7 @@ function MessagesPageContent() {
                   </div>
                 </div>
 
-                <p className="px-1 text-[11px] text-slate-400 leading-relaxed">
+                <p className="px-1 text-xs text-slate-500 leading-relaxed">
                   Nhóm chat tạo ở đây là nhóm chat thường, không có Không gian cộng tác riêng. Để có
                   Whiteboard, Live Docs và Kanban đồng bộ cùng nhóm chat, hãy tạo từ trang{' '}
                   <Link href="/workspaces" className="text-indigo-600 font-semibold hover:underline">
@@ -2748,7 +2748,7 @@ function MessagesPageContent() {
               </div>
               <button
                 onClick={() => setShowCreatePollModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg"
+                className="p-1 text-slate-500 hover:text-slate-600 rounded-lg"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2788,7 +2788,7 @@ function MessagesPageContent() {
                         <button
                           type="button"
                           onClick={() => handleRemovePollOption(idx)}
-                          className="p-1.5 text-slate-400 hover:text-rose-500"
+                          className="p-1.5 text-slate-500 hover:text-rose-500"
                         >
                           <X className="w-4 h-4" />
                         </button>
@@ -2851,7 +2851,7 @@ function MessagesPageContent() {
               <h3 className="font-bold text-base text-slate-900">Thêm thành viên vào nhóm</h3>
               <button
                 onClick={() => setShowAddMemberModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg"
+                className="p-1 text-slate-500 hover:text-slate-600 rounded-lg"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2859,7 +2859,7 @@ function MessagesPageContent() {
 
             <div className="mt-4 space-y-3">
               <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
                 <input
                   type="text"
                   placeholder="Tìm kiếm người dùng để thêm..."
@@ -2893,7 +2893,7 @@ function MessagesPageContent() {
 
               <div className="max-h-56 overflow-y-auto space-y-1 divide-y divide-slate-100 border border-slate-100 rounded-xl p-1">
                 {addMemberResults.length === 0 ? (
-                  <p className="text-xs text-slate-400 text-center py-4">Không tìm thấy người dùng khả dụng.</p>
+                  <p className="text-xs text-slate-500 text-center py-4">Không tìm thấy người dùng khả dụng.</p>
                 ) : (
                   addMemberResults.map((u) => {
                     const isChecked = selectedMembersToAdd.some((sm) => sm.id === u.id);
@@ -2917,7 +2917,7 @@ function MessagesPageContent() {
                           </div>
                           <div>
                             <p className="text-xs font-semibold text-slate-800">{u.full_name}</p>
-                            <p className="text-[10px] text-slate-400">{u.email}</p>
+                            <p className="text-xs text-slate-500">{u.email}</p>
                           </div>
                         </div>
                         <div
@@ -2973,7 +2973,7 @@ function MessagesPageContent() {
               <h3 className="font-bold text-base text-slate-900">Đoạn chat đã ẩn</h3>
               <button
                 onClick={() => setShowHiddenChats(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg"
+                className="p-1 text-slate-500 hover:text-slate-600 rounded-lg"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2981,7 +2981,7 @@ function MessagesPageContent() {
 
             {hiddenChats.length > 0 && (
               <div className="relative mt-3">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={hiddenChatSearch}
@@ -2995,14 +2995,14 @@ function MessagesPageContent() {
 
             <div className="mt-3 max-h-80 overflow-y-auto space-y-1.5">
               {hiddenChats.length === 0 ? (
-                <p className="text-xs text-slate-400 text-center py-8">Không có đoạn chat nào đã ẩn.</p>
+                <p className="text-xs text-slate-500 text-center py-8">Không có đoạn chat nào đã ẩn.</p>
               ) : (
                 (() => {
                   const filtered = hiddenChats.filter((c) =>
                     normalizeSearchText(c.title).includes(normalizeSearchText(hiddenChatSearch.trim()))
                   );
                   return filtered.length === 0 ? (
-                    <p className="text-xs text-slate-400 text-center py-8">Không tìm thấy đoạn chat phù hợp.</p>
+                    <p className="text-xs text-slate-500 text-center py-8">Không tìm thấy đoạn chat phù hợp.</p>
                   ) : (
                     filtered.map((c) => (
                       <button

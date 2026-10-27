@@ -120,16 +120,16 @@ export default function StudentDashboardPage() {
             />
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-blue-500/30 text-blue-200 border border-blue-400/30">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-500/30 text-blue-200 border border-blue-400/30">
                   Cổng Sinh Viên
                 </span>
                 {user?.student_code && (
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-white/10 text-white border border-white/20">
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-white/10 text-white border border-white/20">
                     MSSV: {user.student_code}
                   </span>
                 )}
               </div>
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
                 Xin chào, {user?.full_name}! 👋
               </h1>
               <p className="text-xs sm:text-sm text-indigo-200 mt-0.5">
@@ -162,8 +162,8 @@ export default function StudentDashboardPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
             <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Khóa Học Đã Đăng Ký</p>
-              <h3 className="text-2xl font-black text-slate-900 mt-1">{enrollments.length}</h3>
+              <p className="text-xs font-bold text-slate-500">Khóa Học Đã Đăng Ký</p>
+              <h3 className="text-2xl font-bold text-slate-900 mt-1">{enrollments.length}</h3>
             </div>
             <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
               <BookOpen className="w-6 h-6" />
@@ -172,8 +172,8 @@ export default function StudentDashboardPage() {
 
           <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
             <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Đang Học</p>
-              <h3 className="text-2xl font-black text-amber-600 mt-1">{inProgressCount}</h3>
+              <p className="text-xs font-bold text-slate-500">Đang Học</p>
+              <h3 className="text-2xl font-bold text-amber-600 mt-1">{inProgressCount}</h3>
             </div>
             <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
               <Clock className="w-6 h-6" />
@@ -182,8 +182,8 @@ export default function StudentDashboardPage() {
 
           <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
             <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Hoàn Thành</p>
-              <h3 className="text-2xl font-black text-emerald-600 mt-1">{completedCount}</h3>
+              <p className="text-xs font-bold text-slate-500">Hoàn Thành</p>
+              <h3 className="text-2xl font-bold text-emerald-600 mt-1">{completedCount}</h3>
             </div>
             <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
               <CheckCircle2 className="w-6 h-6" />
@@ -192,8 +192,8 @@ export default function StudentDashboardPage() {
 
           <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
             <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Tiến Độ Trung Bình</p>
-              <h3 className="text-2xl font-black text-indigo-600 mt-1">{avgProgress}%</h3>
+              <p className="text-xs font-bold text-slate-500">Tiến Độ Trung Bình</p>
+              <h3 className="text-2xl font-bold text-indigo-600 mt-1">{avgProgress}%</h3>
             </div>
             <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
               <TrendingUp className="w-6 h-6" />
@@ -210,7 +210,7 @@ export default function StudentDashboardPage() {
         <div className="flex items-center gap-2 mb-6 border-b border-slate-200 pb-3">
           <button
             onClick={() => setDashboardTab('calendar')}
-            className={`px-5 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 ${
+            className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 ${
               dashboardTab === 'calendar'
                 ? 'bg-slate-900 text-white shadow-sm'
                 : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
@@ -222,7 +222,7 @@ export default function StudentDashboardPage() {
 
           <button
             onClick={() => setDashboardTab('courses')}
-            className={`px-5 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 ${
+            className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 ${
               dashboardTab === 'courses'
                 ? 'bg-slate-900 text-white shadow-sm'
                 : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
@@ -234,7 +234,7 @@ export default function StudentDashboardPage() {
 
           <button
             onClick={() => setDashboardTab('analytics')}
-            className={`px-5 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 ${
+            className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 ${
               dashboardTab === 'analytics'
                 ? 'bg-slate-900 text-white shadow-sm'
                 : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
@@ -255,7 +255,7 @@ export default function StudentDashboardPage() {
           <div>
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h2 className="text-xl font-black text-slate-900 tracking-tight">
+                <h2 className="text-xl font-bold text-slate-900 tracking-tight">
                   Khóa Học Đang Theo Học
                 </h2>
                 <p className="text-xs text-slate-500">Các chương trình học bạn đã ghi danh hoặc được Giảng viên phân công</p>
@@ -272,7 +272,7 @@ export default function StudentDashboardPage() {
             </div>
 
           {loading ? (
-            <div className="p-12 text-center text-slate-400 font-medium text-sm">
+            <div className="p-12 text-center text-slate-500 font-medium text-sm">
               Đang tải danh sách khóa học của bạn...
             </div>
           ) : enrollments.length === 0 ? (
@@ -310,7 +310,7 @@ export default function StudentDashboardPage() {
                           alt={c.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
-                        <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-slate-900/80 text-white backdrop-blur-md">
+                        <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-900/80 text-white backdrop-blur-md">
                           {c.level}
                         </div>
                       </div>

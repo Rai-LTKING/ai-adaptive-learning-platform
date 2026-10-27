@@ -35,7 +35,7 @@ export default function LiveActivityFeed({ items, onSelectStudent }: { items: Fe
     return () => window.clearInterval(timer);
   }, []);
 
-  if (items.length === 0) return <p className="text-xs text-slate-400 py-6 text-center">Chưa có hoạt động nào.</p>;
+  if (items.length === 0) return <p className="text-xs text-slate-500 py-6 text-center">Chưa có hoạt động nào.</p>;
   return (
     <ul className="divide-y divide-slate-100 max-h-[420px] overflow-y-auto -mx-1 pr-1">
       {items.map((item) => {
@@ -46,14 +46,14 @@ export default function LiveActivityFeed({ items, onSelectStudent }: { items: Fe
             <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 mt-0.5"><Icon className="w-3.5 h-3.5" /></span>
             <div className="min-w-0 flex-1 text-xs leading-snug">
               <p className="text-slate-700">
-                <button type="button" onClick={() => onSelectStudent?.(item.student.id)} className="font-black text-slate-900 hover:text-brand-700">
+                <button type="button" onClick={() => onSelectStudent?.(item.student.id)} className="font-bold text-slate-900 hover:text-brand-700">
                   {item.student.full_name}
                 </button>{' '}
                 {FEED_EVENT_LABEL[item.event_type] ?? item.event_type.toLowerCase()}
                 {item.entity.title && <span className="font-bold text-slate-900"> “{item.entity.title}”</span>}
                 {extra && <span className="text-slate-500"> · {extra}</span>}
               </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">{formatRelativeTime(item.occurred_at)}</p>
+              <p className="text-xs text-slate-500 mt-0.5">{formatRelativeTime(item.occurred_at)}</p>
             </div>
           </li>
         );

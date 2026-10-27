@@ -35,7 +35,7 @@ export default function LessonPicker({ lessons, value, onChange, label = 'Thuộ
           </option>
         ))}
       </select>
-      {hint && <span className="block text-[11px] text-slate-400 mt-1 font-normal">{hint}</span>}
+      {hint && <span className="block text-xs text-slate-500 mt-1 font-normal">{hint}</span>}
     </label>
   );
 }

@@ -100,7 +100,7 @@ export default function MediaUploadInput({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+        <label className="block text-xs font-bold text-slate-700">
           {label} {required && <span className="text-red-500">*</span>}
         </label>
 
@@ -181,7 +181,7 @@ export default function MediaUploadInput({
                   <p className="text-xs sm:text-sm font-semibold text-slate-800">
                     Kéo thả hoặc <span className="text-indigo-600 underline">chọn tệp từ máy tính</span>
                   </p>
-                  <p className="text-[11px] text-slate-600 mt-0.5">
+                  <p className="text-xs text-slate-600 mt-0.5">
                     {type === 'image'
                       ? 'Hỗ trợ JPG, PNG, WEBP, SVG (Tối đa 10MB)'
                       : 'Hỗ trợ MP4, WEBM, MOV (Tối đa 100MB)'}
@@ -220,7 +220,7 @@ export default function MediaUploadInput({
               </button>
             )}
           </div>
-          <p className="text-[11px] text-slate-600">
+          <p className="text-xs text-slate-600">
             {helperText ||
               (type === 'image'
                 ? 'Dán liên kết ảnh từ trang web bất kỳ (Unsplash, Pexels, Google...)'
@@ -256,14 +256,14 @@ export default function MediaUploadInput({
                 href={value}
                 target="_blank"
                 rel="noreferrer"
-                className="text-indigo-600 hover:underline flex items-center gap-0.5 text-[11px] font-medium"
+                className="text-indigo-600 hover:underline flex items-center gap-0.5 text-xs font-medium"
               >
                 Xem gốc <ExternalLink className="w-3 h-3" />
               </a>
               <button
                 type="button"
                 onClick={() => onChange('')}
-                className="text-red-500 hover:text-red-700 text-[11px] font-bold ml-1"
+                className="text-red-500 hover:text-red-700 text-xs font-bold ml-1"
               >
                 Gỡ
               </button>

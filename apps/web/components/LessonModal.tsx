@@ -430,11 +430,11 @@ export default function LessonModal({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-black text-slate-900">
+                <h3 className="text-base font-bold text-slate-900">
                   {isEditing ? 'Chỉnh Sửa Bài Học & Giáo Án' : 'Thêm Bài Học & Giáo Án Mới'}
                 </h3>
                 {isPreview && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                     Học thử
                   </span>
                 )}
@@ -490,7 +490,7 @@ export default function LessonModal({
             <button
               type="button"
               onClick={handleCloseModal}
-              className="p-1.5 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-200/70 transition-colors ml-1"
+              className="p-1.5 text-slate-500 hover:text-slate-700 rounded-xl hover:bg-slate-200/70 transition-colors ml-1"
               title="Đóng (tự động lưu nháp)"
             >
               <X className="w-4 h-4" />
@@ -599,7 +599,7 @@ export default function LessonModal({
                     <BookOpen className="w-4 h-4 text-brand-600" />
                     <span>Nội dung chi tiết & Giáo trình bài học (Word Rich Text Editor)</span>
                   </label>
-                  <span className="text-[11px] text-slate-500 font-medium hidden sm:inline">
+                  <span className="text-xs text-slate-500 font-medium hidden sm:inline">
                     Được hiển thị trực tiếp cho học viên trong lớp học trực tuyến
                   </span>
                 </div>
@@ -618,13 +618,13 @@ export default function LessonModal({
           {activeTab === 'video' && (
             <div className="p-6 space-y-5 max-w-2xl mx-auto w-full">
               <div className="text-center space-y-1 pb-2">
-                <h4 className="text-base font-black text-slate-900">Cấu Hình Video Bài Giảng</h4>
+                <h4 className="text-base font-bold text-slate-900">Cấu Hình Video Bài Giảng</h4>
                 <p className="text-xs text-slate-500">
                   Liên kết video YouTube, đường dẫn trực tiếp tới tệp video, hoặc tải lên tệp video bài học (.mp4, .mov, .webm)
                 </p>
               </div>
 
-              <p className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
+              <p className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
                 Sinh viên xem video bằng trình phát <strong>không cho tua</strong> (chỉ phát/dừng và chỉnh âm lượng) và phải xem
                 tối thiểu <strong>50% thời lượng</strong> mới hoàn thành được bài học.
               </p>
@@ -685,7 +685,7 @@ export default function LessonModal({
                       onChange={(e) => setVideoUrl(e.target.value)}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs"
                     />
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs text-slate-500">
                       Hỗ trợ YouTube và link trực tiếp tới tệp video (.mp4, .webm). Link trang xem video khác (VD: Vimeo) sẽ không phát được.
                     </p>
                   </div>
@@ -705,7 +705,7 @@ export default function LessonModal({
                               <p className="font-bold text-slate-900 text-xs line-clamp-1">
                                 {uploadedFileName || 'Tệp video đã tải lên thành công'}
                               </p>
-                              <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1 mt-0.5">
+                              <span className="text-xs text-emerald-600 font-bold flex items-center gap-1 mt-0.5">
                                 <CheckCircle2 className="w-3 h-3" /> Đã sẵn sàng phát trong bài học
                               </span>
                             </div>
@@ -714,7 +714,7 @@ export default function LessonModal({
                           <button
                             type="button"
                             onClick={handleRemoveUploadedVideo}
-                            className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
+                            className="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
                             title="Xóa và chọn video khác"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -760,7 +760,7 @@ export default function LessonModal({
                             <span className="font-bold text-brand-700 text-xs">
                               Đang tải video lên máy chủ an toàn...
                             </span>
-                            <span className="text-[11px] text-slate-500">
+                            <span className="text-xs text-slate-500">
                               Vui lòng giữ cửa sổ này trong khi video được xử lý
                             </span>
                           </div>
@@ -774,7 +774,7 @@ export default function LessonModal({
                             <span className="font-bold text-slate-800 text-sm">
                               {isVideoDragging ? 'Thả tệp video vào đây ngay...' : 'Nhấp vào đây hoặc kéo thả tệp Video từ máy tính'}
                             </span>
-                            <span className="text-xs text-slate-400">
+                            <span className="text-xs text-slate-500">
                               Hỗ trợ định dạng MP4, WebM, MOV (Tối đa 100MB)
                             </span>
                           </div>
@@ -803,7 +803,7 @@ export default function LessonModal({
                       <span className="font-bold text-slate-800 block">
                         Đánh dấu đây là bài học học thử miễn phí (Free Preview)
                       </span>
-                      <span className="text-[11px] text-slate-500 block">
+                      <span className="text-xs text-slate-500 block">
                         Sinh viên chưa đăng ký khóa học vẫn có thể xem video và đọc giáo trình của bài học này.
                       </span>
                     </div>
@@ -821,7 +821,7 @@ export default function LessonModal({
                   <Eye className="w-4 h-4 text-brand-600 shrink-0" />
                   <span>Giao diện mô phỏng phòng học trực tuyến của sinh viên</span>
                 </div>
-                <span className="font-bold text-brand-700 text-[11px] px-2.5 py-0.5 rounded-full bg-white border border-brand-200">
+                <span className="font-bold text-brand-700 text-xs px-2.5 py-0.5 rounded-full bg-white border border-brand-200">
                   Bài số {orderIndex}
                 </span>
               </div>
@@ -849,7 +849,7 @@ export default function LessonModal({
               {/* Lesson Body Preview */}
               <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-xs space-y-4">
                 <div className="space-y-1">
-                  <h1 className="text-xl sm:text-2xl font-black text-slate-900">
+                  <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
                     {title || 'Tiêu đề bài học chưa đặt'}
                   </h1>
                   {summary && (
@@ -867,7 +867,7 @@ export default function LessonModal({
                       dangerouslySetInnerHTML={{ __html: content }}
                     />
                   ) : (
-                    <p className="text-slate-400 italic text-xs">
+                    <p className="text-slate-500 italic text-xs">
                       Chưa có nội dung giáo án chi tiết. Vui lòng chuyển sang tab "Soạn Thảo Giáo Án" để viết bài học.
                     </p>
                   )}

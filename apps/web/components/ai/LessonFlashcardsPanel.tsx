@@ -68,20 +68,20 @@ export default function LessonFlashcardsPanel({ lessonId, canManage = false, onA
   return (
     <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+        <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
           <Layers className="w-4 h-4 text-emerald-600" /> Thẻ ghi nhớ
-          <span className="px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-700 text-[10px] font-bold">AI tạo</span>
+          <span className="px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-700 text-xs font-bold">AI tạo</span>
         </h2>
         <div className="flex items-center gap-2">
           {canManage && cards.length > 0 && (
-            <button type="button" onClick={() => void hide()} className="text-[11px] font-bold text-slate-500 hover:text-rose-600 inline-flex items-center gap-1"><EyeOff className="w-3.5 h-3.5" /> Ẩn bộ thẻ</button>
+            <button type="button" onClick={() => void hide()} className="text-xs font-bold text-slate-500 hover:text-rose-600 inline-flex items-center gap-1"><EyeOff className="w-3.5 h-3.5" /> Ẩn bộ thẻ</button>
           )}
-          {onReview && <button type="button" onClick={onReview} className="text-[11px] font-bold text-emerald-700 hover:underline">Ôn thẻ đến hạn</button>}
+          {onReview && <button type="button" onClick={onReview} className="text-xs font-bold text-emerald-700 hover:underline">Ôn thẻ đến hạn</button>}
         </div>
       </div>
 
       {!loaded ? (
-        <p className="text-xs text-slate-400"><Loader2 className="w-3.5 h-3.5 animate-spin inline mr-1" /> Đang tải...</p>
+        <p className="text-xs text-slate-500"><Loader2 className="w-3.5 h-3.5 animate-spin inline mr-1" /> Đang tải...</p>
       ) : cards.length > 0 ? (
         <>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -96,8 +96,8 @@ export default function LessonFlashcardsPanel({ lessonId, canManage = false, onA
             })}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] text-slate-500">{cards.length} thẻ{cards.length > 9 ? ' (hiển thị 9)' : ''}. Bấm vào thẻ để lật.</p>
-            <button type="button" onClick={() => void addAll()} disabled={adding} className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1 disabled:opacity-50">
+            <p className="text-xs text-slate-500">{cards.length} thẻ{cards.length > 9 ? ' (hiển thị 9)' : ''}. Bấm vào thẻ để lật.</p>
+            <button type="button" onClick={() => void addAll()} disabled={adding} className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1 disabled:opacity-50">
               {adding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Thêm vào bộ ôn
             </button>
           </div>
@@ -107,19 +107,19 @@ export default function LessonFlashcardsPanel({ lessonId, canManage = false, onA
       ) : isJobActive(job) ? (
         <div className="space-y-1">
           <div className="h-1.5 bg-emerald-100 rounded-full overflow-hidden"><div className="h-full bg-emerald-500 transition-all" style={{ width: `${Math.max(5, job!.progress)}%` }} /></div>
-          <p className="text-[11px] text-emerald-700 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> {jobStatusText(job!)}</p>
+          <p className="text-xs text-emerald-700 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> {jobStatusText(job!)}</p>
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-slate-500">{job?.status === 'FAILED' ? job.error : 'Chưa có bộ thẻ cho bài này. AI sẽ tạo các thẻ hỏi–đáp ngắn từ nội dung bài để bạn ôn theo phương pháp lặp lại ngắt quãng.'}</p>
           <button type="button" onClick={() => void start({ kind: 'FLASHCARD_SET', lesson_id: lessonId })} disabled={starting}
-            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1 disabled:opacity-50">
+            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1 disabled:opacity-50">
             {starting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />} Tạo bộ thẻ
           </button>
         </div>
       )}
-      {message && <p className="text-[11px] text-emerald-700 font-semibold">{message}</p>}
-      {error && <p className="text-[11px] text-rose-600">{error}</p>}
+      {message && <p className="text-xs text-emerald-700 font-semibold">{message}</p>}
+      {error && <p className="text-xs text-rose-600">{error}</p>}
     </section>
   );
 }

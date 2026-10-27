@@ -377,7 +377,7 @@ export default function CourseDetailPage() {
   };
 
   if (loading) {
-    return <div className="text-center py-24 text-slate-400 font-semibold">Đang tải dữ liệu khóa học...</div>;
+    return <div className="text-center py-24 text-slate-500 font-semibold">Đang tải dữ liệu khóa học...</div>;
   }
 
   if (!course) {
@@ -422,35 +422,35 @@ export default function CourseDetailPage() {
           />
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-3 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-brand-50 text-brand-700 border border-brand-200">
+              <span className="px-3 py-0.5 rounded-full text-xs font-bold bg-brand-50 text-brand-700 border border-brand-200">
                 {course.category?.name || 'Khóa học'}
               </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">{course.level}</span>
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">{course.level}</span>
               {course.is_private ? (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1">
                   <Lock className="w-3 h-3 text-amber-600" /> Khóa học riêng tư
                 </span>
               ) : (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
                   <Globe className="w-3 h-3 text-blue-600" /> Khóa học công khai
                 </span>
               )}
               {course.course_code && (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-slate-900 text-white">Mã môn: {course.course_code}</span>
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-900 text-white">Mã môn: {course.course_code}</span>
               )}
               {isInstructor && (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1">
                   <Shield className="w-3 h-3 text-amber-600" /> Khóa học của bạn (Giảng viên phụ trách)
                 </span>
               )}
               {isAdmin && !isInstructor && (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-800 border border-purple-300 flex items-center gap-1">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-purple-800 border border-purple-300 flex items-center gap-1">
                   <Shield className="w-3 h-3 text-purple-600" /> Quyền Quản trị viên
                 </span>
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-snug">{course.title}</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-snug">{course.title}</h1>
 
             <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 font-medium">
               <span>
@@ -458,7 +458,7 @@ export default function CourseDetailPage() {
                 {instructorId ? (
                   <Link href={`/profile/${instructorId}`} className="font-bold text-slate-800 hover:text-brand-600 underline decoration-slate-300 underline-offset-2 transition-colors inline-flex items-center gap-1">
                     {course.instructor?.full_name || 'Chưa cập nhật'}
-                    <ExternalLink className="w-3 h-3 text-slate-400" />
+                    <ExternalLink className="w-3 h-3 text-slate-500" />
                   </Link>
                 ) : (
                   <strong className="text-slate-800">{course.instructor?.full_name || 'Chưa cập nhật'}</strong>
@@ -491,7 +491,7 @@ export default function CourseDetailPage() {
                 <div className="hidden sm:flex flex-col items-end justify-center px-3.5 py-2 bg-slate-50 border border-slate-200/80 rounded-2xl">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
                     <span>Tiến độ:</span>
-                    <span className="text-emerald-600 font-extrabold">{enrollment.progress_percentage || 0}%</span>
+                    <span className="text-emerald-600 font-bold">{enrollment.progress_percentage || 0}%</span>
                   </div>
                   <div className="w-24 h-1.5 bg-slate-200 rounded-full mt-1 overflow-hidden">
                     <div className="h-full bg-emerald-500 rounded-full transition-all duration-300" style={{ width: `${Math.min(100, enrollment.progress_percentage || 0)}%` }} />
@@ -547,7 +547,7 @@ export default function CourseDetailPage() {
                 isActive ? 'bg-slate-900 text-white shadow-sm' : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200/80'
               }`}
             >
-              <IconComp className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+              <IconComp className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-500'}`} />
               {tab.label}
             </button>
           );
@@ -562,7 +562,7 @@ export default function CourseDetailPage() {
               {/* Lộ trình & việc cần làm */}
               <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm space-y-5">
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                     <Layers className="w-5 h-5 text-brand-600" /> Lộ trình học tập
                   </h3>
                   <button type="button" onClick={() => setActiveTab('content')} className="text-xs font-bold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1">
@@ -579,8 +579,8 @@ export default function CourseDetailPage() {
                     <div key={stat.label} className="p-3 rounded-2xl border border-slate-100 bg-slate-50/60 flex items-center gap-3">
                       <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${stat.tone}`}><stat.icon className="w-4 h-4" /></span>
                       <span>
-                        <span className="block text-lg font-black text-slate-900 leading-none">{stat.value}</span>
-                        <span className="text-[11px] text-slate-500">{stat.label}</span>
+                        <span className="block text-lg font-bold text-slate-900 leading-none">{stat.value}</span>
+                        <span className="text-xs text-slate-500">{stat.label}</span>
                       </span>
                     </div>
                   ))}
@@ -589,26 +589,26 @@ export default function CourseDetailPage() {
                 {isEnrolled && !canManage && (
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div className="p-4 rounded-2xl bg-gradient-to-br from-brand-600 to-indigo-700 text-white space-y-2">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-100">
+                      <p className="text-xs font-bold text-indigo-100">
                         Đã hoàn thành {completedLessonIds.size}/{counts.lessons} bài học
                       </p>
                       {nextLesson ? (
                         <>
-                          <p className="text-sm font-black leading-snug">Tiếp theo: Bài {lessons.indexOf(nextLesson) + 1} — {nextLesson.title}</p>
+                          <p className="text-sm font-bold leading-snug">Tiếp theo: Bài {lessons.indexOf(nextLesson) + 1} — {nextLesson.title}</p>
                           <Link href={`/courses/${courseId}/learn?lessonId=${nextLesson.id}`} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-brand-700 text-xs font-bold hover:bg-brand-50">
                             <PlayCircle className="w-4 h-4" /> Học ngay
                           </Link>
                         </>
                       ) : (
-                        <p className="text-sm font-black">Bạn đã hoàn thành tất cả bài học 🎉</p>
+                        <p className="text-sm font-bold">Bạn đã hoàn thành tất cả bài học 🎉</p>
                       )}
                     </div>
                     <div className="p-4 rounded-2xl border border-slate-200 space-y-2">
-                      <p className="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                      <p className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
                         <CalendarClock className="w-3.5 h-3.5" /> Sắp đến hạn
                       </p>
                       {deadlines.length === 0 ? (
-                        <p className="text-xs text-slate-400">Không có bài tập hay bài kiểm tra nào sắp đến hạn.</p>
+                        <p className="text-xs text-slate-500">Không có bài tập hay bài kiểm tra nào sắp đến hạn.</p>
                       ) : (
                         deadlines.map((item) => (
                           <button
@@ -625,7 +625,7 @@ export default function CourseDetailPage() {
                             </span>
                             <span className="min-w-0 flex-1">
                               <span className="block text-xs font-bold text-slate-800 truncate">{item.title}</span>
-                              <span className="block text-[11px] text-slate-500">{lessonLabel(item.lesson_id)} · hạn {formatDateTime(item.due)}</span>
+                              <span className="block text-xs text-slate-500">{lessonLabel(item.lesson_id)} · hạn {formatDateTime(item.due)}</span>
                             </span>
                             <ChevronRight className="w-4 h-4 text-slate-300" />
                           </button>
@@ -637,7 +637,7 @@ export default function CourseDetailPage() {
               </div>
 
               <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-4">
-                <h3 className="text-base font-black text-slate-900">Giới thiệu khóa học</h3>
+                <h3 className="text-base font-bold text-slate-900">Giới thiệu khóa học</h3>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-line">
                   {course.description || 'Chưa có mô tả chi tiết cho khóa học này.'}
                 </p>
@@ -649,7 +649,7 @@ export default function CourseDetailPage() {
                     <CalendarIcon className="w-6 h-6" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-black text-slate-900">Thời gian diễn ra học phần</h4>
+                    <h4 className="text-xs font-bold text-slate-900">Thời gian diễn ra học phần</h4>
                     <p className="text-xs text-slate-500 mt-0.5">
                       {course.start_date ? new Date(course.start_date).toLocaleDateString('vi-VN') : 'Đang cập nhật'} -{' '}
                       {course.end_date ? new Date(course.end_date).toLocaleDateString('vi-VN') : 'Kết thúc học kỳ'}
@@ -662,7 +662,7 @@ export default function CourseDetailPage() {
             <div className="space-y-6">
               <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">Giảng viên hướng dẫn</h3>
+                  <h3 className="text-xs font-bold text-slate-500">Giảng viên hướng dẫn</h3>
                   {instructorId && (
                     <Link href={`/profile/${instructorId}`} className="text-xs font-bold text-brand-600 hover:text-brand-700 hover:underline">
                       Xem hồ sơ &rarr;
@@ -683,7 +683,7 @@ export default function CourseDetailPage() {
               </div>
 
               <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm space-y-3">
-                <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <CalendarIcon className="w-4 h-4 text-brand-600" /> Lịch học & sự kiện
                 </h4>
                 <p className="text-xs text-slate-500 leading-relaxed">
@@ -718,7 +718,7 @@ export default function CourseDetailPage() {
             <section className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                     <FileText className="w-5 h-5 text-blue-600" /> Bài tập ({assignments.length})
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
@@ -734,9 +734,9 @@ export default function CourseDetailPage() {
                 )}
               </div>
               {loadingAssignments && assignments.length === 0 ? (
-                <p className="py-10 text-center text-xs text-slate-400">Đang tải danh sách bài tập...</p>
+                <p className="py-10 text-center text-xs text-slate-500">Đang tải danh sách bài tập...</p>
               ) : assignments.length === 0 ? (
-                <p className="py-10 text-center text-xs text-slate-400">Chưa có bài tập nào được giao cho khóa học này.</p>
+                <p className="py-10 text-center text-xs text-slate-500">Chưa có bài tập nào được giao cho khóa học này.</p>
               ) : (
                 <div className="space-y-2">
                   {[...assignments].sort((a, b) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime()).map((assignment) => (
@@ -761,7 +761,7 @@ export default function CourseDetailPage() {
             <section className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                     <HelpCircle className="w-5 h-5 text-amber-600" /> Bài kiểm tra ({quizzesList.length})
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">Trắc nghiệm, tự luận và bài Code được chấm tự động hoặc bởi giảng viên.</p>
@@ -773,7 +773,7 @@ export default function CourseDetailPage() {
                 )}
               </div>
               {quizzesList.length === 0 ? (
-                <p className="py-10 text-center text-xs text-slate-400">Khóa học hiện chưa có bài kiểm tra.</p>
+                <p className="py-10 text-center text-xs text-slate-500">Khóa học hiện chưa có bài kiểm tra.</p>
               ) : (
                 <div className="space-y-2">
                   {quizzesList.map((quiz) => (
@@ -804,7 +804,7 @@ export default function CourseDetailPage() {
           <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm space-y-6">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
-                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <Users className="w-5 h-5 text-brand-600" /> Danh Sách Học Viên Đã Ghi Danh ({studentsList.length})
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">Quản lý và thêm học viên chính thức theo Mã sinh viên (MSSV)</p>
@@ -825,7 +825,7 @@ export default function CourseDetailPage() {
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 uppercase tracking-wider text-[11px]">
+                <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 text-xs">
                   <tr>
                     <th className="py-3.5 px-4">Học Viên</th>
                     <th className="py-3.5 px-4 text-center">MSSV</th>
@@ -836,9 +836,9 @@ export default function CourseDetailPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {loadingStudents && studentsList.length === 0 ? (
-                    <tr><td colSpan={5} className="py-12 text-center text-slate-400 font-medium">Đang tải danh sách học viên...</td></tr>
+                    <tr><td colSpan={5} className="py-12 text-center text-slate-500 font-medium">Đang tải danh sách học viên...</td></tr>
                   ) : studentsList.length === 0 ? (
-                    <tr><td colSpan={5} className="py-12 text-center text-slate-400 font-medium">Khóa học chưa có học viên nào.</td></tr>
+                    <tr><td colSpan={5} className="py-12 text-center text-slate-500 font-medium">Khóa học chưa có học viên nào.</td></tr>
                   ) : (
                     studentsList.map((item: any) => (
                       <tr key={item.enrollmentId} className="hover:bg-slate-50/60">
@@ -855,7 +855,7 @@ export default function CourseDetailPage() {
                               <Link href={`/profile/${item.student?.id}`} className="font-bold text-slate-900 hover:text-brand-600 transition-colors block">
                                 {item.student?.full_name}
                               </Link>
-                              <span className="text-[10px] text-slate-500">{item.student?.email}</span>
+                              <span className="text-xs text-slate-500">{item.student?.email}</span>
                             </div>
                           </div>
                         </td>

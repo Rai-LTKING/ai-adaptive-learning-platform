@@ -297,7 +297,7 @@ export default function ProfilePage() {
             />
             <div>
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1.5">
-                <span className={`px-3 py-0.5 rounded-full text-xs font-black uppercase tracking-wider border ${roleBadgeStyle}`}>
+                <span className={`px-3 py-0.5 rounded-full text-xs font-bold border ${roleBadgeStyle}`}>
                   {user.role}
                 </span>
                 {user.student_code && (
@@ -311,7 +311,7 @@ export default function ProfilePage() {
                   </span>
                 )}
               </div>
-              <h1 className="text-2xl font-black text-slate-900 tracking-tight">{user.full_name}</h1>
+              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{user.full_name}</h1>
               <p className="text-sm text-slate-500 font-medium mt-0.5">
                 {user.email || 'Chưa cập nhật email'}
               </p>
@@ -437,7 +437,7 @@ export default function ProfilePage() {
         {/* Tab 1: Personal Info */}
         {activeTab === 'PERSONAL' && (
           <form onSubmit={handleUpdateProfile} className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-            <h3 className="text-base font-black text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
+            <h3 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
               <User className="w-4 h-4 text-brand-600" />
               Thông Tin Cơ Bản
             </h3>
@@ -557,7 +557,7 @@ export default function ProfilePage() {
         {/* Tab 2: Professional / Student info */}
         {activeTab === 'PROFESSIONAL' && user.role !== 'ADMIN' && (
           <form onSubmit={handleUpdateProfile} className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-            <h3 className="text-base font-black text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
+            <h3 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
               {user.role === 'STUDENT' ? <GraduationCap className="w-4 h-4 text-brand-600" /> : <Briefcase className="w-4 h-4 text-brand-600" />}
               {user.role === 'STUDENT' ? 'Thông Tin Học Vụ Sinh Viên' : 'Chuyên Môn & Giảng Dạy'}
             </h3>
@@ -572,7 +572,7 @@ export default function ProfilePage() {
                     value={user.student_code || 'Chưa cấp'}
                     className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-700 cursor-not-allowed"
                   />
-                  <p className="text-[11px] text-slate-400">Mã sinh viên do hệ thống trường quản lý tự động cấp.</p>
+                  <p className="text-xs text-slate-500">Mã sinh viên do hệ thống trường quản lý tự động cấp.</p>
                 </div>
 
                 <div className="space-y-1.5">
@@ -670,7 +670,7 @@ export default function ProfilePage() {
         {/* Tab 3: Security & Password */}
         {activeTab === 'SECURITY' && (
           <form onSubmit={handleChangePassword} className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6 max-w-2xl">
-            <h3 className="text-base font-black text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
+            <h3 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
               <Lock className="w-4 h-4 text-brand-600" />
               Đổi Mật Khẩu Đăng Nhập
             </h3>
@@ -688,7 +688,7 @@ export default function ProfilePage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -744,11 +744,11 @@ export default function ProfilePage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                   <div className="bg-gradient-to-br from-brand-600 to-indigo-700 rounded-3xl p-6 text-white shadow-lg shadow-brand-500/10">
                     <div className="flex items-center justify-between opacity-80 mb-2">
-                      <span className="text-xs font-bold uppercase tracking-wider">Điểm Trung Bình (GPA)</span>
+                      <span className="text-xs font-bold">Điểm Trung Bình (GPA)</span>
                       <Award className="w-5 h-5" />
                     </div>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-3xl font-black">
+                      <span className="text-3xl font-bold">
                         {academicsData?.summary?.gpa10 ?? academicsData?.summary?.cumulativeGpa10 ?? '0.00'}
                       </span>
                       <span className="text-xs opacity-70">/ 10</span>
@@ -765,22 +765,22 @@ export default function ProfilePage() {
                   </div>
 
                   <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm">
-                    <div className="flex items-center justify-between text-slate-400 mb-2">
-                      <span className="text-xs font-bold uppercase tracking-wider">Tín Chỉ Tích Lũy</span>
+                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                      <span className="text-xs font-bold">Tín Chỉ Tích Lũy</span>
                       <BookCheck className="w-5 h-5 text-emerald-600" />
                     </div>
-                    <div className="text-3xl font-black text-slate-800">
+                    <div className="text-3xl font-bold text-slate-800">
                       {academicsData?.summary?.totalPassedCredits ?? 0}
                     </div>
                     <p className="text-xs text-slate-500 mt-2">Tổng số tín chỉ hoàn thành</p>
                   </div>
 
                   <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm">
-                    <div className="flex items-center justify-between text-slate-400 mb-2">
-                      <span className="text-xs font-bold uppercase tracking-wider">Khóa Học Đã Đăng Ký</span>
+                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                      <span className="text-xs font-bold">Khóa Học Đã Đăng Ký</span>
                       <BookOpen className="w-5 h-5 text-blue-600" />
                     </div>
-                    <div className="text-3xl font-black text-slate-800">
+                    <div className="text-3xl font-bold text-slate-800">
                       {academicsData?.summary?.totalCourses ?? 0}
                     </div>
                     <p className="text-xs text-slate-500 mt-2">
@@ -791,11 +791,11 @@ export default function ProfilePage() {
                   </div>
 
                   <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm">
-                    <div className="flex items-center justify-between text-slate-400 mb-2">
-                      <span className="text-xs font-bold uppercase tracking-wider">Tỷ Lệ Hoàn Thành</span>
+                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                      <span className="text-xs font-bold">Tỷ Lệ Hoàn Thành</span>
                       <TrendingUp className="w-5 h-5 text-purple-600" />
                     </div>
-                    <div className="text-3xl font-black text-slate-800">
+                    <div className="text-3xl font-bold text-slate-800">
                       {academicsData?.summary?.totalCourses > 0
                         ? Math.round(
                             ((academicsData.summary.gradedCoursesCount ?? academicsData.summary.completedCourses ?? 0) /
@@ -840,7 +840,7 @@ export default function ProfilePage() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-sm">
                       <thead>
-                        <tr className="bg-slate-50 text-slate-600 text-xs font-bold uppercase border-b border-slate-100">
+                        <tr className="bg-slate-50 text-slate-600 text-xs font-bold border-b border-slate-100">
                           <th className="py-3.5 px-4">Mã Môn</th>
                           <th className="py-3.5 px-4 min-w-[200px]">Tên Học Phần / Khóa Học</th>
                           <th className="py-3.5 px-3 text-center">Tín Chỉ</th>
@@ -880,7 +880,7 @@ export default function ProfilePage() {
                                   >
                                     {courseTitle}
                                   </Link>
-                                  <span className="text-xs text-slate-400">GV: {instructorName}</span>
+                                  <span className="text-xs text-slate-500">GV: {instructorName}</span>
                                 </td>
                                 <td className="py-3.5 px-3 text-center font-semibold text-slate-700">{c.credits || 3}</td>
                                 <td className="py-3.5 px-3 text-center font-mono">
@@ -945,7 +945,7 @@ export default function ProfilePage() {
                           })
                         ) : (
                           <tr>
-                            <td colSpan={10} className="py-8 text-center text-slate-400">
+                            <td colSpan={10} className="py-8 text-center text-slate-500">
                               Chưa có dữ liệu bảng điểm nào được ghi nhận.
                             </td>
                           </tr>
@@ -1004,32 +1004,32 @@ export default function ProfilePage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                   <div className="bg-gradient-to-br from-brand-600 to-indigo-700 rounded-3xl p-6 text-white shadow-lg shadow-brand-500/10">
                     <div className="flex items-center justify-between opacity-80 mb-2">
-                      <span className="text-xs font-bold uppercase tracking-wider">Học Viên Quản Lý</span>
+                      <span className="text-xs font-bold">Học Viên Quản Lý</span>
                       <Users className="w-5 h-5" />
                     </div>
-                    <div className="text-3xl font-black">{academicsData?.overallStats?.totalStudents ?? 0}</div>
+                    <div className="text-3xl font-bold">{academicsData?.overallStats?.totalStudents ?? 0}</div>
                     <p className="text-xs opacity-80 mt-2">
                       Phụ trách qua {academicsData?.overallStats?.totalCourses ?? 0} lớp học phần
                     </p>
                   </div>
 
                   <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm">
-                    <div className="flex items-center justify-between text-slate-400 mb-2">
-                      <span className="text-xs font-bold uppercase tracking-wider">Điểm Trung Bình Chung</span>
+                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                      <span className="text-xs font-bold">Điểm Trung Bình Chung</span>
                       <Award className="w-5 h-5 text-emerald-600" />
                     </div>
-                    <div className="text-3xl font-black text-slate-800">
+                    <div className="text-3xl font-bold text-slate-800">
                       {academicsData?.overallStats?.overallAverageGrade ?? '0.00'}
                     </div>
                     <p className="text-xs text-slate-500 mt-2">Tính trên toàn bộ các lớp giảng dạy</p>
                   </div>
 
                   <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm">
-                    <div className="flex items-center justify-between text-slate-400 mb-2">
-                      <span className="text-xs font-bold uppercase tracking-wider">Tỷ Lệ Đạt Toàn Khóa</span>
+                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                      <span className="text-xs font-bold">Tỷ Lệ Đạt Toàn Khóa</span>
                       <TrendingUp className="w-5 h-5 text-blue-600" />
                     </div>
-                    <div className="text-3xl font-black text-emerald-600">
+                    <div className="text-3xl font-bold text-emerald-600">
                       {academicsData?.overallStats?.overallPassRate ?? 0}%
                     </div>
                     <div className="w-full bg-slate-100 h-2 rounded-full mt-3 overflow-hidden">
@@ -1041,11 +1041,11 @@ export default function ProfilePage() {
                   </div>
 
                   <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm">
-                    <div className="flex items-center justify-between text-slate-400 mb-2">
-                      <span className="text-xs font-bold uppercase tracking-wider">Cần Chú Ý Đặc Biệt</span>
+                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                      <span className="text-xs font-bold">Cần Chú Ý Đặc Biệt</span>
                       <ShieldAlert className="w-5 h-5 text-amber-500" />
                     </div>
-                    <div className="text-3xl font-black text-amber-600">
+                    <div className="text-3xl font-bold text-amber-600">
                       {academicsData?.atRiskStudents?.length ?? 0}
                     </div>
                     <p className="text-xs text-slate-500 mt-2">Học viên có điểm &lt; 5.0 hoặc tiến độ chậm</p>
@@ -1064,7 +1064,7 @@ export default function ProfilePage() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-sm">
                       <thead>
-                        <tr className="bg-slate-50 text-slate-600 text-xs font-bold uppercase border-b border-slate-100">
+                        <tr className="bg-slate-50 text-slate-600 text-xs font-bold border-b border-slate-100">
                           <th className="py-3.5 px-4">Lớp / Khóa Học</th>
                           <th className="py-3.5 px-3 text-center">Sĩ Số</th>
                           <th className="py-3.5 px-3 text-center">Đã Đạt</th>
@@ -1095,7 +1095,7 @@ export default function ProfilePage() {
                                   >
                                     {courseTitle}
                                   </Link>
-                                  <span className="block text-xs font-mono text-slate-400">{courseCode}</span>
+                                  <span className="block text-xs font-mono text-slate-500">{courseCode}</span>
                                 </td>
                                 <td className="py-3.5 px-3 text-center font-bold text-slate-700">{totalEnrolled}</td>
                                 <td className="py-3.5 px-3 text-center font-bold text-emerald-600">{passedCount}</td>
@@ -1121,7 +1121,7 @@ export default function ProfilePage() {
                           })
                         ) : (
                           <tr>
-                            <td colSpan={7} className="py-8 text-center text-slate-400">
+                            <td colSpan={7} className="py-8 text-center text-slate-500">
                               Chưa có lớp học nào có dữ liệu học tập.
                             </td>
                           </tr>
@@ -1183,7 +1183,7 @@ export default function ProfilePage() {
                                   <span className="text-xs font-bold text-red-600 block">
                                     {studentScore !== null && studentScore !== undefined ? `${studentScore} đ` : 'Chưa có điểm'}
                                   </span>
-                                  <span className="text-[11px] text-slate-500">Tiến độ: {studentProgress}%</span>
+                                  <span className="text-xs text-slate-500">Tiến độ: {studentProgress}%</span>
                                 </div>
                                 <Link
                                   href={`/profile/${studentId}`}
@@ -1197,7 +1197,7 @@ export default function ProfilePage() {
                           );
                         })
                       ) : (
-                        <div className="py-6 text-center text-xs text-slate-400">
+                        <div className="py-6 text-center text-xs text-slate-500">
                           Tuyệt vời! Không có học viên nào nằm trong danh sách cần cảnh báo sớm.
                         </div>
                       )}
@@ -1249,7 +1249,7 @@ export default function ProfilePage() {
                                 </div>
                               </div>
                               <div className="text-right flex items-center gap-3">
-                                <span className="text-sm font-black text-emerald-600 bg-white px-2.5 py-1 rounded-xl border border-emerald-200 shadow-sm">
+                                <span className="text-sm font-bold text-emerald-600 bg-white px-2.5 py-1 rounded-xl border border-emerald-200 shadow-sm">
                                   {studentScore !== null && studentScore !== undefined ? `${studentScore} đ` : '—'}
                                 </span>
                                 <Link
@@ -1264,7 +1264,7 @@ export default function ProfilePage() {
                           );
                         })
                       ) : (
-                        <div className="py-6 text-center text-xs text-slate-400">
+                        <div className="py-6 text-center text-xs text-slate-500">
                           Chưa có học viên nào đạt mốc điểm xuất sắc (&ge; 8.5).
                         </div>
                       )}
@@ -1286,7 +1286,7 @@ export default function ProfilePage() {
                 {emailOtpStep === 'OTP' ? <KeyRound className="w-4 h-4 text-brand-600" /> : <Mail className="w-4 h-4 text-brand-600" />}
                 {emailOtpStep === 'OTP' ? 'Xác thực OTP' : 'Đổi email'}
               </h3>
-              <button onClick={resetChangeEmailModal} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+              <button onClick={resetChangeEmailModal} className="p-1 text-slate-500 hover:text-slate-600 rounded-lg">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1329,7 +1329,7 @@ export default function ProfilePage() {
                   onComplete={handleVerifyEmailOtp}
                   disabled={emailChangeLoading || emailOtpCountdown <= 0}
                 />
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {emailOtpCountdown > 0 ? `Mã hết hạn sau ${formatOtpTime(emailOtpCountdown)}` : 'Mã đã hết hạn.'}
                 </p>
                 <button

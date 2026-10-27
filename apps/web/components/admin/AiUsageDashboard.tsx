@@ -115,7 +115,7 @@ export default function AiUsageDashboard() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-black text-slate-900 flex items-center gap-2"><Bot className="w-5 h-5 text-violet-600" /> Thống kê AI</h2>
+        <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2"><Bot className="w-5 h-5 text-violet-600" /> Thống kê AI</h2>
         <div className="flex items-center gap-2">
           <select value={days} onChange={(event) => setDays(Number(event.target.value))} className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">
             {[7, 14, 30, 90].map((value) => <option key={value} value={value}>{value} ngày</option>)}
@@ -129,15 +129,15 @@ export default function AiUsageDashboard() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {cards.map((card) => (
           <div key={card.label} className="bg-white rounded-2xl border border-slate-200 p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{card.label}</p>
-            <p className="text-2xl font-black text-slate-900 mt-1">{card.value}</p>
-            {card.hint && <p className="text-[11px] text-slate-500 mt-0.5">{card.hint}</p>}
+            <p className="text-xs font-bold text-slate-500">{card.label}</p>
+            <p className="text-2xl font-bold text-slate-900 mt-1">{card.value}</p>
+            {card.hint && <p className="text-xs text-slate-500 mt-0.5">{card.hint}</p>}
           </div>
         ))}
       </div>
 
       <div className="bg-white rounded-3xl border border-slate-200 p-5">
-        <p className="text-sm font-black text-slate-900 mb-3">Số lượt mỗi ngày theo chức năng</p>
+        <p className="text-sm font-bold text-slate-900 mb-3">Số lượt mỗi ngày theo chức năng</p>
         {chart.features.length === 0 ? <p className="text-xs text-slate-500">Chưa có lượt dùng AI trong khoảng thời gian này.</p> : (
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
@@ -156,7 +156,7 @@ export default function AiUsageDashboard() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="bg-white rounded-3xl border border-slate-200 p-5 overflow-x-auto">
-          <p className="text-sm font-black text-slate-900 mb-3">Theo chức năng</p>
+          <p className="text-sm font-bold text-slate-900 mb-3">Theo chức năng</p>
           <table className="w-full text-xs">
             <thead><tr className="text-left text-slate-500"><th className="py-2">Chức năng</th><th>Lượt</th><th>Người dùng</th><th>Token vào/ra</th><th>Lỗi</th><th>Độ trễ TB</th></tr></thead>
             <tbody>
@@ -173,42 +173,42 @@ export default function AiUsageDashboard() {
             </tbody>
           </table>
           {stats.generation.length > 0 && (
-            <p className="mt-3 text-[11px] text-slate-500">
+            <p className="mt-3 text-xs text-slate-500">
               Tác vụ sinh nội dung: {stats.generation.map((row) => `${KIND_LABELS[row.kind] || row.kind} ${row.status} ${row.n}`).join(' · ')}
             </p>
           )}
         </div>
 
         <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
-          <p className="text-sm font-black text-slate-900">Hạn mức mỗi sinh viên / ngày</p>
+          <p className="text-sm font-bold text-slate-900">Hạn mức mỗi sinh viên / ngày</p>
           <label className="block text-xs font-bold text-slate-600">Câu hỏi AI Tutor
             <input type="number" min={1} max={1000} value={limits.tutor_daily_limit} onChange={(event) => setLimits((v) => ({ ...v, tutor_daily_limit: Number(event.target.value) || 1 }))} className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
           </label>
           <label className="block text-xs font-bold text-slate-600">Lượt tạo nội dung AI mới (ghi chú, thẻ, câu luyện tập)
             <input type="number" min={1} max={1000} value={limits.generate_daily_limit} onChange={(event) => setLimits((v) => ({ ...v, generate_daily_limit: Number(event.target.value) || 1 }))} className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
           </label>
-          <p className="text-[11px] text-slate-500">Giảng viên không bị giới hạn theo ngày. Nội dung đã có sẵn (cache) không tính lượt.</p>
+          <p className="text-xs text-slate-500">Giảng viên không bị giới hạn theo ngày. Nội dung đã có sẵn (cache) không tính lượt.</p>
           <button type="button" onClick={() => void saveLimits()} disabled={saving} className="w-full px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50">
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Lưu hạn mức
           </button>
-          {message && <p className="text-[11px] text-slate-600">{message}</p>}
-          <p className="text-[11px] text-slate-500 flex items-center gap-2 pt-1"><ThumbsUp className="w-3.5 h-3.5 text-emerald-600" /> {summary.feedback_up} <ThumbsDown className="w-3.5 h-3.5 text-rose-600 ml-2" /> {summary.feedback_down}</p>
+          {message && <p className="text-xs text-slate-600">{message}</p>}
+          <p className="text-xs text-slate-500 flex items-center gap-2 pt-1"><ThumbsUp className="w-3.5 h-3.5 text-emerald-600" /> {summary.feedback_up} <ThumbsDown className="w-3.5 h-3.5 text-rose-600 ml-2" /> {summary.feedback_down}</p>
         </div>
       </div>
 
       <div className="bg-white rounded-3xl border border-slate-200 p-5 overflow-x-auto">
-        <p className="text-sm font-black text-slate-900 mb-3">AI theo khóa học</p>
+        <p className="text-sm font-bold text-slate-900 mb-3">AI theo khóa học</p>
         <table className="w-full text-xs">
           <thead><tr className="text-left text-slate-500"><th className="py-2">Khóa học</th><th>Lượt dùng</th><th>Lỗi</th><th className="text-right">AI</th></tr></thead>
           <tbody>
             {stats.courses.map((course) => (
               <tr key={course.id} className="border-t border-slate-100">
-                <td className="py-2"><span className="font-bold text-slate-800">{course.title}</span> {course.course_code && <span className="text-slate-400">({course.course_code})</span>}</td>
+                <td className="py-2"><span className="font-bold text-slate-800">{course.title}</span> {course.course_code && <span className="text-slate-500">({course.course_code})</span>}</td>
                 <td>{course.calls}</td>
                 <td>{course.errors}</td>
                 <td className="text-right">
                   <button type="button" onClick={() => void toggleCourse(course)} disabled={toggling === course.id}
-                    className={`px-3 py-1 rounded-lg text-[11px] font-bold ${course.ai_enabled ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
+                    className={`px-3 py-1 rounded-lg text-xs font-bold ${course.ai_enabled ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
                     {toggling === course.id ? '...' : course.ai_enabled ? 'Đang bật' : 'Đang tắt'}
                   </button>
                 </td>

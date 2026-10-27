@@ -391,7 +391,7 @@ export default function LessonVideoPlayer({ lessonId, url, title, trackProgress,
               {ended ? <RotateCcw className="w-5 h-5" /> : playing ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
             </button>
             <span className="text-xs font-mono tabular-nums">{formatClock(time)} / {formatClock(duration)}</span>
-            <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-white/60">
+            <span className="hidden sm:inline-flex items-center gap-1 text-xs text-white/60">
               <Lock className="w-3 h-3" /> Không tua được
             </span>
             <div className="ml-auto flex items-center gap-2">
@@ -430,10 +430,10 @@ export default function LessonVideoPlayer({ lessonId, url, title, trackProgress,
               <div className="absolute inset-y-0 w-0.5 bg-slate-700/60" style={{ left: `${requiredPercent}%` }} />
             </div>
           </div>
-          <span className="font-black tabular-nums text-sm">{watched}%</span>
+          <span className="font-bold tabular-nums text-sm">{watched}%</span>
         </div>
       ) : (
-        <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
+        <p className="text-xs text-slate-500 flex items-center gap-1.5">
           <Lock className="w-3 h-3" /> Video bài học chỉ phát tuần tự, không thể tua. Ghi danh khóa học để lưu tiến độ xem.
         </p>
       )}

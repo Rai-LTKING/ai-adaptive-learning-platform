@@ -75,12 +75,12 @@ export default function QuestionResponseInput({ question, value, onChange, disab
     const order: string[] = value?.order?.length ? value.order : initial.map((item: any) => item.id);
     const byId = new Map(initial.map((item: any) => [item.id, item.text]));
     const move = (index: number, delta: number) => { const next = [...order]; const target = index + delta; if (target < 0 || target >= next.length) return; [next[index], next[target]] = [next[target], next[index]]; onChange({ order: next }); };
-    return <div className="space-y-2">{order.map((id, index) => <div key={id} className="flex items-center gap-2 p-3 border rounded-xl"><span className="w-6 font-black">{index + 1}</span><span className="flex-1">{String(byId.get(id) || id)}</span><button type="button" disabled={disabled || index === 0} onClick={() => move(index, -1)}><ArrowUp className="w-4 h-4" /></button><button type="button" disabled={disabled || index === order.length - 1} onClick={() => move(index, 1)}><ArrowDown className="w-4 h-4" /></button></div>)}</div>;
+    return <div className="space-y-2">{order.map((id, index) => <div key={id} className="flex items-center gap-2 p-3 border rounded-xl"><span className="w-6 font-bold">{index + 1}</span><span className="flex-1">{String(byId.get(id) || id)}</span><button type="button" disabled={disabled || index === 0} onClick={() => move(index, -1)}><ArrowUp className="w-4 h-4" /></button><button type="button" disabled={disabled || index === order.length - 1} onClick={() => move(index, 1)}><ArrowDown className="w-4 h-4" /></button></div>)}</div>;
   }
 
   if (type === 'RATING') {
     const min = Number(config.min ?? 1); const max = Number(config.max ?? 5);
-    return <div className="flex gap-2 flex-wrap">{Array.from({ length: max - min + 1 }, (_, index) => min + index).map((rating) => <button key={rating} type="button" disabled={disabled} onClick={() => onChange({ value: rating })} className={`w-12 h-12 rounded-xl border font-black ${value?.value === rating ? 'bg-amber-400 border-amber-500' : 'bg-white border-slate-200'}`}>{rating} ★</button>)}</div>;
+    return <div className="flex gap-2 flex-wrap">{Array.from({ length: max - min + 1 }, (_, index) => min + index).map((rating) => <button key={rating} type="button" disabled={disabled} onClick={() => onChange({ value: rating })} className={`w-12 h-12 rounded-xl border font-bold ${value?.value === rating ? 'bg-amber-400 border-amber-500' : 'bg-white border-slate-200'}`}>{rating} ★</button>)}</div>;
   }
 
   if (type === 'LIKERT') {

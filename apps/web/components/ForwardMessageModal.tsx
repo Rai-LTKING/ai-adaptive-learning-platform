@@ -51,13 +51,13 @@ export default function ForwardMessageModal({ open, onClose, onForward }: Forwar
       >
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <h3 className="font-bold text-sm text-slate-900">Chuyển tiếp tin nhắn</h3>
-          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+          <button onClick={onClose} className="p-1 text-slate-500 hover:text-slate-600 rounded-lg">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="relative mt-3">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
@@ -69,9 +69,9 @@ export default function ForwardMessageModal({ open, onClose, onForward }: Forwar
 
         <div className="mt-3 max-h-72 overflow-y-auto space-y-1">
           {loading ? (
-            <p className="text-xs text-slate-400 text-center py-6">Đang tải...</p>
+            <p className="text-xs text-slate-500 text-center py-6">Đang tải...</p>
           ) : filtered.length === 0 ? (
-            <p className="text-xs text-slate-400 text-center py-6">Không có cuộc trò chuyện nào.</p>
+            <p className="text-xs text-slate-500 text-center py-6">Không có cuộc trò chuyện nào.</p>
           ) : (
             filtered.map((c) => (
               <button
@@ -92,7 +92,7 @@ export default function ForwardMessageModal({ open, onClose, onForward }: Forwar
                 </div>
                 <span className="text-xs font-semibold text-slate-800 truncate flex-1">{c.title}</span>
                 {sentTo === c.id ? (
-                  <span className="text-[10px] text-emerald-600 font-semibold flex-shrink-0">Đã gửi</span>
+                  <span className="text-xs text-emerald-600 font-semibold flex-shrink-0">Đã gửi</span>
                 ) : (
                   <Send className="w-3.5 h-3.5 text-slate-300 flex-shrink-0" />
                 )}

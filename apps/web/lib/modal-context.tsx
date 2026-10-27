@@ -245,7 +245,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
             >
               <button
                 onClick={handleCloseAlert}
-                className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors"
+                className="absolute top-4 right-4 p-1.5 text-slate-500 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors"
                 aria-label="Đóng"
               >
                 <X className="w-4 h-4" />
@@ -253,7 +253,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 
               {getIconForType(alertState.type)}
 
-              <h3 className="text-lg font-black text-slate-900 mb-1.5">{alertState.title}</h3>
+              <h3 className="text-lg font-bold text-slate-900 mb-1.5">{alertState.title}</h3>
               <p className="text-xs sm:text-sm text-slate-600 mb-6 leading-relaxed whitespace-pre-line">
                 {alertState.message}
               </p>
@@ -288,7 +288,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
             >
               <button
                 onClick={() => handleConfirmAction(false)}
-                className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors"
+                className="absolute top-4 right-4 p-1.5 text-slate-500 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors"
                 aria-label="Hủy"
               >
                 <X className="w-4 h-4" />
@@ -296,7 +296,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 
               {getIconForType(confirmState.type)}
 
-              <h3 className="text-lg font-black text-slate-900 mb-1.5">{confirmState.title}</h3>
+              <h3 className="text-lg font-bold text-slate-900 mb-1.5">{confirmState.title}</h3>
               <p className="text-xs sm:text-sm text-slate-600 mb-6 leading-relaxed whitespace-pre-line">
                 {confirmState.message}
               </p>

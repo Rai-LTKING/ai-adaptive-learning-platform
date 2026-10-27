@@ -81,16 +81,16 @@ export default function LessonTopicPicker({ courseId, lessonId, value, onChange 
       <div className="flex items-center justify-between gap-2">
         <label className="font-bold text-slate-700 text-xs flex items-center gap-1.5">
           <Tags className="w-3.5 h-3.5 text-brand-600" /> Chủ đề kiến thức
-          <span className="font-normal text-slate-400">— dùng để tính mức thành thạo và gợi ý ôn tập</span>
+          <span className="font-normal text-slate-500">— dùng để tính mức thành thạo và gợi ý ôn tập</span>
         </label>
         {lessonId && topics.length > 0 && (
-          <button type="button" onClick={() => void suggest()} disabled={busy !== null} className="text-[11px] font-bold text-brand-700 hover:underline inline-flex items-center gap-1 disabled:opacity-50">
+          <button type="button" onClick={() => void suggest()} disabled={busy !== null} className="text-xs font-bold text-brand-700 hover:underline inline-flex items-center gap-1 disabled:opacity-50">
             {busy === 'suggest' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />} Gợi ý chủ đề
           </button>
         )}
       </div>
       <div className="flex flex-wrap gap-1.5">
-        {topics.length === 0 && <span className="text-[11px] text-slate-400">Khóa chưa có chủ đề. Tạo chủ đề đầu tiên bên dưới.</span>}
+        {topics.length === 0 && <span className="text-xs text-slate-500">Khóa chưa có chủ đề. Tạo chủ đề đầu tiên bên dưới.</span>}
         {topics.map((topic) => {
           const on = selected.has(topic.id);
           return (
@@ -99,7 +99,7 @@ export default function LessonTopicPicker({ courseId, lessonId, value, onChange 
               type="button"
               onClick={() => toggle(topic.id)}
               disabled={value === null}
-              className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
+              className={`px-2.5 py-1 rounded-lg border text-xs font-bold inline-flex items-center gap-1 transition-colors ${
                 on ? 'bg-brand-600 border-brand-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
               } ${suggested.has(topic.id) && on ? 'ring-2 ring-amber-300' : ''}`}
             >
@@ -121,11 +121,11 @@ export default function LessonTopicPicker({ courseId, lessonId, value, onChange 
           placeholder="Thêm chủ đề mới, ví dụ: Chuẩn hóa dữ liệu"
           className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20"
         />
-        <button type="button" onClick={() => void create()} disabled={busy !== null || newName.trim().length < 2} className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold inline-flex items-center gap-1 disabled:opacity-40">
+        <button type="button" onClick={() => void create()} disabled={busy !== null || newName.trim().length < 2} className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40">
           {busy === 'create' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Thêm
         </button>
       </div>
-      {message && <p className="text-[11px] text-slate-500">{message}</p>}
+      {message && <p className="text-xs text-slate-500">{message}</p>}
     </div>
   );
 }

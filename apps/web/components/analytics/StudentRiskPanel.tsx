@@ -92,25 +92,25 @@ export default function StudentRiskPanel({ courseId, courseTitle, studentId, stu
   return (
     <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-black text-slate-900 flex items-center gap-1.5"><ShieldAlert className="w-4 h-4 text-brand-600" /> Cảnh báo sớm</h3>
+        <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5"><ShieldAlert className="w-4 h-4 text-brand-600" /> Cảnh báo sớm</h3>
         <RiskBadge level={level} factors={metrics?.risk_factors} />
       </div>
 
       {level ? (
         <>
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="p-2 rounded-xl bg-slate-50"><p className="text-sm font-black text-slate-900">{formatPercent(metrics?.dropout_risk)}</p><p className="text-[10px] text-slate-500">Khả năng bỏ học</p></div>
-            <div className="p-2 rounded-xl bg-slate-50"><p className="text-sm font-black text-slate-900">{formatPercent(metrics?.performance_risk)}</p><p className="text-[10px] text-slate-500">Khả năng trượt môn</p></div>
-            <div className="p-2 rounded-xl bg-slate-50"><p className="text-sm font-black text-slate-900">{metrics?.projected_completion == null ? '—' : `${Math.round(metrics.projected_completion)}%`}</p><p className="text-[10px] text-slate-500">Dự kiến hoàn thành</p></div>
+            <div className="p-2 rounded-xl bg-slate-50"><p className="text-sm font-bold text-slate-900">{formatPercent(metrics?.dropout_risk)}</p><p className="text-xs text-slate-500">Khả năng bỏ học</p></div>
+            <div className="p-2 rounded-xl bg-slate-50"><p className="text-sm font-bold text-slate-900">{formatPercent(metrics?.performance_risk)}</p><p className="text-xs text-slate-500">Khả năng trượt môn</p></div>
+            <div className="p-2 rounded-xl bg-slate-50"><p className="text-sm font-bold text-slate-900">{metrics?.projected_completion == null ? '—' : `${Math.round(metrics.projected_completion)}%`}</p><p className="text-xs text-slate-500">Dự kiến hoàn thành</p></div>
           </div>
           {factors.length > 0 && (
             <ul className="space-y-1">
               {factors.map((factor) => (
-                <li key={factor.code} className="text-xs text-slate-700 flex gap-2"><span className="text-slate-400">•</span>{factor.text}</li>
+                <li key={factor.code} className="text-xs text-slate-700 flex gap-2"><span className="text-slate-500">•</span>{factor.text}</li>
               ))}
             </ul>
           )}
-          <p className="text-[10px] text-slate-400">
+          <p className="text-xs text-slate-500">
             Xác suất đã hiệu chỉnh từ mô hình huấn luyện trên OULAD; chỉ là tín hiệu hỗ trợ, sinh viên không thấy mục này.
             {metrics?.risk_updated_at && ` Cập nhật ${formatRelativeTime(metrics.risk_updated_at).toLowerCase()}.`}
           </p>
@@ -156,7 +156,7 @@ export default function StudentRiskPanel({ courseId, courseTitle, studentId, stu
             key={action}
             type="button"
             onClick={() => open(action)}
-            className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1.5 ${form?.action === action ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}`}
+            className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 ${form?.action === action ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}`}
           >
             <Icon className="w-3.5 h-3.5" /> {label}
           </button>
@@ -165,7 +165,7 @@ export default function StudentRiskPanel({ courseId, courseTitle, studentId, stu
 
       {form && formConfig && (
         <div className="space-y-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
-          <p className="text-[11px] text-slate-500">{formConfig.hint}</p>
+          <p className="text-xs text-slate-500">{formConfig.hint}</p>
           <textarea
             value={form.text}
             onChange={(event) => setForm({ ...form, text: event.target.value })}
@@ -175,25 +175,25 @@ export default function StudentRiskPanel({ courseId, courseTitle, studentId, stu
             className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20"
           />
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setForm(null)} className="px-3 py-1.5 rounded-xl text-[11px] font-bold text-slate-600 hover:bg-white">Hủy</button>
-            <button type="button" disabled={!canSubmit || saving} onClick={() => void submit()} className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 disabled:opacity-50">
+            <button type="button" onClick={() => setForm(null)} className="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-white">Hủy</button>
+            <button type="button" disabled={!canSubmit || saving} onClick={() => void submit()} className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50">
               {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} {form.action === 'REMINDER_SENT' ? 'Gửi' : 'Lưu'}
             </button>
           </div>
         </div>
       )}
-      {message && <p className={`text-[11px] font-bold ${message.ok ? 'text-emerald-700' : 'text-rose-700'}`}>{message.text}</p>}
+      {message && <p className={`text-xs font-bold ${message.ok ? 'text-emerald-700' : 'text-rose-700'}`}>{message.text}</p>}
 
       <div>
-        <p className="text-[11px] font-black text-slate-700 mb-1.5 flex items-center gap-1.5"><MessageSquareText className="w-3.5 h-3.5" /> Lịch sử xử lý</p>
+        <p className="text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5"><MessageSquareText className="w-3.5 h-3.5" /> Lịch sử xử lý</p>
         {interventions.length === 0 ? (
-          <p className="text-[11px] text-slate-400">Chưa có thao tác nào.</p>
+          <p className="text-xs text-slate-500">Chưa có thao tác nào.</p>
         ) : (
           <ol className="space-y-2">
             {interventions.map((item) => {
               const Icon = ACTION_ICON[item.action];
               return (
-                <li key={item.id} className="flex gap-2 text-[11px]">
+                <li key={item.id} className="flex gap-2 text-xs">
                   <Icon className="w-3.5 h-3.5 mt-0.5 text-slate-500 shrink-0" />
                   <div className="min-w-0">
                     <p className="text-slate-800"><span className="font-bold">{INTERVENTION_LABEL[item.action]}</span> · {item.instructor.full_name} · <span className="text-slate-500">{formatRelativeTime(item.created_at)}</span></p>
