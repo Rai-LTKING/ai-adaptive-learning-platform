@@ -8,6 +8,9 @@
  * "Câu giải thích" = đoạn chữ tiếng Việt ≥ 6 từ đứng trong JSX (giữa hai thẻ) hoặc trong các prop hiển thị
  * như description/subtitle/hint/helperText/body/placeholder. Thông báo lỗi trong code (showAlert, throw…) không tính.
  * Đây là chỉ số so sánh trước/sau, không phải đếm chính xác chữ hiện trên màn hình.
+ *
+ * Chữ nằm trong <InfoTip>…</InfoTip> chỉ hiện khi người dùng bấm ⓘ, nên được đếm riêng ở cột onDemandSentences
+ * và không cộng vào helperSentences (câu luôn hiện). FirstUseHint và Disclosure vẫn tính là luôn hiện.
  */
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -46,8 +49,19 @@ function stripComments(src) {
 
 const lineOf = (code, index) => code.slice(0, index).split('\n').length;
 
+const ON_DEMAND = /<InfoTip\b[^>]*>([\s\S]*?)<\/InfoTip>/g;
+
 function audit(src) {
-  const code = stripComments(src);
+  const stripped = stripComments(src);
+  let onDemandSentences = 0;
+  // Bỏ phần chữ trong InfoTip khỏi mã để đo câu luôn hiện; giữ nguyên số dòng.
+  const code = stripped.replace(ON_DEMAND, (block, inner) => {
+    for (const part of inner.split(/<[^>]*>/)) {
+      const text = part.trim();
+      if (text && VI.test(text) && words(text) >= 6) onDemandSentences += 1;
+    }
+    return block.replace(/[^\n]/g, ' ');
+  });
   const sentences = [];
   const located = [];
   const keep = (text, index) => {
@@ -68,6 +82,7 @@ function audit(src) {
   return {
     helperSentences: sentences.length,
     helperWords: sentences.reduce((sum, s) => sum + words(s), 0),
+    onDemandSentences,
     emoji,
     fontBlack: count(/\bfont-(?:black|extrabold)\b/g),
     tinyText: count(/\btext-\[(?:8|9|10|11)px\]/g) + count(/fontSize:\s*(?:8|9|10|11)\b/g),
@@ -98,7 +113,7 @@ for (const { app, dir } of SOURCES) {
   }
 }
 
-const METRICS = ['helperSentences', 'helperWords', 'emoji', 'fontBlack', 'tinyText', 'gradients', 'tintedBoxes', 'nativeDialogs', 'uppercase'];
+const METRICS = ['helperSentences', 'helperWords', 'onDemandSentences', 'emoji', 'fontBlack', 'tinyText', 'gradients', 'tintedBoxes', 'nativeDialogs', 'uppercase'];
 const sum = (rows) => Object.fromEntries(METRICS.map((m) => [m, rows.reduce((total, r) => total + r[m], 0)]));
 const groups = {};
 for (const row of files) {
@@ -112,8 +127,8 @@ if (jsonAt >= 0) {
   writeFileSync(path.resolve(args[jsonAt + 1]), JSON.stringify({ generatedAt: new Date().toISOString(), totals, files: files.map(({ located, ...rest }) => rest) }, null, 2));
 }
 
-console.log('Nhóm'.padEnd(20) + METRICS.map((m) => m.padStart(15)).join(''));
-for (const [key, row] of Object.entries(totals)) console.log(key.padEnd(20) + METRICS.map((m) => String(row[m]).padStart(15)).join(''));
+console.log('Nhóm'.padEnd(20) + METRICS.map((m) => m.padStart(18)).join(''));
+for (const [key, row] of Object.entries(totals)) console.log(key.padEnd(20) + METRICS.map((m) => String(row[m]).padStart(18)).join(''));
 
 // --file <đuôi đường dẫn>: liệt kê từng câu giải thích kèm số dòng để sửa.
 const fileAt = args.indexOf('--file');

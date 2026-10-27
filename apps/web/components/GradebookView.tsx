@@ -678,7 +678,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                           </div>
                         ) : st.isPendingFinal ? (
                           <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 whitespace-nowrap">
-                            ⏳ Chờ cuối kỳ
+                            Chờ cuối kỳ
                           </span>
                         ) : (
                           <span className="text-slate-500 font-medium text-xs">--</span>

@@ -9,7 +9,7 @@ import { ChartTooltipBox } from './AnalyticsParts';
 import { ENGAGEMENT_LEVEL_LABEL, WEEKDAY_LABEL, formatMinutes } from '../../lib/analytics-format';
 import type { DailyPoint, EngagementLevel, HeatmapCell, LessonFunnelRow, ScorePoint } from '../../lib/analytics-types';
 
-const axisTick = { fontSize: 11, fill: CHART.inkMuted };
+const axisTick = { fontSize: 12, fill: CHART.inkMuted };
 
 // ── Phân bố mức Engagement: một thanh xếp chồng 100%, có chú giải + nhãn số ─────────────
 export function EngagementDistribution({ distribution }: { distribution: Record<EngagementLevel, number> }) {
@@ -79,7 +79,7 @@ export function LessonFunnelChart({ lessons, totalStudents }: { lessons: LessonF
               );
             }}
           />
-          <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11, color: CHART.inkSecondary }} formatter={(value) => <span style={{ color: CHART.inkSecondary }}>{value}</span>} />
+          <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: CHART.inkSecondary }} formatter={(value) => <span style={{ color: CHART.inkSecondary }}>{value}</span>} />
           <Bar dataKey="view_rate" name="Đã mở" fill={CHART.series1} barSize={10} radius={[0, 4, 4, 0]} isAnimationActive={false} />
           <Bar dataKey="completion_rate" name="Hoàn thành" fill={CHART.series2} barSize={10} radius={[0, 4, 4, 0]} isAnimationActive={false} />
         </BarChart>

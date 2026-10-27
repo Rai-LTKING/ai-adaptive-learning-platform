@@ -1400,13 +1400,13 @@ function MessagesPageContent() {
                     <p className="text-xs text-slate-500 truncate mt-0.5">
                       {conv.lastMessage ? (
                         conv.lastMessage.type === 'POLL' ? (
-                          '📊 [Cuộc bình chọn mới]'
+                          'Bình chọn mới'
                         ) : conv.lastMessage.type === 'IMAGE' ? (
-                          '📷 [Hình ảnh]'
+                          'Hình ảnh'
                         ) : conv.lastMessage.type === 'AUDIO' ? (
-                          '🎤 [Tin nhắn thoại]'
+                          'Tin nhắn thoại'
                         ) : conv.lastMessage.type === 'FILE' ? (
-                          '📎 [Tệp đính kèm]'
+                          'Tệp đính kèm'
                         ) : (
                           conv.lastMessage.message
                         )

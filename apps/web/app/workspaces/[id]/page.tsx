@@ -58,6 +58,7 @@ import {
   UserPlus2,
   UserMinus,
   Shield,
+  Crown,
 } from 'lucide-react';
 import ForwardMessageModal from '../../../components/ForwardMessageModal';
 
@@ -1638,7 +1639,7 @@ export default function WorkspaceDetailPage() {
                       <span className="truncate">{m.user?.full_name}</span>
                     </Link>
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      {m.role === 'OWNER' && <span className="text-xs text-amber-400 font-bold" title="Nhóm trưởng">👑</span>}
+                      {m.role === 'OWNER' && <Crown className="w-3.5 h-3.5 text-amber-400" aria-label="Trưởng nhóm" />}
                       {m.role === 'DEPUTY' && <Shield className="w-3 h-3 text-sky-400" aria-label="Nhóm phó" />}
                       {m.role === 'MENTOR' && <span className="text-xs font-bold text-purple-400" title="Cố vấn">CV</span>}
                       {canManageThis && (
@@ -2256,7 +2257,7 @@ export default function WorkspaceDetailPage() {
                             </span>
                           </div>
                           <p className="text-xs text-slate-300 break-words">
-                            {pm.type === 'IMAGE' ? '🖼️ Hình ảnh' : pm.type === 'AUDIO' ? '🎤 Tin nhắn thoại' : pm.type === 'FILE' ? `📎 ${pm.file_name || 'Tệp đính kèm'}` : pm.message}
+                            {pm.type === 'IMAGE' ? 'Hình ảnh' : pm.type === 'AUDIO' ? 'Tin nhắn thoại' : pm.type === 'FILE' ? pm.file_name || 'Tệp đính kèm' : pm.message}
                           </p>
                         </button>
                         <button
@@ -3075,7 +3076,7 @@ export default function WorkspaceDetailPage() {
                     <div key={m.id}>
                       <div className="flex items-center justify-between text-slate-300 mb-1">
                         <span className="truncate max-w-[120px] flex items-center gap-1">
-                          {m.role === 'OWNER' && <span className="text-amber-400" title="Nhóm trưởng">👑</span>}
+                          {m.role === 'OWNER' && <Crown className="w-3.5 h-3.5 text-amber-400" aria-label="Trưởng nhóm" />}
                           {m.user?.full_name}
                         </span>
                         <div className="flex items-center gap-1.5">

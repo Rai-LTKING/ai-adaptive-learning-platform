@@ -5,6 +5,7 @@ import { X, Save, Loader2, BookOpen, Sparkles, Lock, Globe, Bot } from 'lucide-r
 import { useAuth } from '../lib/auth-context';
 import { fetchApi } from '../lib/api';
 import MediaUploadInput from './MediaUploadInput';
+import { InfoTip, Switch } from './ui';
 
 interface Props {
   isOpen: boolean;
@@ -199,76 +200,19 @@ export default function EditCourseModal({
             />
           </div>
 
-          {/* Toggle Khóa học riêng tư */}
-          <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/80 space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div
-                  className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
-                    isPrivate ? 'bg-amber-100 text-amber-700' : 'bg-slate-200 text-slate-600'
-                  }`}
-                >
-                  {isPrivate ? <Lock className="w-4 h-4" /> : <Globe className="w-4 h-4" />}
-                </div>
-                <div>
-                  <span className="font-bold text-slate-800 text-xs block">
-                    Khóa học riêng tư (Private Course)
-                  </span>
-                  <span className="text-xs text-slate-500 block">
-                    {isPrivate
-                      ? 'Chỉ học viên được giảng viên thêm vào danh sách lớp mới có thể xem và học.'
-                      : 'Công khai hiển thị trên trang chủ và danh mục khóa học.'}
-                  </span>
-                </div>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
-                <input
-                  type="checkbox"
-                  checked={isPrivate}
-                  onChange={(e) => setIsPrivate(e.target.checked)}
-                  className="sr-only peer"
-                />
-                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
-              </label>
-            </div>
-            {isPrivate && (
-              <p className="text-xs text-amber-900 bg-amber-50/90 p-2.5 rounded-xl border border-amber-200/80 leading-relaxed">
-                🔒 <strong>Khóa học riêng tư</strong>: Sẽ không xuất hiện tại trang chủ hoặc danh mục tìm kiếm. Sinh viên không thể tự đăng ký mà chỉ có thể tham gia khi được giảng viên thêm vào danh sách lớp.
-              </p>
-            )}
-          </div>
-
-          {/* Toggle AI Tutor */}
-          <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/80 text-xs">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div
-                  className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
-                    aiEnabled ? 'bg-violet-100 text-violet-700' : 'bg-slate-200 text-slate-600'
-                  }`}
-                >
-                  <Bot className="w-4 h-4" />
-                </div>
-                <div>
-                  <span className="font-bold text-slate-800 text-xs block">AI Tutor cho sinh viên</span>
-                  <span className="text-xs text-slate-500 block">
-                    {aiEnabled
-                      ? 'Sinh viên được hỏi AI Tutor; câu trả lời chỉ dựa trên tài liệu của khóa và có trích dẫn nguồn.'
-                      : 'Đã tắt: sinh viên không dùng được AI Tutor trong khóa này (ví dụ trong tuần thi).'}
-                  </span>
-                </div>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
-                <input
-                  type="checkbox"
-                  checked={aiEnabled}
-                  onChange={(e) => setAiEnabled(e.target.checked)}
-                  className="sr-only peer"
-                  aria-label="Bật AI Tutor cho sinh viên"
-                />
-                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-violet-600"></div>
-              </label>
-            </div>
+          <div className="rounded-card border border-slate-200 px-4 py-1 divide-y divide-slate-100">
+            <Switch
+              checked={isPrivate}
+              onChange={setIsPrivate}
+              label={<span className="inline-flex items-center gap-1.5">{isPrivate ? <Lock className="w-4 h-4 text-slate-500" aria-hidden /> : <Globe className="w-4 h-4 text-slate-500" aria-hidden />} Riêng tư</span>}
+              info={<InfoTip label="Khóa học riêng tư">Không hiện ở trang chủ và tìm kiếm; sinh viên chỉ vào được khi giảng viên thêm vào lớp.</InfoTip>}
+            />
+            <Switch
+              checked={aiEnabled}
+              onChange={setAiEnabled}
+              label={<span className="inline-flex items-center gap-1.5"><Bot className="w-4 h-4 text-slate-500" aria-hidden /> AI Tutor</span>}
+              info={<InfoTip label="AI Tutor">Sinh viên hỏi AI; câu trả lời chỉ dựa trên tài liệu của khóa và có trích dẫn. Tắt khi cần, ví dụ tuần thi.</InfoTip>}
+            />
           </div>
 
           {/* Actions */}

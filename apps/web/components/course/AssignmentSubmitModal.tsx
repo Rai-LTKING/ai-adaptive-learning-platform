@@ -109,7 +109,7 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
       onSubmitted(res.data);
       onClose();
       showAlert({
-        title: hasSubmitted ? 'Đã cập nhật bài nộp' : 'Nộp bài tập thành công! 🎉',
+        title: hasSubmitted ? 'Đã cập nhật bài nộp' : 'Đã nộp bài',
         message: res.message || 'Bài làm của bạn đã được ghi nhận.',
         type: 'success',
       });

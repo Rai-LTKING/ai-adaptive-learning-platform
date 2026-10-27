@@ -124,8 +124,8 @@ export default function StudentRiskPanel({ courseId, courseTitle, studentId, stu
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chart} margin={{ top: 6, right: 8, bottom: 0, left: -22 }}>
               <CartesianGrid vertical={false} stroke={CHART.grid} />
-              <XAxis dataKey="time" tick={{ fontSize: 10, fill: CHART.inkMuted }} axisLine={{ stroke: CHART.axis }} tickLine={false} minTickGap={16} />
-              <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 10, fill: CHART.inkMuted }} axisLine={false} tickLine={false} unit="%" />
+              <XAxis dataKey="time" tick={{ fontSize: 12, fill: CHART.inkMuted }} axisLine={{ stroke: CHART.axis }} tickLine={false} minTickGap={16} />
+              <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 12, fill: CHART.inkMuted }} axisLine={false} tickLine={false} unit="%" />
               <Tooltip
                 content={({ active, payload }) => {
                   if (!active || !payload?.length) return null;
@@ -142,7 +142,7 @@ export default function StudentRiskPanel({ courseId, courseTitle, studentId, stu
                   );
                 }}
               />
-              <Legend wrapperStyle={{ fontSize: 11 }} />
+              <Legend wrapperStyle={{ fontSize: 12 }} />
               <Line name="Bỏ học" type="monotone" dataKey="dropout" stroke={CHART.series1} strokeWidth={2} dot={{ r: 2.5 }} isAnimationActive={false} />
               <Line name="Trượt môn" type="monotone" dataKey="performance" stroke={CHART.series2} strokeWidth={2} dot={{ r: 2.5 }} isAnimationActive={false} connectNulls />
             </LineChart>

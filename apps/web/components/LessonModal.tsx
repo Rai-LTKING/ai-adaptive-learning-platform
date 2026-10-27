@@ -855,7 +855,7 @@ export default function LessonModal({
                   </h1>
                   {summary && (
                     <div className="p-3.5 rounded-xl bg-brand-50 border border-brand-100 text-brand-900 text-xs font-medium">
-                      <p className="mb-1">📌 <strong>Tóm tắt:</strong></p>
+                      <p className="mb-1 font-bold">Tóm tắt</p>
                       <AiMarkdown text={summary} />
                     </div>
                   )}

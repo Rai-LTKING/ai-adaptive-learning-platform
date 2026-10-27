@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, Check, UploadCloud } from 'lucide-react';
 import { uploadFileApi } from '../lib/api';
+import { notify } from '../lib/notify';
 
 interface Option { id: string; originalLetter?: string; displayLetter: string; cleanedText: string; rawText: string; imageUrl?: string }
 interface Props {
@@ -105,8 +106,8 @@ export default function QuestionResponseInput({ question, value, onChange, disab
       const maxBytes = Number(config.maxSizeMb || 25) * 1024 * 1024;
       const extension = file.name.split('.').pop()?.toLowerCase() || '';
       const allowed = (config.allowedExtensions || []).map((item: string) => item.replace(/^\./, '').toLowerCase());
-      if (file.size > maxBytes) { window.alert(`File vượt quá giới hạn ${config.maxSizeMb || 25} MB.`); event.target.value = ''; return; }
-      if (allowed.length && !allowed.includes(extension)) { window.alert(`Định dạng .${extension || '?'} không được chấp nhận.`); event.target.value = ''; return; }
+      if (file.size > maxBytes) { notify.error(`Tệp vượt quá ${config.maxSizeMb || 25} MB.`); event.target.value = ''; return; }
+      if (allowed.length && !allowed.includes(extension)) { notify.error(`Không nhận tệp .${extension || '?'}.`); event.target.value = ''; return; }
       setUploading(true); try { const uploaded = await uploadFileApi(file, { folder: 'quiz-submissions' }); onChange({ fileUrl: uploaded.secure_url, fileName: file.name, mimeType: file.type, size: file.size }); } finally { setUploading(false); }
     }} /></label>;
   }

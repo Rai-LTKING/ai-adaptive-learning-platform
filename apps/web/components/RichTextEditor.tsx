@@ -448,7 +448,7 @@ export default function RichTextEditor({
     const calloutHtml = `
       <div style="margin: 16px 0; padding: 14px 18px; border-left: 4px solid ${border}; background-color: ${bg}; border-radius: 8px;">
         <strong style="display: block; font-size: 13px; color: ${border}; margin-bottom: 4px; text-transform: uppercase;">
-          📌 ${title}
+          ${title}
         </strong>
         <p style="margin: 0; color: #1e293b; font-size: 13px;">${text}</p>
       </div>

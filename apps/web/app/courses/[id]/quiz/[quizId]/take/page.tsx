@@ -723,7 +723,7 @@ export default function QuizTakePage() {
                 </div>
                 <div>
                   <h2 className="text-lg font-bold">
-                    {isAutoGrading ? 'Đang xử lý kết quả' : isFailedAutoGrading ? 'Kết quả cần được kiểm tra lại' : isPendingManual ? 'Bài làm đang chờ giảng viên chấm' : !showScore ? 'Đã nộp bài thành công' : result.isPassed ? '🎉 Chúc Mừng Bạn Đã Vượt Qua!' : 'Rất Tiếc, Bạn Chưa Đạt Yêu Cầu'}
+                    {isAutoGrading ? 'Đang xử lý kết quả' : isFailedAutoGrading ? 'Kết quả cần được kiểm tra lại' : isPendingManual ? 'Bài làm đang chờ giảng viên chấm' : !showScore ? 'Đã nộp bài thành công' : result.isPassed ? 'Đạt' : 'Chưa đạt'}
                   </h2>
                   <p className="text-xs opacity-80 mt-0.5">
                     {isAutoGrading ? 'Bài làm đã được lưu. Kết quả sẽ tự cập nhật khi xử lý xong.' : isFailedAutoGrading ? 'Bài làm đã được lưu. Giảng viên sẽ kiểm tra kết quả.' : !showScore ? 'Điểm hiện chưa được công bố.' : !showReview ? 'Điểm đã được ghi nhận.' : `Đúng ${result.totalCorrect} / ${result.totalQuestions} câu hỏi (Yêu cầu đạt: ${result.passPercentage || quiz.pass_percentage}%)`}
@@ -960,7 +960,7 @@ export default function QuizTakePage() {
               ) : result && (q.explanation || rev?.explanation) ? (
                 <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 space-y-1">
                   <span className="font-bold text-slate-900 flex items-center gap-1.5">
-                    💡 Giải thích chi tiết:
+                    Giải thích
                   </span>
                   <p className="leading-relaxed text-slate-600">{q.explanation || rev?.explanation}</p>
                 </div>
