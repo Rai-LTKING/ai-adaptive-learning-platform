@@ -75,3 +75,7 @@ Khóa học `BookOpen` · Bài học `PlayCircle` · Tài liệu `FileText` · B
 | Alert web nút "Đồng ý" | "Đóng" |
 | "Bạn có chắc chắn muốn xóa…?" | "Xóa “Tên bài”?" + 1 câu hệ quả |
 | Hộp ℹ️ 40 từ định dạng MSSV | ⓘ cạnh ô MSSV |
+
+## Tài khoản demo trên web
+
+Trang đăng nhập web chỉ hiện menu "Tài khoản demo" khi `NEXT_PUBLIC_DEMO=1` hoặc khi chạy `next dev`. Bản build để chấm đồ án cần đặt biến này trong môi trường của `apps/web` (ví dụ `NEXT_PUBLIC_DEMO=1 npm run build --workspace=apps/web`). Mobile vẫn hiện danh sách tài khoản mẫu như trước.

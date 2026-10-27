@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ArrowDown, ArrowUp, Check, UploadCloud } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Star, UploadCloud } from 'lucide-react';
 import { uploadFileApi } from '../lib/api';
 import { notify } from '../lib/notify';
 
@@ -81,7 +81,7 @@ export default function QuestionResponseInput({ question, value, onChange, disab
 
   if (type === 'RATING') {
     const min = Number(config.min ?? 1); const max = Number(config.max ?? 5);
-    return <div className="flex gap-2 flex-wrap">{Array.from({ length: max - min + 1 }, (_, index) => min + index).map((rating) => <button key={rating} type="button" disabled={disabled} onClick={() => onChange({ value: rating })} className={`w-12 h-12 rounded-xl border font-bold ${value?.value === rating ? 'bg-amber-400 border-amber-500' : 'bg-white border-slate-200'}`}>{rating} ★</button>)}</div>;
+    return <div className="flex gap-2 flex-wrap">{Array.from({ length: max - min + 1 }, (_, index) => min + index).map((rating) => <button key={rating} type="button" disabled={disabled} onClick={() => onChange({ value: rating })} className={`w-12 h-12 rounded-xl border font-bold ${value?.value === rating ? 'bg-amber-400 border-amber-500' : 'bg-white border-slate-200'}`}><span className="inline-flex items-center gap-0.5">{rating}<Star className="w-3.5 h-3.5" aria-hidden /></span></button>)}</div>;
   }
 
   if (type === 'LIKERT') {
