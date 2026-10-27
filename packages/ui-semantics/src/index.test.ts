@@ -18,7 +18,9 @@ import {
   dueLabel,
   dueUrgency,
   integrityRuleText,
+  isStrongPassword,
   notificationMeta,
+  passwordRules,
   riskMeta,
   roleMeta,
   videoRuleText,
@@ -103,4 +105,12 @@ test('rule texts stay short', () => {
   assert.ok(integrityRuleText(3).split(/\s+/).length <= 16);
   assert.match(integrityRuleText(0, 'app'), /^Rời ứng dụng/);
   assert.equal(videoRuleText(50), 'Không tua vượt · xem ≥50%');
+});
+
+test('password rules match the lms-api strong password regex', () => {
+  const strong = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\|,.<>\/?]).{8,}$/;
+  for (const sample of ['Sinhvien@123456', 'abc', 'ABCDEFGH1!', 'Abcdefg1', 'Abc!1234', 'Abc 1234!x']) {
+    assert.equal(isStrongPassword(sample), strong.test(sample), sample);
+  }
+  assert.equal(passwordRules('a').length, 5);
 });

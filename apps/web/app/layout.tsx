@@ -6,6 +6,7 @@ import FloatingChatBubble from '../components/FloatingChatBubble';
 import { AuthProvider } from '../lib/auth-context';
 import { ModalProvider } from '../lib/modal-context';
 import { SocketProvider } from '../lib/socket-context';
+import { ToastProvider } from '../components/ui/Toast';
 
 import Footer from '../components/Footer';
 
@@ -28,11 +29,13 @@ export default function RootLayout({
         <AuthProvider>
           <SocketProvider>
             <ModalProvider>
-              <Navbar />
-              <ActiveQuizResumePopup />
-              <main className="flex-1 flex flex-col">{children}</main>
-              <FloatingChatBubble />
-              <Footer />
+              <ToastProvider>
+                <Navbar />
+                <ActiveQuizResumePopup />
+                <main className="flex-1 flex flex-col">{children}</main>
+                <FloatingChatBubble />
+                <Footer />
+              </ToastProvider>
             </ModalProvider>
           </SocketProvider>
         </AuthProvider>

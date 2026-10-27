@@ -362,3 +362,28 @@ export const TONE_HEX: Record<Tone, { solid: string; soft: string }> = {
   danger: { solid: '#DC2626', soft: '#FEF2F2' },
   neutral: { solid: '#64748B', soft: '#F1F5F9' },
 };
+
+// ---------- Mật khẩu ----------
+
+export interface PasswordRule {
+  id: 'length' | 'upper' | 'lower' | 'digit' | 'special';
+  label: string;
+  ok: boolean;
+}
+
+const PASSWORD_SPECIAL = /[!@#$%^&*()_+\-=[\]{};':"\|,.<>/?]/;
+
+/** Khớp `strongPasswordRegex` của lms-api; web và mobile hiển thị cùng danh sách. */
+export function passwordRules(password: string): PasswordRule[] {
+  return [
+    { id: 'length', label: 'Ít nhất 8 ký tự', ok: password.length >= 8 },
+    { id: 'upper', label: 'Có chữ hoa (A–Z)', ok: /[A-Z]/.test(password) },
+    { id: 'lower', label: 'Có chữ thường (a–z)', ok: /[a-z]/.test(password) },
+    { id: 'digit', label: 'Có chữ số (0–9)', ok: /\d/.test(password) },
+    { id: 'special', label: 'Có ký tự đặc biệt (!@#…)', ok: PASSWORD_SPECIAL.test(password) },
+  ];
+}
+
+export function isStrongPassword(password: string): boolean {
+  return passwordRules(password).every((rule) => rule.ok);
+}

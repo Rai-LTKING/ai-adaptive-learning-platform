@@ -1,26 +1,8 @@
 /** Kiểm tra dữ liệu nhập phía client — khớp quy tắc của lms-api để báo lỗi sớm. */
 
-export interface PasswordRule {
-  id: 'length' | 'upper' | 'lower' | 'digit' | 'special';
-  label: string;
-  ok: boolean;
-}
+import { isStrongPassword, passwordRules, type PasswordRule } from '@khoaluanlms/ui-semantics';
 
-const SPECIAL = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/;
-
-export function passwordRules(password: string): PasswordRule[] {
-  return [
-    { id: 'length', label: 'Ít nhất 8 ký tự', ok: password.length >= 8 },
-    { id: 'upper', label: 'Có chữ hoa (A–Z)', ok: /[A-Z]/.test(password) },
-    { id: 'lower', label: 'Có chữ thường (a–z)', ok: /[a-z]/.test(password) },
-    { id: 'digit', label: 'Có chữ số (0–9)', ok: /\d/.test(password) },
-    { id: 'special', label: 'Có ký tự đặc biệt (!@#…)', ok: SPECIAL.test(password) },
-  ];
-}
-
-export function isStrongPassword(password: string): boolean {
-  return passwordRules(password).every((rule) => rule.ok);
-}
+export { isStrongPassword, passwordRules, type PasswordRule };
 
 /** 0..4 để vẽ thanh độ mạnh. */
 export function passwordStrength(password: string): number {
