@@ -542,7 +542,7 @@ export default function LessonModal({
                   <input
                     type="text"
                     required
-                    placeholder="VD: Bài 01: Giới thiệu kiến trúc Clean Architecture & Domain-Driven Design"
+                    placeholder="VD: Bài 1 — Giới thiệu"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm font-bold bg-white"
@@ -581,7 +581,7 @@ export default function LessonModal({
                   Tóm tắt bài học (Tùy chọn, hiển thị cho sinh viên)
                 </label>
                 <textarea
-                  placeholder="Tóm tắt mục tiêu và ý chính của bài học. Có thể dùng gạch đầu dòng '- '..."
+                  placeholder="Ý chính của bài"
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
                   rows={summary.includes('\n') ? 5 : 2}
@@ -598,7 +598,7 @@ export default function LessonModal({
                 <div className="flex items-center justify-between">
                   <label className="font-bold text-slate-800 text-xs flex items-center gap-2">
                     <BookOpen className="w-4 h-4 text-brand-600" />
-                    <span>Nội dung chi tiết & Giáo trình bài học (Word Rich Text Editor)</span>
+                    <span>Nội dung bài học</span>
                   </label>
                   <span className="text-xs text-slate-500 font-medium hidden sm:inline">
                     Được hiển thị trực tiếp cho học viên trong lớp học trực tuyến
@@ -608,7 +608,7 @@ export default function LessonModal({
                 <RichTextEditor
                   value={content}
                   onChange={setContent}
-                  placeholder="Bắt đầu soạn thảo nội dung giáo án tại đây. Bạn có thể chèn tiêu đề H1/H2, bảng so sánh, hộp lưu ý ghi chú, khối mã nguồn code, hình ảnh hoặc danh sách..."
+                  placeholder="Soạn nội dung bài học"
                   minHeight="340px"
                 />
               </div>
@@ -681,7 +681,7 @@ export default function LessonModal({
                     </label>
                     <input
                       type="url"
-                      placeholder="https://www.youtube.com/watch?v=... hoặc link trực tiếp tới tệp .mp4"
+                      placeholder="https://youtube.com/… hoặc .mp4"
                       value={videoUrl}
                       onChange={(e) => setVideoUrl(e.target.value)}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs"
@@ -790,7 +790,7 @@ export default function LessonModal({
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3 text-xs">
                 <div className="flex items-center gap-2 text-slate-800 font-bold">
                   <Settings className="w-4 h-4 text-slate-500" />
-                  <span>Quyền truy cập & Hiển thị</span>
+                  <span>Hiển thị</span>
                 </div>
                 <div className="space-y-2">
                   <label className="flex items-start gap-2.5 cursor-pointer select-none">
@@ -820,7 +820,7 @@ export default function LessonModal({
               <div className="p-4 rounded-2xl bg-brand-50/70 border border-brand-200/80 text-xs text-brand-900 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Eye className="w-4 h-4 text-brand-600 shrink-0" />
-                  <span>Giao diện mô phỏng phòng học trực tuyến của sinh viên</span>
+                  <span>Xem như sinh viên</span>
                 </div>
                 <span className="font-bold text-brand-700 text-xs px-2.5 py-0.5 rounded-full bg-white border border-brand-200">
                   Bài số {orderIndex}

@@ -81,7 +81,7 @@ export default function LessonTopicPicker({ courseId, lessonId, value, onChange 
       <div className="flex items-center justify-between gap-2">
         <label className="font-bold text-slate-700 text-xs flex items-center gap-1.5">
           <Tags className="w-3.5 h-3.5 text-brand-600" /> Chủ đề kiến thức
-          <span className="font-normal text-slate-500">— dùng để tính mức thành thạo và gợi ý ôn tập</span>
+          <span className="font-normal text-slate-500"></span>
         </label>
         {lessonId && topics.length > 0 && (
           <button type="button" onClick={() => void suggest()} disabled={busy !== null} className="text-xs font-bold text-brand-700 hover:underline inline-flex items-center gap-1 disabled:opacity-50">
@@ -90,7 +90,7 @@ export default function LessonTopicPicker({ courseId, lessonId, value, onChange 
         )}
       </div>
       <div className="flex flex-wrap gap-1.5">
-        {topics.length === 0 && <span className="text-xs text-slate-500">Khóa chưa có chủ đề. Tạo chủ đề đầu tiên bên dưới.</span>}
+        {topics.length === 0 && <span className="text-xs text-slate-500">Chưa có chủ đề.</span>}
         {topics.map((topic) => {
           const on = selected.has(topic.id);
           return (
@@ -118,7 +118,7 @@ export default function LessonTopicPicker({ courseId, lessonId, value, onChange 
               void create();
             }
           }}
-          placeholder="Thêm chủ đề mới, ví dụ: Chuẩn hóa dữ liệu"
+          placeholder="Thêm chủ đề"
           className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20"
         />
         <button type="button" onClick={() => void create()} disabled={busy !== null || newName.trim().length < 2} className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40">

@@ -99,8 +99,7 @@ export default function EditCourseModal({
               <BookOpen className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">Chỉnh Sửa Thông Tin Khóa Học</h3>
-              <p className="text-xs text-slate-500">Cập nhật giáo trình, thời gian và thông tin tổng quan</p>
+              <h3 className="text-base font-bold text-slate-900">Sửa khóa học</h3>
             </div>
           </div>
           <button
@@ -132,7 +131,7 @@ export default function EditCourseModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-bold text-slate-700 mb-1.5">Mã học phần / Môn học</label>
+              <label className="block font-bold text-slate-700 mb-1.5">Mã học phần</label>
               <input
                 type="text"
                 placeholder="VD: INT3306"
@@ -149,9 +148,9 @@ export default function EditCourseModal({
                 onChange={e => setLevel(e.target.value as any)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
               >
-                <option value="BEGINNER">Cơ bản (Beginner)</option>
-                <option value="INTERMEDIATE">Trung cấp (Intermediate)</option>
-                <option value="ADVANCED">Nâng cao (Advanced)</option>
+                <option value="BEGINNER">Cơ bản</option>
+                <option value="INTERMEDIATE">Trung cấp</option>
+                <option value="ADVANCED">Nâng cao</option>
               </select>
             </div>
           </div>
@@ -184,7 +183,7 @@ export default function EditCourseModal({
               rows={4}
               value={description}
               onChange={e => setDescription(e.target.value)}
-              placeholder="Giới thiệu mục tiêu môn học, đề cương và chuẩn đầu ra..."
+              placeholder="Mục tiêu và chuẩn đầu ra"
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 leading-relaxed"
             />
           </div>
@@ -196,7 +195,7 @@ export default function EditCourseModal({
               folder="courses"
               value={thumbnailUrl}
               onChange={setThumbnailUrl}
-              placeholder="Nhập đường dẫn ảnh hoặc bấm tải ảnh lên..."
+              placeholder="https://…"
             />
           </div>
 

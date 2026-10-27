@@ -143,7 +143,6 @@ export default function AddMaterialModal({
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900">Thêm Tài Liệu Môn Học</h3>
-              <p className="text-xs text-slate-500">Tải lên slide, giáo trình PDF hoặc mã nguồn mẫu</p>
             </div>
           </div>
           <button
@@ -186,11 +185,11 @@ export default function AddMaterialModal({
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           <div>
-            <label className="block font-bold text-slate-700 mb-1.5">Tên tài liệu / Tiêu đề *</label>
+            <label className="block font-bold text-slate-700 mb-1.5">Tên tài liệu *</label>
             <input
               type="text"
               required
-              placeholder="VD: Slide Bài Giảng Tuần 01 - Tổng Quan Hệ Thống"
+              placeholder="VD: Slide tuần 1"
               value={fileName}
               onChange={e => setFileName(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
@@ -198,7 +197,7 @@ export default function AddMaterialModal({
           </div>
 
           {lessons.length > 0 && (
-            <LessonPicker lessons={lessons} value={lessonId} onChange={setLessonId} hint="Gắn vào bài học để sinh viên thấy ngay trong bài; để trống nếu dùng chung cho cả khóa." />
+            <LessonPicker lessons={lessons} value={lessonId} onChange={setLessonId} />
           )}
 
           <div>
@@ -210,15 +209,15 @@ export default function AddMaterialModal({
             >
               <option value="pdf">Tài liệu PDF (.pdf)</option>
               <option value="slide">Slide thuyết trình (.pptx, .pdf)</option>
-              <option value="doc">Tài liệu văn bản (.docx, .txt)</option>
-              <option value="source_code">Mã nguồn / Project mẫu (.zip, .rar)</option>
+              <option value="doc">Văn bản (.docx, .txt)</option>
+              <option value="source_code">Mã nguồn (.zip, .rar)</option>
               <option value="other">Tài liệu khác</option>
             </select>
           </div>
 
           {mode === 'upload' ? (
             <div>
-              <label className="block font-bold text-slate-700 mb-1.5">Chọn tệp tài liệu từ thiết bị *</label>
+              <label className="block font-bold text-slate-700 mb-1.5">Tệp *</label>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -240,14 +239,14 @@ export default function AddMaterialModal({
                 {isUploading ? (
                   <div className="flex flex-col items-center justify-center gap-2 text-brand-600">
                     <Loader2 className="w-6 h-6 animate-spin" />
-                    <span className="font-semibold text-xs">Đang tải tệp lên máy chủ...</span>
+                    <span className="font-semibold text-xs">Đang tải lên…</span>
                   </div>
                 ) : fileUrl ? (
                   <div className="flex flex-col items-center justify-center gap-1.5 text-emerald-600">
                     <CheckCircle2 className="w-7 h-7" />
-                    <span className="font-bold text-xs">Đã tải tệp lên thành công!</span>
+                    <span className="font-bold text-xs">Đã tải lên</span>
                     <span className="text-xs text-slate-500 font-mono truncate max-w-xs">{fileUrl}</span>
-                    <span className="text-xs text-brand-600 underline mt-1">Bấm hoặc kéo thả để đổi tệp khác</span>
+                    <span className="text-xs text-brand-600 underline mt-1">Chọn tệp khác</span>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center justify-center gap-1.5 text-slate-500">
@@ -266,7 +265,7 @@ export default function AddMaterialModal({
             </div>
           ) : (
             <div>
-              <label className="block font-bold text-slate-700 mb-1.5">Liên kết tệp trực tiếp (Google Drive / GitHub / URL) *</label>
+              <label className="block font-bold text-slate-700 mb-1.5">Liên kết *</label>
               <input
                 type="url"
                 required

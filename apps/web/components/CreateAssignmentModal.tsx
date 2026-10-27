@@ -1,6 +1,16 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import { ASSESSMENT_META, ASSESSMENT_ORDER } from '@khoaluanlms/ui-semantics';
+import { InfoTip } from './ui';
+import { toLocalInput } from '../lib/datetime';
+
+function defaultDueInput(): string {
+  const due = new Date();
+  due.setDate(due.getDate() + 7);
+  due.setHours(23, 59, 0, 0);
+  return toLocalInput(due);
+}
 import { safeHref } from '../lib/safe-href';
 import { localNowInput } from '../lib/datetime';
 import {
@@ -48,7 +58,8 @@ export default function CreateAssignmentModal({
   const [description, setDescription] = useState('');
   const [assignmentType, setAssignmentType] = useState<AssignmentType>('REGULAR');
   const [maxScore, setMaxScore] = useState(10);
-  const [dueDate, setDueDate] = useState('');
+  // Mặc định: tuần sau, 23:59.
+  const [dueDate, setDueDate] = useState(() => defaultDueInput());
   const [lessonId, setLessonId] = useState<string | null>(defaultLessonId);
 
   // Attachment upload states
@@ -125,7 +136,7 @@ export default function CreateAssignmentModal({
       setDescription('');
       setAssignmentType('REGULAR');
       setMaxScore(10);
-      setDueDate('');
+      setDueDate(defaultDueInput());
       setAttachmentUrl('');
       setAttachmentName('');
       setError(null);
@@ -287,8 +298,7 @@ export default function CreateAssignmentModal({
               <FileText className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">Giao Bài Tập & Tạo Cột Điểm Mới</h3>
-              <p className="text-xs text-slate-500">Tự động thiết lập hạn nộp trên Lịch học và đồng bộ vào Sổ điểm</p>
+              <h3 className="text-base font-bold text-slate-900">Giao bài tập</h3>
             </div>
           </div>
           <button
@@ -339,7 +349,7 @@ export default function CreateAssignmentModal({
             <input
               type="text"
               required
-              placeholder="VD: Bài tập 02: Xây Dựng API Gateway & Xác Thực JWT"
+              placeholder="VD: Bài tập 2 — API Gateway"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs"
@@ -347,116 +357,31 @@ export default function CreateAssignmentModal({
           </div>
 
           {lessons.length > 0 && (
-            <LessonPicker lessons={lessons} value={lessonId} onChange={setLessonId} hint="Gắn vào bài học để sinh viên thấy ngay trong bài; để trống nếu dùng chung cho cả khóa." />
+            <LessonPicker lessons={lessons} value={lessonId} onChange={setLessonId} />
           )}
 
           {/* Classification & Weight Selector (Matching Quiz) */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block font-bold text-slate-700">
-                Phân loại bài tập & Trọng số tính điểm *
-              </label>
-              <span className="text-xs text-slate-500 font-medium">
-                Tự động gán vào Sổ điểm môn học
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {/* Option 1: Practice */}
-              <button
-                type="button"
-                onClick={() => setAssignmentType('PRACTICE')}
-                className={`p-3 rounded-2xl border text-left transition-all ${
-                  assignmentType === 'PRACTICE'
-                    ? 'border-emerald-500 bg-emerald-50/70 text-emerald-900 ring-2 ring-emerald-500/20 shadow-xs'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-xs flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    Ôn tập kiến thức
-                  </span>
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                    0% Điểm
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  Luyện tập củng cố kiến thức, không tính vào điểm tổng kết môn học.
-                </p>
-              </button>
-
-              {/* Option 2: Regular */}
-              <button
-                type="button"
-                onClick={() => setAssignmentType('REGULAR')}
-                className={`p-3 rounded-2xl border text-left transition-all ${
-                  assignmentType === 'REGULAR'
-                    ? 'border-blue-500 bg-blue-50/70 text-blue-900 ring-2 ring-blue-500/20 shadow-xs'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-xs flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-blue-500" />
-                    Điểm thường kỳ
-                  </span>
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
-                    20% Điểm
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  Lấy điểm trung bình các bài tập thường kỳ (chiếm 20% điểm môn học).
-                </p>
-              </button>
-
-              {/* Option 3: Midterm */}
-              <button
-                type="button"
-                onClick={() => setAssignmentType('MIDTERM')}
-                className={`p-3 rounded-2xl border text-left transition-all ${
-                  assignmentType === 'MIDTERM'
-                    ? 'border-purple-500 bg-purple-50/70 text-purple-900 ring-2 ring-purple-500/20 shadow-xs'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-xs flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-purple-500" />
-                    Điểm giữa kỳ
-                  </span>
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">
-                    30% Điểm
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  Bài tập lớn hoặc đồ án giữa kỳ (chiếm 30% điểm môn học).
-                </p>
-              </button>
-
-              {/* Option 4: Final */}
-              <button
-                type="button"
-                onClick={() => setAssignmentType('FINAL')}
-                className={`p-3 rounded-2xl border text-left transition-all ${
-                  assignmentType === 'FINAL'
-                    ? 'border-rose-500 bg-rose-50/70 text-rose-900 ring-2 ring-rose-500/20 shadow-xs'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-xs flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-rose-500" />
-                    Điểm cuối kỳ
-                  </span>
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">
-                    50% Điểm
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  Đồ án tốt nghiệp / Báo cáo kết thúc học phần (chiếm 50% điểm môn học).
-                </p>
-              </button>
+            <span className="mb-1.5 flex items-center gap-1.5 font-bold text-slate-700">
+              Loại
+              <InfoTip label="Trọng số">Thường kỳ 20% (trung bình các bài), Giữa kỳ 30%, Cuối kỳ 50% điểm học phần. Ôn tập không tính điểm. Cột điểm được tạo tự động.</InfoTip>
+            </span>
+            <div role="radiogroup" aria-label="Loại bài tập" className="inline-flex flex-wrap gap-1 rounded-chip bg-slate-100 p-1">
+              {ASSESSMENT_ORDER.map((kind) => {
+                const active = assignmentType === kind;
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setAssignmentType(kind)}
+                    className={`rounded-control px-3 py-1.5 text-xs font-semibold transition-colors ${active ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+                  >
+                    {ASSESSMENT_META[kind].label} <span className="text-slate-500">{ASSESSMENT_META[kind].weight}%</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -501,7 +426,7 @@ export default function CreateAssignmentModal({
             </label>
             <textarea
               rows={3}
-              placeholder="Nhập yêu cầu, hướng dẫn nộp bài hoặc các tiêu chí chấm điểm..."
+              placeholder="Yêu cầu và tiêu chí chấm"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs leading-relaxed"
@@ -583,7 +508,7 @@ export default function CreateAssignmentModal({
                 {uploadingAttachment ? (
                   <>
                     <Loader2 className="w-6 h-6 text-brand-600 animate-spin" />
-                    <span className="font-bold text-brand-700 text-xs">Đang tải tài liệu lên Cloudinary...</span>
+                    <span className="font-bold text-brand-700 text-xs">Đang tải lên…</span>
                   </>
                 ) : (
                   <>
@@ -595,7 +520,7 @@ export default function CreateAssignmentModal({
                     <span className="font-bold text-slate-700 text-xs">
                       {isDraggingAttachment ? 'Thả file đề bài vào đây ngay...' : 'Đính kèm file đề bài (PDF, DOCX, ZIP...)'}
                     </span>
-                    <span className="text-xs text-slate-500">Bấm hoặc kéo thả tệp vào đây (Tối đa 50MB)</span>
+                    <span className="text-xs text-slate-500">Chọn hoặc kéo thả tệp · tối đa 50MB</span>
                   </>
                 )}
               </div>
@@ -632,7 +557,7 @@ export default function CreateAssignmentModal({
                   Đang tạo và đồng bộ...
                 </>
               ) : (
-                'Giao Bài Tập & Đồng Bộ Sổ Điểm'
+                'Giao bài'
               )}
             </button>
           </div>
