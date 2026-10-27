@@ -1,0 +1,169 @@
+/**
+ * Test route lms-api trên database thật (chỉ database tên kết thúc `_test`, đã seed bằng `node scripts/test-stack.mjs up`).
+ * Chạy: npm run test:routes --workspace=services/lms-api. Với database khác (vd. lms_db khi chạy cổng kiểm tra chung)
+ * các test được bỏ qua, không bao giờ ghi vào dữ liệu thật.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { AddressInfo } from 'node:net';
+import type { Server } from 'node:http';
+import jwt from 'jsonwebtoken';
+
+process.env.QUERY_STATS = '1';
+process.env.NODE_ENV = 'test';
+
+function databaseName(): string {
+  try {
+    return new URL(process.env.DATABASE_URL ?? '').pathname.replace(/^\//, '');
+  } catch {
+    return '';
+  }
+}
+
+let base = '';
+let server: Server | null = null;
+let queries: () => number = () => 0;
+let skip: string | false = 'chưa khởi tạo';
+
+async function call(method: string, path: string, { token, body }: { token?: string; body?: unknown } = {}) {
+  const res = await fetch(`${base}${path}`, {
+    method,
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  return { status: res.status, json: text ? JSON.parse(text) : null, headers: res.headers };
+}
+
+async function login(identifier: string, password: string) {
+  const res = await call('POST', '/api/auth/login', { body: { identifier, password } });
+  assert.equal(res.status, 200, `login ${identifier}: ${JSON.stringify(res.json)}`);
+  return res.json;
+}
+
+test.before(async () => {
+  // app.ts nạp .env trước khi đọc DATABASE_URL, nên kiểm tra tên database sau khi import.
+  const { createApp } = await import('./app');
+  const name = databaseName();
+  skip = name.endsWith('_test') ? false : `cần DATABASE_URL trỏ tới database *_test (hiện: ${name || 'chưa đặt'})`;
+  if (skip) return;
+  const { queryStats } = await import('./prisma');
+  queries = () => queryStats.count;
+  server = createApp().listen(0);
+  await new Promise((resolve) => server!.once('listening', resolve));
+  base = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
+});
+
+test.after(async () => {
+  // Đóng mọi kết nối mà các route đã mở (RabbitMQ sự kiện học tập, Redis bridge, Prisma) để tiến trình test tự thoát.
+  const [{ prisma }, { closeLearningEvents }, { closeRealtimeBridge }] = await Promise.all([import('./prisma'), import('./services/learning-events.service'), import('./services/realtime-bridge.service')]);
+  if (server) {
+    server.closeAllConnections();
+    await new Promise((resolve) => server!.close(resolve));
+  }
+  await Promise.all([closeLearningEvents(), closeRealtimeBridge(), prisma.$disconnect()]);
+});
+
+function guarded(name: string, fn: () => Promise<void>) {
+  test(name, async (t) => {
+    if (skip) return t.skip(skip);
+    await fn();
+  });
+}
+
+guarded('draft course listings need staff rights; bad status is 400', async () => {
+  assert.equal((await call('GET', '/api/courses?status=DRAFT')).status, 401);
+  const student = await login('22692271', 'Sinhvien@123456');
+  assert.equal((await call('GET', '/api/courses?status=DRAFT', { token: student.data.accessToken })).status, 403);
+  const admin = await login('admin@lms.edu.vn', 'Admin@123456');
+  assert.equal((await call('GET', '/api/courses?status=DRAFT', { token: admin.data.accessToken })).status, 200);
+  assert.equal((await call('GET', '/api/courses?status=NOPE', { token: admin.data.accessToken })).status, 400);
+  const pub = await call('GET', '/api/courses');
+  assert.equal(pub.status, 200);
+  assert.ok(pub.json.data.courses.every((c: { status: string; is_private: boolean }) => c.status === 'PUBLISHED' && !c.is_private));
+});
+
+guarded('first-login temp token cannot be used as a session', async () => {
+  const res = await login('22692272', '123456789');
+  assert.equal(res.requireFirstLoginSetup, true);
+  assert.equal((await call('GET', '/api/auth/me', { token: res.tempToken })).status, 403);
+});
+
+guarded('refresh rotates the refresh token, me returns the full profile without the hash', async () => {
+  const student = await login('22692271', 'Sinhvien@123456');
+  const refreshed = await call('POST', '/api/auth/refresh', { body: { refreshToken: student.data.refreshToken } });
+  assert.equal(refreshed.status, 200);
+  assert.ok(refreshed.json.data.accessToken && refreshed.json.data.refreshToken);
+  const me = await call('GET', '/api/auth/me', { token: refreshed.json.data.accessToken });
+  assert.equal(me.status, 200);
+  assert.ok('phone' in me.json.data.user && 'student' in me.json.data.user);
+  assert.equal('password_hash' in me.json.data.user, false);
+});
+
+guarded('calendar events keep their shape with a bounded number of SQL statements', async () => {
+  const student = await login('22692271', 'Sinhvien@123456');
+  const now = new Date();
+  const before = queries();
+  const res = await call('GET', `/api/calendar/events?month=${now.getMonth() + 1}&year=${now.getFullYear()}`, { token: student.data.accessToken });
+  const used = queries() - before;
+  assert.equal(res.status, 200);
+  assert.ok(Array.isArray(res.json.data.events));
+  for (const event of res.json.data.events) {
+    assert.ok('course_title' in event && 'start_time' in event && 'event_type' in event, JSON.stringify(event).slice(0, 200));
+    // Hạn nộp sinh ra từ bài tập luôn kèm trạng thái nộp của người xem (gộp truy vấn, không còn N+1).
+    if (String(event.id).startsWith('asgn_')) assert.ok('submission_status' in event.metadata, JSON.stringify(event.metadata));
+  }
+  assert.ok(used <= 12, `calendar ran ${used} SQL statements`);
+});
+
+guarded('PUT /courses/:id returns 400 VALIDATION_ERROR for bad input', async () => {
+  const instructor = await login('giangvien@lms.edu.vn', 'Giangvien@123456');
+  const mine = await call('GET', '/api/courses/instructor/my-created', { token: instructor.data.accessToken });
+  const courseId = mine.json.data.courses[0].id;
+  const res = await call('PUT', `/api/courses/${courseId}`, { token: instructor.data.accessToken, body: { title: 'x' } });
+  assert.equal(res.status, 400);
+  assert.equal(res.json.code, 'VALIDATION_ERROR');
+});
+
+guarded('grading queue is staff-only and consistent with per-course counts', async () => {
+  const instructor = await login('giangvien@lms.edu.vn', 'Giangvien@123456');
+  const student = await login('22692271', 'Sinhvien@123456');
+  assert.equal((await call('GET', '/api/grading/queue', { token: student.data.accessToken })).status, 403);
+  const queue = await call('GET', '/api/grading/queue', { token: instructor.data.accessToken });
+  assert.equal(queue.status, 200);
+  let pending = 0;
+  for (const course of queue.json.data.courses) {
+    const list = await call('GET', `/api/courses/${course.id}/assignments`, { token: instructor.data.accessToken });
+    pending += list.json.data.assignments.reduce((sum: number, a: { pending_count: number }) => sum + a.pending_count, 0);
+  }
+  assert.equal(queue.json.data.totals.assignments, pending);
+});
+
+guarded('notifications: unread-count matches the list, limit is capped, cursor pages', async () => {
+  const student = await login('22692271', 'Sinhvien@123456');
+  const token = student.data.accessToken;
+  const count = await call('GET', '/api/notifications/unread-count', { token });
+  const list = await call('GET', '/api/notifications?limit=100000', { token });
+  assert.equal(count.json.data.unreadCount, list.json.data.unreadCount);
+  assert.ok(list.json.data.notifications.length <= 100);
+  const first = await call('GET', '/api/notifications?limit=1', { token });
+  const last = first.json.data.notifications.at(-1);
+  if (last) {
+    const next = await call('GET', `/api/notifications?limit=1&before=${encodeURIComponent(last.created_at)}&before_id=${last.id}`, { token });
+    assert.notEqual(next.json.data.notifications[0]?.id, last.id);
+  }
+});
+
+guarded('large JSON responses get an ETag and conditional GETs return 304', async () => {
+  const res = await fetch(`${base}/api/courses`, { headers: { 'Accept-Encoding': 'gzip' } });
+  const etag = res.headers.get('etag');
+  await res.arrayBuffer();
+  assert.ok(etag);
+  const again = await fetch(`${base}/api/courses`, { headers: { 'If-None-Match': etag! } });
+  assert.equal(again.status, 304);
+});
+
+guarded('tokens signed with the wrong secret are rejected', async () => {
+  const forged = jwt.sign({ id: 'someone' }, 'not-the-secret');
+  assert.equal((await call('GET', '/api/auth/me', { token: forged })).status, 403);
+});

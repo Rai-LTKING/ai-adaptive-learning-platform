@@ -52,3 +52,10 @@ export function publishToUser(userId: string, event: string, data: unknown): Pro
 export function publishToCourseStaff(courseId: string, event: string, data: unknown): Promise<void> {
   return publishRealtime(`course:${courseId}:staff`, event, data);
 }
+
+/** Đóng kết nối Redis của bridge (tắt service / kết thúc test). */
+export async function closeRealtimeBridge(): Promise<void> {
+  const client = bridgeClient;
+  bridgeClient = null;
+  if (client) await client.quit().catch(() => client.disconnect());
+}

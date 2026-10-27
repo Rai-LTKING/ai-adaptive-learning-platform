@@ -62,3 +62,9 @@ export async function isFirstWithin(key: string, ttlSeconds: number): Promise<bo
     return true;
   }
 }
+
+/** Đóng kết nối RabbitMQ (tắt service / kết thúc test). */
+export async function closeLearningEvents(): Promise<void> {
+  await publisher?.close();
+  publisher = null;
+}
