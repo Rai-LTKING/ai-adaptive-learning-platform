@@ -167,3 +167,14 @@ guarded('tokens signed with the wrong secret are rejected', async () => {
   const forged = jwt.sign({ id: 'someone' }, 'not-the-secret');
   assert.equal((await call('GET', '/api/auth/me', { token: forged })).status, 403);
 });
+
+guarded('download proxy needs a session and only serves our Cloudinary files', async () => {
+  const target = encodeURIComponent('http://127.0.0.1:4000/api/health');
+  assert.equal((await call('GET', `/api/upload/download?url=${target}`)).status, 401);
+  const student = await login('22692271', 'Sinhvien@123456');
+  const res = await call('GET', `/api/upload/download?url=${target}`, { token: student.data.accessToken });
+  assert.equal(res.status, 400);
+  assert.equal(res.json.code, 'DOWNLOAD_URL_NOT_ALLOWED');
+  const metadata = encodeURIComponent('http://169.254.169.254/latest/meta-data');
+  assert.equal((await call('GET', `/api/upload/download?url=${metadata}`, { token: student.data.accessToken })).status, 400);
+});

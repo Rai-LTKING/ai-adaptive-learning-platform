@@ -174,6 +174,34 @@ export async function downloadQuizXmlApi(quizId: string, kind: 'blueprint' | 'pa
   return response.blob();
 }
 
+/** Tải tệp đính kèm qua proxy có xác thực rồi lưu với tên gốc (link trần không gửi được token). */
+export async function downloadAttachmentApi(fileUrl: string, filename: string) {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
+  const query = new URLSearchParams({ url: fileUrl, filename });
+  const response = await fetch(`${API_BASE_URL}/upload/download?${query}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) {
+    let message = 'Không tải được tệp.';
+    try {
+      const data = await response.json();
+      message = data.message || message;
+    } catch {
+      // Proxy có thể trả lỗi không phải JSON.
+    }
+    throw new ApiError(message, response.status);
+  }
+  const blob = await response.blob();
+  const href = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = href;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
+}
+
 export const COLLAB_BASE_URL = process.env.NEXT_PUBLIC_COLLAB_URL || 'http://localhost:5002';
 
 export async function fetchCollabApi(endpoint: string, options: RequestInit = {}) {

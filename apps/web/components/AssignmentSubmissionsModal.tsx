@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 import { useModal } from '../lib/modal-context';
-import { fetchApi } from '../lib/api';
+import { downloadAttachmentApi, fetchApi } from '../lib/api';
 import { submissionTimeline } from '../lib/course-structure';
 import SubmissionTimelineInfo from './course/SubmissionTimelineInfo';
 
@@ -404,7 +404,6 @@ export default function AssignmentSubmissionsModal({
                               return 'Mở tệp đính kèm bài làm';
                             }
                           })();
-                          const downloadProxyUrl = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/upload/download?url=${encodeURIComponent(sub.file_url)}&filename=${encodeURIComponent(fileName)}`;
 
                           return (
                             <div className="flex items-center gap-2">
@@ -419,14 +418,14 @@ export default function AssignmentSubmissionsModal({
                                 <span className="truncate">{fileName || 'Mở tệp đính kèm'}</span>
                                 <ExternalLink className="w-3 h-3 shrink-0" />
                               </a>
-                              <a
-                                href={downloadProxyUrl}
-                                download={fileName}
+                              <button
+                                type="button"
+                                onClick={() => downloadAttachmentApi(sub.file_url!, fileName).catch((error) => showAlert(error instanceof Error ? error.message : 'Không tải được tệp.', 'error'))}
                                 className="text-slate-600 hover:text-slate-900 bg-slate-200/80 hover:bg-slate-300/80 px-2 py-0.5 rounded text-xs font-semibold transition-colors shrink-0"
                                 title={`Tải xuống ${fileName}`}
                               >
                                 Tải về
-                              </a>
+                              </button>
                             </div>
                           );
                         })()}

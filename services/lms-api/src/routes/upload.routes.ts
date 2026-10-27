@@ -3,6 +3,7 @@ import path from 'path';
 import multer from 'multer';
 import { CloudinaryService } from '../services/cloudinary.service';
 import { authenticateToken } from '../middlewares/auth.middleware';
+import { DOWNLOAD_TIMEOUT_MS, isAllowedDownloadUrl, MAX_DOWNLOAD_BYTES, safeDownloadName } from '../modules/upload/download-guard';
 
 export const uploadRouter = Router();
 
@@ -173,38 +174,56 @@ uploadRouter.post(
 
 /**
  * GET /api/upload/download
- * Safe download proxy that sets Content-Disposition headers with original filename & extension
+ * Tải tệp đính kèm (bài nộp, tài liệu) kèm tên gốc. Chỉ người đã đăng nhập, chỉ tệp nằm trong tài khoản
+ * Cloudinary của hệ thống, không theo chuyển hướng, có giới hạn thời gian và dung lượng.
  */
 uploadRouter.get(
   '/download',
+  authenticateToken,
   async (req: Request, res: Response) => {
+    const fileUrl = typeof req.query.url === 'string' ? req.query.url : '';
+    if (!fileUrl) {
+      return res.status(400).json({ success: false, message: 'Thiếu đường dẫn tệp (url)' });
+    }
+    if (!isAllowedDownloadUrl(fileUrl, process.env.CLOUDINARY_CLOUD_NAME ?? '')) {
+      return res.status(400).json({ success: false, code: 'DOWNLOAD_URL_NOT_ALLOWED', message: 'Chỉ tải được tệp lưu trên hệ thống.' });
+    }
+
     try {
-      const fileUrl = req.query.url as string;
-      const customFilename = req.query.filename as string;
-
-      if (!fileUrl) {
-        return res.status(400).json({ success: false, message: 'Thiếu đường dẫn tệp (url)' });
+      const response = await fetch(fileUrl, { redirect: 'manual', signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
+      if (!response.ok || !response.body) {
+        return res.status(502).json({ success: false, message: 'Không tải được tệp từ kho lưu trữ.' });
+      }
+      const declared = Number(response.headers.get('content-length') ?? 0);
+      if (declared > MAX_DOWNLOAD_BYTES) {
+        return res.status(413).json({ success: false, message: 'Tệp quá lớn để tải qua hệ thống.' });
       }
 
-      const response = await fetch(fileUrl);
-      if (!response.ok) {
-        return res.status(response.status).json({ success: false, message: 'Không thể tải tệp từ liên kết nguồn' });
-      }
-
-      let filename = customFilename;
-      if (!filename) {
-        const parsedUrl = new URL(fileUrl);
-        filename = path.basename(parsedUrl.pathname);
-      }
-
-      const contentType = response.headers.get('content-type') || 'application/octet-stream';
-      res.setHeader('Content-Type', contentType);
+      const filename = safeDownloadName(typeof req.query.filename === 'string' ? req.query.filename : undefined, fileUrl);
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"; filename*=UTF-8''${encodeURIComponent(filename)}`);
+      if (declared > 0) res.setHeader('Content-Length', String(declared));
 
-      const arrayBuffer = await response.arrayBuffer();
-      return res.send(Buffer.from(arrayBuffer));
-    } catch (error: any) {
-      return res.status(500).json({ success: false, message: error.message });
+      let received = 0;
+      const reader = response.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        received += value.byteLength;
+        if (received > MAX_DOWNLOAD_BYTES) {
+          await reader.cancel();
+          res.destroy();
+          return;
+        }
+        if (!res.write(value)) await new Promise((resolve) => res.once('drain', resolve));
+      }
+      return res.end();
+    } catch (error) {
+      console.error('Download proxy failed:', error);
+      if (res.headersSent) return res.destroy();
+      return res.status(502).json({ success: false, message: 'Không tải được tệp từ kho lưu trữ.' });
     }
   }
 );
