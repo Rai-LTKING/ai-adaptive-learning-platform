@@ -131,33 +131,28 @@ function bundleSize() {
   return { file, bytes: statSync(path.join(dir, file)).size };
 }
 
-/** Các request màn mobile bắn khi mở (giữ khớp với apps/mobile/src/app/...). */
+/**
+ * Các request màn mobile bắn khi mở (giữ khớp với apps/mobile/src/app/...). Bản trước tối ưu được ghi lại trong
+ * docs/perf/baseline.json (Tổng quan GV 2N+4 request, Chấm bài 1+N+số quiz, Home SV gọi phân tích từng khóa).
+ */
 const SCREENS = {
-  // (instructor)/(tabs)/index.tsx: overview + mỗi khóa (risk students + assignments) + activity + my-created + notifications
+  // (instructor)/(tabs)/index.tsx: overview + high-risk + grading/queue + activity + chuông (unread-count)
   instructorHome: (ins) => [
     ['analytics', '/api/analytics/instructor/overview', ins.token],
-    ...ins.courses.flatMap((c) => [
-      ['analytics', `/api/analytics/courses/${c.id}/students`, ins.token],
-      ['lms', `/api/courses/${c.id}/assignments`, ins.token],
-    ]),
+    ['analytics', '/api/analytics/instructor/high-risk?limit=3', ins.token],
+    ['lms', '/api/grading/queue', ins.token],
     ['analytics', `/api/analytics/courses/${ins.courses[0].id}/activity-feed?limit=20`, ins.token],
-    ['lms', '/api/courses/instructor/my-created', ins.token],
-    ['lms', '/api/notifications?limit=50', ins.token],
+    ['lms', '/api/notifications/unread-count', ins.token],
   ],
-  // (instructor)/(tabs)/grading.tsx chế độ Quiz: my-created + mỗi khóa (detail) + mỗi quiz (attempts/review)
-  instructorGradingQuizzes: (ins) => [
-    ['lms', '/api/courses/instructor/my-created', ins.token],
-    ...ins.courses.map((c) => ['lms', `/api/courses/${c.id}`, ins.token]),
-    ...ins.quizIds.map((id) => ['lms', `/api/quizzes/${id}/attempts/review`, ins.token]),
-  ],
-  // (student)/(tabs)/index.tsx: my-courses + recommendations + calendar + analytics/me + daily cho tối đa 4 khóa + notifications
+  // (instructor)/(tabs)/grading.tsx: một hàng đợi gộp cho cả bài tập và quiz
+  instructorGradingQuizzes: (ins) => [['lms', '/api/grading/queue', ins.token]],
+  // (student)/(tabs)/index.tsx: my-courses + recommendations + calendar + me/daily + chuông
   studentHome: (st) => [
     ['lms', '/api/enrollments/my-courses', st.token],
     ['ai', '/api/ai/recommendations?limit=10', st.token],
     ['lms', `/api/calendar/events?month=${new Date().getMonth() + 1}&year=${new Date().getFullYear()}`, st.token],
-    ['analytics', '/api/analytics/me', st.token],
-    ...st.courseIds.slice(0, 4).map((id) => ['analytics', `/api/analytics/me/courses/${id}`, st.token]),
-    ['lms', '/api/notifications?limit=50', st.token],
+    ['analytics', '/api/analytics/me/daily?days=14', st.token],
+    ['lms', '/api/notifications/unread-count', st.token],
   ],
 };
 

@@ -34,7 +34,8 @@
     "smoke:code-flow": "npm run build --workspace=services/lms-api && node scripts/smoke-code-grading-flow.mjs",
     "smoke:quiz-infra": "npm run smoke:postgres && npm run smoke:cloudinary",
     "stack:test": "node scripts/test-stack.mjs",
-    "perf:api": "node scripts/perf-baseline.mjs"
+    "perf:api": "node scripts/perf-baseline.mjs",
+    "e2e:mobile": "tsx scripts/e2e-mobile-flows.mjs"
   },
   "keywords": [
     "lms",
