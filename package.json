@@ -21,6 +21,8 @@
     "build": "npm run build --workspaces",
     "db:generate": "prisma generate --schema=./packages/database/prisma/schema.prisma",
     "db:push": "prisma db push --schema=./packages/database/prisma/schema.prisma",
+    "db:migrate:deploy": "prisma migrate deploy --schema=./packages/database/prisma/schema.prisma",
+    "db:drift": "node scripts/db-drift.mjs",
     "db:seed": "tsx ./packages/database/prisma/seed.ts",
     "db:studio": "prisma studio --schema=./packages/database/prisma/schema.prisma",
     "seed:sample": "node scripts/seed-sample-data.mjs",
