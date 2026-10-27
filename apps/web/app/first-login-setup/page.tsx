@@ -1,228 +1,135 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { isStrongPassword } from '@khoaluanlms/ui-semantics';
 import { useAuth } from '../../lib/auth-context';
-import {
-  KeyRound,
-  Mail,
-  ShieldCheck,
-  CheckCircle2,
-  AlertCircle,
-  Clock,
-  ArrowRight,
-  Sparkles,
-  Lock,
-  Eye,
-  EyeOff,
-  RefreshCw,
-} from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, Eye, EyeOff, RefreshCw, Send } from 'lucide-react';
 import OtpInput from '../../components/OtpInput';
+import { Alert, Button, Field, IconButton, Input, PasswordChecklist, Stepper } from '../../components/ui';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function formatTime(seconds: number) {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+}
 
 export default function FirstLoginSetupPage() {
   const router = useRouter();
   const { firstLoginChangePassword, firstLoginSendOtp, firstLoginVerifyOtp } = useAuth();
 
-  // Wizard Steps: 1: CHANGE_PASSWORD, 2: UPDATE_EMAIL, 3: VERIFY_OTP
+  // 1: đổi mật khẩu tạm, 2: email, 3: OTP
   const [currentStep, setCurrentStep] = useState<number>(1);
-
-  // Stored Temp Data from session
   const [tempUser, setTempUser] = useState<any>(null);
   const [tempToken, setTempToken] = useState<string>('');
 
-  // Step 1: Password change
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [confirmTouched, setConfirmTouched] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
 
-  // Step 2: Email input
   const [email, setEmail] = useState('');
-  const [confirmEmail, setConfirmEmail] = useState('');
+  const [emailTouched, setEmailTouched] = useState(false);
 
-  // Step 3: OTP inputs
   const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
-  const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [countdown, setCountdown] = useState<number>(300);
   const [resendCooldown, setResendCooldown] = useState<number>(60);
 
-  // Status
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedToken = sessionStorage.getItem('lms_temp_token');
-      const savedUser = sessionStorage.getItem('lms_temp_user');
-
-      if (!savedToken) {
-        router.push('/login');
-        return;
-      }
-
-      setTempToken(savedToken);
-      if (savedUser) {
-        try {
-          const parsed = JSON.parse(savedUser);
-          setTempUser(parsed);
-          if (parsed.email) {
-            setEmail(parsed.email);
-            setConfirmEmail(parsed.email);
-          }
-          if (!parsed.must_change_password && parsed.email) {
-            setCurrentStep(2);
-          }
-        } catch (e) {}
+    const savedToken = sessionStorage.getItem('lms_temp_token');
+    const savedUser = sessionStorage.getItem('lms_temp_user');
+    if (!savedToken) {
+      router.push('/login');
+      return;
+    }
+    setTempToken(savedToken);
+    if (savedUser) {
+      try {
+        const parsed = JSON.parse(savedUser);
+        setTempUser(parsed);
+        if (parsed.email) setEmail(parsed.email);
+        if (!parsed.must_change_password && parsed.email) setCurrentStep(2);
+      } catch {
+        // Dữ liệu tạm hỏng: vẫn đi từ bước 1.
       }
     }
   }, [router]);
 
-  // Timer countdowns
   useEffect(() => {
-    let interval: any;
-    if (currentStep === 3 && countdown > 0) {
-      interval = setInterval(() => setCountdown((c) => c - 1), 1000);
-    }
-    return () => clearInterval(interval);
+    if (currentStep !== 3 || countdown <= 0) return;
+    const timer = setInterval(() => setCountdown((c) => c - 1), 1000);
+    return () => clearInterval(timer);
   }, [currentStep, countdown]);
 
   useEffect(() => {
-    let interval: any;
-    if (currentStep === 3 && resendCooldown > 0) {
-      interval = setInterval(() => setResendCooldown((c) => c - 1), 1000);
-    }
-    return () => clearInterval(interval);
+    if (currentStep !== 3 || resendCooldown <= 0) return;
+    const timer = setInterval(() => setResendCooldown((c) => c - 1), 1000);
+    return () => clearInterval(timer);
   }, [currentStep, resendCooldown]);
 
-  // Format mm:ss
-  const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-  };
+  const emailError = emailTouched && !EMAIL_RE.test(email.trim()) ? 'Email chưa đúng định dạng.' : null;
+  const confirmError = confirmTouched && confirmPassword !== newPassword ? 'Mật khẩu nhập lại chưa khớp.' : null;
 
-  // Password Policy Checks
-  const hasMinLength = newPassword.length >= 8;
-  const hasUpperLower = /[a-z]/.test(newPassword) && /[A-Z]/.test(newPassword);
-  const hasNumber = /\d/.test(newPassword);
-  const hasSpecial = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(newPassword);
-  const isPasswordValid = hasMinLength && hasUpperLower && hasNumber && hasSpecial;
-
-  // 1. Submit Step 1: Change default password
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleChangePassword = async (event: React.FormEvent) => {
+    event.preventDefault();
     setError('');
     setSuccessMsg('');
-
-    if (!isPasswordValid) {
-      setError('Mật khẩu mới chưa đáp ứng đầy đủ tiêu chuẩn bảo mật (ít nhất 8 ký tự, có chữ hoa, thường, số và ký tự đặc biệt).');
+    setConfirmTouched(true);
+    if (!isStrongPassword(newPassword)) {
+      setError('Mật khẩu mới chưa đủ mạnh.');
       return;
     }
-
-    if (newPassword !== confirmPassword) {
-      setError('Xác nhận mật khẩu mới không trùng khớp.');
-      return;
-    }
+    if (newPassword !== confirmPassword) return;
 
     setLoading(true);
     try {
       await firstLoginChangePassword('', newPassword, tempToken);
-      setSuccessMsg('Đổi mật khẩu thành công! Tiếp tục cập nhật email để xác thực tài khoản.');
-      setTimeout(() => {
-        setSuccessMsg('');
-        setCurrentStep(2);
-      }, 700);
+      setCurrentStep(2);
     } catch (err: any) {
-      setError(err.message || 'Không thể đổi mật khẩu. Vui lòng kiểm tra lại mật khẩu hiện tại.');
+      setError(err.message || 'Chưa đổi được mật khẩu. Thử lại.');
     } finally {
       setLoading(false);
     }
   };
 
-  // 2. Submit Step 2: Send OTP to email
-  const handleSendEmailOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSendEmailOtp = async (event: React.FormEvent) => {
+    event.preventDefault();
     setError('');
     setSuccessMsg('');
-
-    if (!email || !email.includes('@')) {
-      setError('Vui lòng nhập địa chỉ email hợp lệ.');
-      return;
-    }
-
-    if (email !== confirmEmail) {
-      setError('Xác nhận địa chỉ email không khớp.');
-      return;
-    }
+    setEmailTouched(true);
+    if (!EMAIL_RE.test(email.trim())) return;
 
     setLoading(true);
     try {
-      const msg = await firstLoginSendOtp(email.trim(), tempToken);
-      setSuccessMsg(msg || 'Mã OTP xác thực đã được gửi đến email của bạn.');
+      await firstLoginSendOtp(email.trim(), tempToken);
       setCurrentStep(3);
       setCountdown(300);
       setResendCooldown(60);
-      setTimeout(() => {
-        otpRefs.current[0]?.focus();
-      }, 300);
     } catch (err: any) {
-      setError(err.message || 'Không thể gửi mã OTP. Vui lòng kiểm tra lại email.');
+      setError(err.message || 'Chưa gửi được mã. Kiểm tra lại email.');
     } finally {
       setLoading(false);
     }
   };
 
-  // 3. Handle OTP Digits
-  const handleOtpChange = (index: number, val: string) => {
-    const clean = val.replace(/\D/g, '');
-    if (clean.length > 1) {
-      const digits = clean.slice(0, 6).split('');
-      const copy = [...otpDigits];
-      digits.forEach((d, i) => {
-        if (index + i < 6) copy[index + i] = d;
-      });
-      setOtpDigits(copy);
-      const nextFocus = Math.min(index + digits.length, 5);
-      otpRefs.current[nextFocus]?.focus();
-      if (copy.every((d) => d !== '')) handleVerifyOtp(copy.join(''));
-      return;
-    }
-
-    const copy = [...otpDigits];
-    copy[index] = clean;
-    setOtpDigits(copy);
-
-    if (clean && index < 5) {
-      otpRefs.current[index + 1]?.focus();
-    }
-
-    if (copy.every((d) => d !== '')) {
-      handleVerifyOtp(copy.join(''));
-    }
-  };
-
-  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
-      otpRefs.current[index - 1]?.focus();
-    }
-  };
-
-  // 4. Submit Step 3: Verify OTP and finalize setup
   const handleVerifyOtp = async (codeOverride?: string) => {
     const code = codeOverride || otpDigits.join('');
     if (code.length !== 6) {
-      setError('Vui lòng nhập đủ 6 chữ số mã OTP.');
+      setError('Nhập đủ 6 chữ số.');
       return;
     }
-
     setError('');
     setLoading(true);
     try {
       await firstLoginVerifyOtp(email.trim(), code, tempToken);
-      setSuccessMsg('Kích hoạt tài khoản thành công! Đang chuyển hướng đến Bảng học tập sinh viên...');
-      setTimeout(() => {
-        router.push('/student');
-      }, 1000);
+      setSuccessMsg('Đã kích hoạt tài khoản.');
+      setTimeout(() => router.push('/student'), 1000);
     } catch (err: any) {
       setError(err.message || 'Mã OTP không đúng hoặc đã hết hạn.');
     } finally {
@@ -235,269 +142,117 @@ export default function FirstLoginSetupPage() {
     setError('');
     setSuccessMsg('');
     setLoading(true);
-
     try {
-      const msg = await firstLoginSendOtp(email.trim(), tempToken);
-      setSuccessMsg(msg || 'Mã OTP mới đã được gửi!');
+      await firstLoginSendOtp(email.trim(), tempToken);
       setResendCooldown(60);
       setCountdown(300);
       setOtpDigits(['', '', '', '', '', '']);
-      otpRefs.current[0]?.focus();
     } catch (err: any) {
-      setError(err.message || 'Không thể gửi lại mã OTP.');
+      setError(err.message || 'Chưa gửi lại được mã.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-[92vh] flex items-center justify-center px-4 py-12 bg-gradient-to-br from-slate-50 via-blue-50/20 to-slate-100">
-      <div className="w-full max-w-xl">
-        {/* Title Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-3xl bg-gradient-to-tr from-brand-600 via-indigo-600 to-indigo-700 text-white shadow-xl shadow-brand-500/25 mb-4">
-            <Sparkles className="w-8 h-8 text-amber-300" />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-            Thiết Lập Tài Khoản Lần Đầu
-          </h1>
-          <p className="text-sm text-slate-500 mt-2 font-medium">
-            Học viên: <strong className="text-slate-800">{tempUser?.full_name || 'Sinh viên'}</strong> (Mã số: {tempUser?.student_code || '---'})
-          </p>
+    <div className="min-h-[92vh] flex items-center justify-center px-4 py-12 bg-slate-50">
+      <div className="w-full max-w-md">
+        <div className="text-center mb-5">
+          <h1 className="text-2xl font-bold text-slate-900">Thiết lập tài khoản</h1>
+          {tempUser ? (
+            <p className="text-sm text-slate-600 mt-1">
+              {tempUser.full_name}
+              {tempUser.student_code ? <span className="font-mono text-slate-500"> · {tempUser.student_code}</span> : null}
+            </p>
+          ) : null}
         </div>
 
-        {/* Card */}
-        <div className="bg-white/95 backdrop-blur-xl border border-slate-200 rounded-3xl p-6 sm:p-10 shadow-2xl shadow-slate-200/80 relative overflow-hidden">
-          {/* Progress Bar 3 Steps */}
-          <div className="mb-8">
-            <div className="flex items-center justify-between text-xs font-bold mb-3">
-              <span className={currentStep >= 1 ? 'text-brand-600' : 'text-slate-500'}>
-                1. Đổi Mật Khẩu
-              </span>
-              <span className={currentStep >= 2 ? 'text-brand-600' : 'text-slate-500'}>
-                2. Cập Nhật Email
-              </span>
-              <span className={currentStep >= 3 ? 'text-brand-600' : 'text-slate-500'}>
-                3. Xác Thực OTP
-              </span>
-            </div>
-            <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-brand-600 via-indigo-600 to-purple-600 transition-all duration-500"
-                style={{ width: `${(currentStep / 3) * 100}%` }}
-              />
-            </div>
-          </div>
+        <div className="bg-white border border-slate-200 rounded-card p-6 shadow-sm space-y-5">
+          <Stepper steps={['Mật khẩu', 'Email', 'Xác thực']} current={currentStep - 1} />
 
-          {/* Feedback messages */}
-          {error && (
-            <div className="mb-6 p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm font-medium flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
-              <div className="flex-1">{error}</div>
-            </div>
-          )}
+          {error ? (
+            <Alert tone="danger" role="alert">
+              {error}
+            </Alert>
+          ) : successMsg ? (
+            <Alert tone="success" role="status">
+              {successMsg}
+            </Alert>
+          ) : null}
 
-          {successMsg && (
-            <div className="mb-6 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-medium flex items-start gap-3">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-              <div className="flex-1">{successMsg}</div>
-            </div>
-          )}
-
-          {/* STEP 1: ĐỔI MẬT KHẨU MẶC ĐỊNH */}
           {currentStep === 1 && (
-            <form onSubmit={handleChangePassword} className="space-y-5">
-              <p className="text-sm text-slate-600">Đặt mật khẩu mới thay cho mật khẩu tạm.</p>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-2">
-                  Mật Khẩu Mới
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                    <Lock className="w-4 h-4" />
+            <form onSubmit={handleChangePassword} className="space-y-4" noValidate>
+              <Field label="Mật khẩu mới">
+                {(props) => (
+                  <div className="relative">
+                    <Input {...props} type={showNewPassword ? 'text' : 'password'} autoComplete="new-password" autoFocus value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="pr-11" />
+                    <IconButton
+                      icon={showNewPassword ? EyeOff : Eye}
+                      label={showNewPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      onClick={() => setShowNewPassword((value) => !value)}
+                      className="absolute right-1 top-1/2 -translate-y-1/2"
+                      size="sm"
+                    />
                   </div>
-                  <input
-                    type={showNewPassword ? 'text' : 'password'}
-                    required
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Tối thiểu 8 ký tự, hoa, thường, số, ký tự đặc biệt"
-                    className="w-full pl-10 pr-11 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-all"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowNewPassword(!showNewPassword)}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-600"
-                  >
-                    {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-
-                {/* Password Criteria Checklist */}
-                <div className="grid grid-cols-2 gap-2 mt-3 text-xs">
-                  <div className={`flex items-center gap-1.5 ${hasMinLength ? 'text-emerald-600 font-semibold' : 'text-slate-500'}`}>
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Ít nhất 8 ký tự
-                  </div>
-                  <div className={`flex items-center gap-1.5 ${hasUpperLower ? 'text-emerald-600 font-semibold' : 'text-slate-500'}`}>
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Chữ hoa & chữ thường
-                  </div>
-                  <div className={`flex items-center gap-1.5 ${hasNumber ? 'text-emerald-600 font-semibold' : 'text-slate-500'}`}>
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Chứa số (0-9)
-                  </div>
-                  <div className={`flex items-center gap-1.5 ${hasSpecial ? 'text-emerald-600 font-semibold' : 'text-slate-500'}`}>
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Ký tự đặc biệt (!@#$)
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-2">
-                  Xác Nhận Mật Khẩu Mới
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Nhập lại mật khẩu mới"
-                  className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-all"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-3.5 px-4 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-bold rounded-xl text-sm shadow-lg shadow-brand-500/25 transition-all flex items-center justify-center gap-2 group disabled:opacity-60"
-              >
-                {loading ? 'Đang cập nhật mật khẩu...' : 'Lưu Mật Khẩu & Tiếp Tục'}
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </button>
+                )}
+              </Field>
+              <PasswordChecklist password={newPassword} />
+              <Field label="Nhập lại mật khẩu" error={confirmError}>
+                {(props) => (
+                  <Input {...props} type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} onBlur={() => setConfirmTouched(true)} />
+                )}
+              </Field>
+              <Button type="submit" trailingIcon={ArrowRight} loading={loading} block size="lg">
+                Lưu và tiếp tục
+              </Button>
             </form>
           )}
 
-          {/* STEP 2: CẬP NHẬT EMAIL CÁ NHÂN */}
           {currentStep === 2 && (
-            <form onSubmit={handleSendEmailOtp} className="space-y-5">
-              <div className="p-4 rounded-2xl bg-blue-50/80 border border-blue-200/80 text-xs text-blue-900 leading-relaxed flex items-start gap-3">
-                <Mail className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
-                <div>
-                  <strong>Cập nhật Email liên kết:</strong> Hệ thống sẽ gửi một mã OTP gồm 6 chữ số đến địa chỉ email này để xác thực và hoàn tất hồ sơ sinh viên của bạn.
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-2">
-                  Địa Chỉ Email / Gmail Của Bạn
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                    <Mail className="w-4 h-4" />
-                  </div>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="ví dụ: sinhvien22692271@gmail.com"
-                    className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-all"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-2">
-                  Xác Nhận Lại Email
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={confirmEmail}
-                  onChange={(e) => setConfirmEmail(e.target.value)}
-                  placeholder="Nhập lại chính xác email ở trên"
-                  className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-all"
-                />
-              </div>
-
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(1)}
-                  className="py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-sm transition-colors"
-                >
+            <form onSubmit={handleSendEmailOtp} className="space-y-4" noValidate>
+              <Field label="Email" hint="Mã xác thực sẽ gửi tới email này." error={emailError}>
+                {(props) => (
+                  <Input {...props} type="email" autoComplete="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} onBlur={() => setEmailTouched(true)} placeholder="ten@gmail.com" />
+                )}
+              </Field>
+              <div className="flex gap-2">
+                <Button variant="secondary" onClick={() => setCurrentStep(1)}>
                   Quay lại
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="flex-1 py-3.5 px-4 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-bold rounded-xl text-sm shadow-lg shadow-brand-500/25 transition-all flex items-center justify-center gap-2 group disabled:opacity-60"
-                >
-                  {loading ? 'Đang gửi mã OTP...' : 'Gửi Mã OTP Xác Thực'}
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                </button>
+                </Button>
+                <Button type="submit" icon={Send} loading={loading} block>
+                  Gửi mã
+                </Button>
               </div>
             </form>
           )}
 
-          {/* STEP 3: NHẬP OTP XÁC THỰC EMAIL */}
           {currentStep === 3 && (
-            <div className="space-y-6">
-              <div className="text-center">
-                <p className="text-sm text-slate-600 mb-1">
-                  Mã xác thực 6 chữ số đã được gửi tới:
-                </p>
-                <p className="text-sm font-bold text-brand-700 bg-brand-50 inline-block px-3 py-1 rounded-full border border-brand-200">
-                  {email}
-                </p>
-                <p className="text-xs text-slate-500 mt-2">
-                  Vui lòng kiểm tra hộp thư đến (hoặc thư mục Spam).
-                </p>
-              </div>
-
-              {/* 6 Digit Inputs with Smart Paste */}
-              <div className="my-4">
-                <OtpInput
-                  value={otpDigits}
-                  onChange={(digits) => setOtpDigits(digits)}
-                  onComplete={(code) => handleVerifyOtp(code)}
-                  disabled={loading}
-                />
-              </div>
-
-              {/* Timer & Resend */}
-              <div className="flex items-center justify-between text-xs px-2">
-                <div className="flex items-center gap-1.5 text-amber-600 font-semibold">
-                  <Clock className="w-4 h-4" />
-                  <span>Thời gian hiệu lực: {formatTime(countdown)}</span>
-                </div>
-
+            <div className="space-y-5">
+              <p className="text-center text-sm text-slate-700">
+                Mã 6 số đã gửi tới <strong>{email}</strong>
+              </p>
+              <OtpInput value={otpDigits} onChange={setOtpDigits} onComplete={(code) => handleVerifyOtp(code)} disabled={loading} autoFocus />
+              <div className="flex items-center justify-between text-xs">
+                <span className={`inline-flex items-center gap-1 font-semibold ${countdown < 60 ? 'text-rose-600' : 'text-slate-500'}`}>
+                  <Clock className="w-3.5 h-3.5" aria-hidden /> <span className="font-mono">{formatTime(countdown)}</span>
+                </span>
                 <button
                   type="button"
                   disabled={resendCooldown > 0 || loading}
                   onClick={handleResendOtp}
-                  className="font-bold text-brand-600 hover:text-brand-700 disabled:text-slate-400 hover:underline flex items-center gap-1"
+                  className="inline-flex items-center gap-1 font-semibold text-brand-600 hover:text-brand-700 disabled:text-slate-400"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-                  {resendCooldown > 0 ? `Gửi lại (${resendCooldown}s)` : 'Gửi lại mã'}
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden />
+                  {resendCooldown > 0 ? `Gửi lại sau ${resendCooldown}s` : 'Gửi lại mã'}
                 </button>
               </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(2)}
-                  className="py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-sm transition-colors"
-                >
+              <div className="flex gap-2">
+                <Button variant="secondary" onClick={() => setCurrentStep(2)}>
                   Đổi email
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleVerifyOtp()}
-                  disabled={loading || otpDigits.some((d) => d === '')}
-                  className="flex-1 py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold rounded-xl text-sm shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
-                >
-                  {loading ? 'Đang kiểm tra OTP...' : 'Xác Nhận & Hoàn Tất Kích Hoạt'}
-                </button>
+                </Button>
+                <Button icon={CheckCircle2} onClick={() => handleVerifyOtp()} loading={loading} disabled={otpDigits.some((d) => d === '')} block>
+                  Kích hoạt
+                </Button>
               </div>
             </div>
           )}
