@@ -20,8 +20,11 @@ import {
   BookOpen,
   ArrowRight,
   HelpCircle,
-  Bookmark
+  Bookmark,
+  Lock
 } from 'lucide-react';
+import { VIDEO_RULE, videoRuleText } from '@khoaluanlms/ui-semantics';
+import { InfoTip } from './ui';
 import { fetchApi, uploadFileApi } from '../lib/api';
 import RichTextEditor from './RichTextEditor';
 import LessonTopicPicker from './lesson/LessonTopicPicker';
@@ -618,17 +621,14 @@ export default function LessonModal({
           {/* TAB 2: VIDEO SETTINGS */}
           {activeTab === 'video' && (
             <div className="p-6 space-y-5 max-w-2xl mx-auto w-full">
-              <div className="text-center space-y-1 pb-2">
-                <h4 className="text-base font-bold text-slate-900">Cấu Hình Video Bài Giảng</h4>
-                <p className="text-xs text-slate-500">
-                  Liên kết video YouTube, đường dẫn trực tiếp tới tệp video, hoặc tải lên tệp video bài học (.mp4, .mov, .webm)
-                </p>
+              <div className="flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                  <Lock className="h-3 w-3" aria-hidden /> {videoRuleText()}
+                </span>
+                <InfoTip label="Luật xem video">
+                  Sinh viên được tua lùi và chỉnh tốc độ tới 2×, không tua vượt phần chưa xem; xem đủ {VIDEO_RULE.defaultRequiredPercent}% thời lượng mới hoàn thành bài.
+                </InfoTip>
               </div>
-
-              <p className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
-                Sinh viên xem video bằng trình phát <strong>không cho tua</strong> (chỉ phát/dừng và chỉnh âm lượng) và phải xem
-                tối thiểu <strong>50% thời lượng</strong> mới hoàn thành được bài học.
-              </p>
 
               <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
                 {/* Toggle Mode */}

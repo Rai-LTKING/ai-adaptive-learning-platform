@@ -1,4 +1,4 @@
-/** Tiện ích cho trình phát video bài học không cho tua (port từ apps/web/lib/lesson-video.ts). */
+/** Tiện ích cho trình phát video bài học: tua lùi được, không tua vượt phần đã xem (cùng luật với web). */
 
 export interface VideoProgressSummary {
   watched_seconds: number;

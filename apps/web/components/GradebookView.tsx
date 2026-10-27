@@ -25,7 +25,9 @@ import {
   Pencil,
   Trash2,
   Sheet,
+  MessageSquare,
 } from 'lucide-react';
+import { Card, Chip, EmptyState, Popover, ProgressRing, WeightBar, WeightChip } from './ui';
 
 interface AssessmentItem {
   id: string;
@@ -329,222 +331,93 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
     const finalScore = data?.final_score !== undefined ? data?.final_score : (data?.finalScore !== undefined ? data?.finalScore : null);
     const gradeInfo = getLetterGrade(finalScore);
 
+    const courseName = data?.course_title || data?.course?.title || courseTitle || 'Học phần';
+    const letterTone = finalScore === null ? 'neutral' : finalScore >= 7 ? 'success' : finalScore >= 4 ? 'warning' : 'danger';
+
     return (
-      <div className="space-y-6">
-        {/* Student Highlight Banner */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {/* Final Score Card */}
-          <div className="md:col-span-2 bg-gradient-to-r from-brand-700 via-indigo-700 to-slate-900 rounded-3xl p-6 text-white shadow-xl shadow-indigo-950/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-            <div className="space-y-2">
-              <span className="px-3 py-1 rounded-full text-xs font-bold bg-white/10 text-indigo-200 border border-white/20">
-                Kết Quả Đánh Giá • Do Giảng Viên Chấm Điểm
-              </span>
-              <h3 className="text-2xl font-bold">Bảng Điểm Cá Nhân: {data?.course_title || data?.course?.title || courseTitle || 'Học phần'}</h3>
-              <p className="text-xs text-indigo-200 leading-relaxed">
-                Điểm số do Giảng viên trực tiếp đánh giá và quản lý theo trọng số chương trình đào tạo. Học viên xem kết quả học tập cá nhân tại đây.
-              </p>
+      <div className="space-y-5">
+        <Card className="flex flex-col gap-5 sm:flex-row sm:items-center">
+          <ProgressRing value={finalScore === null ? 0 : finalScore * 10} size={88} stroke={8} tone={letterTone} label="Điểm tổng kết">
+            <span className="text-xl font-bold text-slate-900">{finalScore === null ? '—' : finalScore.toFixed(2)}</span>
+          </ProgressRing>
+          <div className="min-w-0 flex-1 space-y-2">
+            <p className="text-xs font-semibold text-slate-500">Điểm tổng kết · {courseName}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {finalScore !== null ? (
+                <Chip tone={letterTone}>{gradeInfo.letter} · {gradeInfo.text}</Chip>
+              ) : data?.isPendingFinal ? (
+                <Chip tone="warning">Chờ điểm cuối kỳ</Chip>
+              ) : (
+                <Chip tone="neutral">Chưa đủ điểm</Chip>
+              )}
             </div>
-
-            <div className="bg-white/10 backdrop-blur-md px-6 py-5 rounded-2xl border border-white/20 text-center flex-shrink-0">
-              <span className="text-xs font-bold text-indigo-200 block mb-1">
-                Điểm Tổng Kết
-              </span>
-              <div className="text-4xl font-bold tracking-tight text-white">
-                {finalScore !== null ? (
-                  <>
-                    {finalScore.toFixed(2)}
-                    <span className="text-sm font-semibold text-indigo-200 ml-1">/ 10</span>
-                  </>
-                ) : data?.isPendingFinal ? (
-                  <span className="text-lg font-bold text-amber-200">Chờ điểm cuối kỳ</span>
-                ) : (
-                  <>
-                    --<span className="text-sm font-semibold text-indigo-200 ml-1">/ 10</span>
-                  </>
-                )}
-              </div>
-              <div className="mt-2">
-                <span
-                  className={`inline-block text-xs font-bold px-2.5 py-0.5 rounded-full ${
-                    finalScore !== null
-                      ? 'bg-emerald-400 text-slate-900'
-                      : data?.isPendingFinal
-                      ? 'bg-amber-400 text-slate-900'
-                      : 'bg-slate-700 text-slate-300'
-                  }`}
-                >
-                  {finalScore !== null
-                    ? `Xếp loại: ${gradeInfo.text}`
-                    : data?.isPendingFinal
-                    ? 'Chưa tổng kết môn'
-                    : 'Chưa đủ dữ liệu tính điểm'}
-                </span>
-              </div>
-            </div>
+            <WeightBar scores={{ REGULAR: data?.regularAvg ?? null, MIDTERM: data?.midtermScore ?? null, FINAL: data?.finalExamScore ?? null }} />
           </div>
+        </Card>
 
-          {/* 3-Component Grading Structure Breakdown Card */}
-          <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm flex flex-col justify-between space-y-3">
-            <div>
-              <p className="text-xs font-bold text-slate-500">
-                Cơ cấu tính điểm học phần
-              </p>
-              <h4 className="text-base font-bold text-slate-900 mt-0.5">Hệ Số Tín Chỉ Chuẩn</h4>
-            </div>
-
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between p-2 rounded-xl bg-blue-50/70 border border-blue-100">
-                <div>
-                  <span className="font-bold text-blue-900 block text-xs">🔵 Thường kỳ (20%)</span>
-                  <span className="text-xs text-blue-700">Lấy điểm TB các bài</span>
-                </div>
-                <span className="font-bold text-xs text-blue-900">
-                  {data?.regularAvg !== undefined && data?.regularAvg !== null
-                    ? `${data.regularAvg.toFixed(2)}/10`
-                    : '--'}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between p-2 rounded-xl bg-purple-50/70 border border-purple-100">
-                <div>
-                  <span className="font-bold text-purple-900 block text-xs">🟣 Giữa kỳ (30%)</span>
-                  <span className="text-xs text-purple-700">1 bài kiểm tra</span>
-                </div>
-                <span className="font-bold text-xs text-purple-900">
-                  {data?.midtermScore !== undefined && data?.midtermScore !== null
-                    ? `${data.midtermScore.toFixed(2)}/10`
-                    : '--'}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between p-2 rounded-xl bg-rose-50/70 border border-rose-100">
-                <div>
-                  <span className="font-bold text-rose-900 block text-xs">🔴 Cuối kỳ (50%)</span>
-                  <span className="text-xs text-rose-700">1 bài thi kết thúc</span>
-                </div>
-                <span className="font-bold text-xs text-rose-900">
-                  {data?.finalExamScore !== undefined && data?.finalExamScore !== null
-                    ? `${data.finalExamScore.toFixed(2)}/10`
-                    : '--'}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Grades Breakdown Table */}
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
-          <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-            <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <FileSpreadsheet className="w-4 h-4 text-brand-600" />
-              Chi Tiết Từng Cột Điểm Thành Phần
-            </h4>
-            <span className="text-xs text-slate-500">Thang điểm chuẩn 10.0</span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200/80 text-xs">
-                <tr>
-                  <th className="py-3.5 px-5 min-w-[220px]">Đầu Điểm Thành Phần</th>
-                  <th className="py-3.5 px-4 text-center whitespace-nowrap min-w-[170px]">Phân Loại Đánh Giá</th>
-                  <th className="py-3.5 px-4 text-center whitespace-nowrap min-w-[100px]">Điểm Gốc</th>
-                  <th className="py-3.5 px-4 text-center whitespace-nowrap min-w-[120px]">Quy Đổi Hệ 10</th>
-                  <th className="py-3.5 px-4 text-center whitespace-nowrap min-w-[120px]">Trạng Thái</th>
-                  <th className="py-3.5 px-5 min-w-[240px]">Nhận Xét Của Giảng Viên</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {studentGrades.length === 0 ? (
+        <Card padded={false} className="overflow-hidden">
+          {studentGrades.length === 0 ? (
+            <EmptyState icon={FileSpreadsheet} title="Chưa có cột điểm" compact />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-500 font-medium">
-                      Khóa học chưa thiết lập cột điểm nào.
-                    </td>
+                    <th className="px-5 py-3">Cột điểm</th>
+                    <th className="px-4 py-3 text-right">Điểm</th>
+                    <th className="w-12 px-4 py-3"><span className="sr-only">Nhận xét</span></th>
                   </tr>
-                ) : (
-                  studentGrades.map((g) => {
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {studentGrades.map((g) => {
                     const isGraded = g.score !== null;
+                    const hidden = g.status === 'HIDDEN';
+                    const on10 = g.score_on_10 ?? 0;
                     return (
-                      <tr key={g.assessment_id} className="hover:bg-slate-50/60 transition-colors">
-                        <td className="py-4 px-5">
-                          <span className="font-bold text-slate-900 block text-xs">{g.assessment_title}</span>
-                          {g.due_date && (
-                            <span className="text-xs text-slate-500 block mt-0.5">
-                              Hạn nộp: {new Date(g.due_date).toLocaleDateString('vi-VN')}
-                            </span>
-                          )}
+                      <tr key={g.assessment_id}>
+                        <td className="px-5 py-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-slate-900">{g.assessment_title}</span>
+                            <WeightChip type={g.type} weight={g.weight} />
+                          </div>
+                          {g.due_date ? <span className="mt-0.5 block text-xs text-slate-500">Hạn {new Date(g.due_date).toLocaleDateString('vi-VN')}</span> : null}
                         </td>
-                        <td className="py-4 px-4 text-center whitespace-nowrap">
-                          {g.type === 'PRACTICE' ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap shadow-2xs">
-                              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                              Ôn tập (0%)
-                            </span>
-                          ) : g.type === 'MIDTERM' ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200 whitespace-nowrap shadow-2xs">
-                              <span className="w-2 h-2 rounded-full bg-purple-500 shrink-0" />
-                              Giữa kỳ (30%)
-                            </span>
-                          ) : g.type === 'FINAL' ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap shadow-2xs">
-                              <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
-                              Cuối kỳ (50%)
+                        <td className="whitespace-nowrap px-4 py-3 text-right">
+                          {hidden ? (
+                            <Chip tone="warning">Chưa công bố</Chip>
+                          ) : isGraded ? (
+                            <span className={`font-bold ${on10 >= 8.5 ? 'text-emerald-700' : on10 >= 5 ? 'text-slate-900' : 'text-rose-700'}`}>
+                              {g.score}
+                              <span className="font-normal text-slate-500">/{g.max_score}</span>
+                              {g.max_score !== 10 && g.score_on_10 !== null ? <span className="ml-1.5 text-xs font-semibold text-slate-500">({g.score_on_10.toFixed(2)})</span> : null}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap shadow-2xs">
-                              <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
-                              Thường kỳ (20%)
-                            </span>
+                            <Chip tone="neutral" icon={Clock}>Chờ chấm</Chip>
                           )}
                         </td>
-                        <td className="py-4 px-4 text-center font-bold text-slate-700 whitespace-nowrap">
-                          {g.status === 'HIDDEN' ? '??' : isGraded ? `${g.score} / ${g.max_score}` : '--'}
-                        </td>
-                        <td className="py-4 px-4 text-center whitespace-nowrap">
-                          {isGraded ? (
-                            <span
-                              className={`inline-block px-3 py-1 rounded-lg text-xs font-bold shadow-2xs ${
-                                (g.score_on_10 || 0) >= 8.5
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                  : (g.score_on_10 || 0) >= 5.0
-                                  ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                                  : 'bg-rose-50 text-rose-700 border border-rose-200'
-                              }`}
-                            >
-                              {g.score_on_10?.toFixed(2)}
-                            </span>
-                          ) : (
-                            <span className="text-slate-500 font-medium">{g.status === 'HIDDEN' ? '??' : '--'}</span>
-                          )}
-                        </td>
-                        <td className="py-4 px-4 text-center whitespace-nowrap">
-                          {g.status === 'HIDDEN' ? <span className="text-xs font-bold text-amber-700">Chưa công bố</span> : isGraded ? (
-                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full whitespace-nowrap shadow-2xs">
-                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Đã chấm
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full whitespace-nowrap">
-                              <Clock className="w-3.5 h-3.5 shrink-0" /> Chờ chấm
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-4 px-5 text-slate-600">
+                        <td className="px-4 py-3 text-right">
                           {g.feedback ? (
-                            <span className="italic text-slate-700 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100 inline-block leading-relaxed">
-                              "{g.feedback}"
-                            </span>
-                          ) : (
-                            <span className="text-slate-500">Chưa có nhận xét</span>
-                          )}
+                            <Popover
+                              label="Nhận xét của giảng viên"
+                              align="end"
+                              trigger={({ open, toggle, id }) => (
+                                <button type="button" onClick={toggle} aria-expanded={open} aria-controls={id} aria-label="Xem nhận xét" title="Nhận xét" className="inline-grid h-8 w-8 place-items-center rounded-control text-brand-600 hover:bg-brand-50">
+                                  <MessageSquare className="h-4 w-4" aria-hidden />
+                                </button>
+                              )}
+                            >
+                              <span className="block whitespace-pre-line text-sm text-slate-700">{g.feedback}</span>
+                            </Popover>
+                          ) : null}
                         </td>
                       </tr>
                     );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
       </div>
     );
   }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatClock, isSeekAttempt, naturalWatchDelta, resumePosition, watchedPercent, youtubeVideoId } from './lesson-video.ts';
+import { formatClock, isSkipAhead, naturalWatchDelta, resumePosition, watchedPercent, youtubeVideoId } from './lesson-video.ts';
 
 test('recognizes YouTube links in their common shapes', () => {
   assert.equal(youtubeVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
@@ -16,9 +16,9 @@ test('only natural playback counts as watch time', () => {
   assert.equal(naturalWatchDelta(10, 10.5), 0.5);
   assert.equal(naturalWatchDelta(10, 40), 0, 'a forward jump is not watching');
   assert.equal(naturalWatchDelta(10, 5), 0, 'going back is not new watch time');
-  assert.equal(isSeekAttempt(30, 31), false);
-  assert.equal(isSeekAttempt(30, 120), true);
-  assert.equal(isSeekAttempt(30, 3), true);
+  assert.equal(isSkipAhead(30, 31), false);
+  assert.equal(isSkipAhead(30, 120), true, 'skipping past what was watched is blocked');
+  assert.equal(isSkipAhead(30, 3), false, 'going back is allowed');
 });
 
 test('formats clock times and watch percentages', () => {

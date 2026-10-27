@@ -1,4 +1,4 @@
-/** Tiện ích cho trình phát video bài học không cho tua. */
+/** Tiện ích cho trình phát video bài học: được tua lùi, không tua vượt phần đã xem (giống mobile). */
 
 export interface VideoProgressSummary {
   watched_seconds: number;
@@ -32,9 +32,9 @@ export function naturalWatchDelta(previousTime: number, currentTime: number): nu
   return delta > 0 && delta <= MAX_NATURAL_STEP_SECONDS ? delta : 0;
 }
 
-/** Vị trí phát lệch khỏi mốc được phép (đã xem tới) quá xa theo cả hai chiều: coi là tua. */
-export function isSeekAttempt(allowedTime: number, currentTime: number): boolean {
-  return Math.abs(currentTime - allowedTime) > MAX_NATURAL_STEP_SECONDS;
+/** Vị trí phát vượt quá mốc đã xem tới: coi là tua tới. Tua lùi luôn được phép. */
+export function isSkipAhead(maxReached: number, currentTime: number): boolean {
+  return currentTime > maxReached + MAX_NATURAL_STEP_SECONDS;
 }
 
 export function watchedPercent(progress: Pick<VideoProgressSummary, 'watched_seconds' | 'duration_seconds'> | null): number {

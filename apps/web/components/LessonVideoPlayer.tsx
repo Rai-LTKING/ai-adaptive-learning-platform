@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Clock, Lock, Maximize, Minimize, Pause, Play, RotateCcw, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { CheckCircle2, Lock, Maximize, Minimize, Pause, Play, RotateCcw, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { VIDEO_RULE, videoRuleText } from '@khoaluanlms/ui-semantics';
 import { fetchApi } from '../lib/api';
 import {
   formatClock,
-  isSeekAttempt,
+  isSkipAhead,
   naturalWatchDelta,
   resumePosition,
   watchedPercent,
@@ -30,6 +31,7 @@ interface PlayerEngine {
   isPlaying(): boolean;
   setVolume(volume: number): void;
   setMuted(muted: boolean): void;
+  setRate(rate: number): void;
 }
 
 const TICK_MS = 500;
@@ -86,11 +88,13 @@ export default function LessonVideoPlayer({ lessonId, url, title, trackProgress,
   const [fullscreen, setFullscreen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [seekBlocked, setSeekBlocked] = useState(false);
+  const [rate, setRateState] = useState(1);
+  const [maxReachedShown, setMaxReachedShown] = useState(0);
   const [progress, setProgress] = useState<VideoProgressSummary | null>(initialProgress);
 
-  // Mốc đã xem tới: không được phát vượt quá (tua tới) hay lùi lại (tua lui).
+  // Mốc đã xem tới: tua lùi thoải mái, không phát vượt quá mốc này (luật chung với mobile).
   const startAt = useRef(resumePosition(initialProgress?.last_position ?? 0, initialProgress?.duration_seconds ?? 0));
-  const allowedTime = useRef(startAt.current);
+  const allowedTime = useRef(Math.max(startAt.current, initialProgress?.last_position ?? 0));
   const lastTime = useRef(startAt.current);
   const pendingWatch = useRef(0);
   const sending = useRef(false);
@@ -165,6 +169,7 @@ export default function LessonVideoPlayer({ lessonId, url, title, trackProgress,
       isPlaying: () => !video.paused && !video.ended,
       setVolume: (value) => { video.volume = value; },
       setMuted: (value) => { video.muted = value; },
+      setRate: (value) => { video.playbackRate = value; },
     };
     return () => { engineRef.current = null; };
   }, [youtubeId]);
@@ -198,9 +203,9 @@ export default function LessonVideoPlayer({ lessonId, url, title, trackProgress,
                 isPlaying: () => player.getPlayerState?.() === YT.PlayerState.PLAYING,
                 setVolume: (value) => player.setVolume(Math.round(value * 100)),
                 setMuted: (value) => (value ? player.mute() : player.unMute()),
+                setRate: (value) => player.setPlaybackRate(value),
               };
-              allowedTime.current = Math.floor(startAt.current);
-              lastTime.current = allowedTime.current;
+              lastTime.current = Math.floor(startAt.current);
               setDuration(Number(player.getDuration?.() || 0));
               setReady(true);
             },
@@ -224,24 +229,26 @@ export default function LessonVideoPlayer({ lessonId, url, title, trackProgress,
     };
   }, [youtubeId]);
 
-  // Đo thời gian xem thật và chặn mọi cú nhảy vị trí phát.
+  // Đo thời gian xem thật; chỉ chặn tua vượt phần đã xem.
   useEffect(() => {
     if (!ready) return;
     const tick = window.setInterval(() => {
       const engine = engineRef.current;
       if (!engine) return;
       const current = engine.currentTime();
-      if (isSeekAttempt(allowedTime.current, current)) {
+      if (isSkipAhead(allowedTime.current, current)) {
         engine.seek(allowedTime.current);
         lastTime.current = allowedTime.current;
         showSeekBlocked();
         return;
       }
       if (engine.isPlaying()) {
-        pendingWatch.current += naturalWatchDelta(lastTime.current, current);
-        allowedTime.current = Math.max(allowedTime.current, current);
+        const delta = naturalWatchDelta(lastTime.current, current);
+        pendingWatch.current += delta;
+        if (delta > 0) allowedTime.current = Math.max(allowedTime.current, current);
       }
       lastTime.current = current;
+      setMaxReachedShown(allowedTime.current);
       setTime(current);
       const total = engine.duration();
       if (total > 0) setDuration(total);
@@ -273,8 +280,6 @@ export default function LessonVideoPlayer({ lessonId, url, title, trackProgress,
     const engine = engineRef.current;
     if (!engine || error) return;
     if (ended) {
-      // Xem lại từ đầu (không phải tua): đặt lại mốc cho phép về 0.
-      allowedTime.current = 0;
       lastTime.current = 0;
       engine.seek(0);
       setEnded(false);
@@ -283,6 +288,24 @@ export default function LessonVideoPlayer({ lessonId, url, title, trackProgress,
     }
     if (engine.isPlaying()) engine.pause();
     else engine.play();
+  };
+
+  /** Tua bằng thanh tiến độ: chỉ trong phần đã xem. */
+  const seekTo = (target: number) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const clamped = Math.max(0, Math.min(target, allowedTime.current));
+    if (target > allowedTime.current + 0.5) showSeekBlocked();
+    engine.seek(clamped);
+    lastTime.current = clamped;
+    setTime(clamped);
+    setEnded(false);
+  };
+
+  const changeRate = (value: number) => {
+    const next = Math.min(VIDEO_RULE.maxPlaybackRate, value);
+    setRateState(next);
+    engineRef.current?.setRate(next);
   };
 
   const changeVolume = (value: number) => {
@@ -308,6 +331,7 @@ export default function LessonVideoPlayer({ lessonId, url, title, trackProgress,
   };
 
   const shownPercent = duration > 0 ? Math.min(100, (time / duration) * 100) : 0;
+  const reachedPercent = duration > 0 ? Math.min(100, (Math.max(maxReachedShown, time) / duration) * 100) : 0;
   const requiredPercent = Math.round((progress?.required_ratio ?? 0.5) * 100);
   const watched = watchedPercent(progress);
   const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
@@ -341,13 +365,13 @@ export default function LessonVideoPlayer({ lessonId, url, title, trackProgress,
             }}
             onSeeking={(event) => {
               const video = event.currentTarget;
-              if (isSeekAttempt(allowedTime.current, video.currentTime)) {
+              if (isSkipAhead(allowedTime.current, video.currentTime)) {
                 video.currentTime = allowedTime.current;
                 showSeekBlocked();
               }
             }}
             onRateChange={(event) => {
-              if (event.currentTarget.playbackRate !== 1) event.currentTarget.playbackRate = 1;
+              if (event.currentTarget.playbackRate > VIDEO_RULE.maxPlaybackRate) event.currentTarget.playbackRate = VIDEO_RULE.maxPlaybackRate;
             }}
             onPlay={() => { setPlaying(true); setEnded(false); }}
             onPause={() => { setPlaying(false); void flushRef.current(); }}
@@ -372,7 +396,7 @@ export default function LessonVideoPlayer({ lessonId, url, title, trackProgress,
         )}
         {seekBlocked && (
           <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 px-3 py-1.5 rounded-full bg-black/75 text-white text-xs font-bold flex items-center gap-1.5">
-            <Lock className="w-3.5 h-3.5" /> Video bài học không cho phép tua
+            <Lock className="w-3.5 h-3.5" /> Chưa xem tới đoạn này
           </div>
         )}
         {error && (
@@ -381,20 +405,43 @@ export default function LessonVideoPlayer({ lessonId, url, title, trackProgress,
           </div>
         )}
 
-        {/* Thanh điều khiển: chỉ phát / dừng, âm lượng, toàn màn hình */}
-        <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-4 pb-3 pt-10">
-          <div className="relative h-1.5 rounded-full bg-white/20 overflow-hidden" aria-hidden="true">
-            <div className="absolute inset-y-0 left-0 bg-brand-500" style={{ width: `${shownPercent}%` }} />
+        {/* Thanh điều khiển: phát / dừng, tua trong phần đã xem, tốc độ ≤2×, âm lượng, toàn màn hình */}
+        <div className="absolute inset-x-0 bottom-0 z-20 bg-black/70 px-4 pb-3 pt-3">
+          <div className="relative h-1.5 rounded-full bg-white/20">
+            <div className="absolute inset-y-0 left-0 rounded-full bg-white/35" style={{ width: `${reachedPercent}%` }} aria-hidden />
+            <div className="absolute inset-y-0 left-0 rounded-full bg-brand-500" style={{ width: `${shownPercent}%` }} aria-hidden />
+            {trackProgress && duration > 0 ? (
+              <div className="absolute -inset-y-0.5 w-0.5 bg-amber-300" style={{ left: `${requiredPercent}%` }} title={`Mốc yêu cầu ${requiredPercent}%`} aria-hidden />
+            ) : null}
+            <input
+              type="range"
+              min={0}
+              max={duration || 0}
+              step={1}
+              value={Math.min(time, duration || 0)}
+              disabled={!ready || !duration}
+              onChange={(event) => seekTo(Number(event.target.value))}
+              aria-label="Vị trí phát"
+              aria-valuetext={`${formatClock(time)} / ${formatClock(duration)}`}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
+            />
           </div>
           <div className="mt-2 flex items-center gap-3 text-white">
             <button type="button" onClick={togglePlay} disabled={!ready} aria-label={ended ? 'Xem lại' : playing ? 'Tạm dừng' : 'Phát'} className="p-1 rounded-lg hover:bg-white/10 disabled:opacity-40">
               {ended ? <RotateCcw className="w-5 h-5" /> : playing ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
             </button>
             <span className="text-xs font-mono tabular-nums">{formatClock(time)} / {formatClock(duration)}</span>
-            <span className="hidden sm:inline-flex items-center gap-1 text-xs text-white/60">
-              <Lock className="w-3 h-3" /> Không tua được
-            </span>
             <div className="ml-auto flex items-center gap-2">
+              <select
+                value={rate}
+                onChange={(event) => changeRate(Number(event.target.value))}
+                aria-label="Tốc độ phát"
+                className="rounded-md bg-white/10 px-1.5 py-1 text-xs font-semibold text-white hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50 [&>option]:text-slate-900"
+              >
+                {VIDEO_RULE.playbackRates.map((value) => (
+                  <option key={value} value={value}>{value}×</option>
+                ))}
+              </select>
               <button type="button" onClick={toggleMute} aria-label={muted ? 'Bật tiếng' : 'Tắt tiếng'} className="p-1 rounded-lg hover:bg-white/10">
                 <VolumeIcon className="w-5 h-5" />
               </button>
@@ -416,27 +463,20 @@ export default function LessonVideoPlayer({ lessonId, url, title, trackProgress,
         </div>
       </div>
 
-      {trackProgress ? (
-        <div className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-xs ${progress?.requirement_met ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
-          {progress?.requirement_met ? <CheckCircle2 className="w-5 h-5 shrink-0" /> : <Clock className="w-5 h-5 shrink-0" />}
-          <div className="flex-1 min-w-0">
-            <p className="font-bold">
-              {progress?.requirement_met
-                ? `Đã xem đủ ${requiredPercent}% video — bạn có thể hoàn thành bài học.`
-                : `Xem tối thiểu ${requiredPercent}% video để hoàn thành bài học.`}
-            </p>
-            <div className="relative mt-1.5 h-1.5 rounded-full bg-white overflow-hidden">
-              <div className={`absolute inset-y-0 left-0 ${progress?.requirement_met ? 'bg-emerald-500' : 'bg-amber-500'}`} style={{ width: `${watched}%` }} />
-              <div className="absolute inset-y-0 w-0.5 bg-slate-700/60" style={{ left: `${requiredPercent}%` }} />
-            </div>
-          </div>
-          <span className="font-bold tabular-nums text-sm">{watched}%</span>
-        </div>
-      ) : (
-        <p className="text-xs text-slate-500 flex items-center gap-1.5">
-          <Lock className="w-3 h-3" /> Video bài học chỉ phát tuần tự, không thể tua. Ghi danh khóa học để lưu tiến độ xem.
-        </p>
-      )}
+      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
+          <Lock className="h-3 w-3" aria-hidden /> {videoRuleText(requiredPercent)}
+        </span>
+        {trackProgress ? (
+          progress?.requirement_met ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> Đủ điều kiện
+            </span>
+          ) : (
+            <span className="font-semibold tabular-nums">Đã xem {watched}%</span>
+          )
+        ) : null}
+      </div>
     </div>
   );
 }

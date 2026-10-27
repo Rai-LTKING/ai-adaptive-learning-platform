@@ -3,11 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Award, CalendarClock, CheckCircle2, Clock3, HelpCircle, Play, RotateCcw, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, Award, CalendarClock, Clock3, Eye, FileQuestion, HelpCircle, Play, RotateCcw, Send, ShieldAlert } from 'lucide-react';
 import { ApiError, fetchApi } from '../../../../../lib/api';
 import { useAuth } from '../../../../../lib/auth-context';
 import { getCourseQuizDisplay, quizTakeHref, type CourseQuizAvailability } from '../../../../../lib/course-quiz-status';
-import { integrityRuleText } from '../../../../../lib/quiz-integrity';
+import { Alert, Button, Card, Disclosure, DueChip, StatTile } from '../../../../../components/ui';
 
 interface QuizOverview {
   id: string;
@@ -38,7 +38,7 @@ const quizTypeName: Record<string, string> = {
 };
 
 function formatDate(value?: string | null) {
-  return value ? new Date(value).toLocaleString('vi-VN') : 'Không giới hạn';
+  return value ? new Date(value).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : 'không giới hạn';
 }
 
 export default function QuizOverviewPage() {
@@ -87,35 +87,50 @@ export default function QuizOverviewPage() {
   const maxAttempts = quiz.allow_retake ? quiz.max_attempts : 1;
   const takeHref = quizTakeHref(courseId, quizId);
 
-  return <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 space-y-6">
-    <Link href={`/courses/${courseId}?tab=quizzes`} className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-indigo-700"><ArrowLeft className="h-4 w-4" /> Quay lại khóa học</Link>
-    <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9">
-      <div className="flex items-start gap-4">
-        <div className="rounded-2xl bg-indigo-50 p-3 text-indigo-600"><HelpCircle className="h-7 w-7" /></div>
-        <div className="min-w-0 space-y-2">
-          <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">{quizTypeName[quiz.quiz_type] || 'Bài kiểm tra'}</span>
-          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">{quiz.title}</h1>
-          <p className="text-sm text-slate-600">{quiz.course?.title ? <>Khóa học: <strong>{quiz.course.title}</strong></> : quiz.lesson?.title ? <>Bài học: <strong>{quiz.lesson.title}</strong></> : 'Bài kiểm tra thuộc khóa học này'}</p>
-        </div>
+  const notStartable = !isTeacher && availability && !availability.canStart;
+  const now = new Date();
+  const opensLater = quiz.start_date ? new Date(quiz.start_date) > now : false;
+
+  return <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12 space-y-5">
+    <Link href={`/courses/${courseId}?tab=quizzes`} className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-brand-700"><ArrowLeft className="h-4 w-4" aria-hidden /> Quay lại khóa học</Link>
+    <Card className="space-y-6 sm:p-8">
+      <header className="space-y-2">
+        <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700"><FileQuestion className="h-3.5 w-3.5" aria-hidden /> {quizTypeName[quiz.quiz_type] || 'Bài kiểm tra'}</span>
+        <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">{quiz.title}</h1>
+        {quiz.course?.title || quiz.lesson?.title ? <p className="text-sm text-slate-600">{quiz.course?.title || quiz.lesson?.title}</p> : null}
+      </header>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatTile icon={Clock3} label="Thời gian" value={`${quiz.time_limit} phút`} />
+        <StatTile icon={HelpCircle} label="Số câu" value={quiz.question_count} />
+        <StatTile icon={Award} label="Điểm đạt" value={`${quiz.pass_percentage}%`} />
+        <StatTile icon={RotateCcw} label="Lượt làm" value={maxAttempts > 0 ? `${attemptsUsed}/${maxAttempts}` : `${attemptsUsed}/∞`} />
       </div>
-      <div className="mt-7 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200 p-4"><Clock3 className="mb-2 h-5 w-5 text-amber-500" /><p className="text-xs text-slate-500">Thời gian làm bài</p><p className="font-bold">{quiz.time_limit} phút</p></div>
-        <div className="rounded-2xl border border-slate-200 p-4"><HelpCircle className="mb-2 h-5 w-5 text-indigo-500" /><p className="text-xs text-slate-500">Số câu hỏi</p><p className="font-bold">{quiz.question_count} câu</p></div>
-        <div className="rounded-2xl border border-slate-200 p-4"><Award className="mb-2 h-5 w-5 text-emerald-500" /><p className="text-xs text-slate-500">Điểm đạt</p><p className="font-bold">{quiz.pass_percentage}%</p></div>
+
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600">
+        {quiz.start_date && opensLater ? <span className="inline-flex items-center gap-1.5"><CalendarClock className="h-4 w-4 text-slate-500" aria-hidden /> Mở {formatDate(quiz.start_date)}</span> : null}
+        <span className="inline-flex items-center gap-1.5"><CalendarClock className="h-4 w-4 text-slate-500" aria-hidden /> Hạn {formatDate(quiz.due_date)}</span>
+        <DueChip due={quiz.due_date ? new Date(quiz.due_date) : null} hideWhenLater />
       </div>
-      <div className="mt-5 grid gap-3 rounded-2xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
-        <p><CalendarClock className="mr-2 inline h-4 w-4 text-slate-500" /> Mở: <strong>{formatDate(quiz.start_date)}</strong></p>
-        <p><CalendarClock className="mr-2 inline h-4 w-4 text-slate-500" /> Hạn nộp: <strong>{formatDate(quiz.due_date)}</strong></p>
-        <p><RotateCcw className="mr-2 inline h-4 w-4 text-slate-500" /> Đã làm: <strong>{attemptsUsed}{maxAttempts > 0 ? `/${maxAttempts}` : ' lượt (không giới hạn)'}</strong></p>
-        <p><CheckCircle2 className="mr-2 inline h-4 w-4 text-slate-500" /> {quiz.shuffle_questions ? 'Câu hỏi được đảo thứ tự' : 'Giữ thứ tự câu hỏi'}{quiz.shuffle_options ? ', đáp án được đảo' : ''}</p>
+
+      {notStartable ? <Alert tone="warning">{availability.message}</Alert> : availability?.canResume ? <Alert tone="info">Bạn có một lượt đang làm dở.</Alert> : null}
+
+      <Disclosure summary={<span className="inline-flex items-center gap-1.5"><ShieldAlert className="h-4 w-4 text-slate-500" aria-hidden /> Quy chế</span>}>
+        <ul className="space-y-2 text-sm text-slate-700">
+          <li className="flex items-start gap-2"><Eye className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden /> Rời tab hoặc cửa sổ đều được ghi lại.</li>
+          {quiz.max_tab_switches ? <li className="flex items-start gap-2"><Send className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden /> Rời quá {quiz.max_tab_switches} lần: tự nộp bài.</li> : null}
+          <li className="flex items-start gap-2"><Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden /> Giờ tính từ lúc bắt đầu.</li>
+        </ul>
+      </Disclosure>
+
+      <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-5">
+        {isTeacher
+          ? <Button icon={Play} onClick={() => router.push(takeHref)}>Xem trước đề</Button>
+          : availability?.canStart
+            ? <Button icon={Play} onClick={() => router.push(takeHref)}>{display.kind === 'resume' ? 'Tiếp tục làm bài' : display.kind === 'retake' ? 'Làm lại' : 'Bắt đầu làm bài'}</Button>
+            : <Button disabled>{display.action}</Button>}
+        {latestSubmitted && !availability?.canResume ? <Button variant="secondary" onClick={() => router.push(`/courses/${courseId}/quiz/${quizId}/take`)}>Xem lần làm gần nhất</Button> : null}
       </div>
-      {!isTeacher && availability && <div className={`mt-5 rounded-2xl border p-4 text-sm ${availability.canStart ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}><strong>{availability.canResume ? 'Có bài đang làm' : availability.canStart ? attemptsUsed > 0 ? 'Có thể làm lại' : 'Sẵn sàng làm bài' : 'Chưa thể bắt đầu'}</strong><p className="mt-1">{availability.message}</p>{availability.attemptsRemaining !== null && <p className="mt-1">Còn {availability.attemptsRemaining} lượt làm mới.</p>}</div>}
-      <p className="mt-5 flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" /><span>{integrityRuleText(quiz.max_tab_switches || 0)}{isTeacher && ' (Sinh viên sẽ thấy thông báo này trước khi làm bài.)'}</span></p>
-      <p className="mt-5 text-xs leading-relaxed text-slate-500">Giờ tính từ lúc bắt đầu.</p>
-      <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-6">
-        {isTeacher ? <Link href={takeHref} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white"><Play className="h-4 w-4" /> Xem trước đề</Link> : availability?.canStart ? <Link href={takeHref} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white"><Play className="h-4 w-4" /> {display.kind === 'resume' ? 'Tiếp tục làm bài' : display.kind === 'retake' ? 'Bắt đầu lượt làm lại' : 'Bắt đầu làm bài'}</Link> : <span className="rounded-xl bg-slate-100 px-5 py-3 text-sm font-bold text-slate-500">{display.action}</span>}
-        {latestSubmitted && !availability?.canResume && <Link href={`/courses/${courseId}/quiz/${quizId}/take`} className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Xem lần làm gần nhất</Link>}
-      </div>
-    </section>
+    </Card>
   </main>;
 }
