@@ -6,7 +6,8 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../prisma';
 import { createNotification } from '../services/notification.service';
 import { publishCollabEvent } from '../rabbitmq';
-import { canAccessConversation } from '../services/access.service';
+import { canAccessConversation, canAccessRoom } from '../services/access.service';
+import { checkVote, isValidReaction, MAX_DISTINCT_REACTIONS } from '../services/poll-rules';
 import { messagePage } from '../services/message-page';
 
 const router = Router();
@@ -1028,8 +1029,11 @@ router.post('/:id/messages/:msgId/pin', async (req: AuthenticatedRequest, res: R
     const { msgId } = req.params;
 
     const msg = await prisma.chat_Messages.findUnique({ where: { id: msgId } });
-    if (!msg) {
+    if (!msg || msg.is_deleted) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy tin nhắn.' });
+    }
+    if (!(await canAccessRoom(msg, req.user!))) {
+      return res.status(403).json({ success: false, message: 'Bạn không phải thành viên của cuộc trò chuyện này.' });
     }
 
     const newPinned = !msg.is_pinned;
@@ -1096,17 +1100,23 @@ router.post('/:id/messages/:msgId/react', async (req: AuthenticatedRequest, res:
     const { msgId } = req.params;
     const { emoji } = req.body;
 
-    if (!emoji) {
-      return res.status(400).json({ success: false, message: 'Vui lòng cung cấp emoji.' });
+    if (!isValidReaction(emoji)) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn một biểu tượng cảm xúc.' });
     }
 
     const msg = await prisma.chat_Messages.findUnique({ where: { id: msgId } });
-    if (!msg) {
+    if (!msg || msg.is_deleted) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy tin nhắn.' });
+    }
+    if (!(await canAccessRoom(msg, req.user!))) {
+      return res.status(403).json({ success: false, message: 'Bạn không phải thành viên của cuộc trò chuyện này.' });
     }
 
     let reactions = (msg.reactions as Record<string, string[]>) || {};
     if (typeof reactions !== 'object' || Array.isArray(reactions)) reactions = {};
+    if (!reactions[emoji] && Object.keys(reactions).length >= MAX_DISTINCT_REACTIONS) {
+      return res.status(400).json({ success: false, message: 'Tin nhắn đã có quá nhiều loại cảm xúc.' });
+    }
 
     const userList = reactions[emoji] || [];
     const index = userList.indexOf(userId);
@@ -1143,6 +1153,9 @@ router.post('/:id/messages/:msgId/react', async (req: AuthenticatedRequest, res:
 router.get('/:id/pinned-messages', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
+    if (!(await canAccessConversation(id, req.user!.id))) {
+      return res.status(403).json({ success: false, message: 'Bạn không phải thành viên của cuộc trò chuyện này.' });
+    }
 
     const pinnedMessages = await prisma.chat_Messages.findMany({
       where: {
@@ -1167,6 +1180,9 @@ router.get('/:id/pinned-messages', async (req: AuthenticatedRequest, res: Respon
 router.get('/:id/media', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
+    if (!(await canAccessConversation(id, req.user!.id))) {
+      return res.status(403).json({ success: false, message: 'Bạn không phải thành viên của cuộc trò chuyện này.' });
+    }
     const category = String(req.query.category || 'images');
     const limit = Math.min(parseInt(req.query.limit as string, 10) || 30, 60);
     const before = req.query.before as string;
@@ -1214,19 +1230,23 @@ router.post('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
     const { id } = req.params;
     const { question, options, is_multiple_choice } = req.body;
 
-    if (!question || !Array.isArray(options) || options.length < 2) {
-      return res.status(400).json({ success: false, message: 'Khảo sát cần có ít nhất 2 phương án lựa chọn.' });
+    if (!(await canAccessConversation(id, userId))) {
+      return res.status(403).json({ success: false, message: 'Bạn không phải thành viên của cuộc trò chuyện này.' });
+    }
+    const cleanOptions = Array.isArray(options) ? options.map((opt: unknown) => String(opt ?? '').trim().slice(0, 255)).filter(Boolean) : [];
+    if (typeof question !== 'string' || !question.trim() || cleanOptions.length < 2 || cleanOptions.length > 10) {
+      return res.status(400).json({ success: false, message: 'Bình chọn cần câu hỏi và 2–10 phương án.' });
     }
 
     const poll = await prisma.polls.create({
       data: {
         conversation_id: id,
         created_by: userId,
-        question: question.trim(),
+        question: question.trim().slice(0, 255),
         is_multiple_choice: !!is_multiple_choice,
         options: {
-          create: options.map((opt: string) => ({
-            option_text: opt.trim(),
+          create: cleanOptions.map((opt: string) => ({
+            option_text: opt,
           })),
         },
       },
@@ -1268,23 +1288,41 @@ router.post('/polls/:pollId/vote', async (req: AuthenticatedRequest, res: Respon
     const { pollId } = req.params;
     const { optionId } = req.body;
 
-    if (!optionId) {
+    if (!optionId || typeof optionId !== 'string') {
       return res.status(400).json({ success: false, message: 'Vui lòng chọn phương án.' });
     }
 
-    const existingVote = await prisma.poll_Votes.findUnique({
-      where: {
-        option_id_user_id: { option_id: optionId, user_id: userId },
-      },
-    });
+    const [poll, option] = await Promise.all([
+      prisma.polls.findUnique({ where: { id: pollId }, select: { id: true, workspace_id: true, conversation_id: true, is_closed: true, expires_at: true, is_multiple_choice: true } }),
+      prisma.poll_Options.findUnique({ where: { id: optionId }, select: { poll_id: true } }),
+    ]);
+    const check = checkVote({ pollId, poll, optionPollId: option?.poll_id ?? null });
+    if (!check.ok) {
+      return res.status(check.status).json({ success: false, message: check.message });
+    }
+    if (!(await canAccessRoom(poll, req.user!))) {
+      return res.status(403).json({ success: false, message: 'Bạn không thuộc nhóm của bình chọn này.' });
+    }
 
-    if (existingVote) {
-      await prisma.poll_Votes.delete({ where: { id: existingVote.id } });
-    } else {
-      await prisma.poll_Votes.create({
+    // Bỏ phiếu và gỡ phiếu cũ (bình chọn một lựa chọn) trong cùng giao dịch: không để một người có 2 phiếu.
+    const existingVote = await prisma.$transaction(async (tx) => {
+      const current = await tx.poll_Votes.findUnique({
+        where: {
+          option_id_user_id: { option_id: optionId, user_id: userId },
+        },
+      });
+      if (current) {
+        await tx.poll_Votes.delete({ where: { id: current.id } });
+        return current;
+      }
+      if (!poll!.is_multiple_choice) {
+        await tx.poll_Votes.deleteMany({ where: { user_id: userId, option: { poll_id: pollId } } });
+      }
+      await tx.poll_Votes.create({
         data: { option_id: optionId, user_id: userId },
       });
-    }
+      return null;
+    });
 
     const updatedPoll = await prisma.polls.findUnique({
       where: { id: pollId },
@@ -1324,6 +1362,9 @@ router.post('/polls/:pollId/vote', async (req: AuthenticatedRequest, res: Respon
 router.get('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
+    if (!(await canAccessConversation(id, req.user!.id))) {
+      return res.status(403).json({ success: false, message: 'Bạn không phải thành viên của cuộc trò chuyện này.' });
+    }
 
     const polls = await prisma.polls.findMany({
       where: { conversation_id: id },

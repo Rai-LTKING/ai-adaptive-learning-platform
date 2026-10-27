@@ -25,6 +25,27 @@ function getIO(req: AuthenticatedRequest): Server | undefined {
 // Classify a pasted document link so the frontend knows how to embed it. Live Docs is
 // intentionally just a link to an externally-hosted doc (Google Docs/Sheets/Slides) rather
 // than a custom collaborative editor — Google already handles realtime co-editing.
+/** Liên kết tài liệu/bài làm: chỉ http(s) (chặn javascript:, data:… khi hiển thị thành link). */
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+const TASK_STATUSES = new Set(['TODO', 'IN_PROGRESS', 'REVIEW', 'DONE']);
+const TASK_PRIORITIES = new Set(['LOW', 'MEDIUM', 'HIGH', 'URGENT']);
+
+async function isActiveMember(workspaceId: string, userId: string): Promise<boolean> {
+  const member = await prisma.workspace_Members.findUnique({
+    where: { workspace_id_user_id: { workspace_id: workspaceId, user_id: userId } },
+    select: { status: true },
+  });
+  return member?.status === 'ACTIVE';
+}
+
 function detectDocType(url: string): 'google_docs' | 'google_sheets' | 'google_slides' | 'external' {
   if (/docs\.google\.com\/document/.test(url)) return 'google_docs';
   if (/docs\.google\.com\/spreadsheets/.test(url)) return 'google_sheets';
@@ -73,7 +94,7 @@ async function getWorkspaceManagerContext(workspaceId: string, userId: string, u
 async function hasWorkspaceAccess(workspaceId: string, userId: string, userRole: string) {
   const { workspace, membership, isManager } = await getWorkspaceManagerContext(workspaceId, userId, userRole);
   if (!workspace) return { ok: false, workspace: null };
-  if (isManager || membership) return { ok: true, workspace };
+  if (isManager || membership?.status === 'ACTIVE') return { ok: true, workspace };
 
   if (workspace.parent_workspace_id) {
     const parentCtx = await getWorkspaceManagerContext(workspace.parent_workspace_id, userId, userRole);
@@ -172,8 +193,25 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       return res.status(400).json({ success: false, message: 'Tên nhóm học tập là bắt buộc.' });
     }
 
-    const requestedMemberIds: string[] = Array.isArray(memberIds) ? memberIds : [];
+    const requestedMemberIds: string[] = Array.isArray(memberIds) ? [...new Set(memberIds.filter((m: unknown): m is string => typeof m === 'string'))].slice(0, 50) : [];
     const isCourseLinked = Boolean(courseId) && !assignmentId;
+
+    // Gắn với khóa học: giảng viên phải phụ trách khóa đó, sinh viên phải đang học khóa đó.
+    if (courseId && req.user!.role !== 'ADMIN') {
+      const course = await prisma.courses.findUnique({ where: { id: String(courseId) }, select: { instructor_id: true } });
+      if (!course) return res.status(404).json({ success: false, message: 'Không tìm thấy khóa học.' });
+      const allowed =
+        req.user!.role === 'INSTRUCTOR'
+          ? course.instructor_id === userId
+          : !!(await prisma.enrollments.findFirst({ where: { course_id: String(courseId), user_id: userId, status: 'ACTIVE' }, select: { id: true } }));
+      if (!allowed) return res.status(403).json({ success: false, message: 'Bạn không thuộc khóa học này.' });
+    }
+    if (requestedMemberIds.length) {
+      const existing = await prisma.users.count({ where: { id: { in: requestedMemberIds }, is_locked: false } });
+      if (existing !== requestedMemberIds.length) {
+        return res.status(400).json({ success: false, message: 'Danh sách thành viên có tài khoản không hợp lệ.' });
+      }
+    }
 
     // "Nhóm học tập môn học" (COURSE_GROUP) is reserved for the one workspace auto-provisioned
     // per course (see lms-api's collab-provision.service.ts) — it can only be requested here
@@ -1296,11 +1334,23 @@ router.put('/:id/notes/:noteId', async (req: AuthenticatedRequest, res: Response
     }
     const { title, content, contentState, is_locked, doc_url } = req.body;
 
+    const note = await prisma.shared_Notes.findFirst({ where: { id: noteId, workspace_id: id }, select: { id: true, is_locked: true } });
+    if (!note) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy tài liệu trong nhóm này.' });
+    }
+    const { isManager } = await getWorkspaceManagerContext(id, userId, req.user!.role);
+    if ((note.is_locked || is_locked !== undefined) && !isManager) {
+      return res.status(403).json({ success: false, message: note.is_locked ? 'Tài liệu đang bị khóa.' : 'Chỉ trưởng/phó nhóm khóa được tài liệu.' });
+    }
+    if (doc_url && !isHttpUrl(String(doc_url).trim())) {
+      return res.status(400).json({ success: false, message: 'Liên kết phải bắt đầu bằng http:// hoặc https://.' });
+    }
+
     const updateData: any = { last_edited_by: userId };
-    if (title !== undefined) updateData.title = title.trim();
+    if (title !== undefined) updateData.title = String(title).trim().slice(0, 255);
     if (content !== undefined) updateData.content = content;
     if (contentState !== undefined) updateData.content_state = contentState;
-    if (is_locked !== undefined) updateData.is_locked = is_locked;
+    if (is_locked !== undefined) updateData.is_locked = !!is_locked;
     if (doc_url !== undefined) {
       const trimmedUrl = (doc_url || '').trim();
       updateData.doc_url = trimmedUrl || null;
@@ -1348,11 +1398,18 @@ router.post('/:id/notes/:noteId/links', async (req: AuthenticatedRequest, res: R
     if (!trimmedUrl) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập liên kết tài liệu.' });
     }
+    if (!isHttpUrl(trimmedUrl)) {
+      return res.status(400).json({ success: false, message: 'Liên kết phải bắt đầu bằng http:// hoặc https://.' });
+    }
+    const note = await prisma.shared_Notes.findFirst({ where: { id: noteId, workspace_id: id }, select: { id: true } });
+    if (!note) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy tài liệu trong nhóm này.' });
+    }
 
     const link = await prisma.shared_Note_Links.create({
       data: {
         note_id: noteId,
-        title: (title || '').trim() || 'Tài liệu chưa đặt tên',
+        title: String(title || '').trim().slice(0, 255) || 'Tài liệu chưa đặt tên',
         doc_url: trimmedUrl,
         doc_type: detectDocType(trimmedUrl),
         added_by: userId,
@@ -1377,9 +1434,13 @@ router.delete('/:id/notes/:noteId/links/:linkId', async (req: AuthenticatedReque
   try {
     const { id, noteId, linkId } = req.params;
 
-    const link = await prisma.shared_Note_Links.findUnique({ where: { id: linkId } });
+    const link = await prisma.shared_Note_Links.findFirst({ where: { id: linkId, note_id: noteId, note: { workspace_id: id } } });
     if (!link) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy liên kết.' });
+    }
+    const { ok } = await hasWorkspaceAccess(id, req.user!.id, req.user!.role);
+    if (!ok) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập vào không gian học tập này.' });
     }
     const { isManager } = await getWorkspaceManagerContext(id, req.user!.id, req.user!.role);
     if (!isManager && link.added_by !== req.user!.id) {
@@ -1409,8 +1470,22 @@ router.put('/:id/tasks/:taskId', async (req: AuthenticatedRequest, res: Response
     }
     const { title, description, status, priority, assigneeId, dueDate, orderIndex } = req.body;
 
+    const task = await prisma.workspace_Tasks.findFirst({ where: { id: taskId, workspace_id: id }, select: { id: true } });
+    if (!task) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy công việc trong nhóm này.' });
+    }
+    if (status !== undefined && !TASK_STATUSES.has(status)) {
+      return res.status(400).json({ success: false, message: 'Trạng thái công việc không hợp lệ.' });
+    }
+    if (priority !== undefined && !TASK_PRIORITIES.has(priority)) {
+      return res.status(400).json({ success: false, message: 'Mức ưu tiên không hợp lệ.' });
+    }
+    if (assigneeId && !(await isActiveMember(id, String(assigneeId)))) {
+      return res.status(400).json({ success: false, message: 'Người được giao phải là thành viên của nhóm.' });
+    }
+
     const updateData: any = {};
-    if (title !== undefined) updateData.title = title.trim();
+    if (title !== undefined) updateData.title = String(title).trim().slice(0, 255);
     if (description !== undefined) updateData.description = description;
     if (status !== undefined) {
       updateData.status = status;
@@ -1449,7 +1524,10 @@ router.delete('/:id/tasks/:taskId', async (req: AuthenticatedRequest, res: Respo
     if (!ok) {
       return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập vào không gian học tập này.' });
     }
-    await prisma.workspace_Tasks.delete({ where: { id: taskId } });
+    const deleted = await prisma.workspace_Tasks.deleteMany({ where: { id: taskId, workspace_id: id } });
+    if (deleted.count === 0) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy công việc trong nhóm này.' });
+    }
     getIO(req)?.to(`workspace:${id}`).emit('task_deleted', { taskId, workspaceId: id });
     res.json({ success: true, message: 'Đã xóa công việc.' });
   } catch (err: any) {
@@ -1498,20 +1576,21 @@ router.post('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
     }
     const { question, options, is_multiple_choice, is_anonymous, expires_at } = req.body;
 
-    if (!question || !Array.isArray(options) || options.length < 2) {
-      return res.status(400).json({ success: false, message: 'Cần có câu hỏi và ít nhất 2 phương án.' });
+    const cleanOptions = Array.isArray(options) ? options.map((opt: unknown) => String(opt ?? '').trim().slice(0, 255)).filter(Boolean) : [];
+    if (typeof question !== 'string' || !question.trim() || cleanOptions.length < 2 || cleanOptions.length > 10) {
+      return res.status(400).json({ success: false, message: 'Bình chọn cần câu hỏi và 2–10 phương án.' });
     }
 
     const poll = await prisma.polls.create({
       data: {
         workspace_id: id,
         created_by: userId,
-        question: question.trim(),
+        question: question.trim().slice(0, 255),
         is_multiple_choice: !!is_multiple_choice,
         is_anonymous: !!is_anonymous,
         expires_at: expires_at ? new Date(expires_at) : null,
         options: {
-          create: options.map((opt: string) => ({ option_text: opt.trim() })),
+          create: cleanOptions.map((opt: string) => ({ option_text: opt })),
         },
       },
       include: {

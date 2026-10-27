@@ -1,4 +1,5 @@
 import { Server as HttpServer } from 'http';
+import { checkOutgoingMessage, replyInSameRoom } from '../services/message-rules';
 import { Server, Socket } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { pubClient, subClient, redisAvailable, subscribeToCollabSync } from '../redis';
@@ -242,8 +243,9 @@ export function initSocketIO(httpServer: HttpServer): Server {
         try {
           const { workspaceId, channelId, conversationId, message, type, fileUrl, fileName, fileSize, mimeType, replyToId } = data;
 
-          if (!message && !fileUrl) {
-            if (ack) ack({ success: false, error: 'Message content or file required' });
+          const checked = checkOutgoingMessage({ message, type, fileUrl, fileName });
+          if (!checked.ok) {
+            if (ack) ack({ success: false, error: checked.error });
             return;
           }
           if (!conversationId && !workspaceId) {
@@ -320,6 +322,13 @@ export function initSocketIO(httpServer: HttpServer): Server {
             }
           }
 
+          if (replyToId) {
+            const reply = await prisma.chat_Messages.findUnique({ where: { id: replyToId }, select: { conversation_id: true, workspace_id: true, channel_id: true } });
+            if (!replyInSameRoom(reply, { conversationId, workspaceId, channelId })) {
+              return deny(ack, 'Tin nhắn được trả lời không thuộc cuộc trò chuyện này.');
+            }
+          }
+
           const finalWorkspaceId = workspaceId || mirrorWorkspaceId || null;
           const finalChannelId = channelId || mirrorChannelId || null;
           const finalConversationId = conversationId || mirrorConversationId || null;
@@ -331,9 +340,9 @@ export function initSocketIO(httpServer: HttpServer): Server {
               conversation_id: finalConversationId,
               user_id: user.id,
               message: message || '',
-              type: type || (fileUrl ? 'FILE' : 'TEXT'),
+              type: checked.type,
               file_url: fileUrl || null,
-              file_name: fileName || null,
+              file_name: typeof fileName === 'string' ? fileName : null,
               file_size: fileSize || null,
               mime_type: mimeType || null,
               reply_to_id: replyToId || null,

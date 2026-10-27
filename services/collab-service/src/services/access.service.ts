@@ -112,3 +112,10 @@ export function createAccessCache(
 }
 
 export type AccessCache = ReturnType<typeof createAccessCache>;
+
+/** REST: tin nhắn/bình chọn thuộc phòng nào thì người dùng phải vào được phòng đó. */
+export async function canAccessRoom(ref: RoomRef | null | undefined, user: AccessUser): Promise<boolean> {
+  if (!ref) return false;
+  if (ref.conversation_id && (await canAccessConversation(ref.conversation_id, user.id))) return true;
+  return ref.workspace_id ? canAccessWorkspace(ref.workspace_id, user) : false;
+}
