@@ -89,6 +89,7 @@ export default function WorkspaceDetailPage() {
     deleteTask,
     sendMeetingInitiate,
     castVote,
+    reconnectCount,
   } = useSocket();
 
   const [workspace, setWorkspace] = useState<any | null>(null);
@@ -580,6 +581,14 @@ export default function WorkspaceDetailPage() {
   const handleVotePoll = (pollId: string, optionId: string) => {
     castVote({ pollId, optionId, workspaceId });
   };
+
+  // Kết nối lại sau khi rớt mạng: tải bù nhóm (task, ghi chú) và tin của kênh đang mở.
+  useEffect(() => {
+    if (!reconnectCount) return;
+    void loadWorkspace();
+    if (activeChannelId) void loadChannelMessages(activeChannelId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reconnectCount]);
 
   const loadChannelMessages = async (channelId: string) => {
     try {

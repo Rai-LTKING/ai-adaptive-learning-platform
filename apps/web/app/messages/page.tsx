@@ -80,6 +80,7 @@ function MessagesPageContent() {
     reactMessage,
     castVote,
     joinConversation,
+    reconnectCount,
   } = useSocket();
 
   // Conversation states
@@ -218,6 +219,18 @@ function MessagesPageContent() {
       console.error(err);
     }
   };
+
+  // Kết nối lại sau khi rớt mạng: tải bù danh sách và tin của cuộc trò chuyện đang mở.
+  useEffect(() => {
+    if (!reconnectCount) return;
+    void loadConversations();
+    if (selectedConv) {
+      fetchCollabApi(`/api/conversations/${selectedConv.id}/messages`)
+        .then((res) => res.success && setMessages(res.data))
+        .catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reconnectCount]);
 
   const selectConversation = async (conv: any) => {
     setSelectedConv(conv);

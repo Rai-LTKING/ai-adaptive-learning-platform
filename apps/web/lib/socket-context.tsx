@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
-import { clearTokens, refreshAccessToken } from './session';
+import { clearTokens, getAccessToken, refreshAccessToken } from './session';
 import { io, Socket } from 'socket.io-client';
 import { COLLAB_BASE_URL } from './api';
 import { useAuth } from './auth-context';
@@ -25,6 +25,8 @@ interface SendMessagePayload {
 interface SocketContextValue {
   socket: Socket | null;
   isConnected: boolean;
+  /** Tăng mỗi lần kết nối lại sau khi rớt mạng; trang chat/nhóm dùng để tải bù tin bị lỡ. */
+  reconnectCount: number;
   activeWorkspaceId: string | null;
   activeConversationId: string | null;
 
@@ -72,6 +74,8 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
+  const [reconnectCount, setReconnectCount] = useState(0);
+  const userId = user?.id ?? null;
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(null);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const socketRef = useRef<Socket | null>(null);
@@ -90,7 +94,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 
   // ── Connect / Disconnect on auth state change ──────────
   useEffect(() => {
-    if (!user) {
+    if (!userId) {
       if (socketRef.current) {
         socketRef.current.disconnect();
         socketRef.current = null;
@@ -100,23 +104,28 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('lms_token') : null;
-    if (!token) return;
+    if (!getAccessToken()) return;
 
     // Avoid duplicate connections
     if (socketRef.current?.connected) return;
 
+    // `auth` dạng callback: mỗi lần (kết nối lại) đều đọc access token mới nhất sau khi đã refresh.
+    // Thử lại không giới hạn với backoff tới 30s; mạng/tab quay lại thì kết nối ngay (xem listener bên dưới).
     const newSocket = io(COLLAB_BASE_URL, {
-      auth: { token },
+      auth: (cb) => cb({ token: getAccessToken() }),
       transports: ['websocket', 'polling'],
-      reconnectionAttempts: 10,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
+      reconnectionDelayMax: 30_000,
+      randomizationFactor: 0.5,
     });
+    let connectedBefore = false;
 
     newSocket.on('connect', () => {
-      console.log('⚡ [Collab Realtime] Connected:', newSocket.id);
       setIsConnected(true);
+      if (connectedBefore) setReconnectCount((count) => count + 1);
+      connectedBefore = true;
 
       // Rejoin whatever workspace/conversation room was active before this
       // (re)connect — e.g. after a network blip or a server restart. Without
@@ -132,12 +141,12 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     });
 
     newSocket.on('disconnect', (reason) => {
-      console.log('🔌 [Collab Realtime] Disconnected:', reason);
       setIsConnected(false);
+      // Server chủ động ngắt (thu hồi phiên, khởi động lại) thì socket.io không tự nối lại.
+      if (reason === 'io server disconnect' && getAccessToken()) newSocket.connect();
     });
 
     newSocket.on('connect_error', (err) => {
-      console.warn('⚠️ [Collab Realtime] Connection error:', err.message);
       setIsConnected(false);
       // The socket auth middleware rejects an expired/invalid token with this exact message —
       // route it through the same forced-re-login flow as an expired REST call, instead of
@@ -146,7 +155,6 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       if ((err.message === 'Invalid or expired token' || err.message === 'Session revoked') && typeof window !== 'undefined') {
         void refreshAccessToken().then((renewed) => {
           if (renewed) {
-            newSocket.auth = { token: renewed };
             newSocket.connect();
           } else {
             clearTokens();
@@ -170,13 +178,24 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     socketRef.current = newSocket;
     setSocket(newSocket);
 
+    const reconnectNow = () => {
+      if (!newSocket.connected && getAccessToken()) newSocket.connect();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') reconnectNow();
+    };
+    window.addEventListener('online', reconnectNow);
+    document.addEventListener('visibilitychange', onVisibility);
+
     return () => {
+      window.removeEventListener('online', reconnectNow);
+      document.removeEventListener('visibilitychange', onVisibility);
       newSocket.disconnect();
       socketRef.current = null;
       setSocket(null);
       setIsConnected(false);
     };
-  }, [user]);
+  }, [userId]);
 
   // ── Room Management ────────────────────────────────────
   // Always record the intended active workspace/conversation, even if the socket hasn't
@@ -375,6 +394,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       value={{
         socket,
         isConnected,
+        reconnectCount,
         activeWorkspaceId,
         activeConversationId,
         joinWorkspace,
