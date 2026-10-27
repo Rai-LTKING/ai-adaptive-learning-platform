@@ -1,13 +1,13 @@
 /**
  * Stack kiểm thử cục bộ cho đo hiệu năng và E2E mobile ↔ backend, chạy trên database RIÊNG `lms_db_test`.
  *
- *   node scripts/test-stack.mjs up        # tạo lms_db_test (nếu chưa có), đẩy schema, seed, bật 4 service
+ *   node scripts/test-stack.mjs up        # tạo lms_db_test (nếu chưa có), dựng lại từ migration, seed, bật 4 service
  *   node scripts/test-stack.mjs up --no-seed     # bật service trên dữ liệu đang có
  *   node scripts/test-stack.mjs sample    # thêm dữ liệu học kỳ mẫu (scripts/seed-sample-data.mjs) khi service đang chạy
  *   node scripts/test-stack.mjs status    # kiểm tra health 4 service
  *   node scripts/test-stack.mjs down      # tắt các service do script này bật (không đụng tiến trình khác)
  *
- * An toàn: mọi bước ghi DB (db push, seed — seed XÓA SẠCH dữ liệu) chỉ chạy khi DATABASE_URL trỏ tới database
+ * An toàn: mọi bước ghi DB (migrate reset, seed — cả hai XÓA SẠCH dữ liệu) chỉ chạy khi DATABASE_URL trỏ tới database
  * có tên kết thúc bằng `_test`. Redis dùng DB số 1, Qdrant dùng collection `lms_chunks_test` để không lẫn dữ liệu dev.
  * Cần Docker hạ tầng đang chạy: docker compose --env-file .env -f docker/docker-compose.yml up -d
  */
@@ -72,10 +72,10 @@ function ensureDatabase() {
   console.log(`✓ Đã tạo database ${TEST_DB}`);
 }
 
-/** Đồng bộ schema hiện tại rồi áp các migration index (idempotent: CREATE INDEX IF NOT EXISTS). */
+/** Dựng lại database test từ chuỗi migration (giống lms_db khi chạy migrate deploy), không dùng db push. */
 function prepareSchema(env) {
   assertTestDatabase(env.DATABASE_URL);
-  run('npx', ['prisma', 'db', 'push', '--skip-generate', '--accept-data-loss', '--schema=packages/database/prisma/schema.prisma'], env, `Đồng bộ schema vào ${TEST_DB}`);
+  run('npx', ['prisma', 'migrate', 'reset', '--force', '--skip-seed', '--skip-generate', '--schema=packages/database/prisma/schema.prisma'], env, `Dựng ${TEST_DB} từ migration`);
 }
 
 function seed(env) {
