@@ -22,6 +22,11 @@ const notSelf = (id: string, action: string) => {
   if (id === useAuth.getState().user?.id) throw new ApiError(`Bạn không thể tự ${action} tài khoản Quản trị viên của chính mình.`, 400);
 };
 
+/** Mật khẩu tạm giả cho chế độ mock (máy chủ thật tự sinh). */
+function mockTempPassword(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  return `${Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join('')}#7`;
+}
 /** Quản lý tài khoản (lms-api `/auth/users`, `/auth/instructors`, `/auth/admin/students`). */
 export const usersAdminService = {
   list: async (): Promise<AdminUser[]> => {
@@ -47,20 +52,19 @@ export const usersAdminService = {
     }
     return lmsApi.del(`/auth/users/${id}`);
   },
-  /** Đặt lại mật khẩu sinh viên về mặc định, bắt đổi ở lần đăng nhập sau. */
+  /** Cấp mật khẩu tạm mới (lms-api trả về một lần), sinh viên phải đổi ở lần đăng nhập sau. */
   resetStudentPassword: async (id: string): Promise<string> => {
     if (config.useMock) {
       return mockMutation(() => {
-        const user = findUser(id);
-        Object.assign(user, { must_change_password: true });
-        return `Đã đặt lại mật khẩu cho "${user.full_name}" về mặc định (123456789). Sinh viên phải đổi ở lần đăng nhập tiếp theo.`;
+        Object.assign(findUser(id), { must_change_password: true });
+        return mockTempPassword();
       });
     }
-    const raw = await lmsApi.post<{ message?: string } | null>(`/auth/admin/students/${id}/reset-password`);
-    return raw?.message ?? 'Đã đặt lại mật khẩu sinh viên.';
+    const raw = await lmsApi.post<{ temporaryPassword?: string } | null>(`/auth/admin/students/${id}/reset-password`);
+    return raw?.temporaryPassword ?? '';
   },
-  /** Thêm 1 sinh viên theo MSSV (để trống MSSV thì máy chủ tự cấp); mật khẩu mặc định 123456789, buộc đổi lần đầu. */
-  createStudent: async (input: { student_code?: string; full_name: string; email?: string; phone?: string; major?: string; class_name?: string }): Promise<AdminUser> => {
+  /** Thêm 1 sinh viên theo MSSV (để trống MSSV thì máy chủ tự cấp); kèm mật khẩu tạm, buộc đổi lần đầu. */
+  createStudent: async (input: { student_code?: string; full_name: string; email?: string; phone?: string; major?: string; class_name?: string }): Promise<{ user: AdminUser; temporaryPassword: string }> => {
     if (config.useMock) {
       return mockMutation(() => {
         const code = input.student_code?.trim() || `26${String(Date.now()).slice(-6)}`;
@@ -68,11 +72,12 @@ export const usersAdminService = {
         if (input.email && adb.users.some((u) => u.email === input.email?.trim().toLowerCase())) throw new ApiError('Email này đã tồn tại trong hệ thống.', 400);
         const user: AdminUser = { id: mockId('u'), email: input.email?.trim().toLowerCase() || null, student_code: code, instructor_code: null, full_name: input.full_name.trim(), role: 'STUDENT', avatar_url: null, is_locked: false, lock_reason: null, instructor_status: null, must_change_password: true, created_at: new Date().toISOString(), last_login_at: null, _count: { instructed_courses: 0, enrollments: 0 } };
         adb.users.unshift(user);
-        return user;
+        return { user, temporaryPassword: mockTempPassword() };
       });
     }
     const body = Object.fromEntries(Object.entries(input).map(([k, v]) => [k, typeof v === 'string' ? v.trim() || undefined : v]));
-    return normalizeAdminUser((await lmsApi.post<{ student: Partial<AdminUser> & AdminUserCore }>('/auth/admin/students', body)).student);
+    const raw = await lmsApi.post<{ student: Partial<AdminUser> & AdminUserCore; temporaryPassword?: string }>('/auth/admin/students', body);
+    return { user: normalizeAdminUser(raw.student), temporaryPassword: raw.temporaryPassword ?? '' };
   },
   /** Tạo tài khoản bất kỳ vai trò (giảng viên tạo ở đây được duyệt sẵn). */
   createUser: async (input: { role: Role; full_name: string; email: string; password: string; student_code?: string; instructor_code?: string }): Promise<AdminUser> => {
@@ -109,6 +114,7 @@ export const usersAdminService = {
           }
           adb.users.unshift({ id: mockId('u'), email: row.email ?? null, student_code: row.student_code, instructor_code: null, full_name: row.full_name, role: 'STUDENT', avatar_url: null, is_locked: false, lock_reason: null, instructor_status: null, must_change_password: true, created_at: new Date().toISOString(), last_login_at: null });
           result.addedCount += 1;
+          result.successful = [...(result.successful ?? []), { student_code: row.student_code, full_name: row.full_name, temporaryPassword: mockTempPassword() }];
         });
         return result;
       });

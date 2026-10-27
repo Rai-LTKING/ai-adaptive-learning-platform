@@ -237,7 +237,7 @@ export default function LoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={loginMode === 'STUDENT_ID' ? 'Mật khẩu (mặc định ban đầu: 123456789)' : 'Nhập mật khẩu của bạn'}
+                  placeholder="Mật khẩu"
                   className="w-full pl-10 pr-11 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-all"
                 />
                 <button

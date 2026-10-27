@@ -13,10 +13,19 @@ import { generateStudentCode } from '../utils/student-code.util';
 import { jwtSecrets } from '../config/auth-secrets';
 import { buildLoginLookup, loginNotFoundMessage } from '../modules/auth/login-identifier';
 import { FIRST_LOGIN_PURPOSE, isFirstLoginPayload, toSafeUser } from '../modules/auth/session-tokens';
+import { generateTempPassword } from '../modules/auth/temp-password';
+import { clearLimit, clientIp, hitLimit, LIMITS, peekLimit, rateLimit, retryMinutes, sendTooMany } from '../middlewares/rate-limit';
 
 const router = Router();
 const JWT_SECRET = jwtSecrets.access;
 const JWT_REFRESH_SECRET = jwtSecrets.refresh;
+
+// Băm sẵn để so sánh khi tài khoản không tồn tại: thời gian phản hồi giống khi sai mật khẩu.
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync('not-a-real-password', 10);
+
+/** Giới hạn gửi mã OTP / đăng ký / quên mật khẩu theo email và theo IP; nhập mã theo email. */
+const otpSendLimit = rateLimit(LIMITS.otpSendPerTarget, { bodyField: 'email', perIp: LIMITS.otpSendPerIp });
+const otpVerifyLimit = rateLimit(LIMITS.otpVerifyPerTarget, { bodyField: 'email' });
 
 // Strong password regex: at least 8 chars, 1 uppercase, 1 lowercase, 1 digit, 1 special char
 const strongPasswordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]).{8,}$/;
@@ -72,7 +81,7 @@ const registerSchema = z.object({
   avatar_url: z.string().url().optional(),
 });
 
-router.post('/register', async (req, res) => {
+router.post('/register', otpSendLimit, async (req, res) => {
   try {
     if ((req.body.role as any) === 'ADMIN') {
       return res.status(403).json({
@@ -148,7 +157,7 @@ router.post('/register', async (req, res) => {
 // =============================================================
 // 2. VERIFY REGISTRATION OTP
 // =============================================================
-router.post('/verify-otp', async (req, res) => {
+router.post('/verify-otp', otpVerifyLimit, async (req, res) => {
   try {
     const { email, otp, purpose } = req.body;
     if (!email || !otp) {
@@ -268,6 +277,15 @@ router.post('/login', async (req, res) => {
 
     // Email, mã sinh viên hoặc mã giảng viên
     const lookup = buildLoginLookup(validatedData.identifier);
+    const ip = clientIp(req);
+    const [byIdentifier, byIp] = await Promise.all([
+      peekLimit(LIMITS.loginFailuresPerIdentifier, validatedData.identifier),
+      peekLimit(LIMITS.loginFailuresPerIp, ip),
+    ]);
+    const blocked = [byIdentifier, byIp].find((state) => state.limited);
+    if (blocked) {
+      return sendTooMany(res, blocked.retryAfterSeconds, `Đăng nhập sai quá nhiều lần. Thử lại sau ${retryMinutes(blocked.retryAfterSeconds)} phút.`);
+    }
     const user: any = await prisma.users.findFirst({
       where: lookup.where,
       include: {
@@ -276,21 +294,16 @@ router.post('/login', async (req, res) => {
       },
     });
 
-    if (!user) {
+    // Cùng thông báo và cùng thời gian xử lý cho "không có tài khoản" và "sai mật khẩu" (không dò được tài khoản).
+    const isMatch = await bcrypt.compare(validatedData.password, user?.password_hash ?? DUMMY_PASSWORD_HASH);
+    if (!user || !isMatch) {
+      await Promise.all([hitLimit(LIMITS.loginFailuresPerIdentifier, validatedData.identifier), hitLimit(LIMITS.loginFailuresPerIp, ip)]);
       return res.status(401).json({
         success: false,
         message: loginNotFoundMessage(lookup.kind),
       });
     }
-
-    // Kiểm tra mật khẩu
-    const isMatch = await bcrypt.compare(validatedData.password, user.password_hash);
-    if (!isMatch) {
-      return res.status(401).json({
-        success: false,
-        message: 'Thông tin đăng nhập hoặc mật khẩu không chính xác.',
-      });
-    }
+    await clearLimit(LIMITS.loginFailuresPerIdentifier, validatedData.identifier);
 
     // Kiểm tra tài khoản có bị khóa không
     if (user.is_locked) {
@@ -393,7 +406,8 @@ router.post('/first-login/change-password', async (req: AuthenticatedRequest, re
     }
 
     const { currentPassword, newPassword } = req.body;
-    if (!currentPassword || !newPassword) {
+    // tempToken chỉ được cấp sau khi đăng nhập đúng mật khẩu tạm, nên không bắt nhập lại mật khẩu hiện tại.
+    if (!newPassword || (!tokenUser && !currentPassword)) {
       return res.status(400).json({
         success: false,
         message: 'Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới.',
@@ -412,9 +426,11 @@ router.post('/first-login/change-password', async (req: AuthenticatedRequest, re
       return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản.' });
     }
 
-    const isMatch = await bcrypt.compare(currentPassword, user.password_hash);
-    if (!isMatch) {
+    if (currentPassword && !(await bcrypt.compare(String(currentPassword), user.password_hash))) {
       return res.status(400).json({ success: false, message: 'Mật khẩu hiện tại không chính xác.' });
+    }
+    if (await bcrypt.compare(String(newPassword), user.password_hash)) {
+      return res.status(400).json({ success: false, message: 'Mật khẩu mới cần khác mật khẩu tạm.' });
     }
 
     const salt = await bcrypt.genSalt(10);
@@ -442,7 +458,7 @@ router.post('/first-login/change-password', async (req: AuthenticatedRequest, re
 // =============================================================
 // 5. FIRST LOGIN SETUP: BƯỚC 2 - GỬI OTP EMAIL
 // =============================================================
-router.post('/first-login/send-otp', async (req: AuthenticatedRequest, res) => {
+router.post('/first-login/send-otp', otpSendLimit, async (req: AuthenticatedRequest, res) => {
   try {
     const tokenUser = extractUserFromTempToken(req);
     const userId = tokenUser?.id || req.user?.id;
@@ -509,7 +525,7 @@ router.post('/first-login/send-otp', async (req: AuthenticatedRequest, res) => {
 // =============================================================
 // 6. FIRST LOGIN SETUP: BƯỚC 3 - XÁC THỰC OTP VÀ HOÀN TẤT
 // =============================================================
-router.post('/first-login/verify-otp', async (req: AuthenticatedRequest, res) => {
+router.post('/first-login/verify-otp', otpVerifyLimit, async (req: AuthenticatedRequest, res) => {
   try {
     const tokenUser = extractUserFromTempToken(req);
     const userId = tokenUser?.id || req.user?.id;
@@ -534,6 +550,11 @@ router.post('/first-login/verify-otp', async (req: AuthenticatedRequest, res) =>
         success: false,
         message: verification.message || 'Mã OTP không hợp lệ hoặc đã hết hạn.',
       });
+    }
+    // Mã phải được gửi cho chính tài khoản đang thiết lập (không dùng mã của người khác cho cùng email).
+    const otpOwner = (verification.metadata as { userId?: string } | null | undefined)?.userId;
+    if (otpOwner !== userId) {
+      return res.status(400).json({ success: false, message: 'Mã OTP không hợp lệ hoặc đã hết hạn.' });
     }
 
     // Cập nhật User chính thức
@@ -583,7 +604,7 @@ router.post('/first-login/verify-otp', async (req: AuthenticatedRequest, res) =>
 // =============================================================
 // 7. FORGOT PASSWORD: YÊU CẦU OTP & ĐẶT LẠI MẬT KHẨU
 // =============================================================
-router.post('/forgot-password/request-otp', async (req, res) => {
+router.post('/forgot-password/request-otp', otpSendLimit, async (req, res) => {
   try {
     const { email } = req.body;
     if (!email) {
@@ -593,11 +614,10 @@ router.post('/forgot-password/request-otp', async (req, res) => {
     const normalizedEmail = String(email).trim().toLowerCase();
     const user = await prisma.users.findUnique({ where: { email: normalizedEmail } });
 
+    const sentMessage = `Nếu ${normalizedEmail} thuộc một tài khoản, mã xác thực đã được gửi tới hộp thư này.`;
+    // Không tiết lộ email có tồn tại hay không.
     if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: 'Không tìm thấy tài khoản tương ứng với email này trong hệ thống.',
-      });
+      return res.json({ success: true, message: sentMessage });
     }
 
     const { otp, cooldownRemaining } = await createAndStoreOtp({
@@ -624,14 +644,14 @@ router.post('/forgot-password/request-otp', async (req, res) => {
 
     return res.json({
       success: true,
-      message: `Mã xác thực đặt lại mật khẩu đã được gửi đến email ${normalizedEmail}. Vui lòng kiểm tra hộp thư.`,
+      message: sentMessage,
     });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }
 });
 
-router.post('/forgot-password/reset', async (req, res) => {
+router.post('/forgot-password/reset', otpVerifyLimit, async (req, res) => {
   try {
     const { email, otp, newPassword } = req.body;
     if (!email || !otp || !newPassword) {
@@ -1175,9 +1195,9 @@ router.post('/admin/students', authenticateToken, requireRole([Role.ADMIN]), asy
       }
     }
 
-    // Băm mật khẩu mặc định 123456789
-    const salt = await bcrypt.genSalt(10);
-    const password_hash = await bcrypt.hash('123456789', salt);
+    // Mật khẩu tạm ngẫu nhiên, chỉ trả về một lần cho quản trị viên; sinh viên phải đổi khi đăng nhập lần đầu.
+    const temporaryPassword = generateTempPassword();
+    const password_hash = await bcrypt.hash(temporaryPassword, 10);
 
     const newStudent = await prisma.users.create({
       data: {
@@ -1214,8 +1234,8 @@ router.post('/admin/students', authenticateToken, requireRole([Role.ADMIN]), asy
 
     return res.status(201).json({
       success: true,
-      message: `Tạo tài khoản học viên ${newStudent.full_name} (${cleanCode}) thành công! Mật khẩu mặc định: 123456789.`,
-      data: { student: newStudent },
+      message: `Đã tạo tài khoản ${newStudent.full_name} (${cleanCode}).`,
+      data: { student: newStudent, temporaryPassword },
     });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
@@ -1233,8 +1253,6 @@ router.post('/admin/students/import', authenticateToken, requireRole([Role.ADMIN
       });
     }
 
-    const salt = await bcrypt.genSalt(10);
-    const defaultPasswordHash = await bcrypt.hash('123456789', salt);
 
     const successful: any[] = [];
     const duplicate: any[] = [];
@@ -1266,12 +1284,13 @@ router.post('/admin/students/import', authenticateToken, requireRole([Role.ADMIN
       }
 
       try {
+        const temporaryPassword = generateTempPassword();
         const created = await prisma.users.create({
           data: {
             student_code: cleanCode,
             full_name: cleanName,
             email: email || null,
-            password_hash: defaultPasswordHash,
+            password_hash: await bcrypt.hash(temporaryPassword, 10),
             role: Role.STUDENT,
             is_verified: false,
             must_change_password: true,
@@ -1293,7 +1312,7 @@ router.post('/admin/students/import', authenticateToken, requireRole([Role.ADMIN
           },
         });
 
-        successful.push(created);
+        successful.push({ ...created, temporaryPassword });
       } catch (createErr: any) {
         invalid.push({ item, reason: createErr.message });
       }
@@ -1317,7 +1336,7 @@ router.post('/admin/students/import', authenticateToken, requireRole([Role.ADMIN
   }
 });
 
-// Admin Reset mật khẩu Sinh viên về 123456789
+// Admin đặt lại mật khẩu sinh viên: cấp mật khẩu tạm mới (trả về một lần), bắt đổi khi đăng nhập.
 router.post('/admin/students/:id/reset-password', authenticateToken, requireRole([Role.ADMIN]), async (req, res) => {
   try {
     const { id } = req.params;
@@ -1327,8 +1346,8 @@ router.post('/admin/students/:id/reset-password', authenticateToken, requireRole
       return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản sinh viên.' });
     }
 
-    const salt = await bcrypt.genSalt(10);
-    const defaultHash = await bcrypt.hash('123456789', salt);
+    const temporaryPassword = generateTempPassword();
+    const defaultHash = await bcrypt.hash(temporaryPassword, 10);
 
     await prisma.users.update({
       where: { id },
@@ -1342,7 +1361,8 @@ router.post('/admin/students/:id/reset-password', authenticateToken, requireRole
 
     return res.json({
       success: true,
-      message: `Đã đặt lại mật khẩu cho sinh viên "${user.full_name}" về mật khẩu mặc định (123456789). Yêu cầu đổi mật khẩu ở lần đăng nhập tiếp theo.`,
+      message: `Đã cấp mật khẩu tạm mới cho ${user.full_name}.`,
+      data: { temporaryPassword },
     });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });

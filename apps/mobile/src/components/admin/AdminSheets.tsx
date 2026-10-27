@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { FileUp, GraduationCap, Upload, UserPlus } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
+import { TempPasswordCard } from '@/components/admin/TempPasswordCard';
 import { PasswordChecklist } from '@/components/auth/PasswordChecklist';
 import { AppButton, AppInput, AppText, BottomSheet, Select, useToast } from '@/components/ui';
 import { parseStudentImport, validateNewStudent } from '@/lib/admin';
@@ -12,7 +13,7 @@ import { qk } from '@/lib/query-keys';
 import { ROLE_LABEL } from '@/lib/roles';
 import { isEmail, isStrongPassword } from '@/lib/validation';
 import { usersAdminService } from '@/services/admin';
-import type { ImportResult } from '@/types/admin';
+import type { ImportResult, IssuedPassword } from '@/types/admin';
 import type { Role } from '@/types/auth';
 
 function useRefreshUsers() {
@@ -23,7 +24,7 @@ function useRefreshUsers() {
   };
 }
 
-/** Thêm 1 sinh viên theo MSSV (web: "+ Thêm Sinh Viên"). Mật khẩu mặc định 123456789, buộc đổi khi đăng nhập lần đầu. */
+/** Thêm 1 sinh viên theo MSSV. Máy chủ cấp mật khẩu tạm (hiện một lần ngay sau khi tạo), buộc đổi khi đăng nhập lần đầu. */
 export function CreateStudentSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const toast = useToast();
   const refresh = useRefreshUsers();
@@ -33,6 +34,7 @@ export function CreateStudentSheet({ visible, onClose }: { visible: boolean; onC
   const [className, setClassName] = useState('');
   const [major, setMajor] = useState('');
   const [touched, setTouched] = useState(false);
+  const [issued, setIssued] = useState<IssuedPassword | null>(null);
 
   useEffect(() => {
     if (!visible) return;
@@ -42,16 +44,18 @@ export function CreateStudentSheet({ visible, onClose }: { visible: boolean; onC
     setClassName('');
     setMajor('');
     setTouched(false);
+    setIssued(null);
   }, [visible]);
 
   const errors = validateNewStudent({ student_code: code, full_name: name, email });
   const create = useMutation({
     mutationFn: () => usersAdminService.createStudent({ student_code: code, full_name: name, email, class_name: className, major }),
-    onSuccess: (student) => {
+    onSuccess: ({ user, temporaryPassword }) => {
       haptics.success();
-      toast(`Đã thêm ${student.full_name} (MSSV ${student.student_code}) — mật khẩu mặc định 123456789`, 'success');
+      toast(`Đã thêm ${user.full_name}`, 'success');
       refresh();
-      onClose();
+      // Giữ sheet mở để quản trị viên lấy mật khẩu tạm (chỉ hiện một lần).
+      setIssued({ student_code: user.student_code, full_name: user.full_name, temporaryPassword });
     },
     onError: (error) => toast(errorMessage(error), 'error'),
   });
@@ -61,9 +65,11 @@ export function CreateStudentSheet({ visible, onClose }: { visible: boolean; onC
       visible={visible}
       onClose={onClose}
       title="Thêm sinh viên"
-      subtitle="Mật khẩu mặc định 123456789 — sinh viên phải đổi khi đăng nhập lần đầu"
       full
       footer={
+        issued ? (
+          <AppButton label="Xong" size="lg" fullWidth onPress={onClose} />
+        ) : (
         <AppButton
           label="Thêm sinh viên"
           icon={GraduationCap}
@@ -75,8 +81,17 @@ export function CreateStudentSheet({ visible, onClose }: { visible: boolean; onC
             if (!errors.student_code && !errors.full_name && !errors.email) create.mutate();
           }}
         />
+        )
       }
     >
+      {issued ? (
+        <View className="gap-3 pb-2">
+          <AppText variant="body">
+            {issued.full_name} · MSSV {issued.student_code}
+          </AppText>
+          <TempPasswordCard rows={[issued]} />
+        </View>
+      ) : (
       <View className="gap-4 pb-2">
         <AppInput label="Mã số sinh viên" value={code} onChangeText={setCode} autoCapitalize="characters" placeholder="Để trống để hệ thống tự cấp" error={touched ? errors.student_code : null} />
         <AppInput label="Họ và tên" value={name} onChangeText={setName} error={touched ? errors.full_name : null} autoComplete="name" />
@@ -84,6 +99,7 @@ export function CreateStudentSheet({ visible, onClose }: { visible: boolean; onC
         <AppInput label="Lớp sinh hoạt (không bắt buộc)" value={className} onChangeText={setClassName} autoCapitalize="characters" placeholder="VD: DHKTPM18A" />
         <AppInput label="Chuyên ngành (không bắt buộc)" value={major} onChangeText={setMajor} placeholder="VD: Kỹ thuật Phần mềm" />
       </View>
+      )}
     </BottomSheet>
   );
 }
@@ -268,7 +284,7 @@ export function ImportStudentsSheet({ visible, onClose }: { visible: boolean; on
               Đã thêm {result.addedCount}/{result.total} sinh viên
             </AppText>
             <AppText variant="caption" tone="fg2">
-              {result.duplicateCount} trùng MSSV · {result.invalidCount} lỗi. Mật khẩu mặc định 123456789.
+              {result.duplicateCount} trùng MSSV · {result.invalidCount} lỗi
             </AppText>
             {result.duplicate.slice(0, 3).map((d) => (
               <AppText key={d.student_code} variant="caption" tone="muted">
@@ -277,6 +293,7 @@ export function ImportStudentsSheet({ visible, onClose }: { visible: boolean; on
             ))}
           </View>
         ) : null}
+        {result?.successful?.length ? <TempPasswordCard rows={result.successful} /> : null}
       </View>
     </BottomSheet>
   );

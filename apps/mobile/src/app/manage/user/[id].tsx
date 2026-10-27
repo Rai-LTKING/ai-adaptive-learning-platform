@@ -10,8 +10,10 @@ import { formatDate, relativeTime } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
 import { qk } from '@/lib/query-keys';
 import { ROLE_LABEL } from '@/lib/roles';
+import { TempPasswordCard } from '@/components/admin/TempPasswordCard';
 import { usersAdminService } from '@/services/admin';
 import { useAuth } from '@/stores/auth';
+import type { IssuedPassword } from '@/types/admin';
 
 type Confirm = 'reset' | 'delete' | 'reject' | null;
 
@@ -28,6 +30,7 @@ export default function AdminUserScreen() {
   const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
+  const [issued, setIssued] = useState<IssuedPassword | null>(null);
 
   const run = useMutation({
     mutationFn: async (action: 'lock' | 'unlock' | 'approve' | 'reject' | 'reset' | 'delete') => {
@@ -40,7 +43,8 @@ export default function AdminUserScreen() {
     },
     onSuccess: (result, action) => {
       haptics.success();
-      const messages = { lock: 'Đã khóa tài khoản', unlock: 'Đã mở khóa tài khoản', approve: 'Đã duyệt giảng viên', reject: 'Đã từ chối hồ sơ giảng viên', delete: 'Đã xóa tài khoản', reset: typeof result === 'string' ? result : 'Đã đặt lại mật khẩu' };
+      if (action === 'reset' && typeof result === 'string' && user) setIssued({ student_code: user.student_code, full_name: user.full_name, temporaryPassword: result });
+      const messages = { lock: 'Đã khóa tài khoản', unlock: 'Đã mở khóa tài khoản', approve: 'Đã duyệt giảng viên', reject: 'Đã từ chối hồ sơ giảng viên', delete: 'Đã xóa tài khoản', reset: 'Đã cấp mật khẩu tạm mới' };
       toast(messages[action], 'success');
       setLockOpen(false);
       setConfirm(null);
@@ -73,6 +77,8 @@ export default function AdminUserScreen() {
                   {user.must_change_password ? <Badge label="Phải đổi mật khẩu" tone="warning" /> : null}
                 </View>
               </View>
+
+              {issued ? <TempPasswordCard rows={[issued]} /> : null}
 
               {user.is_locked && user.lock_reason ? (
                 <AppCard className="gap-1 border-danger bg-danger-soft">
@@ -117,7 +123,7 @@ export default function AdminUserScreen() {
                   {user.role === 'STUDENT' ? (
                     <>
                       <Divider inset={68} />
-                      <ListItem icon={KeyRound} title="Đặt lại mật khẩu về mặc định" onPress={() => setConfirm('reset')} />
+                      <ListItem icon={KeyRound} title="Cấp mật khẩu tạm mới" onPress={() => setConfirm('reset')} />
                     </>
                   ) : null}
                   <Divider inset={68} />
@@ -154,9 +160,9 @@ export default function AdminUserScreen() {
 
       <ConfirmSheet
         visible={confirm === 'reset'}
-        title="Đặt lại mật khẩu?"
-        message={`Mật khẩu của ${user?.full_name ?? ''} về mặc định 123456789; sinh viên phải đổi ở lần đăng nhập sau.`}
-        confirmLabel="Đặt lại mật khẩu"
+        title="Cấp mật khẩu tạm mới?"
+        message="Mật khẩu cũ hết hiệu lực. Sinh viên phải đổi mật khẩu khi đăng nhập."
+        confirmLabel="Cấp mật khẩu"
         loading={run.isPending && run.variables === 'reset'}
         onCancel={() => setConfirm(null)}
         onConfirm={() => run.mutate('reset')}

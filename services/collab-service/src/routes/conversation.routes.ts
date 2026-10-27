@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { directorySearch, directorySelect } from '../services/user-directory';
 import { Server } from 'socket.io';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { Prisma } from '@prisma/client';
@@ -208,7 +209,9 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
 router.get('/users/search', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user!.id;
-    const q = ((req.query.q as string) || '').trim();
+    const role = req.user!.role;
+    const q = ((req.query.q as string) || '').trim().slice(0, 100);
+    const select = directorySelect(role);
 
     if (!q) {
       const topUsers = await prisma.users.findMany({
@@ -217,16 +220,7 @@ router.get('/users/search', async (req: AuthenticatedRequest, res: Response) => 
           is_locked: false,
         },
         take: 15,
-        select: {
-          id: true,
-          full_name: true,
-          email: true,
-          role: true,
-          avatar_url: true,
-          student_code: true,
-          instructor_code: true,
-          department: true,
-        },
+        select,
         orderBy: { full_name: 'asc' },
       });
       return res.json({ success: true, data: topUsers });
@@ -236,24 +230,10 @@ router.get('/users/search', async (req: AuthenticatedRequest, res: Response) => 
       where: {
         id: { not: userId },
         is_locked: false,
-        OR: [
-          { full_name: { contains: q, mode: 'insensitive' } },
-          { email: { contains: q, mode: 'insensitive' } },
-          { student_code: { contains: q, mode: 'insensitive' } },
-          { instructor_code: { contains: q, mode: 'insensitive' } },
-        ],
+        OR: directorySearch(role, q),
       },
       take: 20,
-      select: {
-        id: true,
-        full_name: true,
-        email: true,
-        role: true,
-        avatar_url: true,
-        student_code: true,
-        instructor_code: true,
-        department: true,
-      },
+      select,
       orderBy: { full_name: 'asc' },
     });
 

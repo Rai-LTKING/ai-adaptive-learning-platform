@@ -78,6 +78,13 @@ export interface ServiceHealth {
   detail?: string;
 }
 
+/** Mật khẩu tạm lms-api cấp khi tạo/import/đặt lại (chỉ trả về một lần). */
+export interface IssuedPassword {
+  student_code: string | null;
+  full_name: string;
+  temporaryPassword: string;
+}
+
 /** Kết quả `POST /auth/admin/students/import`. */
 export interface ImportResult {
   total: number;
@@ -85,4 +92,5 @@ export interface ImportResult {
   duplicateCount: number;
   invalidCount: number;
   duplicate: { student_code: string; full_name: string; reason?: string }[];
+  successful?: IssuedPassword[];
 }

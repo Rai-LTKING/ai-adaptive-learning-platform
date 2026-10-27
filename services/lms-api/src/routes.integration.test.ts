@@ -178,3 +178,61 @@ guarded('download proxy needs a session and only serves our Cloudinary files', a
   const metadata = encodeURIComponent('http://169.254.169.254/latest/meta-data');
   assert.equal((await call('GET', `/api/upload/download?url=${metadata}`, { token: student.data.accessToken })).status, 400);
 });
+
+/** Xóa bộ đếm giới hạn của nhóm (Redis DB của stack test) để chạy lại test nhiều lần không bị khóa. */
+async function clearRateLimits(...groups: string[]) {
+  const { getRedisClient } = await import('./services/redis.service');
+  const redis = getRedisClient();
+  if (!redis) return;
+  for (const group of groups) {
+    const keys = await redis.keys(`rl:${group}:*`);
+    if (keys.length) await redis.del(...keys);
+  }
+}
+
+guarded('repeated wrong logins are rate limited and unknown accounts look like wrong passwords', async () => {
+  await clearRateLimits('login-fail-id', 'login-fail-ip');
+  try {
+    const ghost = `ghost-${Date.now()}@lms.edu.vn`;
+    const wrong = await call('POST', '/api/auth/login', { body: { identifier: 'giangvien@lms.edu.vn', password: 'Sai@123456' } });
+    const missing = await call('POST', '/api/auth/login', { body: { identifier: ghost, password: 'Sai@123456' } });
+    assert.equal(wrong.status, 401);
+    assert.equal(missing.status, 401);
+    assert.equal(wrong.json.message, missing.json.message);
+    for (let i = 0; i < 4; i += 1) assert.equal((await call('POST', '/api/auth/login', { body: { identifier: ghost, password: 'Sai@123456' } })).status, 401);
+    const blocked = await call('POST', '/api/auth/login', { body: { identifier: ghost, password: 'Sai@123456' } });
+    assert.equal(blocked.status, 429);
+    assert.equal(blocked.json.code, 'RATE_LIMITED');
+    assert.ok(Number(blocked.headers.get('retry-after')) > 0);
+  } finally {
+    await clearRateLimits('login-fail-id', 'login-fail-ip');
+  }
+});
+
+guarded('admin-created students get a random one-time password, not 123456789', async () => {
+  const admin = await login('admin@lms.edu.vn', 'Admin@123456');
+  const code = `9${String(Date.now()).slice(-7)}`;
+  const created = await call('POST', '/api/auth/admin/students', { token: admin.data.accessToken, body: { student_code: code, full_name: 'Sinh Viên Tạm' } });
+  assert.equal(created.status, 201);
+  const temporaryPassword = created.json.data.temporaryPassword;
+  assert.equal(typeof temporaryPassword, 'string');
+  assert.equal(temporaryPassword.length, 10);
+  assert.doesNotMatch(created.json.message, /123456789/);
+  assert.equal((await call('POST', '/api/auth/login', { body: { identifier: code, password: '123456789' } })).status, 401);
+  const first = await login(code, temporaryPassword);
+  assert.equal(first.requireFirstLoginSetup, true);
+
+  const reset = await call('POST', `/api/auth/admin/students/${created.json.data.student.id}/reset-password`, { token: admin.data.accessToken });
+  assert.equal(reset.status, 200);
+  assert.notEqual(reset.json.data.temporaryPassword, temporaryPassword);
+  assert.equal((await call('POST', '/api/auth/login', { body: { identifier: code, password: temporaryPassword } })).status, 401);
+  await clearRateLimits('login-fail-id', 'login-fail-ip');
+});
+
+guarded('forgot password answers the same whether or not the email exists', async () => {
+  await clearRateLimits('otp-send', 'otp-send-ip');
+  const res = await call('POST', '/api/auth/forgot-password/request-otp', { body: { email: `nobody-${Date.now()}@lms.edu.vn` } });
+  assert.equal(res.status, 200);
+  assert.match(res.json.message, /Nếu .* thuộc một tài khoản/);
+  await clearRateLimits('otp-send', 'otp-send-ip');
+});

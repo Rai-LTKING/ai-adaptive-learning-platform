@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import CategoryManagementView from '../../components/CategoryManagementView';
 import AiUsageDashboard from '../../components/admin/AiUsageDashboard';
+import { TempPasswordDialog, type IssuedPassword } from '../../components/admin/TempPasswordDialog';
 
 interface ManagedUser {
   id: string;
@@ -76,6 +77,7 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [issuedPasswords, setIssuedPasswords] = useState<IssuedPassword[] | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState<'ALL' | 'ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'PENDING_INSTRUCTOR'>('ALL');
   const [adminTab, setAdminTab] = useState<'USERS' | 'CATEGORIES' | 'AI'>('USERS');
@@ -251,7 +253,11 @@ export default function AdminDashboardPage() {
       });
 
       if (res.success) {
-        setSuccessMsg(res.message || 'Tạo tài khoản sinh viên thành công!');
+        setSuccessMsg(res.message || 'Đã tạo tài khoản sinh viên.');
+        const created = res.data?.student;
+        if (created && res.data?.temporaryPassword) {
+          setIssuedPasswords([{ student_code: created.student_code ?? null, full_name: created.full_name, temporaryPassword: res.data.temporaryPassword }]);
+        }
         setShowCreateStudentModal(false);
         setStudentCode('');
         setStudentFullName('');
@@ -295,6 +301,8 @@ export default function AdminDashboardPage() {
       if (res.success) {
         setImportResult(res.data);
         setSuccessMsg(res.message);
+        const issued = (res.data?.successful ?? []).filter((row: Partial<IssuedPassword>) => row.temporaryPassword) as IssuedPassword[];
+        if (issued.length) setIssuedPasswords(issued);
         await loadData();
       }
     } catch (err: any) {
@@ -307,10 +315,10 @@ export default function AdminDashboardPage() {
   // Handle Reset Student Password
   const handleResetStudentPassword = async (id: string, name: string) => {
     const confirmed = await showConfirm({
-      title: 'Đặt lại mật khẩu sinh viên',
-      message: `Bạn có chắc chắn muốn đặt lại mật khẩu cho sinh viên "${name}" về mật khẩu mặc định (123456789)?\nSinh viên sẽ bắt buộc đổi mật khẩu ở lần đăng nhập tiếp theo.`,
+      title: `Cấp mật khẩu tạm mới cho ${name}?`,
+      message: 'Mật khẩu cũ hết hiệu lực. Sinh viên phải đổi mật khẩu khi đăng nhập.',
       type: 'warning',
-      confirmText: 'Đặt lại mật khẩu',
+      confirmText: 'Cấp mật khẩu',
     });
     if (!confirmed) return;
 
@@ -320,6 +328,10 @@ export default function AdminDashboardPage() {
       });
       if (res.success) {
         setSuccessMsg(res.message);
+        const student = usersList.find((u) => u.id === id);
+        if (res.data?.temporaryPassword) {
+          setIssuedPasswords([{ student_code: student?.student_code ?? null, full_name: name, temporaryPassword: res.data.temporaryPassword }]);
+        }
         await loadData();
       }
     } catch (err: any) {
@@ -797,7 +809,7 @@ export default function AdminDashboardPage() {
                           {isStudent && (
                             <button
                               onClick={() => handleResetStudentPassword(u.id, u.full_name)}
-                              title="Đặt lại mật khẩu mặc định (123456789)"
+                              title="Cấp mật khẩu tạm mới"
                               className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold rounded-lg text-xs flex items-center gap-1 transition-all"
                             >
                               <KeyRound className="w-3 h-3 text-amber-600" /> Reset Pass
@@ -892,7 +904,6 @@ export default function AdminDashboardPage() {
               </div>
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Thêm Học Viên Mới</h3>
-                <p className="text-xs text-slate-500">Mật khẩu mặc định: <code className="bg-slate-100 px-1 py-0.5 rounded font-bold">123456789</code></p>
               </div>
             </div>
 
@@ -972,9 +983,7 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div className="p-3 bg-blue-50/70 border border-blue-100 rounded-xl text-xs text-blue-900 leading-relaxed">
-                ℹ️ Sinh viên sẽ đăng nhập bằng <strong>Mã sinh viên</strong> với mật khẩu ban đầu là <strong>123456789</strong>. Khi đăng nhập lần đầu, sinh viên sẽ được hướng dẫn đổi mật khẩu mới và xác nhận email để kích hoạt tài khoản.
-              </div>
+              <p className="text-xs text-slate-500">Mật khẩu tạm hiện sau khi tạo.</p>
 
               <div className="flex gap-2 pt-2">
                 <button
@@ -1053,9 +1062,7 @@ export default function AdminDashboardPage() {
                 />
               </div>
 
-              <div className="p-3 bg-emerald-50/70 border border-emerald-100 rounded-xl text-xs text-emerald-900 leading-relaxed">
-                🔒 Các tài khoản sinh viên được tạo sẽ có mật khẩu ban đầu là <strong>123456789</strong>. Sinh viên cần đổi mật khẩu mới và xác nhận email trong lần đầu đăng nhập.
-              </div>
+              <p className="text-xs text-slate-500">Mật khẩu tạm của từng sinh viên hiện sau khi import.</p>
 
               <div className="flex gap-2 pt-2">
                 <button
@@ -1252,6 +1259,8 @@ export default function AdminDashboardPage() {
           </div>
         </div>
       )}
+
+      <TempPasswordDialog rows={issuedPasswords} onClose={() => setIssuedPasswords(null)} />
     </div>
   );
 }

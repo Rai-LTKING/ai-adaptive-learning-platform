@@ -79,7 +79,9 @@ describe('admin services (mock API)', () => {
   it('approves pending instructors and resets student passwords', async () => {
     await usersAdminService.approve('u-instructor-new2');
     expect(userStatus(adb.users.find((u) => u.id === 'u-instructor-new2')!)).toBe('ACTIVE');
-    await expect(usersAdminService.resetStudentPassword('u-sv-2')).resolves.toMatch(/123456789/);
+    const temporary = await usersAdminService.resetStudentPassword('u-sv-2');
+    expect(temporary).toHaveLength(10);
+    expect(temporary).not.toBe('123456789');
     expect(adb.users.find((u) => u.id === 'u-sv-2')?.must_change_password).toBe(true);
   });
 
@@ -127,10 +129,11 @@ describe('student import & creation', () => {
   });
 
   it('creates students and accounts, rejecting duplicates', async () => {
-    const student = await usersAdminService.createStudent({ student_code: '22699999', full_name: 'Sinh Viên Mới', email: 'moi@lms.edu.vn' });
+    const { user: student, temporaryPassword } = await usersAdminService.createStudent({ student_code: '22699999', full_name: 'Sinh Viên Mới', email: 'moi@lms.edu.vn' });
     expect(student).toMatchObject({ role: 'STUDENT', student_code: '22699999', must_change_password: true });
+    expect(temporaryPassword).toHaveLength(10);
     await expect(usersAdminService.createStudent({ student_code: '22699999', full_name: 'Trùng' })).rejects.toThrow(/đã tồn tại/);
-    const auto = await usersAdminService.createStudent({ full_name: 'Tự cấp mã' });
+    const { user: auto } = await usersAdminService.createStudent({ full_name: 'Tự cấp mã' });
     expect(auto.student_code).toMatch(/^26\d{6}$/);
     const gv = await usersAdminService.createUser({ role: 'INSTRUCTOR', full_name: 'GV Mới', email: 'GVMOI2@lms.edu.vn', password: 'Giangvien@1', instructor_code: 'GV209' });
     expect(gv).toMatchObject({ role: 'INSTRUCTOR', email: 'gvmoi2@lms.edu.vn', instructor_status: 'APPROVED', instructor_code: 'GV209' });

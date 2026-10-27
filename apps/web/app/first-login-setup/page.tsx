@@ -31,7 +31,6 @@ export default function FirstLoginSetupPage() {
   const [tempToken, setTempToken] = useState<string>('');
 
   // Step 1: Password change
-  const [currentPassword, setCurrentPassword] = useState('123456789');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -127,7 +126,7 @@ export default function FirstLoginSetupPage() {
 
     setLoading(true);
     try {
-      await firstLoginChangePassword(currentPassword, newPassword, tempToken);
+      await firstLoginChangePassword('', newPassword, tempToken);
       setSuccessMsg('Đổi mật khẩu thành công! Tiếp tục cập nhật email để xác thực tài khoản.');
       setTimeout(() => {
         setSuccessMsg('');
@@ -308,30 +307,7 @@ export default function FirstLoginSetupPage() {
           {/* STEP 1: ĐỔI MẬT KHẨU MẶC ĐỊNH */}
           {currentStep === 1 && (
             <form onSubmit={handleChangePassword} className="space-y-5">
-              <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200/80 text-xs text-amber-900 leading-relaxed flex items-start gap-3">
-                <KeyRound className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                <div>
-                  <strong>Bảo mật bắt buộc:</strong> Tài khoản của bạn hiện đang sử dụng mật khẩu mặc định (<code>123456789</code>) do Quản trị viên cấp. Vui lòng thiết lập mật khẩu mới để bảo vệ thông tin học tập.
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-2">
-                  Mật Khẩu Hiện Tại (Mặc định)
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                    <Lock className="w-4 h-4" />
-                  </div>
-                  <input
-                    type="password"
-                    required
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-all"
-                  />
-                </div>
-              </div>
+              <p className="text-sm text-slate-600">Đặt mật khẩu mới thay cho mật khẩu tạm.</p>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-2">
