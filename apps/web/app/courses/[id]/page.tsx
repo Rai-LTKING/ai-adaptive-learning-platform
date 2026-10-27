@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
+import { COURSE_STATUS_META, courseLevelLabel } from '@khoaluanlms/ui-semantics';
+import { ActionMenu, Button, Chip, DueChip, EmptyState, ProgressRing, SkeletonList, StatChip, StatusBadge, Tabs, UserChip } from '../../../components/ui';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../lib/auth-context';
@@ -51,6 +53,8 @@ import {
   ClipboardCheck,
   CalendarClock,
   ArrowRight,
+  MoreHorizontal,
+  CheckCircle2,
 } from 'lucide-react';
 import CourseAnalyticsTab from '../../../components/analytics/CourseAnalyticsTab';
 import CourseSearchBox from '../../../components/ai/CourseSearchBox';
@@ -377,11 +381,15 @@ export default function CourseDetailPage() {
   };
 
   if (loading) {
-    return <div className="text-center py-24 text-slate-500 font-semibold">Đang tải dữ liệu khóa học...</div>;
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <SkeletonList count={3} />
+      </div>
+    );
   }
 
   if (!course) {
-    return <div className="text-center py-24 text-slate-500 font-bold">Không tìm thấy khóa học này.</div>;
+    return <EmptyState icon={BookOpen} title="Không tìm thấy khóa học" action={<Link href="/" className="text-sm font-semibold text-brand-700 hover:underline">Về trang chủ</Link>} />;
   }
 
   const counts = {
@@ -396,137 +404,88 @@ export default function CourseDetailPage() {
 
   const tabs = [
     { key: 'overview' as TabKey, label: 'Tổng quan', icon: BookOpen },
-    { key: 'content' as TabKey, label: `Nội dung khóa học (${counts.lessons} bài)`, icon: Layers },
-    { key: 'tasks' as TabKey, label: `Bài tập & kiểm tra (${counts.assignments + counts.quizzes})`, icon: ClipboardCheck },
-    ...(canManage ? [{ key: 'students' as TabKey, label: `Học viên (${course._count?.enrollments || 0})`, icon: Users }] : []),
-    ...(canManage ? [{ key: 'analytics' as TabKey, label: 'Phân tích học tập', icon: BarChart3 }] : []),
-    ...(canManage
-      ? [{ key: 'grades' as TabKey, label: 'Sổ điểm lớp học', icon: Award }]
-      : isEnrolled
-      ? [{ key: 'grades' as TabKey, label: 'Điểm của tôi', icon: Award }]
-      : []),
-    { key: 'calendar' as TabKey, label: 'Lịch học', icon: CalendarIcon },
+    { key: 'content' as TabKey, label: 'Nội dung', icon: Layers, count: counts.lessons },
+    { key: 'tasks' as TabKey, label: 'Bài tập & kiểm tra', icon: ClipboardCheck, count: counts.assignments + counts.quizzes },
+    ...(canManage ? [{ key: 'students' as TabKey, label: 'Sinh viên', icon: Users, count: course._count?.enrollments || 0 }] : []),
+    ...(canManage ? [{ key: 'analytics' as TabKey, label: 'Phân tích', icon: BarChart3 }] : []),
+    ...(canManage || isEnrolled ? [{ key: 'grades' as TabKey, label: canManage ? 'Sổ điểm' : 'Điểm', icon: Award }] : []),
+    { key: 'calendar' as TabKey, label: 'Lịch', icon: CalendarIcon },
   ];
 
   const instructorId = course.instructor?.id || course.instructor_id;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* Course Banner Header */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-        <div className="flex items-start gap-5">
+      <header className="flex flex-col gap-5 rounded-card border border-slate-200 bg-white p-5 sm:p-6 md:flex-row md:items-center md:justify-between">
+        <div className="flex min-w-0 items-start gap-4">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={course.thumbnail_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80'}
-            alt={course.title}
-            className="w-20 h-20 sm:w-28 sm:h-28 rounded-2xl object-cover ring-2 ring-slate-100 flex-shrink-0 shadow-md"
+            alt=""
+            className="h-20 w-20 shrink-0 rounded-chip object-cover sm:h-24 sm:w-24"
           />
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-3 py-0.5 rounded-full text-xs font-bold bg-brand-50 text-brand-700 border border-brand-200">
-                {course.category?.name || 'Khóa học'}
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">{course.level}</span>
-              {course.is_private ? (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1">
-                  <Lock className="w-3 h-3 text-amber-600" /> Khóa học riêng tư
-                </span>
-              ) : (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
-                  <Globe className="w-3 h-3 text-blue-600" /> Khóa học công khai
-                </span>
-              )}
-              {course.course_code && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-900 text-white">Mã môn: {course.course_code}</span>
-              )}
-              {isInstructor && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1">
-                  <Shield className="w-3 h-3 text-amber-600" /> Khóa học của bạn (Giảng viên phụ trách)
-                </span>
-              )}
-              {isAdmin && !isInstructor && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-purple-800 border border-purple-300 flex items-center gap-1">
-                  <Shield className="w-3 h-3 text-purple-600" /> Quyền Quản trị viên
-                </span>
-              )}
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+              {course.category?.name ? <span>{course.category.name}</span> : null}
+              {courseLevelLabel(course.level) ? <span>· {courseLevelLabel(course.level)}</span> : null}
+              {course.course_code ? <span className="font-mono">· {course.course_code}</span> : null}
+              {course.is_private ? <Chip icon={Lock}>Riêng tư</Chip> : null}
+              {canManage && course.status !== 'PUBLISHED' ? <StatusBadge meta={COURSE_STATUS_META[course.status as keyof typeof COURSE_STATUS_META] ?? COURSE_STATUS_META.DRAFT} /> : null}
             </div>
-
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-snug">{course.title}</h1>
-
-            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 font-medium">
-              <span>
-                Giảng viên:{' '}
-                {instructorId ? (
-                  <Link href={`/profile/${instructorId}`} className="font-bold text-slate-800 hover:text-brand-600 underline decoration-slate-300 underline-offset-2 transition-colors inline-flex items-center gap-1">
-                    {course.instructor?.full_name || 'Chưa cập nhật'}
-                    <ExternalLink className="w-3 h-3 text-slate-500" />
-                  </Link>
-                ) : (
-                  <strong className="text-slate-800">{course.instructor?.full_name || 'Chưa cập nhật'}</strong>
-                )}
-              </span>
-              <span>•</span>
-              <span>{counts.lessons} bài học</span>
-              <span>•</span>
-              <span>{course._count?.enrollments || 0} học viên</span>
+            <h1 className="text-2xl font-bold leading-snug text-slate-900">{course.title}</h1>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {instructorId ? (
+                <Link href={`/profile/${instructorId}`}>
+                  <UserChip name={course.instructor?.full_name || 'Giảng viên'} avatarUrl={course.instructor?.avatar_url} size={24} />
+                </Link>
+              ) : null}
+              <StatChip icon={PlayCircle} value={counts.lessons} label="Bài học" />
+              <StatChip icon={Users} value={course._count?.enrollments || 0} label="Sinh viên" />
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+        <div className="flex shrink-0 items-center gap-3">
           {canManage ? (
             <>
-              <button onClick={() => setShowEditCourseModal(true)} className="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-2xl transition-all flex items-center justify-center gap-1.5 text-xs shadow-2xs cursor-pointer">
-                <Edit3 className="w-4 h-4 text-slate-600" /> Chỉnh Sửa Khóa Học
-              </button>
-              <button onClick={() => setActiveTab('calendar')} className="px-4 py-3 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold rounded-2xl transition-all flex items-center justify-center gap-1.5 text-xs border border-purple-200 shadow-2xs cursor-pointer">
-                <Video className="w-4 h-4 text-purple-600" /> + Lịch Học Trực Tuyến
-              </button>
-              <Link href={`/courses/${courseId}/learn`} className="px-6 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-2xl shadow-md shadow-brand-500/20 transition-all flex items-center justify-center gap-2 text-xs">
-                <PlayCircle className="w-4 h-4" /> Xem Nội Dung Bài Học
-              </Link>
+              <Button icon={PlayCircle} onClick={() => router.push(`/courses/${courseId}/learn`)}>
+                Xem bài giảng
+              </Button>
+              <ActionMenu
+                trigger={MoreHorizontal}
+                label="Thao tác khác"
+                items={[
+                  { label: 'Sửa khóa học', icon: Edit3, onSelect: () => setShowEditCourseModal(true) },
+                  { label: 'Tạo buổi học', icon: Video, onSelect: () => setActiveTab('calendar') },
+                ]}
+              />
             </>
           ) : isEnrolled ? (
-            <div className="flex items-center gap-3">
-              {enrollment && (
-                <div className="hidden sm:flex flex-col items-end justify-center px-3.5 py-2 bg-slate-50 border border-slate-200/80 rounded-2xl">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                    <span>Tiến độ:</span>
-                    <span className="text-emerald-600 font-bold">{enrollment.progress_percentage || 0}%</span>
-                  </div>
-                  <div className="w-24 h-1.5 bg-slate-200 rounded-full mt-1 overflow-hidden">
-                    <div className="h-full bg-emerald-500 rounded-full transition-all duration-300" style={{ width: `${Math.min(100, enrollment.progress_percentage || 0)}%` }} />
-                  </div>
-                </div>
-              )}
-              <Link
-                href={`/courses/${courseId}/learn${nextLessonId ? `?lessonId=${nextLessonId}` : ''}`}
-                className="px-6 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 text-xs"
-              >
-                <PlayCircle className="w-4 h-4" /> {completedLessonIds.size > 0 ? 'Tiếp Tục Học' : 'Vào Học Bài Ngay'}
-              </Link>
-            </div>
+            <>
+              {enrollment ? <ProgressRing value={Math.round(enrollment?.progress_percentage || 0)} size={52} tone="success" label={`Đã học ${Math.round(enrollment?.progress_percentage || 0)}%`} /> : null}
+              <Button icon={PlayCircle} onClick={() => router.push(`/courses/${courseId}/learn${nextLessonId ? `?lessonId=${nextLessonId}` : ''}`)}>
+                {completedLessonIds.size > 0 ? 'Học tiếp' : 'Bắt đầu học'}
+              </Button>
+            </>
           ) : course.is_private ? (
-            <div className="flex items-center gap-2 px-4 py-3 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 max-w-sm">
-              <Lock className="w-4 h-4 text-amber-700 flex-shrink-0" />
-              <span><strong>Khóa học riêng tư:</strong> Chỉ học viên được giảng viên thêm vào danh sách lớp mới có thể tham gia học.</span>
-            </div>
+            <p className="flex max-w-xs items-center gap-2 text-sm text-slate-600">
+              <Lock className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
+              Cần giảng viên thêm vào lớp.
+            </p>
           ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              {lessons.some((l: any) => l.is_preview) && (
-                <Link
-                  href={`/courses/${courseId}/learn?lessonId=${lessons.find((l: any) => l.is_preview)?.id}`}
-                  className="px-5 py-3.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 font-bold rounded-2xl shadow-2xs transition-all flex items-center justify-center gap-2 text-xs"
-                >
-                  <PlayCircle className="w-4 h-4 text-emerald-600" /> Học Thử Miễn Phí
-                </Link>
-              )}
-              <button onClick={handleEnroll} disabled={enrolling} className="px-6 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-2xl shadow-md shadow-brand-500/20 transition-all flex items-center justify-center gap-2 text-xs disabled:opacity-50">
-                <Sparkles className="w-4 h-4" /> {enrolling ? 'Đang ghi danh...' : 'Đăng Ký Khóa Học'}
-              </button>
-            </div>
+            <>
+              {lessons.some((l: any) => l.is_preview) ? (
+                <Button variant="secondary" icon={PlayCircle} onClick={() => router.push(`/courses/${courseId}/learn?lessonId=${lessons.find((l: any) => l.is_preview)?.id}`)}>
+                  Học thử
+                </Button>
+              ) : null}
+              <Button loading={enrolling} onClick={handleEnroll}>
+                Đăng ký
+              </Button>
+            </>
           )}
         </div>
-      </div>
+      </header>
 
       {(isEnrolled || canManage) && (
         <div className="max-w-xl">
@@ -534,166 +493,60 @@ export default function CourseDetailPage() {
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-slate-200">
-        {tabs.map((tab) => {
-          const IconComp = tab.icon;
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 flex-shrink-0 ${
-                isActive ? 'bg-slate-900 text-white shadow-sm' : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200/80'
-              }`}
-            >
-              <IconComp className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-500'}`} />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+      <Tabs label="Mục khóa học" value={activeTab} onChange={setActiveTab} items={tabs.map((tab) => ({ value: tab.key, label: tab.label, icon: tab.icon, count: tab.count }))} />
 
       <div className="space-y-6">
         {/* ============================== TỔNG QUAN ============================== */}
         {activeTab === 'overview' && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-2 space-y-6">
-              {/* Lộ trình & việc cần làm */}
-              <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm space-y-5">
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                    <Layers className="w-5 h-5 text-brand-600" /> Lộ trình học tập
-                  </h3>
-                  <button type="button" onClick={() => setActiveTab('content')} className="text-xs font-bold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1">
-                    Xem nội dung chi tiết <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  {[
-                    { label: 'Bài học', value: counts.lessons, icon: PlayCircle, tone: 'text-brand-600 bg-brand-50' },
-                    { label: 'Tài liệu', value: counts.materials, icon: FolderOpen, tone: 'text-slate-600 bg-slate-100' },
-                    { label: 'Bài kiểm tra', value: counts.quizzes, icon: HelpCircle, tone: 'text-amber-600 bg-amber-50' },
-                    { label: 'Bài tập', value: counts.assignments, icon: FileText, tone: 'text-blue-600 bg-blue-50' },
-                  ].map((stat) => (
-                    <div key={stat.label} className="p-3 rounded-2xl border border-slate-100 bg-slate-50/60 flex items-center gap-3">
-                      <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${stat.tone}`}><stat.icon className="w-4 h-4" /></span>
-                      <span>
-                        <span className="block text-lg font-bold text-slate-900 leading-none">{stat.value}</span>
-                        <span className="text-xs text-slate-500">{stat.label}</span>
-                      </span>
-                    </div>
-                  ))}
-                </div>
-
-                {isEnrolled && !canManage && (
-                  <div className="grid sm:grid-cols-2 gap-4">
-                    <div className="p-4 rounded-2xl bg-gradient-to-br from-brand-600 to-indigo-700 text-white space-y-2">
-                      <p className="text-xs font-bold text-indigo-100">
-                        Đã hoàn thành {completedLessonIds.size}/{counts.lessons} bài học
-                      </p>
-                      {nextLesson ? (
-                        <>
-                          <p className="text-sm font-bold leading-snug">Tiếp theo: Bài {lessons.indexOf(nextLesson) + 1} — {nextLesson.title}</p>
-                          <Link href={`/courses/${courseId}/learn?lessonId=${nextLesson.id}`} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-brand-700 text-xs font-bold hover:bg-brand-50">
-                            <PlayCircle className="w-4 h-4" /> Học ngay
-                          </Link>
-                        </>
-                      ) : (
-                        <p className="text-sm font-bold">Bạn đã hoàn thành tất cả bài học 🎉</p>
-                      )}
-                    </div>
-                    <div className="p-4 rounded-2xl border border-slate-200 space-y-2">
-                      <p className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
-                        <CalendarClock className="w-3.5 h-3.5" /> Sắp đến hạn
-                      </p>
-                      {deadlines.length === 0 ? (
-                        <p className="text-xs text-slate-500">Không có bài tập hay bài kiểm tra nào sắp đến hạn.</p>
-                      ) : (
-                        deadlines.map((item) => (
-                          <button
-                            key={`${item.kind}-${item.id}`}
-                            type="button"
-                            onClick={() => {
-                              if (item.kind === 'quiz') router.push(quizOverviewHref(courseId, item.id));
-                              else setSubmitTarget(assignments.find((assignment) => assignment.id === item.id) || null);
-                            }}
-                            className="w-full text-left flex items-center gap-2 p-2 rounded-xl hover:bg-slate-50"
-                          >
-                            <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${item.kind === 'quiz' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'}`}>
-                              {item.kind === 'quiz' ? <HelpCircle className="w-3.5 h-3.5" /> : <FileText className="w-3.5 h-3.5" />}
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block text-xs font-bold text-slate-800 truncate">{item.title}</span>
-                              <span className="block text-xs text-slate-500">{lessonLabel(item.lesson_id)} · hạn {formatDateTime(item.due)}</span>
-                            </span>
-                            <ChevronRight className="w-4 h-4 text-slate-300" />
-                          </button>
-                        ))
-                      )}
-                    </div>
-                  </div>
+          <div className="max-w-3xl space-y-5">
+            {isEnrolled && !canManage ? (
+              <section className="space-y-3 rounded-card border border-slate-200 bg-white p-5">
+                {nextLesson ? (
+                  <Link href={`/courses/${courseId}/learn?lessonId=${nextLesson.id}`} className="flex items-center justify-between gap-3 rounded-chip bg-brand-50 px-4 py-3 hover:bg-brand-100">
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold text-brand-700">Tiếp theo · Bài {lessons.indexOf(nextLesson) + 1}</span>
+                      <span className="block truncate text-sm font-semibold text-slate-900">{nextLesson.title}</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-brand-700" aria-hidden />
+                  </Link>
+                ) : (
+                  <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700">
+                    <CheckCircle2 className="h-4 w-4" aria-hidden /> Đã học hết các bài
+                  </p>
                 )}
-              </div>
+                {deadlines.length > 0 ? (
+                  <ul className="divide-y divide-slate-100">
+                    {deadlines.map((item) => (
+                      <li key={`${item.kind}-${item.id}`}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (item.kind === 'quiz') router.push(quizOverviewHref(courseId, item.id));
+                            else setSubmitTarget(assignments.find((assignment) => assignment.id === item.id) || null);
+                          }}
+                          className="flex w-full items-center gap-3 py-2.5 text-left"
+                        >
+                          {item.kind === 'quiz' ? <HelpCircle className="h-4 w-4 shrink-0 text-violet-600" aria-hidden /> : <FileText className="h-4 w-4 shrink-0 text-amber-600" aria-hidden />}
+                          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">{item.title}</span>
+                          <DueChip due={item.due ? new Date(item.due) : null} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </section>
+            ) : null}
 
-              <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-4">
-                <h3 className="text-base font-bold text-slate-900">Giới thiệu khóa học</h3>
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-line">
-                  {course.description || 'Chưa có mô tả chi tiết cho khóa học này.'}
+            <section className="space-y-2 rounded-card border border-slate-200 bg-white p-5">
+              <h2 className="text-base font-bold text-slate-900">Giới thiệu</h2>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">{course.description || 'Chưa có mô tả.'}</p>
+              {course.start_date || course.end_date ? (
+                <p className="flex items-center gap-1.5 pt-1 text-xs text-slate-500">
+                  <CalendarIcon className="h-3.5 w-3.5" aria-hidden />
+                  {course.start_date ? new Date(course.start_date).toLocaleDateString('vi-VN') : '…'} – {course.end_date ? new Date(course.end_date).toLocaleDateString('vi-VN') : '…'}
                 </p>
-              </div>
-
-              {(course.start_date || course.end_date) && (
-                <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center">
-                    <CalendarIcon className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-900">Thời gian diễn ra học phần</h4>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {course.start_date ? new Date(course.start_date).toLocaleDateString('vi-VN') : 'Đang cập nhật'} -{' '}
-                      {course.end_date ? new Date(course.end_date).toLocaleDateString('vi-VN') : 'Kết thúc học kỳ'}
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-6">
-              <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-bold text-slate-500">Giảng viên hướng dẫn</h3>
-                  {instructorId && (
-                    <Link href={`/profile/${instructorId}`} className="text-xs font-bold text-brand-600 hover:text-brand-700 hover:underline">
-                      Xem hồ sơ &rarr;
-                    </Link>
-                  )}
-                </div>
-                <div className="flex items-center gap-4">
-                  <img
-                    src={course.instructor?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(course.instructor?.full_name || 'GV')}&background=random`}
-                    alt={course.instructor?.full_name}
-                    className="w-14 h-14 rounded-2xl object-cover ring-2 ring-brand-500/20 shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <h4 className="text-sm font-bold text-slate-900 truncate">{course.instructor?.full_name}</h4>
-                    <p className="text-xs text-slate-500 mt-0.5 truncate">{course.instructor?.academic_title}</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm space-y-3">
-                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <CalendarIcon className="w-4 h-4 text-brand-600" /> Lịch học & sự kiện
-                </h4>
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  Buổi học trực tuyến, hạn nộp bài tập và lịch kiểm tra theo dạng lịch tháng hoặc danh sách.
-                </p>
-                <button type="button" onClick={() => setActiveTab('calendar')} className="px-4 py-2.5 bg-slate-50 hover:bg-brand-50 text-slate-700 hover:text-brand-700 rounded-2xl border border-slate-200 text-xs font-bold transition-all flex items-center gap-2">
-                  <CalendarIcon className="w-4 h-4 text-brand-600" /> Mở lịch học
-                </button>
-              </div>
-            </div>
+              ) : null}
+            </section>
           </div>
         )}
 
@@ -721,11 +574,6 @@ export default function CourseDetailPage() {
                   <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                     <FileText className="w-5 h-5 text-blue-600" /> Bài tập ({assignments.length})
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {canManage
-                      ? 'Bài nộp hiển thị thời gian nộp lần đầu và các lần sinh viên sửa bài sau khi nộp.'
-                      : 'Nộp bài trước hạn. Bạn có thể sửa bài sau khi nộp, nhưng giảng viên sẽ thấy thời gian sửa.'}
-                  </p>
                 </div>
                 {canManage && (
                   <button onClick={() => setAssignmentModalLesson({ lessonId: null })} className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-brand-500/20 flex items-center gap-1.5 self-start">
@@ -734,9 +582,9 @@ export default function CourseDetailPage() {
                 )}
               </div>
               {loadingAssignments && assignments.length === 0 ? (
-                <p className="py-10 text-center text-xs text-slate-500">Đang tải danh sách bài tập...</p>
+                <p className="py-10 text-center text-xs text-slate-500"></p>
               ) : assignments.length === 0 ? (
-                <p className="py-10 text-center text-xs text-slate-500">Chưa có bài tập nào được giao cho khóa học này.</p>
+                <p className="py-10 text-center text-xs text-slate-500">Chưa có bài tập.</p>
               ) : (
                 <div className="space-y-2">
                   {[...assignments].sort((a, b) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime()).map((assignment) => (
@@ -764,7 +612,6 @@ export default function CourseDetailPage() {
                   <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                     <HelpCircle className="w-5 h-5 text-amber-600" /> Bài kiểm tra ({quizzesList.length})
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">Trắc nghiệm, tự luận và bài Code được chấm tự động hoặc bởi giảng viên.</p>
                 </div>
                 {canManage && (
                   <Link href={`/courses/${courseId}/quizzes/new`} className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-brand-500/20 flex items-center gap-1.5 self-start">
@@ -773,7 +620,7 @@ export default function CourseDetailPage() {
                 )}
               </div>
               {quizzesList.length === 0 ? (
-                <p className="py-10 text-center text-xs text-slate-500">Khóa học hiện chưa có bài kiểm tra.</p>
+                <p className="py-10 text-center text-xs text-slate-500">Chưa có bài kiểm tra.</p>
               ) : (
                 <div className="space-y-2">
                   {quizzesList.map((quiz) => (
@@ -807,7 +654,6 @@ export default function CourseDetailPage() {
                 <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <Users className="w-5 h-5 text-brand-600" /> Danh Sách Học Viên Đã Ghi Danh ({studentsList.length})
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">Quản lý và thêm học viên chính thức theo Mã sinh viên (MSSV)</p>
               </div>
               <form onSubmit={handleAddStudent} className="flex items-center gap-2 w-full sm:w-auto">
                 <input
@@ -836,9 +682,9 @@ export default function CourseDetailPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {loadingStudents && studentsList.length === 0 ? (
-                    <tr><td colSpan={5} className="py-12 text-center text-slate-500 font-medium">Đang tải danh sách học viên...</td></tr>
+                    <tr><td colSpan={5} className="py-12 text-center text-slate-500 font-medium"></td></tr>
                   ) : studentsList.length === 0 ? (
-                    <tr><td colSpan={5} className="py-12 text-center text-slate-500 font-medium">Khóa học chưa có học viên nào.</td></tr>
+                    <tr><td colSpan={5} className="py-12 text-center text-slate-500 font-medium">Chưa có sinh viên.</td></tr>
                   ) : (
                     studentsList.map((item: any) => (
                       <tr key={item.enrollmentId} className="hover:bg-slate-50/60">

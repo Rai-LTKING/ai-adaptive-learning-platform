@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { InfoTip } from '../ui';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -201,7 +202,7 @@ export default function CourseCurriculum({
           {isEnrolled && !canManage && lessons.length > 0 && (
             <div className="mt-3 max-w-xs">
               <div className="flex justify-between text-xs font-bold text-slate-600 mb-1">
-                <span>Đã hoàn thành {doneCount}/{lessons.length} bài học</span>
+                <span>{doneCount}/{lessons.length} bài</span>
                 <span className="text-emerald-600">{Math.round((doneCount / lessons.length) * 100)}%</span>
               </div>
               <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
@@ -236,10 +237,7 @@ export default function CourseCurriculum({
       {lessons.length === 0 && (
         <div className="py-14 px-4 text-center rounded-3xl border-2 border-dashed border-slate-200 bg-white space-y-3">
           <BookOpen className="w-10 h-10 mx-auto text-brand-500" />
-          <h4 className="text-sm font-bold text-slate-800">Khóa học chưa có bài học nào</h4>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
-            {canManage ? 'Thêm bài học đầu tiên, rồi gắn tài liệu, bài kiểm tra và bài tập vào từng bài.' : 'Giảng viên đang biên soạn nội dung cho học phần này.'}
-          </p>
+          <h4 className="text-sm font-bold text-slate-800">Chưa có bài học</h4>
         </div>
       )}
 
@@ -322,11 +320,6 @@ export default function CourseCurriculum({
                   </Link>
                 )}
                 {renderItems(materials, quizzes, assignments)}
-                {itemCount === 0 && (
-                  <p className="text-xs text-slate-500 italic">
-                    {canManage ? 'Bài học chưa có tài liệu, bài kiểm tra hay bài tập đi kèm. Thêm ngay bên dưới hoặc gắn nội dung có sẵn từ mục "Tài nguyên chung".' : 'Bài học này không có tài liệu, bài kiểm tra hay bài tập đi kèm.'}
-                  </p>
-                )}
                 {canManage && <AddButtons courseId={courseId} lessonId={lesson.id} actions={actions} />}
               </div>
             )}
@@ -339,15 +332,12 @@ export default function CourseCurriculum({
         <section className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-4 sm:p-5 space-y-4">
           <div>
             <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <FolderOpen className="w-4 h-4 text-slate-500" /> Tài nguyên chung của khóa học
+              <FolderOpen className="w-4 h-4 text-slate-500" /> Chung của khóa
+              <InfoTip label="Chung của khóa">Tài liệu, bài kiểm tra, bài tập dùng cho cả khóa (đề cương, thi giữa kỳ, cuối kỳ). Đổi bài học ở ô chọn của từng dòng.</InfoTip>
             </h4>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Tài liệu, bài kiểm tra và bài tập dùng cho cả khóa, không thuộc riêng bài học nào (VD: đề cương, thi giữa kỳ, cuối kỳ).
-              {canManage && ' Dùng ô "Chung của khóa" ở mỗi dòng để gắn nội dung vào bài học.'}
-            </p>
           </div>
           {renderItems(general.materials, general.quizzes, general.assignments)}
-          {!hasGeneral && <p className="text-xs text-slate-500 italic">Chưa có nội dung chung.</p>}
+          {!hasGeneral && <p className="text-xs text-slate-500">Trống.</p>}
           {canManage && <AddButtons courseId={courseId} lessonId={null} actions={actions} />}
         </section>
       )}

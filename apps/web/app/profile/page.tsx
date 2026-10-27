@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { InfoTip, RoleChip, WeightBar } from '../../components/ui';
+import LearningPathWidget from '../../components/ai/LearningPathWidget';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth, Role } from '../../lib/auth-context';
@@ -297,12 +299,10 @@ export default function ProfilePage() {
             />
             <div>
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1.5">
-                <span className={`px-3 py-0.5 rounded-full text-xs font-bold border ${roleBadgeStyle}`}>
-                  {user.role}
-                </span>
+                <RoleChip role={user.role} />
                 {user.student_code && (
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                    Mã SV: {user.student_code}
+                    MSSV {user.student_code}
                   </span>
                 )}
                 {user.instructor_code && (
@@ -458,7 +458,7 @@ export default function ProfilePage() {
                     folder="avatars"
                     value={avatarUrl}
                     onChange={(url) => setAvatarUrl(url)}
-                    placeholder="URL ảnh đại diện hoặc tải tệp lên..."
+                    placeholder="https://…"
                   />
                 </div>
               </div>
@@ -572,7 +572,7 @@ export default function ProfilePage() {
                     value={user.student_code || 'Chưa cấp'}
                     className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-700 cursor-not-allowed"
                   />
-                  <p className="text-xs text-slate-500">Mã sinh viên do hệ thống trường quản lý tự động cấp.</p>
+                  <p className="text-xs text-slate-500"></p>
                 </div>
 
                 <div className="space-y-1.5">
@@ -581,13 +581,13 @@ export default function ProfilePage() {
                     type="text"
                     value={major}
                     onChange={(e) => setMajor(e.target.value)}
-                    placeholder="Ví dụ: Kỹ thuật Phần mềm, Trí tuệ Nhân tạo..."
+                    placeholder="VD: Kỹ thuật phần mềm"
                     className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700">Lớp Sinh Hoạt / Khóa Học</label>
+                  <label className="block text-xs font-bold text-slate-700">Lớp</label>
                   <input
                     type="text"
                     value={className}
@@ -615,7 +615,7 @@ export default function ProfilePage() {
                     type="text"
                     value={academicTitle}
                     onChange={(e) => setAcademicTitle(e.target.value)}
-                    placeholder="Ví dụ: Tiến sĩ, Thạc sĩ, PGS.TS..."
+                    placeholder="VD: Thạc sĩ"
                     className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600"
                   />
                 </div>
@@ -626,7 +626,7 @@ export default function ProfilePage() {
                     type="text"
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    placeholder="Ví dụ: Khoa Công nghệ Thông tin"
+                    placeholder="VD: Khoa CNTT"
                     className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600"
                   />
                 </div>
@@ -637,18 +637,18 @@ export default function ProfilePage() {
                     type="text"
                     value={specialization}
                     onChange={(e) => setSpecialization(e.target.value)}
-                    placeholder="Ví dụ: Trí tuệ nhân tạo, Khoa học dữ liệu..."
+                    placeholder="VD: Khoa học dữ liệu"
                     className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600"
                   />
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700">Giới Thiệu Bản Thân & Kinh Nghiệm</label>
+                  <label className="block text-xs font-bold text-slate-700">Giới thiệu</label>
                   <textarea
                     rows={4}
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
-                    placeholder="Mô tả quá trình công tác, hướng nghiên cứu và các dự án tiêu biểu..."
+                    placeholder="Không bắt buộc"
                     className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600"
                   />
                 </div>
@@ -696,7 +696,7 @@ export default function ProfilePage() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-700">Mật Khẩu Mới (Tối thiểu 8 ký tự) <span className="text-red-500">*</span></label>
+              <label className="block text-xs font-bold text-slate-700">Mật khẩu mới <span className="text-red-500">*</span></label>
               <input
                 type={showPassword ? 'text' : 'password'}
                 required
@@ -735,7 +735,7 @@ export default function ProfilePage() {
             {loadingAcademics ? (
               <div className="p-12 text-center bg-white rounded-3xl border border-slate-200">
                 <div className="w-10 h-10 border-4 border-brand-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-                <p className="text-slate-500 font-medium">Đang tổng hợp dữ liệu học tập & giảng dạy...</p>
+                <p className="text-slate-500 font-medium"></p>
               </div>
             ) : user.role === 'STUDENT' ? (
               /* STUDENT ACADEMICS VIEW */
@@ -772,7 +772,7 @@ export default function ProfilePage() {
                     <div className="text-3xl font-bold text-slate-800">
                       {academicsData?.summary?.totalPassedCredits ?? 0}
                     </div>
-                    <p className="text-xs text-slate-500 mt-2">Tổng số tín chỉ hoàn thành</p>
+                    <p className="text-xs text-slate-500 mt-2">Tín chỉ</p>
                   </div>
 
                   <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm">
@@ -829,11 +829,9 @@ export default function ProfilePage() {
                     <div>
                       <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                         <Award className="w-5 h-5 text-brand-600" />
-                        Bảng Điểm Học Tập Chi Tiết
+                        Bảng điểm
+                        <InfoTip label="Cơ cấu điểm"><WeightBar /></InfoTip>
                       </h3>
-                      <p className="text-xs text-slate-500 mt-1">
-                        Cơ cấu tính điểm chuẩn: Đánh giá quá trình (20%) + Thi giữa kỳ (30%) + Thi cuối kỳ (50%)
-                      </p>
                     </div>
                   </div>
 
@@ -842,7 +840,7 @@ export default function ProfilePage() {
                       <thead>
                         <tr className="bg-slate-50 text-slate-600 text-xs font-bold border-b border-slate-100">
                           <th className="py-3.5 px-4">Mã Môn</th>
-                          <th className="py-3.5 px-4 min-w-[200px]">Tên Học Phần / Khóa Học</th>
+                          <th className="py-3.5 px-4 min-w-[200px]">Học phần</th>
                           <th className="py-3.5 px-3 text-center">Tín Chỉ</th>
                           <th className="py-3.5 px-3 text-center">Quá Trình (20%)</th>
                           <th className="py-3.5 px-3 text-center">Giữa Kỳ (30%)</th>
@@ -955,47 +953,8 @@ export default function ProfilePage() {
                   </div>
                 </div>
 
-                {/* AI Adaptive Feedback */}
-                <div className="bg-gradient-to-r from-indigo-50/50 via-purple-50/40 to-blue-50/50 border border-indigo-100 rounded-3xl p-6 sm:p-8">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="p-2.5 bg-indigo-600 text-white rounded-2xl shadow-md shadow-indigo-500/20">
-                      <Sparkles className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-base font-bold text-slate-900">Gợi Ý Thích Ứng Từ Trợ Lý AI Học Tập</h4>
-                      <p className="text-xs text-slate-500">Phân tích lộ trình dựa trên bảng điểm và tiến độ học tập thực tế</p>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
-                    <div className="bg-white p-5 rounded-2xl border border-indigo-100/80 shadow-sm">
-                      <div className="flex items-center gap-2 text-emerald-600 font-bold text-sm mb-2">
-                        <CheckCircle className="w-4 h-4" /> Điểm Mạnh Nổi Bật
-                      </div>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        Bạn duy trì tỷ lệ nộp bài và chuyên cần rất tốt ở các học phần lý thuyết. Khả năng tư duy logic và giải quyết vấn đề cơ sở vững vàng.
-                      </p>
-                    </div>
-
-                    <div className="bg-white p-5 rounded-2xl border border-indigo-100/80 shadow-sm">
-                      <div className="flex items-center gap-2 text-amber-600 font-bold text-sm mb-2">
-                        <AlertTriangle className="w-4 h-4" /> Cần Cải Thiện
-                      </div>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        Các bài kiểm tra định kỳ có thời lượng ngắn và phần tự luận nâng cao có điểm số biến động. Hãy tăng thời lượng ôn tập với flashcards và mock quiz.
-                      </p>
-                    </div>
-
-                    <div className="bg-white p-5 rounded-2xl border border-indigo-100/80 shadow-sm">
-                      <div className="flex items-center gap-2 text-indigo-600 font-bold text-sm mb-2">
-                        <Lightbulb className="w-4 h-4" /> Khuyến Nghị Tiếp Theo
-                      </div>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        Tiếp tục giữ vững tiến độ với mục tiêu đạt danh hiệu Giỏi toàn khóa. Hãy đăng ký các môn đồ án chuyên ngành tiếp theo để tích lũy tín chỉ chuyên sâu.
-                      </p>
-                    </div>
-                  </div>
-                </div>
+                {/* Gợi ý học tiếp: dữ liệu thật từ ai-service (trước đây là 3 đoạn chữ viết cố định). */}
+                <LearningPathWidget limit={3} compact />
               </>
             ) : (
               /* INSTRUCTOR ANALYTICS VIEW */
@@ -1021,7 +980,7 @@ export default function ProfilePage() {
                     <div className="text-3xl font-bold text-slate-800">
                       {academicsData?.overallStats?.overallAverageGrade ?? '0.00'}
                     </div>
-                    <p className="text-xs text-slate-500 mt-2">Tính trên toàn bộ các lớp giảng dạy</p>
+                    <p className="text-xs text-slate-500 mt-2"></p>
                   </div>
 
                   <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm">
@@ -1048,7 +1007,7 @@ export default function ProfilePage() {
                     <div className="text-3xl font-bold text-amber-600">
                       {academicsData?.atRiskStudents?.length ?? 0}
                     </div>
-                    <p className="text-xs text-slate-500 mt-2">Học viên có điểm &lt; 5.0 hoặc tiến độ chậm</p>
+                    <p className="text-xs text-slate-500 mt-2">Điểm &lt; 5 hoặc chậm</p>
                   </div>
                 </div>
 
@@ -1141,8 +1100,8 @@ export default function ProfilePage() {
                           <AlertTriangle className="w-4 h-4" />
                         </div>
                         <div>
-                          <h4 className="text-sm font-bold text-slate-900">Cảnh Báo Sớm: Học Viên Cần Hỗ Trợ</h4>
-                          <p className="text-xs text-slate-500">Điểm số dưới 5.0 hoặc tiến độ dưới 30%</p>
+                          <h4 className="text-sm font-bold text-slate-900">Cần hỗ trợ</h4>
+                          <p className="text-xs text-slate-500"></p>
                         </div>
                       </div>
                       <span className="text-xs font-bold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full">
@@ -1212,8 +1171,8 @@ export default function ProfilePage() {
                           <Award className="w-4 h-4" />
                         </div>
                         <div>
-                          <h4 className="text-sm font-bold text-slate-900">Bảng Vinh Danh: Học Viên Xuất Sắc</h4>
-                          <p className="text-xs text-slate-500">Điểm tổng kết từ 8.5 trở lên</p>
+                          <h4 className="text-sm font-bold text-slate-900">Xuất sắc</h4>
+                          <p className="text-xs text-slate-500"></p>
                         </div>
                       </div>
                       <span className="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">
