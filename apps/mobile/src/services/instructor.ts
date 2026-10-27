@@ -9,6 +9,8 @@ import type { Assignment, CalendarEvent, Course, LessonSummary } from '@/types/d
 import type {
   ActivityItem,
   AssignmentSubmissions,
+  GradingQueue,
+  HighRiskSummary,
   InstructorCourseKpi,
   Intervention,
   InterventionAction,
@@ -130,6 +132,28 @@ export const teachingService = {
     return lmsApi.post(`/assignments/${assignmentId}/grade`, { student_id: studentId, score, feedback: feedback || undefined });
   },
 
+  /** Hàng đợi chấm gộp mọi khóa (1 request thay cho danh sách bài tập + chi tiết khóa + lượt làm của từng quiz). */
+  gradingQueue: async (courseId?: string): Promise<GradingQueue> => {
+    if (config.useMock) {
+      return mockQuery(() => {
+        const courses = db.courses.filter((c) => c.instructor.id === mockInstructor.id && c.status !== 'DRAFT').map((c) => ({ id: c.id, title: c.title, course_code: c.course_code ?? null }));
+        const inScope = courses.filter((c) => !courseId || c.id === courseId);
+        const byId = new Map(courses.map((c) => [c.id, c]));
+        const assignments = db.assignments
+          .filter((a) => inScope.some((c) => c.id === a.course_id))
+          .map((a) => ({ assignment: { id: a.id, title: a.title, course_id: a.course_id, due_date: a.due_date, max_score: a.max_score }, course: byId.get(a.course_id)!, pending: idb.submissionsFor(a.id).total_pending }))
+          .filter((item) => item.pending > 0)
+          .sort((x, y) => x.assignment.due_date.localeCompare(y.assignment.due_date));
+        const quizzes = inScope
+          .flatMap((c) => db.courses.find((full) => full.id === c.id)?.quizzes.map((q) => ({ q, c })) ?? [])
+          .map(({ q, c }) => ({ quiz: { id: q.id, title: q.title, course_id: c.id }, course: c, pending: (idb.quizReviews[q.id]?.attempts ?? []).filter((at) => at.answers.some((ans) => ans.final_score === null && ['ESSAY', 'FILE_UPLOAD'].includes(ans.question.type))).length }))
+          .filter((item) => item.pending > 0);
+        return { courses, assignments, quizzes, totals: { assignments: assignments.reduce((s, i) => s + i.pending, 0), quizzes: quizzes.reduce((s, i) => s + i.pending, 0) } };
+      });
+    }
+    return lmsApi.get<GradingQueue>('/grading/queue', { query: { course_id: courseId } });
+  },
+
   quizReview: async (quizId: string): Promise<QuizReview> => {
     if (config.useMock) return mockQuery(() => idb.quizReviews[quizId] ?? { quiz: { id: quizId, title: db.courses.flatMap((c) => c.quizzes).find((q) => q.id === quizId)?.title ?? 'Bài kiểm tra' }, attempts: [] });
     return lmsApi.get<QuizReview>(`/quizzes/${quizId}/attempts/review`);
@@ -177,6 +201,20 @@ export const insightService = {
   students: async (courseId: string): Promise<StudentRiskRow[]> => {
     if (config.useMock) return mockQuery(() => idb.studentRows[courseId] ?? [], () => []);
     return (await analyticsApi.get<{ students: StudentRiskRow[] }>(`/courses/${courseId}/students`)).students;
+  },
+
+  /** Sinh viên nguy cơ cao ở mọi khóa đang mở (1 request thay cho danh sách sinh viên của từng khóa). */
+  highRisk: async (limit = 3): Promise<HighRiskSummary> => {
+    if (config.useMock) {
+      return mockQuery(() => {
+        const rows = idb.instructorCourseIds
+          .flatMap((courseId) => (idb.studentRows[courseId] ?? []).map((row) => ({ ...row, courseId })))
+          .filter((row) => row.metrics?.risk_level === 'HIGH')
+          .sort((a, b) => (b.metrics?.dropout_risk ?? 0) - (a.metrics?.dropout_risk ?? 0) || (b.inactive_days ?? 0) - (a.inactive_days ?? 0));
+        return { total: rows.length, students: rows.slice(0, limit) };
+      });
+    }
+    return analyticsApi.get<HighRiskSummary>('/instructor/high-risk', { query: { limit } });
   },
 
   activity: async (courseId: string): Promise<ActivityItem[]> => {

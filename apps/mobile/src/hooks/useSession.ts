@@ -8,7 +8,8 @@ import { useAuth } from '@/stores/auth';
 import { usePrefs } from '@/stores/prefs';
 import type { Session } from '@/types/auth';
 
-/** Kiểm tra phiên mỗi 30s và khi app trở lại: phát hiện bị khóa, đổi vai trò (thưa hơn web 5s để tiết kiệm pin). */
+/** Hỏi lại phiên khi app trở lại và 5 phút/lần khi đang mở; bị khóa / hết phiên thì mọi request khác cũng phát hiện ngay. */
+export const SESSION_CHECK_MS = 5 * 60_000;
 export function useSessionWatch() {
   const status = useAuth((state) => state.status);
   const setUser = useAuth((state) => state.setUser);
@@ -23,7 +24,9 @@ export function useSessionWatch() {
         })
         .catch(() => undefined); // Lỗi khóa/hết phiên đã được client xử lý toàn cục.
     };
-    const timer = setInterval(check, 30_000);
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') check();
+    }, SESSION_CHECK_MS);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') check();
     });

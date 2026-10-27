@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { usePollInterval } from '@/hooks/usePolling';
 import { useRouter } from 'expo-router';
 import { Activity, BookOpen, CircleCheck, CircleX, Cpu, FolderTree, GraduationCap, HeartPulse, RefreshCw, ShieldCheck, UserCheck, Users } from 'lucide-react-native';
 import { RefreshControl, ScrollView, View } from 'react-native';
@@ -37,7 +38,8 @@ export default function AdminOverviewScreen() {
   const user = useAuth((s) => s.user);
   const overview = useQuery({ queryKey: qk.adminOverview, queryFn: systemAdminService.overview });
   const users = useQuery({ queryKey: qk.adminUsers, queryFn: usersAdminService.list });
-  const health = useQuery({ queryKey: qk.health, queryFn: systemAdminService.health, refetchInterval: 60_000 });
+  const healthInterval = usePollInterval(60_000);
+  const health = useQuery({ queryKey: qk.health, queryFn: systemAdminService.health, refetchInterval: healthInterval });
   const pending = countByStatus(users.data ?? []).PENDING;
   const o = overview.data;
   const totalUsers = o ? Object.values(o.users).reduce((s, n) => s + (n ?? 0), 0) : 0;

@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
+import { backoffInterval } from '@/lib/query-policy';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CheckCircle2, CircleHelp, Clock3, EyeOff, Hourglass, MessageSquareText, XCircle } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { QuestionContent } from '@/components/quiz/QuestionContent';
 import { typeLabel } from '@/components/quiz/QuestionInput';
@@ -23,10 +24,12 @@ export default function AttemptResultScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const [filter, setFilter] = useState<Filter>('all');
+  const firstFetch = useRef(Date.now());
   const query = useQuery({
     queryKey: qk.attempt(attemptId),
     queryFn: () => quizzesService.gradingStatus(attemptId),
-    refetchInterval: (q) => (q.state.data && GRADING.has((q.state.data as GradingStatus).attempt.status) ? 3000 : false),
+    // Đang chấm: hỏi lại 3s → 6s → 12s, dừng sau 5 phút (kéo xuống để tải lại).
+    refetchInterval: (q) => (q.state.data && GRADING.has((q.state.data as GradingStatus).attempt.status) ? backoffInterval(q.state.dataUpdateCount, firstFetch.current, Date.now()) : false),
   });
 
   const details = query.data?.reviewDetails ?? [];

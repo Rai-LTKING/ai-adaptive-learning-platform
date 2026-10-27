@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePollInterval } from '@/hooks/usePolling';
 import { useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { Award, Bell, BellOff, BookOpen, CalendarClock, CheckCheck, ClipboardList, HeartHandshake, MessageSquare, Trash2, Users, Video, type LucideIcon } from 'lucide-react-native';
@@ -47,10 +48,22 @@ export default function NotificationsScreen() {
   const queryClient = useQueryClient();
   const { colors } = useTheme();
   const [filter, setFilter] = useState<Filter>('all');
-  const query = useQuery({ queryKey: qk.notifications, queryFn: notificationsService.list, refetchInterval: 15_000 });
+  const refetchInterval = usePollInterval(30_000, true);
+  const listKey = [...qk.notifications, 'list'] as const;
+  const query = useQuery({ queryKey: listKey, queryFn: notificationsService.list, refetchInterval });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: qk.notifications });
-  const markRead = useMutation({ mutationFn: notificationsService.markRead, onSuccess: invalidate });
+  // Đánh dấu đã đọc: cập nhật ngay trên máy (không tải lại cả danh sách), máy chủ lỗi thì tải lại.
+  const markRead = useMutation({
+    mutationFn: notificationsService.markRead,
+    onMutate: (id: string) => {
+      queryClient.setQueryData<{ notifications: AppNotification[]; unreadCount: number }>(listKey, (old) =>
+        old ? { notifications: old.notifications.map((n) => (n.id === id ? { ...n, is_read: true } : n)), unreadCount: Math.max(0, old.unreadCount - (old.notifications.some((n) => n.id === id && !n.is_read) ? 1 : 0)) } : old,
+      );
+      queryClient.setQueryData<number>(qk.unreadCount, (old) => (old ? Math.max(0, old - 1) : old));
+    },
+    onError: invalidate,
+  });
   const markAll = useMutation({ mutationFn: notificationsService.markAllRead, onSuccess: () => (invalidate(), toast('Đã đánh dấu tất cả là đã đọc', 'success')), onError: (e) => toast(errorMessage(e), 'error') });
   const remove = useMutation({ mutationFn: notificationsService.remove, onSuccess: invalidate, onError: (e) => toast(errorMessage(e), 'error') });
 

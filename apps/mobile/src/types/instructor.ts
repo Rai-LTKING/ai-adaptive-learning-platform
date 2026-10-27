@@ -138,3 +138,23 @@ export interface NewCalendarEvent {
   location_or_url?: string;
   is_mandatory: boolean;
 }
+
+/** GET /api/grading/queue — bài tập & quiz còn chờ chấm ở mọi khóa đang dạy. */
+export interface QueueCourse {
+  id: string;
+  title: string;
+  course_code: string | null;
+}
+
+export interface GradingQueue {
+  courses: QueueCourse[];
+  assignments: { assignment: { id: string; title: string; course_id: string; due_date: string; max_score: number }; course: QueueCourse; pending: number }[];
+  quizzes: { quiz: { id: string; title: string; course_id: string }; course: QueueCourse; pending: number }[];
+  totals: { assignments: number; quizzes: number };
+}
+
+/** GET /api/analytics/instructor/high-risk — sinh viên nguy cơ cao ở mọi khóa đang mở. */
+export interface HighRiskSummary {
+  total: number;
+  students: (StudentRiskRow & { courseId: string })[];
+}

@@ -1,4 +1,5 @@
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { usePollInterval } from '@/hooks/usePolling';
 import { useRouter } from 'expo-router';
 import { Activity, CalendarPlus, CalendarRange, ClipboardCheck, Library, MessagesSquare, ShieldAlert, Users, Zap, type LucideIcon } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
@@ -24,7 +25,7 @@ import {
 } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { firstName, greeting } from '@/lib/format';
-import { gradingQueue, sortByRisk, summarizeOverview } from '@/lib/instructor';
+import { summarizeOverview } from '@/lib/instructor';
 import { qk } from '@/lib/query-keys';
 import { insightService, teachingService } from '@/services/instructor';
 import { useAuth } from '@/stores/auth';
@@ -46,22 +47,26 @@ export default function InstructorOverview() {
   const { colors } = useTheme();
   const user = useAuth((s) => s.user);
   const [feedCourse, setFeedCourse] = useState<string | null>(null);
+  const feedInterval = usePollInterval(30_000);
 
   const overview = useQuery({ queryKey: qk.instructorOverview, queryFn: insightService.overview });
   const active = useMemo(() => (overview.data ?? []).filter((i) => i.course.status === 'PUBLISHED').map((i) => i.course.id), [overview.data]);
-  const risk = useQueries({ queries: active.map((id) => ({ queryKey: qk.riskStudents(id), queryFn: () => insightService.students(id) })) });
-  const work = useQueries({ queries: active.map((id) => ({ queryKey: qk.teachingAssignments(id), queryFn: () => teachingService.assignments(id) })) });
+  // Hai request gộp thay cho 2 request mỗi khóa (danh sách sinh viên + bài tập của từng khóa).
+  const risk = useQuery({ queryKey: qk.highRisk, queryFn: () => insightService.highRisk(3) });
+  const queue = useQuery({ queryKey: qk.gradingQueue(), queryFn: () => teachingService.gradingQueue() });
   const courseId = feedCourse ?? active[0] ?? null;
-  const feed = useQuery({ queryKey: qk.activity(courseId ?? ''), queryFn: () => insightService.activity(courseId as string), enabled: !!courseId, refetchInterval: 30_000 });
+  const feed = useQuery({ queryKey: qk.activity(courseId ?? ''), queryFn: () => insightService.activity(courseId as string), enabled: !!courseId, refetchInterval: feedInterval });
 
-  const summary = summarizeOverview(overview.data ?? []);
-  const pending = gradingQueue(work.flatMap((q) => q.data ?? [])).reduce((sum, item) => sum + item.pending, 0);
-  const highRisk = sortByRisk(risk.flatMap((q, i) => (q.data ?? []).map((row) => ({ ...row, courseId: active[i] })))).filter((r) => r.metrics?.risk_level === 'HIGH');
+  const summary = useMemo(() => summarizeOverview(overview.data ?? []), [overview.data]);
+  const pending = queue.data ? queue.data.totals.assignments + queue.data.totals.quizzes : null;
+  const highRisk = risk.data?.students ?? [];
+  const highRiskTotal = risk.data?.total ?? 0;
+  const feedCourses = useMemo(() => (overview.data ?? []).map((i) => i.course), [overview.data]);
 
   const refresh = () => {
     void overview.refetch();
-    risk.forEach((q) => void q.refetch());
-    work.forEach((q) => void q.refetch());
+    void risk.refetch();
+    void queue.refetch();
     void feed.refetch();
   };
 
@@ -103,7 +108,7 @@ export default function InstructorOverview() {
                 <StatTile label="Sinh viên" value={summary.students} icon={Users} tone="info" />
               </View>
               <View className="flex-row gap-3">
-                <StatTile label="Bài chờ chấm" value={work.some((q) => q.isPending) ? '…' : pending} icon={ClipboardCheck} tone="warning" onPress={() => router.push('/(instructor)/(tabs)/grading')} />
+                <StatTile label="Bài chờ chấm" value={pending ?? '…'} icon={ClipboardCheck} tone="warning" onPress={() => router.push('/(instructor)/(tabs)/grading')} />
                 <StatTile label="Tiến độ TB" value={summary.avgCompletion == null ? '—' : `${summary.avgCompletion}%`} icon={Activity} tone="success" />
               </View>
             </View>
@@ -111,13 +116,13 @@ export default function InstructorOverview() {
             <View className="px-4">
               <Section
                 title="Sinh viên cần chú ý"
-                subtitle={highRisk.length ? `${highRisk.length} sinh viên nguy cơ cao — liên hệ sớm giúp các em quay lại lộ trình` : 'Mô hình AI chưa phát hiện sinh viên nguy cơ cao'}
+                subtitle={highRiskTotal ? `${highRiskTotal} sinh viên nguy cơ cao — liên hệ sớm giúp các em quay lại lộ trình` : 'Mô hình AI chưa phát hiện sinh viên nguy cơ cao'}
                 icon={ShieldAlert}
-                tone={highRisk.length ? 'danger' : 'success'}
+                tone={highRiskTotal ? 'danger' : 'success'}
                 actionLabel="Xem tất cả"
                 onAction={() => router.push('/(instructor)/(tabs)/analytics')}
               >
-                {risk.some((q) => q.isPending) ? (
+                {risk.isPending ? (
                   <Skeleton height={72} radius={16} />
                 ) : highRisk.length ? (
                   highRisk.slice(0, 3).map((row) => <RiskStudentCard key={`${row.courseId}-${row.student.id}`} row={row} onPress={() => router.push(`/manage/risk/${row.courseId}/${row.student.id}`)} />)
@@ -142,7 +147,7 @@ export default function InstructorOverview() {
 
             <View className="px-4">
               <Section title="Hoạt động gần đây" subtitle="Sinh viên học, nộp bài, làm quiz theo thời gian thực" icon={Activity} tone="info">
-                <CourseSelect value={courseId} onChange={setFeedCourse} />
+                <CourseSelect value={courseId} onChange={setFeedCourse} courses={feedCourses} />
                 <View className="rounded-xl bg-bg px-3">
                   {feed.isPending ? (
                     <View className="py-3">

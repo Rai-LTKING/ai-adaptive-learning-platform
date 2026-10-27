@@ -63,6 +63,7 @@ export default function SpeedGraderScreen() {
       const position = all.findIndex((r) => r.student.id === current?.student.id);
       await queryClient.invalidateQueries({ queryKey: qk.submissions(id) });
       void queryClient.invalidateQueries({ queryKey: ['teaching-assignments'] });
+      void queryClient.invalidateQueries({ queryKey: ['grading-queue'] });
       if (advance) {
         const next = nextPendingIndex(all.map((r, i) => (i === position ? { ...r, score: 0 } : r)), position);
         if (next != null) {

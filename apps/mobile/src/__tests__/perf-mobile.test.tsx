@@ -84,3 +84,38 @@ describe('quiz draft autosave', () => {
     jest.useRealTimers();
   });
 });
+
+describe('query policy', () => {
+  const policy = require('@/lib/query-policy') as typeof import('@/lib/query-policy');
+
+  it('keeps slow-changing data fresh longer', () => {
+    expect(policy.staleTimeFor(['categories'])).toBe(10 * 60_000);
+    expect(policy.staleTimeFor(['course', 'c1'])).toBe(5 * 60_000);
+    expect(policy.staleTimeFor(['notifications'])).toBe(policy.DEFAULT_STALE_MS);
+  });
+
+  it('persists only successful queries of the offline-friendly screens', () => {
+    const q = (key: unknown[], status = 'success') => ({ queryKey: key, state: { status } }) as never;
+    expect(policy.shouldPersistQuery(q(['my-courses']))).toBe(true);
+    expect(policy.shouldPersistQuery(q(['calendar', 2026, 10, 'all']))).toBe(true);
+    expect(policy.shouldPersistQuery(q(['my-courses'], 'error'))).toBe(false);
+    expect(policy.shouldPersistQuery(q(['quiz-session', 'q1']))).toBe(false);
+    expect(policy.shouldPersistQuery(q(['messages', 'c1']))).toBe(false);
+  });
+
+  it('backs off 3s, 6s, 12s and gives up after five minutes', () => {
+    const t0 = 0;
+    expect(policy.backoffInterval(1, t0, 1000)).toBe(3000);
+    expect(policy.backoffInterval(2, t0, 4000)).toBe(6000);
+    expect(policy.backoffInterval(3, t0, 10_000)).toBe(12_000);
+    expect(policy.backoffInterval(9, t0, 60_000)).toBe(12_000);
+    expect(policy.backoffInterval(9, t0, 5 * 60_000 + 1)).toBe(false);
+  });
+
+  it('polls only on screen, and not at all for realtime-covered data while the socket is up', () => {
+    expect(policy.pollInterval(30_000, { focused: false, realtimeOnline: false, coveredByRealtime: false })).toBe(false);
+    expect(policy.pollInterval(30_000, { focused: true, realtimeOnline: true, coveredByRealtime: true })).toBe(false);
+    expect(policy.pollInterval(30_000, { focused: true, realtimeOnline: false, coveredByRealtime: true })).toBe(30_000);
+    expect(policy.pollInterval(60_000, { focused: true, realtimeOnline: true, coveredByRealtime: false })).toBe(60_000);
+  });
+});

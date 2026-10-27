@@ -7,7 +7,6 @@ import { RISK_META, riskOf, topReasons } from '@/lib/instructor';
 import { qk } from '@/lib/query-keys';
 import { teachingService } from '@/services/instructor';
 import { useTheme } from '@/theme/ThemeProvider';
-import type { Course } from '@/types/domain';
 import type { ActivityItem, StudentRiskRow } from '@/types/instructor';
 
 export const RISK_ICON: Record<keyof typeof RISK_META, LucideIcon> = { HIGH: ShieldAlert, MEDIUM: AlertTriangle, LOW: ShieldCheck, NONE: ShieldQuestion };
@@ -66,10 +65,11 @@ export function RiskStudentCard({ row, onPress }: { row: StudentRiskRow; onPress
 }
 
 /** Combo box chọn khóa đang dạy — hiện tên khóa (mã khóa là dòng phụ trong danh sách). */
-export function CourseSelect({ value, onChange, includeDrafts, label = 'Khóa học' }: { value: string | null; onChange: (courseId: string) => void; includeDrafts?: boolean; label?: string }) {
-  const courses = useQuery({ queryKey: qk.teaching, queryFn: teachingService.myCourses });
-  if (courses.isPending) return <Skeleton height={52} radius={12} />;
-  const list = (courses.data ?? []).filter((c: Course) => includeDrafts || c.status !== 'DRAFT');
+export function CourseSelect({ value, onChange, includeDrafts, label = 'Khóa học', courses: given }: { value: string | null; onChange: (courseId: string) => void; includeDrafts?: boolean; label?: string; courses?: { id: string; title: string; course_code?: string | null; status: string }[] }) {
+  // Màn đã có danh sách khóa (VD tổng quan) truyền vào để khỏi gọi thêm một request.
+  const courses = useQuery({ queryKey: qk.teaching, queryFn: teachingService.myCourses, enabled: !given });
+  if (!given && courses.isPending) return <Skeleton height={52} radius={12} />;
+  const list = (given ?? courses.data ?? []).filter((c) => includeDrafts || c.status !== 'DRAFT');
   return <Select label={label} value={value} onChange={onChange} placeholder="Chọn khóa học" options={list.map((c) => ({ value: c.id, label: c.title, description: c.course_code ?? undefined }))} />;
 }
 

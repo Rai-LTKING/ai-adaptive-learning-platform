@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { backoffInterval } from '@/lib/query-policy';
 import { useRouter } from 'expo-router';
 import { Bot, BookMarked, Dumbbell, Layers, NotebookPen, Plus, Search, Sparkles } from 'lucide-react-native';
 import { useState } from 'react';
@@ -8,6 +9,12 @@ import { errorMessage } from '@/lib/api/errors';
 import { qk } from '@/lib/query-keys';
 import { ACTIVE_JOB, contentService, flashcardsService, jobStatusText, searchService, type AiJob, type AiJobKind, type CardSetContent, type NotesContent } from '@/services/ai';
 import { useTheme } from '@/theme/ThemeProvider';
+
+/** Thời điểm bắt đầu tác vụ AI (để dừng hỏi lại sau một lúc); thiếu thì tính từ bây giờ. */
+function jobStartedAt(createdAt: string | null | undefined): number {
+  const at = createdAt ? Date.parse(createdAt) : NaN;
+  return Number.isFinite(at) ? at : Date.now();
+}
 
 /** Nội dung AI của bài: đọc bản đã có, yêu cầu tạo mới, theo dõi tiến độ (hỏi lại 5s/lần khi đang chạy). */
 function useLessonContent<C>(courseId: string, lessonId: string, kind: AiJobKind) {
@@ -20,7 +27,8 @@ function useLessonContent<C>(courseId: string, lessonId: string, kind: AiJobKind
       if (current && ACTIVE_JOB.has(current.status)) return contentService.job<C>(current.id);
       return contentService.latest<C>(lessonId, kind);
     },
-    refetchInterval: (q) => (q.state.data && ACTIVE_JOB.has((q.state.data as AiJob).status) ? 5000 : false),
+    // Đang tạo: hỏi lại 5s → 10s → 20s, dừng sau 5 phút (sự kiện realtime ai:job_updated vẫn làm mới nếu có).
+    refetchInterval: (q) => (q.state.data && ACTIVE_JOB.has((q.state.data as AiJob).status) ? backoffInterval(q.state.dataUpdateCount, jobStartedAt((q.state.data as AiJob).created_at), Date.now(), { base: 5000, max: 20_000, giveUpMs: 10 * 60_000 }) : false),
   });
   const generate = useMutation({
     mutationFn: () => contentService.generate<C>(kind, courseId, lessonId),

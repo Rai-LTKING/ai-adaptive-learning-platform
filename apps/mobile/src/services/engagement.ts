@@ -3,7 +3,8 @@ import { ApiError } from '@/lib/api/errors';
 import { config } from '@/lib/config';
 import * as db from '@/mocks/data';
 import { mockMutation, mockQuery } from '@/mocks/runtime';
-import type { AppNotification, CalendarEvent, MyAnalyticsCourse, MyCourseAnalytics, Recommendation, TopicMastery } from '@/types/domain';
+import type { AppNotification, CalendarEvent, DailyPoint, MyAnalyticsCourse, MyCourseAnalytics, Recommendation, TopicMastery } from '@/types/domain';
+import { mergeDaily } from '@/lib/learning-stats';
 
 /** Một đơn vị kiến thức trong `GET /api/ai/mastery` (chủ đề, hoặc bài học khi khóa chưa gắn chủ đề). */
 export interface RawMasteryUnit {
@@ -104,6 +105,11 @@ export const analyticsService = {
     }
     return (await analyticsApi.get<{ courses: MyAnalyticsCourse[] }>('/me')).courses;
   },
+  /** Phút học theo ngày cộng mọi khóa đang học — 1 request thay cho chi tiết từng khóa (Home sinh viên). */
+  myDaily: async (days = 14): Promise<DailyPoint[]> => {
+    if (config.useMock) return mockQuery(() => mergeDaily(Object.values(db.myCourseAnalytics).map((c) => c.daily)) as DailyPoint[], () => []);
+    return (await analyticsApi.get<{ daily: DailyPoint[] }>('/me/daily', { query: { days } })).daily;
+  },
   meCourse: async (courseId: string): Promise<MyCourseAnalytics> => {
     if (config.useMock) {
       return mockQuery(() => {
@@ -126,6 +132,12 @@ export const notificationsService = {
     }
     const data = await lmsApi.get<{ notifications: AppNotification[]; unreadCount?: number; unread_count?: number }>('/notifications', { query: { limit: 50 } });
     return { notifications: data.notifications, unreadCount: data.unreadCount ?? data.unread_count ?? 0 };
+  },
+  /** Chỉ số chưa đọc (chuông trên header) — không tải cả danh sách. */
+  unreadCount: async (): Promise<number> => {
+    if (config.useMock) return mockQuery(() => db.notifications.filter((n) => !n.is_read).length, () => 0);
+    const data = await lmsApi.get<{ unreadCount?: number; unread_count?: number }>('/notifications/unread-count');
+    return data.unreadCount ?? data.unread_count ?? 0;
   },
   markRead: async (id: string) => {
     if (config.useMock) return mockMutation(() => db.notifications.filter((n) => n.id === id).forEach((n) => (n.is_read = true)));

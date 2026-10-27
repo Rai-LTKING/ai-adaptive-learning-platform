@@ -1,4 +1,4 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { BookOpen, Bot, CalendarClock, CheckCircle2, Clock, Compass, Flame, Sparkles, Timer, TrendingUp } from 'lucide-react-native';
 import { useMemo } from 'react';
@@ -31,7 +31,7 @@ import {
 } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { firstName, formatMinutes, greeting, parseServerDate } from '@/lib/format';
-import { DAILY_GOAL_MINUTES, learningStreak, mergeDaily, minutesOn, pickHeroRecommendation } from '@/lib/learning-stats';
+import { DAILY_GOAL_MINUTES, learningStreak, minutesOn, pickHeroRecommendation } from '@/lib/learning-stats';
 import { qk } from '@/lib/query-keys';
 import { recommendationHref } from '@/lib/recommendations';
 import { coursesService } from '@/services/courses';
@@ -51,11 +51,10 @@ export default function StudentHome() {
   const recs = useQuery({ queryKey: qk.recommendations(), queryFn: () => adaptiveService.recommendations() });
   const calendar = useQuery({ queryKey: qk.calendar(now.getMonth() + 1, now.getFullYear()), queryFn: () => calendarService.events(now.getMonth() + 1, now.getFullYear()) });
   const active = (courses.data ?? []).filter((e) => e.status === 'ACTIVE');
-  const dailies = useQueries({
-    queries: active.slice(0, 4).map((e) => ({ queryKey: qk.analyticsCourse(e.course_id), queryFn: () => analyticsService.meCourse(e.course_id), retry: false })),
-  });
+  // Một request cộng sẵn phút học mọi khóa (trước đây gọi chi tiết phân tích của từng khóa).
+  const myDaily = useQuery({ queryKey: qk.myDaily, queryFn: () => analyticsService.myDaily(14), retry: false });
 
-  const daily = mergeDaily(dailies.map((q) => q.data?.daily ?? []));
+  const daily = myDaily.data ?? [];
   const streak = learningStreak(daily);
   const today = minutesOn(daily);
   const hero = pickHeroRecommendation(recs.data ?? []);
