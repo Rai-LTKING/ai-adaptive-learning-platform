@@ -10,6 +10,9 @@ import { useAuth } from '../../../lib/auth-context';
 import { trackClientEvent } from '../../../lib/learning-tracker';
 import { useModal } from '../../../lib/modal-context';
 import { fetchApi } from '../../../lib/api';
+import { useQueryClient } from '@tanstack/react-query';
+import { courseQuery, enrollStatusQuery, qk } from '../../../lib/queries';
+import { notify } from '../../../lib/notify';
 import { quizOverviewHref, type CourseQuizAvailability } from '../../../lib/course-quiz-status';
 import {
   formatDateTime,
@@ -78,6 +81,7 @@ export default function CourseDetailPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const { showAlert, showConfirm } = useModal();
   const courseId = params?.id as string;
 
@@ -126,41 +130,50 @@ export default function CourseDetailPage() {
     }
   };
 
+    /** Áp dữ liệu khóa học + trạng thái ghi danh vào trang (dùng cho cả bản cache lẫn bản mới). */
+  const applyCourse = async (res: any, enrollCheck: any, fresh: boolean) => {
+    if (res?.success) {
+      // Sao chép: không sửa đối tượng đang nằm trong cache dùng chung.
+      const loadedCourse = { ...res.data.course };
+      const ownsCourse = user?.role === 'ADMIN' || (user?.role === 'INSTRUCTOR' && loadedCourse.instructor_id === user.id);
+      if (ownsCourse && fresh) {
+        try {
+          const quizResponse = await fetchApi(`/courses/${courseId}/quizzes`);
+          loadedCourse.quizzes = quizResponse.data.quizzes || [];
+        } catch {
+          // Course details remain usable even if the management-only quiz request fails.
+        }
+      }
+      if (!ownsCourse || fresh) setCourse(loadedCourse);
+    }
+    if (enrollCheck?.success) {
+      setIsEnrolled(enrollCheck.data.isEnrolled);
+      setEnrollment(enrollCheck.data.enrollment || null);
+      if (fresh && enrollCheck.data.isEnrolled && !enrollCheck.data.canManage) {
+        trackClientEvent({ event_type: 'COURSE_VIEW', course_id: courseId, entity_id: courseId });
+      }
+      setQuizAvailability(enrollCheck.data.quizAvailability || {});
+      setCompletedLessonIds(new Set(enrollCheck.data.completedLessonIds || []));
+    }
+  };
+
+  /**
+   * Tải khóa học. Lần mở trang: nếu đã có trong cache (vừa xem, hoặc tải trước khi rê chuột vào thẻ) thì hiện ngay,
+   * rồi luôn lấy bản mới ở nền. Gọi lại sau khi sửa/xóa nội dung để thấy thay đổi.
+   */
   const fetchCourse = async () => {
     try {
-      const res = await fetchApi(`/courses/${courseId}`);
-      if (res.success) {
-        const loadedCourse = res.data.course;
-        const ownsCourse = user?.role === 'ADMIN' || (user?.role === 'INSTRUCTOR' && loadedCourse.instructor_id === user.id);
-        if (ownsCourse) {
-          try {
-            const quizResponse = await fetchApi(`/courses/${courseId}/quizzes`);
-            loadedCourse.quizzes = quizResponse.data.quizzes || [];
-          } catch {
-            // Course details remain usable even if the management-only quiz request fails.
-          }
-        }
-        setCourse(loadedCourse);
+      const cachedCourse = queryClient.getQueryData(qk.course(courseId));
+      if (cachedCourse) {
+        await applyCourse(cachedCourse, user ? queryClient.getQueryData(qk.enrollStatus(courseId)) : null, false);
+        setLoading(false);
       }
-
+      const [res, enrollCheck] = await Promise.all([
+        queryClient.fetchQuery({ ...courseQuery(courseId), staleTime: 0 }),
+        user ? queryClient.fetchQuery({ ...enrollStatusQuery(courseId), staleTime: 0 }).catch(() => null) : Promise.resolve(null),
+      ]);
       loadAssignments();
-
-      if (user) {
-        try {
-          const enrollCheck = await fetchApi(`/enrollments/${courseId}/status`);
-          if (enrollCheck.success) {
-            setIsEnrolled(enrollCheck.data.isEnrolled);
-            setEnrollment(enrollCheck.data.enrollment || null);
-            if (enrollCheck.data.isEnrolled && !enrollCheck.data.canManage) {
-              trackClientEvent({ event_type: 'COURSE_VIEW', course_id: courseId, entity_id: courseId });
-            }
-            setQuizAvailability(enrollCheck.data.quizAvailability || {});
-            setCompletedLessonIds(new Set(enrollCheck.data.completedLessonIds || []));
-          }
-        } catch {
-          // Không có quyền xem trạng thái ghi danh: trang vẫn hiển thị thông tin công khai.
-        }
-      }
+      await applyCourse(res, enrollCheck, true);
     } catch (err) {
       console.error(err);
     } finally {
@@ -234,7 +247,13 @@ export default function CourseDetailPage() {
       const res = await fetchApi(`/enrollments/${courseId}`, { method: 'POST' });
       if (res.success) {
         setIsEnrolled(true);
-        showAlert('Chúc mừng bạn đã ghi danh khóa học thành công!', 'success');
+        notify.success('Đã ghi danh khóa học');
+        // Xóa cache trạng thái ghi danh trước khi sang trang học (trang học đọc cache dùng chung).
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: qk.enrollStatus(courseId) }),
+          queryClient.invalidateQueries({ queryKey: qk.course(courseId) }),
+          queryClient.invalidateQueries({ queryKey: ['my-courses'] }),
+        ]);
         router.push(`/courses/${courseId}/learn`);
       }
     } catch (err: any) {

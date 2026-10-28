@@ -75,6 +75,8 @@ module.exports = {
         shimmer: { from: { backgroundPosition: '-200% 0' }, to: { backgroundPosition: '200% 0' } },
         'count-pulse': { '0%': { transform: 'scale(1)' }, '40%': { transform: 'scale(1.06)' }, '100%': { transform: 'scale(1)' } },
         blink: { '0%, 100%': { opacity: '0.3' }, '50%': { opacity: '1' } },
+        // Thanh điều hướng: chạy nhanh tới ~70% rồi chậm dần, không bao giờ tự tới 100% khi trang chưa đổi.
+        'route-progress': { '0%': { width: '0%' }, '20%': { width: '45%' }, '60%': { width: '72%' }, '100%': { width: '88%' } },
       },
       animation: {
         'fade-in': 'fade-in 180ms ease-out both',
@@ -84,6 +86,7 @@ module.exports = {
         shimmer: 'shimmer 1.6s linear infinite',
         'count-pulse': 'count-pulse 320ms ease-out',
         blink: 'blink 1.2s ease-in-out infinite',
+        'route-progress': 'route-progress 2.4s cubic-bezier(0.16, 1, 0.3, 1) forwards',
       },
       backgroundImage: {
         // Hoạ tiết chấm cho hero (nền tối); dùng kèm opacity.

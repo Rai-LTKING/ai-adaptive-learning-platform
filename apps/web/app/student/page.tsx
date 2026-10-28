@@ -4,7 +4,8 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../lib/auth-context';
-import { useMyDaily, useMyEnrollments } from '../../lib/queries';
+import { prefetchCourse, useMyDaily, useMyEnrollments } from '../../lib/queries';
+import { useQueryClient } from '@tanstack/react-query';
 import { fetchApi } from '../../lib/api';
 import {
   GraduationCap,
@@ -63,6 +64,7 @@ export default function StudentDashboardPage() {
   const enrollments = enrollmentsQuery.data ?? [];
   const loading = enrollmentsQuery.isPending;
     const [dashboardTab, setDashboardTab] = useState<'calendar' | 'courses' | 'analytics'>('calendar');
+  const queryClient = useQueryClient();
   const dailyQuery = useMyDaily(user?.role === 'STUDENT' ? user.id : null);
   const streak = learningStreak(dailyQuery.data ?? []);
 
@@ -234,6 +236,9 @@ export default function StudentDashboardPage() {
                 return (
                   <div
                     key={item.id}
+                    onMouseEnter={() => prefetchCourse(queryClient, c.id)}
+                    onFocus={() => prefetchCourse(queryClient, c.id)}
+                    onTouchStart={() => prefetchCourse(queryClient, c.id)}
                     style={index < 6 ? { animationDelay: `${index * 40}ms` } : undefined}
                     className={`group ${cardSurface} overflow-hidden flex flex-col justify-between animate-fade-up`}
                   >

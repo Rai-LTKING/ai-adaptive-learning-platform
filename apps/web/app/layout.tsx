@@ -10,6 +10,8 @@ import { QueryProvider } from '../lib/query-client';
 import { ToastProvider } from '../components/ui/Toast';
 
 import Footer from '../components/Footer';
+import RouteProgress from '../components/RouteProgress';
+import { Suspense } from 'react';
 
 // Cùng font với app mobile; 4 độ đậm (500 cho `font-medium` đang dùng ở nhiều nhãn phụ).
 const sans = Be_Vietnam_Pro({ subsets: ['latin', 'vietnamese'], weight: ['400', '500', '600', '700'], display: 'swap', variable: '--font-sans' });
@@ -32,6 +34,9 @@ export default function RootLayout({
           <SocketProvider>
             <ToastProvider>
               <ModalProvider>
+                <Suspense fallback={null}>
+                  <RouteProgress />
+                </Suspense>
                 <Navbar />
                 <ActiveQuizResumePopup />
                 <main className="flex-1 flex flex-col">{children}</main>

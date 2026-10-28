@@ -14,6 +14,9 @@ import FlashcardReviewDialog from '../../../../components/ai/FlashcardReviewDial
 import LearningPathWidget from '../../../../components/ai/LearningPathWidget';
 import { useModal } from '../../../../lib/modal-context';
 import { fetchApi } from '../../../../lib/api';
+import { useQueryClient } from '@tanstack/react-query';
+import { courseQuery, enrollStatusQuery, lessonQuery, qk } from '../../../../lib/queries';
+import { notify } from '../../../../lib/notify';
 import { getCourseQuizDisplay, quizOverviewHref, type CourseQuizAvailability } from '../../../../lib/course-quiz-status';
 import { watchedPercent, youtubeVideoId, type VideoProgressSummary } from '../../../../lib/lesson-video';
 import {
@@ -47,6 +50,7 @@ import {
   Video,
   X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useEscapeClose } from '../../../../components/ui/Overlay';
+import { LearnSkeleton } from '../../../../components/ui/Skeletons';
 
 interface ChecklistStep {
   key: string;
@@ -86,7 +90,10 @@ export default function CourseLearnPage() {
   const params = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, isLoading: authLoading } = useAuth();
+    const { user, isLoading: authLoading } = useAuth();
+  const queryClient = useQueryClient();
+  // Tăng để tải lại dữ liệu khóa (sau khi ghi danh) mà không phải tải lại cả trang.
+  const [reloadKey, setReloadKey] = useState(0);
   const { showAlert } = useModal();
   const courseId = params?.id as string;
   const requestedLessonId = useRef(searchParams.get('lessonId'));
@@ -156,10 +163,8 @@ export default function CourseLearnPage() {
 
     async function loadData() {
       try {
-        const [courseRes, enrollRes] = await Promise.all([
-          fetchApi(`/courses/${courseId}`),
-          fetchApi(`/enrollments/${courseId}/status`),
-        ]);
+                // Lấy từ cache dùng chung với trang khóa học (còn mới thì không gọi mạng).
+        const [courseRes, enrollRes] = await Promise.all([queryClient.fetchQuery(courseQuery(courseId)), queryClient.fetchQuery(enrollStatusQuery(courseId))]);
         if (!courseRes.success) return;
         const loadedCourse = courseRes.data.course;
         setCourse(loadedCourse);
@@ -201,23 +206,30 @@ export default function CourseLearnPage() {
       }
     }
 
-    if (courseId) loadData();
+        if (courseId) loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [courseId, user, authLoading]);
+  }, [courseId, user, authLoading, reloadKey]);
 
   // 2. Chi tiết bài học đang mở
   useEffect(() => {
     if (!activeLessonId) return;
-    let cancelled = false;
-    setActiveLesson(null);
-    setVideoProgress(null);
-    fetchApi(`/lessons/${activeLessonId}`)
-      .then((res) => {
-        if (cancelled || !res.success) return;
-        setActiveLesson(res.data.lesson);
-        setVideoProgress(res.data.lesson.video_progress || null);
-        if (res.data.lesson.isCompleted) setCompletedLessonIds((prev) => new Set(prev).add(activeLessonId));
-      })
+        let cancelled = false;
+    const apply = (res: any) => {
+      if (cancelled || !res?.success) return;
+      setActiveLesson(res.data.lesson);
+      setVideoProgress(res.data.lesson.video_progress || null);
+      if (res.data.lesson.isCompleted) setCompletedLessonIds((prev) => new Set(prev).add(activeLessonId));
+    };
+    // Bài đã mở (hoặc đã tải trước) hiện ngay từ cache, rồi làm mới ở nền (tiến độ video có thể đã đổi).
+    const cached = queryClient.getQueryData(qk.lesson(activeLessonId));
+    if (cached) apply(cached);
+    else {
+      setActiveLesson(null);
+      setVideoProgress(null);
+    }
+    queryClient
+      .fetchQuery({ ...lessonQuery(activeLessonId), staleTime: 0 })
+      .then(apply)
       .catch((err: any) => {
         if (!cancelled) setPreviewAlertMsg(err.message || 'Không thể tải nội dung bài học này.');
       });
@@ -249,11 +261,15 @@ export default function CourseLearnPage() {
     if (!activeLessonId) return;
     setCompleting(true);
     try {
-      const res = await fetchApi(`/lessons/${activeLessonId}/complete`, { method: 'POST' });
+            const res = await fetchApi(`/lessons/${activeLessonId}/complete`, { method: 'POST' });
       if (res.success) {
         setCompletedLessonIds((prev) => new Set(prev).add(activeLessonId));
         setProgress(res.data.progress_percentage);
-        showAlert(res.message || 'Chúc mừng bạn đã hoàn thành bài học!', 'success');
+        // Thông báo nhỏ, không chặn màn hình: bấm "Bài tiếp theo" được ngay.
+        notify.success('Đã hoàn thành bài học');
+        void queryClient.invalidateQueries({ queryKey: qk.enrollStatus(courseId) });
+        void queryClient.invalidateQueries({ queryKey: qk.lesson(activeLessonId) });
+        void queryClient.invalidateQueries({ queryKey: ['my-courses'] });
       }
     } catch (err: any) {
       showAlert(err.message || 'Lỗi khi hoàn thành bài học', 'error');
@@ -272,8 +288,13 @@ export default function CourseLearnPage() {
     try {
       const res = await fetchApi(`/enrollments/${courseId}`, { method: 'POST' });
       if (res.success) {
-        await showAlert('Chúc mừng bạn đã ghi danh khóa học thành công! Bạn đã mở khóa toàn bộ bài học.', 'success');
-        window.location.reload();
+                notify.success('Đã ghi danh — toàn bộ bài học đã mở');
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: qk.enrollStatus(courseId) }),
+          queryClient.invalidateQueries({ queryKey: qk.course(courseId) }),
+          queryClient.invalidateQueries({ queryKey: ['my-courses'] }),
+        ]);
+        setReloadKey((key) => key + 1);
       }
     } catch (err: any) {
       showAlert(err.message || 'Lỗi khi ghi danh khóa học.', 'error');
@@ -282,11 +303,19 @@ export default function CourseLearnPage() {
     }
   };
 
-  // Hook phải gọi trước các lệnh return sớm bên dưới.
+    // Hook phải gọi trước các lệnh return sớm bên dưới.
   useLearningPresence(courseId, activeLessonId, isEnrolled && !canManage && user?.role === 'STUDENT');
 
+  // Tải trước bài kế tiếp khi bài hiện tại đã mở: bấm "Bài tiếp theo" là hiện ngay.
+  const nextLessonId = lessonNeighbors(lessons, activeLessonId).next?.id;
+  useEffect(() => {
+    if (!activeLesson || !nextLessonId || !(isEnrolled || canManage)) return;
+    const timer = window.setTimeout(() => void queryClient.prefetchQuery(lessonQuery(nextLessonId)), 400);
+    return () => window.clearTimeout(timer);
+  }, [activeLesson, nextLessonId, isEnrolled, canManage, queryClient]);
+
   if (loading) {
-    return <div className="text-center py-20 text-slate-500">Đang khởi tạo không gian học tập...</div>;
+        return <LearnSkeleton />;
   }
   if (!course) {
     return <div className="text-center py-20 text-slate-500 font-bold">Không tìm thấy khóa học.</div>;

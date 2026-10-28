@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '../lib/auth-context';
 import { fetchApi } from '../lib/api';
+import { useQueryClient } from '@tanstack/react-query';
+import { prefetchCourse } from '../lib/queries';
 import { BookOpen, Users, PlayCircle, Award, Sparkles, CheckCircle2, Clock, ChevronRight, BarChart2, GraduationCap } from 'lucide-react';
 import { courseLevelLabel } from '@khoaluanlms/ui-semantics';
 import { CourseCover, CourseProgress, CoverChip, HeroBackdrop, SkeletonCards, StatCard, cardSurface } from '../components/ui';
@@ -45,6 +47,7 @@ interface EnrolledCourse {
 
 export default function HomePage() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [courses, setCourses] = useState<Course[]>([]);
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [myCourses, setMyCourses] = useState<EnrolledCourse[]>([]);
@@ -151,6 +154,9 @@ export default function HomePage() {
             {myCourses.map((item) => (
               <div
                 key={item.id}
+                onMouseEnter={() => prefetchCourse(queryClient, item.course.id)}
+                onFocus={() => prefetchCourse(queryClient, item.course.id)}
+                onTouchStart={() => prefetchCourse(queryClient, item.course.id)}
                 className={`${cardSurface} p-5 flex flex-col justify-between`}
               >
                 <div>
@@ -256,6 +262,9 @@ export default function HomePage() {
             {filteredCourses.map((course, index) => (
               <div
                 key={course.id}
+                onMouseEnter={() => prefetchCourse(queryClient, course.id)}
+                onFocus={() => prefetchCourse(queryClient, course.id)}
+                onTouchStart={() => prefetchCourse(queryClient, course.id)}
                 style={index < 6 ? { animationDelay: `${index * 40}ms` } : undefined}
                 className={`group ${cardSurface} overflow-hidden flex flex-col justify-between animate-fade-up`}
               >

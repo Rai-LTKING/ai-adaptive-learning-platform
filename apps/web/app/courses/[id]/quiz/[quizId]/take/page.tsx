@@ -15,6 +15,8 @@ import { deterministicNonIdentityShuffle, deterministicShuffle, prepareQuizOptio
 import { codeGradingResultUpdate, shouldPollCodeGrading } from '../../../../../../lib/code-grading-status';
 import { canRetakeQuiz, completedQuizAttempts, quizOverviewHref } from '../../../../../../lib/course-quiz-status';
 import { integrityRuleText } from '../../../../../../lib/quiz-integrity';
+import { useQueryClient } from '@tanstack/react-query';
+import { qk } from '../../../../../../lib/queries';
 import { QuizIntegrityBadge, QuizIntegrityWarningDialog, useQuizIntegrity } from '../../../../../../components/QuizIntegrityGuard';
 
 type PreparedOption = PreparedQuizOption;
@@ -37,6 +39,7 @@ export default function QuizTakePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, isLoading: authLoading } = useAuth();
+  const queryClient = useQueryClient();
   const { showAlert } = useModal();
   const { socket } = useSocket();
   const courseId = params?.id as string;
@@ -407,6 +410,9 @@ export default function QuizTakePage() {
 
   // Kết quả nộp bài (do sinh viên bấm nộp hoặc hệ thống tự nộp khi rời trang quá giới hạn).
   function applySubmission(data: any) {
+    // Lượt làm và điểm đã đổi: trang khóa học / học bài phải đọc lại trạng thái thay vì dùng cache cũ.
+    void queryClient.invalidateQueries({ queryKey: qk.enrollStatus(courseId) });
+    void queryClient.invalidateQueries({ queryKey: ['my-courses'] });
     if (sessionKey && typeof window !== 'undefined') {
       localStorage.removeItem(sessionKey);
     }
