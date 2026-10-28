@@ -642,14 +642,14 @@ export default function CourseLearnPage() {
                 )}
 
                 {/* Điều hướng bài học */}
-                <nav className="bg-white border border-slate-200 rounded-3xl p-3 sm:p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3" aria-label="Điều hướng bài học">
+                <nav className="bg-white border border-slate-200/80 rounded-3xl p-3 sm:p-4 shadow-card flex flex-col sm:flex-row items-stretch sm:items-center gap-3" aria-label="Điều hướng bài học">
                   <button
                     type="button"
                     disabled={!neighbors.previous}
                     onClick={() => neighbors.previous && selectLesson(neighbors.previous)}
-                    className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5"
+                    className="group whitespace-nowrap px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-ui disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5"
                   >
-                    <ChevronLeft className="w-4 h-4" /> Bài trước
+                    <ChevronLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5 group-disabled:translate-x-0" /> Bài trước
                   </button>
 
                   <div className="flex-1 flex flex-col items-center gap-1">
@@ -660,10 +660,10 @@ export default function CourseLearnPage() {
                         <button
                           onClick={handleMarkComplete}
                           disabled={completing || isCurrentCompleted || videoLocksCompletion}
-                          className={`w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-xs inline-flex items-center justify-center gap-2 transition-ui ${
+                          className={`w-full sm:w-auto whitespace-nowrap px-5 py-2.5 rounded-xl font-bold text-xs inline-flex items-center justify-center gap-2 transition-ui ${
                             isCurrentCompleted
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
-                              : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/20 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-emerald-600'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default animate-pop'
+                              : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/25 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-emerald-600 disabled:hover:translate-y-0'
                           }`}
                         >
                           {isCurrentCompleted ? <><CheckCheck className="w-4 h-4" /> Đã hoàn thành bài học</> : <><CheckCircle2 className="w-4 h-4" /> {completing ? 'Đang lưu...' : 'Hoàn thành bài học'}</>}
@@ -685,16 +685,17 @@ export default function CourseLearnPage() {
                     type="button"
                     disabled={!neighbors.next}
                     onClick={() => neighbors.next && selectLesson(neighbors.next)}
-                    className={`px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed ${
-                      isCurrentCompleted && neighbors.next ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-md shadow-brand-500/20' : 'border border-slate-200 text-slate-700 hover:bg-slate-50'
+                    className={`group whitespace-nowrap px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-ui disabled:opacity-40 disabled:cursor-not-allowed ${
+                      isCurrentCompleted && neighbors.next ? 'bg-gradient-to-r from-brand-600 to-violet-600 text-white shadow-glow-brand hover:-translate-y-0.5' : 'border border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    {neighbors.next ? 'Bài tiếp theo' : 'Bài cuối cùng'} <ChevronRight className="w-4 h-4" />
+                    {neighbors.next ? 'Bài tiếp theo' : 'Bài cuối cùng'} <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-disabled:translate-x-0" />
                   </button>
                 </nav>
 
                 {isCurrentCompleted && !neighbors.next && isStudent && (
-                  <div className="p-5 rounded-3xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className="relative isolate overflow-hidden p-5 rounded-3xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-pop">
+                    <div aria-hidden className="pointer-events-none absolute -right-10 -top-12 -z-10 h-40 w-40 rounded-full bg-amber-300/30 blur-2xl" />
                     <div>
                       <p className="text-sm font-bold">Bạn đã học đến bài cuối cùng 🎉</p>
                       <p className="text-xs text-emerald-100">Hoàn tất bài tập và bài kiểm tra chung để xong khóa học.</p>

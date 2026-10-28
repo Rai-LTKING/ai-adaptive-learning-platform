@@ -24,7 +24,7 @@ export default function QuestionResponseInput({ question, value, onChange, disab
     const selected: string[] = multiple ? value?.optionIds || [] : value?.optionId ? [value.optionId] : [];
     return <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{options.map((option) => {
       const checked = selected.includes(option.id);
-      return <button key={option.id} type="button" role={multiple ? 'checkbox' : 'radio'} aria-checked={checked} disabled={disabled} onClick={() => onChange(multiple ? { optionIds: checked ? selected.filter((id) => id !== option.id) : [...selected, option.id] } : { optionId: option.id })} className={`p-3 rounded-2xl border text-left ${checked ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-200' : 'border-slate-200 bg-white'}`}>
+      return <button key={option.id} type="button" role={multiple ? 'checkbox' : 'radio'} aria-checked={checked} disabled={disabled} onClick={() => onChange(multiple ? { optionIds: checked ? selected.filter((id) => id !== option.id) : [...selected, option.id] } : { optionId: option.id })} className={`p-3 rounded-2xl border text-left transition-ui duration-150 ${checked ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-200' : 'border-slate-200 bg-white hover:border-brand-300 hover:bg-slate-50'}`}>
         {option.imageUrl && <img src={option.imageUrl} alt={option.cleanedText} className="w-full h-32 object-contain rounded-xl mb-2" />}
         <span className="font-bold text-sm">{option.displayLetter}. {option.cleanedText}</span>{checked && <Check className="inline w-4 h-4 ml-2 text-brand-600" />}
       </button>;
@@ -33,7 +33,7 @@ export default function QuestionResponseInput({ question, value, onChange, disab
 
   if (type === 'TRUE_FALSE' || type === 'YES_NO') {
     const choices = type === 'TRUE_FALSE' ? [['true', 'Đúng'], ['false', 'Sai']] : [['yes', 'Có'], ['no', 'Không']];
-    return <div className="grid grid-cols-2 gap-3">{choices.map(([id, label]) => <button key={id} type="button" disabled={disabled} onClick={() => onChange({ value: id })} className={`p-4 rounded-2xl border font-bold ${value?.value === id ? 'border-brand-600 bg-brand-50' : 'border-slate-200'}`}>{label}</button>)}</div>;
+    return <div className="grid grid-cols-2 gap-3">{choices.map(([id, label]) => <button key={id} type="button" disabled={disabled} onClick={() => onChange({ value: id })} className={`p-4 rounded-2xl border font-bold transition-ui duration-150 ${value?.value === id ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-200' : 'border-slate-200 hover:border-brand-300 hover:bg-slate-50'}`}>{label}</button>)}</div>;
   }
 
   if (type === 'SHORT_ANSWER' || type === 'ESSAY') {
@@ -86,7 +86,7 @@ export default function QuestionResponseInput({ question, value, onChange, disab
 
   if (type === 'LIKERT') {
     const levels = config.levels || ['Rất không đồng ý', 'Không đồng ý', 'Trung lập', 'Đồng ý', 'Rất đồng ý'];
-    return <div className="space-y-4">{(config.statements || [{ id: 'statement-1', text: question.content }]).map((statement: any, index: number) => { const id = statement.id || `statement-${index + 1}`; const text = typeof statement === 'string' ? statement : statement.text; return <div key={id}><p className="text-sm font-semibold mb-2">{text}</p><div className="flex flex-wrap gap-2">{levels.map((level: any) => { const levelId = typeof level === 'string' ? level : level.id; const levelText = typeof level === 'string' ? level : level.text; return <button key={levelId} type="button" disabled={disabled} onClick={() => onChange({ responses: { ...(value?.responses || {}), [id]: levelId } })} className={`px-3 py-2 rounded-xl border text-xs ${value?.responses?.[id] === levelId ? 'bg-brand-50 border-brand-600' : 'border-slate-200'}`}>{levelText}</button>; })}</div></div>; })}</div>;
+    return <div className="space-y-4">{(config.statements || [{ id: 'statement-1', text: question.content }]).map((statement: any, index: number) => { const id = statement.id || `statement-${index + 1}`; const text = typeof statement === 'string' ? statement : statement.text; return <div key={id}><p className="text-sm font-semibold mb-2">{text}</p><div className="flex flex-wrap gap-2">{levels.map((level: any) => { const levelId = typeof level === 'string' ? level : level.id; const levelText = typeof level === 'string' ? level : level.text; return <button key={levelId} type="button" disabled={disabled} onClick={() => onChange({ responses: { ...(value?.responses || {}), [id]: levelId } })} className={`px-3 py-2 rounded-xl border text-xs transition-ui duration-150 ${value?.responses?.[id] === levelId ? 'bg-brand-50 border-brand-600' : 'border-slate-200 hover:border-brand-300'}`}>{levelText}</button>; })}</div></div>; })}</div>;
   }
 
   if (type === 'HOTSPOT') {

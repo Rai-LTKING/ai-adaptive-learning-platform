@@ -718,9 +718,15 @@ export default function QuizTakePage() {
             <span>Thời lượng thi: {quiz.time_limit || 10} phút</span>
           </div>
         ) : !result ? (
-          <div className="flex items-center gap-2 px-4 py-2 bg-amber-50 text-amber-800 border border-amber-200 rounded-xl font-mono text-sm font-bold shadow-sm">
-            <Clock className="w-4 h-4 text-amber-600" />
-            <span>Thời gian còn lại: {formatTime(timeLeft)}</span>
+          <div
+            role="timer"
+            aria-live="off"
+            className={`flex items-center gap-2 whitespace-nowrap px-4 py-2 rounded-xl font-mono text-sm font-bold shadow-sm tabular-nums transition-colors duration-300 ${
+              timeLeft <= 60 ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-amber-50 text-amber-800 border border-amber-200'
+            }`}
+          >
+            <Clock className={`w-4 h-4 ${timeLeft <= 60 ? 'text-rose-600' : 'text-amber-600'}`} />
+            <span><span className="hidden sm:inline font-sans">Thời gian còn lại: </span>{formatTime(timeLeft)}</span>
           </div>
         ) : null}
       </div>
