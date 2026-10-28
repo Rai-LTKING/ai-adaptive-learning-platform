@@ -37,23 +37,49 @@ Hướng dẫn dài, nhiều bước: đưa vào `Disclosure` ("Nâng cao", "Quy
 | Form | 1 hint/ô khi thật cần + 3 ⓘ |
 | Modal | 1 câu |
 
-## 4. Thị giác
+## 4. Thị giác — "học đường tươi sáng"
 
-- **Màu**: brand (`brand-600`) chỉ cho hành động chính; nút phụ trung tính (`secondary`, `ghost`); phá hủy = rose (`danger`). Màu ngữ nghĩa (success/warning/orange/danger/info/violet/cyan) **chỉ trên chip trạng thái**, lấy từ ui-semantics.
-- **≤ 1 banner** mỗi màn (`Alert` 1 dòng + "Chi tiết").
-- **Số liệu là hình**: `StatTile`, `ProgressRing`, `ProgressBar`, `SegmentedBar`, `StackedProgress` thay cho câu mô tả số.
-- Không gradient, bóng màu, hiệu ứng ping trang trí. Ảnh bìa khóa học được phép.
+- **Màu chủ indigo** (`brand-600`) cho hành động chính, mục đang chọn và thanh tiến độ. Nút phụ trung tính; phá hủy = rose.
+- **Màu nhấn amber** (`accent`, `accent-soft`, `accent-strong`) chỉ cho: thành tích, chuỗi ngày học, "bài chờ chấm", mục cần chú ý. Không dùng amber cho nút chính.
+- **Màu ngữ nghĩa** (success/warning/orange/danger/info/violet/cyan) cho chip trạng thái và icon tile theo loại nội dung (lấy từ ui-semantics).
+- **Gradient** chỉ ở hero và nút chính (indigo → violet); hero có hoạ tiết chấm (`bg-dots`, opacity ≤ 0.15) và một vệt amber mờ. Không gradient trên chữ thường hay thẻ nội dung.
+- **Bóng**: `shadow-card` cho thẻ, `shadow-card-hover` khi rê chuột, `shadow-pop` cho menu/modal, `shadow-glow-brand` chỉ cho nút chính. Không bóng màu khác.
+- **≤ 1 banner** mỗi màn; **số liệu là hình** (`StatCard`, vòng, thanh) thay câu mô tả số.
+- **Chuyển động** (keyframes trong `tailwind.config.js`; `globals.css` tắt khi hệ điều hành bật "giảm chuyển động"):
+
+| Loại | Class | Thời lượng | Dịch chuyển |
+|---|---|---|---|
+| Hiện nền mờ, toast | `animate-fade-in` | 180ms | — |
+| Hiện thẻ, khối | `animate-fade-up` | 220ms | 8px |
+| Modal, menu, popover | `animate-pop` | 180ms | scale 0.98 |
+| Drawer bên phải | `animate-slide-in-right-sm` | 220ms | 12px |
+| Rê chuột thẻ | `hover:-translate-y-0.5 hover:shadow-card-hover transition-ui` | 150–200ms | 2px |
+| Thanh tiến độ | `transition-bar duration-[400ms]` | 400ms | — |
+| Skeleton | `animate-shimmer` | lặp | — |
+
+  Không `animate-bounce`/`animate-ping`; `animate-pulse` chỉ cho trạng thái đang chạy thật (đang tìm, đang ghi âm, đang soạn tin). Phóng to khi rê chuột tối đa `scale-[1.04]` (ảnh 1.03; riêng nút biểu cảm 1.1). Không `transition-all`. Đo bằng `node scripts/ui-motion-audit.mjs`.
 
 ## 5. Chữ, khoảng cách, bo góc
 
 | | Giá trị |
 |---|---|
 | Cỡ chữ | 12 / 14 / 16 / 18 / 22 / 28 px (không dưới 12) |
-| Độ đậm | 400 thường, 600 nhãn/nút, 700 tiêu đề/số liệu (không 800/900) |
+| Độ đậm | 400 thường, 500 nhãn phụ, 600 nhãn/nút, 700 tiêu đề/số liệu |
 | Chữ phụ | tối thiểu `slate-500` |
 | Font | Be Vietnam Pro (web `next/font`, mobile `expo-font`) |
 | Khoảng cách | 4 / 8 / 12 / 16 / 24 / 32 |
-| Bo góc | 8 ô nhập/nút (`rounded-control`) · 12 chip (`rounded-chip`) · 20 card (`rounded-card`) · 28 sheet/modal (`rounded-sheet`) |
+| Bo góc | 8 ô nhập/nút (`rounded-control`) · 12 chip (`rounded-chip`) · 20 card (`rounded-card`) · 28 hero/sheet/modal (`rounded-sheet`) |
+
+**Chống ngắt dòng xấu:**
+
+| Thành phần | Quy tắc |
+|---|---|
+| Nút, badge, chip, tab | `whitespace-nowrap`; nhãn có thể dài thì `truncate max-w-*` kèm `title` |
+| Hàng label + value | chữ `min-w-0 flex-1 truncate`, số `shrink-0` |
+| Số + đơn vị | nối bằng khoảng trắng không ngắt: `nbsp()` (web `lib/format.ts`) / `keepNumbersTogether` (mobile) |
+| Dải tab | `overflow-x-auto` + tab `shrink-0` thay vì xuống dòng |
+| Lưới thẻ | thẻ `h-full flex flex-col`, chân thẻ `mt-auto` để các thẻ cùng hàng cao bằng nhau |
+| Tiêu đề | `h1–h3` tự `text-wrap: balance`; không dùng `<br>` cứng |
 
 ## 6. Icon theo đối tượng (`OBJECT_ICONS`)
 
