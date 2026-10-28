@@ -25,6 +25,7 @@ import {
   FileText,
   User,
   X,
+  ChevronLeft,
   Users,
   BarChart2,
   ExternalLink,
@@ -90,6 +91,7 @@ function MessagesPageContent() {
   const [inputText, setInputText] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [showRightDrawer, setShowRightDrawer] = useState(false);
+  useEscapeClose(showRightDrawer, () => setShowRightDrawer(false));
   const [typingUser, setTypingUser] = useState<string | null>(null);
   const [typingUserAvatar, setTypingUserAvatar] = useState<string | null>(null);
   const [openQuickMenuId, setOpenQuickMenuId] = useState<string | null>(null);
@@ -1187,7 +1189,7 @@ function MessagesPageContent() {
   return (
     <div className="flex-1 flex h-[calc(100vh-4rem)] max-h-[calc(100vh-4rem)] overflow-hidden bg-slate-100 font-sans">
       {/* 1. LEFT SIDEBAR: Conversation list */}
-      <div className="w-80 md:w-96 bg-white border-r border-slate-200 flex flex-col flex-shrink-0 overflow-hidden">
+      <div className={`${selectedConv ? 'hidden md:flex' : 'flex'} w-full md:w-80 lg:w-96 bg-white border-r border-slate-200 flex-col flex-shrink-0 overflow-hidden`}>
         {/* Header */}
         <div className="p-4 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-2">
@@ -1440,7 +1442,7 @@ function MessagesPageContent() {
                         setOpenQuickMenuId(openQuickMenuId === conv.id ? null : conv.id);
                       }}
                       className={`p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition ${
-                        openQuickMenuId === conv.id ? 'bg-slate-200 text-slate-700' : 'opacity-0 group-hover:opacity-100'
+                        openQuickMenuId === conv.id ? 'bg-slate-200 text-slate-700' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100'
                       }`}
                       title="Tùy chọn"
                     >
@@ -1509,10 +1511,14 @@ function MessagesPageContent() {
 
       {/* 2. MIDDLE COLUMN: Active conversation */}
       {selectedConv ? (
-        <div className="flex-1 flex flex-col bg-white overflow-hidden relative">
+                <div className="flex-1 min-w-0 flex flex-col bg-white overflow-hidden relative">
           {/* Header */}
-          <div className="p-3.5 border-b border-slate-200 flex items-center justify-between bg-white shadow-xs flex-shrink-0 z-10">
-            <div className="flex items-center gap-3">
+          <div className="p-3.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-white shadow-xs flex-shrink-0 z-10">
+            <div className="flex min-w-0 items-center gap-3">
+              {/* Màn hẹp: danh sách và khung chat thay phiên nhau, nút này quay lại danh sách */}
+              <button type="button" onClick={() => setSelectedConv(null)} aria-label="Quay lại danh sách trò chuyện" className="md:hidden -ml-1 inline-grid h-9 w-9 shrink-0 place-items-center rounded-xl text-slate-600 hover:bg-slate-100">
+                <ChevronLeft className="h-5 w-5" />
+              </button>
               {selectedConv.type !== 'GROUP' && selectedConv.otherUser?.id ? (
                 <Link
                   href={`/profile/${selectedConv.otherUser.id}`}
@@ -1865,7 +1871,7 @@ function MessagesPageContent() {
                         drawer open, etc). */}
                     {!isDeleted && (
                       <div
-                        className={`absolute -top-9 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 bg-white border border-slate-200 rounded-full px-1.5 py-0.5 shadow-md z-20 ${
+                        className={`absolute -top-9 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity flex items-center gap-1 bg-white border border-slate-200 rounded-full px-1.5 py-0.5 shadow-md z-20 ${
                           isMe ? 'right-0' : 'left-10'
                         }`}
                       >
@@ -2066,8 +2072,8 @@ function MessagesPageContent() {
             </form>
           </div>
         </div>
-      ) : (
-        <div className="flex-1 flex flex-col items-center justify-center bg-slate-50 text-slate-500 p-8 text-center">
+            ) : (
+        <div className="hidden md:flex flex-1 flex-col items-center justify-center bg-slate-50 text-slate-500 p-8 text-center">
           <div className="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4 shadow-sm">
             <CheckCheck className="w-8 h-8" />
           </div>
@@ -2080,7 +2086,10 @@ function MessagesPageContent() {
 
       {/* 3. RIGHT DRAWER: Details, Members & Tools */}
       {showRightDrawer && selectedConv && (
-        <div className="w-80 md:w-[22rem] bg-white border-l border-slate-200 p-5 flex flex-col overflow-y-auto animate-slide-in-right-sm duration-200">
+        <div aria-hidden className="fixed inset-0 z-30 bg-slate-900/40 lg:hidden animate-fade-in" onClick={() => setShowRightDrawer(false)} />
+      )}
+      {showRightDrawer && selectedConv && (
+        <div className="fixed inset-y-0 right-0 z-40 w-[85%] max-w-sm shadow-pop lg:static lg:z-auto lg:w-[22rem] lg:max-w-none lg:shadow-none bg-white border-l border-slate-200 p-5 flex flex-col overflow-y-auto animate-slide-in-right-sm">
           <div className="text-center pb-5 border-b border-slate-100">
             {selectedConv.type !== 'GROUP' && selectedConv.otherUser?.id ? (
               <Link href={`/profile/${selectedConv.otherUser.id}`} className="group/profile block">
@@ -2121,7 +2130,7 @@ function MessagesPageContent() {
                     selectedConv.title?.charAt(0) || 'U'
                   )}
                   {canEditGroupIdentity(selectedConv) && (
-                    <span className="absolute inset-0 bg-black/50 opacity-0 group-hover/avatar:opacity-100 transition flex items-center justify-center">
+                    <span className="absolute inset-0 bg-black/50 opacity-0 group-hover/avatar:opacity-100 group-focus-within/avatar:opacity-100 [@media(hover:none)]:opacity-100 transition flex items-center justify-center">
                       <Pencil className="w-5 h-5 text-white" />
                     </span>
                   )}
@@ -2438,7 +2447,7 @@ function MessagesPageContent() {
                             value={m.role}
                             disabled={memberActionBusy === m.user_id}
                             onChange={(e) => handleChangeConvMemberRole(m.user_id, e.target.value)}
-                            className="hidden group-hover:block text-xs border border-slate-200 rounded px-1 py-0.5 bg-white"
+                            className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity text-xs border border-slate-200 rounded px-1 py-0.5 bg-white"
                             title="Cấp quyền"
                           >
                             <option value="MEMBER">Thành viên</option>
@@ -2451,7 +2460,7 @@ function MessagesPageContent() {
                             onClick={() => handleRemoveConvMember(m.user_id)}
                             disabled={memberActionBusy === m.user_id}
                             title="Xóa khỏi nhóm"
-                            className="hidden group-hover:block text-slate-500 hover:text-rose-600 disabled:opacity-40"
+                            className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity text-slate-500 hover:text-rose-600 disabled:opacity-40"
                           >
                             <UserMinus className="w-3.5 h-3.5" />
                           </button>

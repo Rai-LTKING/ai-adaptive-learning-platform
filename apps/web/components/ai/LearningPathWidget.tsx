@@ -143,7 +143,7 @@ export default function LearningPathWidget({ courseId, limit = 5, compact = fals
                       Thành thạo {Math.round(item.payload.mastery * 100)}%
                     </span>
                   )}
-                  <span className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-brand-700 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <span className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-brand-700 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
                     {busyId === item.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <ArrowRight className="w-3 h-3" />} Mở
                   </span>
                 </button>

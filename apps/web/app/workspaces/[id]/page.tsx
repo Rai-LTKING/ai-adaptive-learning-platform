@@ -1665,7 +1665,7 @@ export default function WorkspaceDetailPage() {
                           disabled={memberActionBusy === m.user_id}
                           onClick={(e) => e.preventDefault()}
                           onChange={(e) => handleChangeMemberRole(m.user_id, e.target.value)}
-                          className="hidden group-hover:block text-xs border border-slate-600 rounded px-0.5 py-0.5 bg-slate-800 text-slate-200 max-w-[58px] disabled:opacity-40"
+                          className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity text-xs border border-slate-600 rounded px-0.5 py-0.5 bg-slate-800 text-slate-200 max-w-[58px] disabled:opacity-40"
                           title="Cấp quyền"
                         >
                           <option value="MEMBER">Thành viên</option>
@@ -1681,7 +1681,7 @@ export default function WorkspaceDetailPage() {
                           }}
                           disabled={memberActionBusy === m.user_id}
                           title="Xóa khỏi nhóm"
-                          className="hidden group-hover:block text-slate-500 hover:text-rose-400 disabled:opacity-40"
+                          className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity text-slate-500 hover:text-rose-400 disabled:opacity-40"
                         >
                           <UserMinus className="w-3.5 h-3.5" />
                         </button>
@@ -1889,7 +1889,7 @@ export default function WorkspaceDetailPage() {
                           off-screen) */}
                       {!isDeleted && (
                         <div
-                          className={`absolute -top-9 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-full px-1.5 py-0.5 shadow-md z-20 ${
+                          className={`absolute -top-9 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-full px-1.5 py-0.5 shadow-md z-20 ${
                             isMe ? 'right-0' : 'left-10'
                           }`}
                         >
@@ -2448,7 +2448,7 @@ export default function WorkspaceDetailPage() {
                     </button>
                     <button
                       onClick={() => handleDeleteDocLink(link.id)}
-                      className="p-1.5 opacity-0 group-hover:opacity-100 text-slate-500 hover:text-rose-400 transition flex-shrink-0 mr-1"
+                      className="p-1.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-slate-500 hover:text-rose-400 transition flex-shrink-0 mr-1"
                       title="Xóa liên kết"
                     >
                       <Trash2 className="w-3 h-3" />
@@ -2671,7 +2671,7 @@ export default function WorkspaceDetailPage() {
                           >
                             <div className="flex items-start justify-between gap-2">
                               <h4 className="font-semibold text-slate-100 flex-1">{t.title}</h4>
-                              <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition flex-shrink-0">
+                              <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition flex-shrink-0">
                                 <button
                                   onClick={() => openEditTask(t)}
                                   className="p-1 text-slate-500 hover:text-indigo-400 hover:bg-slate-700 rounded transition"
