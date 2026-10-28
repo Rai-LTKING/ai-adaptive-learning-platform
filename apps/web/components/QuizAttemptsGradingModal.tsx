@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { safeHref } from '../lib/safe-href';
-import { AlertCircle, CheckCircle2, ChevronRight, ExternalLink, Loader2, Save, ShieldAlert, ShieldCheck, UserRound, X, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronRight, ExternalLink, Loader2, Save, ShieldAlert, UserRound, X, XCircle } from 'lucide-react';
 import { fetchApi } from '../lib/api';
 import { useSocket } from '../lib/socket-context';
 import {
@@ -75,20 +75,16 @@ function IntegrityLog({ attempt }: { attempt: GradingAttempt }) {
   const events = (attempt.integrity_events || []).filter((event) => event.type !== 'RETURN');
   const summary = summarizeIntegrityEvents(events);
   if (!events.length && !attempt.tab_switch_count) {
-    return (
-      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700" title="Không rời trang, không sao chép">
-        <ShieldCheck className="h-4 w-4" aria-hidden /> Không vi phạm
-      </span>
-    );
+    return <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">Giám sát: không ghi nhận rời trang hay sao chép trong lượt làm này.</p>;
   }
   return (
     <details className="rounded-xl border border-rose-200 bg-rose-50/60 p-3 text-sm" open={(attempt.tab_switch_count || 0) > 0}>
       <summary className="cursor-pointer font-bold text-rose-800 flex flex-wrap items-center gap-2">
         <ShieldAlert className="w-4 h-4" />
-        Rời trang {attempt.tab_switch_count || summary.leaves}
-        {summary.totalAwayMs > 0 && <span className="font-semibold text-rose-700">· {formatAwayDuration(summary.totalAwayMs)}</span>}
-        {summary.copies > 0 && <span className="font-semibold text-rose-700">· Sao chép {summary.copies}</span>}
-        {summary.pastes > 0 && <span className="font-semibold text-rose-700">· Dán {summary.pastes}</span>}
+        Giám sát làm bài: rời trang {attempt.tab_switch_count || summary.leaves} lần
+        {summary.totalAwayMs > 0 && <span className="font-semibold text-rose-700">· tổng {formatAwayDuration(summary.totalAwayMs)}</span>}
+        {summary.copies > 0 && <span className="font-semibold text-rose-700">· {summary.copies} lần cố sao chép</span>}
+        {summary.pastes > 0 && <span className="font-semibold text-rose-700">· {summary.pastes} lần dán</span>}
       </summary>
       <ol className="mt-3 space-y-1.5 text-xs text-slate-700">
         {events.map((event, index) => (
@@ -122,17 +118,15 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
       const nextGroups = groupAttemptsByStudent(next);
 
       setAttempts(next);
-      // Mở sẵn sinh viên đầu tiên còn bài chờ chấm (hoặc người đầu danh sách).
-      const firstPending = nextGroups.find((group) => group.pendingCount > 0 || group.failedCount > 0) ?? nextGroups[0];
       setSelectedStudentId((current) => (
         current && nextGroups.some((group) => group.studentId === current)
           ? current
-          : firstPending?.studentId ?? null
+          : null
       ));
       setSelectedAttemptId((current) => (
         current && next.some((attempt) => attempt.id === current)
           ? current
-          : firstPending?.attempts[0]?.id ?? null
+          : null
       ));
     } catch (error: unknown) {
       showAlert(error instanceof Error ? error.message : 'Không thể tải bài làm.', 'error');
@@ -323,7 +317,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
 
         <div className={`grid gap-3 ${correctResponse ? 'lg:grid-cols-2' : ''}`}>
           <div>
-            <p className="mb-1 text-xs font-bold text-slate-500">Bài làm</p>
+            <p className="mb-1 text-xs font-bold text-slate-500">Câu trả lời của sinh viên</p>
             {responseView(answer)}
           </div>
           {correctResponse && (
@@ -389,7 +383,6 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
         <header className="p-4 sm:p-5 border-b flex items-center justify-between gap-4">
           <div>
             <h2 className="font-bold text-lg">Chấm bài: {quiz.title}</h2>
-            
           </div>
           <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100" aria-label="Đóng cửa sổ chấm bài">
             <X className="w-5 h-5" />
@@ -399,7 +392,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
         {loading ? (
           <div className="py-24"><Loader2 className="w-7 h-7 animate-spin mx-auto" /></div>
         ) : attempts.length === 0 ? (
-          <div className="py-24 text-center text-slate-500">Chưa có bài làm</div>
+          <div className="py-24 text-center text-slate-500">Chưa có bài làm cần xem.</div>
         ) : (
           <div className="flex-1 min-h-0 grid md:grid-cols-[300px_minmax(0,1fr)]">
             <aside className="border-b md:border-b-0 md:border-r overflow-y-auto p-3 max-h-56 md:max-h-none" aria-label="Danh sách sinh viên">
@@ -479,7 +472,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                     </div>
                     <h3 className="font-bold text-slate-800">Chọn một sinh viên</h3>
                     <p className="mt-1 text-sm text-slate-500">
-                      Chọn một sinh viên.
+                      Chọn một sinh viên bên trái.
                     </p>
                   </div>
                 </div>
@@ -543,7 +536,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                     <section className="space-y-4 border-t pt-5">
                       <div className="flex flex-wrap justify-between items-center gap-2">
                         <div>
-                          <h4 className="font-bold">Lần làm</h4>
+                          <h4 className="font-bold">Chi tiết lần làm đã chọn</h4>
                           <p className="text-xs text-slate-500">
                             Nộp lúc {selected.submitted_at ? new Date(selected.submitted_at).toLocaleString('vi-VN') : '—'}
                           </p>
@@ -573,10 +566,11 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                       <IntegrityLog attempt={selected} />
 
                       {selected.status === 'FAILED' && <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
-                        <strong>Chưa chấm được bài code.</strong> Bài làm vẫn được lưu.
-                        <button type="button" onClick={() => { void retryCode(); }} disabled={retrying} className="mt-3 rounded-lg bg-rose-700 px-3 py-2 font-bold text-white disabled:opacity-50">{retrying ? 'Đang gửi…' : 'Chấm lại'}</button>
+                        <strong>Chấm Code tự động chưa hoàn tất.</strong>
+                        <p className="mt-1">Bài làm đã lưu, sinh viên không cần nộp lại.</p>
+                        <button type="button" onClick={() => { void retryCode(); }} disabled={retrying} className="mt-3 rounded-lg bg-rose-700 px-3 py-2 font-bold text-white disabled:opacity-50">{retrying ? 'Đang gửi...' : 'Chấm lại Code'}</button>
                       </div>}
-                      {selected.status === 'AUTO_GRADING' && <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900" role="status">Đang chấm bài code…</div>}
+                      {selected.status === 'AUTO_GRADING' && <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900" role="status">Worker đang chấm bài Code. Danh sách tự cập nhật khi có kết quả.</div>}
 
                       {selected.answers.length === 0 ? (
                         <p className="p-6 text-center bg-slate-50 rounded-2xl text-slate-500">
@@ -599,7 +593,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                           )}
 
                           {answerGroups.needsRetry.length > 0 && <section className="space-y-3" aria-labelledby="needs-retry-heading">
-                            <div className="flex items-center gap-2 border-b border-rose-200 pb-2"><AlertCircle className="w-4 h-4 text-rose-600" /><h5 id="needs-retry-heading" className="font-bold text-sm text-rose-800">Chờ chấm code ({answerGroups.needsRetry.length})</h5></div>
+                            <div className="flex items-center gap-2 border-b border-rose-200 pb-2"><AlertCircle className="w-4 h-4 text-rose-600" /><h5 id="needs-retry-heading" className="font-bold text-sm text-rose-800">Chờ bộ chấm Code ({answerGroups.needsRetry.length})</h5></div>
                             {answerGroups.needsRetry.map(({ answer, questionNumber }) => answerCard(answer, questionNumber, 'retry'))}
                           </section>}
 

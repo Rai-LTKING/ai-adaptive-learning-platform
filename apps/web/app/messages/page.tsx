@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { notify } from '../../lib/notify';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '../../lib/auth-context';
@@ -35,7 +34,6 @@ import {
   CheckSquare,
   PlusCircle,
   FolderPlus,
-  UsersRound,
   Shield,
   MessageSquare,
   Crown,
@@ -568,7 +566,7 @@ function MessagesPageContent() {
       setReplyingToMessage(null);
     } catch (err) {
       console.error(err);
-      notify.error('Không thể tải tệp tin lên. Vui lòng thử lại.');
+      alert('Không thể tải tệp tin lên. Vui lòng thử lại.');
     } finally {
       setUploadingFile(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -612,7 +610,7 @@ function MessagesPageContent() {
       mediaRecorder.start();
       setIsRecording(true);
     } catch (err) {
-      notify.error('Không thể truy cập microphone của bạn.');
+      alert('Không thể truy cập microphone của bạn.');
     }
   };
 
@@ -700,11 +698,11 @@ function MessagesPageContent() {
   const handleCreateGroupChat = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!groupTitle.trim()) {
-      notify.error('Vui lòng nhập tên nhóm chat.');
+      alert('Vui lòng nhập tên nhóm chat.');
       return;
     }
     if (selectedGroupMembers.length === 0) {
-      notify.error('Vui lòng chọn ít nhất 1 thành viên cho nhóm.');
+      alert('Vui lòng chọn ít nhất 1 thành viên cho nhóm.');
       return;
     }
 
@@ -725,10 +723,10 @@ function MessagesPageContent() {
         await loadConversations();
         selectConversation(res.data);
       } else {
-        notify.error(res.message || 'Không thể tạo nhóm.');
+        alert(res.message || 'Không thể tạo nhóm.');
       }
     } catch (err: any) {
-      notify.error(err.message || 'Lỗi khi tạo nhóm.');
+      alert(err.message || 'Lỗi khi tạo nhóm.');
     } finally {
       setIsCreatingGroup(false);
     }
@@ -821,12 +819,12 @@ function MessagesPageContent() {
   const handleCreatePollSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pollQuestion.trim()) {
-      notify.error('Vui lòng nhập câu hỏi bình chọn.');
+      alert('Vui lòng nhập câu hỏi bình chọn.');
       return;
     }
     const cleanOptions = pollOptions.map((o) => o.trim()).filter((o) => o.length > 0);
     if (cleanOptions.length < 2) {
-      notify.error('Vui lòng nhập ít nhất 2 phương án bình chọn.');
+      alert('Vui lòng nhập ít nhất 2 phương án bình chọn.');
       return;
     }
 
@@ -847,10 +845,10 @@ function MessagesPageContent() {
         setPollOptions(['', '']);
         setPollIsMultiple(false);
       } else {
-        notify.error(res.message || 'Không thể tạo cuộc bình chọn.');
+        alert(res.message || 'Không thể tạo cuộc bình chọn.');
       }
     } catch (err: any) {
-      notify.error(err.message || 'Lỗi khi tạo bình chọn.');
+      alert(err.message || 'Lỗi khi tạo bình chọn.');
     } finally {
       setIsSubmittingPoll(false);
     }
@@ -976,11 +974,11 @@ function MessagesPageContent() {
         setSelectedMembersToAdd([]);
         loadConversations();
         if (res.pendingApproval) {
-          notify.info('Đã gửi, chờ trưởng nhóm duyệt.');
+          alert('Yêu cầu thêm thành viên đang chờ Nhóm trưởng/Nhóm phó duyệt.');
         }
       }
     } catch (err: any) {
-      notify.error(err.message || 'Không thể thêm thành viên.');
+      alert(err.message || 'Không thể thêm thành viên.');
     }
   };
 
@@ -1014,7 +1012,7 @@ function MessagesPageContent() {
         loadConversations();
       }
     } catch (err: any) {
-      notify.error(err.message || 'Không thể duyệt thành viên.');
+      alert(err.message || 'Không thể duyệt thành viên.');
     } finally {
       setMemberActionBusy(null);
     }
@@ -1029,7 +1027,7 @@ function MessagesPageContent() {
         setPendingMembers((prev) => prev.filter((m) => m.user_id !== targetUserId));
       }
     } catch (err: any) {
-      notify.error(err.message || 'Không thể từ chối thành viên.');
+      alert(err.message || 'Không thể từ chối thành viên.');
     } finally {
       setMemberActionBusy(null);
     }
@@ -1053,7 +1051,7 @@ function MessagesPageContent() {
         setConversations((prev) => prev.map((c) => (c.id === selectedConv.id ? { ...c, title: groupNameInput.trim() } : c)));
       }
     } catch (err: any) {
-      notify.error(err.message || 'Không thể đổi tên nhóm.');
+      alert(err.message || 'Không thể đổi tên nhóm.');
     } finally {
       setIsEditingGroupName(false);
     }
@@ -1075,7 +1073,7 @@ function MessagesPageContent() {
         setConversations((prev) => prev.map((c) => (c.id === selectedConv.id ? { ...c, avatar_url: avatarUrl } : c)));
       }
     } catch (err: any) {
-      notify.error(err.message || 'Không thể đổi ảnh đại diện nhóm.');
+      alert(err.message || 'Không thể đổi ảnh đại diện nhóm.');
     } finally {
       setUploadingGroupAvatar(false);
       if (groupAvatarInputRef.current) groupAvatarInputRef.current.value = '';
@@ -1093,7 +1091,7 @@ function MessagesPageContent() {
         setSelectedConv((prev: any) => (prev ? { ...prev, is_approval_required: checked } : prev));
       }
     } catch (err: any) {
-      notify.error(err.message || 'Không thể cập nhật cài đặt nhóm.');
+      alert(err.message || 'Không thể cập nhật cài đặt nhóm.');
     }
   };
 
@@ -1113,7 +1111,7 @@ function MessagesPageContent() {
         );
       }
     } catch (err: any) {
-      notify.error(err.message || 'Không thể thay đổi vai trò.');
+      alert(err.message || 'Không thể thay đổi vai trò.');
     } finally {
       setMemberActionBusy(null);
     }
@@ -1132,7 +1130,7 @@ function MessagesPageContent() {
         loadConversations();
       }
     } catch (err: any) {
-      notify.error(err.message || 'Không thể xóa thành viên.');
+      alert(err.message || 'Không thể xóa thành viên.');
     } finally {
       setMemberActionBusy(null);
     }
@@ -1149,7 +1147,7 @@ function MessagesPageContent() {
         setConversations((prev) => prev.filter((c) => c.id !== target.id));
       }
     } catch (err: any) {
-      notify.error(err.message || 'Không thể rời nhóm.');
+      alert(err.message || 'Không thể rời nhóm.');
     }
   };
 
@@ -1164,7 +1162,7 @@ function MessagesPageContent() {
         setConversations((prev) => prev.filter((c) => c.id !== target.id));
       }
     } catch (err: any) {
-      notify.error(err.message || 'Không thể xóa nhóm chat.');
+      alert(err.message || 'Không thể xóa nhóm chat.');
     }
   };
 
@@ -1333,7 +1331,7 @@ function MessagesPageContent() {
         <div className="flex-1 overflow-y-auto divide-y divide-slate-50">
           {filteredConversations.length === 0 ? (
             <div className="p-8 text-center text-slate-500">
-              <p className="text-xs">Chưa có cuộc trò chuyện.</p>
+              <p className="text-xs">Không có cuộc trò chuyện nào trong mục này.</p>
               <button
                 onClick={() => {
                   setNewChatTab('DIRECT');
@@ -1413,13 +1411,13 @@ function MessagesPageContent() {
                     <p className="text-xs text-slate-500 truncate mt-0.5">
                       {conv.lastMessage ? (
                         conv.lastMessage.type === 'POLL' ? (
-                          'Bình chọn mới'
+                          '📊 [Cuộc bình chọn mới]'
                         ) : conv.lastMessage.type === 'IMAGE' ? (
-                          'Hình ảnh'
+                          '📷 [Hình ảnh]'
                         ) : conv.lastMessage.type === 'AUDIO' ? (
-                          'Tin nhắn thoại'
+                          '🎤 [Tin nhắn thoại]'
                         ) : conv.lastMessage.type === 'FILE' ? (
-                          'Tệp đính kèm'
+                          '📎 [Tệp đính kèm]'
                         ) : (
                           conv.lastMessage.message
                         )
@@ -1623,7 +1621,7 @@ function MessagesPageContent() {
                   <MessageSquare className="w-6 h-6" />
                 </div>
                 <p className="text-sm font-semibold text-slate-700">Chưa có tin nhắn nào</p>
-                <p className="text-xs text-slate-500">Chưa có tin nhắn.</p>
+                <p className="text-xs text-slate-500">Gửi tin nhắn hoặc tạo cuộc bình chọn để bắt đầu!</p>
               </div>
             ) : (
               messages.map((m) => {
@@ -2046,7 +2044,7 @@ function MessagesPageContent() {
 
               <input
                 type="text"
-                placeholder={isRecording ? 'Đang ghi âm giọng nói...' : 'Nhập tin nhắn'}
+                placeholder={isRecording ? 'Đang ghi âm giọng nói...' : 'Nhập tin nhắn... (Nhấn Enter để gửi)'}
                 value={inputText}
                 onChange={handleInputChange}
                 disabled={isRecording}
@@ -2068,7 +2066,10 @@ function MessagesPageContent() {
           <div className="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4 shadow-sm">
             <CheckCheck className="w-8 h-8" />
           </div>
-          <h2 className="text-base font-bold text-slate-700 mb-1">Chọn một cuộc trò chuyện</h2>
+          <h2 className="text-base font-bold text-slate-700 mb-1">Chào mừng bạn đến với Tin Nhắn & Cộng Tác</h2>
+          <p className="text-xs text-slate-500 max-w-sm">
+            Chọn một cuộc trò chuyện hoặc bấm (+) để bắt đầu.
+          </p>
         </div>
       )}
 
@@ -2176,25 +2177,44 @@ function MessagesPageContent() {
           </div>
 
           {/* Linked Workspace Section */}
-          {/* Chỉ nhóm chat mới có mục nhóm học tập; chat 1-1 thì ẩn hẳn. */}
-          {selectedConv.workspace_id || selectedConv.workspace?.id ? (
-            <div className="py-4 border-b border-slate-100">
-              <Link
-                href={`/workspaces/${selectedConv.workspace_id || selectedConv.workspace?.id}`}
-                className="flex w-full items-center justify-center gap-1.5 rounded-control bg-brand-600 py-2 text-xs font-semibold text-white hover:bg-brand-700"
-              >
-                <UsersRound className="w-3.5 h-3.5" aria-hidden />
-                <span>Mở nhóm học tập</span>
-              </Link>
-            </div>
-          ) : selectedConv.type === 'GROUP' ? (
-            <div className="py-4 border-b border-slate-100">
-              <Link href="/workspaces" className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 hover:underline">
-                <FolderPlus className="w-3.5 h-3.5" aria-hidden />
-                Tạo nhóm học tập
-              </Link>
-            </div>
-          ) : null}
+          <div className="py-4 border-b border-slate-100">
+            <h4 className="font-bold text-slate-700 text-xs mb-2 flex items-center gap-1.5">
+              <FolderPlus className="w-3.5 h-3.5 text-indigo-600" />
+              <span>Không gian cộng tác (Workspace)</span>
+            </h4>
+
+            {selectedConv.workspace_id || selectedConv.workspace?.id ? (
+              <div className="p-3 bg-gradient-to-br from-indigo-50 to-purple-50 rounded-2xl border border-indigo-100">
+                <p className="text-xs font-bold text-indigo-900">
+                  {selectedConv.workspace?.title || selectedConv.title}
+                </p>
+                <p className="text-xs text-indigo-700 mt-1">
+                  Đã kết nối Whiteboard, Tài liệu trực tuyến, Bảng Kanban.
+                </p>
+                <Link
+                  href={`/workspaces/${selectedConv.workspace_id || selectedConv.workspace?.id}`}
+                  className="mt-3 flex items-center justify-center gap-1.5 w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-sm transition"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Truy cập Workspace</span>
+                </Link>
+              </div>
+            ) : selectedConv.type === 'GROUP' ? (
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
+                <p className="text-xs text-slate-600">
+                  Nhóm chat thường. Cần Whiteboard, Live Docs, Kanban? Tạo nhóm từ trang{' '}
+                  <Link href="/workspaces" className="text-indigo-600 font-semibold hover:underline">
+                    Không gian học tập
+                  </Link>
+                  .
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500 italic">
+                Chỉ áp dụng cho nhóm học tập để làm đồ án chung.
+              </p>
+            )}
+          </div>
 
           {/* Pinned Messages Section */}
           {pinnedMessagesList.length > 0 && (
@@ -2609,7 +2629,7 @@ function MessagesPageContent() {
                   <input
                     type="text"
                     required
-                    placeholder="Tên nhóm"
+                    placeholder="VD: Nhóm Đồ Án Chuyên Ngành - Nhóm 4..."
                     value={groupTitle}
                     onChange={(e) => setGroupTitle(e.target.value)}
                     className="w-full px-3 py-2 text-xs bg-slate-100 rounded-xl border-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
@@ -2624,7 +2644,7 @@ function MessagesPageContent() {
                     <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
                     <input
                       type="text"
-                      placeholder="Tìm người"
+                      placeholder="Tìm bạn bè thêm vào nhóm..."
                       value={userSearchText}
                       onChange={(e) => handleSearchUsers(e.target.value)}
                       className="w-full pl-9 pr-3 py-2 text-xs bg-slate-100 rounded-xl border-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
@@ -2697,8 +2717,7 @@ function MessagesPageContent() {
                 </div>
 
                 <p className="px-1 text-xs text-slate-500 leading-relaxed">
-                  Nhóm chat tạo ở đây là nhóm chat thường, không có Không gian cộng tác riêng. Để có
-                  Whiteboard, Live Docs và Kanban đồng bộ cùng nhóm chat, hãy tạo từ trang{' '}
+                  Cần Whiteboard, Live Docs, Kanban? Tạo nhóm từ trang{' '}
                   <Link href="/workspaces" className="text-indigo-600 font-semibold hover:underline">
                     Không gian học tập
                   </Link>{' '}
@@ -2754,7 +2773,7 @@ function MessagesPageContent() {
                 <input
                   type="text"
                   required
-                  placeholder="Câu hỏi"
+                  placeholder="VD: Chúng ta nên chọn chủ đề nào cho đồ án?"
                   value={pollQuestion}
                   onChange={(e) => setPollQuestion(e.target.value)}
                   className="w-full px-3 py-2 text-xs bg-slate-100 rounded-xl border-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
@@ -2854,7 +2873,7 @@ function MessagesPageContent() {
                 <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
                 <input
                   type="text"
-                  placeholder="Tìm người"
+                  placeholder="Tìm kiếm người dùng để thêm..."
                   value={addMemberSearchText}
                   onChange={(e) => handleSearchUsersToAdd(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 text-xs bg-slate-100 rounded-xl border-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
@@ -2978,7 +2997,7 @@ function MessagesPageContent() {
                   type="text"
                   value={hiddenChatSearch}
                   onChange={(e) => setHiddenChatSearch(e.target.value)}
-                  placeholder="Tìm cuộc trò chuyện"
+                  placeholder="Tìm theo tên người dùng hoặc tên chat..."
                   className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   autoFocus
                 />

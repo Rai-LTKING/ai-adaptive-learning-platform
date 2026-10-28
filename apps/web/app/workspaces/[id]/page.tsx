@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import AiTutorPanel from '../../../components/ai/AiTutorPanel';
-import { notify } from '../../../lib/notify';
 import { safeHref } from '../../../lib/safe-href';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '../../../lib/auth-context';
@@ -58,7 +57,6 @@ import {
   UserPlus2,
   UserMinus,
   Shield,
-  Crown,
 } from 'lucide-react';
 import ForwardMessageModal from '../../../components/ForwardMessageModal';
 
@@ -295,7 +293,7 @@ export default function WorkspaceDetailPage() {
         }
       }
     } catch (err: any) {
-      notify.error(err.message || 'Không thể gửi yêu cầu tham gia.');
+      alert(err.message || 'Không thể gửi yêu cầu tham gia.');
     } finally {
       setRequestingJoin(false);
     }
@@ -442,7 +440,7 @@ export default function WorkspaceDetailPage() {
         loadWorkspace();
       }
     } catch (err: any) {
-      notify.error(err.message || 'Không thể duyệt thành viên.');
+      alert(err.message || 'Không thể duyệt thành viên.');
     }
   };
 
@@ -457,7 +455,7 @@ export default function WorkspaceDetailPage() {
         setWorkspace((prev: any) => (prev ? { ...prev, is_approval_required: checked } : prev));
       }
     } catch (err: any) {
-      notify.error(err.message || 'Không thể cập nhật cài đặt nhóm.');
+      alert(err.message || 'Không thể cập nhật cài đặt nhóm.');
     } finally {
       setIsSavingApprovalSetting(false);
     }
@@ -470,7 +468,7 @@ export default function WorkspaceDetailPage() {
         setPendingMembers((prev) => prev.filter((m) => m.user_id !== targetUserId));
       }
     } catch (err: any) {
-      notify.error(err.message || 'Không thể từ chối thành viên.');
+      alert(err.message || 'Không thể từ chối thành viên.');
     }
   };
 
@@ -542,12 +540,12 @@ export default function WorkspaceDetailPage() {
   const handleCreatePollSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pollQuestion.trim()) {
-      notify.error('Vui lòng nhập câu hỏi bình chọn.');
+      alert('Vui lòng nhập câu hỏi bình chọn.');
       return;
     }
     const cleanOptions = pollOptions.map((o) => o.trim()).filter((o) => o.length > 0);
     if (cleanOptions.length < 2) {
-      notify.error('Vui lòng nhập ít nhất 2 phương án bình chọn.');
+      alert('Vui lòng nhập ít nhất 2 phương án bình chọn.');
       return;
     }
 
@@ -569,10 +567,10 @@ export default function WorkspaceDetailPage() {
         setPollOptions(['', '']);
         setPollIsMultiple(false);
       } else {
-        notify.error(res.message || 'Không thể tạo cuộc bình chọn.');
+        alert(res.message || 'Không thể tạo cuộc bình chọn.');
       }
     } catch (err: any) {
-      notify.error(err.message || 'Lỗi khi tạo bình chọn.');
+      alert(err.message || 'Lỗi khi tạo bình chọn.');
     } finally {
       setIsSubmittingPoll(false);
     }
@@ -682,7 +680,7 @@ export default function WorkspaceDetailPage() {
       setReplyingToMessage(null);
     } catch (err) {
       console.error(err);
-      notify.error('Không thể tải tệp tin lên. Vui lòng thử lại.');
+      alert('Không thể tải tệp tin lên. Vui lòng thử lại.');
     } finally {
       setUploadingFile(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -727,7 +725,7 @@ export default function WorkspaceDetailPage() {
       mediaRecorder.start();
       setIsRecording(true);
     } catch (err) {
-      notify.error('Không thể truy cập microphone của bạn.');
+      alert('Không thể truy cập microphone của bạn.');
     }
   };
 
@@ -1194,10 +1192,10 @@ export default function WorkspaceDetailPage() {
         setActiveNote(res.data);
         setIsEditingDocUrl(false);
       } else {
-        notify.error(res.message || 'Không thể lưu liên kết tài liệu.');
+        alert(res.message || 'Không thể lưu liên kết tài liệu.');
       }
     } catch (err: any) {
-      notify.error(err.message || 'Không thể lưu liên kết tài liệu.');
+      alert(err.message || 'Không thể lưu liên kết tài liệu.');
     } finally {
       setIsSavingDoc(false);
     }
@@ -1339,6 +1337,7 @@ export default function WorkspaceDetailPage() {
       <div className="flex-1 flex items-center justify-center min-h-[60vh] text-slate-500">
         <div className="flex flex-col items-center gap-2">
           <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+          <p className="text-xs font-semibold">Đang tải Không gian Cộng tác...</p>
         </div>
       </div>
     );
@@ -1351,10 +1350,10 @@ export default function WorkspaceDetailPage() {
           <Users className="w-12 h-12 text-indigo-500 mx-auto mb-2" />
           <h2 className="text-base font-bold text-slate-800">Bạn chưa phải là thành viên nhóm này</h2>
           <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-            Không gian học tập này yêu cầu được duyệt trước khi tham gia. Gửi yêu cầu để Nhóm trưởng hoặc Giảng viên xét duyệt.
+            Gửi yêu cầu để Nhóm trưởng hoặc Giảng viên duyệt.
           </p>
           {joinRequestSent ? (
-            <p className="mt-4 text-xs font-semibold text-emerald-600">Đã gửi yêu cầu, chờ duyệt.</p>
+            <p className="mt-4 text-xs font-semibold text-emerald-600">✓ Đã gửi yêu cầu tham gia. Vui lòng chờ được duyệt.</p>
           ) : (
             <button
               onClick={handleRequestToJoin}
@@ -1377,7 +1376,7 @@ export default function WorkspaceDetailPage() {
       <div className="flex-1 flex items-center justify-center min-h-[60vh] text-slate-500 text-center p-6">
         <div>
           <AlertCircle className="w-12 h-12 text-rose-500 mx-auto mb-2" />
-          <h2 className="text-base font-bold text-slate-800">Không tìm thấy nhóm</h2>
+          <h2 className="text-base font-bold text-slate-800">Không tìm thấy Không gian làm việc</h2>
           <Link href="/workspaces" className="mt-3 inline-block text-xs font-semibold text-indigo-600 hover:underline">
             Quay lại danh sách Không gian học tập →
           </Link>
@@ -1648,7 +1647,7 @@ export default function WorkspaceDetailPage() {
                       <span className="truncate">{m.user?.full_name}</span>
                     </Link>
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      {m.role === 'OWNER' && <Crown className="w-3.5 h-3.5 text-amber-400" aria-label="Trưởng nhóm" />}
+                      {m.role === 'OWNER' && <span className="text-xs text-amber-400 font-bold" title="Nhóm trưởng">👑</span>}
                       {m.role === 'DEPUTY' && <Shield className="w-3 h-3 text-sky-400" aria-label="Nhóm phó" />}
                       {m.role === 'MENTOR' && <span className="text-xs font-bold text-purple-400" title="Cố vấn">CV</span>}
                       {canManageThis && (
@@ -2160,7 +2159,7 @@ export default function WorkspaceDetailPage() {
                       />
                       <span>
                         <span className="block font-semibold text-slate-200">Tự động chia đều</span>
-                        <span className="block text-xs text-slate-500 mt-0.5">Chia ngẫu nhiên.</span>
+                        <span className="block text-xs text-slate-500 mt-0.5">Hệ thống tự động phân bổ ngẫu nhiên thành viên vào các nhóm.</span>
                       </span>
                     </label>
                     <label className="flex items-start gap-2.5 p-2.5 bg-slate-800/60 border border-slate-700 rounded-xl cursor-pointer">
@@ -2172,7 +2171,7 @@ export default function WorkspaceDetailPage() {
                       />
                       <span>
                         <span className="block font-semibold text-slate-200">Để học viên tự chọn</span>
-                        <span className="block text-xs text-slate-500 mt-0.5">Sinh viên tự chọn nhóm.</span>
+                        <span className="block text-xs text-slate-500 mt-0.5">Tạo các nhóm trống, học viên tự chọn và tham gia nhóm mình muốn.</span>
                       </span>
                     </label>
                   </div>
@@ -2207,7 +2206,7 @@ export default function WorkspaceDetailPage() {
                 </div>
                 <div className="p-5 space-y-3 text-xs">
                   <div>
-                    <label className="block text-slate-500 mb-1">Tối đa mỗi nhóm</label>
+                    <label className="block text-slate-500 mb-1">Số thành viên tối đa của nhóm mới</label>
                     <input
                       type="number"
                       min={1}
@@ -2215,7 +2214,7 @@ export default function WorkspaceDetailPage() {
                       onChange={(e) => setAddSubgroupSize(e.target.value)}
                       className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
-                    <p className="text-xs text-slate-500 mt-1">Nhóm trống, tự tham gia đến khi đủ.</p>
+                    <p className="text-xs text-slate-500 mt-1">Học viên tự tham gia tới khi đủ số lượng này.</p>
                   </div>
                   <button
                     onClick={handleAddSubgroup}
@@ -2247,7 +2246,7 @@ export default function WorkspaceDetailPage() {
                 </div>
                 <div className="flex-1 overflow-y-auto p-3 space-y-2">
                   {pinnedMessagesList.length === 0 ? (
-                    <p className="text-xs text-slate-500 text-center py-6">Chưa ghim tin nào.</p>
+                    <p className="text-xs text-slate-500 text-center py-6">Chưa có tin nhắn nào được ghim.</p>
                   ) : (
                     pinnedMessagesList.map((pm) => (
                       <div key={pm.id} className="bg-slate-800 border border-slate-700/60 rounded-xl p-3">
@@ -2266,7 +2265,7 @@ export default function WorkspaceDetailPage() {
                             </span>
                           </div>
                           <p className="text-xs text-slate-300 break-words">
-                            {pm.type === 'IMAGE' ? 'Hình ảnh' : pm.type === 'AUDIO' ? 'Tin nhắn thoại' : pm.type === 'FILE' ? pm.file_name || 'Tệp đính kèm' : pm.message}
+                            {pm.type === 'IMAGE' ? '🖼️ Hình ảnh' : pm.type === 'AUDIO' ? '🎤 Tin nhắn thoại' : pm.type === 'FILE' ? `📎 ${pm.file_name || 'Tệp đính kèm'}` : pm.message}
                           </p>
                         </button>
                         <button
@@ -2552,9 +2551,7 @@ export default function WorkspaceDetailPage() {
                             <div>
                               <h3 className="font-bold text-sm text-white">Liên kết Tài liệu sống</h3>
                               <p className="text-xs text-slate-500 mt-1 max-w-md">
-                                Dán liên kết Google Docs, Google Sheets hoặc Google Slides đã bật chia sẻ
-                                "Bất kỳ ai có liên kết" để cả nhóm cùng xem và chỉnh sửa trực tiếp trên Google —
-                                đồng bộ thời gian thực do Google xử lý.
+                                Dán link Google Docs/Sheets/Slides đã bật chia sẻ "Bất kỳ ai có liên kết".
                               </p>
                             </div>
                             <div className="flex items-center gap-2 w-full max-w-md">
@@ -2628,8 +2625,7 @@ export default function WorkspaceDetailPage() {
             <div className="flex-1 p-6 overflow-x-auto bg-slate-900">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h2 className="font-bold text-sm text-white">Công việc</h2>
-                  <p className="text-xs text-slate-500"></p>
+                  <h2 className="font-bold text-sm text-white">Bảng phân công nhiệm vụ (Kanban)</h2>
                 </div>
                 <button
                   onClick={() => setShowAddTaskModal(true)}
@@ -2729,7 +2725,6 @@ export default function WorkspaceDetailPage() {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="font-bold text-sm text-white">Bình chọn nhóm</h2>
-                  <p className="text-xs text-slate-500"></p>
                 </div>
                 <button
                   onClick={() => setShowCreatePollModal(true)}
@@ -2743,7 +2738,7 @@ export default function WorkspaceDetailPage() {
               {polls.length === 0 ? (
                 <div className="py-16 text-center text-slate-500">
                   <BarChart3 className="w-10 h-10 mx-auto mb-2 text-slate-600" />
-                  <p className="text-xs">Chưa có bình chọn.</p>
+                  <p className="text-xs">Chưa có cuộc bình chọn nào trong nhóm.</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2805,8 +2800,7 @@ export default function WorkspaceDetailPage() {
             <div className="flex-1 p-6 overflow-y-auto bg-slate-900">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h2 className="font-bold text-sm text-white">Tệp & liên kết</h2>
-                  <p className="text-xs text-slate-500"></p>
+                  <h2 className="font-bold text-sm text-white">File, ảnh & liên kết đã chia sẻ</h2>
                 </div>
               </div>
 
@@ -2835,7 +2829,7 @@ export default function WorkspaceDetailPage() {
               {mediaItems.length === 0 && !loadingMedia ? (
                 <div className="py-16 text-center text-slate-500">
                   <FolderOpen className="w-10 h-10 mx-auto mb-2 text-slate-600" />
-                  <p className="text-xs">Chưa có nội dung.</p>
+                  <p className="text-xs">Chưa có nội dung nào trong mục này.</p>
                 </div>
               ) : mediaTab === 'images' ? (
                 <div className="grid grid-cols-4 md:grid-cols-6 gap-2">
@@ -3057,13 +3051,13 @@ export default function WorkspaceDetailPage() {
           )}
         </main>
 
-        {/* Right Panel: contribution */}
+        {/* Right Panel: Contribution Analytics */}
         <aside className="w-80 bg-slate-800/80 border-l border-slate-700/60 flex flex-col flex-shrink-0">
           {/* Contribution Analytics Section */}
           <div className="p-3 border-t border-slate-700/60 bg-slate-800/40">
             <h4 className="font-bold text-xs text-slate-500 mb-2 flex items-center gap-1.5">
               <Award className="w-3.5 h-3.5 text-amber-400" />
-              <span>Đóng góp</span>
+              <span>Đo lường đóng góp (Chống Free-rider)</span>
             </h4>
             <div className="space-y-2 text-xs">
               {workspace.members?.length > 0 ? (() => {
@@ -3085,7 +3079,7 @@ export default function WorkspaceDetailPage() {
                     <div key={m.id}>
                       <div className="flex items-center justify-between text-slate-300 mb-1">
                         <span className="truncate max-w-[120px] flex items-center gap-1">
-                          {m.role === 'OWNER' && <Crown className="w-3.5 h-3.5 text-amber-400" aria-label="Trưởng nhóm" />}
+                          {m.role === 'OWNER' && <span className="text-amber-400" title="Nhóm trưởng">👑</span>}
                           {m.user?.full_name}
                         </span>
                         <div className="flex items-center gap-1.5">
@@ -3116,7 +3110,7 @@ export default function WorkspaceDetailPage() {
           <div className="h-12 bg-slate-900 px-4 flex items-center justify-between border-b border-slate-800 text-white">
             <div className="flex items-center gap-2 font-bold text-xs">
               <Video className="w-4 h-4 text-emerald-400" />
-              <span>Phòng họp: {workspace.jitsi_room_code}</span>
+              <span>Phòng họp nhóm trực tuyến (Jitsi Meet): {workspace.jitsi_room_code}</span>
             </div>
             <button
               onClick={() => setShowJitsiModal(false)}
@@ -3147,7 +3141,7 @@ export default function WorkspaceDetailPage() {
                   required
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
-                  placeholder="Tên công việc"
+                  placeholder="Ví dụ: Thiết kế giao diện Whiteboard..."
                   className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
@@ -3293,7 +3287,7 @@ export default function WorkspaceDetailPage() {
                   required
                   value={pollQuestion}
                   onChange={(e) => setPollQuestion(e.target.value)}
-                  placeholder="Câu hỏi"
+                  placeholder="Ví dụ: Nhóm chọn công nghệ nào cho Backend?"
                   className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>

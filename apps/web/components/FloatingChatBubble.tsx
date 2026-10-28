@@ -250,7 +250,7 @@ export default function FloatingChatBubble() {
       {isOpen && (
         <div className="mb-4 w-96 max-w-[calc(100vw-2rem)] h-[520px] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-6 duration-200">
           {/* Header */}
-          <div className="bg-brand-600 text-white p-3.5 flex items-center justify-between">
+          <div className="bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-700 text-white p-3.5 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-2">
               {activeChat ? (
                 <button
@@ -266,38 +266,26 @@ export default function FloatingChatBubble() {
               )}
               <div>
                 <h3 className="font-semibold text-sm leading-tight truncate max-w-[180px]">
-                  {activeChat ? activeChat.title || activeChat.name : 'Tin nhắn'}
+                  {activeChat ? activeChat.title || activeChat.name : 'Trao đổi & Cộng tác'}
                 </h3>
-                {!isConnected ? (
-                  <div className="flex items-center gap-1.5 text-xs text-brand-100">
-                    <Circle className="w-2 h-2 fill-current text-amber-300" aria-hidden />
-                    <span>Đang kết nối lại</span>
-                  </div>
-                ) : null}
+                <div className="flex items-center gap-1.5 text-xs text-indigo-100">
+                  <Circle className={`w-2 h-2 fill-current ${isConnected ? 'text-emerald-400' : 'text-amber-400'}`} />
+                  <span>{isConnected ? 'Trực tuyến' : 'Đang kết nối...'}</span>
+                </div>
               </div>
             </div>
 
             <div className="flex items-center gap-1">
               <Link
-                href="/workspaces"
-                className="p-1.5 hover:bg-white/10 rounded-lg transition text-brand-100 hover:text-white"
-                title="Nhóm học tập"
-                aria-label="Nhóm học tập"
-              >
-                <Users className="w-4 h-4" />
-              </Link>
-              <Link
                 href="/messages"
-                className="p-1.5 hover:bg-white/10 rounded-lg transition text-brand-100 hover:text-white"
+                className="p-1.5 hover:bg-white/10 rounded-lg transition text-indigo-100 hover:text-white"
                 title="Mở toàn màn hình"
-                aria-label="Mở toàn màn hình"
               >
                 <Maximize2 className="w-4 h-4" />
               </Link>
               <button
                 onClick={() => setIsOpen(false)}
-                aria-label="Đóng"
-                className="p-1.5 hover:bg-white/10 rounded-lg transition text-brand-100 hover:text-white"
+                className="p-1.5 hover:bg-white/10 rounded-lg transition text-indigo-100 hover:text-white"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -313,7 +301,8 @@ export default function FloatingChatBubble() {
                 {messages.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-slate-500 text-center p-4">
                     <MessageSquare className="w-8 h-8 stroke-1 text-slate-300 mb-1" />
-                    <p className="text-xs">Chưa có tin nhắn.</p>
+                    <p className="text-xs">Chưa có tin nhắn nào.</p>
+                    <p className="text-xs text-slate-500">Hãy gửi lời chào để bắt đầu cuộc trò chuyện!</p>
                   </div>
                 ) : (
                   messages.map((m) => {
@@ -539,6 +528,15 @@ export default function FloatingChatBubble() {
                 )}
               </div>
 
+              {/* Bottom Quick Bar */}
+              <div className="p-2.5 bg-slate-50 border-t border-slate-200 text-center">
+                <Link
+                  href="/workspaces"
+                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 hover:underline"
+                >
+                  Xem tất cả Không Gian Cộng Tác & Đồ Án →
+                </Link>
+              </div>
             </div>
           )}
         </div>
@@ -550,12 +548,12 @@ export default function FloatingChatBubble() {
           setIsOpen(!isOpen);
           setUnreadCount(0);
         }}
-        className="w-14 h-14 rounded-full bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center shadow-lg transition-colors relative"
-        aria-label="Tin nhắn"
+        className="w-14 h-14 rounded-full bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-700 text-white flex items-center justify-center shadow-lg hover:shadow-indigo-500/40 hover:scale-105 active:scale-95 transition-all relative group"
+        aria-label="Mở khung chat cộng tác"
       >
-        <MessageSquare className="w-6 h-6" />
+        <MessageSquare className="w-6 h-6 group-hover:rotate-6 transition-transform" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center border-2 border-white">
+          <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center border-2 border-white animate-bounce">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}

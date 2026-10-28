@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '../lib/auth-context';
-import { Clock, ArrowRight, X } from 'lucide-react';
+import { Clock, ArrowRight, X, Minimize2, Maximize2, AlertCircle } from 'lucide-react';
 
 interface ActiveQuizSession {
   quizId: string;
@@ -22,6 +22,7 @@ export default function ActiveQuizResumePopup() {
 
   const [activeSession, setActiveSession] = useState<ActiveQuizSession | null>(null);
   const [timeLeft, setTimeLeft] = useState<number>(0);
+  const [isMinimized, setIsMinimized] = useState<boolean>(false);
   const [isDismissed, setIsDismissed] = useState<boolean>(false);
 
   // Check and sync active quiz session from localStorage
@@ -120,25 +121,79 @@ export default function ActiveQuizResumePopup() {
     router.push(`/courses/${activeSession.courseId}/quiz/${activeSession.quizId}`);
   };
 
-  const urgent = timeLeft < 5 * 60;
-
-  // Thanh mảnh dính dưới thanh điều hướng: không che nội dung, không đè các nút nổi ở góc phải dưới.
-  return (
-    <div role="status" className="sticky top-16 z-30 border-b border-amber-200 bg-amber-50">
-      <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2 sm:px-6 lg:px-8">
-        <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-sm font-bold ${urgent ? 'bg-rose-100 text-rose-700' : 'bg-white text-amber-800'}`}>
-          <Clock className="h-4 w-4" aria-hidden />
-          {formatTime(timeLeft)}
-        </span>
-        <p className="min-w-0 flex-1 truncate text-sm text-amber-900">
-          <span className="font-semibold">Đang làm dở:</span> {activeSession.quizTitle}
-        </p>
-        <button type="button" onClick={handleResume} className="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-amber-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-amber-700">
-          Tiếp tục
-          <ArrowRight className="h-4 w-4" aria-hidden />
+  // Minimized pill in the bottom corner
+  if (isMinimized) {
+    return (
+      <div className="fixed bottom-6 right-6 z-50 animate-in fade-in zoom-in-90 duration-200">
+        <button
+          onClick={() => setIsMinimized(false)}
+          className="flex items-center gap-2.5 px-4 py-2.5 bg-slate-900/95 hover:bg-black text-white rounded-2xl shadow-xl border border-amber-500/50 backdrop-blur-md transition-all hover:scale-105 cursor-pointer group"
+        >
+          <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
+          <Clock className="w-4 h-4 text-amber-400" />
+          <span className="text-xs font-bold tracking-tight">
+            Quiz dở dang: <span className="font-mono text-amber-300 font-bold">{formatTime(timeLeft)}</span>
+          </span>
+          <Maximize2 className="w-3.5 h-3.5 text-slate-500 group-hover:text-white transition-colors" />
         </button>
-        <button type="button" onClick={() => setIsDismissed(true)} aria-label="Ẩn thanh nhắc" className="grid h-8 w-8 shrink-0 place-items-center rounded-control text-amber-700 hover:bg-amber-100">
-          <X className="h-4 w-4" aria-hidden />
+      </div>
+    );
+  }
+
+  // Full floating resume card
+  return (
+    <div className="fixed top-20 right-4 sm:right-6 z-50 max-w-md w-[calc(100%-2rem)] bg-white/95 backdrop-blur-md rounded-3xl p-5 shadow-2xl border-2 border-amber-400/80 ring-4 ring-amber-400/20 animate-in slide-in-from-top-4 fade-in duration-300">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/30">
+            <Clock className="w-5 h-5 animate-pulse" />
+          </div>
+          <div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
+              <h3 className="text-xs font-bold text-amber-800">
+                Bài kiểm tra đang làm dở dang
+              </h3>
+            </div>
+            <h4 className="text-sm font-bold text-slate-900 line-clamp-1 mt-0.5">
+              {activeSession.quizTitle}
+            </h4>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setIsMinimized(true)}
+            title="Thu nhỏ"
+            className="p-1.5 rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+          >
+            <Minimize2 className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => setIsDismissed(true)}
+            title="Đóng tạm thời"
+            className="p-1.5 rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs">
+          <span className="text-slate-500 font-semibold">Thời gian còn lại:</span>
+          <span className="px-2.5 py-1 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 font-mono font-bold text-xs flex items-center gap-1 shadow-2xs">
+            <Clock className="w-3.5 h-3.5 text-amber-600" />
+            {formatTime(timeLeft)}
+          </span>
+        </div>
+
+        <button
+          onClick={handleResume}
+          className="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold text-xs rounded-xl shadow-md shadow-amber-600/25 flex items-center gap-1.5 transition-all hover:scale-105 cursor-pointer"
+        >
+          <span>Tiếp tục làm bài</span>
+          <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
     </div>

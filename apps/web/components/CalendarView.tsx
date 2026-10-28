@@ -1,15 +1,12 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { CreateEventModal } from './calendar/CreateEventModal';
 import { safeHref } from '../lib/safe-href';
 import { useRouter } from 'next/navigation';
 import { fetchApi } from '../lib/api';
 import { quizOverviewHref } from '../lib/course-quiz-status';
 import { useAuth } from '../lib/auth-context';
 import { useModal } from '../lib/modal-context';
-import { CALENDAR_EVENT_META, dueUrgency, type Tone } from '@khoaluanlms/ui-semantics';
-import { DueChip, EmptyState, ErrorState, iconOf, TONE_SOLID } from './ui';
 import {
   ChevronLeft,
   ChevronRight,
@@ -58,28 +55,40 @@ interface CalendarViewProps {
   isMini?: boolean;
 }
 
-// Lớp màu theo tông (chuỗi viết sẵn để Tailwind giữ lại khi build).
-const TONE_EVENT: Record<Tone, { bg: string; text: string; border: string; badge: string }> = {
-  violet: { bg: 'bg-violet-50 hover:bg-violet-100', text: 'text-violet-700', border: 'border-violet-200', badge: 'bg-violet-600 text-white' },
-  warning: { bg: 'bg-amber-50 hover:bg-amber-100', text: 'text-amber-800', border: 'border-amber-200', badge: 'bg-amber-500 text-white' },
-  danger: { bg: 'bg-rose-50 hover:bg-rose-100', text: 'text-rose-700', border: 'border-rose-200', badge: 'bg-rose-600 text-white' },
-  info: { bg: 'bg-blue-50 hover:bg-blue-100', text: 'text-blue-700', border: 'border-blue-200', badge: 'bg-blue-600 text-white' },
-  primary: { bg: 'bg-brand-50 hover:bg-brand-100', text: 'text-brand-700', border: 'border-brand-200', badge: 'bg-brand-600 text-white' },
-  success: { bg: 'bg-emerald-50 hover:bg-emerald-100', text: 'text-emerald-700', border: 'border-emerald-200', badge: 'bg-emerald-600 text-white' },
-  orange: { bg: 'bg-orange-50 hover:bg-orange-100', text: 'text-orange-700', border: 'border-orange-200', badge: 'bg-orange-500 text-white' },
-  cyan: { bg: 'bg-cyan-50 hover:bg-cyan-100', text: 'text-cyan-700', border: 'border-cyan-200', badge: 'bg-cyan-600 text-white' },
-  neutral: { bg: 'bg-slate-50 hover:bg-slate-100', text: 'text-slate-700', border: 'border-slate-200', badge: 'bg-slate-500 text-white' },
+const EVENT_CONFIG: Record<CalendarEventType, { label: string; bg: string; text: string; border: string; badge: string; icon: any }> = {
+  CLASS_SESSION: {
+    label: 'Lớp học trực tuyến',
+    bg: 'bg-purple-50 hover:bg-purple-100',
+    text: 'text-purple-700',
+    border: 'border-purple-200',
+    badge: 'bg-purple-600 text-white',
+    icon: Video,
+  },
+  ASSIGNMENT_DEADLINE: {
+    label: 'Hạn nộp bài tập',
+    bg: 'bg-amber-50 hover:bg-amber-100',
+    text: 'text-amber-700',
+    border: 'border-amber-200',
+    badge: 'bg-amber-500 text-white',
+    icon: FileText,
+  },
+  QUIZ_DEADLINE: {
+    label: 'Hạn bài kiểm tra',
+    bg: 'bg-rose-50 hover:bg-rose-100',
+    text: 'text-rose-700',
+    border: 'border-rose-200',
+    badge: 'bg-rose-600 text-white',
+    icon: HelpCircle,
+  },
+  COURSE_EVENT: {
+    label: 'Sự kiện khóa học',
+    bg: 'bg-blue-50 hover:bg-blue-100',
+    text: 'text-blue-700',
+    border: 'border-blue-200',
+    badge: 'bg-blue-600 text-white',
+    icon: CalendarIcon,
+  },
 };
-
-// Nhãn, màu, icon từng loại sự kiện: bảng chung với mobile (packages/ui-semantics).
-const EVENT_CONFIG = Object.fromEntries(
-  (Object.keys(CALENDAR_EVENT_META) as CalendarEventType[]).map((type) => {
-    const meta = CALENDAR_EVENT_META[type];
-    return [type, { label: meta.label, tone: meta.tone, icon: iconOf(meta.icon), ...TONE_EVENT[meta.tone] }];
-  }),
-) as unknown as Record<CalendarEventType, { label: string; tone: Tone; icon: React.ComponentType<{ className?: string }>; bg: string; text: string; border: string; badge: string }>;
-
-const eventConfig = (type: string | null | undefined) => EVENT_CONFIG[type as CalendarEventType] ?? EVENT_CONFIG.COURSE_EVENT;
 
 const WEEKDAYS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
 
@@ -114,7 +123,6 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
   const [selectedCourseFilter, setSelectedCourseFilter] = useState<string>(courseId || 'ALL');
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>('ALL');
   const [loading, setLoading] = useState<boolean>(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Selected event for detail modal
   const [activeEvent, setActiveEvent] = useState<CalendarEventItem | null>(null);
@@ -131,13 +139,18 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
   // Create event modal state
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
   const [newEventCourseId, setNewEventCourseId] = useState<string>(courseId || '');
+  const [newEventTitle, setNewEventTitle] = useState<string>('');
+  const [newEventDesc, setNewEventDesc] = useState<string>('');
+  const [newEventType, setNewEventType] = useState<CalendarEventType>('CLASS_SESSION');
+  const [newEventStart, setNewEventStart] = useState<string>('');
+  const [newEventEnd, setNewEventEnd] = useState<string>('');
+  const [newEventMeetingUrl, setNewEventMeetingUrl] = useState<string>('');
   const [creating, setCreating] = useState<boolean>(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   // Load events
   const loadEvents = async () => {
     setLoading(true);
-    setLoadError(null);
     try {
       const q = new URLSearchParams();
       if (courseId) {
@@ -162,7 +175,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
         }
       }
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Không tải được lịch.');
+      console.error('Lỗi khi tải lịch học:', err);
     } finally {
       setLoading(false);
     }
@@ -518,6 +531,57 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
   };
 
   // Create event handler
+  const handleCreateEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setActionError(null);
+
+    if (!newEventCourseId) {
+      setActionError('Vui lòng chọn khóa học.');
+      return;
+    }
+    if (!newEventTitle.trim()) {
+      setActionError('Vui lòng nhập tiêu đề sự kiện.');
+      return;
+    }
+    if (!newEventStart || !newEventEnd) {
+      setActionError('Vui lòng chọn thời gian bắt đầu và kết thúc.');
+      return;
+    }
+    if (new Date(newEventEnd) <= new Date(newEventStart)) {
+      setActionError('Thời gian kết thúc phải diễn ra sau thời gian bắt đầu.');
+      return;
+    }
+
+    setCreating(true);
+    try {
+      const res = await fetchApi('/calendar/events', {
+        method: 'POST',
+        body: JSON.stringify({
+          course_id: newEventCourseId,
+          title: newEventTitle.trim(),
+          description: newEventDesc.trim() || undefined,
+          event_type: newEventType,
+          start_time: new Date(newEventStart).toISOString(),
+          end_time: new Date(newEventEnd).toISOString(),
+          meeting_url: newEventMeetingUrl.trim() || undefined,
+        }),
+      });
+
+      if (res.success) {
+        setShowCreateModal(false);
+        setNewEventTitle('');
+        setNewEventDesc('');
+        setNewEventMeetingUrl('');
+        setNewEventStart('');
+        setNewEventEnd('');
+        loadEvents();
+      }
+    } catch (err: any) {
+      setActionError(err.message || 'Không thể tạo sự kiện.');
+    } finally {
+      setCreating(false);
+    }
+  };
 
   // Delete event handler
   const handleDeleteEvent = async (eventId: string) => {
@@ -636,12 +700,11 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
               onChange={(e) => setSelectedTypeFilter(e.target.value)}
               className="bg-transparent border-none text-slate-700 font-semibold focus:outline-none cursor-pointer pr-1"
             >
-              <option value="ALL">Mọi loại</option>
-              {(Object.keys(EVENT_CONFIG) as CalendarEventType[]).map((type) => (
-                <option key={type} value={type}>
-                  {EVENT_CONFIG[type].label}
-                </option>
-              ))}
+              <option value="ALL">Tất cả loại sự kiện</option>
+              <option value="CLASS_SESSION">🟣 Lớp học trực tuyến</option>
+              <option value="ASSIGNMENT_DEADLINE">🟠 Hạn nộp bài tập</option>
+              <option value="QUIZ_DEADLINE">🔴 Hạn làm Quiz</option>
+              <option value="COURSE_EVENT">🔵 Sự kiện chung</option>
             </select>
           </div>
 
@@ -720,15 +783,16 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
 
           {/* Grouped Events List */}
           {loading ? (
-            <div role="status" aria-label="Đang tải" className="space-y-3 rounded-card border border-slate-200 bg-white p-5">
-              {Array.from({ length: 4 }, (_, i) => (
-                <div key={i} className="h-12 animate-pulse rounded-chip bg-slate-100" />
-              ))}
+            <div className="py-24 flex flex-col items-center justify-center text-slate-500 gap-2 bg-white rounded-3xl border border-slate-200/80">
+              <div className="w-8 h-8 border-2 border-brand-600 border-t-transparent rounded-full animate-spin" />
+              <span className="text-xs font-semibold">Đang tải danh sách lịch học...</span>
             </div>
-          ) : loadError ? (
-            <ErrorState message={loadError} onRetry={() => void loadEvents()} className="rounded-card border border-slate-200 bg-white" />
           ) : groupedListEvents.length === 0 ? (
-            <EmptyState icon={CalendarDays} title="Không có lịch phù hợp" body={isInstructorOrAdmin ? 'Đổi bộ lọc hoặc tạo buổi học mới.' : 'Thử đổi bộ lọc.'} className="rounded-card border border-dashed border-slate-200 bg-white" />
+            <div className="py-16 text-center bg-white rounded-3xl border border-dashed border-slate-200 space-y-2">
+              <CalendarDays className="w-10 h-10 text-slate-300 mx-auto" />
+              <p className="text-sm font-bold text-slate-700">Không có lịch học hoặc hoạt động nào phù hợp.</p>
+              <p className="text-xs text-slate-500">Thử đổi bộ lọc.</p>
+            </div>
           ) : (
             <div className="space-y-6">
               {groupedListEvents.map((group) => (
@@ -757,7 +821,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                   {/* Sessions on this date */}
                   <div className="grid grid-cols-1 gap-3">
                     {group.events.map((ev) => {
-                      const cfg = eventConfig(ev.event_type) || EVENT_CONFIG.COURSE_EVENT;
+                      const cfg = EVENT_CONFIG[ev.event_type] || EVENT_CONFIG.COURSE_EVENT;
                       const IconComp = cfg.icon;
                       const start = new Date(ev.start_time);
                       const end = new Date(ev.end_time);
@@ -891,19 +955,17 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                             {dayObj.dayNumber}
                           </span>
 
-                          {dayEvents.length > 0 ? (
-                            <span className="flex items-center gap-0.5 sm:hidden" aria-label={`${dayEvents.length} hoạt động`}>
-                              {dayEvents.slice(0, 3).map((ev) => (
-                                <span key={ev.id} className={`h-1.5 w-1.5 rounded-full ${TONE_SOLID[eventConfig(ev.event_type).tone]}`} />
-                              ))}
+                          {dayEvents.length > 0 && (
+                            <span className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200/60">
+                              {dayEvents.length}
                             </span>
-                          ) : null}
+                          )}
                         </div>
 
                         {/* Event Badges */}
-                        <div className="hidden space-y-1 overflow-hidden flex-1 sm:flex flex-col justify-start">
+                        <div className="space-y-1 overflow-hidden flex-1 flex flex-col justify-start">
                           {dayEvents.slice(0, 2).map((ev) => {
-                            const cfg = eventConfig(ev.event_type) || EVENT_CONFIG.COURSE_EVENT;
+                            const cfg = EVENT_CONFIG[ev.event_type] || EVENT_CONFIG.COURSE_EVENT;
                             const IconComponent = cfg.icon;
 
                             return (
@@ -930,7 +992,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                               }}
                               className="text-left text-xs font-bold text-slate-500 hover:text-brand-600 px-1"
                             >
-                              +{dayEvents.length - 2}
+                              +{dayEvents.length - 2} sự kiện khác
                             </button>
                           )}
                         </div>
@@ -974,11 +1036,13 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
               </div>
 
               {selectedDayEvents.length === 0 ? (
-                <p className="rounded-chip bg-slate-50 p-4 text-center text-xs text-slate-500">Không có hoạt động trong ngày.</p>
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-xs text-slate-500 font-medium text-center">
+                  Không có lịch trong ngày này.
+                </div>
               ) : (
                 <div className="space-y-2.5">
                   {selectedDayEvents.map((ev) => {
-                    const cfg = eventConfig(ev.event_type) || EVENT_CONFIG.COURSE_EVENT;
+                    const cfg = EVENT_CONFIG[ev.event_type] || EVENT_CONFIG.COURSE_EVENT;
                     const IconComp = cfg.icon;
                     const start = new Date(ev.start_time);
                     const end = new Date(ev.end_time);
@@ -1036,7 +1100,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Clock className="w-4 h-4 text-brand-600" />
-                  Sắp tới
+                  Sự Kiện Sắp Tới
                 </h3>
                 <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-brand-50 text-brand-700">
                   {upcomingEvents.length}
@@ -1044,11 +1108,13 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
               </div>
 
               {upcomingEvents.length === 0 ? (
-                <p className="py-8 text-center text-xs text-slate-500">Chưa có hoạt động sắp tới.</p>
+                <div className="py-10 text-center text-xs text-slate-500 font-medium">
+                  Không có sự kiện hoặc hạn nộp nào sắp tới.
+                </div>
               ) : (
                 <div className="space-y-3">
                   {upcomingEvents.map((ev) => {
-                    const cfg = eventConfig(ev.event_type) || EVENT_CONFIG.COURSE_EVENT;
+                    const cfg = EVENT_CONFIG[ev.event_type] || EVENT_CONFIG.COURSE_EVENT;
                     const IconComp = cfg.icon;
                     const start = new Date(ev.start_time);
                     const timeFormatted = `${String(start.getHours()).padStart(2, '0')}:${String(
@@ -1065,11 +1131,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                           <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${cfg.badge}`}>
                             {cfg.label}
                           </span>
-                          {ev.event_type === 'ASSIGNMENT_DEADLINE' || ev.event_type === 'QUIZ_DEADLINE' ? (
-                            dueUrgency(start) === 'later' ? <span className="text-xs font-semibold text-slate-500">{timeFormatted}</span> : <DueChip due={start} />
-                          ) : (
-                            <span className="text-xs font-semibold text-slate-500">{timeFormatted}</span>
-                          )}
+                          <span className="text-xs font-bold text-slate-500">{timeFormatted}</span>
                         </div>
                         <h4 className="text-xs font-bold text-slate-900 line-clamp-1">{ev.title}</h4>
                         {ev.course_title && (
@@ -1082,6 +1144,13 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
               )}
             </div>
 
+            {/* Collaborative Classroom Card */}
+            <div className="bg-gradient-to-br from-indigo-900 via-indigo-800 to-purple-900 rounded-3xl p-5 text-white shadow-lg shadow-indigo-950/20 space-y-3">
+              <div className="w-10 h-10 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20">
+                <Video className="w-5 h-5 text-indigo-200" />
+              </div>
+              <h4 className="text-sm font-bold">Lớp Học Trực Tuyến Tương Tác</h4>
+            </div>
           </div>
         </div>
       )}
@@ -1097,20 +1166,20 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
               <div className="flex items-center gap-3">
                 <div
                   className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
-                    eventConfig(activeEvent.event_type)?.bg
-                  } border ${eventConfig(activeEvent.event_type)?.border}`}
+                    EVENT_CONFIG[activeEvent.event_type]?.bg
+                  } border ${EVENT_CONFIG[activeEvent.event_type]?.border}`}
                 >
-                  {React.createElement(eventConfig(activeEvent.event_type)?.icon || CalendarIcon, {
-                    className: `w-6 h-6 ${eventConfig(activeEvent.event_type)?.text}`,
+                  {React.createElement(EVENT_CONFIG[activeEvent.event_type]?.icon || CalendarIcon, {
+                    className: `w-6 h-6 ${EVENT_CONFIG[activeEvent.event_type]?.text}`,
                   })}
                 </div>
                 <div>
                   <span
                     className={`inline-block text-xs font-bold px-2.5 py-0.5 rounded-full ${
-                      eventConfig(activeEvent.event_type)?.badge
+                      EVENT_CONFIG[activeEvent.event_type]?.badge
                     } mb-1`}
                   >
-                    {eventConfig(activeEvent.event_type)?.label}
+                    {EVENT_CONFIG[activeEvent.event_type]?.label}
                   </span>
                   <h3 className="text-base font-bold text-slate-900 leading-snug">{activeEvent.title}</h3>
                 </div>
@@ -1217,13 +1286,169 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
       {/* ========================================================================= */}
       {/* 2. CREATE EVENT MODAL (INSTRUCTOR / ADMIN) */}
       {/* ========================================================================= */}
-      <CreateEventModal
-        open={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
-        courses={courses}
-        defaultCourseId={courseId}
-        onCreated={() => void loadEvents()}
-      />
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-in fade-in zoom-in duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center border border-brand-200">
+                  <CalendarIcon className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">Tạo Lịch Học / Sự Kiện Mới</h3>
+                  <p className="text-xs text-slate-500">Thêm buổi học trực tuyến hoặc lịch hẹn cho học viên</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowCreateModal(false)}
+                className="text-slate-500 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {actionError && (
+              <div className="p-3.5 bg-rose-50 text-rose-700 text-xs font-semibold rounded-2xl border border-rose-200 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                {actionError}
+              </div>
+            )}
+
+            <form onSubmit={handleCreateEvent} className="space-y-4 text-xs">
+              {/* Select Course */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1.5">Khóa học áp dụng *</label>
+                <select
+                  value={newEventCourseId}
+                  onChange={(e) => setNewEventCourseId(e.target.value)}
+                  required
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs font-semibold"
+                >
+                  <option value="" disabled>
+                    -- Chọn khóa học --
+                  </option>
+                  {courses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Event Type & Title */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-1">
+                  <label className="block font-bold text-slate-700 mb-1.5">Loại sự kiện *</label>
+                  <select
+                    value={newEventType}
+                    onChange={(e) => setNewEventType(e.target.value as CalendarEventType)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs font-semibold"
+                  >
+                    <option value="CLASS_SESSION">Lớp học trực tuyến</option>
+                    <option value="COURSE_EVENT">Sự kiện chung</option>
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1.5">Tiêu đề sự kiện *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="VD: Buổi 01: Giới thiệu môn học & Đồ án"
+                    value={newEventTitle}
+                    onChange={(e) => setNewEventTitle(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Start and End Time */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Thời gian bắt đầu *</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={newEventStart}
+                    onChange={(e) => setNewEventStart(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Thời gian kết thúc *</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={newEventEnd}
+                    onChange={(e) => setNewEventEnd(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Meeting URL */}
+              {newEventType === 'CLASS_SESSION' && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="block font-bold text-slate-700">
+                      Link phòng học trực tuyến (Jitsi Meet / Google Meet / Zoom)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const roomCode = `LMS-${(newEventCourseId || 'online').slice(0, 6)}-${Math.floor(1000 + Math.random() * 9000)}`;
+                        setNewEventMeetingUrl(`https://meet.jit.si/${roomCode}`);
+                      }}
+                      className="text-xs font-bold text-brand-600 hover:text-brand-700 hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <Sparkles className="w-3 h-3 text-amber-500" />
+                      Tự động tạo link phòng học Jitsi
+                    </button>
+                  </div>
+                  <input
+                    type="url"
+                    placeholder="VD: https://meet.jit.si/LMS_Class_2026 hoặc link Google Meet / Zoom"
+                    value={newEventMeetingUrl}
+                    onChange={(e) => setNewEventMeetingUrl(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs font-mono"
+                  />
+                </div>
+              )}
+
+              {/* Description */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1.5">Ghi chú / Nội dung chuẩn bị</label>
+                <textarea
+                  rows={3}
+                  placeholder="Yêu cầu sinh viên chuẩn bị tài liệu hoặc cài đặt môi trường trước buổi học..."
+                  value={newEventDesc}
+                  onChange={(e) => setNewEventDesc(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs"
+                />
+              </div>
+
+              {/* Buttons */}
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  className="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="submit"
+                  disabled={creating}
+                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-all disabled:opacity-50"
+                >
+                  {creating ? 'Đang tạo...' : 'Xác Nhận Tạo Lịch'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
     </div>
   );

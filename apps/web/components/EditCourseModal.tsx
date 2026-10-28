@@ -5,7 +5,6 @@ import { X, Save, Loader2, BookOpen, Sparkles, Lock, Globe, Bot } from 'lucide-r
 import { useAuth } from '../lib/auth-context';
 import { fetchApi } from '../lib/api';
 import MediaUploadInput from './MediaUploadInput';
-import { InfoTip, Switch } from './ui';
 
 interface Props {
   isOpen: boolean;
@@ -100,7 +99,8 @@ export default function EditCourseModal({
               <BookOpen className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">Sửa khóa học</h3>
+              <h3 className="text-base font-bold text-slate-900">Chỉnh Sửa Thông Tin Khóa Học</h3>
+              <p className="text-xs text-slate-500">Cập nhật giáo trình, thời gian và thông tin tổng quan</p>
             </div>
           </div>
           <button
@@ -132,7 +132,7 @@ export default function EditCourseModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-bold text-slate-700 mb-1.5">Mã học phần</label>
+              <label className="block font-bold text-slate-700 mb-1.5">Mã học phần / Môn học</label>
               <input
                 type="text"
                 placeholder="VD: INT3306"
@@ -149,9 +149,9 @@ export default function EditCourseModal({
                 onChange={e => setLevel(e.target.value as any)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
               >
-                <option value="BEGINNER">Cơ bản</option>
-                <option value="INTERMEDIATE">Trung cấp</option>
-                <option value="ADVANCED">Nâng cao</option>
+                <option value="BEGINNER">Cơ bản (Beginner)</option>
+                <option value="INTERMEDIATE">Trung cấp (Intermediate)</option>
+                <option value="ADVANCED">Nâng cao (Advanced)</option>
               </select>
             </div>
           </div>
@@ -184,7 +184,7 @@ export default function EditCourseModal({
               rows={4}
               value={description}
               onChange={e => setDescription(e.target.value)}
-              placeholder="Mục tiêu và chuẩn đầu ra"
+              placeholder="Giới thiệu mục tiêu môn học, đề cương và chuẩn đầu ra..."
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 leading-relaxed"
             />
           </div>
@@ -196,23 +196,80 @@ export default function EditCourseModal({
               folder="courses"
               value={thumbnailUrl}
               onChange={setThumbnailUrl}
-              placeholder="https://…"
+              placeholder="Nhập đường dẫn ảnh hoặc bấm tải ảnh lên..."
             />
           </div>
 
-          <div className="rounded-card border border-slate-200 px-4 py-1 divide-y divide-slate-100">
-            <Switch
-              checked={isPrivate}
-              onChange={setIsPrivate}
-              label={<span className="inline-flex items-center gap-1.5">{isPrivate ? <Lock className="w-4 h-4 text-slate-500" aria-hidden /> : <Globe className="w-4 h-4 text-slate-500" aria-hidden />} Riêng tư</span>}
-              info={<InfoTip label="Khóa học riêng tư">Không hiện ở trang chủ và tìm kiếm; sinh viên chỉ vào được khi giảng viên thêm vào lớp.</InfoTip>}
-            />
-            <Switch
-              checked={aiEnabled}
-              onChange={setAiEnabled}
-              label={<span className="inline-flex items-center gap-1.5"><Bot className="w-4 h-4 text-slate-500" aria-hidden /> AI Tutor</span>}
-              info={<InfoTip label="AI Tutor">Sinh viên hỏi AI; câu trả lời chỉ dựa trên tài liệu của khóa và có trích dẫn. Tắt khi cần, ví dụ tuần thi.</InfoTip>}
-            />
+          {/* Toggle Khóa học riêng tư */}
+          <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/80 space-y-2 text-xs">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
+                    isPrivate ? 'bg-amber-100 text-amber-700' : 'bg-slate-200 text-slate-600'
+                  }`}
+                >
+                  {isPrivate ? <Lock className="w-4 h-4" /> : <Globe className="w-4 h-4" />}
+                </div>
+                <div>
+                  <span className="font-bold text-slate-800 text-xs block">
+                    Khóa học riêng tư (Private Course)
+                  </span>
+                  <span className="text-xs text-slate-500 block">
+                    {isPrivate
+                      ? 'Chỉ học viên được giảng viên thêm vào danh sách lớp mới có thể xem và học.'
+                      : 'Công khai hiển thị trên trang chủ và danh mục khóa học.'}
+                  </span>
+                </div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                <input
+                  type="checkbox"
+                  checked={isPrivate}
+                  onChange={(e) => setIsPrivate(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+              </label>
+            </div>
+            {isPrivate && (
+              <p className="text-xs text-amber-900 bg-amber-50/90 p-2.5 rounded-xl border border-amber-200/80 leading-relaxed">
+                🔒 <strong>Khóa học riêng tư</strong>: chỉ sinh viên được giảng viên thêm vào mới tham gia được.
+              </p>
+            )}
+          </div>
+
+          {/* Toggle AI Tutor */}
+          <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/80 text-xs">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
+                    aiEnabled ? 'bg-violet-100 text-violet-700' : 'bg-slate-200 text-slate-600'
+                  }`}
+                >
+                  <Bot className="w-4 h-4" />
+                </div>
+                <div>
+                  <span className="font-bold text-slate-800 text-xs block">AI Tutor cho sinh viên</span>
+                  <span className="text-xs text-slate-500 block">
+                    {aiEnabled
+                      ? 'Sinh viên được hỏi AI Tutor; câu trả lời chỉ dựa trên tài liệu của khóa và có trích dẫn nguồn.'
+                      : 'Đã tắt: sinh viên không dùng được AI Tutor trong khóa này (ví dụ trong tuần thi).'}
+                  </span>
+                </div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                <input
+                  type="checkbox"
+                  checked={aiEnabled}
+                  onChange={(e) => setAiEnabled(e.target.checked)}
+                  className="sr-only peer"
+                  aria-label="Bật AI Tutor cho sinh viên"
+                />
+                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-violet-600"></div>
+              </label>
+            </div>
           </div>
 
           {/* Actions */}

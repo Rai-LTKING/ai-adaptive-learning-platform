@@ -1,8 +1,6 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { COURSE_STATUS_META } from '@khoaluanlms/ui-semantics';
-import { ActionMenu, Alert, Button, Disclosure, EmptyState, IconButton, InfoTip, Modal, PageHeader, ProgressBar, SegmentedBar, SkeletonList, StatChip, StatusBadge, Stepper, Switch, Tabs } from '../../components/ui';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../lib/auth-context';
 import { useModal } from '../../lib/modal-context';
@@ -36,8 +34,6 @@ import {
   UploadCloud,
   CheckCheck,
   Pencil,
-  MoreHorizontal,
-  PlayCircle,
 } from 'lucide-react';
 import MediaUploadInput from '../../components/MediaUploadInput';
 import CalendarView from '../../components/CalendarView';
@@ -86,7 +82,7 @@ export default function InstructorDashboard() {
   const [newLevel, setNewLevel] = useState('BEGINNER');
   const [newDesc, setNewDesc] = useState('');
   const [newThumbnailUrl, setNewThumbnailUrl] = useState('');
-  const [newIsPrivate, setNewIsPrivate] = useState(true);
+  const [newIsPrivate, setNewIsPrivate] = useState(false);
   const [creating, setCreating] = useState(false);
 
   // Add Lesson states
@@ -158,7 +154,7 @@ export default function InstructorDashboard() {
         setNewTitle('');
         setNewDesc('');
         setNewThumbnailUrl('');
-        setNewIsPrivate(true);
+        setNewIsPrivate(false);
         await loadData();
         showAlert('Tạo khóa học mới thành công!', 'success');
       }
@@ -412,25 +408,29 @@ export default function InstructorDashboard() {
   };
 
   if (authLoading || loading) {
-    return (
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <SkeletonList count={3} />
-      </div>
-    );
+    return <div className="text-center py-20 text-slate-500">Đang kiểm tra quyền truy cập...</div>;
   }
 
-  // Giảng viên mới đăng ký: chờ quản trị viên duyệt.
+  // Instructor pending
   if (user?.role === 'INSTRUCTOR' && user?.instructor_status === 'PENDING') {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md space-y-5 rounded-card border border-slate-200 bg-white p-6">
-          <Stepper steps={['Đã gửi', 'Quản trị viên duyệt', 'Bắt đầu dạy']} current={1} />
-          <div>
-            <h1 className="text-xl font-bold text-slate-900">Hồ sơ đang chờ duyệt</h1>
-            <p className="mt-1 text-sm text-slate-600">Bạn tạo được khóa học ngay khi được duyệt.</p>
+      <div className="min-h-[75vh] flex items-center justify-center px-4 py-12">
+        <div className="max-w-lg w-full bg-white border border-amber-200 rounded-3xl p-8 text-center shadow-xl">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 mb-4 ring-8 ring-amber-50/50">
+            <Clock className="w-8 h-8" />
           </div>
-          <a href="/" className="inline-flex h-10 items-center rounded-control border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-            Về trang chủ
+          <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 mb-3">
+            Trạng thái: Chờ Admin Phê Duyệt
+          </span>
+          <h2 className="text-2xl font-bold text-slate-900 mb-2">Hồ Sơ Giảng Viên Đang Được Xét Duyệt</h2>
+          <p className="text-sm text-slate-600 leading-relaxed mb-6">
+            Xin chào <strong>{user.full_name}</strong>! Yêu cầu của bạn đang chờ Quản trị viên phê duyệt.
+          </p>
+          <a
+            href="/"
+            className="inline-block w-full py-3 px-4 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl transition-all shadow-md text-sm text-center"
+          >
+            Trở về Trang Chủ
           </a>
         </div>
       </div>
@@ -449,15 +449,31 @@ export default function InstructorDashboard() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <PageHeader
-        title="Khóa học"
-        meta={pendingGrading ? <StatChip icon={ClipboardCheck} value={pendingGrading} label="Bài chờ chấm" tone="warning" /> : null}
-        actions={
-          <Button icon={Plus} onClick={() => setShowCreateModal(true)}>
-            Tạo khóa học
-          </Button>
-        }
-      />
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8 border-b border-slate-200">
+        <div>
+          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 text-xs font-bold mb-2">
+            <ShieldCheck className="w-3.5 h-3.5" /> Bảng điều khiển Giảng viên (Instructor Studio)
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">
+            Quản Lý Khóa Học & Học Viên
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {pendingGrading ? (
+            <span className="px-4 py-2.5 bg-amber-50 text-amber-800 border border-amber-200 font-bold text-xs sm:text-sm rounded-xl flex items-center gap-2">
+              <ClipboardCheck className="w-4 h-4" /> {pendingGrading} bài chờ chấm
+            </span>
+          ) : null}
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-brand-500/20 transition-all flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" /> Tạo Khóa Học Mới
+          </button>
+        </div>
+      </div>
 
       <InstructorQuickTools
         courses={courses}
@@ -469,154 +485,321 @@ export default function InstructorDashboard() {
         onOpenCalendar={() => setCurrentTab('calendar')}
       />
 
-      <Tabs
-        className="my-6"
-        label="Khu vực"
-        value={currentTab}
-        onChange={(value) => setCurrentTab(value)}
-        items={[
-          { value: 'courses', label: 'Khóa học', icon: BookOpen, count: courses.length },
-          { value: 'calendar', label: 'Lịch', icon: CalendarIcon },
-        ]}
-      />
+      {/* Navigation Tabs */}
+      <div className="flex items-center gap-2 my-6 border-b border-slate-200 pb-3">
+        <button
+          onClick={() => setCurrentTab('courses')}
+          className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 ${
+            currentTab === 'courses'
+              ? 'bg-slate-900 text-white shadow-sm'
+              : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
+          }`}
+        >
+          <BookOpen className="w-4 h-4" />
+          Khóa Học Giảng Dạy ({courses.length})
+        </button>
+
+        <button
+          onClick={() => setCurrentTab('calendar')}
+          className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 ${
+            currentTab === 'calendar'
+              ? 'bg-slate-900 text-white shadow-sm'
+              : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
+          }`}
+        >
+          <CalendarIcon className="w-4 h-4" />
+          Lịch Giảng Dạy & Sự Kiện
+        </button>
+      </div>
 
       {currentTab === 'calendar' ? (
         <div className="mb-12">
           <CalendarView canManage={true} />
         </div>
-      ) : courses.length === 0 ? (
-        <EmptyState
-          icon={BookOpen}
-          title="Chưa có khóa học"
-          action={
-            <Button icon={Plus} onClick={() => setShowCreateModal(true)}>
-              Tạo khóa học
-            </Button>
-          }
-          className="rounded-card border border-dashed border-slate-200 bg-white"
-        />
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {courses.map((c) => (
-            <article key={c.id} className="flex flex-col gap-4 rounded-card border border-slate-200 bg-white p-5 transition-colors hover:border-slate-300">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <a href={`/courses/${c.id}`} className="line-clamp-2 text-base font-semibold text-slate-900 hover:text-brand-700">
-                    {c.title}
-                  </a>
-                  {c.course_code ? <p className="mt-0.5 font-mono text-xs text-slate-500">{c.course_code}</p> : null}
+        /* Courses List */
+        <div className="mt-4 space-y-6">
+          <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <BookOpen className="w-5 h-5 text-brand-600" />
+            Khóa học do bạn phụ trách ({courses.length})
+          </h2>
+
+          {courses.length === 0 ? (
+            <div className="text-center py-16 bg-white rounded-3xl border border-dashed border-slate-200">
+              <p className="text-slate-500 font-medium text-sm">Bạn chưa tạo khóa học nào.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {courses.map((c) => (
+                <div
+                  key={c.id}
+                  className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-3.5">
+                      <div>
+                        {c.is_private ? (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200/80 text-xs font-bold whitespace-nowrap shadow-2xs">
+                            <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            <span>Chế độ: Riêng tư</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 text-xs font-bold whitespace-nowrap shadow-2xs">
+                            <Globe className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                            <span>Chế độ: Công khai</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {c.course_code && (
+                          <span className="font-mono text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                            {c.course_code}
+                          </span>
+                        )}
+                        <span
+                          className={`font-bold px-2.5 py-0.5 rounded-full text-xs tracking-wide whitespace-nowrap ${
+                            c.status === 'PUBLISHED'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-slate-100 text-slate-600 border border-slate-200'
+                          }`}
+                        >
+                          {c.status === 'PUBLISHED' ? 'Đã xuất bản' : c.status}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setEditingCourse(c)}
+                          title="Chỉnh sửa thông tin và chế độ khóa học"
+                          className="p-1 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-brand-50 transition-colors"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <h3 className="font-bold text-base text-slate-900 line-clamp-2">{c.title}</h3>
+                    <p className="text-xs text-slate-500 mt-2 line-clamp-2">{c.description}</p>
+
+                    <div className="grid grid-cols-2 gap-2 mt-4 pt-4 border-t border-slate-100 text-xs">
+                      <div className="p-3 rounded-xl bg-slate-50">
+                        <span className="text-slate-500 block text-xs">Bài học</span>
+                        <span className="font-bold text-slate-800 text-base">{c._count?.lessons || 0}</span>
+                      </div>
+                      <div className="p-3 rounded-xl bg-blue-50/60">
+                        <span className="text-blue-500 block text-xs font-bold">Học viên đã ghi danh</span>
+                        <span className="font-bold text-blue-700 text-base">{c._count?.enrollments || 0}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-6 pt-4 border-t border-slate-100 space-y-2">
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => openManageStudents(c)}
+                        className="flex-1 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm shadow-blue-500/20 transition-all flex items-center justify-center gap-1.5"
+                      >
+                        <Users className="w-3.5 h-3.5" /> Quản lý học viên ({c._count?.enrollments || 0})
+                      </button>
+                      <button
+                        onClick={() => setSelectedCourseId(c.id)}
+                        className="py-2 px-3 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-xs rounded-xl border border-brand-200/80 shadow-2xs transition-all flex items-center justify-center gap-1.5 hover:scale-[1.02]"
+                        title="Thêm bài học mới"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Thêm bài học
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <a
+                        href={`/courses/${c.id}?tab=calendar`}
+                        className="py-2 px-2.5 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-1 border border-purple-200"
+                      >
+                        <Video className="w-3.5 h-3.5 text-purple-600" />
+                        Lịch học trực tuyến
+                      </a>
+                      <a
+                        href={`/courses/${c.id}`}
+                        className="py-2 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors flex items-center justify-center gap-1"
+                      >
+                        Chi tiết môn học
+                      </a>
+                    </div>
+                  </div>
                 </div>
-                <ActionMenu
-                  trigger={MoreHorizontal}
-                  label={`Thao tác với ${c.title}`}
-                  items={[
-                    { label: 'Sửa thông tin', icon: Pencil, onSelect: () => setEditingCourse(c) },
-                    { label: 'Thêm bài học', icon: Plus, onSelect: () => setSelectedCourseId(c.id) },
-                    { label: 'Lịch khóa học', icon: CalendarIcon, onSelect: () => window.location.assign(`/courses/${c.id}?tab=calendar`) },
-                  ]}
-                />
-              </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                {c.status !== 'PUBLISHED' ? <StatusBadge meta={COURSE_STATUS_META[c.status as keyof typeof COURSE_STATUS_META] ?? COURSE_STATUS_META.DRAFT} /> : null}
-                <StatChip icon={c.is_private ? Lock : Globe} value={c.is_private ? 'Riêng tư' : 'Công khai'} label="Chế độ" />
-                <StatChip icon={PlayCircle} value={c._count?.lessons || 0} label="Bài học" />
-                <StatChip icon={Users} value={c._count?.enrollments || 0} label="Sinh viên" />
-              </div>
-              <div className="mt-auto flex gap-2">
-                <Button size="sm" className="flex-1" onClick={() => window.location.assign(`/courses/${c.id}`)}>
-                  Mở khóa học
-                </Button>
-                <Button size="sm" variant="secondary" icon={Users} onClick={() => openManageStudents(c)}>
-                  Sinh viên
-                </Button>
-              </div>
-            </article>
-          ))}
+              ))}
+            </div>
+          )}
         </div>
       )}
 
-      <Modal open={!!managingCourse} onClose={() => setManagingCourse(null)} size="xl" title={managingCourse ? `Sinh viên · ${managingCourse.title}` : ''}>
-        {managingCourse ? (
-          <div className="space-y-4">
-            {studentActionMsg ? <Alert tone={studentActionMsg.type === 'success' ? 'success' : 'danger'}>{studentActionMsg.text}</Alert> : null}
+      {/* MODAL: MANAGE COURSE STUDENTS (ADD, BATCH IMPORT, VIEW PROGRESS) */}
+      {managingCourse && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-4xl w-full p-6 sm:p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto relative animate-in zoom-in-95">
+            <button
+              onClick={() => setManagingCourse(null)}
+              className="absolute top-6 right-6 p-2 rounded-full hover:bg-slate-100 text-slate-500 hover:text-slate-600"
+            >
+              <X className="w-5 h-5" />
+            </button>
 
-            <div className="flex flex-col gap-2 md:flex-row md:items-center">
-              <form onSubmit={handleAddSingleStudent} className="flex flex-1 gap-2">
-                <label className="relative flex-1">
-                  <span className="sr-only">MSSV</span>
-                  <IdCard className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
-                  <input
-                    type="text"
-                    required
-                    value={singleStudentCode}
-                    onChange={(e) => setSingleStudentCode(e.target.value)}
-                    placeholder="MSSV"
-                    className="h-10 w-full rounded-control border border-slate-200 bg-white pl-9 pr-3 font-mono text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                  />
-                </label>
-                <Button type="submit" icon={UserPlus} loading={addingSingleStudent}>
-                  Thêm
-                </Button>
-              </form>
-              <Button variant="secondary" icon={FileSpreadsheet} onClick={openImportModal}>
-                Nhập CSV
-              </Button>
-              <label className="relative md:w-56">
-                <span className="sr-only">Tìm sinh viên</span>
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
-                <input
-                  type="text"
-                  value={studentSearch}
-                  onChange={(e) => setStudentSearch(e.target.value)}
-                  placeholder="Tìm tên, MSSV"
-                  className="h-10 w-full rounded-control border border-slate-200 bg-white pl-9 pr-3 text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                />
-              </label>
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 mb-1">
+                Quản lý học viên khóa học
+              </div>
+              <h2 className="text-xl font-bold text-slate-900 leading-tight">
+                {managingCourse.title}
+              </h2>
             </div>
 
-            {loadingStudents ? (
-              <SkeletonList count={3} />
-            ) : filteredCourseStudents.length === 0 ? (
-              <EmptyState compact icon={Users} title={studentSearch ? 'Không tìm thấy sinh viên' : 'Chưa có sinh viên'} body={studentSearch ? 'Thử từ khóa khác.' : 'Thêm bằng MSSV hoặc nhập CSV.'} />
-            ) : (
-              <div className="overflow-hidden rounded-card border border-slate-200">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-100 bg-slate-50 text-xs font-semibold text-slate-500">
-                    <tr>
-                      <th className="px-4 py-2.5">Sinh viên</th>
-                      <th className="px-3 py-2.5">Tiến độ</th>
-                      <th className="px-4 py-2.5 text-right">
-                        <span className="sr-only">Thao tác</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {filteredCourseStudents.map((item) => (
-                      <tr key={item.enrollmentId} className="hover:bg-slate-50/60">
-                        <td className="px-4 py-2.5">
-                          <a href={`/profile/${item.student.id}`} className="font-semibold text-slate-900 hover:text-brand-700">
-                            {item.student.full_name}
-                          </a>
-                          <span className="block font-mono text-xs text-slate-500">{item.student.student_code || '—'}</span>
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <div className="flex items-center gap-2">
-                            <ProgressBar value={item.progressPercentage || 0} className="w-20" label={`Tiến độ ${Math.round(item.progressPercentage || 0)}%`} />
-                            <span className="text-xs font-semibold text-slate-600">{Math.round(item.progressPercentage || 0)}%</span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-2.5 text-right">
-                          <IconButton icon={Trash2} label={`Bỏ ${item.student.full_name} khỏi khóa`} tone="danger" size="sm" onClick={() => handleRemoveStudent(item.student.id, item.student.full_name)} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            {/* Notification messages */}
+            {studentActionMsg && (
+              <div
+                className={`p-4 rounded-2xl text-xs flex items-center gap-2 ${
+                  studentActionMsg.type === 'success'
+                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                    : 'bg-red-50 text-red-700 border border-red-200'
+                }`}
+              >
+                {studentActionMsg.type === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
+                )}
+                <span>{studentActionMsg.text}</span>
               </div>
             )}
+
+            {/* Top Action Bars: Add Single Student & Batch Import */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-slate-50 rounded-2xl border border-slate-200">
+              {/* Add Single Student */}
+              <form onSubmit={handleAddSingleStudent} className="space-y-2">
+                <label className="block text-xs font-bold text-slate-700">
+                  Thêm 1 Học Viên (Nhập Mã Số Học Viên)
+                </label>
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <IdCard className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      required
+                      value={singleStudentCode}
+                      onChange={(e) => setSingleStudentCode(e.target.value)}
+                      placeholder="Ví dụ: 22692271"
+                      className="w-full pl-9 pr-3 py-2 text-xs font-mono rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 bg-white"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={addingSingleStudent}
+                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all disabled:opacity-60 whitespace-nowrap"
+                  >
+                    {addingSingleStudent ? 'Đang thêm...' : '+ Thêm Vào Lớp'}
+                  </button>
+                </div>
+              </form>
+
+              {/* Batch Import Button */}
+              <div className="flex flex-col justify-between border-t md:border-t-0 md:border-l border-slate-200 pt-3 md:pt-0 md:pl-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Import Hàng Loạt Danh Sách Học Viên
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  onClick={openImportModal}
+                  className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center justify-center gap-1.5"
+                >
+                  <FileSpreadsheet className="w-4 h-4" /> Import Danh Sách (File CSV)
+                </button>
+              </div>
+            </div>
+
+            {/* Students Table */}
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-bold text-sm text-slate-900">
+                  Danh Sách Học Viên Đang Học ({courseStudents.length})
+                </h3>
+                <div className="relative w-64">
+                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={studentSearch}
+                    onChange={(e) => setStudentSearch(e.target.value)}
+                    placeholder="Lọc học viên theo tên, mã..."
+                    className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  />
+                </div>
+              </div>
+
+              {loadingStudents ? (
+                <div className="p-8 text-center text-xs text-slate-500">Đang tải danh sách học viên...</div>
+              ) : filteredCourseStudents.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                  Chưa có học viên nào trong khóa học này.
+                </div>
+              ) : (
+                <div className="border border-slate-200 rounded-2xl overflow-hidden">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200 font-bold text-slate-600 text-xs">
+                      <tr>
+                        <th className="py-2.5 px-4">Học Viên</th>
+                        <th className="py-2.5 px-3">Mã SV</th>
+                        <th className="py-2.5 px-3">Tiến Độ</th>
+                        <th className="py-2.5 px-3">Nguồn Ghi Danh</th>
+                        <th className="py-2.5 px-4 text-right">Thao Tác</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredCourseStudents.map((item) => (
+                        <tr key={item.enrollmentId} className="hover:bg-slate-50/60 transition-colors">
+                          <td className="py-2.5 px-4 font-bold text-slate-900">
+                            {item.student.full_name}
+                            <span className="block text-xs font-normal text-slate-500">
+                              {item.student.email || 'Chưa có email'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono font-bold text-blue-700">
+                            {item.student.student_code || '---'}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-slate-700">
+                                {Math.round(item.progressPercentage || 0)}%
+                              </span>
+                              <div className="w-16 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div
+                                  className="h-full bg-blue-600 rounded-full"
+                                  style={{ width: `${Math.round(item.progressPercentage || 0)}%` }}
+                                />
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className="px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-600">
+                              {item.enrollmentSource || 'SELF'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <button
+                              onClick={() => handleRemoveStudent(item.student.id, item.student.full_name)}
+                              title="Xóa học viên khỏi lớp"
+                              className="p-1 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
-        ) : null}
-      </Modal>
+        </div>
+      )}
 
       {/* SUB-MODAL: BATCH IMPORT STUDENTS VIA CSV OR MANUAL LIST */}
       {showImportModal && managingCourse && (
@@ -634,8 +817,14 @@ export default function InstructorDashboard() {
                 <div className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg">
                   <FileSpreadsheet className="w-5 h-5" />
                 </div>
-                <h3 className="text-lg font-bold text-slate-900">Nhập danh sách sinh viên</h3>
+                <h3 className="text-lg font-bold text-slate-900">
+                  Import Danh Sách Học Viên
+                </h3>
               </div>
+              <p className="text-xs text-slate-500">
+                Thêm danh sách học viên vào khóa học{' '}
+                <strong className="text-slate-800 font-semibold">{managingCourse.title}</strong>
+              </p>
             </div>
 
             {/* Mode Switcher */}
@@ -649,7 +838,7 @@ export default function InstructorDashboard() {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <FileSpreadsheet className="w-3.5 h-3.5" /> Tệp CSV
+                <FileSpreadsheet className="w-3.5 h-3.5" /> File CSV (Khuyên dùng)
               </button>
               <button
                 type="button"
@@ -660,34 +849,58 @@ export default function InstructorDashboard() {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <FileText className="w-3.5 h-3.5" /> Dán MSSV
+                <FileText className="w-3.5 h-3.5" /> Dán Mã Thủ Công
               </button>
             </div>
 
-            {importResult ? (
-              <SegmentedBar
-                segments={[
-                  { key: 'added', label: 'Thêm mới', value: importResult.addedCount, tone: 'success' },
-                  { key: 'existing', label: 'Đã có', value: importResult.alreadyEnrolledCount, tone: 'info' },
-                  { key: 'missing', label: 'Không tìm thấy', value: importResult.notFoundCount, tone: 'warning' },
-                ]}
-              />
-            ) : null}
+            {/* Result Report Box */}
+            {importResult && (
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-bold text-slate-900 flex items-center gap-1.5">
+                    <CheckCheck className="w-4 h-4 text-emerald-600" /> Báo Cáo Kết Quả Import:
+                  </h4>
+                  {importResult.validCsvCodesCount !== undefined && (
+                    <span className="text-xs font-medium text-slate-500">
+                      MSSV đọc được: <strong className="text-slate-800">{importResult.validCsvCodesCount}</strong>
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="p-2.5 bg-emerald-50 text-emerald-800 rounded-xl border border-emerald-200">
+                    <span className="font-bold text-xl leading-tight block">{importResult.addedCount}</span>
+                    <p className="text-xs font-bold mt-0.5 text-emerald-700">Đã Thêm Vào Lớp</p>
+                  </div>
+                  <div className="p-2.5 bg-blue-50 text-blue-800 rounded-xl border border-blue-200">
+                    <span className="font-bold text-xl leading-tight block">{importResult.alreadyEnrolledCount}</span>
+                    <p className="text-xs font-bold mt-0.5 text-blue-700">Đã Có Sẵn</p>
+                  </div>
+                  <div className="p-2.5 bg-amber-50 text-amber-800 rounded-xl border border-amber-200">
+                    <span className="font-bold text-xl leading-tight block">{importResult.notFoundCount}</span>
+                    <p className="text-xs font-bold mt-0.5 text-amber-700">Không Tìm Thấy</p>
+                  </div>
+                </div>
+
+                <p className="text-xs text-slate-500 italic">
+                  * Tổng cộng: Đã xử lý {importResult.validCsvCodesCount ?? (importResult.addedCount + importResult.alreadyEnrolledCount + importResult.notFoundCount)} mã số học viên.
+                </p>
+              </div>
+            )}
 
             <form onSubmit={handleBatchImportStudents} className="space-y-4">
               {importMode === 'csv' ? (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1 text-xs font-bold text-slate-700">
-                      Tệp CSV
-                      <InfoTip label="Cột hợp lệ">Nhận cột MSSV, Mã SV, student_code hoặc student_id (không phân biệt hoa thường); các cột khác bỏ qua. Chỉ sinh viên đã có tài khoản được ghi danh.</InfoTip>
-                    </span>
+                    <label className="block text-xs font-bold text-slate-700">
+                      Chọn file CSV danh sách sinh viên
+                    </label>
                     <a
                       href="/sample_students_import.csv"
                       download="sample_students_import.csv"
                       className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 font-bold hover:underline"
                     >
-                      <Download className="w-3.5 h-3.5" /> Tệp mẫu
+                      <Download className="w-3.5 h-3.5" /> Tải file CSV mẫu (nhiều cột)
                     </a>
                   </div>
 
@@ -706,7 +919,10 @@ export default function InstructorDashboard() {
                     >
                       <UploadCloud className={`w-8 h-8 mb-2 transition-colors ${csvIsDragging ? 'text-emerald-600' : 'text-slate-500'}`} />
                       <span className="text-xs font-bold text-slate-700">
-                        {csvIsDragging ? 'Thả tệp vào đây' : 'Chọn hoặc kéo thả tệp CSV'}
+                        {csvIsDragging ? 'Thả file CSV vào đây ngay...' : 'Nhấn để chọn file CSV hoặc kéo thả vào đây'}
+                      </span>
+                      <span className="text-xs text-slate-500 mt-1">
+                        Hỗ trợ file CSV chứa cột: MSSV, Mã SV, student_code, student_id... (hoa hay thường đều được)
                       </span>
                       <input
                         ref={csvFileInputRef}
@@ -728,22 +944,23 @@ export default function InstructorDashboard() {
                           onClick={handleClearCsvFile}
                           className="text-xs text-red-600 hover:underline font-semibold flex-shrink-0"
                         >
-                          Đổi tệp
+                          Chọn file khác
                         </button>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 text-xs pt-1 border-t border-emerald-100">
                         <span className="text-slate-600">
-                          Cột: <strong className="text-emerald-800 font-mono">{detectedColumn || 'tự nhận'}</strong>
+                          Cột nhận diện: <strong className="text-emerald-800 font-mono">{detectedColumn || 'Tự động quét cột'}</strong>
                         </span>
                         <span className="text-slate-500">•</span>
                         <span className="text-slate-600">
-                          <strong className="text-emerald-700 font-bold">{parsedCsvCodes.length}</strong> MSSV
+                          Mã hợp lệ đọc được: <strong className="text-emerald-700 font-bold">{parsedCsvCodes.length}</strong>
                         </span>
                       </div>
 
                       {parsedCsvCodes.length > 0 && (
                         <div className="pt-1">
+                          <p className="text-xs text-slate-500 font-semibold mb-1">Xem trước các mã số:</p>
                           <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto">
                             {parsedCsvCodes.slice(0, 15).map((code) => (
                               <span
@@ -755,7 +972,7 @@ export default function InstructorDashboard() {
                             ))}
                             {parsedCsvCodes.length > 15 && (
                               <span className="text-xs text-slate-500 self-center">
-                                +{parsedCsvCodes.length - 15}
+                                +{parsedCsvCodes.length - 15} mã khác
                               </span>
                             )}
                           </div>
@@ -771,11 +988,12 @@ export default function InstructorDashboard() {
                     </div>
                   )}
 
-
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <label className="block text-xs font-bold text-slate-700">MSSV, mỗi dòng một mã</label>
+                  <label className="block text-xs font-bold text-slate-700">
+                    Danh Sách Mã Học Viên (Mỗi dòng 1 mã số)
+                  </label>
                   <textarea
                     rows={5}
                     value={importStudentCodesText}
@@ -783,7 +1001,6 @@ export default function InstructorDashboard() {
                     placeholder="22692271&#10;22692272&#10;22692273"
                     className="w-full p-3 font-mono text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 text-slate-800"
                   />
-
                 </div>
               )}
 
@@ -801,13 +1018,13 @@ export default function InstructorDashboard() {
                   className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-md shadow-emerald-500/20 transition-all disabled:opacity-50 flex items-center justify-center gap-1.5"
                 >
                   {importingStudents ? (
-                    'Đang nhập…'
+                    'Đang xử lý import...'
                   ) : (
                     <>
                       <CheckCircle2 className="w-4 h-4" />
                       {importMode === 'csv'
-                        ? `Nhập ${parsedCsvCodes.length > 0 ? `${parsedCsvCodes.length} MSSV` : ''}`
-                        : 'Nhập'}
+                        ? `Import ${parsedCsvCodes.length > 0 ? `(${parsedCsvCodes.length} MSSV)` : ''}`
+                        : 'Thực Hiện Import'}
                     </>
                   )}
                 </button>
@@ -821,17 +1038,17 @@ export default function InstructorDashboard() {
       {showCreateModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-8 max-w-lg w-full shadow-2xl space-y-4">
-            <h2 className="text-xl font-bold text-slate-900">Tạo khóa học</h2>
+            <h2 className="text-xl font-bold text-slate-900">Tạo Khóa Học Mới</h2>
 
             <form onSubmit={handleCreateCourse} className="space-y-4 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Tên khóa học</label>
+                <label className="block font-bold text-slate-700 mb-1">Tiêu đề khóa học</label>
                 <input
                   type="text"
                   required
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="VD: Lập trình Backend"
+                  placeholder="VD: Lập trình Backend NestJS & Microservices"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 outline-none"
                 />
               </div>
@@ -858,45 +1075,73 @@ export default function InstructorDashboard() {
                   onChange={(e) => setNewLevel(e.target.value)}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 outline-none bg-white"
                 >
-                  <option value="BEGINNER">Cơ bản</option>
-                  <option value="INTERMEDIATE">Trung cấp</option>
-                  <option value="ADVANCED">Nâng cao</option>
+                  <option value="BEGINNER">Cơ bản (Beginner)</option>
+                  <option value="INTERMEDIATE">Trung cấp (Intermediate)</option>
+                  <option value="ADVANCED">Nâng cao (Advanced)</option>
                 </select>
               </div>
 
-              <Disclosure summary="Thêm mô tả và ảnh bìa">
-                <div className="space-y-4">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Mô tả khóa học</label>
                 <textarea
                   rows={3}
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
-                  placeholder="Nội dung và mục tiêu"
+                  placeholder="Mô tả nội dung, mục tiêu đầu ra của khóa học..."
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 outline-none"
                 />
               </div>
 
               <div>
                 <MediaUploadInput
-                  label="Ảnh bìa"
+                  label="Ảnh Bìa Khóa Học (Thumbnail)"
                   type="image"
                   folder="thumbnails"
                   value={newThumbnailUrl}
                   onChange={(url) => setNewThumbnailUrl(url)}
-                  placeholder="https://…"
+                  placeholder="https://... hoặc tải ảnh bìa từ máy tính"
+                  helperText="Tải ảnh bìa từ thiết bị hoặc dán liên kết ảnh từ mạng"
                 />
               </div>
 
+              {/* Toggle Khóa học riêng tư */}
+              <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/80 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
+                        newIsPrivate ? 'bg-amber-100 text-amber-700' : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {newIsPrivate ? <Lock className="w-4 h-4" /> : <Globe className="w-4 h-4" />}
+                    </div>
+                    <div>
+                      <span className="font-bold text-slate-800 text-xs block">
+                        Khóa học riêng tư (Private Course)
+                      </span>
+                      <span className="text-xs text-slate-500 block">
+                        {newIsPrivate
+                          ? 'Chỉ học viên được giảng viên thêm vào danh sách lớp mới có thể xem và học.'
+                          : 'Công khai hiển thị trên trang chủ và danh mục khóa học.'}
+                      </span>
+                    </div>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={newIsPrivate}
+                      onChange={(e) => setNewIsPrivate(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                  </label>
                 </div>
-              </Disclosure>
-
-              <Switch
-                checked={newIsPrivate}
-                onChange={setNewIsPrivate}
-                label="Riêng tư"
-                info={<InfoTip label="Khóa riêng tư">Không hiện ở trang chủ; sinh viên chỉ vào được khi giảng viên thêm.</InfoTip>}
-              />
+                {newIsPrivate && (
+                  <p className="text-xs text-amber-900 bg-amber-50/90 p-2.5 rounded-xl border border-amber-200/80 leading-relaxed">
+                    🔒 <strong>Khóa học riêng tư</strong>: chỉ sinh viên được giảng viên thêm vào mới tham gia được.
+                  </p>
+                )}
+              </div>
 
               <div className="flex items-center justify-end gap-2 pt-4">
                 <button
@@ -911,7 +1156,7 @@ export default function InstructorDashboard() {
                   disabled={creating}
                   className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md disabled:opacity-50"
                 >
-                  {creating ? 'Đang tạo…' : 'Tạo khóa học'}
+                  {creating ? 'Đang tạo...' : 'Lưu Khóa Học'}
                 </button>
               </div>
             </form>
@@ -928,7 +1173,7 @@ export default function InstructorDashboard() {
           onSuccess={() => {
             setSelectedCourseId(null);
             loadData();
-            showAlert('Đã thêm bài học', 'success');
+            showAlert('Thêm bài học mới thành công!', 'success');
           }}
         />
       )}

@@ -8,7 +8,6 @@ import {
 } from 'lucide-react';
 import { useCourseAnalytics } from '../../lib/use-course-analytics';
 import { Card, StatTile } from './AnalyticsParts';
-import { Button, Chip, InfoTip, SkeletonList } from '../ui';
 import { ActivityHeatmap, EngagementDistribution, LessonFunnelChart } from './AnalyticsCharts';
 import LiveActivityFeed from './LiveActivityFeed';
 import StudentMetricsTable from './StudentMetricsTable';
@@ -49,7 +48,7 @@ export default function CourseAnalyticsTab({ courseId, courseTitle }: { courseId
     }
   };
 
-  if (loading) return <SkeletonList count={4} />;
+  if (loading) return <div className="py-16 text-center text-xs text-slate-500">Đang tải dữ liệu phân tích...</div>;
   if (error && !kpi) {
     return (
       <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-3">
@@ -63,39 +62,33 @@ export default function CourseAnalyticsTab({ courseId, courseTitle }: { courseId
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div>
           <h2 className="text-base font-bold text-slate-900 flex items-center gap-2"><BarChart3 className="w-5 h-5 text-brand-600" /> Phân tích học tập</h2>
-          <Chip tone="neutral">14 ngày</Chip>
-          <span
-            className={`inline-block h-2 w-2 rounded-full ${isLive ? 'bg-emerald-500' : 'bg-slate-300'}`}
-            title={isLive ? 'Đang cập nhật trực tiếp' : 'Mất kết nối, số liệu có thể chưa mới'}
-            aria-label={isLive ? 'Đang cập nhật trực tiếp' : 'Mất kết nối'}
-          />
-          {kpi ? <span className="text-xs text-slate-500">{new Date(kpi.updated_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span> : null}
-          <InfoTip label="Cách tính">Điểm gắn kết (0–100) và tiến độ tính trên 14 ngày gần nhất. Nguy cơ dựa trên mô hình học từ dữ liệu OULAD.</InfoTip>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Engagement tính trên 14 ngày gần nhất · {isLive ? 'đang cập nhật trực tiếp' : 'mất kết nối realtime, số liệu có thể chưa mới nhất'}
+            {kpi && ` · cập nhật ${new Date(kpi.updated_at).toLocaleTimeString('vi-VN')}`}
+          </p>
         </div>
         <div className="flex items-center gap-2">
-          {notice && <span className="text-xs font-semibold text-slate-600">{notice}</span>}
-          <Button variant="secondary" size="sm" icon={RefreshCw} loading={recomputing} onClick={recompute}>Tính lại</Button>
+          {notice && <span className="text-xs font-bold text-slate-600">{notice}</span>}
+          <button type="button" onClick={recompute} disabled={recomputing} className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5 disabled:opacity-50">
+            <RefreshCw className={`w-3.5 h-3.5 ${recomputing ? 'animate-spin' : ''}`} /> Tính lại
+          </button>
         </div>
       </div>
 
       {kpi && (
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatTile icon={Radio} label="Đang học" live={isLive} value={`${presence?.online ?? 0}/${kpi.enrolled}`} />
-            <StatTile icon={AlertOctagon} label="Nguy cơ cao" live={isLive} value={risk.HIGH} hint="Cảnh báo sớm bỏ học / trượt môn" />
-            <StatTile icon={TrendingUp} label="Tiến độ TB" value={`${kpi.avgProgress}%`} sub={kpi.expectedProgress !== null ? `Dự kiến ${kpi.expectedProgress}%` : undefined} />
-            <StatTile icon={CalendarClock} label="Nộp đúng hạn" value={kpi.onTimeRate === null ? '—' : `${kpi.onTimeRate}%`} hint="Trên các bài đã tới hạn" />
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-            <StatTile compact icon={Users} label="Hoạt động 7 ngày" value={`${kpi.active7d}/${kpi.enrolled}`} hint={kpi.notStarted ? `${kpi.notStarted} sinh viên chưa bắt đầu` : undefined} />
-            <StatTile compact icon={GraduationCap} label="Hoàn thành" value={`${kpi.completionRate}%`} />
-            <StatTile compact icon={Gauge} label="Điểm gắn kết TB" value={kpi.avgEngagement} hint="Thang 0–100" />
-            <StatTile compact icon={CheckCircle2} label="Điểm TB" value={kpi.avgScore ?? '—'} hint="Thang 10, gồm điểm chưa công bố" />
-            <StatTile compact icon={AlertTriangle} label="Chậm tiến độ" value={kpi.behindSchedule} hint="Thấp hơn dự kiến trên 20%" />
-            <StatTile compact icon={Eye} label="Cần theo dõi" value={risk.MEDIUM} hint={risk.INSUFFICIENT ? `${risk.INSUFFICIENT} sinh viên chưa đủ dữ liệu` : undefined} />
-          </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-3">
+          <StatTile icon={Radio} label="Đang học" live={isLive} value={presence?.online ?? 0} sub={`trên ${kpi.enrolled} sinh viên`} />
+          <StatTile icon={AlertOctagon} label="Nguy cơ cao" live={isLive} value={risk.HIGH} sub="Cảnh báo sớm (bỏ học / trượt môn)" />
+          <StatTile icon={Users} label="Hoạt động 7 ngày" value={`${kpi.active7d}/${kpi.enrolled}`} sub={kpi.notStarted ? `${kpi.notStarted} sinh viên chưa bắt đầu` : 'Tất cả đã bắt đầu học'} />
+          <StatTile icon={TrendingUp} label="Tiến độ trung bình" value={`${kpi.avgProgress}%`} sub={kpi.expectedProgress !== null ? `Dự kiến ${kpi.expectedProgress}%` : 'Khóa chưa đặt ngày kết thúc'} />
+          <StatTile icon={GraduationCap} label="Tỷ lệ hoàn thành" value={`${kpi.completionRate}%`} sub="Sinh viên đã học xong khóa" />
+          <StatTile icon={Gauge} label="Engagement trung bình" value={kpi.avgEngagement} sub="Thang 0–100" />
+          <StatTile icon={CalendarClock} label="Nộp bài đúng hạn" value={kpi.onTimeRate === null ? '—' : `${kpi.onTimeRate}%`} sub="Trên các bài đã tới hạn" />
+          <StatTile icon={CheckCircle2} label="Điểm trung bình" value={kpi.avgScore ?? '—'} sub="Thang 10, gồm điểm chưa công bố" />
+          <StatTile icon={AlertTriangle} label="Chậm tiến độ" value={kpi.behindSchedule} sub="Thấp hơn dự kiến trên 20%" />
+          <StatTile icon={Eye} label="Cần theo dõi" value={risk.MEDIUM} sub={risk.INSUFFICIENT ? `${risk.INSUFFICIENT} SV chưa đủ dữ liệu` : 'Nguy cơ mức trung bình'} />
         </div>
       )}
 
@@ -105,7 +98,7 @@ export default function CourseAnalyticsTab({ courseId, courseTitle }: { courseId
             <RiskAttentionPanel rows={students} flashing={flashing} onSelect={setSelected} onShowAll={() => setFilter('risk')} />
           </Card>
           {kpi && (
-            <Card title="Phân bố điểm gắn kết" icon={Flame}>
+            <Card title="Phân bố mức Engagement" icon={Flame}>
               <EngagementDistribution distribution={kpi.engagementDistribution} />
             </Card>
           )}
@@ -113,7 +106,7 @@ export default function CourseAnalyticsTab({ courseId, courseTitle }: { courseId
             <StudentMetricsTable rows={students} onlineIds={onlineIds} flashing={flashing} onSelect={setSelected} filter={filter} onFilterChange={setFilter} />
           </Card>
         </div>
-        <Card title="Hoạt động mới" icon={Activity} action={isLive ? <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" title="Trực tiếp" aria-label="Trực tiếp" /> : null}>
+        <Card title="Hoạt động mới" icon={Activity} action={isLive ? <span className="text-xs font-bold text-slate-500">TRỰC TIẾP</span> : null}>
           <LiveActivityFeed items={feed} onSelectStudent={setSelected} />
         </Card>
       </div>

@@ -3,16 +3,28 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { courseLevelLabel } from '@khoaluanlms/ui-semantics';
 import { useAuth } from '../../lib/auth-context';
 import { useMyEnrollments } from '../../lib/queries';
-import { ArrowRight, BookOpen, Calendar as CalendarIcon, CheckCircle2, Clock, PlayCircle, TrendingUp } from 'lucide-react';
+import { fetchApi } from '../../lib/api';
+import {
+  GraduationCap,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  ArrowRight,
+  User,
+  ShieldCheck,
+  TrendingUp,
+  Users,
+  Award,
+  Calendar as CalendarIcon,
+} from 'lucide-react';
 import CourseSearchBox from '../../components/ai/CourseSearchBox';
 import LearningPathWidget from '../../components/ai/LearningPathWidget';
-import { Avatar, Button, Card, CoverImage, EmptyState, ProgressBar, ProgressRing, SkeletonList, StatChip, Tabs } from '../../components/ui';
+import { SkeletonList } from '../../components/ui';
 import dynamic from 'next/dynamic';
 
-// Tab Lịch và Phân tích (biểu đồ) chỉ tải khi mở; tab mặc định là Khóa học.
+// Tab Lịch và Phân tích (biểu đồ) chỉ tải khi mở.
 const CalendarView = dynamic(() => import('../../components/CalendarView'), { ssr: false, loading: () => <SkeletonList count={3} /> });
 const StudentAnalyticsView = dynamic(() => import('../../components/analytics/StudentAnalyticsView'), { ssr: false, loading: () => <SkeletonList count={3} /> });
 
@@ -40,10 +52,6 @@ interface EnrolledCourse {
   };
 }
 
-type DashboardTab = 'courses' | 'calendar' | 'analytics';
-
-const isDone = (item: EnrolledCourse) => item.progress_percentage >= 100 || item.status === 'COMPLETED';
-
 export default function StudentDashboardPage() {
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
@@ -51,146 +59,291 @@ export default function StudentDashboardPage() {
   const enrollmentsQuery = useMyEnrollments<EnrolledCourse>(user?.role === 'STUDENT' ? user.id : null);
   const enrollments = enrollmentsQuery.data ?? [];
   const loading = enrollmentsQuery.isPending;
-  const [dashboardTab, setDashboardTab] = useState<DashboardTab>('courses');
+  const [dashboardTab, setDashboardTab] = useState<'calendar' | 'courses' | 'analytics'>('calendar');
 
+  // Route Guard
   useEffect(() => {
-    if (authLoading) return;
-    if (!user) router.push('/login');
-    else if (user.role === 'ADMIN') router.push('/admin');
-    else if (user.role === 'INSTRUCTOR') router.push('/instructor');
+    if (!authLoading) {
+      if (!user) {
+        router.push('/login');
+        return;
+      }
+      if (user.role === 'ADMIN') {
+        router.push('/admin');
+        return;
+      }
+      if (user.role === 'INSTRUCTOR') {
+        router.push('/instructor');
+        return;
+      }
+    }
   }, [user, authLoading, router]);
 
 
-  if (authLoading || !user) {
+  if (authLoading || (!user && loading)) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <SkeletonList count={3} />
+      <div className="min-h-[80vh] flex items-center justify-center">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-brand-600" />
       </div>
     );
   }
 
-  const completedCount = enrollments.filter(isDone).length;
+  const completedCount = enrollments.filter((e) => e.progress_percentage >= 100 || e.status === 'COMPLETED').length;
   const inProgressCount = enrollments.length - completedCount;
-  const avgProgress = enrollments.length ? Math.round(enrollments.reduce((acc, e) => acc + (e.progress_percentage || 0), 0) / enrollments.length) : 0;
-  const resume = enrollments
-    .filter((item) => !isDone(item))
-    .sort((a, b) => new Date(b.last_accessed_at || b.enrolled_at).getTime() - new Date(a.last_accessed_at || a.enrolled_at).getTime())[0];
-  const firstName = user.full_name?.trim().split(/\s+/).pop() || user.full_name;
+  const avgProgress = enrollments.length
+    ? Math.round(enrollments.reduce((acc, e) => acc + (e.progress_percentage || 0), 0) / enrollments.length)
+    : 0;
 
   return (
     <div className="min-h-screen bg-slate-50/60 pb-16">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-6">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">Xin chào, {firstName}</h1>
-          {enrollments.length ? (
-            <div className="flex items-center gap-4">
-              <ProgressRing value={avgProgress} size={48} stroke={5} label="Tiến độ trung bình">
-                <span className="text-xs font-bold text-slate-900">{avgProgress}%</span>
-              </ProgressRing>
-              <div className="flex flex-wrap gap-x-4 gap-y-1">
-                <StatChip icon={BookOpen} value={enrollments.length} label="Khóa học" />
-                <StatChip icon={Clock} value={inProgressCount} label="Đang học" tone="primary" />
-                <StatChip icon={CheckCircle2} value={completedCount} label="Hoàn thành" tone="success" />
-              </div>
-            </div>
-          ) : null}
-        </header>
-
-        {resume ? (
-          <Card className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <div className="flex min-w-0 flex-1 items-center gap-4">
-              <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-chip bg-slate-100">
-                {resume.course.thumbnail_url ? (
-                  <CoverImage src={resume.course.thumbnail_url} sizes="96px" />
-                ) : (
-                  <BookOpen className="m-auto mt-5 h-6 w-6 text-slate-400" aria-hidden />
+      {/* Hero Welcome Banner */}
+      <div className="bg-gradient-to-r from-brand-700 via-indigo-700 to-slate-900 text-white py-10 px-4 sm:px-6 lg:px-8 shadow-lg shadow-indigo-950/10">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="flex items-center gap-4">
+            <img
+              src={user?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.full_name || 'Student')}&background=random`}
+              alt={user?.full_name}
+              className="w-16 h-16 rounded-2xl ring-4 ring-white/20 object-cover shadow-md"
+            />
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-500/30 text-blue-200 border border-blue-400/30">
+                  Cổng Sinh Viên
+                </span>
+                {user?.student_code && (
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-white/10 text-white border border-white/20">
+                    MSSV: {user.student_code}
+                  </span>
                 )}
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-slate-500">Tiếp tục học</p>
-                <p className="truncate text-base font-bold text-slate-900">{resume.course.title}</p>
-                <ProgressBar value={resume.progress_percentage || 0} className="mt-2 max-w-xs" label={`Tiến độ ${Math.round(resume.progress_percentage || 0)}%`} />
-              </div>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                Xin chào, {user?.full_name}! 👋
+              </h1>
+              <p className="text-xs sm:text-sm text-indigo-200 mt-0.5">
+                {user?.email ? user.email : 'Tài khoản Sinh viên chính thức'} • Chúc bạn có một ngày học tập hiệu quả!
+              </p>
             </div>
-            <Button icon={PlayCircle} onClick={() => router.push(`/courses/${resume.course.id}/learn`)} className="shrink-0">
-              Học tiếp
-            </Button>
-          </Card>
-        ) : null}
+          </div>
 
-        <LearningPathWidget limit={3} />
+          <div className="flex items-center gap-3">
+            <Link
+              href="/profile"
+              className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/20 backdrop-blur-md transition-all flex items-center gap-1.5"
+            >
+              <User className="w-4 h-4" />
+              Hồ Sơ Cá Nhân
+            </Link>
+            <Link
+              href="/"
+              className="px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-lg shadow-brand-500/25 transition-all flex items-center gap-1.5"
+            >
+              <BookOpen className="w-4 h-4" />
+              Khám Phá Khóa Học
+            </Link>
+          </div>
+        </div>
+      </div>
 
-        <Tabs<DashboardTab>
-          label="Bảng học tập"
-          value={dashboardTab}
-          onChange={setDashboardTab}
-          items={[
-            { value: 'courses', label: 'Khóa học', icon: BookOpen, count: enrollments.length },
-            { value: 'calendar', label: 'Lịch', icon: CalendarIcon },
-            { value: 'analytics', label: 'Phân tích', icon: TrendingUp },
-          ]}
-        />
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6">
+        {/* KPI Stats Grid */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs font-bold text-slate-500">Khóa Học Đã Đăng Ký</p>
+              <h3 className="text-2xl font-bold text-slate-900 mt-1">{enrollments.length}</h3>
+            </div>
+            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <BookOpen className="w-6 h-6" />
+            </div>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs font-bold text-slate-500">Đang Học</p>
+              <h3 className="text-2xl font-bold text-amber-600 mt-1">{inProgressCount}</h3>
+            </div>
+            <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <Clock className="w-6 h-6" />
+            </div>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs font-bold text-slate-500">Hoàn Thành</p>
+              <h3 className="text-2xl font-bold text-emerald-600 mt-1">{completedCount}</h3>
+            </div>
+            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <CheckCircle2 className="w-6 h-6" />
+            </div>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs font-bold text-slate-500">Tiến Độ Trung Bình</p>
+              <h3 className="text-2xl font-bold text-indigo-600 mt-1">{avgProgress}%</h3>
+            </div>
+            <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <TrendingUp className="w-6 h-6" />
+            </div>
+          </div>
+        </div>
+
+        {/* Lộ trình gợi ý của Adaptive Engine (cập nhật realtime) */}
+        <div className="mb-8">
+          <LearningPathWidget />
+        </div>
+
+        {/* Dashboard Navigation Tabs: Calendar vs Courses */}
+        <div className="flex items-center gap-2 mb-6 border-b border-slate-200 pb-3">
+          <button
+            onClick={() => setDashboardTab('calendar')}
+            className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 ${
+              dashboardTab === 'calendar'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
+            }`}
+          >
+            <CalendarIcon className="w-4 h-4" />
+            Lịch Học & Hạn Nộp
+          </button>
+
+          <button
+            onClick={() => setDashboardTab('courses')}
+            className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 ${
+              dashboardTab === 'courses'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            Khóa Học Của Tôi ({enrollments.length})
+          </button>
+
+          <button
+            onClick={() => setDashboardTab('analytics')}
+            className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 ${
+              dashboardTab === 'analytics'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
+            }`}
+          >
+            <TrendingUp className="w-4 h-4" />
+            Phân Tích Học Tập
+          </button>
+        </div>
 
         {dashboardTab === 'analytics' ? (
           <StudentAnalyticsView />
         ) : dashboardTab === 'calendar' ? (
-          <CalendarView />
+          <div className="mb-12">
+            <CalendarView />
+          </div>
         ) : (
-          <div className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="w-full max-w-md">
-                <CourseSearchBox placeholder="Tìm trong tài liệu…" compact />
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+                  Khóa Học Đang Theo Học
+                </h2>
+                <div className="mt-3 max-w-md">
+                  <CourseSearchBox placeholder="Tìm trong tài liệu của mọi khóa đang học..." compact />
+                </div>
               </div>
-              <Link href="/" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700">
-                Khám phá khóa học <ArrowRight className="h-4 w-4" aria-hidden />
+              <Link
+                href="/"
+                className="text-xs font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1"
+              >
+                Xem tất cả môn học <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
 
-            {loading ? (
-              <SkeletonList count={3} />
-            ) : enrollments.length === 0 ? (
-              <EmptyState
-                icon={BookOpen}
-                title="Chưa có khóa học"
-                body="Ghi danh một khóa để bắt đầu học."
-                action={<Button onClick={() => router.push('/')}>Khám phá khóa học</Button>}
-              />
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {enrollments.map((item) => {
-                  const c = item.course;
-                  const progress = Math.round(item.progress_percentage || 0);
-                  return (
-                    <Link
-                      key={item.id}
-                      href={`/courses/${c.id}`}
-                      className="group flex flex-col overflow-hidden rounded-card border border-slate-200 bg-white transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
-                    >
-                      <div className="relative h-36 w-full overflow-hidden bg-slate-100">
-                        {c.thumbnail_url ? (
-                          <CoverImage src={c.thumbnail_url} />
-                        ) : (
-                          <BookOpen className="absolute inset-0 m-auto h-8 w-8 text-slate-300" aria-hidden />
-                        )}
-                        <span className="absolute right-3 top-3 rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold text-slate-700">{courseLevelLabel(c.level)}</span>
-                      </div>
-                      <div className="flex flex-1 flex-col gap-3 p-4">
-                        <h3 className="line-clamp-2 text-base font-bold leading-snug text-slate-900 group-hover:text-brand-700">{c.title}</h3>
-                        <span className="inline-flex min-w-0 items-center gap-2 text-xs text-slate-600">
-                          <Avatar name={c.instructor?.full_name || 'GV'} src={c.instructor?.avatar_url} size={20} />
-                          <span className="truncate">{c.instructor?.full_name}</span>
-                        </span>
-                        <div className="mt-auto flex items-center gap-2">
-                          <ProgressBar value={progress} tone={progress >= 100 ? 'success' : 'primary'} className="flex-1" label={`Tiến độ ${progress}%`} />
-                          <span className="w-9 text-right text-xs font-bold text-slate-700">{progress}%</span>
+          {loading ? (
+            <div className="p-12 text-center text-slate-500 font-medium text-sm">
+              Đang tải danh sách khóa học của bạn...
+            </div>
+          ) : enrollments.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center max-w-lg mx-auto">
+              <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-4">
+                <BookOpen className="w-8 h-8" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-800 mb-1">Chưa Có Khóa Học Nào</h3>
+              <p className="text-xs text-slate-500 mb-6">
+                Bạn chưa ghi danh khóa học nào.
+              </p>
+              <Link
+                href="/"
+                className="inline-flex items-center gap-2 py-3 px-6 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-xs shadow-md shadow-brand-500/20 transition-all"
+              >
+                Khám Phá Khóa Học Ngay
+              </Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {enrollments.map((item) => {
+                const c = item.course;
+                const progress = Math.round(item.progress_percentage || 0);
+
+                return (
+                  <div
+                    key={item.id}
+                    className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between group"
+                  >
+                    <div>
+                      {/* Thumbnail */}
+                      <div className="relative h-44 w-full overflow-hidden bg-slate-100">
+                        <img
+                          src={c.thumbnail_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600'}
+                          alt={c.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-900/80 text-white backdrop-blur-md">
+                          {c.level}
                         </div>
                       </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+
+                      {/* Content */}
+                      <div className="p-5">
+                        <div className="flex items-center gap-2 text-xs text-slate-500 mb-2">
+                          <span className="font-semibold text-slate-700">Giảng viên:</span>
+                          <span>{c.instructor?.full_name}</span>
+                        </div>
+
+                        <h3 className="font-bold text-slate-900 text-base line-clamp-2 mb-3 leading-snug group-hover:text-brand-600 transition-colors">
+                          {c.title}
+                        </h3>
+
+                        {/* Progress Bar */}
+                        <div className="space-y-1.5 pt-2">
+                          <div className="flex justify-between text-xs font-bold">
+                            <span className="text-slate-600">Tiến độ hoàn thành:</span>
+                            <span className="text-brand-600">{progress}%</span>
+                          </div>
+                          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-gradient-to-r from-brand-600 to-indigo-600 rounded-full transition-all"
+                              style={{ width: `${progress}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Action Button */}
+                    <div className="p-5 pt-0">
+                      <Link
+                        href={`/courses/${c.id}`}
+                        className="w-full py-2.5 px-4 bg-slate-50 hover:bg-brand-50 hover:text-brand-700 border border-slate-200 hover:border-brand-200 rounded-xl text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 transition-all"
+                      >
+                        <span>Tiếp Tục Học Tập</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
         )}
       </div>
     </div>

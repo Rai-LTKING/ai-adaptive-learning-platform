@@ -554,10 +554,10 @@ export default function QuizTakePage() {
           <AlertCircle className="w-8 h-8" />
         </div>
         <div className="space-y-2">
-          <h2 className="text-xl font-bold text-slate-900">Đã hết hạn</h2>
+          <h2 className="text-xl font-bold text-slate-900">Hạn Làm Bài Đã Kết Thúc</h2>
           <p className="text-xs text-slate-600 leading-relaxed">
             Bài kiểm tra đã kết thúc vào lúc: <strong className="text-slate-800 font-bold">{new Date(quiz.due_date).toLocaleString('vi-VN')}</strong>.
-            Hệ thống không còn tiếp nhận bài làm của quiz này.
+            
           </p>
         </div>
         <div className="flex items-center justify-center gap-3">
@@ -586,7 +586,7 @@ export default function QuizTakePage() {
           <RotateCcw className="w-8 h-8" />
         </div>
         <div className="space-y-2">
-          <h2 className="text-xl font-bold text-slate-900">Đã hết lượt làm</h2>
+          <h2 className="text-xl font-bold text-slate-900">Đã Đạt Giới Hạn Số Lần Làm Bài</h2>
           <p className="text-xs text-slate-600 leading-relaxed">
             {!allowRetake
               ? 'Bài kiểm tra này được thiết lập chỉ cho phép làm bài đúng 1 lần duy nhất và bạn đã hoàn thành bài thi.'
@@ -620,26 +620,40 @@ export default function QuizTakePage() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+      {/* Instructor Mode Banner */}
       {isTeacherMode && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-card border border-slate-200 bg-white px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-              <Eye className="h-3.5 w-3.5" aria-hidden /> Xem trước
-            </span>
-            <span className="text-xs text-slate-600">
-              {quiz.time_limit || 10} phút · {questionsList.length || quiz.question_count || 0} câu · đạt {quiz.pass_percentage}%
-            </span>
+        <div className="mb-6 p-4 rounded-2xl bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 border border-indigo-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <Eye className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold text-indigo-950">Chế Độ Xem Trước Đề Thi (Giảng Viên / Quản Trị Viên)</h2>
+                <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                  Preview Mode
+                </span>
+              </div>
+              <p className="text-xs text-indigo-700 mt-0.5">
+                Không tính giờ, không chấm điểm.
+              </p>
+            </div>
           </div>
-          <Link href={`/courses/${courseId}/quizzes/${quizId}/edit`} className="rounded-control border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-            Sửa
-          </Link>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href={`/courses/${courseId}?tab=quizzes`}
+              className="px-3.5 py-1.5 rounded-xl bg-white border border-indigo-200 text-indigo-700 font-bold text-xs hover:bg-indigo-50 shadow-2xs transition-colors"
+            >
+              Quản lý Quiz
+            </Link>
+          </div>
         </div>
       )}
 
       {!hasStarted && !isTeacherMode ? (
         <div className="bg-white rounded-3xl border border-slate-200 p-8 sm:p-12 text-center max-w-xl mx-auto my-8 shadow-sm space-y-4 animate-in fade-in">
           <div className="w-16 h-16 rounded-3xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-200 shadow-xs">
-            <Clock className="w-8 h-8" />
+            <Clock className="w-8 h-8 animate-pulse" />
           </div>
           <div>
             <h2 className="text-lg sm:text-xl font-bold text-slate-900">{quiz.title}</h2>
@@ -661,7 +675,7 @@ export default function QuizTakePage() {
               href={`/courses/${courseId}/quiz/${quizId}`}
               className="px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-all flex items-center gap-1.5 cursor-pointer"
             >
-              <span>Mở bài kiểm tra</span>
+              <span>Xem thông tin bài kiểm tra</span>
             </Link>
           </div>
         </div>
@@ -736,7 +750,7 @@ export default function QuizTakePage() {
                 </div>
                 <div>
                   <h2 className="text-lg font-bold">
-                    {isAutoGrading ? 'Đang xử lý kết quả' : isFailedAutoGrading ? 'Kết quả cần được kiểm tra lại' : isPendingManual ? 'Bài làm đang chờ giảng viên chấm' : !showScore ? 'Đã nộp bài thành công' : result.isPassed ? 'Đạt' : 'Chưa đạt'}
+                    {isAutoGrading ? 'Đang xử lý kết quả' : isFailedAutoGrading ? 'Kết quả cần được kiểm tra lại' : isPendingManual ? 'Bài làm đang chờ giảng viên chấm' : !showScore ? 'Đã nộp bài thành công' : result.isPassed ? '🎉 Chúc Mừng Bạn Đã Vượt Qua!' : 'Rất Tiếc, Bạn Chưa Đạt Yêu Cầu'}
                   </h2>
                   <p className="text-xs opacity-80 mt-0.5">
                     {isAutoGrading ? 'Bài làm đã được lưu. Kết quả sẽ tự cập nhật khi xử lý xong.' : isFailedAutoGrading ? 'Bài làm đã được lưu. Giảng viên sẽ kiểm tra kết quả.' : !showScore ? 'Điểm hiện chưa được công bố.' : !showReview ? 'Điểm đã được ghi nhận.' : `Đúng ${result.totalCorrect} / ${result.totalQuestions} câu hỏi (Yêu cầu đạt: ${result.passPercentage || quiz.pass_percentage}%)`}
@@ -823,6 +837,16 @@ export default function QuizTakePage() {
                     <span className="text-brand-600 font-bold text-xs sm:text-sm">
                       Câu hỏi {qIndex + 1}
                     </span>
+                    {quiz.shuffle_options && (
+                      <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center gap-1">
+                        <Shuffle className="w-2.5 h-2.5" /> Đã xáo trộn
+                      </span>
+                    )}
+                    {isTeacherMode && (
+                      <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
+                        <Shield className="w-2.5 h-2.5 text-amber-600" /> Xem trước
+                      </span>
+                    )}
                   </div>
                   <QuestionContentRenderer content={q.content} blocks={q.contentBlocks} />
                 </div>
@@ -966,14 +990,14 @@ export default function QuizTakePage() {
               {isTeacherMode && q.explanation ? (
                 <div className="mt-4 p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 text-xs text-indigo-950 space-y-1">
                   <span className="font-bold text-indigo-900 flex items-center gap-1.5">
-                    Giải thích
+                    💡 Hướng dẫn & Giải thích đáp án (Dành cho Giảng viên):
                   </span>
                   <p className="leading-relaxed text-indigo-800">{q.explanation}</p>
                 </div>
               ) : result && (q.explanation || rev?.explanation) ? (
                 <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 space-y-1">
                   <span className="font-bold text-slate-900 flex items-center gap-1.5">
-                    Giải thích
+                    💡 Giải thích chi tiết:
                   </span>
                   <p className="leading-relaxed text-slate-600">{q.explanation || rev?.explanation}</p>
                 </div>

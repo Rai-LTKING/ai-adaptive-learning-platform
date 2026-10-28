@@ -54,14 +54,14 @@ interface RichTextEditorProps {
 }
 
 const COLOR_PRESETS = [
-  { label: 'Đen', value: '#0f172a' },
-  { label: 'Xanh LMS', value: '#4f46e5' },
-  { label: 'Xanh dương', value: '#2563eb' },
-  { label: 'Xanh lá', value: '#059669' },
-  { label: 'Đỏ', value: '#e11d48' },
-  { label: 'Cam', value: '#d97706' },
-  { label: 'Tím', value: '#7c3aed' },
-  { label: 'Xám', value: '#64748b' }
+  { label: 'Mặc định (Đen)', value: '#0f172a' },
+  { label: 'Xanh LMS (Brand)', value: '#4f46e5' },
+  { label: 'Xanh dương (Blue)', value: '#2563eb' },
+  { label: 'Xanh lá (Emerald)', value: '#059669' },
+  { label: 'Đỏ (Rose)', value: '#e11d48' },
+  { label: 'Cam (Amber)', value: '#d97706' },
+  { label: 'Tím (Purple)', value: '#7c3aed' },
+  { label: 'Xám (Slate)', value: '#64748b' }
 ];
 
 const HIGHLIGHT_PRESETS = [
@@ -76,7 +76,7 @@ const HIGHLIGHT_PRESETS = [
 export default function RichTextEditor({
   value,
   onChange,
-  placeholder = 'Soạn nội dung…',
+  placeholder = 'Soạn nội dung bài học...',
   minHeight = '320px'
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
@@ -437,7 +437,7 @@ export default function RichTextEditor({
       bg = '#fffbeb';
       border = '#f59e0b';
       title = 'LƯU Ý / CẢNH BÁO';
-      text = ' khi triển khai...';
+      text = 'Những lỗi thường gặp cần tránh khi triển khai...';
     } else if (type === 'tip') {
       bg = '#f0fdf4';
       border = '#10b981';
@@ -448,7 +448,7 @@ export default function RichTextEditor({
     const calloutHtml = `
       <div style="margin: 16px 0; padding: 14px 18px; border-left: 4px solid ${border}; background-color: ${bg}; border-radius: 8px;">
         <strong style="display: block; font-size: 13px; color: ${border}; margin-bottom: 4px; text-transform: uppercase;">
-          ${title}
+          📌 ${title}
         </strong>
         <p style="margin: 0; color: #1e293b; font-size: 13px;">${text}</p>
       </div>
@@ -915,7 +915,7 @@ function viDuBaiHoc() {
             <button
               type="button"
               onClick={() => exec('insertUnorderedList')}
-              title="Danh sách dấu chấm"
+              title="Danh sách dấu chấm (Bullet list)"
               className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600 hover:text-slate-900 transition-colors"
             >
               <List className="w-3.5 h-3.5" />
@@ -935,7 +935,7 @@ function viDuBaiHoc() {
             <button
               type="button"
               onClick={handleOpenLinkModal}
-              title="Chèn liên kết"
+              title="Chèn liên kết web (Hyperlink)"
               className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600 hover:text-blue-600 transition-colors"
             >
               <LinkIcon className="w-3.5 h-3.5" />
@@ -1074,7 +1074,7 @@ function viDuBaiHoc() {
                   <TableIcon className="w-4 h-4 text-emerald-600" />
                   <div>
                     <p className="font-bold">Bảng dữ liệu (Table)</p>
-                    <p className="text-xs text-slate-500"></p>
+                    <p className="text-xs text-slate-500">Tùy chọn số hàng & cột, tiêu đề</p>
                   </div>
                 </button>
 
@@ -1086,7 +1086,7 @@ function viDuBaiHoc() {
                   <Info className="w-4 h-4 text-blue-600" />
                   <div>
                     <p className="font-bold">Hộp Ghi chú quan trọng</p>
-                    <p className="text-xs text-blue-500"></p>
+                    <p className="text-xs text-blue-500">Khung viền xanh làm nổi bật</p>
                   </div>
                 </button>
 
@@ -1097,8 +1097,8 @@ function viDuBaiHoc() {
                 >
                   <AlertTriangle className="w-4 h-4 text-amber-600" />
                   <div>
-                    <p className="font-bold">Hộp lưu ý</p>
-                    <p className="text-xs text-amber-600"></p>
+                    <p className="font-bold">Hộp Lưu ý / Cảnh báo</p>
+                    <p className="text-xs text-amber-600">Những lỗi thường gặp cần tránh</p>
                   </div>
                 </button>
 
@@ -1109,7 +1109,7 @@ function viDuBaiHoc() {
                 >
                   <Lightbulb className="w-4 h-4 text-emerald-600" />
                   <div>
-                    <p className="font-bold">Hộp mẹo</p>
+                    <p className="font-bold">Hộp Mẹo hay / Best practice</p>
                     <p className="text-xs text-emerald-600">Kinh nghiệm thực tiễn</p>
                   </div>
                 </button>
@@ -1134,7 +1134,7 @@ function viDuBaiHoc() {
                   <ImageIcon className="w-4 h-4 text-indigo-600" />
                   <div>
                     <p className="font-bold">Chèn hình ảnh</p>
-                    <p className="text-xs text-slate-500"></p>
+                    <p className="text-xs text-slate-500">Tải ảnh từ máy hoặc URL</p>
                   </div>
                 </button>
 
@@ -1145,7 +1145,7 @@ function viDuBaiHoc() {
                 >
                   <LinkIcon className="w-4 h-4 text-blue-600" />
                   <div>
-                    <p className="font-bold">Chèn liên kết</p>
+                    <p className="font-bold">Chèn liên kết web (Hyperlink)</p>
                     <p className="text-xs text-slate-500">Tạo đường dẫn tài liệu</p>
                   </div>
                 </button>
@@ -1206,7 +1206,7 @@ function viDuBaiHoc() {
             <textarea
               value={value}
               onChange={(e) => onChange(e.target.value)}
-              placeholder="HTML của bài học"
+              placeholder="Nhập hoặc dán mã nguồn HTML của bài học..."
               className="w-full h-full min-h-[360px] font-mono text-xs text-slate-800 p-4 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 bg-slate-50 resize-none leading-relaxed"
             />
           ) : (
@@ -1238,7 +1238,7 @@ function viDuBaiHoc() {
         </div>
 
         <div className="flex items-center gap-2 text-slate-500">
-          <span className="hidden sm:inline"><kbd>Ctrl B</kbd> <kbd>Ctrl I</kbd> <kbd>Ctrl U</kbd></span>
+          <span>Hỗ trợ phím tắt: <strong>Ctrl+B</strong>, <strong>Ctrl+I</strong>, <strong>Ctrl+U</strong>, <strong>Ctrl+Z</strong></span>
         </div>
       </div>
 
@@ -1259,8 +1259,8 @@ function viDuBaiHoc() {
                 <LinkIcon className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900">Chèn liên kết</h3>
-                <p className="text-xs text-slate-500"></p>
+                <h3 className="text-base font-bold text-slate-900">Chèn liên kết web (Hyperlink)</h3>
+                <p className="text-xs text-slate-500">Tạo liên kết tới trang web hoặc tài liệu học tập</p>
               </div>
             </div>
 
@@ -1293,7 +1293,7 @@ function viDuBaiHoc() {
                 </label>
                 <input
                   type="text"
-                  placeholder="Chữ hiển thị"
+                  placeholder="VD: Xem tài liệu chi tiết tại đây"
                   value={linkText}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
@@ -1315,7 +1315,7 @@ function viDuBaiHoc() {
                     onChange={(e) => setLinkTargetBlank(e.target.checked)}
                     className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
                   />
-                  <span>Mở trong tab mới</span>
+                  <span>Mở liên kết trong tab mới (khuyên dùng)</span>
                 </label>
               </div>
 
@@ -1363,8 +1363,8 @@ function viDuBaiHoc() {
                 <ImageIcon className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900">Chèn hình ảnh</h3>
-                <p className="text-xs text-slate-500"></p>
+                <h3 className="text-base font-bold text-slate-900">Chèn hình ảnh vào bài giảng</h3>
+                <p className="text-xs text-slate-500">Tải ảnh từ máy tính hoặc nhập đường dẫn URL ảnh</p>
               </div>
             </div>
 
@@ -1586,7 +1586,7 @@ function viDuBaiHoc() {
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900">Chèn Bảng Dữ Liệu</h3>
-                <p className="text-xs text-slate-500"></p>
+                <p className="text-xs text-slate-500">Tùy chỉnh số lượng hàng và cột cho bảng</p>
               </div>
             </div>
 
@@ -1676,7 +1676,7 @@ function viDuBaiHoc() {
                     onChange={(e) => setTableHasHeader(e.target.checked)}
                     className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
                   />
-                  <span>Có dòng tiêu đề</span>
+                  <span>Bao gồm dòng tiêu đề (Header row)</span>
                 </label>
               </div>
 
@@ -1686,7 +1686,7 @@ function viDuBaiHoc() {
                   Bảng sẽ gồm <strong className="text-emerald-700">{tableRows} hàng</strong> và <strong className="text-emerald-700">{tableCols} cột</strong>
                 </p>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Khi gõ trong bảng, thanh công cụ Bảng sẽ tự động xuất hiện trên ribbon để bạn thêm/xóa cột và dòng tùy ý.
+                  Thanh công cụ Bảng hiện khi bạn gõ trong bảng.
                 </p>
               </div>
 

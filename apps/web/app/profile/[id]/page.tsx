@@ -8,52 +8,29 @@ import { fetchApi, fetchCollabApi } from '../../../lib/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { qk, usePublicProfile } from '../../../lib/queries';
 import {
-  ArrowLeft,
-  Award,
-  BookCheck,
-  BookOpen,
-  Briefcase,
-  CheckCircle2,
-  Clock,
-  GraduationCap,
-  KeyRound,
-  Layers,
-  Lock,
-  Mail,
-  MapPin,
-  MessageSquare,
-  Phone,
-  Shield,
-  TrendingUp,
-  Unlock,
   User,
-  Users,
+  Mail,
+  Phone,
+  Calendar,
+  MapPin,
+  Briefcase,
+  GraduationCap,
+  Award,
+  BookOpen,
+  ArrowLeft,
+  CheckCircle2,
+  AlertCircle,
+  ExternalLink,
+  BookCheck,
+  Flame,
+  Clock,
+  Sparkles,
+  Shield,
+  Layers,
+  ChevronRight,
+  TrendingUp,
+  MessageSquare,
 } from 'lucide-react';
-import { notify } from '../../../lib/notify';
-import { TempPasswordDialog, type IssuedPassword } from '../../../components/admin/TempPasswordDialog';
-import {
-  Avatar,
-  Button,
-  Card,
-  Chip,
-  ConfirmDialog,
-  CoverImage,
-  EmptyState,
-  ErrorState,
-  Field,
-  InfoTip,
-  Modal,
-  ProgressBar,
-  RoleChip,
-  SkeletonList,
-  StatChip,
-  StatTile,
-  Tabs,
-  Textarea,
-  type TabItem,
-} from '../../../components/ui';
-
-type ProfileTab = 'OVERVIEW' | 'COURSES' | 'ACADEMICS';
 
 export default function UserPublicProfilePage() {
   const params = useParams();
@@ -67,13 +44,7 @@ export default function UserPublicProfilePage() {
   const loading = profileQuery.isPending;
   const error = profileQuery.error ? (profileQuery.error instanceof Error ? profileQuery.error.message : 'Lỗi khi tải thông tin hồ sơ.') : null;
 
-  const [activeTab, setActiveTab] = useState<ProfileTab>('OVERVIEW');
-  // Quản trị viên: khóa/mở khóa, cấp mật khẩu tạm ngay trên hồ sơ.
-  const [lockReason, setLockReason] = useState<string | null>(null);
-  const [unlockOpen, setUnlockOpen] = useState(false);
-  const [resetOpen, setResetOpen] = useState(false);
-  const [adminBusy, setAdminBusy] = useState(false);
-  const [issuedPasswords, setIssuedPasswords] = useState<IssuedPassword[] | null>(null);
+  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'COURSES' | 'ACADEMICS'>('OVERVIEW');
   const [startingChat, setStartingChat] = useState(false);
 
   const handleStartChat = async () => {
@@ -138,57 +109,32 @@ export default function UserPublicProfilePage() {
     }
   }, [activeTab, targetUser, currentUser, userId, transcript]);
 
-  const reloadProfile = () => queryClient.invalidateQueries({ queryKey: qk.profile(userId) });
-
-  const runAdminAction = async (action: () => Promise<void>) => {
-    setAdminBusy(true);
-    try {
-      await action();
-      await reloadProfile();
-    } catch (err: any) {
-      notify.error(err.message || 'Thao tác không thành công.');
-    } finally {
-      setAdminBusy(false);
-    }
-  };
-
-  const handleLock = () =>
-    runAdminAction(async () => {
-      await fetchApi(`/auth/users/${userId}/lock`, { method: 'PUT', body: JSON.stringify({ reason: lockReason?.trim() }) });
-      notify.success('Đã khóa tài khoản');
-      setLockReason(null);
-    });
-
-  const handleUnlock = () =>
-    runAdminAction(async () => {
-      await fetchApi(`/auth/users/${userId}/unlock`, { method: 'PUT' });
-      notify.success('Đã mở khóa tài khoản');
-      setUnlockOpen(false);
-    });
-
-  const handleResetPassword = () =>
-    runAdminAction(async () => {
-      const res = await fetchApi(`/auth/admin/students/${userId}/reset-password`, { method: 'POST' });
-      setResetOpen(false);
-      if (res.data?.temporaryPassword) {
-        setIssuedPasswords([{ student_code: targetUser?.student_code ?? null, full_name: targetUser?.full_name || '', temporaryPassword: res.data.temporaryPassword }]);
-      }
-    });
-
   if (loading) {
     return (
-      <div className="max-w-5xl mx-auto px-4 py-10">
-        <SkeletonList count={3} />
+      <div className="min-h-[80vh] flex items-center justify-center">
+        <div className="text-center space-y-3">
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-brand-600 mx-auto" />
+          <p className="text-xs text-slate-500 font-medium">Đang tải hồ sơ người dùng...</p>
+        </div>
       </div>
     );
   }
 
   if (error || !targetUser) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-20">
-        <ErrorState message={error || 'Người dùng không tồn tại hoặc đã bị xóa.'} />
-        <div className="mt-4 text-center">
-          <Button variant="secondary" icon={ArrowLeft} onClick={() => router.back()}>Quay lại</Button>
+      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
+        <div className="w-16 h-16 rounded-3xl bg-rose-50 text-rose-600 border border-rose-200 mx-auto flex items-center justify-center">
+          <AlertCircle className="w-8 h-8" />
+        </div>
+        <h2 className="text-xl font-bold text-slate-900">Không Thể Tải Hồ Sơ</h2>
+        <p className="text-xs text-slate-500 leading-relaxed">{error || 'Người dùng không tồn tại hoặc đã bị xóa.'}</p>
+        <div>
+          <button
+            onClick={() => router.back()}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" /> Quay lại trang trước
+          </button>
         </div>
       </div>
     );
@@ -196,287 +142,527 @@ export default function UserPublicProfilePage() {
 
   const isTargetInstructor = targetUser.role === 'INSTRUCTOR';
   const isTargetStudent = targetUser.role === 'STUDENT';
-  const isAdminViewer = currentUser?.role === 'ADMIN';
   const canViewGrades =
-    isTargetStudent && (currentUser?.role === 'INSTRUCTOR' || isAdminViewer || currentUser?.id === targetUser.id);
-  const code = targetUser.student_code || targetUser.instructor_code;
-  const courseCount = isTargetInstructor ? targetUser.instructed_courses?.length || 0 : targetUser.enrollments?.length || 0;
+    isTargetStudent &&
+    (currentUser?.role === 'INSTRUCTOR' || currentUser?.role === 'ADMIN' || currentUser?.id === targetUser.id);
 
-  // Chỉ hiện dòng có dữ liệu thật; không điền giá trị mặc định.
-  const details: Array<{ icon: typeof Mail; label: string; value?: string | null }> = [
-    { icon: Briefcase, label: 'Học hàm / học vị', value: isTargetInstructor ? targetUser.academic_title || targetUser.instructor?.academic_title : null },
-    { icon: Layers, label: 'Khoa', value: targetUser.department || targetUser.instructor?.department },
-    { icon: BookOpen, label: 'Chuyên ngành', value: isTargetInstructor ? targetUser.specialization || targetUser.instructor?.specialization : targetUser.student?.major },
-    { icon: GraduationCap, label: 'Lớp', value: targetUser.student?.class_name },
-    { icon: Phone, label: 'Điện thoại', value: targetUser.phone },
-    { icon: User, label: 'Giới tính', value: targetUser.gender },
-    { icon: MapPin, label: 'Địa chỉ', value: targetUser.address },
-  ].filter((row) => row.value);
-
-  const tabs: TabItem<ProfileTab>[] = [
-    { value: 'OVERVIEW', label: 'Tổng quan', icon: User },
-    { value: 'COURSES', label: 'Khóa học', icon: BookOpen, count: courseCount },
-    ...(canViewGrades ? [{ value: 'ACADEMICS' as const, label: 'Kết quả học tập', icon: Award }] : []),
-  ];
-
-  const scoreText = (value: number | null | undefined) => (value === null || value === undefined ? '—' : String(value));
+  const roleBadgeStyle =
+    targetUser.role === 'ADMIN'
+      ? 'bg-purple-100 text-purple-800 border-purple-200'
+      : isTargetInstructor
+      ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+      : 'bg-blue-100 text-blue-800 border-blue-200';
 
   return (
-    <div className="min-h-screen bg-slate-50/60 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-5xl mx-auto space-y-5">
-        <button type="button" onClick={() => router.back()} className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-brand-700">
-          <ArrowLeft className="w-4 h-4" aria-hidden /> Quay lại
-        </button>
+    <div className="min-h-screen bg-slate-50/60 py-10 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-5xl mx-auto space-y-6">
+        {/* Navigation Bar */}
+        <div className="flex items-center justify-between">
+          <button
+            onClick={() => router.back()}
+            className="inline-flex items-center gap-2 text-xs font-bold text-slate-500 hover:text-brand-600 transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" /> Quay lại
+          </button>
 
-        <Card className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-4">
-            <Avatar name={targetUser.full_name} src={targetUser.avatar_url} size={72} />
-            <div className="min-w-0 space-y-1">
-              <h1 className="truncate text-2xl font-bold text-slate-900">
-                {targetUser.academic_title ? <span className="font-semibold text-slate-600">{targetUser.academic_title} </span> : null}
-                {targetUser.full_name}
-              </h1>
-              <div className="flex flex-wrap items-center gap-2">
-                <RoleChip role={targetUser.role} />
-                {code ? <Chip tone="neutral"><span className="font-mono">{code}</span></Chip> : null}
-                {targetUser.is_locked ? <Chip tone="danger" icon={Lock} title={targetUser.lock_reason || undefined}>Đã khóa</Chip> : null}
-              </div>
-              {targetUser.email ? <p className="truncate text-sm text-slate-500">{targetUser.email}</p> : null}
-            </div>
-          </div>
-          <div className="flex shrink-0 gap-2">
-            <Button icon={MessageSquare} onClick={handleStartChat} loading={startingChat}>Nhắn tin</Button>
-            {targetUser.email ? (
-              <a href={`mailto:${targetUser.email}`} aria-label="Gửi email" title="Gửi email" className="inline-grid h-10 w-10 place-items-center rounded-control border border-slate-200 text-slate-600 hover:bg-slate-50">
-                <Mail className="h-4 w-4" aria-hidden />
-              </a>
-            ) : null}
-          </div>
-        </Card>
+          <span className="text-xs text-slate-500 font-medium">Hồ sơ người dùng • Smart LMS</span>
+        </div>
 
-        {isAdminViewer && targetUser.id !== currentUser?.id ? (
-          <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-              <Shield className="h-4 w-4 text-slate-500" aria-hidden /> Quản trị
-              {targetUser.is_locked && targetUser.lock_reason ? <span className="font-normal text-slate-500">· {targetUser.lock_reason}</span> : null}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {isTargetStudent ? <Button variant="secondary" icon={KeyRound} onClick={() => setResetOpen(true)}>Cấp mật khẩu tạm</Button> : null}
-              {targetUser.is_locked ? (
-                <Button variant="secondary" icon={Unlock} onClick={() => setUnlockOpen(true)}>Mở khóa</Button>
-              ) : (
-                <Button variant="danger" icon={Lock} onClick={() => setLockReason('')}>Khóa tài khoản</Button>
-              )}
-            </div>
-          </Card>
-        ) : null}
-
-        <Tabs label="Hồ sơ" value={activeTab} onChange={setActiveTab} items={tabs} />
-
-        {activeTab === 'OVERVIEW' && (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-            <Card className="space-y-3 md:col-span-2">
-              <h2 className="text-sm font-bold text-slate-900">Giới thiệu</h2>
-              {targetUser.bio || targetUser.instructor?.bio ? (
-                <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">{targetUser.bio || targetUser.instructor?.bio}</p>
-              ) : (
-                <p className="text-sm text-slate-500">—</p>
-              )}
-            </Card>
-            <Card className="space-y-4">
-              <div className="flex flex-wrap gap-x-4 gap-y-2">
-                {isTargetInstructor ? (
-                  <>
-                    <StatChip icon={BookOpen} value={courseCount} label="Khóa giảng dạy" />
-                    <StatChip icon={Users} value={targetUser.instructed_courses?.reduce((acc: number, c: any) => acc + (c._count?.enrollments || 0), 0) || 0} label="Sinh viên" />
-                  </>
-                ) : (
-                  <>
-                    <StatChip icon={BookOpen} value={courseCount} label="Khóa đã ghi danh" />
-                    <StatChip icon={CheckCircle2} value={targetUser.enrollments?.filter((e: any) => e.status === 'COMPLETED').length || 0} label="Đã hoàn thành" tone="success" />
-                  </>
+        {/* Profile Header Card */}
+        <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row items-center sm:items-start justify-between gap-6">
+          <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
+            <img
+              src={
+                targetUser.avatar_url ||
+                `https://ui-avatars.com/api/?name=${encodeURIComponent(targetUser.full_name)}&background=random`
+              }
+              alt={targetUser.full_name}
+              className="w-24 h-24 rounded-3xl object-cover ring-4 ring-slate-100 shadow-md"
+            />
+            <div>
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1.5">
+                <span className={`px-3 py-0.5 rounded-full text-xs font-bold border ${roleBadgeStyle}`}>
+                  {isTargetInstructor ? 'Giảng Viên' : isTargetStudent ? 'Học Viên' : 'Quản Trị Viên'}
+                </span>
+                {targetUser.student_code && (
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                    Mã SV: {targetUser.student_code}
+                  </span>
+                )}
+                {targetUser.instructor_code && (
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                    Mã GV: {targetUser.instructor_code}
+                  </span>
                 )}
               </div>
-              {details.length ? (
-                <dl className="space-y-2.5 text-sm">
-                  {details.map((row) => (
-                    <div key={row.label} className="flex items-start gap-2.5">
-                      <row.icon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden />
-                      <dt className="sr-only">{row.label}</dt>
-                      <dd className="min-w-0 text-slate-700" title={row.label}>{row.value}</dd>
+              <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center justify-center sm:justify-start gap-2">
+                {targetUser.academic_title && (
+                  <span className="text-emerald-700 font-semibold text-lg">{targetUser.academic_title}</span>
+                )}
+                {targetUser.full_name}
+              </h1>
+              <p className="text-sm text-slate-500 font-medium mt-0.5">
+                {targetUser.email || 'Chưa cập nhật email'}
+                {targetUser.department && ` • Khoa ${targetUser.department}`}
+                {targetUser.student?.major && ` • Ngành ${targetUser.student.major}`}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex sm:flex-col gap-2 shrink-0">
+            <button
+              onClick={handleStartChat}
+              disabled={startingChat}
+              className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <MessageSquare className="w-3.5 h-3.5" /> {startingChat ? 'Đang mở...' : 'Nhắn Tin'}
+            </button>
+            {targetUser.email && (
+              <a
+                href={`mailto:${targetUser.email}`}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all flex items-center gap-1.5"
+              >
+                <Mail className="w-3.5 h-3.5" /> Gửi Email
+              </a>
+            )}
+          </div>
+        </div>
+
+        {/* Tab Navigation */}
+        <div className="flex border-b border-slate-200 overflow-x-auto gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('OVERVIEW')}
+            className={`pb-3 px-4 text-sm font-bold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+              activeTab === 'OVERVIEW'
+                ? 'border-brand-600 text-brand-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <User className="w-4 h-4" />
+            {isTargetInstructor ? 'Thông Tin & Chuyên Môn' : 'Thông Tin Học Vụ'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('COURSES')}
+            className={`pb-3 px-4 text-sm font-bold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+              activeTab === 'COURSES'
+                ? 'border-brand-600 text-brand-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            {isTargetInstructor
+              ? `Khóa Học Giảng Dạy (${targetUser.instructed_courses?.length || 0})`
+              : `Khóa Học Đã Ghi Danh (${targetUser.enrollments?.length || 0})`}
+          </button>
+
+          {canViewGrades && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('ACADEMICS')}
+              className={`pb-3 px-4 text-sm font-bold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+                activeTab === 'ACADEMICS'
+                  ? 'border-brand-600 text-brand-600'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <Award className="w-4 h-4" />
+              Kết Quả Học Tập (Hồ Sơ Điểm)
+            </button>
+          )}
+        </div>
+
+        {/* TAB 1: OVERVIEW */}
+        {activeTab === 'OVERVIEW' && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="md:col-span-2 space-y-6">
+              {/* Bio & Intro */}
+              <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm space-y-3">
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-brand-600" />
+                  Giới Thiệu & Tiểu Sử
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                  {targetUser.bio || targetUser.instructor?.bio || 'Chưa có thông tin giới thiệu cá nhân.'}
+                </p>
+              </div>
+
+              {/* Specialization / Academic Details */}
+              {isTargetInstructor && (
+                <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm space-y-4">
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <Briefcase className="w-4 h-4 text-emerald-600" />
+                    Lĩnh Vực Giảng Dạy & Nghiên Cứu
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
+                      <span className="text-slate-500 font-semibold block">Học hàm / Học vị:</span>
+                      <span className="font-bold text-slate-900 text-sm">
+                        {targetUser.academic_title || targetUser.instructor?.academic_title || 'Chưa cập nhật'}
+                      </span>
                     </div>
-                  ))}
-                </dl>
-              ) : null}
-            </Card>
+
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
+                      <span className="text-slate-500 font-semibold block">Khoa / Bộ môn:</span>
+                      <span className="font-bold text-slate-900 text-sm">
+                        {targetUser.department || targetUser.instructor?.department || 'Chưa cập nhật'}
+                      </span>
+                    </div>
+
+                    <div className="sm:col-span-2 p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
+                      <span className="text-slate-500 font-semibold block">Chuyên ngành đào tạo:</span>
+                      <span className="font-bold text-slate-900 text-sm">
+                        {targetUser.specialization || targetUser.instructor?.specialization || 'Chưa cập nhật'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {isTargetStudent && (
+                <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm space-y-4">
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <GraduationCap className="w-4 h-4 text-blue-600" />
+                    Thông Tin Đào Tạo & Lớp Học
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
+                      <span className="text-slate-500 font-semibold block">Ngành học chuyên môn:</span>
+                      <span className="font-bold text-slate-900 text-sm">
+                        {targetUser.student?.major || 'Chưa cập nhật'}
+                      </span>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
+                      <span className="text-slate-500 font-semibold block">Lớp sinh hoạt / Khóa:</span>
+                      <span className="font-bold text-slate-900 text-sm">
+                        {targetUser.student?.class_name || 'Chưa cập nhật'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Side Information Column */}
+            <div className="space-y-6">
+              <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-4">
+                <h3 className="text-xs font-bold text-slate-900">
+                  Thông Tin Cơ Bản
+                </h3>
+                <div className="space-y-3 text-xs">
+                  <div className="flex items-center gap-2.5 text-slate-600">
+                    <Mail className="w-4 h-4 text-slate-500 shrink-0" />
+                    <span className="truncate">{targetUser.email}</span>
+                  </div>
+                  {targetUser.phone && (
+                    <div className="flex items-center gap-2.5 text-slate-600">
+                      <Phone className="w-4 h-4 text-slate-500 shrink-0" />
+                      <span>{targetUser.phone}</span>
+                    </div>
+                  )}
+                  {targetUser.gender && (
+                    <div className="flex items-center gap-2.5 text-slate-600">
+                      <User className="w-4 h-4 text-slate-500 shrink-0" />
+                      <span>Giới tính: {targetUser.gender}</span>
+                    </div>
+                  )}
+                  {targetUser.address && (
+                    <div className="flex items-center gap-2.5 text-slate-600">
+                      <MapPin className="w-4 h-4 text-slate-500 shrink-0" />
+                      <span className="truncate">{targetUser.address}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Stats Highlight */}
+              <div className="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-3xl p-6 shadow-md space-y-4">
+                <h3 className="text-xs font-bold text-slate-300">
+                  Thống Kê Nền Tảng
+                </h3>
+                <div className="grid grid-cols-2 gap-3 text-center">
+                  <div className="p-3 bg-white/10 rounded-2xl border border-white/10">
+                    <span className="text-2xl font-bold block">
+                      {isTargetInstructor
+                        ? targetUser.instructed_courses?.length || 0
+                        : targetUser.enrollments?.length || 0}
+                    </span>
+                    <span className="text-xs text-slate-300 font-bold">
+                      {isTargetInstructor ? 'Khóa Giảng Dạy' : 'Môn Đã Học'}
+                    </span>
+                  </div>
+                  <div className="p-3 bg-white/10 rounded-2xl border border-white/10">
+                    <span className="text-2xl font-bold block text-emerald-400">
+                      {isTargetInstructor
+                        ? targetUser.instructed_courses?.reduce(
+                            (acc: number, c: any) => acc + (c._count?.enrollments || 0),
+                            0
+                          ) || 0
+                        : targetUser.enrollments?.filter((e: any) => e.status === 'COMPLETED').length || 0}
+                    </span>
+                    <span className="text-xs text-slate-300 font-bold">
+                      {isTargetInstructor ? 'Học Viên Đã Dạy' : 'Môn Hoàn Thành'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
+        {/* TAB 2: COURSES */}
         {activeTab === 'COURSES' && (
-          isTargetInstructor ? (
-            targetUser.instructed_courses?.length ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {targetUser.instructed_courses.map((c: any) => (
-                  <Link key={c.id} href={`/courses/${c.id}`} className="group flex flex-col overflow-hidden rounded-card border border-slate-200 bg-white hover:shadow-md">
-                    <div className="relative h-32 bg-slate-100">
-                      {c.thumbnail_url ? (
-                        <CoverImage src={c.thumbnail_url} />
-                      ) : (
-                        <BookOpen className="absolute inset-0 m-auto h-8 w-8 text-slate-300" aria-hidden />
-                      )}
-                    </div>
-                    <div className="flex flex-1 flex-col gap-2 p-4">
-                      <h3 className="line-clamp-2 text-sm font-bold text-slate-900 group-hover:text-brand-700">{c.title}</h3>
-                      <div className="mt-auto flex items-center gap-3">
-                        {c.course_code ? <span className="font-mono text-xs text-slate-500">{c.course_code}</span> : null}
-                        <StatChip icon={Users} value={c._count?.enrollments || 0} label="Sinh viên" />
+          <div className="space-y-4">
+            <h3 className="text-sm font-bold text-slate-900">
+              {isTargetInstructor ? 'Các Khóa Học Giảng Viên Đang Giảng Dạy' : 'Danh Sách Khóa Học Sinh Viên Đang Tham Gia'}
+            </h3>
+
+            {isTargetInstructor ? (
+              targetUser.instructed_courses && targetUser.instructed_courses.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {targetUser.instructed_courses.map((c: any) => (
+                    <div
+                      key={c.id}
+                      className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-4 group"
+                    >
+                      <div className="space-y-3">
+                        {c.thumbnail_url ? (
+                          <img
+                            src={c.thumbnail_url}
+                            alt={c.title}
+                            className="w-full h-36 rounded-2xl object-cover group-hover:scale-[1.02] transition-transform"
+                          />
+                        ) : (
+                          <div className="w-full h-36 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-500">
+                            <BookOpen className="w-8 h-8" />
+                          </div>
+                        )}
+                        <div>
+                          {c.course_code && (
+                            <span className="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                              {c.course_code}
+                            </span>
+                          )}
+                          <h4 className="font-bold text-sm text-slate-900 line-clamp-2 mt-1">{c.title}</h4>
+                        </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                        <span>{c._count?.enrollments || 0} học viên</span>
+                        <Link
+                          href={`/courses/${c.id}`}
+                          className="font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1"
+                        >
+                          Xem khóa học <ChevronRight className="w-3.5 h-3.5" />
+                        </Link>
                       </div>
                     </div>
-                  </Link>
+                  ))}
+                </div>
+              ) : (
+                <div className="bg-white border border-slate-200 rounded-3xl p-12 text-center text-slate-500 text-xs">
+                  Giảng viên hiện chưa đăng ký khóa học công khai nào.
+                </div>
+              )
+            ) : targetUser.enrollments && targetUser.enrollments.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {targetUser.enrollments.map((enr: any) => (
+                  <div
+                    key={enr.id}
+                    className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        {enr.course?.course_code && (
+                          <span className="text-xs font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+                            {enr.course.course_code}
+                          </span>
+                        )}
+                        <span
+                          className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                            enr.status === 'COMPLETED'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-amber-50 text-amber-700 border border-amber-200'
+                          }`}
+                        >
+                          {enr.status === 'COMPLETED' ? 'Đã hoàn thành' : 'Đang học'}
+                        </span>
+                      </div>
+                      <h4 className="font-bold text-sm text-slate-900 line-clamp-2">{enr.course?.title}</h4>
+                      {enr.course?.instructor && (
+                        <p className="text-xs text-slate-500">
+                          GV: {enr.course.instructor.academic_title || ''} {enr.course.instructor.full_name}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5 pt-3 border-t border-slate-100">
+                      <div className="flex justify-between text-xs font-bold text-slate-600">
+                        <span>Tiến độ học</span>
+                        <span className="font-mono text-emerald-600">{enr.progress_percentage || 0}%</span>
+                      </div>
+                      <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div
+                          className="bg-emerald-500 h-full rounded-full"
+                          style={{ width: `${enr.progress_percentage || 0}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
                 ))}
               </div>
             ) : (
-              <EmptyState icon={BookOpen} title="Chưa có khóa học công khai" compact />
-            )
-          ) : targetUser.enrollments?.length ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {targetUser.enrollments.map((enr: any) => {
-                const progress = Math.round(enr.progress_percentage || 0);
-                return (
-                  <Card key={enr.id} className="flex flex-col gap-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="line-clamp-2 text-sm font-bold text-slate-900">{enr.course?.title}</h3>
-                      {enr.status === 'COMPLETED' ? <Chip tone="success" icon={CheckCircle2}>Xong</Chip> : null}
-                    </div>
-                    {enr.course?.instructor ? <p className="text-xs text-slate-500">{enr.course.instructor.academic_title || ''} {enr.course.instructor.full_name}</p> : null}
-                    <div className="mt-auto flex items-center gap-2">
-                      <ProgressBar value={progress} tone={progress >= 100 ? 'success' : 'primary'} className="flex-1" label={`Tiến độ ${progress}%`} />
-                      <span className="w-9 text-right text-xs font-bold text-slate-700">{progress}%</span>
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
-          ) : (
-            <EmptyState icon={BookOpen} title="Chưa ghi danh khóa nào" compact />
-          )
+              <div className="bg-white border border-slate-200 rounded-3xl p-12 text-center text-slate-500 text-xs">
+                Học viên chưa ghi danh khóa học nào.
+              </div>
+            )}
+          </div>
         )}
 
+        {/* TAB 3: ACADEMICS (Only for Student and Authorized Viewers) */}
         {activeTab === 'ACADEMICS' && canViewGrades && (
-          loadingTranscript ? (
-            <SkeletonList count={3} />
-          ) : transcript ? (
-            <div className="space-y-5">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <StatTile icon={Award} label={transcript.summary?.ranking ? `GPA hệ 10 · ${transcript.summary.ranking}` : 'GPA hệ 10'} value={scoreText(transcript.summary?.gpa10)} />
-                <StatTile icon={TrendingUp} label="GPA hệ 4" value={scoreText(transcript.summary?.gpa4)} />
-                <StatTile icon={BookCheck} label="Tín chỉ đạt" value={transcript.summary?.totalPassedCredits || 0} />
-                <StatTile icon={Clock} label="Môn có điểm" value={`${transcript.summary?.gradedCoursesCount || 0}/${transcript.summary?.totalCourses || 0}`} />
+          <div className="space-y-6 animate-in fade-in duration-200">
+            {loadingTranscript ? (
+              <div className="bg-white border border-slate-200 rounded-3xl p-12 text-center space-y-3">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600 mx-auto" />
+                <p className="text-xs text-slate-500">Đang tải bảng điểm chi tiết của sinh viên...</p>
               </div>
+            ) : transcript ? (
+              <>
+                {/* Transcript KPI Cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                  <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-1">
+                    <span className="text-xs font-bold text-slate-500">GPA Thang 10</span>
+                    <div className="text-2xl font-bold text-slate-900">
+                      {transcript.summary?.gpa10 !== null ? transcript.summary?.gpa10 : '--'}
+                      <span className="text-xs text-slate-500 font-semibold"> / 10.0</span>
+                    </div>
+                    <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 inline-block">
+                      {transcript.summary?.ranking}
+                    </span>
+                  </div>
 
-              {transcript.courses?.length ? (
-                <Card padded={false} className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-slate-100 bg-slate-50/60 text-xs font-semibold text-slate-500">
-                      <tr>
-                        <th className="px-4 py-2.5">Môn học</th>
-                        <th className="px-4 py-2.5">
-                          <span className="inline-flex items-center gap-1">
-                            TK · GK · CK
-                            <InfoTip label="Cơ cấu điểm">Thường kỳ 20% · Giữa kỳ 30% · Cuối kỳ 50%.</InfoTip>
-                          </span>
-                        </th>
-                        <th className="px-4 py-2.5 text-right">Tổng kết</th>
-                        <th className="px-4 py-2.5">Kết quả</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {transcript.courses.map((item: any) => {
-                        const calc = item.calculation || {};
-                        return (
-                          <tr key={item.course_id}>
-                            <td className="px-4 py-3">
-                              <span className="block font-semibold text-slate-900">{item.course_title}</span>
-                              <span className="text-xs text-slate-500">
-                                {item.course_code ? <span className="font-mono">{item.course_code}</span> : null}
-                                {item.course_code && item.instructor ? ' · ' : null}
-                                {item.instructor ? `${item.instructor.academic_title || ''} ${item.instructor.full_name}`.trim() : null}
-                              </span>
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
-                              {scoreText(calc.regularAvg)} · {scoreText(calc.midtermScore)} · {scoreText(calc.finalExamScore)}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-right">
-                              {calc.finalScore !== null && calc.finalScore !== undefined ? (
-                                <span className="font-bold text-slate-900">
-                                  {calc.finalScore}
-                                  {item.conversion?.letter ? <span className="ml-1.5 text-xs font-semibold text-slate-500">{item.conversion.letter}</span> : null}
-                                </span>
-                              ) : calc.isPendingFinal ? (
-                                <Chip tone="warning">Chờ cuối kỳ</Chip>
-                              ) : (
-                                <span className="text-slate-400">—</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3">
-                              {calc.finalScore === null || calc.finalScore === undefined ? (
-                                <Chip tone="neutral">Đang học</Chip>
-                              ) : (
-                                <Chip tone={item.conversion?.isPassed ? 'success' : 'danger'}>{item.conversion?.classification || (item.conversion?.isPassed ? 'Đạt' : 'Chưa đạt')}</Chip>
-                              )}
-                            </td>
+                  <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-1">
+                    <span className="text-xs font-bold text-slate-500">GPA Thang 4.0</span>
+                    <div className="text-2xl font-bold text-slate-900">
+                      {transcript.summary?.gpa4 !== null ? transcript.summary?.gpa4 : '--'}
+                      <span className="text-xs text-slate-500 font-semibold"> / 4.0</span>
+                    </div>
+                    <p className="text-xs text-slate-500">Hệ quy đổi tín chỉ</p>
+                  </div>
+
+                  <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-1">
+                    <span className="text-xs font-bold text-slate-500">Tín Chỉ Hoàn Thành</span>
+                    <div className="text-2xl font-bold text-slate-900">
+                      {transcript.summary?.totalPassedCredits || 0}
+                      <span className="text-xs text-slate-500 font-semibold"> tín chỉ</span>
+                    </div>
+                    <p className="text-xs text-slate-500">Tích lũy các môn đạt</p>
+                  </div>
+
+                  <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-1">
+                    <span className="text-xs font-bold text-slate-500">Môn Đã Có Điểm</span>
+                    <div className="text-2xl font-bold text-slate-900">
+                      {transcript.summary?.gradedCoursesCount || 0}
+                      <span className="text-xs text-slate-500 font-semibold"> / {transcript.summary?.totalCourses || 0}</span>
+                    </div>
+                    <p className="text-xs text-slate-500">Học phần đã tổng kết</p>
+                  </div>
+                </div>
+
+                {/* Detailed Table */}
+                <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <Award className="w-4 h-4 text-brand-600" />
+                        Bảng Điểm Học Tập Các Môn Học
+                      </h3>
+                    </div>
+                  </div>
+
+                  {transcript.courses && transcript.courses.length > 0 ? (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 text-xs">
+                          <tr>
+                            <th className="py-3 px-3">Môn Học</th>
+                            <th className="py-3 px-3 text-center">Mã HP</th>
+                            <th className="py-3 px-3 text-center">Thường Kỳ (20%)</th>
+                            <th className="py-3 px-3 text-center">Giữa Kỳ (30%)</th>
+                            <th className="py-3 px-3 text-center">Cuối Kỳ (50%)</th>
+                            <th className="py-3 px-3 text-center font-bold">Điểm Hệ 10</th>
+                            <th className="py-3 px-3 text-center">Điểm Chữ</th>
+                            <th className="py-3 px-3 text-center">Đánh Giá</th>
                           </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </Card>
-              ) : (
-                <EmptyState icon={Award} title="Chưa có điểm" compact />
-              )}
-            </div>
-          ) : null
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {transcript.courses.map((item: any) => (
+                            <tr key={item.course_id} className="hover:bg-slate-50/60">
+                              <td className="py-3 px-3">
+                                <span className="font-bold text-slate-900 block">{item.course_title}</span>
+                                {item.instructor && (
+                                  <span className="text-xs text-slate-500">
+                                    GV: {item.instructor.academic_title || ''} {item.instructor.full_name}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-3 px-3 text-center font-mono font-bold text-slate-700">
+                                {item.course_code}
+                              </td>
+                              <td className="py-3 px-3 text-center font-semibold text-slate-700">
+                                {item.calculation?.regularAvg !== null ? `${item.calculation.regularAvg}đ` : '--'}
+                              </td>
+                              <td className="py-3 px-3 text-center font-semibold text-slate-700">
+                                {item.calculation?.midtermScore !== null ? `${item.calculation.midtermScore}đ` : '--'}
+                              </td>
+                              <td className="py-3 px-3 text-center font-semibold text-slate-700">
+                                {item.calculation?.finalExamScore !== null ? `${item.calculation.finalExamScore}đ` : '--'}
+                              </td>
+                              <td className="py-3 px-3 text-center font-bold text-sm">
+                                {item.calculation?.finalScore !== null ? (
+                                  <span className="text-emerald-600">{item.calculation.finalScore}</span>
+                                ) : item.calculation?.isPendingFinal ? (
+                                  <span className="text-amber-600 text-xs font-bold">Chờ thi CK</span>
+                                ) : (
+                                  <span className="text-slate-500">--</span>
+                                )}
+                              </td>
+                              <td className="py-3 px-3 text-center font-bold text-slate-900">
+                                {item.conversion?.letter || '--'}
+                              </td>
+                              <td className="py-3 px-3 text-center">
+                                <span
+                                  className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                                    item.conversion?.isPassed
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                      : item.calculation?.finalScore === null
+                                      ? 'bg-slate-100 text-slate-600'
+                                      : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                  }`}
+                                >
+                                  {item.conversion?.classification || 'Đang học'}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <div className="text-center py-8 text-slate-500 text-xs">
+                      Sinh viên chưa có dữ liệu điểm học tập.
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : null}
+          </div>
         )}
       </div>
-
-      <Modal
-        open={lockReason !== null}
-        onClose={() => setLockReason(null)}
-        title={`Khóa tài khoản “${targetUser.full_name}”?`}
-        size="sm"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setLockReason(null)}>Hủy</Button>
-            <Button variant="danger" icon={Lock} loading={adminBusy} disabled={!lockReason?.trim()} onClick={handleLock}>Khóa tài khoản</Button>
-          </>
-        }
-      >
-        <Field label="Lý do" hint="Người dùng sẽ thấy lý do này khi đăng nhập.">
-          {(props) => <Textarea {...props} rows={3} autoFocus value={lockReason || ''} onChange={(e) => setLockReason(e.target.value)} />}
-        </Field>
-      </Modal>
-
-      <ConfirmDialog
-        open={unlockOpen}
-        title={`Mở khóa “${targetUser.full_name}”?`}
-        body="Người dùng đăng nhập lại được ngay."
-        confirmLabel="Mở khóa"
-        loading={adminBusy}
-        onConfirm={handleUnlock}
-        onCancel={() => setUnlockOpen(false)}
-      />
-
-      <ConfirmDialog
-        open={resetOpen}
-        title={`Cấp mật khẩu tạm cho “${targetUser.full_name}”?`}
-        body="Mật khẩu cũ hết hiệu lực; sinh viên phải đổi mật khẩu khi đăng nhập."
-        confirmLabel="Cấp mật khẩu"
-        loading={adminBusy}
-        onConfirm={handleResetPassword}
-        onCancel={() => setResetOpen(false)}
-      />
-
-      <TempPasswordDialog rows={issuedPasswords} onClose={() => setIssuedPasswords(null)} />
     </div>
   );
 }
