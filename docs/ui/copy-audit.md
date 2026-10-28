@@ -47,3 +47,31 @@ Số liệu thô: `copy-audit.after.json`. Từ lần đo này, chữ nằm tron
 **Đạt mục tiêu G2:** câu giải thích luôn hiện ở web giảm 73% (mục tiêu ≥ 70%, ≤ 126); giảng viên 39 (mục tiêu ≤ 60), sinh viên 39 (≤ 80); 0 `font-black`, 0 chữ < 12px, 0 `window.confirm/alert` ở cả hai app; emoji chỉ còn bảng chọn biểu cảm.
 
 Chưa làm trong G2 (ghi nhận, không chặn): tách file `workspaces/[id]/page.tsx` theo tab và đổi sang nền sáng; `FloatingStack` riêng (chồng nút đã xử lý bằng thanh quiz dở dưới navbar).
+
+## Sau khi khôi phục bố cục cũ (28/10/2026)
+
+Bố cục G2 bị đánh giá là quá đơn giản. Các màn đã dựng lại trong G2 được đưa về bố cục và kiểu dáng trước G2 (thẻ, màu, gradient, emoji, phụ đề ngắn) trên cả web và mobile. Sau đó chỉ cắt các đoạn giải thích dài hoặc lặp lại.
+
+Phần được giữ từ các đợt sau:
+
+- **Không đưa lại nội dung giả.** Số liệu trang chủ lấy từ `/api/stats/public`. Thẻ gợi ý AI ở hồ sơ lấy dữ liệu thật. Không còn AI Co-pilot mô phỏng, cũng không còn giá trị bịa như "K26-CNTT".
+- **Bảo mật đăng nhập.** Tài khoản demo chỉ hiện ở bản dev hoặc khi `NEXT_PUBLIC_DEMO=1`. Mobile không gợi ý mật khẩu mặc định.
+- **Luật video chung với mobile.** Được tua lùi, tốc độ tối đa 2×, không tua vượt phần đã xem.
+- **Font Be Vietnam Pro.**
+- **Các thay đổi G3** (dữ liệu, realtime, hiệu năng): TanStack Query, đẩy kết quả chấm `quiz:graded`, tải bù khi socket kết nối lại, tải lười các tab và modal nặng, chip "bài chờ chấm".
+
+Số liệu thô nằm trong `copy-audit.restored.json`. Công cụ chỉ đếm câu nằm trên một dòng. Các đoạn dài xuống nhiều dòng (phần lớn chữ đã cắt) không được tính vào cột câu, nên số từ phản ánh lượng cắt rõ hơn.
+
+| Nhóm | Câu giải thích | Số từ | Baseline (câu / từ) |
+|---|---|---|---|
+| Web — tổng | 296 | 2503 | 419 / — |
+| Mobile — tổng | 122 | 1198 | 125 / — |
+
+So với ngay sau khi khôi phục (chưa cắt chữ), web giảm từ 317 xuống 296 câu và từ 2935 xuống 2503 từ. Khoảng 40 đoạn trên 15 từ được rút còn một câu ngắn hoặc bỏ hẳn. Ví dụ:
+
+- Hộp "khóa học riêng tư" 46 từ.
+- Đoạn chờ duyệt giảng viên 50 từ.
+- Mô tả bốn loại bài tập kèm trọng số.
+- Câu quy chế quiz nhắc đến một nút không tồn tại.
+
+Các tiêu chí G2 về số câu, emoji và gradient không còn áp dụng cho bố cục đã khôi phục.
