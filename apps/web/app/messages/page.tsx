@@ -1187,7 +1187,7 @@ function MessagesPageContent() {
   const pinnedMessage = pinnedMessagesList.find((m) => !m.is_deleted) || null;
 
   return (
-    <div className="flex-1 flex h-[calc(100vh-4rem)] max-h-[calc(100vh-4rem)] overflow-hidden bg-slate-100 font-sans">
+    <div className="flex-1 flex h-[calc(100dvh-65px)] max-h-[calc(100dvh-65px)] overflow-hidden bg-slate-100 font-sans">
       {/* 1. LEFT SIDEBAR: Conversation list */}
       <div className={`${selectedConv ? 'hidden md:flex' : 'flex'} w-full md:w-80 lg:w-96 bg-white border-r border-slate-200 flex-col flex-shrink-0 overflow-hidden`}>
         {/* Header */}

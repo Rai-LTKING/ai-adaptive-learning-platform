@@ -5,9 +5,9 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '../lib/auth-context';
-import { BookOpen, Bot, LogOut, ShieldCheck, GraduationCap, LayoutDashboard, Users, MessageSquare, Menu, X, type LucideIcon } from 'lucide-react';
+import { BookOpen, Bot, ChevronDown, LogOut, ShieldCheck, GraduationCap, LayoutDashboard, Users, MessageSquare, Menu, UserRound, X, type LucideIcon } from 'lucide-react';
 import NotificationBell from './NotificationBell';
-import { useDialogA11y } from './ui/Overlay';
+import { useDialogA11y, useEscapeClose } from './ui/Overlay';
 
 interface NavItem {
   href: string;
@@ -39,11 +39,32 @@ function navItems(role: string | undefined, signedIn: boolean): NavItem[] {
   return items;
 }
 
+/** Lối tắt trong menu tài khoản theo vai trò. */
+function accountLinks(role: string | undefined): Pick<NavItem, 'href' | 'label' | 'icon'>[] {
+  const links: Pick<NavItem, 'href' | 'label' | 'icon'>[] = [{ href: '/profile', label: 'Hồ sơ cá nhân', icon: UserRound }];
+  if (role === 'STUDENT') links.push({ href: '/student', label: 'Bảng học tập', icon: GraduationCap });
+  if (role === 'INSTRUCTOR' || role === 'ADMIN') links.push({ href: '/instructor', label: 'Quản lý đào tạo', icon: LayoutDashboard });
+  if (role === 'ADMIN') links.push({ href: '/admin', label: 'Quản trị hệ thống', icon: ShieldCheck });
+  links.push({ href: '/messages', label: 'Tin nhắn', icon: MessageSquare });
+  return links;
+}
+
 export default function Navbar() {
   const pathname = usePathname();
   const { user, logout, isLoading } = useAuth();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+    const [menuOpen, setMenuOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountRef = useRef<HTMLDivElement>(null);
+  useEscapeClose(accountOpen, () => setAccountOpen(false));
+  useEffect(() => {
+    if (!accountOpen) return;
+    const onDown = (event: MouseEvent) => {
+      if (!accountRef.current?.contains(event.target as Node)) setAccountOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [accountOpen]);
   const [mounted, setMounted] = useState(false);
   const logoutPanelRef = useRef<HTMLDivElement>(null);
   const menuPanelRef = useRef<HTMLDivElement>(null);
@@ -52,9 +73,10 @@ export default function Navbar() {
     setMounted(true);
   }, []);
 
-  // Đổi trang thì đóng menu di động.
+    // Đổi trang thì đóng menu di động và menu tài khoản.
   useEffect(() => {
     setMenuOpen(false);
+    setAccountOpen(false);
   }, [pathname]);
 
   useDialogA11y(showLogoutModal, () => setShowLogoutModal(false), logoutPanelRef);
@@ -65,7 +87,8 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
+            <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
+      <div aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-brand-500 via-violet-500 to-amber-400" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
         {/* Logo */}
         <Link href="/" className="flex shrink-0 items-center gap-3 group">
@@ -132,13 +155,17 @@ export default function Navbar() {
               {/* Notification Bell */}
               <NotificationBell />
 
-              {/* Profile Badge Link */}
-              <Link
-                href="/profile"
-                className={`flex min-w-0 items-center gap-2.5 p-1 rounded-2xl hover:bg-slate-100 transition-ui group ${
-                  isActive({ href: '/profile' }) ? 'bg-slate-100 ring-1 ring-slate-200' : ''
+              {/* Menu tài khoản: avatar + tên, mở danh sách lối tắt và đăng xuất */}
+              <div ref={accountRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setAccountOpen((value) => !value)}
+                aria-haspopup="menu"
+                aria-expanded={accountOpen}
+                                className={`flex min-w-0 items-center gap-2.5 p-1 pr-1.5 rounded-2xl hover:bg-slate-100 transition-ui group ${
+                  accountOpen || isActive({ href: '/profile' }) ? 'bg-slate-100 ring-1 ring-slate-200' : ''
                 }`}
-                title="Hồ sơ cá nhân"
+                title="Tài khoản"
               >
                 <img
                   src={user.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.full_name)}`}
@@ -158,19 +185,60 @@ export default function Navbar() {
                         {user.student_code}
                       </span>
                     )}
+                                    </div>
+                </div>
+                <ChevronDown className={`hidden sm:block w-4 h-4 shrink-0 text-slate-400 transition-transform duration-200 ${accountOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {accountOpen && (
+                <div role="menu" aria-label="Tài khoản" className="absolute right-0 top-full z-50 mt-2 w-72 origin-top-right overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-pop animate-pop">
+                  <div className="relative isolate overflow-hidden bg-gradient-to-br from-brand-600 via-indigo-600 to-violet-600 px-4 py-4 text-white">
+                    <div aria-hidden className="absolute inset-0 -z-10 bg-dots bg-dot-grid opacity-10" />
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={user.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.full_name)}`}
+                        alt=""
+                        className="h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-white/40"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold">{user.full_name}</p>
+                        <p className="truncate text-xs text-indigo-100">{user.email}</p>
+                        <p className="mt-1 flex items-center gap-1.5 whitespace-nowrap text-xs">
+                          <span className="rounded-md bg-white/20 px-1.5 py-0.5 font-bold">{ROLE_LABEL[user.role] ?? user.role}</span>
+                          {user.student_code ? <span className="font-mono text-indigo-100">{user.student_code}</span> : null}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="p-1.5">
+                    {accountLinks(user.role).map(({ href, label, icon: Icon }) => (
+                      <Link
+                        key={href}
+                        href={href}
+                        role="menuitem"
+                        onClick={() => setAccountOpen(false)}
+                        className="flex min-h-[40px] items-center gap-3 rounded-xl px-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-brand-700"
+                      >
+                        <Icon className="h-4 w-4 text-slate-400" />
+                        {label}
+                      </Link>
+                    ))}
+                    <div className="my-1 h-px bg-slate-100" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        setShowLogoutModal(true);
+                      }}
+                      className="flex w-full min-h-[40px] items-center gap-3 rounded-xl px-3 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
+                    >
+                      <LogOut className="h-4 w-4" /> Đăng xuất
+                    </button>
                   </div>
                 </div>
-              </Link>
-
-              <button
-                type="button"
-                onClick={() => setShowLogoutModal(true)}
-                title="Đăng xuất"
-                aria-label="Đăng xuất"
-                className="hidden sm:inline-flex p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
+              )}
+              </div>
             </div>
           ) : (
             <div className="hidden sm:flex items-center gap-2">
