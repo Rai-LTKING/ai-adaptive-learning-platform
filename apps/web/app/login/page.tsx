@@ -38,6 +38,13 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
+  // Đăng nhập xong, đang chuyển sang trang của vai trò (nút đổi chữ để không trông như vẫn đang xác thực).
+  const [redirecting, setRedirecting] = useState(false);
+
+  // Tải trước trang chính của 3 vai trò để bấm đăng nhập xong là chuyển ngay, không phải đợi tải trang.
+  React.useEffect(() => {
+    for (const path of ['/admin', '/instructor', '/student']) router.prefetch(path);
+  }, [router]);
 
   // Check if already authenticated -> redirect to dedicated /already-logged-in page
   React.useEffect(() => {
@@ -82,13 +89,8 @@ export default function LoginPage() {
 
       // Đăng nhập thành công -> Điều hướng ngay lập tức dựa trên Role do Backend trả về
       const role = res.role || res.user?.role;
-      if (role === 'ADMIN') {
-        router.replace('/admin');
-      } else if (role === 'INSTRUCTOR') {
-        router.replace('/instructor');
-      } else {
-        router.replace('/student');
-      }
+      setRedirecting(true);
+      router.replace(role === 'ADMIN' ? '/admin' : role === 'INSTRUCTOR' ? '/instructor' : '/student');
     } catch (err: any) {
       setError(err.message || 'Đăng nhập không thành công. Vui lòng kiểm tra lại thông tin.');
       setLoading(false);
@@ -248,7 +250,7 @@ export default function LoginPage() {
               className="w-full mt-2 py-3.5 px-4 bg-gradient-to-r from-brand-600 via-indigo-600 to-indigo-700 hover:from-brand-700 hover:to-indigo-800 text-white font-bold rounded-xl text-sm shadow-lg shadow-brand-500/25 transition-ui flex items-center justify-center gap-2 group disabled:opacity-60"
             >
               {loading ? (
-                <span>Đang xác thực thông tin...</span>
+                <span>{redirecting ? 'Đăng nhập thành công, đang mở trang…' : 'Đang xác thực thông tin...'}</span>
               ) : (
                 <>
                   <span>Đăng Nhập Ngay</span>
