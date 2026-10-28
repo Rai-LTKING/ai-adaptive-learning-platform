@@ -91,12 +91,8 @@ export const authenticateToken = async (
         message: 'Tài khoản không tồn tại hoặc đã bị vô hiệu hóa.'
       });
     }
-    // Phiên đã bị thu hồi (đặt lại mật khẩu, khóa, đổi vai trò): token cũ hết hiệu lực ngay.
-    if (tokenVersionOf(decoded) !== (user.token_version ?? 0)) {
-      return res.status(401).json({ success: false, code: 'SESSION_REVOKED', message: 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.' });
-    }
-
-    // Kiểm tra tài khoản có bị khóa không
+    // Khóa kiểm tra trước thu hồi phiên: khóa tài khoản cũng thu hồi phiên, nhưng người dùng cần thấy lý do khóa
+    // (403 ACCOUNT_LOCKED, cùng thứ tự với analytics-service và collab-service) thay vì "phiên hết hiệu lực".
     if (user.is_locked) {
       return res.status(403).json({
         success: false,
@@ -106,6 +102,11 @@ export const authenticateToken = async (
           : 'Tài khoản của bạn đã bị khóa bởi Quản trị viên hệ thống.',
         lock_reason: user.lock_reason || 'Tài khoản bị tạm khóa bởi Quản trị viên hệ thống.',
       });
+    }
+
+    // Phiên đã bị thu hồi (đặt lại mật khẩu, khóa, đổi vai trò): token cũ hết hiệu lực ngay.
+    if (tokenVersionOf(decoded) !== (user.token_version ?? 0)) {
+      return res.status(401).json({ success: false, code: 'SESSION_REVOKED', message: 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.' });
     }
 
     req.user = user;

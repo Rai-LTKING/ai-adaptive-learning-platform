@@ -1403,15 +1403,7 @@ router.post('/refresh', async (req, res) => {
     if (!user) {
       return res.status(401).json({ success: false, message: 'Tài khoản không hợp lệ.' });
     }
-    if (!matchesVersion(decoded, user.token_version)) {
-      return res.status(401).json({ success: false, code: 'SESSION_REVOKED', message: 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.' });
-    }
-    // Refresh token chỉ dùng được một lần; dùng lại nghĩa là đã lộ → thu hồi mọi phiên.
-    if (!(await claimRefreshToken(decoded))) {
-      await revokeSessions(user.id, 'TOKEN_REUSE');
-      return res.status(401).json({ success: false, code: 'SESSION_REVOKED', message: 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.' });
-    }
-    // Tài khoản bị khóa thì không được gia hạn phiên.
+    // Tài khoản bị khóa thì không được gia hạn phiên (báo lý do khóa trước khi xét phiên đã thu hồi).
     if (user.is_locked) {
       return res.status(403).json({
         success: false,
@@ -1421,6 +1413,14 @@ router.post('/refresh', async (req, res) => {
           : 'Tài khoản của bạn đã bị khóa bởi Quản trị viên hệ thống.',
         lock_reason: user.lock_reason || 'Tài khoản bị tạm khóa bởi Quản trị viên hệ thống.',
       });
+    }
+    if (!matchesVersion(decoded, user.token_version)) {
+      return res.status(401).json({ success: false, code: 'SESSION_REVOKED', message: 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.' });
+    }
+    // Refresh token chỉ dùng được một lần; dùng lại nghĩa là đã lộ → thu hồi mọi phiên.
+    if (!(await claimRefreshToken(decoded))) {
+      await revokeSessions(user.id, 'TOKEN_REUSE');
+      return res.status(401).json({ success: false, code: 'SESSION_REVOKED', message: 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.' });
     }
 
     // Xoay vòng: trả cả refresh token mới (client cũ chỉ đọc accessToken vẫn chạy như trước).
