@@ -38,3 +38,36 @@ Trước: 2026-10-26T22:13:52.018Z · Sau: 2026-10-27T05:29:39.653Z
 | instructorGradingQuizzes | 6 → 1 | 106 → 12 (-89%) | 375263 → 496 (-100%) |
 
 Bundle Android (.hbc): 7852085 → 5873869 byte (-25%)
+
+---
+
+# Đợt đồng bộ web ↔ mobile (G3)
+
+Đo trên `lms_db_test` vừa seed + dữ liệu học kỳ mẫu, cùng điều kiện cho cả hai lần: trước G3 `docs/perf/before-g3.json`, sau G3 `docs/perf/after-g3.json`. Bảng đầy đủ từng endpoint: `docs/perf/comparison-g3.md`.
+
+**API.** G3 chủ yếu tối ưu phía client nên số câu SQL và byte truyền của từng endpoint không đổi; thời gian giảm 6–50% ở đa số endpoint nhưng phần lớn nằm trong nhiễu đo (trung vị 3 lần). `studentHome` 2951 → 1624 ms chủ yếu do ai-service đã khởi động sẵn.
+
+**Màn hình web** (cùng lần đo sau G3; "trước" là cách gọi cũ vẫn còn chạy được):
+
+| Màn hình | Request | ms | Byte truyền |
+|---|---|---|---|
+| Thư viện đề — cách cũ (my-created + chi tiết từng khóa) | 4 | 78 | 8 568 |
+| Thư viện đề — endpoint gộp `my-quizzes` | 2 | 26 | 1 850 |
+| Dashboard giảng viên (khóa, danh mục, hàng đợi chấm, chuông) | 4 | 45 | 3 152 |
+| Trang khóa học (sinh viên) | 4 | 100 | 2 419 |
+
+Số request của thư viện đề cũ tăng theo số khóa (1 + N); bản mới luôn là 2.
+
+**Bundle web** (`next build`, First Load JS):
+
+| Trang | Trước | Sau |
+|---|---|---|
+| `/courses/[id]` | 383 kB | 169 kB (−56%) |
+| `/student` | 271 kB | 154 kB (−43%) |
+| `/admin` | 235 kB | 138 kB (−41%) |
+| `/courses/[id]/learn` | 199 kB | 205 kB (+3%, runtime next/image dùng chung) |
+| `/instructor` | 203 kB | 210 kB (+3%, như trên) |
+
+**Thay cho polling:** trang kết quả quiz và modal chấm bài nhận `quiz:graded` qua socket; poll 3–5 s trước đây thành dự phòng 15 s và dừng khi tab ẩn. Dữ liệu dùng chung giữa các trang (TanStack Query) không tải lại trong thời gian còn "tươi" (danh mục 10 phút, khóa đang dạy 2 phút).
+
+**Kiểm chứng:** `npm run e2e:mobile` 45/45 PASS (`docs/perf/e2e-mobile.md`), `node scripts/e2e-web-smoke.mjs` 17/17 trang PASS, HTML các trang Next.js trả 200 (`docs/perf/e2e-web.md`), `npm run test:routes` 23/23.

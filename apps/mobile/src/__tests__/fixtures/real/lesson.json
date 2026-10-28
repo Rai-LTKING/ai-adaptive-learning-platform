@@ -1,61 +1,25 @@
 {
-  "id": "48c5f914-fdbf-4388-8022-33c990fc112a",
-  "course_id": "ea3a3e25-c4ad-4aa1-b62f-8c9c42b71714",
-  "title": "Tổng quan Kiến trúc Microservices",
-  "content": "Nội dung chi tiết bài học \"Tổng quan Kiến trúc Microservices\" của môn Kiến Trúc Microservices & Cloud-Native Systems.",
+  "id": "04585b99-9e6d-4309-b09b-87ca7564dcb5",
+  "course_id": "96cb1083-21a4-4788-aa9e-2caff3e12f7a",
+  "title": "Nhập môn Machine Learning trong Giáo dục",
+  "content": "Nội dung chi tiết bài học \"Nhập môn Machine Learning trong Giáo dục\" của môn Trí Tuệ Nhân Tạo, RAG &amp; Học Tập Thích Ứng.",
   "video_url": null,
   "order_index": 1,
   "is_preview": true,
-  "summary": "Tóm tắt: Tổng quan Kiến trúc Microservices.",
+  "summary": "Tóm tắt: Nhập môn Machine Learning trong Giáo dục.",
   "summary_source": null,
   "summary_updated_at": null,
   "summary_source_hash": null,
-  "created_at": "2026-10-26T22:08:32.264Z",
+  "created_at": "2026-10-28T01:25:20.541Z",
   "course": {
-    "id": "ea3a3e25-c4ad-4aa1-b62f-8c9c42b71714",
-    "title": "Kiến Trúc Microservices & Cloud-Native Systems",
-    "instructor_id": "cc77ee93-728e-41ee-840b-f229f8d27b64"
+    "id": "96cb1083-21a4-4788-aa9e-2caff3e12f7a",
+    "title": "Trí Tuệ Nhân Tạo, RAG & Học Tập Thích Ứng",
+    "instructor_id": "159010dd-49dd-4947-b1e5-6334883162cd"
   },
   "materials": [],
-  "quizzes": [
-    {
-      "id": "23c52511-598d-406a-967b-32273c478f69",
-      "course_id": "ea3a3e25-c4ad-4aa1-b62f-8c9c42b71714",
-      "lesson_id": "48c5f914-fdbf-4388-8022-33c990fc112a",
-      "title": "Quiz Kiểm Tra - Microservices",
-      "time_limit": 20,
-      "pass_percentage": 60,
-      "is_ai_generated": false,
-      "quiz_type": "REGULAR",
-      "shuffle_options": false,
-      "shuffle_questions": false,
-      "question_limit": null,
-      "result_visibility": "FULL_REVIEW",
-      "grades_released_at": null,
-      "allow_retake": true,
-      "max_attempts": 0,
-      "max_tab_switches": 0,
-      "start_date": null,
-      "due_date": "2026-10-15T00:00:00.000Z",
-      "status": "DRAFT",
-      "current_version": 0,
-      "total_points": 0,
-      "created_at": "2026-10-26T22:08:32.321Z",
-      "updated_at": "2026-10-26T22:08:32.321Z",
-      "_count": {
-        "questions": 3
-      }
-    }
-  ],
-  "completions": [
-    {
-      "id": "351904de-3562-482c-8ddf-b9b228ffb26d",
-      "user_id": "3fdcb125-2aea-40dc-a630-d171ef1aafcd",
-      "lesson_id": "48c5f914-fdbf-4388-8022-33c990fc112a",
-      "completed_at": "2026-10-26T22:08:32.929Z"
-    }
-  ],
+  "quizzes": [],
+  "completions": [],
   "topics": [],
-  "isCompleted": true,
+  "isCompleted": false,
   "video_progress": null
 }

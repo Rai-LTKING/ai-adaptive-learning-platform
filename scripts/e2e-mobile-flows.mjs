@@ -336,7 +336,10 @@ async function adminFlow(ctx) {
     } finally {
       await ok('PUT', 'lms', `/api/auth/users/${id}/unlock`, ctx.admin.token);
     }
-    expect((await api('GET', 'lms', '/api/auth/me', victim.token)).status === 200, 'mở khóa chưa có hiệu lực');
+    // Khóa đã thu hồi phiên cũ: mở khóa xong phải đăng nhập lại.
+    expect((await api('GET', 'lms', '/api/auth/me', victim.token)).status === 401, 'token cũ dùng lại được sau khi mở khóa');
+    const again = await login('23110010', 'Sinhvien@123456');
+    expect((await api('GET', 'lms', '/api/auth/me', again.token)).status === 200, 'mở khóa chưa có hiệu lực');
   });
   await step(role, 'danh mục khóa nháp + khóa riêng tư', async () => {
     await ok('GET', 'lms', '/api/courses?status=DRAFT', ctx.admin.token);
@@ -386,6 +389,99 @@ async function securityFlow(ctx) {
   });
 }
 
+/** Các lỗ đã vá ở đợt bảo mật (C1–C4, H1–H8) và phần G3, kiểm tra trên stack thật. */
+async function hardeningFlow(ctx) {
+  const role = 'Bảo mật (vá)';
+  await step(role, 'download proxy: cần đăng nhập, từ chối host lạ', async () => {
+    const target = encodeURIComponent('http://169.254.169.254/latest/meta-data/');
+    expect((await api('GET', 'lms', `/api/upload/download?url=${target}`)).status === 401, 'khách gọi được proxy');
+    const r = await api('GET', 'lms', `/api/upload/download?url=${target}`, ctx.student.token);
+    expect(r.status === 400 && r.json.code === 'DOWNLOAD_URL_NOT_ALLOWED', `${r.status} ${JSON.stringify(r.json).slice(0, 120)}`);
+  });
+  await step(role, 'IDOR: giảng viên khác khóa nhận 403', async () => {
+    const other = await login('triettran@lms.edu.vn', 'Giangvien@123456');
+    const foreignCourse = ctx.courseIds.find((id) => id);
+    const assignments = await api('GET', 'lms', `/api/courses/${foreignCourse}/assignments`, other.token);
+    const transcript = await api('GET', 'lms', `/api/grades/student/academic-transcript?student_id=${ctx.student.user.id}`, other.token);
+    const owns = (await ok('GET', 'lms', '/api/courses/instructor/my-created', other.token)).courses.some((c) => c.id === foreignCourse);
+    if (owns) return 'SKIP giảng viên thử là chủ khóa';
+    expect(assignments.status === 403, `bài tập khóa khác → ${assignments.status}`);
+    expect(transcript.status === 403, `bảng điểm SV không dạy → ${transcript.status}`);
+  });
+  await step(role, 'đăng nhập sai liên tục → 429 kèm Retry-After', async () => {
+    const identifier = `e2e-ratelimit-${Date.now()}@example.com`;
+    let last;
+    for (let i = 0; i < 7; i += 1) {
+      last = await fetch(`${BASES.lms}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier, password: 'sai-mat-khau' }) });
+      if (last.status === 429) break;
+    }
+    expect(last.status === 429, `lần cuối ${last.status}`);
+    expect(Number(last.headers.get('retry-after')) > 0, 'thiếu Retry-After');
+  });
+  await step(role, 'admin đặt lại mật khẩu → phiên cũ bị thu hồi (REST + socket)', async () => {
+    const victim = await login('22692278', 'Sinhvien@123456').catch(() => null);
+    if (!victim) return 'SKIP tài khoản 22692278 đã đổi mật khẩu ở lần chạy trước';
+    expect((await api('GET', 'lms', '/api/auth/me', victim.token)).status === 200, 'phiên mới chưa dùng được');
+    const s = socketFor(victim.token);
+    await connected(s);
+    const revoked = waitFor(s, 'session_revoked');
+    await ok('POST', 'lms', `/api/auth/admin/students/${victim.user.id}/reset-password`, ctx.admin.token);
+    await revoked.finally(() => s.close());
+    expect((await api('GET', 'lms', '/api/auth/me', victim.token)).status === 401, 'access token cũ vẫn dùng được');
+    const refresh = await request('POST', `${BASES.lms}/api/auth/refresh`, { body: { refreshToken: victim.refreshToken } });
+    expect(refresh.status === 401, `refresh token cũ → ${refresh.status}`);
+  });
+  await step(role, 'người ngoài nhóm không mở được workspace', async () => {
+    const stranger = await login('23110020', 'Sinhvien@123456');
+    const workspaces = await ok('GET', 'collab', '/api/workspaces', ctx.student.token);
+    const mine = new Set((await ok('GET', 'collab', '/api/workspaces', stranger.token)).map((w) => w.id));
+    const target = workspaces.find((w) => !mine.has(w.id));
+    if (!target) return 'SKIP người dùng thử ở mọi nhóm';
+    const r = await api('GET', 'collab', `/api/workspaces/${target.id}`, stranger.token);
+    expect(r.status === 403 || r.status === 404, `${r.status}`);
+  });
+  await step(role, 'upload: .exe đổi đuôi .pdf bị từ chối theo chữ ký tệp', async () => {
+    const exe = new Uint8Array(256);
+    exe.set([0x4d, 0x5a]);
+    const form = new FormData();
+    form.append('file', new Blob([exe], { type: 'application/pdf' }), 'bai-nop.pdf');
+    const res = await fetch(`${BASES.lms}/api/upload`, { method: 'POST', headers: { Authorization: `Bearer ${ctx.student.token}` }, body: form });
+    const body = await res.json();
+    expect(res.status === 400 && body.code === 'UPLOAD_TYPE_REJECTED', `${res.status} ${JSON.stringify(body).slice(0, 120)}`);
+  });
+  await step(role, 'CORS + header bảo mật ở 4 service', async () => {
+    for (const [svc, p] of [['lms', '/api/health'], ['collab', '/health'], ['analytics', '/health'], ['ai', '/health']]) {
+      const evil = await fetch(`${BASES[svc]}${p}`, { headers: { Origin: 'https://evil.example' } });
+      expect(!evil.headers.get('access-control-allow-origin'), `${svc} cho origin lạ`);
+      expect(evil.headers.get('x-content-type-options') === 'nosniff', `${svc} thiếu nosniff`);
+      const local = await fetch(`${BASES[svc]}${p}`, { headers: { Origin: 'http://localhost:3000' } });
+      expect(local.headers.get('access-control-allow-origin') === 'http://localhost:3000', `${svc} chặn localhost`);
+    }
+  });
+  await step(role, 'nộp quiz → SV nhận quiz:graded qua socket', async () => {
+    const s = socketFor(ctx.student.token);
+    await connected(s);
+    try {
+      for (const courseId of ctx.courseIds) {
+        const d = await ok('GET', 'lms', `/api/courses/${courseId}`, ctx.student.token);
+        for (const quiz of d.course.quizzes ?? []) {
+          const started = await api('POST', 'lms', `/api/quizzes/${quiz.id}/attempts/start`, ctx.student.token);
+          if (started.status >= 300) continue;
+          const { attempt } = data(started);
+          const graded = waitFor(s, 'quiz:graded', (p) => p?.attempt_id === attempt.id);
+          await ok('POST', 'lms', `/api/quizzes/attempts/${attempt.id}/submit`, ctx.student.token, { answers: [] });
+          const payload = await graded;
+          expect(!('score' in payload), 'payload lộ điểm');
+          return `${payload.status}`;
+        }
+      }
+      return 'SKIP không còn quiz nào làm được (hết lượt)';
+    } finally {
+      s.close();
+    }
+  });
+}
+
 async function workspacesFixture(ctx) {
   await step('SV 22692271', 'danh sách nhóm (fixture shape thật)', async () => {
     const list = await ok('GET', 'collab', '/api/workspaces', ctx.student.token);
@@ -411,6 +507,7 @@ async function main() {
   await instructorFlow(ctx);
   await adminFlow(ctx);
   await securityFlow(ctx);
+  await hardeningFlow(ctx);
   await workspacesFixture(ctx);
   ctx.studentSocket?.close();
   const failed = report();

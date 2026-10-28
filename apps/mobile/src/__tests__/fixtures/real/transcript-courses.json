@@ -1,23 +1,23 @@
 [
   {
-    "enrollment_id": "829834b8-8875-440a-a0f1-8b7e3b8ca6b2",
-    "course_id": "8585a776-af81-42c1-acd6-03448faa8b50",
+    "enrollment_id": "be409f70-399e-4fde-a196-71a2be9a80fb",
+    "course_id": "96cb1083-21a4-4788-aa9e-2caff3e12f7a",
     "title": "Trí Tuệ Nhân Tạo, RAG & Học Tập Thích Ứng",
     "course_title": "Trí Tuệ Nhân Tạo, RAG & Học Tập Thích Ứng",
     "code": "AI4012",
     "course_code": "AI4012",
     "thumbnail_url": "https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=600&auto=format&fit=crop&q=80",
     "instructor": {
-      "id": "cc77ee93-728e-41ee-840b-f229f8d27b64",
+      "id": "159010dd-49dd-4947-b1e5-6334883162cd",
       "full_name": "TS. Nguyễn Văn Giảng",
       "academic_title": "Tiến sĩ",
       "email": "giangvien@lms.edu.vn"
     },
     "instructor_name": "TS. Nguyễn Văn Giảng",
     "credits": 3,
-    "progress_percentage": 33,
+    "progress_percentage": 50,
     "status": "ACTIVE",
-    "enrolled_at": "2026-10-26T22:08:32.872Z",
+    "enrolled_at": "2026-10-28T01:25:20.643Z",
     "regular_score": null,
     "midterm_score": null,
     "final_score": null,
@@ -42,7 +42,7 @@
     },
     "assessments": [
       {
-        "id": "248b896c-d1a8-49ca-bab7-ec361e883a36",
+        "id": "5e33946f-8ecd-43b5-ab46-ae813c526961",
         "title": "Quiz Kiểm Tra - AI & RAG",
         "type": "QUIZ",
         "max_score": 10,
@@ -51,7 +51,7 @@
         "hidden": false
       },
       {
-        "id": "ebecb1c0-825c-4a33-9f2b-943627b9e3f5",
+        "id": "900c9425-d70d-4fe5-9c68-f2c3f85c6f47",
         "title": "Bài tập lớn - AI & RAG",
         "type": "ASSIGNMENT",
         "max_score": 10,
@@ -62,24 +62,24 @@
     ]
   },
   {
-    "enrollment_id": "2be10076-a917-42c2-be8d-d355adab838e",
-    "course_id": "ea3a3e25-c4ad-4aa1-b62f-8c9c42b71714",
+    "enrollment_id": "fab6bc65-1437-4ec4-8b65-63ced20c80b0",
+    "course_id": "749d13b4-5878-4f07-9156-e1a1adb55db2",
     "title": "Kiến Trúc Microservices & Cloud-Native Systems",
     "course_title": "Kiến Trúc Microservices & Cloud-Native Systems",
     "code": "INT3306",
     "course_code": "INT3306",
     "thumbnail_url": "https://images.unsplash.com/photo-1667372393119-3d4c48d07fc9?w=600&auto=format&fit=crop&q=80",
     "instructor": {
-      "id": "cc77ee93-728e-41ee-840b-f229f8d27b64",
+      "id": "159010dd-49dd-4947-b1e5-6334883162cd",
       "full_name": "TS. Nguyễn Văn Giảng",
       "academic_title": "Tiến sĩ",
       "email": "giangvien@lms.edu.vn"
     },
     "instructor_name": "TS. Nguyễn Văn Giảng",
     "credits": 3,
-    "progress_percentage": 75,
+    "progress_percentage": 66,
     "status": "ACTIVE",
-    "enrolled_at": "2026-10-26T22:08:32.872Z",
+    "enrolled_at": "2026-10-28T01:25:20.642Z",
     "regular_score": 9,
     "midterm_score": null,
     "final_score": null,
@@ -104,7 +104,7 @@
     },
     "assessments": [
       {
-        "id": "e2f5fe9f-adbb-4a65-a0c2-b9c6bedc4c1a",
+        "id": "70dcc903-67e2-4c38-bb66-b2a11c414b3b",
         "title": "Quiz Kiểm Tra - Microservices",
         "type": "QUIZ",
         "max_score": 10,
@@ -113,7 +113,7 @@
         "hidden": false
       },
       {
-        "id": "3bc97361-5d4c-4ee3-8f44-f340292d8bc3",
+        "id": "ffc1384a-0eb4-43de-a402-f8152ee6912e",
         "title": "Bài tập lớn - Microservices",
         "type": "ASSIGNMENT",
         "max_score": 10,

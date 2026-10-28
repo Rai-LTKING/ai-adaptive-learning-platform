@@ -25,6 +25,7 @@ const arg = (name, fallback) => {
 };
 const OUT = arg('--out', 'docs/perf/baseline.json');
 const COMPARE = arg('--compare', null);
+const MD = arg('--md', 'docs/perf/comparison.md');
 const RUNS = Number(arg('--runs', '3'));
 
 export const BASES = {
@@ -154,6 +155,30 @@ const SCREENS = {
     ['analytics', '/api/analytics/me/daily?days=14', st.token],
     ['lms', '/api/notifications/unread-count', st.token],
   ],
+  // Web: trang khóa học của sinh viên (app/courses/[id]/page.tsx).
+  webCoursePage: (st) => [
+    ['lms', `/api/courses/${st.courseIds[0]}`, st.token],
+    ['lms', `/api/enrollments/${st.courseIds[0]}/status`, st.token],
+    ['lms', `/api/courses/${st.courseIds[0]}/assignments`, st.token],
+    ['lms', '/api/notifications/unread-count', st.token],
+  ],
+  // Web: dashboard giảng viên (app/instructor/page.tsx).
+  webInstructorDashboard: (ins) => [
+    ['lms', '/api/courses/instructor/my-created', ins.token],
+    ['lms', '/api/categories', ins.token],
+    ['lms', '/api/grading/queue', ins.token],
+    ['lms', '/api/notifications/unread-count', ins.token],
+  ],
+  // Web: thư viện đề — cách cũ gọi chi tiết từng khóa để lấy tên quiz (giữ để so sánh trong cùng lần đo).
+  webQuizLibraryBefore: (ins) => [
+    ['lms', '/api/courses/instructor/my-created', ins.token],
+    ...ins.courses.map((course) => ['lms', `/api/courses/${course.id}`, ins.token]),
+  ],
+  // Web: thư viện đề hiện tại — danh sách khóa + endpoint gộp quiz.
+  webQuizLibrary: (ins) => [
+    ['lms', '/api/courses/instructor/my-created', ins.token],
+    ['lms', '/api/courses/instructor/my-quizzes', ins.token],
+  ],
 };
 
 async function main() {
@@ -229,6 +254,10 @@ async function main() {
   await screen(results.screens, 'studentHome', SCREENS.studentHome(st));
   await screen(results.screens, 'instructorHome', SCREENS.instructorHome(ins));
   await screen(results.screens, 'instructorGradingQuizzes', SCREENS.instructorGradingQuizzes(ins));
+  await screen(results.screens, 'webCoursePage', SCREENS.webCoursePage(st));
+  await screen(results.screens, 'webInstructorDashboard', SCREENS.webInstructorDashboard(ins));
+  await screen(results.screens, 'webQuizLibraryBefore', SCREENS.webQuizLibraryBefore(ins));
+  await screen(results.screens, 'webQuizLibrary', SCREENS.webQuizLibrary(ins));
 
   if (process.argv.includes('--bundle')) {
     results.bundle = bundleSize();
@@ -246,7 +275,7 @@ function pct(before, after) {
   return `${Math.round(((after - before) / before) * 100)}%`;
 }
 
-/** Bảng so sánh trước/sau (in ra + ghi docs/perf/comparison.md). */
+/** Bảng so sánh trước/sau (in ra + ghi `--md`, mặc định docs/perf/comparison.md). */
 function compare(base, now) {
   const rows = ['| Endpoint | ms trước → sau | SQL trước → sau | Byte truyền trước → sau |', '|---|---|---|---|'];
   for (const [key, b] of Object.entries(base.endpoints)) {
@@ -262,7 +291,7 @@ function compare(base, now) {
   }
   if (base.bundle?.bytes && now.bundle?.bytes) rows.push('', `Bundle Android (.hbc): ${base.bundle.bytes} → ${now.bundle.bytes} byte (${pct(base.bundle.bytes, now.bundle.bytes)})`);
   const md = `# So sánh hiệu năng API mobile\n\nTrước: ${base.meta.at} · Sau: ${now.meta.at}\n\n${rows.join('\n')}\n`;
-  writeFileSync(path.join(ROOT, 'docs/perf/comparison.md'), md);
+  writeFileSync(path.join(ROOT, MD), md);
   console.log(`\n${md}`);
 }
 
