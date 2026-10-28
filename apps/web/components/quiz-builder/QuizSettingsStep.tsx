@@ -60,7 +60,9 @@ interface Props {
 export default function QuizSettingsStep({ settings, updateSettings, isLocked, courseLessons, isPublished, quizId, gradesReleasedAt, onReleaseGrades, questionCount, totalPoints, onContinue }: Props) {
   const lesson = courseLessons.find((item) => item.id === settings.lessonId);
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] items-start">
+    // Hai cột cân bằng (tóm tắt đã nằm trên thanh điều khiển của trình soạn): trái = thông tin & thời gian,
+    // phải = lượt làm, giám sát, kết quả — bớt cuộn so với 5 thẻ xếp dọc.
+    <div className="grid gap-6 xl:grid-cols-2 items-start animate-fade-up">
       <div className="space-y-6 min-w-0">
         <Card className="p-6 space-y-5">
           <CardHeader icon={FileText} title="Thông tin chung"  />
@@ -93,7 +95,9 @@ export default function QuizSettingsStep({ settings, updateSettings, isLocked, c
             </Field>
           </div>
         </Card>
+      </div>
 
+      <div className="space-y-6 min-w-0">
         <Card className="p-6 space-y-5">
           <CardHeader icon={Repeat} tone="violet" title="Lượt làm & cách ra đề"  />
           <div className="grid gap-3 md:grid-cols-2">
@@ -134,30 +138,6 @@ export default function QuizSettingsStep({ settings, updateSettings, isLocked, c
         </Card>
       </div>
 
-      <aside className="lg:sticky lg:top-40 space-y-4">
-        <Card className="p-5 space-y-4" as="div">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2"><ListChecks className="w-4 h-4 text-brand-600" /> Tóm tắt quiz</h3>
-            {isLocked && <Badge tone="amber"><Lock className="w-3 h-3" /> Đã khóa</Badge>}
-          </div>
-          <p className={`text-sm font-bold leading-snug ${settings.title.trim() ? 'text-slate-900' : 'text-slate-500 italic font-semibold'}`}>{settings.title.trim() || 'Chưa có tiêu đề'}</p>
-          <div className="grid grid-cols-2 gap-2.5">
-            <StatTile label="Loại" value={quizTypeLabel(settings.quizType)} tone="brand" />
-            <StatTile label="Thời gian" value={`${settings.timeLimit || 0} phút`} />
-            <StatTile label="Điểm đạt" value={`${settings.passPercentage}%`} />
-            <StatTile label="Lượt làm" value={!settings.allowRetake ? '1' : settings.maxAttempts > 0 ? String(settings.maxAttempts) : '∞'} />
-            <StatTile label="Câu hỏi" value={settings.questionLimit ? `${settings.questionLimit}/${questionCount}` : questionCount} />
-            <StatTile label="Tổng điểm" value={formatPoints(totalPoints)} />
-          </div>
-          <dl className="space-y-2 text-xs border-t border-slate-100 pt-4">
-            <SummaryRow label="Bài học" value={lesson ? lesson.title : 'Chung của khóa học'} />
-            <SummaryRow label="Mở từ" value={formatDateTime(settings.startDate) || 'Ngay khi phát hành'} />
-            <SummaryRow label="Đóng lúc" value={formatDateTime(settings.dueDate) || 'Không giới hạn'} />
-            <SummaryRow label="Kết quả" value={RESULT_CHOICES.find((choice) => choice.value === settings.resultVisibility)?.title || ''} />
-          </dl>
-          <button type="button" onClick={onContinue} className={`${btnPrimary} w-full`}>Tiếp tục: Soạn câu hỏi</button>
-        </Card>
-      </aside>
     </div>
   );
 }

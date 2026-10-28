@@ -5,7 +5,7 @@ import { useModal } from '../lib/modal-context';
 import { fromLocalInput, toLocalInput } from '../lib/datetime';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, AlertTriangle, ArrowLeft, ArrowRight, BookCopy, Check, CheckCircle2, CloudOff, Loader2, Save, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, ArrowLeft, ArrowRight, BookCopy, Check, CheckCircle2, CloudOff, ListOrdered, Loader2, Repeat, Rocket, Save, Target, Timer, Trophy, X } from 'lucide-react';
 import { ApiError, fetchApi, parseQuizFileApi } from '../lib/api';
 import { validateQuizBuilderStep } from '../lib/quiz-builder-validation';
 import { createEmptyQuestion, createQuizOptionId, hasQuestionContent, mergePersistedQuestionIdentities, normalizeQuestionDraft, QuestionDraft, serializeAnswerCorrectionState, serializeQuestionDraft } from '../lib/quiz-types';
@@ -322,15 +322,24 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
   if (loading) return <div className="flex-1 grid place-items-center py-32" role="status" aria-label="Đang tải"><Loader2 className="w-8 h-8 animate-spin text-brand-600" /></div>;
 
   const heading = creationMode || !initialQuizId ? 'Tạo quiz mới' : 'Chỉnh sửa quiz';
+  const attemptsLabel = !settings.allowRetake ? '1 lượt' : settings.maxAttempts > 0 ? `${settings.maxAttempts} lượt` : 'Không giới hạn lượt';
+  const summary = [
+    { icon: Timer, text: `${settings.timeLimit || 0} phút` },
+    { icon: ListOrdered, text: `${meaningfulQuestions.length} câu` },
+    { icon: Trophy, text: `${formatPoints(totalPoints)} điểm` },
+    { icon: Target, text: `Đạt ${settings.passPercentage}%` },
+    { icon: Repeat, text: attemptsLabel },
+  ];
 
   return <div className="flex-1 text-slate-900">
-    <div className="md:sticky md:top-16 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+    {/* Thanh điều khiển duy nhất: tiêu đề + lưu (hàng 1), các bước + tóm tắt + hành động chính (hàng 2) */}
+    <div className="md:sticky md:top-16 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-md shadow-xs">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-2 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <Link href={`/courses/${courseId}?tab=quizzes`} aria-label="Quay lại khóa học" title="Quay lại khóa học" className="w-10 h-10 shrink-0 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 grid place-items-center text-slate-600"><ArrowLeft className="w-4 h-4" /></Link>
+          <Link href={`/courses/${courseId}?tab=quizzes`} aria-label="Quay lại khóa học" title="Quay lại khóa học" className="group w-10 h-10 shrink-0 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 grid place-items-center text-slate-600"><ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" /></Link>
           <div className="min-w-0">
             <div className="flex items-center gap-2 min-w-0">
-              <h1 className="text-base font-bold text-slate-900 truncate">{settings.title.trim() || heading}</h1>
+              <h1 className="text-base sm:text-lg font-bold text-slate-900 truncate">{settings.title.trim() || heading}</h1>
               <Badge tone={isPublished ? 'emerald' : status === 'CLOSED' ? 'slate' : 'amber'}>{isPublished ? 'Đã phát hành' : status === 'CLOSED' ? 'Đã đóng' : 'Bản nháp'}</Badge>
             </div>
             {isPublished ? <p className="text-xs text-slate-500 truncate">Sửa nội dung sẽ tạo phiên bản mới</p> : null}
@@ -338,35 +347,58 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
         </div>
         <div className="flex items-center gap-2">
           <SaveIndicator state={saveState} hasQuiz={Boolean(quizId)} lastSavedAt={lastSavedAt} />
-          <button type="button" disabled={saveState === 'saving'} onClick={() => void openTemplateDialog()} className={`${btnSecondary} hidden sm:inline-flex`}><BookCopy className="w-4 h-4" /> Lưu vào ngân hàng</button>
+          <button type="button" disabled={saveState === 'saving'} onClick={() => void openTemplateDialog()} className={`${btnSecondary} hidden lg:inline-flex`}><BookCopy className="w-4 h-4" /> Lưu vào ngân hàng</button>
           <button type="button" disabled={saveState === 'saving'} onClick={() => void saveDraft(true)} className={btnDark}><Save className="w-4 h-4" /> Lưu</button>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-3 flex flex-wrap items-center gap-3">
+        <nav aria-label="Các bước tạo quiz">
+          <ol className="flex items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1">
+            {STEPS.map((item, index) => {
+              const number = index + 1;
+              const active = step === number;
+              const done = !active && stepDone[index] && number < 3;
+              return (
+                <li key={item.title}>
+                  <button
+                    type="button"
+                    onClick={() => goToStep(number)}
+                    aria-current={active ? 'step' : undefined}
+                    className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold transition-ui ${active ? 'bg-white text-brand-700 shadow-sm ring-1 ring-brand-200' : 'text-slate-600 hover:bg-white/70'}`}
+                  >
+                    <span className={`grid h-5 w-5 place-items-center rounded-full text-xs ${active ? 'bg-brand-600 text-white' : done ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-600'}`}>{done ? <Check className="h-3 w-3" /> : number}</span>
+                    {item.title}
+                    {number === 2 && meaningfulQuestions.length > 0 ? <span className="rounded-full bg-slate-200/70 px-1.5 text-xs text-slate-600 tabular-nums">{meaningfulQuestions.length}</span> : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+
+        <ul className="hidden md:flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500" aria-label="Tóm tắt quiz">
+          {summary.map(({ icon: Icon, text }) => (
+            <li key={text} className="inline-flex items-center gap-1 whitespace-nowrap"><Icon className="h-3.5 w-3.5 text-slate-400" />{text}</li>
+          ))}
+        </ul>
+
+        <div className="ml-auto flex items-center gap-2">
+          {step > 1 && <button type="button" onClick={() => goToStep(step - 1)} className={`${btnSecondary} py-2`}><ArrowLeft className="w-4 h-4" /> <span className="hidden sm:inline">{STEPS[step - 2].title}</span></button>}
+          {step < 3 ? (
+            <button type="button" onClick={() => goToStep(step + 1)} className={`${btnPrimary} py-2`}>Tiếp: {STEPS[step].title} <ArrowRight className="w-4 h-4" /></button>
+          ) : isPublished ? (
+            <button type="button" disabled={saveState === 'saving'} onClick={() => void savePublishedVersion()} className={`${btnPrimary} py-2`}><Save className="w-4 h-4" /> Lưu phiên bản mới</button>
+          ) : (
+            <button type="button" disabled={publishing || reviewIssues.length > 0} onClick={() => void publish()} title={reviewIssues.length ? 'Còn mục cần sửa trước khi phát hành' : undefined} className={`${btnPrimary} py-2 bg-gradient-to-r from-brand-600 to-violet-600 shadow-glow-brand`}>
+              {publishing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Rocket className="w-4 h-4" />} Phát hành
+            </button>
+          )}
         </div>
       </div>
     </div>
 
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      <nav aria-label="Các bước tạo quiz">
-        <ol className="grid grid-cols-3 gap-2">
-          {STEPS.map((item, index) => {
-            const number = index + 1;
-            const active = step === number;
-            const done = !active && stepDone[index] && number < 3;
-            const description = number === 2 ? `${meaningfulQuestions.length} câu · ${formatPoints(totalPoints)} điểm` : '';
-            return (
-              <li key={item.title}>
-                <button type="button" onClick={() => goToStep(number)} aria-current={active ? 'step' : undefined} className={`w-full h-full flex flex-col sm:flex-row items-center sm:items-center gap-1.5 sm:gap-3 rounded-2xl border px-2 py-2.5 sm:px-4 sm:py-3 text-center sm:text-left transition-bar ${active ? 'border-brand-300 bg-white ring-2 ring-brand-500/15 shadow-sm' : 'border-slate-200/80 bg-white/70 hover:bg-white'}`}>
-                  <span className={`w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl grid place-items-center text-sm font-bold ${active ? 'bg-brand-600 text-white shadow-md shadow-brand-500/20' : done ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500'}`}>{done ? <Check className="w-4 h-4" /> : number}</span>
-                  <span className="min-w-0 w-full sm:w-auto">
-                    <span className={`block text-xs leading-tight font-bold ${active ? 'text-brand-700' : 'text-slate-800'}`}>{item.title}</span>
-                    <span className="hidden sm:block text-xs text-slate-500 truncate">{description}</span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
-
       {stepIssues.length > 0 && <Notice tone="amber" icon={AlertTriangle} role="alert" title="Cần sửa trước khi tiếp tục"><ul className="list-disc pl-4 space-y-0.5">{stepIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul></Notice>}
       {saveState === 'error' && saveMessage && <Notice tone="rose" icon={AlertCircle} role="alert">{saveMessage}</Notice>}
       {importNotice && <div className="relative"><Notice tone="emerald" icon={CheckCircle2} role="status">{importNotice}</Notice><button type="button" onClick={() => setImportNotice('')} aria-label="Đóng thông báo" className="absolute right-3 top-3 text-emerald-700/70 hover:text-emerald-900"><X className="w-4 h-4" /></button></div>}
@@ -421,11 +453,6 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
         onTaxonomyChanged={loadTaxonomy}
       />}
 
-      <div className="flex items-center justify-between gap-3 border-t border-slate-200/80 pt-5">
-        <button type="button" disabled={step === 1} onClick={() => goToStep(Math.max(1, step - 1))} className={btnSecondary}><ArrowLeft className="w-4 h-4" /> Quay lại</button>
-        <span className="text-xs font-semibold text-slate-500">Bước {step}/3</span>
-        {step < 3 ? <button type="button" onClick={() => goToStep(step + 1)} className={btnPrimary}>{STEPS[step].title} <ArrowRight className="w-4 h-4" /></button> : <span className="w-24" />}
-      </div>
     </div>
 
     <input ref={fileRef} type="file" accept=".docx,.txt,.csv,.json" className="hidden" onChange={(event) => void importFile(event.target.files?.[0])} />

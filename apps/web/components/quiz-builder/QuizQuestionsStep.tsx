@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { BookCopy, Eye, FileUp, Library, ListOrdered, Loader2, PenLine, Plus, RotateCcw, Sparkles } from 'lucide-react';
+
 import { validateQuizQuestions } from '../../lib/quiz-builder-validation';
 import { createEmptyQuestion, QuestionDraft } from '../../lib/quiz-types';
 import QuestionContentRenderer from '../QuestionContentRenderer';
@@ -105,10 +106,26 @@ function EditorWorkspace({ questions, selectedIndex, onSelect, onAdd, onUpdate, 
   const previewKey = `${current.client_key}:${current.type}`;
 
   useEffect(() => { onPreviewChange({}); }, [previewKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Màn < 1536px: soạn và xem trước dùng chung chỗ (nút chuyển); màn rất rộng: cột xem trước cố định bên phải.
+  const [showPreview, setShowPreview] = useState(false);
+
+  const preview = (
+    <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-bold text-slate-500">Câu {index + 1}</span>
+        <span className="flex items-center gap-2">
+          <Badge tone="brand">{current.points} điểm</Badge>
+          <button type="button" onClick={() => onPreviewChange({})} className={iconBtn} title="Xóa câu trả lời thử" aria-label="Xóa câu trả lời thử"><RotateCcw className="w-4 h-4" /></button>
+        </span>
+      </div>
+      {questionPreviewText(current) ? <QuestionContentRenderer content={current.content} blocks={current.content_blocks} /> : <p className="text-sm italic text-slate-500">Chưa có nội dung.</p>}
+      <QuestionResponseInput question={previewQuestion(current)} value={previewValue} onChange={onPreviewChange} />
+    </div>
+  );
 
   return (
-    <div className="grid gap-5 items-start lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_340px]">
-      <Card as="aside" className="p-3 lg:sticky lg:top-40">
+    <div className="grid gap-5 items-start lg:grid-cols-[280px_minmax(0,1fr)] 2xl:grid-cols-[280px_minmax(0,1fr)_360px] animate-fade-up">
+      <Card as="aside" className="p-3 lg:sticky lg:top-44">
         <div className="flex items-center justify-between px-1.5 pb-2">
           <span className="text-xs font-bold text-slate-800">Danh sách câu hỏi</span>
           <button type="button" disabled={isLocked} onClick={onAdd} className={`${iconBtn} bg-brand-50 text-brand-600 hover:bg-brand-100 hover:text-brand-700`} aria-label="Thêm câu hỏi" title="Thêm câu hỏi"><Plus className="w-4 h-4" /></button>
@@ -136,6 +153,19 @@ function EditorWorkspace({ questions, selectedIndex, onSelect, onAdd, onUpdate, 
       </Card>
 
       <div className="min-w-0 space-y-3">
+        {/* Chuyển Soạn ⇄ Xem trước (ẩn khi đã có cột xem trước cố định) */}
+        <div role="tablist" aria-label="Chế độ" className="2xl:hidden inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
+          {([['edit', 'Soạn câu hỏi', PenLine], ['preview', 'Xem trước', Eye]] as const).map(([value, label, Icon]) => {
+            const active = (value === 'preview') === showPreview;
+            return (
+              <button key={value} type="button" role="tab" aria-selected={active} onClick={() => setShowPreview(value === 'preview')} className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-ui ${active ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}>
+                <Icon className="h-3.5 w-3.5" /> {label}
+              </button>
+            );
+          })}
+        </div>
+        {showPreview && <Card className="p-5 2xl:hidden">{preview}</Card>}
+        <div className={showPreview ? 'hidden 2xl:block space-y-3' : 'space-y-3'}>
         {current.is_ai_generated && (
           <div className="rounded-2xl border border-violet-200 bg-violet-50/60 px-4 py-2.5 text-xs text-violet-900">
             <span className="font-bold">Câu do AI soạn</span> — kiểm tra đáp án trước khi phát hành.
@@ -156,21 +186,12 @@ function EditorWorkspace({ questions, selectedIndex, onSelect, onAdd, onUpdate, 
           onMoveUp={() => onMove(index, -1)}
           onMoveDown={() => onMove(index, 1)}
         />
+        </div>
       </div>
 
-      <Card as="aside" className="p-5 space-y-4 lg:col-start-2 xl:col-start-auto xl:sticky xl:top-40">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-slate-800 flex items-center gap-2"><Eye className="w-4 h-4 text-emerald-600" /> Xem trước</span>
-          <button type="button" onClick={() => onPreviewChange({})} className={iconBtn} title="Xóa câu trả lời thử" aria-label="Xóa câu trả lời thử"><RotateCcw className="w-4 h-4" /></button>
-        </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-slate-500">Câu {index + 1}</span>
-            <Badge tone="brand">{current.points} điểm</Badge>
-          </div>
-          {questionPreviewText(current) ? <QuestionContentRenderer content={current.content} blocks={current.content_blocks} /> : <p className="text-sm italic text-slate-500">Chưa có nội dung.</p>}
-          <QuestionResponseInput question={previewQuestion(current)} value={previewValue} onChange={onPreviewChange} />
-        </div>
+      <Card as="aside" className="hidden 2xl:block p-5 space-y-4 2xl:sticky 2xl:top-44">
+        <span className="text-xs font-bold text-slate-800 flex items-center gap-2"><Eye className="w-4 h-4 text-emerald-600" /> Xem trước</span>
+        {preview}
       </Card>
     </div>
   );
