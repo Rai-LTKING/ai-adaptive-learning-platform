@@ -41,6 +41,8 @@ import LessonModal from '../../components/LessonModal';
 import EditCourseModal from '../../components/EditCourseModal';
 import InstructorQuickTools from '../../components/InstructorQuickTools';
 import { parseStudentCodesFromCsv } from '../../lib/csv-parser';
+import { useEscapeClose } from '../../components/ui/Overlay';
+import { SkeletonList } from '../../components/ui';
 
 interface EnrolledStudentItem {
   enrollmentId: string;
@@ -77,6 +79,7 @@ export default function InstructorDashboard() {
 
   // Form states for Course creation
   const [showCreateModal, setShowCreateModal] = useState(false);
+  useEscapeClose(showCreateModal, () => setShowCreateModal(false));
   const [newTitle, setNewTitle] = useState('');
   const [newCategory, setNewCategory] = useState('');
   const [newLevel, setNewLevel] = useState('BEGINNER');
@@ -94,6 +97,7 @@ export default function InstructorDashboard() {
 
   // Course Student Management states
   const [managingCourse, setManagingCourse] = useState<any | null>(null);
+  useEscapeClose(Boolean(managingCourse), () => setManagingCourse(null));
   const [editingCourse, setEditingCourse] = useState<any | null>(null);
   const [courseStudents, setCourseStudents] = useState<EnrolledStudentItem[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
@@ -106,6 +110,7 @@ export default function InstructorDashboard() {
 
   // Batch import students to course (CSV & Manual)
   const [showImportModal, setShowImportModal] = useState(false);
+  useEscapeClose(showImportModal, () => setShowImportModal(false));
   const [importMode, setImportMode] = useState<'csv' | 'manual'>('csv');
   const [importStudentCodesText, setImportStudentCodesText] = useState('');
   const [csvFileName, setCsvFileName] = useState('');
@@ -734,7 +739,7 @@ export default function InstructorDashboard() {
               </div>
 
               {loadingStudents ? (
-                <div className="p-8 text-center text-xs text-slate-500">Đang tải danh sách học viên...</div>
+                <SkeletonList count={4} />
               ) : filteredCourseStudents.length === 0 ? (
                 <div className="p-8 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
                   Chưa có học viên nào trong khóa học này.

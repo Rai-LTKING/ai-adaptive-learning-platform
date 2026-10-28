@@ -42,6 +42,7 @@ import {
 } from 'lucide-react';
 import MediaUploadInput from '../../components/MediaUploadInput';
 import OtpInput from '../../components/OtpInput';
+import { useEscapeClose } from '../../components/ui/Overlay';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -82,6 +83,7 @@ export default function ProfilePage() {
 
   // Change email (#23) — OTP-verified, mirrors the first-login email-verification flow
   const [showChangeEmailModal, setShowChangeEmailModal] = useState(false);
+  useEscapeClose(showChangeEmailModal, () => setShowChangeEmailModal(false));
   const [emailOtpStep, setEmailOtpStep] = useState<'INPUT' | 'OTP'>('INPUT');
   const [newEmailInput, setNewEmailInput] = useState('');
   const [emailOtpDigits, setEmailOtpDigits] = useState<string[]>(Array(6).fill(''));

@@ -50,6 +50,7 @@ import {
   Pencil,
 } from 'lucide-react';
 import ForwardMessageModal from '../../components/ForwardMessageModal';
+import { useEscapeClose } from '../../components/ui/Overlay';
 
 const EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 
@@ -157,6 +158,7 @@ function MessagesPageContent() {
 
   // Modals & Sub-features
   const [showNewChatModal, setShowNewChatModal] = useState(false);
+  useEscapeClose(showNewChatModal, () => setShowNewChatModal(false));
   const [newChatTab, setNewChatTab] = useState<'DIRECT' | 'GROUP'>('DIRECT');
   const [userSearchText, setUserSearchText] = useState('');
   const [userSearchResults, setUserSearchResults] = useState<any[]>([]);
@@ -176,6 +178,7 @@ function MessagesPageContent() {
 
   // Poll creation modal & state
   const [showCreatePollModal, setShowCreatePollModal] = useState(false);
+  useEscapeClose(showCreatePollModal, () => setShowCreatePollModal(false));
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
   const [pollIsMultiple, setPollIsMultiple] = useState(false);
@@ -183,6 +186,7 @@ function MessagesPageContent() {
 
   // Add Member to existing group modal
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
+  useEscapeClose(showAddMemberModal, () => setShowAddMemberModal(false));
   const [addMemberSearchText, setAddMemberSearchText] = useState('');
   const [addMemberResults, setAddMemberResults] = useState<any[]>([]);
   const [selectedMembersToAdd, setSelectedMembersToAdd] = useState<any[]>([]);
@@ -921,6 +925,7 @@ function MessagesPageContent() {
 
   // Hidden chats drawer
   const [showHiddenChats, setShowHiddenChats] = useState(false);
+  useEscapeClose(showHiddenChats, () => setShowHiddenChats(false));
   const [hiddenChats, setHiddenChats] = useState<any[]>([]);
   const [hiddenChatSearch, setHiddenChatSearch] = useState('');
   const loadHiddenChats = async () => {

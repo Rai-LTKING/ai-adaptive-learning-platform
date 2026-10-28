@@ -68,7 +68,8 @@ const overlayFiles = {};
 for (const full of files) {
   const src = readFileSync(full, 'utf8');
   const n = (src.match(/\bfixed inset-0\b/g) || []).length;
-  if (n && !/Escape|useEscapeClose|<Modal\b|OverlayFrame/.test(src)) {
+  // `overlay-esc: blocking` đánh dấu thông báo cố ý không đóng bằng Esc (tài khoản bị khóa, phiên hết hạn).
+  if (n && !/Escape|useEscapeClose|useDialogA11y|overlay-esc: blocking|<Modal\b/.test(src)) {
     overlaysWithoutEsc += n;
     overlayFiles[path.relative(ROOT, full).replace(/\\/g, '/')] = n;
   }

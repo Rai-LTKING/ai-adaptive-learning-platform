@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import CourseSearchBox from '../../components/ai/CourseSearchBox';
 import LearningPathWidget from '../../components/ai/LearningPathWidget';
-import { SkeletonList } from '../../components/ui';
+import { SkeletonCards, SkeletonList } from '../../components/ui';
 import dynamic from 'next/dynamic';
 
 // Tab Lịch và Phân tích (biểu đồ) chỉ tải khi mở.
@@ -258,9 +258,7 @@ export default function StudentDashboardPage() {
             </div>
 
           {loading ? (
-            <div className="p-12 text-center text-slate-500 font-medium text-sm">
-              Đang tải danh sách khóa học của bạn...
-            </div>
+            <SkeletonCards count={3} label="Đang tải khóa học của bạn" />
           ) : enrollments.length === 0 ? (
             <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center max-w-lg mx-auto">
               <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-4">

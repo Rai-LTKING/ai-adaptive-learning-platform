@@ -45,6 +45,7 @@ import {
   Trash2
 } from 'lucide-react';
 import { uploadFileApi } from '../lib/api';
+import { useEscapeClose } from './ui/Overlay';
 
 interface RichTextEditorProps {
   value: string;
@@ -95,12 +96,14 @@ export default function RichTextEditor({
 
   // Link Modal State
   const [showLinkModal, setShowLinkModal] = useState(false);
+  useEscapeClose(showLinkModal, () => setShowLinkModal(false));
   const [linkUrl, setLinkUrl] = useState('');
   const [linkText, setLinkText] = useState('');
   const [linkTargetBlank, setLinkTargetBlank] = useState(true);
 
   // Image Modal State
   const [showImageModal, setShowImageModal] = useState(false);
+  useEscapeClose(showImageModal, () => setShowImageModal(false));
   const [imageTab, setImageTab] = useState<'upload' | 'url'>('upload');
   const [imageUrl, setImageUrl] = useState('');
   const [imageCaption, setImageCaption] = useState('');
@@ -133,6 +136,7 @@ export default function RichTextEditor({
 
   // Table Modal State
   const [showTableModal, setShowTableModal] = useState(false);
+  useEscapeClose(showTableModal, () => setShowTableModal(false));
   const [tableRows, setTableRows] = useState(3);
   const [tableCols, setTableCols] = useState(3);
   const [tableHasHeader, setTableHasHeader] = useState(true);

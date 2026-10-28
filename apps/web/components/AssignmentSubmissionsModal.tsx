@@ -20,6 +20,7 @@ import { useModal } from '../lib/modal-context';
 import { downloadAttachmentApi, fetchApi } from '../lib/api';
 import { submissionTimeline } from '../lib/course-structure';
 import SubmissionTimelineInfo from './course/SubmissionTimelineInfo';
+import { useEscapeClose } from './ui/Overlay';
 
 interface StudentSubmission {
   student: {
@@ -58,6 +59,8 @@ export default function AssignmentSubmissionsModal({
   assignment,
   onGraded
 }: Props) {
+  // Esc để đóng (như mọi hộp thoại khác).
+  useEscapeClose(true, onClose);
   const { token } = useAuth();
   const { showAlert } = useModal();
   const [submissions, setSubmissions] = useState<StudentSubmission[]>([]);

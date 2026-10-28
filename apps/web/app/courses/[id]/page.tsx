@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { SkeletonList } from '../../../components/ui';
+import { SkeletonList, SkeletonPage } from '../../../components/ui';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
@@ -382,7 +382,7 @@ export default function CourseDetailPage() {
   };
 
   if (loading) {
-    return <div className="text-center py-24 text-slate-500 font-semibold">Đang tải dữ liệu khóa học...</div>;
+    return <SkeletonPage label="Đang tải khóa học" />;
   }
 
   if (!course) {
@@ -736,7 +736,7 @@ export default function CourseDetailPage() {
                 )}
               </div>
               {loadingAssignments && assignments.length === 0 ? (
-                <p className="py-10 text-center text-xs text-slate-500">Đang tải danh sách bài tập...</p>
+                <SkeletonList count={3} className="py-2" />
               ) : assignments.length === 0 ? (
                 <p className="py-10 text-center text-xs text-slate-500">Chưa có bài tập nào được giao cho khóa học này.</p>
               ) : (
@@ -836,7 +836,7 @@ export default function CourseDetailPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {loadingStudents && studentsList.length === 0 ? (
-                    <tr><td colSpan={5} className="py-12 text-center text-slate-500 font-medium">Đang tải danh sách học viên...</td></tr>
+                    <tr><td colSpan={5} className="p-4"><SkeletonList count={4} /></td></tr>
                   ) : studentsList.length === 0 ? (
                     <tr><td colSpan={5} className="py-12 text-center text-slate-500 font-medium">Khóa học chưa có học viên nào.</td></tr>
                   ) : (

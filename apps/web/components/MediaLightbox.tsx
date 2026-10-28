@@ -2,6 +2,7 @@
 
 import { X, Download, FileText } from 'lucide-react';
 import { safeHref } from '../lib/safe-href';
+import { useEscapeClose } from './ui/Overlay';
 
 export interface LightboxMedia {
   url: string;
@@ -18,6 +19,8 @@ interface MediaLightboxProps {
 // message bubble or the media gallery should never navigate away to the raw Cloudinary
 // URL in a new tab; it should open here instead.
 export default function MediaLightbox({ media, onClose }: MediaLightboxProps) {
+  // Esc để đóng (như mọi hộp thoại khác).
+  useEscapeClose(Boolean(media), onClose);
   if (!media) return null;
 
   return (

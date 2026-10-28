@@ -5,6 +5,7 @@ import { X, Upload, Plus, FileText, Loader2, Link as LinkIcon, CheckCircle2 } fr
 import { useAuth } from '../lib/auth-context';
 import { uploadFileApi, fetchApi } from '../lib/api';
 import LessonPicker, { type LessonOption } from './course/LessonPicker';
+import { useEscapeClose } from './ui/Overlay';
 
 interface Props {
   isOpen: boolean;
@@ -23,6 +24,8 @@ export default function AddMaterialModal({
   lessons = [],
   defaultLessonId = null,
 }: Props) {
+  // Esc để đóng (như mọi hộp thoại khác).
+  useEscapeClose(true, onClose);
   const { token } = useAuth();
   const [mode, setMode] = useState<'upload' | 'url'>('upload');
   const [fileName, setFileName] = useState('');

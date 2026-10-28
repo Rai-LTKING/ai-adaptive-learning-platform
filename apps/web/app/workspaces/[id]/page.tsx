@@ -59,6 +59,7 @@ import {
   Shield,
 } from 'lucide-react';
 import ForwardMessageModal from '../../../components/ForwardMessageModal';
+import { useEscapeClose } from '../../../components/ui/Overlay';
 
 const CHAT_EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 
@@ -99,6 +100,7 @@ export default function WorkspaceDetailPage() {
   const [isManager, setIsManager] = useState(false);
   const [memberActionBusy, setMemberActionBusy] = useState<string | null>(null);
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
+  useEscapeClose(showAddMemberModal, () => setShowAddMemberModal(false));
   const [addMemberIdentifier, setAddMemberIdentifier] = useState('');
   const [addingMember, setAddingMember] = useState(false);
   const [isSavingApprovalSetting, setIsSavingApprovalSetting] = useState(false);
@@ -108,12 +110,14 @@ export default function WorkspaceDetailPage() {
   const [subgroups, setSubgroups] = useState<any[]>([]);
   const [loadingSubgroups, setLoadingSubgroups] = useState(false);
   const [showGenerateSubgroupsModal, setShowGenerateSubgroupsModal] = useState(false);
+  useEscapeClose(showGenerateSubgroupsModal, () => setShowGenerateSubgroupsModal(false));
   const [generateGroupCount, setGenerateGroupCount] = useState('2');
   const [generateMaxSize, setGenerateMaxSize] = useState('4');
   const [generateMode, setGenerateMode] = useState<'auto' | 'manual'>('auto');
   const [generatingSubgroups, setGeneratingSubgroups] = useState(false);
   const [joiningSubgroupId, setJoiningSubgroupId] = useState<string | null>(null);
   const [showAddSubgroupModal, setShowAddSubgroupModal] = useState(false);
+  useEscapeClose(showAddSubgroupModal, () => setShowAddSubgroupModal(false));
   const [addSubgroupSize, setAddSubgroupSize] = useState('4');
   const [addingSubgroup, setAddingSubgroup] = useState(false);
 
@@ -129,6 +133,7 @@ export default function WorkspaceDetailPage() {
   const [isRecording, setIsRecording] = useState(false);
   const [pinnedMessagesList, setPinnedMessagesList] = useState<any[]>([]);
   const [showPinnedPanel, setShowPinnedPanel] = useState(false);
+  useEscapeClose(showPinnedPanel, () => setShowPinnedPanel(false));
   const [viewerMedia, setViewerMedia] = useState<LightboxMedia | null>(null);
   const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
 
@@ -181,10 +186,12 @@ export default function WorkspaceDetailPage() {
   // Kanban states
   const [tasks, setTasks] = useState<any[]>([]);
   const [showAddTaskModal, setShowAddTaskModal] = useState(false);
+  useEscapeClose(showAddTaskModal, () => setShowAddTaskModal(false));
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState('MEDIUM');
   const [newTaskAssignee, setNewTaskAssignee] = useState('');
   const [editingTask, setEditingTask] = useState<any | null>(null);
+  useEscapeClose(Boolean(editingTask), () => setEditingTask(null));
   const [editTaskTitle, setEditTaskTitle] = useState('');
   const [editTaskPriority, setEditTaskPriority] = useState('MEDIUM');
   const [editTaskAssignee, setEditTaskAssignee] = useState('');
@@ -192,6 +199,7 @@ export default function WorkspaceDetailPage() {
   // Polls states
   const [polls, setPolls] = useState<any[]>([]);
   const [showCreatePollModal, setShowCreatePollModal] = useState(false);
+  useEscapeClose(showCreatePollModal, () => setShowCreatePollModal(false));
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
   const [pollIsMultiple, setPollIsMultiple] = useState(false);
@@ -199,6 +207,7 @@ export default function WorkspaceDetailPage() {
 
   // Jitsi Meet modal
   const [showJitsiModal, setShowJitsiModal] = useState(false);
+  useEscapeClose(showJitsiModal, () => setShowJitsiModal(false));
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);

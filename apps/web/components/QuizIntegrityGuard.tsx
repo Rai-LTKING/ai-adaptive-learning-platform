@@ -10,6 +10,7 @@ import {
   LEAVE_GRACE_MS,
   remainingLeavesBeforeSubmit,
 } from '../lib/quiz-integrity';
+import { useEscapeClose } from './ui/Overlay';
 
 type IntegrityEventType = 'LEAVE_TAB' | 'LEAVE_WINDOW' | 'RETURN' | 'COPY' | 'PASTE' | 'CONTEXT_MENU';
 
@@ -175,6 +176,8 @@ export function QuizIntegrityBadge({ count, max }: { count: number; max: number 
 }
 
 export function QuizIntegrityWarningDialog({ warning, onDismiss }: { warning: IntegrityWarning; onDismiss: () => void }) {
+  // Esc để đóng (như mọi hộp thoại khác).
+  useEscapeClose(true, onDismiss);
   const remaining = remainingLeavesBeforeSubmit(warning.count, warning.max);
   return (
     <div className="fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-labelledby="integrity-warning-title">

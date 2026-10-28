@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Layers, Loader2, RotateCw, X } from 'lucide-react';
 import { fetchAi } from '../../lib/ai-api';
+import { useEscapeClose } from '../ui/Overlay';
 
 export interface FlashcardItem {
   id: string;
@@ -39,6 +40,8 @@ function days(value: number) {
 
 /** Ôn các thẻ đến hạn của một khóa: lật thẻ, tự đánh giá 4 mức, server tính lần ôn sau theo SM-2. */
 export default function FlashcardReviewDialog({ courseId, onClose, onReviewed }: { courseId: string; onClose: () => void; onReviewed?: (stats: FlashcardStats) => void }) {
+  // Esc để đóng (như mọi hộp thoại khác).
+  useEscapeClose(true, onClose);
   const [queue, setQueue] = useState<FlashcardItem[]>([]);
   const [stats, setStats] = useState<FlashcardStats | null>(null);
   const [flipped, setFlipped] = useState(false);

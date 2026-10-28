@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useAuth } from '../lib/auth-context';
 import { fetchApi } from '../lib/api';
 import { BookOpen, Users, PlayCircle, Award, Sparkles, CheckCircle2, Clock, ChevronRight, BarChart2, GraduationCap } from 'lucide-react';
+import { SkeletonCards } from '../components/ui';
 
 interface Course {
   id: string;
@@ -281,7 +282,7 @@ export default function HomePage() {
         </div>
 
         {isLoading ? (
-          <div className="text-center py-20 text-slate-500">Đang tải dữ liệu khóa học...</div>
+          <SkeletonCards count={6} label="Đang tải khóa học" />
         ) : filteredCourses.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-2xl border border-dashed border-slate-300">
             <p className="text-slate-500 font-medium">Chưa có khóa học nào trong danh mục này.</p>

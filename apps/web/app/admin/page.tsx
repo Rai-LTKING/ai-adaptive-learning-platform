@@ -38,6 +38,7 @@ import {
 import { SkeletonList } from '../../components/ui';
 import { TempPasswordDialog, type IssuedPassword } from '../../components/admin/TempPasswordDialog';
 import dynamic from 'next/dynamic';
+import { useEscapeClose } from '../../components/ui/Overlay';
 
 // Tab Danh mục và AI (biểu đồ recharts) chỉ tải khi mở; tab mặc định là Người dùng.
 const CategoryManagementView = dynamic(() => import('../../components/CategoryManagementView'), { ssr: false, loading: () => <SkeletonList count={3} /> });
@@ -84,6 +85,7 @@ export default function AdminDashboardPage() {
 
   // Modal: General Create User
   const [showCreateModal, setShowCreateModal] = useState(false);
+  useEscapeClose(showCreateModal, () => setShowCreateModal(false));
   const [createFullName, setCreateFullName] = useState('');
   const [createEmail, setCreateEmail] = useState('');
   const [createPassword, setCreatePassword] = useState('');
@@ -93,6 +95,7 @@ export default function AdminDashboardPage() {
 
   // Modal: Add Single Student
   const [showCreateStudentModal, setShowCreateStudentModal] = useState(false);
+  useEscapeClose(showCreateStudentModal, () => setShowCreateStudentModal(false));
   const [studentCode, setStudentCode] = useState('');
   const [studentFullName, setStudentFullName] = useState('');
   const [studentEmail, setStudentEmail] = useState('');
@@ -104,6 +107,7 @@ export default function AdminDashboardPage() {
 
   // Modal: Batch Import Students
   const [showImportStudentsModal, setShowImportStudentsModal] = useState(false);
+  useEscapeClose(showImportStudentsModal, () => setShowImportStudentsModal(false));
   const [importText, setImportText] = useState('');
   const [importLoading, setImportLoading] = useState(false);
   const [importResult, setImportResult] = useState<any>(null);
@@ -324,6 +328,7 @@ export default function AdminDashboardPage() {
     user: ManagedUser;
     reason?: string;
   } | null>(null);
+  useEscapeClose(Boolean(confirmAction), () => setConfirmAction(null));
   const [actionLoading, setActionLoading] = useState(false);
 
   // Execute Lock, Unlock, or Delete Action

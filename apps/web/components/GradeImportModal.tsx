@@ -45,6 +45,7 @@ import {
   type RowPreview,
   type RowStatus,
 } from '../lib/grade-import';
+import { useEscapeClose } from './ui/Overlay';
 
 interface GradeImportModalProps {
   courseId: string;
@@ -159,6 +160,8 @@ function ScoreCell({ cell }: { cell: CellPreview }) {
 }
 
 export default function GradeImportModal({ courseId, courseTitle, assessments, students, onClose, onImported }: GradeImportModalProps) {
+  // Esc để đóng (như mọi hộp thoại khác).
+  useEscapeClose(true, onClose);
   const { showAlert, showConfirm } = useModal();
   const fileInputRef = useRef<HTMLInputElement>(null);
 

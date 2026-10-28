@@ -22,6 +22,8 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react';
+import { useEscapeClose } from '../../components/ui/Overlay';
+import { SkeletonCards } from '../../components/ui';
 
 const MAX_SELF_CREATED_WORKSPACES = 4;
 
@@ -34,7 +36,9 @@ export default function WorkspacesDirectoryPage() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
+  useEscapeClose(showCreateModal, () => setShowCreateModal(false));
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  useEscapeClose(Boolean(openMenuId), () => setOpenMenuId(null));
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameInput, setRenameInput] = useState('');
 
@@ -250,10 +254,7 @@ export default function WorkspacesDirectoryPage() {
       </div>
 
       {loading ? (
-        <div className="py-16 text-center text-slate-500">
-          <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-          <p className="text-xs">Đang tải danh sách nhóm...</p>
-        </div>
+        <SkeletonCards count={3} label="Đang tải nhóm học tập" />
       ) : filteredWorkspaces.length === 0 ? (
         <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-slate-500 shadow-sm">
           <Layers className="w-12 h-12 text-slate-300 mx-auto mb-3" />

@@ -10,6 +10,7 @@ import { copiedQuizSetupPath } from '../../../lib/quiz-template-copy';
 import { useAuth } from '../../../lib/auth-context';
 import { useModal } from '../../../lib/modal-context';
 import { QuizTemplateImportDialog, QuizTemplateSaveDialog, TemplateVisibility } from '../../../components/QuizTemplateDialogs';
+import { useEscapeClose } from '../../../components/ui/Overlay';
 
 type Scope = 'available' | 'mine' | 'shared' | 'removed';
 type TemplateVersion = { version: number; question_count: number; total_points: number; created_at: string };
@@ -50,8 +51,10 @@ export default function QuizTemplateLibraryPage() {
   const [showUpload, setShowUpload] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [usingTemplate, setUsingTemplate] = useState<Template | null>(null);
+  useEscapeClose(Boolean(usingTemplate), () => setUsingTemplate(null));
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [detail, setDetail] = useState<Template | null>(null);
+  useEscapeClose(Boolean(detail), () => setDetail(null));
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState({ title: '', subject: '', description: '', tags: '' });
   const uploadInputRef = useRef<HTMLInputElement>(null);

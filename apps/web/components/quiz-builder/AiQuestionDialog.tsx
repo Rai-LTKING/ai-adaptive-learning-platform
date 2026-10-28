@@ -5,6 +5,7 @@ import { Check, ChevronDown, Loader2, RotateCcw, Sparkles, X } from 'lucide-reac
 import { isJobActive, jobStatusText } from '../../lib/ai-jobs';
 import { useAiJob } from '../../lib/use-ai-job';
 import { btnPrimary, btnSecondary } from './ui';
+import { useEscapeClose } from '../ui/Overlay';
 
 const TYPES = [
   { value: 'SINGLE_CHOICE', label: 'Một lựa chọn' },
@@ -61,6 +62,8 @@ export default function AiQuestionDialog({ open, onClose, courseId, quizId, less
   defaultLessonId?: string | null;
   onInsert: (jobId: string, indices: number[]) => Promise<{ created: number; rejected: Array<{ index: number; reason: string }> }>;
 }) {
+  // Esc để đóng (như mọi hộp thoại khác).
+  useEscapeClose(open, onClose);
   const { job, setJob, start, starting, error, setError } = useAiJob<QuizDraftContent>();
   const [lessonIds, setLessonIds] = useState<string[]>(defaultLessonId ? [defaultLessonId] : []);
   const [topicId, setTopicId] = useState('');

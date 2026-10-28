@@ -6,6 +6,7 @@ import { fetchAi } from '../../lib/ai-api';
 import { isJobActive, jobStatusText, type AiJob } from '../../lib/ai-jobs';
 import { useAiJob } from '../../lib/use-ai-job';
 import QuestionResponseInput from '../QuestionResponseInput';
+import { useEscapeClose } from '../ui/Overlay';
 
 interface PracticeQuestion {
   id: string;
@@ -44,6 +45,8 @@ export default function PracticeDialog({ courseId, topicId, lessonId, title, onC
   title?: string;
   onClose: () => void;
 }) {
+  // Esc để đóng (như mọi hộp thoại khác).
+  useEscapeClose(true, onClose);
   const { job, setJob } = useAiJob();
   const [session, setSession] = useState<PracticeSession | null>(null);
   const [answers, setAnswers] = useState<Record<string, any>>({});

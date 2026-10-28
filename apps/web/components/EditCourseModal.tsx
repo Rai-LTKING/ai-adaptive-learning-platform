@@ -5,6 +5,7 @@ import { X, Save, Loader2, BookOpen, Sparkles, Lock, Globe, Bot } from 'lucide-r
 import { useAuth } from '../lib/auth-context';
 import { fetchApi } from '../lib/api';
 import MediaUploadInput from './MediaUploadInput';
+import { useEscapeClose } from './ui/Overlay';
 
 interface Props {
   isOpen: boolean;
@@ -19,6 +20,8 @@ export default function EditCourseModal({
   course,
   onCourseUpdated
 }: Props) {
+  // Esc để đóng (như mọi hộp thoại khác).
+  useEscapeClose(true, onClose);
   const { token } = useAuth();
   const [title, setTitle] = useState('');
   const [courseCode, setCourseCode] = useState('');

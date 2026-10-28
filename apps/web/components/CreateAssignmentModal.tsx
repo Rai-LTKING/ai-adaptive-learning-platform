@@ -20,6 +20,7 @@ import {
 import { fetchApi, uploadFileApi } from '../lib/api';
 import { useModal } from '../lib/modal-context';
 import LessonPicker, { type LessonOption } from './course/LessonPicker';
+import { useEscapeClose } from './ui/Overlay';
 
 interface Props {
   isOpen: boolean;
@@ -40,6 +41,8 @@ export default function CreateAssignmentModal({
   lessons = [],
   defaultLessonId = null,
 }: Props) {
+  // Esc để đóng (như mọi hộp thoại khác).
+  useEscapeClose(true, onClose);
   const { showAlert, showConfirm } = useModal();
   const draftKey = `lms_draft_assignment_${courseId}_new`;
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);

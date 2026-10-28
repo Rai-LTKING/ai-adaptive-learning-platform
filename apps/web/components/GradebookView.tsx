@@ -26,6 +26,7 @@ import {
   Trash2,
   Sheet,
 } from 'lucide-react';
+import { useEscapeClose } from './ui/Overlay';
 
 interface AssessmentItem {
   id: string;
@@ -79,6 +80,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
 
   // Add Assessment Modal
   const [showAddModal, setShowAddModal] = useState(false);
+  useEscapeClose(showAddModal, () => setShowAddModal(false));
   const [newTitle, setNewTitle] = useState('');
   const [newType, setNewType] = useState('ASSIGNMENT');
   const [newWeight, setNewWeight] = useState(10);
@@ -89,6 +91,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
 
   // Edit Assessment Modal
   const [editingAssessment, setEditingAssessment] = useState<AssessmentItem | null>(null);
+  useEscapeClose(Boolean(editingAssessment), () => setEditingAssessment(null));
   const [editTitle, setEditTitle] = useState('');
   const [editType, setEditType] = useState('ASSIGNMENT');
   const [editWeight, setEditWeight] = useState(10);
@@ -99,6 +102,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
 
   // Grade Entry Modal
   const [showGradeModal, setShowGradeModal] = useState(false);
+  useEscapeClose(showGradeModal, () => setShowGradeModal(false));
   const [gradeTargetStudent, setGradeTargetStudent] = useState<{ id: string; name: string; code?: string } | null>(null);
   const [gradeTargetAssessment, setGradeTargetAssessment] = useState<AssessmentItem | null>(null);
   const [inputScore, setInputScore] = useState<number | string>('');

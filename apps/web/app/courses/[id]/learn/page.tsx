@@ -47,6 +47,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
+import { useEscapeClose } from '../../../../components/ui/Overlay';
 
 interface ChecklistStep {
   key: string;
@@ -107,6 +108,7 @@ export default function CourseLearnPage() {
   const [enrolling, setEnrolling] = useState(false);
   const [previewAlertMsg, setPreviewAlertMsg] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  useEscapeClose(sidebarOpen, () => setSidebarOpen(false));
   const [submitTarget, setSubmitTarget] = useState<AssignmentItem | null>(null);
   // Luyện tập mở từ gợi ý PRACTICE (widget Lộ trình hoặc link ?practiceTopic= / ?practiceLesson=)
   const [practice, setPractice] = useState<{ topicId: string | null; lessonId: string | null; title: string } | null>(() => {

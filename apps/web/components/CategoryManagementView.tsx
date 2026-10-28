@@ -17,6 +17,7 @@ import {
   Sparkles,
   ExternalLink
 } from 'lucide-react';
+import { useEscapeClose } from './ui/Overlay';
 
 export interface CategoryItem {
   id: string;
@@ -37,6 +38,7 @@ export default function CategoryManagementView() {
 
   // Modal Create / Edit
   const [showModal, setShowModal] = useState(false);
+  useEscapeClose(showModal, () => setShowModal(false));
   const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(null);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
@@ -47,6 +49,7 @@ export default function CategoryManagementView() {
 
   // Delete confirm
   const [deleteConfirmCat, setDeleteConfirmCat] = useState<CategoryItem | null>(null);
+  useEscapeClose(Boolean(deleteConfirmCat), () => setDeleteConfirmCat(null));
   const [deleting, setDeleting] = useState(false);
 
   const fetchCategories = async () => {

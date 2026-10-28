@@ -7,6 +7,7 @@ import { fetchApi, uploadFileApi } from '../../lib/api';
 import { useModal } from '../../lib/modal-context';
 import { formatDateTime } from '../../lib/course-structure';
 import SubmissionTimelineInfo from './SubmissionTimelineInfo';
+import { useEscapeClose } from '../ui/Overlay';
 
 interface AssignmentAttachment {
   url: string;
@@ -49,6 +50,8 @@ function fileNameFromUrl(url: string): string {
 }
 
 export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted }: AssignmentSubmitModalProps) {
+  // Esc để đóng (như mọi hộp thoại khác).
+  useEscapeClose(true, onClose);
   const { showAlert } = useModal();
   const existing = assignment.my_submission || null;
   const hasSubmitted = Boolean(existing && (existing.content || existing.file_url));

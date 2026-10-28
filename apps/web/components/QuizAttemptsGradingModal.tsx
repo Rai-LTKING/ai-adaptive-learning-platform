@@ -15,6 +15,7 @@ import { formatAttemptResponse, formatCorrectResponse, partitionAttemptAnswers }
 import { useModal } from '../lib/modal-context';
 import { QUESTION_TYPE_OPTIONS } from '../lib/quiz-types';
 import { formatAwayDuration, integrityEventLabel, summarizeIntegrityEvents, type IntegrityLogEvent } from '../lib/quiz-integrity';
+import { useEscapeClose } from './ui/Overlay';
 
 interface Props {
   quiz: { id: string; title: string };
@@ -100,6 +101,8 @@ function IntegrityLog({ attempt }: { attempt: GradingAttempt }) {
 }
 
 export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
+  // Esc để đóng (như mọi hộp thoại khác).
+  useEscapeClose(true, onClose);
   const { showAlert } = useModal();
   const { socket } = useSocket();
   const [attempts, setAttempts] = useState<GradingAttempt[]>([]);

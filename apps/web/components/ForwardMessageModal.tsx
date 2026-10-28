@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { X, Send, Search, Users } from 'lucide-react';
 import { fetchCollabApi } from '../lib/api';
+import { useEscapeClose } from './ui/Overlay';
 
 interface ForwardMessageModalProps {
   open: boolean;
@@ -14,6 +15,8 @@ interface ForwardMessageModalProps {
 // itself (rather than requiring the caller to already have it loaded) so this works from pages
 // — like the workspace chat tab — that don't otherwise keep that list around.
 export default function ForwardMessageModal({ open, onClose, onForward }: ForwardMessageModalProps) {
+  // Esc để đóng (như mọi hộp thoại khác).
+  useEscapeClose(open, onClose);
   const [conversations, setConversations] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');

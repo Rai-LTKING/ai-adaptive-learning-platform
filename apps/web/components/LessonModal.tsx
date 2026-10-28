@@ -31,6 +31,7 @@ import LessonTopicPicker from './lesson/LessonTopicPicker';
 import AiSummaryAssistant from './lesson/AiSummaryAssistant';
 import AiMarkdown from './ai/AiMarkdown';
 import { useModal } from '../lib/modal-context';
+import { useEscapeClose } from './ui/Overlay';
 
 interface LessonModalProps {
   isOpen: boolean;
@@ -55,6 +56,8 @@ export default function LessonModal({
   lesson,
   onSuccess,
 }: LessonModalProps) {
+  // Esc để đóng (như mọi hộp thoại khác).
+  useEscapeClose(true, onClose);
   const { showAlert, showConfirm } = useModal();
   const isEditing = Boolean(lesson);
 

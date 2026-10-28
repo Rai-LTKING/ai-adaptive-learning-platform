@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { BookOpen, ChevronRight, Loader2, Search, Users, X } from 'lucide-react';
+import { useEscapeClose } from './ui/Overlay';
 
 export interface PickableCourse {
   id: string;
@@ -21,6 +22,8 @@ interface CoursePickerDialogProps {
 }
 
 export default function CoursePickerDialog({ title, description, courses, busyCourseId, onPick, onClose }: CoursePickerDialogProps) {
+  // Esc để đóng (như mọi hộp thoại khác).
+  useEscapeClose(true, onClose);
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {

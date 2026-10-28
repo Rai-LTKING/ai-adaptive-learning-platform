@@ -119,17 +119,13 @@ export interface ModalProps {
   initialFocus?: React.RefObject<HTMLElement>;
 }
 
-const MODAL_SIZE = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' };
-
-/** Hộp thoại: role=dialog, giữ focus bên trong, Esc để đóng, trả focus về nút đã mở. */
-export function Modal({ open, onClose, title, description, children, footer, size = 'md', dismissable = true, initialFocus }: ModalProps) {
-  const titleId = useId();
-  const descId = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => setMounted(true), []);
-
+/**
+ * Hành vi hộp thoại dùng chung: focus vào phần tử đầu (hoặc `initialFocus`), giữ Tab bên trong, Esc để đóng,
+ * khóa cuộn trang, trả focus về chỗ cũ khi đóng. Dùng cho `Modal` và các hộp thoại tự vẽ (modal-context, Navbar…).
+ */
+export function useDialogA11y(open: boolean, onClose: () => void, panelRef: React.RefObject<HTMLElement>, initialFocus?: React.RefObject<HTMLElement>) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
@@ -139,7 +135,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        onClose();
+        closeRef.current();
         return;
       }
       if (event.key !== 'Tab' || !panel) return;
@@ -163,18 +159,46 @@ export function Modal({ open, onClose, title, description, children, footer, siz
       document.body.style.overflow = overflow;
       previous?.focus?.();
     };
-  }, [open, onClose, initialFocus]);
+  }, [open, panelRef, initialFocus]);
+}
+
+/** Overlay tự vẽ chỉ cần Esc để đóng (không đổi markup): `useEscapeClose(open, () => setOpen(false))`. */
+export function useEscapeClose(open: boolean, onClose: () => void) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+}
+
+const MODAL_SIZE = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' };
+
+/** Hộp thoại: role=dialog, giữ focus bên trong, Esc để đóng, trả focus về nút đã mở. */
+export function Modal({ open, onClose, title, description, children, footer, size = 'md', dismissable = true, initialFocus }: ModalProps) {
+  const titleId = useId();
+  const descId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => setMounted(true), []);
+
+  useDialogA11y(open, onClose, panelRef, initialFocus);
 
   if (!open || !mounted) return null;
   return createPortal(
-    <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4" onMouseDown={(event) => dismissable && event.target === event.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-[1000] flex animate-fade-in items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4" onMouseDown={(event) => dismissable && event.target === event.currentTarget && onClose()}>
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
-        className={cn('flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-sheet bg-white shadow-xl sm:rounded-sheet', MODAL_SIZE[size])}
+        className={cn('flex max-h-[92vh] w-full animate-pop flex-col overflow-hidden rounded-t-sheet bg-white shadow-pop sm:rounded-sheet', MODAL_SIZE[size])}
       >
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div className="min-w-0">

@@ -30,6 +30,8 @@ import {
   CalendarDays,
   BookOpen,
 } from 'lucide-react';
+import { useEscapeClose } from './ui/Overlay';
+import { SkeletonList } from './ui';
 
 export type CalendarEventType = 'CLASS_SESSION' | 'ASSIGNMENT_DEADLINE' | 'QUIZ_DEADLINE' | 'COURSE_EVENT';
 
@@ -126,6 +128,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
 
   // Selected event for detail modal
   const [activeEvent, setActiveEvent] = useState<CalendarEventItem | null>(null);
+  useEscapeClose(Boolean(activeEvent), () => setActiveEvent(null));
 
   const openEvent = (event: CalendarEventItem) => {
     const quizId = event.quiz_id || event.metadata?.quiz_id;
@@ -138,6 +141,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
 
   // Create event modal state
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
+  useEscapeClose(showCreateModal, () => setShowCreateModal(false));
   const [newEventCourseId, setNewEventCourseId] = useState<string>(courseId || '');
   const [newEventTitle, setNewEventTitle] = useState<string>('');
   const [newEventDesc, setNewEventDesc] = useState<string>('');
@@ -783,10 +787,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
 
           {/* Grouped Events List */}
           {loading ? (
-            <div className="py-24 flex flex-col items-center justify-center text-slate-500 gap-2 bg-white rounded-3xl border border-slate-200/80">
-              <div className="w-8 h-8 border-2 border-brand-600 border-t-transparent rounded-full animate-spin" />
-              <span className="text-xs font-semibold">Đang tải danh sách lịch học...</span>
-            </div>
+            <div className="rounded-3xl border border-slate-200/80 bg-white p-5"><SkeletonList count={4} /></div>
           ) : groupedListEvents.length === 0 ? (
             <div className="py-16 text-center bg-white rounded-3xl border border-dashed border-slate-200 space-y-2">
               <CalendarDays className="w-10 h-10 text-slate-300 mx-auto" />

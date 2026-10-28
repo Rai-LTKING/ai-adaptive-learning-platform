@@ -12,6 +12,7 @@ import LearningPathWidget from './LearningPathWidget';
 import LessonFlashcardsPanel from './LessonFlashcardsPanel';
 import LessonNotesPanel from './LessonNotesPanel';
 import type { FlashcardStats } from './FlashcardReviewDialog';
+import { useEscapeClose } from '../ui/Overlay';
 
 export type AssistantTab = 'chat' | 'search' | 'path' | 'review' | 'practice' | 'notes';
 
@@ -66,6 +67,7 @@ export default function AIAssistantPanel({ courseId, lessonId, lessonTitle, canM
 }) {
   const { socket } = useSocket();
   const [open, setOpen] = useState(false);
+  useEscapeClose(open, () => setOpen(false));
   const [tab, setTab] = useState<AssistantTab>('chat');
   const [status, setStatus] = useState<TutorStatus | null>(null);
   const [ask, setAsk] = useState<{ text: string; nonce: number } | null>(null);

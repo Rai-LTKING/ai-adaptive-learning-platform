@@ -455,10 +455,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
 
-      {/* Global Account Locked Modal */}
+      {/* Global Account Locked Modal — overlay-esc: blocking (phải đăng nhập lại, không đóng bằng Esc) */}
       {mounted && lockedReason && createPortal(
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-pop duration-200">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-red-100 text-center duration-200">
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
+          <div role="alertdialog" aria-modal="true" className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-pop border border-red-100 text-center animate-pop">
             <div className="w-16 h-16 rounded-3xl bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-4 ring-8 ring-red-50/50 shadow-inner">
               <Lock className="w-8 h-8 text-red-600" />
             </div>
@@ -502,8 +502,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       {/* Global Session Expired Modal — expired/invalid token, distinct from account-locked */}
       {mounted && sessionExpired && createPortal(
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-pop duration-200">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-amber-100 text-center duration-200">
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
+          <div role="alertdialog" aria-modal="true" className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-pop border border-amber-100 text-center animate-pop">
             <div className="w-16 h-16 rounded-3xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-4 ring-8 ring-amber-50/50 shadow-inner">
               <TimerReset className="w-8 h-8 text-amber-600" />
             </div>

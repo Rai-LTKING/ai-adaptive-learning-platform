@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
@@ -10,6 +10,7 @@ import {
   X,
   Sparkles,
 } from 'lucide-react';
+import { useDialogA11y } from '../components/ui/Overlay';
 
 export type ModalType = 'success' | 'error' | 'warning' | 'info' | 'danger';
 
@@ -52,7 +53,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
     title: '',
     message: '',
     type: 'info',
-    buttonText: 'Đồng ý',
+    buttonText: 'Đóng',
   });
 
   // Confirm Modal State
@@ -101,7 +102,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
           title: opts.title || defaultTitle,
           message: opts.message,
           type,
-          buttonText: opts.buttonText || 'Đồng ý',
+          buttonText: opts.buttonText || 'Đóng',
           resolve: () => {
             if (opts.onClose) opts.onClose();
             resolve();
@@ -226,6 +227,14 @@ export function ModalProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // Esc để đóng, giữ Tab trong hộp thoại, trả focus về chỗ cũ (cùng hành vi với components/ui Modal).
+  const alertPanelRef = useRef<HTMLDivElement>(null);
+  const alertButtonRef = useRef<HTMLButtonElement>(null);
+  const confirmPanelRef = useRef<HTMLDivElement>(null);
+  const confirmButtonRef = useRef<HTMLButtonElement>(null);
+  useDialogA11y(alertState.isOpen, handleCloseAlert, alertPanelRef, alertButtonRef);
+  useDialogA11y(confirmState.isOpen, () => handleConfirmAction(false), confirmPanelRef, confirmButtonRef);
+
   return (
     <ModalContext.Provider value={{ showAlert, showConfirm }}>
       {children}
@@ -236,12 +245,15 @@ export function ModalProvider({ children }: { children: ReactNode }) {
         createPortal(
           <div
             style={{ zIndex: 9999999 }}
-            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in duration-150"
+            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in"
+            onMouseDown={(event) => event.target === event.currentTarget && handleCloseAlert()}
           >
             <div
-              className="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-7 shadow-2xl border border-slate-100 text-center animate-pop duration-150 relative"
+              ref={alertPanelRef}
+              className="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-7 shadow-pop border border-slate-100 text-center animate-pop relative"
               role="dialog"
               aria-modal="true"
+              aria-labelledby="app-alert-title"
             >
               <button
                 onClick={handleCloseAlert}
@@ -253,15 +265,15 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 
               {getIconForType(alertState.type)}
 
-              <h3 className="text-lg font-bold text-slate-900 mb-1.5">{alertState.title}</h3>
+              <h3 id="app-alert-title" className="text-lg font-bold text-slate-900 mb-1.5">{alertState.title}</h3>
               <p className="text-xs sm:text-sm text-slate-600 mb-6 leading-relaxed whitespace-pre-line">
                 {alertState.message}
               </p>
 
               <button
                 type="button"
+                ref={alertButtonRef}
                 onClick={handleCloseAlert}
-                autoFocus
                 className={`w-full py-3 px-5 font-bold rounded-xl text-xs sm:text-sm shadow-md transition-ui cursor-pointer ${getConfirmButtonClass(
                   alertState.type
                 )}`}
@@ -279,12 +291,15 @@ export function ModalProvider({ children }: { children: ReactNode }) {
         createPortal(
           <div
             style={{ zIndex: 9999999 }}
-            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in duration-150"
+            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in"
+            onMouseDown={(event) => event.target === event.currentTarget && handleConfirmAction(false)}
           >
             <div
-              className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 text-center animate-pop duration-150 relative"
+              ref={confirmPanelRef}
+              className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-pop border border-slate-100 text-center animate-pop relative"
               role="dialog"
               aria-modal="true"
+              aria-labelledby="app-confirm-title"
             >
               <button
                 onClick={() => handleConfirmAction(false)}
@@ -296,7 +311,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 
               {getIconForType(confirmState.type)}
 
-              <h3 className="text-lg font-bold text-slate-900 mb-1.5">{confirmState.title}</h3>
+              <h3 id="app-confirm-title" className="text-lg font-bold text-slate-900 mb-1.5">{confirmState.title}</h3>
               <p className="text-xs sm:text-sm text-slate-600 mb-6 leading-relaxed whitespace-pre-line">
                 {confirmState.message}
               </p>
@@ -311,8 +326,8 @@ export function ModalProvider({ children }: { children: ReactNode }) {
                 </button>
                 <button
                   type="button"
+                  ref={confirmButtonRef}
                   onClick={() => handleConfirmAction(true)}
-                  autoFocus
                   className={`flex-1 py-2.5 px-4 font-bold rounded-xl text-xs sm:text-sm shadow-md transition-ui cursor-pointer ${getConfirmButtonClass(
                     confirmState.type
                   )}`}

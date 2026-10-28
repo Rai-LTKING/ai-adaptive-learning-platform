@@ -15,6 +15,7 @@ import {
 } from '../../lib/ai-tutor';
 import { useSocket } from '../../lib/socket-context';
 import AiMarkdown from './AiMarkdown';
+import { useEscapeClose } from '../ui/Overlay';
 
 interface Props {
   courseId: string;
@@ -50,6 +51,7 @@ export default function AiTutorPanel({
   const { socket } = useSocket();
   const { showConfirm } = useModal();
   const [open, setOpen] = useState(embedded);
+  useEscapeClose(open && !embedded, () => setOpen(false));
   const [status, setStatus] = useState<TutorStatus | null>(null);
   const [conversations, setConversations] = useState<TutorConversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
