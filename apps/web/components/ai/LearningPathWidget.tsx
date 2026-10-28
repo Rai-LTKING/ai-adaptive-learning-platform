@@ -157,7 +157,7 @@ export default function LearningPathWidget({ courseId, limit = 5, compact = fals
       ) : items.length === 0 ? (
         <p className="text-xs text-slate-500 py-2">Đã theo kịp tiến độ.</p>
       ) : (
-        <ul className={compact ? 'space-y-1.5' : 'grid gap-2 md:grid-cols-2'}>
+        <ul className={compact ? 'space-y-1.5' : 'grid gap-2 md:grid-cols-2 xl:grid-cols-3'}>
           {items.map((item) => {
             const meta = REASON_META[item.reason_code] ?? REASON_META.NEXT;
             return (

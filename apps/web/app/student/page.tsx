@@ -228,6 +228,11 @@ export default function StudentDashboardPage() {
           ))}
         </div>
 
+        {/* Lộ trình gợi ý (Adaptive Engine, cập nhật realtime): luôn hiện trên các tab */}
+        <div className="mb-6 animate-fade-up [animation-delay:120ms]">
+          <LearningPathWidget limit={6} />
+        </div>
+
         {/* Dashboard Navigation Tabs */}
         <PillTabs
           className="mb-6 w-fit"
@@ -250,12 +255,7 @@ export default function StudentDashboardPage() {
                 ) : (
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0">
-                        {/* Lộ trình gợi ý (Adaptive Engine, cập nhật realtime): bản đầy đủ, lưới 2 cột */}
-            <div className="mb-8">
-              <LearningPathWidget limit={6} />
-            </div>
-
-            <div className="mb-4 flex items-end justify-between gap-4">
+                        <div className="mb-4 flex items-end justify-between gap-4">
               <h2 className="text-xl font-bold text-slate-900 tracking-tight">Khóa Học Của Tôi</h2>
               <Link href="/" className="group shrink-0 whitespace-nowrap text-xs font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1">
                 Khám phá thêm <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
