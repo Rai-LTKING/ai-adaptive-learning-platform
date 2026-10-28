@@ -72,7 +72,7 @@ export function ErrorState({ message = 'Không tải được dữ liệu.', onR
 
 /** Khung chờ theo bố cục (không chữ "Đang tải…"). */
 export function Skeleton({ className }: { className?: string }) {
-  return <span aria-hidden className={cn('block animate-pulse rounded-control bg-slate-100', className)} />;
+  return <span aria-hidden className={cn('block rounded-control bg-slate-100 bg-[linear-gradient(90deg,transparent_0%,rgb(255_255_255/0.7)_50%,transparent_100%)] bg-[length:200%_100%] bg-no-repeat animate-shimmer', className)} />;
 }
 
 export function SkeletonList({ count = 3, className }: { count?: number; className?: string }) {
