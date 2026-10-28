@@ -329,22 +329,32 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
     } catch (error: any) { setSaveState('error'); setSaveMessage(error.message || 'Không thể công bố điểm.'); }
   };
 
-  const useTemplate = async (templateId: string) => {
-    if (isPublished) throw new Error('Không thể thay toàn bộ đề của quiz đã phát hành. Hãy tạo một quiz mới từ ngân hàng đề.');
+  /** Lấy câu hỏi từ một đề trong ngân hàng: thêm vào sau câu đang có (hoặc thay các câu đang có), giữ nguyên tiêu đề và
+   * thiết lập của quiz, rồi nạp lại danh sách câu ngay tại bước Câu hỏi. */
+  const useTemplate = async (templateId: string, replace: boolean) => {
+    if (isPublished) throw new Error('Quiz đã phát hành không lấy thêm câu từ ngân hàng được. Hãy tạo một quiz mới.');
+    if (replace && meaningfulQuestions.length > 0 && !(await showConfirm({
+      title: 'Thay các câu đang có?',
+      message: `${meaningfulQuestions.length} câu hiện tại sẽ bị xóa và thay bằng câu của đề đã chọn. Thiết lập quiz vẫn giữ nguyên.`,
+      confirmText: 'Thay câu',
+    }))) return;
     const currentId = await saveDraft(true);
-    if (!currentId) throw new Error('Hãy lưu thiết lập quiz trước khi chọn đề XML.');
-    hydrated.current = false;
-    pendingSave.current = false;
-    try {
-      await fetchApi(`/quiz-templates/${templateId}/copy`, {
-        method: 'POST',
-        body: JSON.stringify({ course_id: courseId, target_quiz_id: currentId }),
-      });
-      window.location.assign(`/courses/${courseId}/quizzes/${currentId}/edit`);
-    } catch (error) {
-      hydrated.current = true;
-      throw error;
-    }
+    if (!currentId) throw new Error('Hãy lưu thiết lập quiz (nhập tiêu đề) trước khi chọn đề.');
+    await fetchApi(`/quiz-templates/${templateId}/copy`, {
+      method: 'POST',
+      body: JSON.stringify({ course_id: courseId, target_quiz_id: currentId, questions_only: true, replace_questions: replace }),
+    });
+    const reloaded = await fetchApi(`/quizzes/${currentId}`);
+    const persisted = (reloaded.data.quiz.questions || []).map(normalizeQuestionDraft);
+    savedAnswerStates.current = new Map(persisted.flatMap((question: QuestionDraft) => question.id ? [[question.id, serializeAnswerCorrectionState(question)] as const] : []));
+    lastSavedRevision.current = revisionRef.current;
+    const added = persisted.length - (replace ? 0 : meaningfulQuestions.length);
+    setQuestions(persisted);
+    setSource('editor');
+    setSelectedIndex(Math.max(0, persisted.length - added));
+    setLastSavedAt(new Date()); setSaveState('saved');
+    setImportNotice(`Đã ${replace ? 'thay bằng' : 'thêm'} ${added} câu từ ngân hàng đề. Thiết lập quiz giữ nguyên.`);
+    void loadTaxonomy();
   };
 
   if (loading) return <div className="flex-1 grid place-items-center py-32" role="status" aria-label="Đang tải"><Loader2 className="w-8 h-8 animate-spin text-brand-600" /></div>;

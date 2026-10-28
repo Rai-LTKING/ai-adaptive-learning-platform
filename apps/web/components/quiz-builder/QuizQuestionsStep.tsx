@@ -27,7 +27,7 @@ interface Props {
   onMove: (index: number, direction: -1 | 1) => void;
   onImportClick: () => void;
   importing: boolean;
-  onUseTemplate: (templateId: string) => Promise<void>;
+  onUseTemplate: (templateId: string, replace: boolean) => Promise<void>;
   previewValue: any;
   onPreviewChange: (value: any) => void;
   taxonomy: QuizTaxonomy;

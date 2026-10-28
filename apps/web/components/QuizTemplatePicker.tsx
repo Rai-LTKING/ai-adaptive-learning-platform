@@ -22,7 +22,7 @@ interface QuizTemplateSummary {
 }
 
 interface Props {
-  onUse: (templateId: string) => Promise<void>;
+  onUse: (templateId: string, replace: boolean) => Promise<void>;
   disabledReason?: string;
 }
 
@@ -61,13 +61,14 @@ export default function QuizTemplatePicker({ onUse, disabledReason }: Props) {
     void load();
   }, [scope, visibility, load]);
 
-  const useTemplate = async (templateId: string) => {
+  const useTemplate = async (templateId: string, replace: boolean) => {
     setBusyId(templateId);
     setError('');
     try {
-      await onUse(templateId);
+      await onUse(templateId, replace);
     } catch (useError) {
       setError(useError instanceof Error ? useError.message : 'Không thể dùng đề XML này.');
+    } finally {
       setBusyId('');
     }
   };
@@ -77,7 +78,7 @@ export default function QuizTemplatePicker({ onUse, disabledReason }: Props) {
       <span className="w-10 h-10 shrink-0 rounded-2xl bg-brand-50 text-brand-600 grid place-items-center"><Library className="w-5 h-5" /></span>
       <div>
         <h2 className="text-base font-bold text-slate-900">Dùng đề từ ngân hàng</h2>
-        <p className="mt-1 text-xs font-semibold text-slate-700">Thay toàn bộ câu hiện có.</p>
+        <p className="mt-1 text-xs font-semibold text-slate-700">Chỉ lấy câu hỏi (và ma trận nếu quiz chưa có); tiêu đề và thiết lập của quiz giữ nguyên.</p>
       </div>
     </div>
     {disabledReason && <Notice tone="amber" icon={Lock}>{disabledReason}</Notice>}
@@ -110,7 +111,10 @@ export default function QuizTemplatePicker({ onUse, disabledReason }: Props) {
             <span className="rounded-xl bg-slate-50 py-2"><strong className="block text-sm font-bold text-slate-900">{latest?.question_count || 0}</strong><span className="text-xs font-bold text-slate-500">câu</span></span>
             <span className="rounded-xl bg-slate-50 py-2"><strong className="block text-sm font-bold text-slate-900">{latest?.total_points || 0}</strong><span className="text-xs font-bold text-slate-500">điểm</span></span>
           </div>
-          <button type="button" disabled={Boolean(busyId) || Boolean(disabledReason)} onClick={() => void useTemplate(template.id)} className={`${btnPrimary} mt-auto w-full`}>{busyId === template.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <BookCopy className="w-4 h-4" />} Dùng toàn bộ đề</button>
+          <div className="mt-auto flex gap-2">
+            <button type="button" disabled={Boolean(busyId) || Boolean(disabledReason)} onClick={() => void useTemplate(template.id, false)} className={`${btnPrimary} flex-1`}>{busyId === template.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <BookCopy className="w-4 h-4" />} Thêm câu vào đề</button>
+            <button type="button" disabled={Boolean(busyId) || Boolean(disabledReason)} onClick={() => void useTemplate(template.id, true)} title="Xóa các câu đang có rồi lấy câu của đề này" className={btnSecondary}>Thay câu</button>
+          </div>
         </article>;
       })}
     </div>}

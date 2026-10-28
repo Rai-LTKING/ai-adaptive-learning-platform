@@ -8,6 +8,10 @@ export const quizTemplateCopyInputSchema = z.object({
   title: z.string().trim().min(3).optional(),
   version: z.number().int().positive().optional(),
   share_token: z.string().optional(),
+  /** Chỉ thêm câu hỏi của đề vào sau các câu của quiz đích, giữ nguyên tiêu đề và thiết lập của quiz. */
+  questions_only: z.boolean().optional(),
+  /** Cùng với questions_only: xóa câu hiện có trước khi thêm (thiết lập quiz vẫn giữ nguyên). */
+  replace_questions: z.boolean().optional(),
 });
 
 export function isInvalidTemplateCopyTarget(targetQuizId: string | undefined, targetQuiz: { status: string } | null): boolean {

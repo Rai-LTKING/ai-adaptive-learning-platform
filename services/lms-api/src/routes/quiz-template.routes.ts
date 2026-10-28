@@ -348,6 +348,10 @@ quizTemplateRouter.post('/:id/copy', async (req: AuthenticatedRequest, res) => {
         return outcome.id;
       };
 
+      // Chỉ lấy câu hỏi: thêm sau các câu đang có của quiz đích.
+      const appendOnly = Boolean(input.questions_only && targetQuiz);
+      if (appendOnly && input.replace_questions) await tx.questions.deleteMany({ where: { quiz_id: targetQuiz!.id } });
+      const offset = appendOnly ? await tx.questions.count({ where: { quiz_id: targetQuiz!.id, is_active: true } }) : 0;
       const questionData: any[] = [];
       for (const [index, question] of document.questions.entries()) {
         const options = Array.isArray(question.options) ? question.options : [];
@@ -362,7 +366,7 @@ quizTemplateRouter.post('/:id/copy', async (req: AuthenticatedRequest, res) => {
           correct_answer: toLegacyCorrectAnswer(question.answerKey as any),
           explanation: question.explanation,
           points: question.points,
-          order_index: question.orderIndex ?? index,
+          order_index: offset + (question.orderIndex ?? index),
           topic_id: await resolveTopic(question.taxonomy),
           learning_outcome_id: await resolveOutcome(question.taxonomy),
           bloom_level: question.taxonomy?.bloomLevel as any,
@@ -388,7 +392,11 @@ quizTemplateRouter.post('/:id/copy', async (req: AuthenticatedRequest, res) => {
           questions: { create: questionData },
       };
       let quiz;
-      if (targetQuiz) {
+      if (appendOnly) {
+        await tx.questions.createMany({ data: questionData.map((question) => ({ ...question, quiz_id: targetQuiz!.id })) });
+        const total = await tx.questions.aggregate({ where: { quiz_id: targetQuiz!.id, is_active: true }, _sum: { points: true } });
+        quiz = await tx.quizzes.update({ where: { id: targetQuiz!.id }, data: { total_points: total._sum.points || 0 } });
+      } else if (targetQuiz) {
         await tx.questions.deleteMany({ where: { quiz_id: targetQuiz.id } });
         await tx.quiz_Blueprints.deleteMany({ where: { quiz_id: targetQuiz.id } });
         quiz = await tx.quizzes.update({
@@ -414,7 +422,8 @@ quizTemplateRouter.post('/:id/copy', async (req: AuthenticatedRequest, res) => {
         quiz = await tx.quizzes.create({ data: quizData as any });
       }
 
-      if (document.blueprint.rows.length) {
+      const keepBlueprint = appendOnly && Boolean(await tx.quiz_Blueprints.findUnique({ where: { quiz_id: quiz.id }, select: { id: true } }));
+      if (document.blueprint.rows.length && !keepBlueprint) {
         const rows: any[] = [];
         for (const [index, row] of document.blueprint.rows.entries()) {
           rows.push({
