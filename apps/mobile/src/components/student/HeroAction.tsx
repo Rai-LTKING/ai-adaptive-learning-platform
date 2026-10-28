@@ -15,7 +15,8 @@ const ICON: Record<RecommendationReason, LucideIcon> = {
 };
 
 /** Màu thương hiệu cố định (không đổi theo theme) để chữ trắng luôn đủ tương phản. */
-const GRADIENT = ['#4338CA', '#6D28D9'] as const;
+import { brandGradient } from '@/theme/tokens';
+const GRADIENT = brandGradient;
 
 export interface HeroActionProps {
   item: Recommendation;
@@ -33,9 +34,9 @@ export function HeroAction({ item, onStart, onSkip, skipping }: HeroActionProps)
   return (
     <LinearGradient colors={GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 18 }}>
       <View className="flex-row items-center gap-2">
-        <View className="flex-row items-center gap-1.5 rounded-full px-2.5 py-1" style={{ backgroundColor: 'rgba(255,255,255,0.18)' }}>
+        <View className="max-w-full flex-row items-center gap-1.5 rounded-full px-2.5 py-1" style={{ backgroundColor: 'rgba(255,255,255,0.18)' }}>
           <Icon size={14} color="#FFFFFF" />
-          <AppText variant="caption" style={{ color: '#FFFFFF' }}>
+          <AppText variant="caption" numberOfLines={1} style={{ color: '#FFFFFF', flexShrink: 1 }}>
             {meta.label}
             {due ? ` · ${dueLabel(due)}` : ''}
           </AppText>
@@ -54,7 +55,7 @@ export function HeroAction({ item, onStart, onSkip, skipping }: HeroActionProps)
       ) : null}
       <View className="mt-4 flex-row items-center gap-3">
         <PressableScale accessibilityLabel={`${meta.cta}: ${recommendationTitle(item)}`} onPress={onStart} className="h-11 flex-1 items-center justify-center rounded-button bg-white">
-          <AppText variant="bodyStrong" style={{ color: '#4338CA' }}>
+          <AppText variant="bodyStrong" numberOfLines={1} style={{ color: '#4338CA' }}>
             {meta.cta}
           </AppText>
         </PressableScale>

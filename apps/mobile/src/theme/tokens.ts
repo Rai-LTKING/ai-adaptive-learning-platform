@@ -37,6 +37,9 @@ export interface Palette {
   orangeSoft: string;
   danger: string;
   dangerSoft: string;
+  /** Màu nhấn ấm (amber): thành tích, chuỗi ngày học, mục cần chú ý. Không dùng cho nút chính. */
+  accent: string;
+  accentSoft: string;
   overlay: string;
 }
 
@@ -70,6 +73,8 @@ export const palettes: Record<ColorScheme, Palette> = {
     orangeSoft: '#FFF7ED',
     danger: '#DC2626',
     dangerSoft: '#FEF2F2',
+    accent: '#D97706',
+    accentSoft: '#FEF3C7',
     overlay: '#0F172A',
   },
   dark: {
@@ -100,14 +105,18 @@ export const palettes: Record<ColorScheme, Palette> = {
     orangeSoft: '#431407',
     danger: '#F87171',
     dangerSoft: '#3B0A0A',
+    accent: '#FBBF24',
+    accentSoft: '#422006',
     overlay: '#000000',
   },
 };
 
-/** Gradient thương hiệu dùng chung 2 chế độ (web: from-brand-600 via-indigo-600 to-indigo-700). */
-export const brandGradient = ['#4F46E5', '#4F46E5', '#4338CA'] as const;
+/** Gradient thương hiệu dùng chung 2 chế độ (web: from-brand-600 to-violet-600) — nút chính, logo, FAB. */
+export const brandGradient = ['#4F46E5', '#6D28D9'] as const;
 /** Banner chào mừng (web: from-brand-700 via-indigo-700 to-slate-900). */
-export const heroGradient = ['#4338CA', '#4338CA', '#0F172A'] as const;
+export const heroGradient = ['#4338CA', '#3730A3', '#1E1B4B'] as const;
+/** Vệt sáng trang trí trên hero (amber nhạt, rất mờ). */
+export const heroGlow = 'rgba(251, 191, 36, 0.22)';
 
 /** Tên biến CSS ứng với từng token (dùng trong tailwind.config.js). */
 export const CSS_VAR: Record<keyof Palette, string> = {
@@ -138,6 +147,8 @@ export const CSS_VAR: Record<keyof Palette, string> = {
   orangeSoft: '--c-orange-soft',
   danger: '--c-danger',
   dangerSoft: '--c-danger-soft',
+  accent: '--c-accent',
+  accentSoft: '--c-accent-soft',
   overlay: '--c-overlay',
 };
 

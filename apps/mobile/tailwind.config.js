@@ -35,6 +35,8 @@ module.exports = {
         'orange-soft': token('--c-orange-soft'),
         danger: token('--c-danger'),
         'danger-soft': token('--c-danger-soft'),
+        accent: token('--c-accent'),
+        'accent-soft': token('--c-accent-soft'),
         overlay: token('--c-overlay'),
       },
       borderRadius: {

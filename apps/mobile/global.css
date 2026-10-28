@@ -10,6 +10,7 @@
   --c-subtle: 241 245 249;
   --c-border: 226 232 240;
   --c-fg: 15 23 42;
+  --c-fg2: 71 85 105;
   --c-muted: 100 116 139;
   --c-primary: 79 70 229;
   --c-primary-soft: 238 242 255;
@@ -30,5 +31,7 @@
   --c-orange-soft: 255 247 237;
   --c-danger: 220 38 38;
   --c-danger-soft: 254 242 242;
+  --c-accent: 217 119 6;
+  --c-accent-soft: 254 243 199;
   --c-overlay: 15 23 42;
 }

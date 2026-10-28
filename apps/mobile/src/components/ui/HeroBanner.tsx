@@ -6,7 +6,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fonts, heroGradient } from '@/theme/tokens';
+import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
+import { fonts, heroGlow, heroGradient } from '@/theme/tokens';
 import { AppText } from './AppText';
 import { Avatar } from './Avatar';
 
@@ -37,6 +38,24 @@ export function HeroPill({ label, mono }: { label: string; mono?: boolean }) {
   );
 }
 
+/** Lớp trang trí của hero: hoạ tiết chấm rất mờ + hai vệt sáng (amber, violet). Không nhận chạm, không đọc bởi trình đọc màn hình. */
+function HeroDecor() {
+  return (
+    <View pointerEvents="none" className="absolute inset-0" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Svg width="100%" height="100%">
+        <Defs>
+          <Pattern id="hero-dots" width={18} height={18} patternUnits="userSpaceOnUse">
+            <Circle cx={2} cy={2} r={1.2} fill="#FFFFFF" fillOpacity={0.09} />
+          </Pattern>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#hero-dots)" />
+      </Svg>
+      <View style={{ position: 'absolute', right: -60, top: -50, width: 190, height: 190, borderRadius: 95, backgroundColor: heroGlow }} />
+      <View style={{ position: 'absolute', left: -40, bottom: -70, width: 170, height: 170, borderRadius: 85, backgroundColor: 'rgba(139, 92, 246, 0.18)' }} />
+    </View>
+  );
+}
+
 /**
  * Banner chào mừng đầu trang tổng quan, như web (gradient brand-700 → indigo-700 → slate-900, chữ trắng).
  * `overlap` chừa khoảng dưới để hàng thẻ KPI phía sau đè lên (web: -mt-6).
@@ -62,7 +81,8 @@ export function HeroBanner({
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <LinearGradient colors={heroGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingTop: insets.top + 8, paddingBottom: 20 + overlap, paddingHorizontal: 16 }}>
+    <LinearGradient colors={heroGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingTop: insets.top + 8, paddingBottom: 20 + overlap, paddingHorizontal: 16, overflow: 'hidden' }}>
+      <HeroDecor />
       <View className="flex-row items-center justify-end" style={{ minHeight: 44 }}>
         {right}
       </View>
