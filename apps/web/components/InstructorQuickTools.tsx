@@ -121,14 +121,15 @@ export default function InstructorQuickTools({ courses, onBulkEnroll, onAddLesso
               key={tool.key}
               type="button"
               onClick={() => openTool(tool.key)}
-              className="group text-left p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-brand-300 hover:shadow-md hover:-translate-y-0.5 transition-ui flex flex-col gap-2.5"
+              title={tool.hint}
+              className="group h-full text-left p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-card hover:border-brand-300 hover:shadow-card-hover hover:-translate-y-0.5 transition-ui flex flex-col gap-2.5"
             >
-              <span className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shadow-sm ${tool.tone}`}>
+              <span className={`w-10 h-10 rounded-xl text-white flex items-center justify-center shadow-sm transition-transform group-hover:-rotate-3 ${tool.tone}`}>
                 <Icon className="w-4 h-4" />
               </span>
-              <span>
-                <span className="block text-xs font-bold text-slate-900 group-hover:text-brand-700">{tool.label}</span>
-                <span className="block text-xs text-slate-500 mt-0.5 leading-snug">{tool.hint}</span>
+              <span className="min-w-0">
+                <span className="block text-xs font-bold text-slate-900 group-hover:text-brand-700 line-clamp-2">{tool.label}</span>
+                <span className="block text-xs text-slate-500 mt-0.5 leading-snug line-clamp-2">{tool.hint}</span>
               </span>
             </button>
           );

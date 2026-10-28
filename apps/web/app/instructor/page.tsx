@@ -42,7 +42,8 @@ import EditCourseModal from '../../components/EditCourseModal';
 import InstructorQuickTools from '../../components/InstructorQuickTools';
 import { parseStudentCodesFromCsv } from '../../lib/csv-parser';
 import { useEscapeClose } from '../../components/ui/Overlay';
-import { SkeletonList } from '../../components/ui';
+import { PillTabs, SkeletonList, cardSurface } from '../../components/ui';
+import { COURSE_STATUS_META } from '@khoaluanlms/ui-semantics';
 
 interface EnrolledStudentItem {
   enrollmentId: string;
@@ -455,25 +456,30 @@ export default function InstructorDashboard() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8 border-b border-slate-200">
-        <div>
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 text-xs font-bold mb-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8 border-b border-slate-200 animate-fade-up">
+        <div className="flex min-w-0 items-center gap-4">
+          <span aria-hidden className="hidden sm:grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand-600 to-violet-600 text-white shadow-glow-brand">
+            <BookOpen className="h-7 w-7" />
+          </span>
+          <div className="min-w-0">
+          <div className="inline-flex max-w-full items-center gap-2 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 text-xs font-bold mb-2">
             <ShieldCheck className="w-3.5 h-3.5" /> Bảng điều khiển Giảng viên (Instructor Studio)
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">
-            Quản Lý Khóa Học & Học Viên
+                        Quản Lý Khóa Học & Học Viên
           </h1>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
           {pendingGrading ? (
-            <span className="px-4 py-2.5 bg-amber-50 text-amber-800 border border-amber-200 font-bold text-xs sm:text-sm rounded-xl flex items-center gap-2">
-              <ClipboardCheck className="w-4 h-4" /> {pendingGrading} bài chờ chấm
+            <span className="whitespace-nowrap px-4 py-2.5 bg-accent-soft text-accent-strong border border-amber-200 font-bold text-xs sm:text-sm rounded-xl flex items-center gap-2 shadow-xs">
+              <ClipboardCheck className="w-4 h-4" /> {pendingGrading}&nbsp;bài chờ chấm
             </span>
           ) : null}
           <button
             onClick={() => setShowCreateModal(true)}
-            className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-brand-500/20 transition-ui flex items-center gap-2"
+            className="whitespace-nowrap px-5 py-2.5 bg-gradient-to-r from-brand-600 to-violet-600 hover:from-brand-500 hover:to-violet-500 text-white font-bold text-xs sm:text-sm rounded-xl shadow-glow-brand transition-ui hover:-translate-y-0.5 flex items-center gap-2"
           >
             <Plus className="w-4 h-4" /> Tạo Khóa Học Mới
           </button>
@@ -491,31 +497,16 @@ export default function InstructorDashboard() {
       />
 
       {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 my-6 border-b border-slate-200 pb-3">
-        <button
-          onClick={() => setCurrentTab('courses')}
-          className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-ui flex items-center gap-2 ${
-            currentTab === 'courses'
-              ? 'bg-slate-900 text-white shadow-sm'
-              : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
-          }`}
-        >
-          <BookOpen className="w-4 h-4" />
-          Khóa Học Giảng Dạy ({courses.length})
-        </button>
-
-        <button
-          onClick={() => setCurrentTab('calendar')}
-          className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-ui flex items-center gap-2 ${
-            currentTab === 'calendar'
-              ? 'bg-slate-900 text-white shadow-sm'
-              : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
-          }`}
-        >
-          <CalendarIcon className="w-4 h-4" />
-          Lịch Giảng Dạy & Sự Kiện
-        </button>
-      </div>
+      <PillTabs
+        className="my-6 w-fit"
+        label="Khu vực giảng dạy"
+        value={currentTab}
+        onChange={setCurrentTab}
+        items={[
+          { value: 'courses', label: 'Khóa Học Giảng Dạy', icon: BookOpen, count: courses.length },
+          { value: 'calendar', label: 'Lịch Giảng Dạy & Sự Kiện', icon: CalendarIcon },
+        ]}
+      />
 
       {currentTab === 'calendar' ? (
         <div className="mb-12">
@@ -535,23 +526,25 @@ export default function InstructorDashboard() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {courses.map((c) => (
+              {courses.map((c, index) => (
                 <div
                   key={c.id}
-                  className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
+                  style={index < 6 ? { animationDelay: `${index * 40}ms` } : undefined}
+                  className={`relative ${cardSurface} overflow-hidden p-6 flex flex-col justify-between animate-fade-up`}
                 >
+                  <span aria-hidden className={`absolute inset-x-0 top-0 h-1.5 ${c.is_private ? 'bg-gradient-to-r from-amber-400 to-orange-400' : 'bg-gradient-to-r from-brand-500 to-violet-500'}`} />
                   <div>
-                    <div className="flex items-center justify-between gap-2 mb-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
                       <div>
                         {c.is_private ? (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200/80 text-xs font-bold whitespace-nowrap shadow-2xs">
                             <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                            <span>Chế độ: Riêng tư</span>
+                            <span>Riêng tư</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 text-xs font-bold whitespace-nowrap shadow-2xs">
                             <Globe className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                            <span>Chế độ: Công khai</span>
+                            <span>Công khai</span>
                           </span>
                         )}
                       </div>
@@ -569,13 +562,14 @@ export default function InstructorDashboard() {
                               : 'bg-slate-100 text-slate-600 border border-slate-200'
                           }`}
                         >
-                          {c.status === 'PUBLISHED' ? 'Đã xuất bản' : c.status}
+                          {COURSE_STATUS_META[c.status as keyof typeof COURSE_STATUS_META]?.label ?? c.status}
                         </span>
                         <button
                           type="button"
                           onClick={() => setEditingCourse(c)}
                           title="Chỉnh sửa thông tin và chế độ khóa học"
-                          className="p-1 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-brand-50 transition-colors"
+                          aria-label="Chỉnh sửa khóa học"
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-brand-50 transition-colors"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -588,11 +582,11 @@ export default function InstructorDashboard() {
                     <div className="grid grid-cols-2 gap-2 mt-4 pt-4 border-t border-slate-100 text-xs">
                       <div className="p-3 rounded-xl bg-slate-50">
                         <span className="text-slate-500 block text-xs">Bài học</span>
-                        <span className="font-bold text-slate-800 text-base">{c._count?.lessons || 0}</span>
+                        <span className="font-bold text-slate-800 text-base tabular-nums">{c._count?.lessons || 0}</span>
                       </div>
                       <div className="p-3 rounded-xl bg-blue-50/60">
-                        <span className="text-blue-500 block text-xs font-bold">Học viên đã ghi danh</span>
-                        <span className="font-bold text-blue-700 text-base">{c._count?.enrollments || 0}</span>
+                        <span className="text-blue-600 block truncate text-xs font-bold" title="Học viên đã ghi danh">Học viên</span>
+                        <span className="font-bold text-blue-700 text-base tabular-nums">{c._count?.enrollments || 0}</span>
                       </div>
                     </div>
                   </div>
@@ -601,13 +595,13 @@ export default function InstructorDashboard() {
                     <div className="flex gap-2">
                       <button
                         onClick={() => openManageStudents(c)}
-                        className="flex-1 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm shadow-blue-500/20 transition-ui flex items-center justify-center gap-1.5"
+                        className="min-w-0 flex-1 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm shadow-blue-500/20 transition-ui hover:-translate-y-0.5 flex items-center justify-center gap-1.5"
                       >
-                        <Users className="w-3.5 h-3.5" /> Quản lý học viên ({c._count?.enrollments || 0})
+                        <Users className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">Quản lý học viên</span>
                       </button>
                       <button
                         onClick={() => setSelectedCourseId(c.id)}
-                        className="py-2 px-3 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-xs rounded-xl border border-brand-200/80 shadow-2xs transition-ui flex items-center justify-center gap-1.5 hover:scale-[1.02]"
+                        className="py-2 px-3 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-xs rounded-xl border border-brand-200/80 shadow-2xs transition-ui hover:-translate-y-0.5 whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5"
                         title="Thêm bài học mới"
                       >
                         <Plus className="w-3.5 h-3.5" /> Thêm bài học
@@ -616,14 +610,15 @@ export default function InstructorDashboard() {
                     <div className="grid grid-cols-2 gap-2">
                       <a
                         href={`/courses/${c.id}?tab=calendar`}
-                        className="py-2 px-2.5 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-1 border border-purple-200"
+                        className="min-w-0 py-2 px-2.5 bg-violet-50 hover:bg-violet-100 text-violet-700 font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-1 border border-violet-200"
+                        title="Lịch học trực tuyến"
                       >
-                        <Video className="w-3.5 h-3.5 text-purple-600" />
-                        Lịch học trực tuyến
+                        <Video className="w-3.5 h-3.5 shrink-0 text-violet-600" />
+                        <span className="truncate">Lịch trực tuyến</span>
                       </a>
                       <a
                         href={`/courses/${c.id}`}
-                        className="py-2 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors flex items-center justify-center gap-1"
+                        className="min-w-0 truncate whitespace-nowrap py-2 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors flex items-center justify-center gap-1"
                       >
                         Chi tiết môn học
                       </a>
