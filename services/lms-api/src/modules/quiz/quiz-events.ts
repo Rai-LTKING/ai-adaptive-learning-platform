@@ -1,5 +1,6 @@
 import { prisma } from '../../prisma';
 import { trackEvent } from '../../services/learning-events.service';
+import { publishToUser } from '../../services/realtime-bridge.service';
 import { resultAccess } from './result-visibility.service';
 
 /**
@@ -44,6 +45,29 @@ export function emitQuizSubmitted(
       tab_switch_count: attempt.tab_switch_count,
     },
   });
+}
+
+/**
+ * Đẩy `quiz:graded` qua socket (cầu nối collab:sync) khi trạng thái chấm của một lượt làm đổi: tự chấm, chấm Code
+ * xong/lỗi, chấm tay xong. Gửi tới sinh viên và giảng viên phụ trách; payload chỉ có id và trạng thái (không có
+ * điểm), client tải lại qua API vốn đã áp quy tắc công bố điểm. Thay cho việc trang làm bài / modal chấm poll 3–5s.
+ */
+export async function publishAttemptStatus(attemptId: string): Promise<void> {
+  try {
+    const attempt = await prisma.quiz_Attempts.findUnique({
+      where: { id: attemptId },
+      select: { id: true, user_id: true, quiz_id: true, status: true, quiz: { select: { course_id: true, course: { select: { instructor_id: true } }, lesson: { select: { course_id: true, course: { select: { instructor_id: true } } } } } } },
+    });
+    if (!attempt) return;
+    const payload = { attempt_id: attempt.id, quiz_id: attempt.quiz_id, course_id: attempt.quiz.course_id || attempt.quiz.lesson?.course_id || null, status: attempt.status };
+    const instructorId = attempt.quiz.course?.instructor_id || attempt.quiz.lesson?.course?.instructor_id;
+    await Promise.all([
+      publishToUser(attempt.user_id, 'quiz:graded', payload),
+      instructorId && instructorId !== attempt.user_id ? publishToUser(instructorId, 'quiz:graded', payload) : Promise.resolve(),
+    ]);
+  } catch (error: any) {
+    console.warn('⚠️ [Realtime] quiz:graded skipped:', error.message);
+  }
 }
 
 /**

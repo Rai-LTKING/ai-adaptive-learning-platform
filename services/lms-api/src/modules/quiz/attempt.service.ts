@@ -12,7 +12,7 @@ import { buildCodeJobSnapshot, parseCodeSubmission } from './code-grading.contra
 import { chooseQuestionIds, selectedQuestions } from './quiz-delivery.service';
 import { resultAccess } from './result-visibility.service';
 import { hasWatchedRequiredVideo } from '../lesson/video-progress.service';
-import { emitQuizGraded, emitQuizStarted, emitQuizSubmitted } from './quiz-events';
+import { emitQuizGraded, emitQuizStarted, emitQuizSubmitted, publishAttemptStatus } from './quiz-events';
 import { ensureLinkedAssessment } from '../gradebook/assessment-link';
 import { roundHalfUp } from '../format/vn';
 
@@ -286,6 +286,7 @@ export async function gradeAttempt(attemptId: string, userId?: string, inlineAns
     if (isSubmission) emitQuizSubmitted(graded.attempt, courseId);
     if (graded.attempt.status === 'COMPLETED') void emitQuizGraded(graded.attempt.id, { regrade: !isSubmission });
   }
+  if (graded.changed && graded.attempt.status !== 'IN_PROGRESS') void publishAttemptStatus(graded.attempt.id);
   return { attempt: graded.attempt, progress };
 }
 
@@ -301,6 +302,7 @@ export async function finalizeManualGrading(attemptId: string) {
   const updated = await prisma.quiz_Attempts.update({ where: { id: attempt.id }, data: { earned_points: earned, score, provisional_score: score, is_passed: isPassed, status: 'COMPLETED', finished_at: new Date() } });
   await syncGradebookAndProgress(attempt.user_id, attempt.quiz, score, isPassed);
   void emitQuizGraded(updated.id);
+  void publishAttemptStatus(updated.id);
   return updated;
 }
 

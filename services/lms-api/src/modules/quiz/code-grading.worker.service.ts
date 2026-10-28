@@ -9,7 +9,7 @@ import { parseQuizVersionSnapshot } from './quiz-version.service';
 import { CodeRunResult, CodeRunnerInfrastructureError, runCodeJob } from './code-runner.service';
 import { resultAccess } from './result-visibility.service';
 import { codeAttemptStatus } from './code-grading.state';
-import { emitQuizGraded } from './quiz-events';
+import { emitQuizGraded, publishAttemptStatus } from './quiz-events';
 import { publishToUser } from '../../services/realtime-bridge.service';
 import { roundHalfUp } from '../format/vn';
 
@@ -92,6 +92,8 @@ function afterFinalized(finalized: FinalizedAttempt | null): void {
   if (!finalized) return;
   if (finalized.notification) void publishToUser(finalized.notification.user_id, 'notification:new', finalized.notification);
   if (finalized.status === 'COMPLETED') void emitQuizGraded(finalized.id, { regrade: finalized.wasRegrade });
+  // Mọi kết thúc của chấm Code (xong, lỗi, chuyển sang chờ chấm tay) đều báo cho trang đang chờ.
+  void publishAttemptStatus(finalized.id);
 }
 
 export async function completeCodeJob(job: ClaimedCodeJob, result: CodeRunResult): Promise<boolean> {

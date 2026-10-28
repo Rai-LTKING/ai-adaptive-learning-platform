@@ -1,8 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { backoffInterval } from '@/lib/query-policy';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CheckCircle2, CircleHelp, Clock3, EyeOff, Hourglass, MessageSquareText, XCircle } from 'lucide-react-native';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { QuestionContent } from '@/components/quiz/QuestionContent';
 import { typeLabel } from '@/components/quiz/QuestionInput';
@@ -11,6 +11,7 @@ import { formatScore } from '@/lib/format';
 import { reviewCounts } from '@/lib/quiz-answer';
 import { formatAttemptResponse, formatCorrectResponse } from '@/lib/quiz-attempt-review';
 import { qk } from '@/lib/query-keys';
+import { realtime } from '@/lib/realtime';
 import { quizzesService } from '@/services/quizzes';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { GradingStatus, ReviewDetail } from '@/types/quiz';
@@ -31,6 +32,16 @@ export default function AttemptResultScreen() {
     // Đang chấm: hỏi lại 3s → 6s → 12s, dừng sau 5 phút (kéo xuống để tải lại).
     refetchInterval: (q) => (q.state.data && GRADING.has((q.state.data as GradingStatus).attempt.status) ? backoffInterval(q.state.dataUpdateCount, firstFetch.current, Date.now()) : false),
   });
+
+  // Kết quả chấm được đẩy qua socket; backoff ở trên chỉ là dự phòng khi mất kết nối.
+  const queryClient = useQueryClient();
+  useEffect(
+    () =>
+      realtime.on('quiz:graded', (data) => {
+        if ((data as { attempt_id?: string } | null)?.attempt_id === attemptId) void queryClient.invalidateQueries({ queryKey: qk.attempt(attemptId) });
+      }),
+    [attemptId, queryClient],
+  );
 
   const details = query.data?.reviewDetails ?? [];
   const counts = useMemo(() => reviewCounts(details), [details]);

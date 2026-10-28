@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../../../../lib/auth-context';
 import { ApiError, fetchApi } from '../../../../../../lib/api';
+import { useSocket } from '../../../../../../lib/socket-context';
 import { useModal } from '../../../../../../lib/modal-context';
 import { HelpCircle, Clock, CheckCircle2, XCircle, ArrowLeft, RotateCcw, Award, CheckCheck, AlertTriangle, Shuffle, AlertCircle, Eye, Shield } from 'lucide-react';
 import QuestionResponseInput from '../../../../../../components/QuestionResponseInput';
@@ -37,6 +38,7 @@ export default function QuizTakePage() {
   const searchParams = useSearchParams();
   const { user, isLoading: authLoading } = useAuth();
   const { showAlert } = useModal();
+  const { socket } = useSocket();
   const courseId = params?.id as string;
   const quizId = params?.quizId as string;
 
@@ -452,9 +454,20 @@ export default function QuizTakePage() {
       }
     };
     void refresh();
-    const timer = window.setInterval(() => { void refresh(); }, 3000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [attemptId, result?.status]);
+    // Kết quả chấm được đẩy qua socket (`quiz:graded`); poll 15s chỉ là dự phòng khi mất kết nối, và dừng khi ẩn tab.
+    const onGraded = (data: { attempt_id?: string }) => {
+      if (data?.attempt_id === attemptId) void refresh();
+    };
+    socket?.on('quiz:graded', onGraded);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      socket?.off('quiz:graded', onGraded);
+    };
+  }, [attemptId, result?.status, socket]);
 
   const handleRetake = () => {
     router.push(quizOverviewHref(courseId, quizId));

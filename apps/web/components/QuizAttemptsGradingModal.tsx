@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { safeHref } from '../lib/safe-href';
 import { AlertCircle, CheckCircle2, ChevronRight, ExternalLink, Loader2, Save, ShieldAlert, ShieldCheck, UserRound, X, XCircle } from 'lucide-react';
 import { fetchApi } from '../lib/api';
+import { useSocket } from '../lib/socket-context';
 import {
   displayedAttemptScore,
   groupAttemptsByStudent,
@@ -104,6 +105,7 @@ function IntegrityLog({ attempt }: { attempt: GradingAttempt }) {
 
 export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
   const { showAlert } = useModal();
+  const { socket } = useSocket();
   const [attempts, setAttempts] = useState<GradingAttempt[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
@@ -143,9 +145,23 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
     void load();
   }, [load]);
 
+  // Bài chấm xong được đẩy qua socket (`quiz:graded`); poll 15s khi còn bài đang chấm Code chỉ là dự phòng.
+  useEffect(() => {
+    if (!socket) return;
+    const onGraded = (data: { quiz_id?: string }) => {
+      if (data?.quiz_id === quiz.id) void load(false);
+    };
+    socket.on('quiz:graded', onGraded);
+    return () => {
+      socket.off('quiz:graded', onGraded);
+    };
+  }, [socket, quiz.id, load]);
+
   useEffect(() => {
     if (!attempts.some((attempt) => attempt.status === 'AUTO_GRADING')) return;
-    const timer = window.setInterval(() => { void load(false); }, 5000);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void load(false);
+    }, 15000);
     return () => window.clearInterval(timer);
   }, [attempts, load]);
 
