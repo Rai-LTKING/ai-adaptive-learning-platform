@@ -32,6 +32,8 @@ const ROUTES = [
   '/assistant',
   '/instructor',
   '/instructor/quiz-library',
+  `/courses/${ID}/quizzes/new`,
+  `/courses/${ID}/quizzes/${ID}/edit`,
   '/admin',
   '/register',
   '/forgot-password',
