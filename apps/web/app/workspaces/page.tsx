@@ -23,7 +23,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useEscapeClose } from '../../components/ui/Overlay';
-import { SkeletonCards } from '../../components/ui';
+import { HeroBackdrop, SkeletonCards, cardSurface } from '../../components/ui';
 
 const MAX_SELF_CREATED_WORKSPACES = 4;
 
@@ -210,14 +210,17 @@ export default function WorkspacesDirectoryPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-purple-900 rounded-3xl p-8 text-white shadow-xl mb-8 relative overflow-hidden">
-        <div className="relative z-10 max-w-2xl">
+      <div className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-900 via-indigo-800 to-violet-900 p-6 text-white shadow-xl shadow-indigo-950/20 mb-8 sm:p-8 animate-fade-up">
+        <HeroBackdrop className="-z-10" />
+        <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-2xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 backdrop-blur rounded-full text-xs font-semibold mb-3 text-indigo-200">
             <Users className="w-3.5 h-3.5" />
-            <span>Không Gian Học Tập Cộng Tác Thời Gian Thực</span>
+            <span>Cộng tác thời gian thực</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-            Collaborative Study Workspaces
+                        Không Gian Học Tập Nhóm
+
           </h1>
           <p className="mt-2 text-sm text-indigo-100/90 leading-relaxed">
             Whiteboard, Live Docs, Kanban và họp nhóm Jitsi Meet.
@@ -225,14 +228,34 @@ export default function WorkspacesDirectoryPage() {
 
           <button
             onClick={() => setShowCreateModal(true)}
-            className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 bg-white text-indigo-900 rounded-xl text-xs font-bold shadow hover:bg-indigo-50 hover:-translate-y-0.5 active:scale-95 transition"
+            className="mt-5 inline-flex items-center gap-2 whitespace-nowrap px-4 py-2.5 bg-white text-indigo-900 rounded-xl text-xs font-bold shadow-lg transition-ui hover:-translate-y-0.5 hover:bg-indigo-50"
           >
             <Plus className="w-4 h-4" />
-            <span>Tạo Không Gian Học Tập Mới</span>
+                        <span>Tạo Không Gian Học Tập Mới</span>
           </button>
         </div>
 
-        <div className="absolute right-0 bottom-0 top-0 w-1/3 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]" />
+        {/* Số liệu nhanh + hạn mức nhóm tự tạo */}
+        <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:w-[26rem]">
+          {[
+            { label: 'Nhóm môn học', value: courseWorkspaces.length, icon: GraduationCap },
+            { label: 'Nhóm tự tạo', value: selfCreatedWorkspaces.length, icon: Layers },
+            { label: 'Công việc', value: workspaces.reduce((sum, w) => sum + (w._count?.tasks || 0), 0), icon: CheckSquare },
+          ].map(({ label, value, icon: Icon }) => (
+            <div key={label} className="rounded-2xl border border-white/10 bg-white/10 p-3 backdrop-blur-sm">
+              <Icon className="mb-1.5 h-4 w-4 text-amber-300" />
+              <p className="text-xl font-bold leading-none tabular-nums">{value}</p>
+              <p className="mt-1 truncate text-xs text-indigo-200">{label}</p>
+            </div>
+          ))}
+          <div className="col-span-3 flex items-center gap-2 text-xs text-indigo-200">
+            <span className="whitespace-nowrap">Tự tạo {myOwnSelfCreatedCount}/{MAX_SELF_CREATED_WORKSPACES}</span>
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15">
+              <span className="block h-full rounded-full bg-gradient-to-r from-amber-300 to-amber-400 transition-bar duration-[400ms]" style={{ width: `${Math.min(100, (myOwnSelfCreatedCount / MAX_SELF_CREATED_WORKSPACES) * 100)}%` }} />
+            </span>
+          </div>
+        </div>
+        </div>
       </div>
 
       {/* Filter & Search Bar */}
@@ -248,8 +271,8 @@ export default function WorkspacesDirectoryPage() {
           />
         </div>
 
-        <div className="text-xs text-slate-500 font-medium">
-          Đang hiển thị {filteredWorkspaces.length} Không gian làm việc
+                <div className="whitespace-nowrap rounded-full bg-white border border-slate-200 px-3 py-1 text-xs text-slate-600 font-semibold shadow-2xs tabular-nums">
+          {filteredWorkspaces.length}&nbsp;nhóm
         </div>
       </div>
 
@@ -506,16 +529,17 @@ function WorkspaceCard({
   onDelete?: () => void;
 }) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md hover:border-indigo-300 transition flex flex-col justify-between group relative">
+        <div className={`${cardSurface} relative isolate overflow-hidden p-5 flex flex-col justify-between group`}>
+      <span aria-hidden className={`absolute inset-x-0 top-0 h-1.5 ${ws.workspace_type === 'ASSIGNMENT_TEAM' ? 'bg-gradient-to-r from-amber-400 to-orange-400' : ws.workspace_type === 'STUDY_POD' ? 'bg-gradient-to-r from-emerald-400 to-teal-400' : 'bg-gradient-to-r from-brand-500 to-violet-500'}`} />
       <div>
         <div className="flex items-center justify-between gap-2 mb-3">
-          <span className="px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded-lg text-xs font-bold">
+          <span className="whitespace-nowrap px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded-lg text-xs font-bold">
             {ws.workspace_type === 'ASSIGNMENT_TEAM' ? 'Nhóm Đồ Án' : ws.workspace_type === 'STUDY_POD' ? 'Nhóm Tự Học' : 'Nhóm Môn Học'}
           </span>
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-slate-500 flex items-center gap-1">
               <Users className="w-3.5 h-3.5" />
-              <span>{ws.members?.length || 1} thành viên</span>
+              <span className="whitespace-nowrap">{ws.members?.length || 1}&nbsp;thành viên</span>
             </span>
             {canManage && (
               <div className="relative">
@@ -597,10 +621,10 @@ function WorkspaceCard({
 
         <Link
           href={`/workspaces/${ws.id}`}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white rounded-xl text-xs font-semibold transition"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white rounded-xl text-xs font-semibold transition-ui"
         >
           <span>Vào phòng</span>
-          <ArrowRight className="w-3.5 h-3.5" />
+          <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
         </Link>
       </div>
     </div>
