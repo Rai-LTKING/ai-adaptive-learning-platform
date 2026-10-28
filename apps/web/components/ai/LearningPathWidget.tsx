@@ -168,7 +168,7 @@ export default function LearningPathWidget({ courseId, limit = 5, compact = fals
                     {!courseId && item.course_title && <span className="text-xs text-slate-500 truncate max-w-[12rem]">{item.course_title}</span>}
                     {item.status === 'ACCEPTED' && <span className="text-xs font-bold text-slate-500">Đang làm</span>}
                   </span>
-                  <span className={`block text-slate-700 leading-snug text-xs ${compact ? 'line-clamp-2' : ''}`} title={compact ? item.reasoning : undefined}>{item.reasoning}</span>
+                  <span className={`block text-slate-700 leading-snug text-xs ${compact ? 'line-clamp-2' : 'line-clamp-3'}`} title={item.reasoning}>{item.reasoning}</span>
                   {item.reason_code === 'REMEDIATE' && typeof item.payload?.mastery === 'number' && (
                     <span className="mt-1.5 flex items-center gap-2 text-xs text-slate-500">
                       <span className="flex-1 h-1 bg-slate-100 rounded-full overflow-hidden">
