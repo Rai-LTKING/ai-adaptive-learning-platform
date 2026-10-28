@@ -87,7 +87,8 @@ async function waitForServer() {
  * dùng được sau ~21s). Gửi nhiều yêu cầu cùng lúc để webpack gom vào một lượt biên dịch thay vì biên dịch lại phần chung.
  * Thời gian này chỉ là biên dịch mã một lần khi bật dev, không phụ thuộc lượng dữ liệu.
  */
-const PRIORITY = ['/login', '/student'];
+// Trang đầu tiên của từng vai trò: đăng nhập, bảng học tập (SV), dashboard giảng viên, quản trị.
+const PRIORITY = ['/login', '/student', '/instructor', '/admin'];
 
 async function hit(routes) {
   const results = await Promise.allSettled(routes.map((route) => fetch(`${BASE}${route}`, { signal: AbortSignal.timeout(180_000) })));
@@ -101,7 +102,7 @@ async function warm() {
   const seconds = () => Math.round((Date.now() - started) / 1000);
   const first = await hit(PRIORITY);
   console.log(`
-[warm] Trang đăng nhập và bảng học tập đã sẵn sàng (${seconds()}s). Đang biên dịch các trang còn lại ở nền…
+[warm] Trang đăng nhập và trang chủ của sinh viên, giảng viên, admin đã sẵn sàng (${seconds()}s). Đang biên dịch các trang còn lại ở nền…
 `);
   const rest = await hit(ROUTES.filter((route) => !PRIORITY.includes(route)));
   console.log(`
