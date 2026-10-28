@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { SkeletonList, SkeletonPage } from '../../../components/ui';
+import { PillTabs, SkeletonList, SkeletonPage } from '../../../components/ui';
+import { courseLevelLabel } from '@khoaluanlms/ui-semantics';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
@@ -418,46 +419,48 @@ export default function CourseDetailPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Course Banner Header */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-        <div className="flex items-start gap-5">
+      <div className="relative overflow-hidden bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-card flex flex-col md:flex-row items-start md:items-center justify-between gap-6 animate-fade-up">
+        <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-brand-100/60 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-dots-dark bg-dot-grid opacity-40 [mask-image:linear-gradient(to_left,black,transparent_60%)]" />
+        <div className="relative flex min-w-0 items-start gap-5">
           <img
             src={course.thumbnail_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80'}
             alt={course.title}
-            className="w-20 h-20 sm:w-28 sm:h-28 rounded-2xl object-cover ring-2 ring-slate-100 flex-shrink-0 shadow-md"
+            className="w-20 h-20 sm:w-28 sm:h-28 rounded-2xl object-cover ring-4 ring-white flex-shrink-0 shadow-card-hover"
           />
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-3 py-0.5 rounded-full text-xs font-bold bg-brand-50 text-brand-700 border border-brand-200">
+              <span className="max-w-[14rem] truncate px-3 py-0.5 rounded-full text-xs font-bold bg-brand-50 text-brand-700 border border-brand-200">
                 {course.category?.name || 'Khóa học'}
               </span>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">{course.level}</span>
+              <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">{courseLevelLabel(course.level) || course.level}</span>
               {course.is_private ? (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1 whitespace-nowrap">
                   <Lock className="w-3 h-3 text-amber-600" /> Khóa học riêng tư
                 </span>
               ) : (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1 whitespace-nowrap">
                   <Globe className="w-3 h-3 text-blue-600" /> Khóa học công khai
                 </span>
               )}
               {course.course_code && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-900 text-white">Mã môn: {course.course_code}</span>
+                <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-900 text-white">{course.course_code}</span>
               )}
               {isInstructor && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1">
-                  <Shield className="w-3 h-3 text-amber-600" /> Khóa học của bạn (Giảng viên phụ trách)
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1 whitespace-nowrap">
+                  <Shield className="w-3 h-3 text-amber-600" /> Khóa của bạn
                 </span>
               )}
               {isAdmin && !isInstructor && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-purple-800 border border-purple-300 flex items-center gap-1">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-purple-800 border border-purple-300 flex items-center gap-1 whitespace-nowrap">
                   <Shield className="w-3 h-3 text-purple-600" /> Quyền Quản trị viên
                 </span>
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-snug">{course.title}</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-snug break-words">{course.title}</h1>
 
-            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 font-medium">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 font-medium">
               <span>
                 Giảng viên:{' '}
                 {instructorId ? (
@@ -470,23 +473,23 @@ export default function CourseDetailPage() {
                 )}
               </span>
               <span>•</span>
-              <span>{counts.lessons} bài học</span>
+              <span className="inline-flex items-center gap-1 whitespace-nowrap"><BookOpen className="w-3.5 h-3.5 text-brand-500" />{counts.lessons}&nbsp;bài học</span>
               <span>•</span>
-              <span>{course._count?.enrollments || 0} học viên</span>
+              <span className="inline-flex items-center gap-1 whitespace-nowrap"><Users className="w-3.5 h-3.5 text-brand-500" />{course._count?.enrollments || 0}&nbsp;học viên</span>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+        <div className="relative flex flex-wrap items-center gap-3 w-full md:w-auto">
           {canManage ? (
             <>
-              <button onClick={() => setShowEditCourseModal(true)} className="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-2xl transition-ui flex items-center justify-center gap-1.5 text-xs shadow-2xs cursor-pointer">
+              <button onClick={() => setShowEditCourseModal(true)} className="whitespace-nowrap px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-2xl transition-ui flex items-center justify-center gap-1.5 text-xs shadow-2xs cursor-pointer">
                 <Edit3 className="w-4 h-4 text-slate-600" /> Chỉnh Sửa Khóa Học
               </button>
-              <button onClick={() => setActiveTab('calendar')} className="px-4 py-3 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold rounded-2xl transition-ui flex items-center justify-center gap-1.5 text-xs border border-purple-200 shadow-2xs cursor-pointer">
+              <button onClick={() => setActiveTab('calendar')} className="whitespace-nowrap px-4 py-3 bg-violet-50 hover:bg-violet-100 text-violet-700 font-bold rounded-2xl transition-ui flex items-center justify-center gap-1.5 text-xs border border-violet-200 shadow-2xs cursor-pointer">
                 <Video className="w-4 h-4 text-purple-600" /> + Lịch Học Trực Tuyến
               </button>
-              <Link href={`/courses/${courseId}/learn`} className="px-6 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-2xl shadow-md shadow-brand-500/20 transition-ui flex items-center justify-center gap-2 text-xs">
+              <Link href={`/courses/${courseId}/learn`} className="whitespace-nowrap px-6 py-3.5 bg-gradient-to-r from-brand-600 to-violet-600 hover:from-brand-500 hover:to-violet-500 text-white font-bold rounded-2xl shadow-glow-brand transition-ui hover:-translate-y-0.5 flex items-center justify-center gap-2 text-xs">
                 <PlayCircle className="w-4 h-4" /> Xem Nội Dung Bài Học
               </Link>
             </>
@@ -505,7 +508,7 @@ export default function CourseDetailPage() {
               )}
               <Link
                 href={`/courses/${courseId}/learn${nextLessonId ? `?lessonId=${nextLessonId}` : ''}`}
-                className="px-6 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-md shadow-emerald-500/20 transition-ui flex items-center justify-center gap-2 text-xs"
+                className="whitespace-nowrap px-6 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-md shadow-emerald-500/25 transition-ui hover:-translate-y-0.5 flex items-center justify-center gap-2 text-xs"
               >
                 <PlayCircle className="w-4 h-4" /> {completedLessonIds.size > 0 ? 'Tiếp Tục Học' : 'Vào Học Bài Ngay'}
               </Link>
@@ -520,12 +523,12 @@ export default function CourseDetailPage() {
               {lessons.some((l: any) => l.is_preview) && (
                 <Link
                   href={`/courses/${courseId}/learn?lessonId=${lessons.find((l: any) => l.is_preview)?.id}`}
-                  className="px-5 py-3.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 font-bold rounded-2xl shadow-2xs transition-ui flex items-center justify-center gap-2 text-xs"
+                  className="whitespace-nowrap px-5 py-3.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 font-bold rounded-2xl shadow-2xs transition-ui flex items-center justify-center gap-2 text-xs"
                 >
                   <PlayCircle className="w-4 h-4 text-emerald-600" /> Học Thử Miễn Phí
                 </Link>
               )}
-              <button onClick={handleEnroll} disabled={enrolling} className="px-6 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-2xl shadow-md shadow-brand-500/20 transition-ui flex items-center justify-center gap-2 text-xs disabled:opacity-50">
+              <button onClick={handleEnroll} disabled={enrolling} className="whitespace-nowrap px-6 py-3.5 bg-gradient-to-r from-brand-600 to-violet-600 hover:from-brand-500 hover:to-violet-500 text-white font-bold rounded-2xl shadow-glow-brand transition-ui hover:-translate-y-0.5 flex items-center justify-center gap-2 text-xs disabled:opacity-50 disabled:hover:translate-y-0">
                 <Sparkles className="w-4 h-4" /> {enrolling ? 'Đang ghi danh...' : 'Đăng Ký Khóa Học'}
               </button>
             </div>
@@ -540,24 +543,12 @@ export default function CourseDetailPage() {
       )}
 
       {/* Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-slate-200">
-        {tabs.map((tab) => {
-          const IconComp = tab.icon;
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-ui flex items-center gap-2 flex-shrink-0 ${
-                isActive ? 'bg-slate-900 text-white shadow-sm' : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200/80'
-              }`}
-            >
-              <IconComp className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-500'}`} />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+      <PillTabs
+        label="Nội dung khóa học"
+        value={activeTab}
+        onChange={setActiveTab}
+        items={tabs.map((tab) => ({ value: tab.key, label: tab.label, icon: tab.icon }))}
+      />
 
       <div className="space-y-6">
         {/* ============================== TỔNG QUAN ============================== */}

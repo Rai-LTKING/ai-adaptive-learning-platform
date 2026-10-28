@@ -159,7 +159,7 @@ export function StatCard({
 export function HeroBackdrop({ className }: { className?: string }) {
   return (
     <div aria-hidden className={cn('pointer-events-none absolute inset-0 overflow-hidden', className)}>
-      <div className="absolute inset-0 bg-dots opacity-[0.08]" />
+      <div className="absolute inset-0 bg-dots bg-dot-grid opacity-[0.08]" />
       <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-amber-400/25 blur-3xl" />
       <div className="absolute -bottom-32 left-1/4 h-72 w-72 rounded-full bg-violet-500/20 blur-3xl" />
     </div>

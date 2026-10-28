@@ -92,7 +92,7 @@ module.exports = {
         shimmer: 'linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.6) 50%, transparent 100%)',
       },
       backgroundSize: {
-        dots: '18px 18px',
+        'dot-grid': '18px 18px',
       },
     },
   },
