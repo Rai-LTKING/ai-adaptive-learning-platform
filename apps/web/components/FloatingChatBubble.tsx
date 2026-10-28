@@ -242,10 +242,12 @@ export default function FloatingChatBubble() {
 
   const isOnMessagesPage = pathname?.startsWith('/messages');
   const isOnWorkspaceDetailPage = /^\/workspaces\/[^/]+/.test(pathname || '');
-  if (!user || isOnMessagesPage || isOnWorkspaceDetailPage || aiTutorOpen) return null;
+  if (!user || isOnMessagesPage || isOnWorkspaceDetailPage) return null;
 
+  // Panel AI chiếm cạnh phải (420px từ màn ≥ 640px): bong bóng dịch sang trái cạnh panel thay vì biến mất,
+  // để vẫn mở được tin nhắn. Màn hẹp: panel AI phủ toàn màn nên tạm ẩn bong bóng.
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
+    <div className={`fixed bottom-6 z-50 flex-col items-end transition-[right] duration-200 ${aiTutorOpen ? 'hidden sm:flex sm:right-[444px]' : 'flex right-6'}`}>
       {/* Mini Messenger Popover */}
       {isOpen && (
         <div className="mb-4 w-96 max-w-[calc(100vw-2rem)] h-[520px] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-fade-up duration-200">

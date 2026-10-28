@@ -2,10 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useModal } from '../../lib/modal-context';
-import {
-  AlertTriangle, ArrowUp, BookOpen, Bot, FileText, History, Lightbulb, Loader2, Lock, MessageSquarePlus,
-  RotateCcw, SearchX, ThumbsDown, ThumbsUp, Trash2, X,
-} from 'lucide-react';
+import { AlertTriangle, ArrowUp, BookOpen, Bot, FileText, History, Lightbulb, Loader2, Lock, MessageSquarePlus, RotateCcw, SearchX, ThumbsDown, ThumbsUp, Trash2, X, Sparkles, MessageCircleQuestion, ArrowUpRight } from 'lucide-react';
 import { ApiError } from '../../lib/api';
 import { materialHref } from '../../lib/ai-api';
 import { relativeTime } from '../../lib/ai-format';
@@ -153,12 +150,15 @@ export default function AiTutorPanel({
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  // Báo cho bong bóng chat dịch sang trái khi panel chiếm cạnh phải. Bản nhúng (trang /assistant, trong panel trợ lý)
+  // không chiếm cạnh phải nên không báo — panel trợ lý tự báo khi nó mở.
   useEffect(() => {
+    if (embedded) return;
     window.dispatchEvent(new CustomEvent('lms:ai-tutor-open', { detail: open }));
     return () => {
       window.dispatchEvent(new CustomEvent('lms:ai-tutor-open', { detail: false }));
     };
-  }, [open]);
+  }, [open, embedded]);
 
   const blocked = status?.blocked ?? null;
   const hiddenForStudent = blocked?.reason === 'DISABLED';
@@ -474,13 +474,27 @@ export default function AiTutorPanel({
         <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4">
           {loadingConversation && messages.length === 0 && <p className="text-xs text-slate-500 flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Đang tải...</p>}
           {!loadingConversation && messages.length === 0 && !pending && (
-            <div className="text-center py-6 space-y-3">
-              <p className="text-sm font-bold text-slate-800">Bạn cần giải thích phần nào?</p>
+            <div className="text-center py-6 space-y-4 animate-fade-up">
+              <span aria-hidden className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-violet-500 to-brand-600 text-white shadow-lg shadow-violet-600/25">
+                <Sparkles className="h-7 w-7" />
+              </span>
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-slate-800">Bạn cần giải thích phần nào?</p>
+                <p className="text-xs text-slate-500">AI trả lời dựa trên tài liệu của khóa học.</p>
+              </div>
               {!blocked && (
                 <div className="space-y-1.5 text-left">
-                  {suggestions.map((suggestion) => (
-                    <button key={suggestion} type="button" onClick={() => void send(suggestion)} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 hover:border-violet-300 hover:bg-violet-50">
-                      {suggestion}
+                  {suggestions.map((suggestion, index) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      onClick={() => void send(suggestion)}
+                      style={{ animationDelay: `${80 + index * 40}ms` }}
+                      className="group flex w-full items-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 shadow-2xs transition-ui hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800 animate-fade-up"
+                    >
+                      <MessageCircleQuestion className="h-4 w-4 shrink-0 text-violet-500" />
+                      <span className="min-w-0 flex-1">{suggestion}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-300 transition-colors group-hover:text-violet-500" />
                     </button>
                   ))}
                 </div>

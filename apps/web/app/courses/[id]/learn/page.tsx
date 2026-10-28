@@ -45,8 +45,7 @@ import {
   Shield,
   Sparkles,
   Video,
-  X,
-} from 'lucide-react';
+  X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useEscapeClose } from '../../../../components/ui/Overlay';
 
 interface ChecklistStep {
@@ -107,7 +106,25 @@ export default function CourseLearnPage() {
   const [canManage, setCanManage] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
   const [previewAlertMsg, setPreviewAlertMsg] = useState<string | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Màn rộng: thu gọn cột mục lục để đọc bài rộng hơn (nhớ lựa chọn trên máy).
+  const [navCollapsed, setNavCollapsed] = useState(false);
+  useEffect(() => {
+    try {
+      setNavCollapsed(window.localStorage.getItem('lms:learn-nav-collapsed') === '1');
+    } catch {
+      /* bộ nhớ trình duyệt bị chặn: mặc định mở */
+    }
+  }, []);
+  const toggleNav = () =>
+    setNavCollapsed((value) => {
+      try {
+        window.localStorage.setItem('lms:learn-nav-collapsed', value ? '0' : '1');
+      } catch {
+        /* bỏ qua */
+      }
+      return !value;
+    });
   useEscapeClose(sidebarOpen, () => setSidebarOpen(false));
   const [submitTarget, setSubmitTarget] = useState<AssignmentItem | null>(null);
   // Luyện tập mở từ gợi ý PRACTICE (widget Lộ trình hoặc link ?practiceTopic= / ?practiceLesson=)
@@ -339,11 +356,13 @@ export default function CourseLearnPage() {
         </div>
       )}
       {isStudent && (
-        <div className="p-3 border-b border-slate-100 max-h-72 overflow-y-auto">
+                <div className="p-3 border-b border-slate-100">
           <LearningPathWidget
             courseId={courseId}
-            limit={3}
+            limit={2}
             compact
+            collapsible
+            onShowAll={() => openAssistant('path')}
             onOpenLesson={(lessonId) => {
               const target = lessons.find((lesson: any) => lesson.id === lessonId);
               if (target) selectLesson(target);
@@ -432,7 +451,7 @@ export default function CourseLearnPage() {
   );
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-slate-100">
+    <div className="flex flex-col h-[calc(100dvh-65px)] overflow-hidden bg-slate-100">
       {/* Học thử / khóa riêng tư */}
       {!hasFullAccess && (
         <div className={`text-white px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0 ${course.is_private ? 'bg-gradient-to-r from-amber-700 to-orange-700' : 'bg-gradient-to-r from-emerald-600 to-teal-600'}`}>
@@ -451,9 +470,22 @@ export default function CourseLearnPage() {
       )}
 
       {/* Thanh trên cùng */}
-      <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center gap-3 shrink-0">
+            <header className="relative bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center gap-3 shrink-0 shadow-xs">
+        <div aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-slate-100">
+          <div className="h-full bg-gradient-to-r from-brand-500 via-violet-500 to-emerald-500 transition-bar duration-[400ms]" style={{ width: `${Math.min(100, hasFullAccess ? progress : 0)}%` }} />
+        </div>
         <button type="button" onClick={() => setSidebarOpen(true)} className="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50" aria-label="Mở mục lục">
           <Menu className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={toggleNav}
+          aria-label={navCollapsed ? 'Hiện mục lục' : 'Thu gọn mục lục'}
+          aria-expanded={!navCollapsed}
+          title={navCollapsed ? 'Hiện mục lục' : 'Thu gọn mục lục'}
+          className="hidden lg:inline-flex p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-brand-600 transition-colors"
+        >
+          {navCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
         </button>
         <Link href={`/courses/${courseId}?tab=content`} className="p-2 rounded-xl text-slate-500 hover:text-brand-600 hover:bg-slate-50" title="Quay lại trang khóa học">
           <ArrowLeft className="w-4 h-4" />
@@ -485,7 +517,9 @@ export default function CourseLearnPage() {
 
       <div className="flex flex-1 overflow-hidden relative">
         {/* Mục lục */}
-        <aside className="hidden lg:block w-80 bg-white border-r border-slate-200 shrink-0">{sidebar}</aside>
+        <aside aria-hidden={navCollapsed} className={`hidden lg:block bg-white shrink-0 overflow-hidden transition-[width] duration-200 ease-out ${navCollapsed ? 'w-0' : 'w-80 border-r border-slate-200'}`}>
+          <div className={`h-full w-80 ${navCollapsed ? 'invisible' : ''}`}>{sidebar}</div>
+        </aside>
         {sidebarOpen && (
           <div className="lg:hidden fixed inset-0 z-40 flex">
             <div className="w-80 max-w-[85vw] bg-white shadow-2xl">{sidebar}</div>

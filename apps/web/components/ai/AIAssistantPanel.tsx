@@ -68,6 +68,13 @@ export default function AIAssistantPanel({ courseId, lessonId, lessonTitle, canM
   const { socket } = useSocket();
   const [open, setOpen] = useState(false);
   useEscapeClose(open, () => setOpen(false));
+  // Panel chiếm cạnh phải: báo để bong bóng chat dịch sang trái (FloatingChatBubble).
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('lms:ai-tutor-open', { detail: open }));
+    return () => {
+      window.dispatchEvent(new CustomEvent('lms:ai-tutor-open', { detail: false }));
+    };
+  }, [open]);
   const [tab, setTab] = useState<AssistantTab>('chat');
   const [status, setStatus] = useState<TutorStatus | null>(null);
   const [ask, setAsk] = useState<{ text: string; nonce: number } | null>(null);
@@ -165,9 +172,9 @@ export default function AIAssistantPanel({ courseId, lessonId, lessonTitle, canM
 
   const weak = (mastery || []).filter((unit) => unit.weak);
   return (
-    <aside className="fixed inset-0 z-50 flex flex-col bg-slate-50 sm:static sm:z-auto sm:w-[420px] sm:shrink-0 sm:border-l sm:border-slate-200" aria-label="Trợ lý học tập AI">
+    <aside className="fixed inset-0 z-50 flex flex-col bg-slate-50 sm:static sm:z-auto sm:w-[420px] sm:shrink-0 sm:border-l sm:border-slate-200 animate-slide-in-right-sm" aria-label="Trợ lý học tập AI">
       <div className="flex items-center gap-2 px-4 py-3 bg-white border-b border-slate-200">
-        <div className="w-8 h-8 rounded-xl bg-violet-600 text-white flex items-center justify-center"><Sparkles className="w-4 h-4" /></div>
+        <div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-violet-600 to-brand-600 text-white flex items-center justify-center shadow-md shadow-violet-600/25"><Sparkles className="w-4 h-4" /></div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-slate-900">Trợ lý học tập AI</p>
           <p className="text-xs text-slate-500 truncate">{lessonTitle ? `Đang học: ${lessonTitle}` : 'Ngữ cảnh: cả khóa học'}</p>
@@ -176,21 +183,23 @@ export default function AIAssistantPanel({ courseId, lessonId, lessonTitle, canM
         <button type="button" onClick={() => setOpen(false)} title="Đóng" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><X className="w-4 h-4" /></button>
       </div>
 
-      <nav className="flex gap-1 px-2 py-2 bg-white border-b border-slate-200 overflow-x-auto" aria-label="Chức năng trợ lý">
+      {/* 6 chức năng vừa khít một hàng (icon trên, nhãn dưới) — không cuộn ngang, không cắt chữ. */}
+      <nav className="grid grid-cols-6 gap-1 px-2 py-2 bg-white border-b border-slate-200" aria-label="Chức năng trợ lý">
         {TABS.map(({ id, label, icon: Icon }) => (
-          <button key={id} type="button" onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}
-            className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1 ${tab === id ? 'bg-violet-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
-            <Icon className="w-3.5 h-3.5" /> {label}
+          <button key={id} type="button" onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined} title={label}
+            className={`min-w-0 flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-xs font-bold leading-tight transition-ui ${tab === id ? 'bg-violet-600 text-white shadow-md shadow-violet-600/25' : 'text-slate-600 hover:bg-violet-50 hover:text-violet-700'}`}>
+            <Icon className="w-4 h-4 shrink-0" />
+            <span className="max-w-full truncate">{label}</span>
           </button>
         ))}
       </nav>
 
       {lessonId && (
-        <div className="flex flex-wrap gap-1.5 px-3 py-2 bg-violet-50/60 border-b border-violet-100">
-          <button type="button" onClick={explainSelection} className="px-2 py-1 rounded-lg bg-white border border-violet-200 text-xs font-bold text-violet-800 hover:bg-violet-100">Giải thích đoạn đang chọn</button>
-          <button type="button" onClick={() => setTab('notes')} className="px-2 py-1 rounded-lg bg-white border border-violet-200 text-xs font-bold text-violet-800 hover:bg-violet-100">Tóm tắt bài này</button>
-          <button type="button" onClick={() => setTab('review')} className="px-2 py-1 rounded-lg bg-white border border-violet-200 text-xs font-bold text-violet-800 hover:bg-violet-100">Tạo flashcard</button>
-          <button type="button" onClick={quickCheck} className="px-2 py-1 rounded-lg bg-white border border-violet-200 text-xs font-bold text-violet-800 hover:bg-violet-100">Kiểm tra nhanh 5 câu</button>
+        <div className="flex flex-wrap gap-1.5 px-3 py-2 bg-gradient-to-r from-violet-50 to-indigo-50 border-b border-violet-100">
+          <button type="button" onClick={explainSelection} className="whitespace-nowrap px-2 py-1 rounded-lg bg-white border border-violet-200 text-xs font-bold text-violet-800 hover:bg-violet-100 transition-colors">Giải thích đoạn đang chọn</button>
+          <button type="button" onClick={() => setTab('notes')} className="whitespace-nowrap px-2 py-1 rounded-lg bg-white border border-violet-200 text-xs font-bold text-violet-800 hover:bg-violet-100 transition-colors">Tóm tắt bài này</button>
+          <button type="button" onClick={() => setTab('review')} className="whitespace-nowrap px-2 py-1 rounded-lg bg-white border border-violet-200 text-xs font-bold text-violet-800 hover:bg-violet-100 transition-colors">Tạo flashcard</button>
+          <button type="button" onClick={quickCheck} className="whitespace-nowrap px-2 py-1 rounded-lg bg-white border border-violet-200 text-xs font-bold text-violet-800 hover:bg-violet-100 transition-colors">Kiểm tra nhanh 5 câu</button>
           {notice && <p className="w-full text-xs text-amber-700">{notice}</p>}
         </div>
       )}
