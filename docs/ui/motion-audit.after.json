@@ -1,0 +1,22 @@
+{
+  "generatedAt": "2026-10-28T08:41:48.873Z",
+  "totals": {
+    "deadEnter": 0,
+    "deadV4": 0,
+    "bounceOrPing": 0,
+    "decorativePulse": 5,
+    "bigScale": 0,
+    "liftOver2px": 0,
+    "longDuration": 0,
+    "transitionAll": 0,
+    "overlaysWithoutEsc": 0
+  },
+  "byFile": {
+    "decorativePulse": {
+      "apps/web/app/messages/page.tsx": 2,
+      "apps/web/app/workspaces/[id]/page.tsx": 1,
+      "apps/web/components/FloatingChatBubble.tsx": 2
+    },
+    "overlaysWithoutEsc": {}
+  }
+}
