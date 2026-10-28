@@ -129,7 +129,7 @@ async def blueprint_slots(quiz_id: str, params: QuizDraftParams) -> tuple[list[S
             {"q": quiz_id},
         )).mappings().all()
     if not rows:
-        raise GenerationError("Quiz chưa có ma trận đề. Hãy tạo ma trận đề hoặc bỏ chọn “Theo ma trận đề”.")
+        raise GenerationError("Quiz chưa có ma trận đề. Hãy lập ma trận ở bước Phát hành hoặc dùng ma trận của quiz khác.")
     slots: list[Slot] = []
     notes: list[str] = []
     for row in rows:
