@@ -68,13 +68,14 @@ export default function QuizTemplateLibraryPage() {
   useEffect(() => {
     if (authLoading) return;
     if (!user || !['INSTRUCTOR', 'ADMIN'].includes(user.role)) { router.replace('/'); return; }
-    fetchApi('/courses/instructor/my-created').then(async (response) => {
-      const owned: Course[] = response.data.courses || [];
-      setCourses(owned);
-      setCoursesLoading(false);
-      const details = await Promise.all(owned.map((course) => fetchApi(`/courses/${course.id}`).catch(() => null)));
-      setQuizzes(details.flatMap((item, index) => (item?.data?.course?.quizzes || []).map((quiz: { id: string; title: string }) => ({ ...quiz, courseTitle: owned[index].title }))));
-    }).catch(() => setCoursesError(true)).finally(() => setCoursesLoading(false));
+    // Hai request song song: danh sách khóa và quiz của các khóa (endpoint gộp, không tải nội dung bài học).
+    Promise.all([fetchApi('/courses/instructor/my-created'), fetchApi('/courses/instructor/my-quizzes')])
+      .then(([coursesRes, quizzesRes]) => {
+        setCourses(coursesRes.data.courses || []);
+        setQuizzes((quizzesRes.data.quizzes || []).map((quiz: { id: string; title: string; course_title: string }) => ({ ...quiz, courseTitle: quiz.course_title })));
+      })
+      .catch(() => setCoursesError(true))
+      .finally(() => setCoursesLoading(false));
   }, [authLoading, user, router]);
 
   useEffect(() => {

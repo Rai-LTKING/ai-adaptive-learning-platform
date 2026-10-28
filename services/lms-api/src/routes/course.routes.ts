@@ -123,6 +123,38 @@ router.get('/instructor/my-created', authenticateToken, requireRole([Role.INSTRU
   }
 });
 
+// Quiz của mọi khóa giảng viên phụ trách (gắn thẳng khóa hoặc qua bài học), chỉ các trường danh sách cần.
+// Thay cho việc thư viện đề gọi GET /courses/:id cho từng khóa (kéo theo nội dung bài học) chỉ để lấy tên quiz.
+router.get('/instructor/my-quizzes', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
+  try {
+    const owner = { instructor_id: req.user!.id, deleted_at: null };
+    const quizzes = await prisma.quizzes.findMany({
+      where: { OR: [{ course: owner }, { lesson: { course: owner } }] },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        quiz_type: true,
+        course: { select: { id: true, title: true } },
+        lesson: { select: { course: { select: { id: true, title: true } } } },
+        _count: { select: { questions: true } },
+      },
+      orderBy: { created_at: 'desc' },
+    });
+    return res.json({
+      success: true,
+      data: {
+        quizzes: quizzes.map((quiz) => {
+          const course = quiz.course ?? quiz.lesson?.course ?? null;
+          return { id: quiz.id, title: quiz.title, status: quiz.status, quiz_type: quiz.quiz_type, question_count: quiz._count.questions, course_id: course?.id ?? null, course_title: course?.title ?? '' };
+        }),
+      },
+    });
+  } catch (error: any) {
+    return sendServerError(res, error);
+  }
+});
+
 // 3. Get Course Detail by ID
 // Nội dung HTML của bài chỉ trả cho người quản lý khóa (trình sửa bài trên web dùng); sinh viên / khách đọc nội dung
 // qua GET /lessons/:id (có kiểm tra ghi danh), nên trang khóa học không phải tải HTML của mọi bài.

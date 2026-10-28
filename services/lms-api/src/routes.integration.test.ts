@@ -441,3 +441,18 @@ guarded('students enrol only in published courses, once', async () => {
     await prisma.courses.delete({ where: { id: draft.id } });
   }
 });
+
+guarded('my-quizzes lists only the instructor\'s quizzes, without lesson bodies', async () => {
+  const { prisma } = await import('./prisma');
+  const gv = (await login('giangvien@lms.edu.vn', 'Giangvien@123456')).data;
+  const student = (await login('22692271', 'Sinhvien@123456')).data;
+  assert.equal((await call('GET', '/api/courses/instructor/my-quizzes', { token: student.accessToken })).status, 403);
+  const res = await call('GET', '/api/courses/instructor/my-quizzes', { token: gv.accessToken });
+  assert.equal(res.status, 200);
+  const quizzes = res.json.data.quizzes as { id: string; course_id: string | null; course_title: string }[];
+  const owned = await prisma.quizzes.count({ where: { OR: [{ course: { instructor_id: gv.user.id, deleted_at: null } }, { lesson: { course: { instructor_id: gv.user.id, deleted_at: null } } }] } });
+  assert.equal(quizzes.length, owned);
+  const ownCourses = new Set((await prisma.courses.findMany({ where: { instructor_id: gv.user.id }, select: { id: true } })).map((c) => c.id));
+  assert.ok(quizzes.every((quiz) => quiz.course_id && ownCourses.has(quiz.course_id) && quiz.course_title));
+  assert.doesNotMatch(JSON.stringify(res.json), /"content"/);
+});
