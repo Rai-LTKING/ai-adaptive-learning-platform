@@ -612,80 +612,60 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
   return (
     <div className="space-y-6">
       {/* Calendar Top Toolbar */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        {/* Left: View Mode Switcher + Month/Year switcher */}
-        <div className="flex flex-wrap items-center gap-3">
-          {/* View Mode Toggle: Grid vs List */}
-          <div className="flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200">
+      <div className="bg-white rounded-3xl border border-slate-200/80 p-3 sm:p-4 shadow-sm flex flex-wrap items-center gap-2 sm:gap-3">
+        {/* Chế độ xem */}
+        <div role="tablist" aria-label="Chế độ xem" className="flex h-9 items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5">
+          {([['calendar', LayoutGrid, 'Dạng lịch'], ['list', List, `Danh sách (${filteredEvents.length})`]] as const).map(([mode, Icon, label]) => (
             <button
+              key={mode}
               type="button"
-              onClick={() => setViewMode('calendar')}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-ui ${
-                viewMode === 'calendar'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800'
+              role="tab"
+              aria-selected={viewMode === mode}
+              onClick={() => setViewMode(mode)}
+              className={`flex h-full items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-xs font-bold transition-ui ${
+                viewMode === mode ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              Dạng Lịch
+              <Icon className="w-3.5 h-3.5" />
+              {label}
             </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-ui ${
-                viewMode === 'list'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <List className="w-3.5 h-3.5" />
-              Dạng Danh Sách ({filteredEvents.length})
-            </button>
-          </div>
-
-          {/* Month/Year switcher (only in calendar mode) */}
-          {viewMode === 'calendar' && (
-            <div className="flex items-center gap-2">
-              <div className="flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200">
-                <button
-                  onClick={handlePrevMonth}
-                  aria-label="Tháng trước"
-                  className="p-1.5 hover:bg-white rounded-xl text-slate-700 transition-colors shadow-xs"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <span className="px-3 text-xs font-bold text-slate-800 tracking-wide">
-                  Tháng {currentMonth} / {currentYear}
-                </span>
-                <button
-                  onClick={handleNextMonth}
-                  aria-label="Tháng sau"
-                  className="p-1.5 hover:bg-white rounded-xl text-slate-700 transition-colors shadow-xs"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-
-              <button
-                onClick={handleToday}
-                className="px-3 py-1.5 text-xs font-bold text-brand-700 bg-brand-50 hover:bg-brand-100 rounded-xl border border-brand-200 transition-colors"
-              >
-                Hôm nay
-              </button>
-            </div>
-          )}
+          ))}
         </div>
 
-        {/* Right: Filters & Action Button */}
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          {/* Course filter if not locked */}
+        {/* Điều hướng tháng (chỉ ở dạng lịch) */}
+        {viewMode === 'calendar' && (
+          <div className="flex items-center gap-2">
+            <div className="flex h-9 items-center rounded-xl border border-slate-200 bg-white">
+              <button type="button" onClick={handlePrevMonth} aria-label="Tháng trước" className="grid h-full w-8 place-items-center rounded-l-xl text-slate-600 hover:bg-slate-50">
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="min-w-[7.5rem] text-center text-xs font-bold text-slate-800 tabular-nums whitespace-nowrap">
+                Tháng {currentMonth} / {currentYear}
+              </span>
+              <button type="button" onClick={handleNextMonth} aria-label="Tháng sau" className="grid h-full w-8 place-items-center rounded-r-xl text-slate-600 hover:bg-slate-50">
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={handleToday}
+              className="h-9 whitespace-nowrap rounded-xl border border-brand-200 bg-brand-50 px-3 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100"
+            >
+              Hôm nay
+            </button>
+          </div>
+        )}
+
+        {/* Bộ lọc + tạo mới: dồn sang phải, xuống hàng gọn gàng trên màn hẹp */}
+        <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {!courseId && courses.length > 0 && (
-            <div className="flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
-              <Filter className="w-3.5 h-3.5 text-slate-500" />
+            <label className="relative flex min-w-0 flex-1 items-center sm:flex-none">
+              <Filter className="pointer-events-none absolute left-3 w-3.5 h-3.5 text-slate-400" />
+              <span className="sr-only">Lọc theo khóa học</span>
               <select
                 value={selectedCourseFilter}
                 onChange={(e) => setSelectedCourseFilter(e.target.value)}
-                className="bg-transparent border-none text-slate-700 font-semibold focus:outline-none cursor-pointer pr-1"
+                className="h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 w-full cursor-pointer truncate pl-8 pr-8 sm:w-52 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
               >
                 <option value="ALL">Tất cả khóa học</option>
                 {courses.map((c) => (
@@ -694,15 +674,15 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                   </option>
                 ))}
               </select>
-            </div>
+            </label>
           )}
 
-          {/* Event type filter */}
-          <div className="flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
+          <label className="flex min-w-0 flex-1 items-center sm:flex-none">
+            <span className="sr-only">Lọc theo loại sự kiện</span>
             <select
               value={selectedTypeFilter}
               onChange={(e) => setSelectedTypeFilter(e.target.value)}
-              className="bg-transparent border-none text-slate-700 font-semibold focus:outline-none cursor-pointer pr-1"
+              className="h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 w-full cursor-pointer px-3 pr-8 sm:w-44 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
             >
               <option value="ALL">Tất cả loại sự kiện</option>
               <option value="CLASS_SESSION">🟣 Lớp học trực tuyến</option>
@@ -710,19 +690,19 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
               <option value="QUIZ_DEADLINE">🔴 Hạn làm Quiz</option>
               <option value="COURSE_EVENT">🔵 Sự kiện chung</option>
             </select>
-          </div>
+          </label>
 
-          {/* Instructor / Admin Add Event button */}
           {isInstructorOrAdmin && (
             <button
+              type="button"
               onClick={() => {
                 setShowCreateModal(true);
                 setActionError(null);
               }}
-              className="whitespace-nowrap px-4 py-2 bg-gradient-to-r from-brand-600 to-violet-600 hover:from-brand-500 hover:to-violet-500 text-white text-xs font-bold rounded-xl shadow-glow-brand transition-ui hover:-translate-y-0.5 flex items-center gap-1.5"
+              className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-brand-600 to-violet-600 px-4 text-xs font-bold text-white shadow-glow-brand transition-ui hover:from-brand-500 hover:to-violet-500"
             >
               <Plus className="w-4 h-4" />
-              Tạo Lịch Học / Sự Kiện
+              Tạo lịch / sự kiện
             </button>
           )}
         </div>
@@ -1165,13 +1145,6 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
               )}
             </div>
 
-            {/* Collaborative Classroom Card */}
-            <div className="bg-gradient-to-br from-indigo-900 via-indigo-800 to-purple-900 rounded-3xl p-5 text-white shadow-lg shadow-indigo-950/20 space-y-3">
-              <div className="w-10 h-10 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20">
-                <Video className="w-5 h-5 text-indigo-200" />
-              </div>
-              <h4 className="text-sm font-bold">Lớp Học Trực Tuyến Tương Tác</h4>
-            </div>
           </div>
         </div>
       )}
