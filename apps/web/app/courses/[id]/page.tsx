@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { PillTabs, SkeletonList, SkeletonPage } from '../../../components/ui';
-import { courseLevelLabel } from '@khoaluanlms/ui-semantics';
+import { courseLevelLabel, dueLabel, dueUrgency } from '@khoaluanlms/ui-semantics';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
@@ -575,7 +575,7 @@ export default function CourseDetailPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2 space-y-6">
               {/* Lộ trình & việc cần làm */}
-              <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm space-y-5">
+              <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-card space-y-5">
                 <div className="flex items-center justify-between gap-3">
                   <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                     <Layers className="w-5 h-5 text-brand-600" /> Lộ trình học tập
@@ -591,7 +591,7 @@ export default function CourseDetailPage() {
                     { label: 'Bài kiểm tra', value: counts.quizzes, icon: HelpCircle, tone: 'text-amber-600 bg-amber-50' },
                     { label: 'Bài tập', value: counts.assignments, icon: FileText, tone: 'text-blue-600 bg-blue-50' },
                   ].map((stat) => (
-                    <div key={stat.label} className="p-3 rounded-2xl border border-slate-100 bg-slate-50/60 flex items-center gap-3">
+                    <div key={stat.label} className="p-3 rounded-2xl border border-slate-100 bg-slate-50/60 flex items-center gap-3 transition-colors hover:border-slate-200 hover:bg-white">
                       <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${stat.tone}`}><stat.icon className="w-4 h-4" /></span>
                       <span>
                         <span className="block text-lg font-bold text-slate-900 leading-none">{stat.value}</span>
@@ -603,14 +603,25 @@ export default function CourseDetailPage() {
 
                 {isEnrolled && !canManage && (
                   <div className="grid sm:grid-cols-2 gap-4">
-                    <div className="p-4 rounded-2xl bg-gradient-to-br from-brand-600 to-indigo-700 text-white space-y-2">
-                      <p className="text-xs font-bold text-indigo-100">
-                        Đã hoàn thành {completedLessonIds.size}/{counts.lessons} bài học
-                      </p>
+                                        <div className="relative isolate overflow-hidden p-4 rounded-2xl bg-gradient-to-br from-brand-600 via-indigo-600 to-violet-700 text-white space-y-2 shadow-glow-brand">
+                      <div aria-hidden className="absolute -right-8 -top-10 -z-10 h-32 w-32 rounded-full bg-amber-300/25 blur-2xl" />
+                      <div className="flex items-center gap-3">
+                        {/* Vòng tiến độ trắng trên nền gradient */}
+                        <svg viewBox="0 0 36 36" className="h-14 w-14 shrink-0 -rotate-90" aria-hidden>
+                          <circle cx="18" cy="18" r="15.5" fill="none" stroke="rgb(255 255 255 / 0.2)" strokeWidth="3.5" />
+                          <circle cx="18" cy="18" r="15.5" fill="none" stroke="#fcd34d" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${(counts.lessons ? completedLessonIds.size / counts.lessons : 0) * 97.4} 97.4`} className="transition-[stroke-dasharray] duration-[400ms]" />
+                        </svg>
+                        <div className="min-w-0">
+                          <p className="text-2xl font-bold leading-none tabular-nums">{counts.lessons ? Math.round((completedLessonIds.size / counts.lessons) * 100) : 0}%</p>
+                          <p className="mt-1 text-xs font-bold text-indigo-100">
+                            Đã hoàn thành {completedLessonIds.size}/{counts.lessons}&nbsp;bài học
+                          </p>
+                        </div>
+                      </div>
                       {nextLesson ? (
                         <>
                           <p className="text-sm font-bold leading-snug">Tiếp theo: Bài {lessons.indexOf(nextLesson) + 1} — {nextLesson.title}</p>
-                          <Link href={`/courses/${courseId}/learn?lessonId=${nextLesson.id}`} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-brand-700 text-xs font-bold hover:bg-brand-50">
+                          <Link href={`/courses/${courseId}/learn?lessonId=${nextLesson.id}`} className="group inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2 rounded-xl bg-white text-brand-700 text-xs font-bold shadow-md transition-ui hover:-translate-y-0.5 hover:bg-brand-50">
                             <PlayCircle className="w-4 h-4" /> Học ngay
                           </Link>
                         </>
@@ -633,16 +644,20 @@ export default function CourseDetailPage() {
                               if (item.kind === 'quiz') router.push(quizOverviewHref(courseId, item.id));
                               else setSubmitTarget(assignments.find((assignment) => assignment.id === item.id) || null);
                             }}
-                            className="w-full text-left flex items-center gap-2 p-2 rounded-xl hover:bg-slate-50"
+                            className="w-full text-left flex items-center gap-2 p-2 rounded-xl transition-colors hover:bg-slate-50"
                           >
                             <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${item.kind === 'quiz' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'}`}>
                               {item.kind === 'quiz' ? <HelpCircle className="w-3.5 h-3.5" /> : <FileText className="w-3.5 h-3.5" />}
                             </span>
                             <span className="min-w-0 flex-1">
                               <span className="block text-xs font-bold text-slate-800 truncate">{item.title}</span>
-                              <span className="block text-xs text-slate-500">{lessonLabel(item.lesson_id)} · hạn {formatDateTime(item.due)}</span>
+                                                            <span className="block truncate text-xs text-slate-500">{lessonLabel(item.lesson_id)} · hạn {formatDateTime(item.due)}</span>
                             </span>
-                            <ChevronRight className="w-4 h-4 text-slate-300" />
+                            <span className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-bold ${
+                              dueUrgency(new Date(item.due)) === 'later' ? 'border-slate-200 bg-slate-50 text-slate-600' : dueUrgency(new Date(item.due)) === 'soon' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-rose-200 bg-rose-50 text-rose-700'
+                            }`}>
+                              {dueLabel(new Date(item.due))}
+                            </span>
                           </button>
                         ))
                       )}
@@ -651,31 +666,18 @@ export default function CourseDetailPage() {
                 )}
               </div>
 
-              <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-4">
+              <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-card space-y-4">
                 <h3 className="text-base font-bold text-slate-900">Giới thiệu khóa học</h3>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-line">
                   {course.description || 'Chưa có mô tả chi tiết cho khóa học này.'}
                 </p>
               </div>
 
-              {(course.start_date || course.end_date) && (
-                <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center">
-                    <CalendarIcon className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-900">Thời gian diễn ra học phần</h4>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {course.start_date ? new Date(course.start_date).toLocaleDateString('vi-VN') : 'Đang cập nhật'} -{' '}
-                      {course.end_date ? new Date(course.end_date).toLocaleDateString('vi-VN') : 'Kết thúc học kỳ'}
-                    </p>
-                  </div>
-                </div>
-              )}
+              
             </div>
 
             <div className="space-y-6">
-              <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm space-y-4">
+              <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-card space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-bold text-slate-500">Giảng viên hướng dẫn</h3>
                   {instructorId && (
@@ -697,12 +699,32 @@ export default function CourseDetailPage() {
                 </div>
               </div>
 
-              <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm space-y-3">
+                            <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-card space-y-4">
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <CalendarIcon className="w-4 h-4 text-brand-600" /> Lịch học & sự kiện
+                  <span className="grid h-8 w-8 place-items-center rounded-xl bg-brand-50 text-brand-600"><CalendarIcon className="w-4 h-4" /></span>
+                  Thời gian & lịch
                 </h4>
-                <button type="button" onClick={() => setActiveTab('calendar')} className="px-4 py-2.5 bg-slate-50 hover:bg-brand-50 text-slate-700 hover:text-brand-700 rounded-2xl border border-slate-200 text-xs font-bold transition-ui flex items-center gap-2">
+                <dl className="space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-slate-500">Bắt đầu</dt>
+                    <dd className="font-bold text-slate-800 tabular-nums">{course.start_date ? new Date(course.start_date).toLocaleDateString('vi-VN') : 'Đang cập nhật'}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-slate-500">Kết thúc</dt>
+                    <dd className="font-bold text-slate-800 tabular-nums">{course.end_date ? new Date(course.end_date).toLocaleDateString('vi-VN') : 'Kết thúc học kỳ'}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-slate-500">Cấp độ</dt>
+                    <dd className="font-bold text-slate-800">{courseLevelLabel(course.level) || course.level}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-slate-500">Sinh viên</dt>
+                    <dd className="font-bold text-slate-800 tabular-nums">{course._count?.enrollments || 0}</dd>
+                  </div>
+                </dl>
+                <button type="button" onClick={() => setActiveTab('calendar')} className="group w-full px-4 py-2.5 bg-slate-50 hover:bg-brand-50 text-slate-700 hover:text-brand-700 rounded-2xl border border-slate-200 hover:border-brand-200 text-xs font-bold transition-ui flex items-center justify-center gap-2">
                   <CalendarIcon className="w-4 h-4 text-brand-600" /> Mở lịch học
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                 </button>
               </div>
             </div>
