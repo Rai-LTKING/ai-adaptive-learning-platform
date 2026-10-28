@@ -21,9 +21,59 @@ function hrefFor(event: UpcomingEvent): string {
 }
 
 /** Dải "Sắp đến hạn": bài tập / bài kiểm tra chưa nộp trong 14 ngày tới của mọi khóa, có đếm ngược. */
-export default function UpcomingStrip({ userId }: { userId: string }) {
+export default function UpcomingStrip({ userId, variant = 'strip' }: { userId: string; variant?: 'strip' | 'list' }) {
   const query = useCalendarWindow(userId);
-  const items = upcomingDeadlines(query.data ?? []);
+  const items = upcomingDeadlines(query.data ?? [], Date.now(), 14, variant === 'list' ? 5 : 4);
+
+  // Bản danh sách dọc cho cột phụ của bảng học tập.
+  if (variant === 'list') {
+    return (
+      <section aria-labelledby="upcoming-list-heading" className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-card">
+        <h2 id="upcoming-list-heading" className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900">
+          <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent-soft text-accent-strong">
+            <Clock className="h-4 w-4" />
+          </span>
+          Sắp đến hạn
+          {items.length ? <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800 tabular-nums">{items.length}</span> : null}
+        </h2>
+        {query.isPending ? (
+          <div className="space-y-2">
+            {Array.from({ length: 3 }, (_, i) => (
+              <Skeleton key={i} className="h-14 rounded-2xl" />
+            ))}
+          </div>
+        ) : items.length === 0 ? (
+          <p className="flex items-center gap-2 rounded-2xl bg-emerald-50 px-3 py-3 text-xs font-semibold text-emerald-800">
+            <CalendarCheck2 className="h-4 w-4 shrink-0 text-emerald-600" /> Không có hạn nộp trong 2 tuần tới.
+          </p>
+        ) : (
+          <ul className="space-y-1.5">
+            {items.map((event) => {
+              const due = new Date(event.start_time);
+              const urgency = dueUrgency(due);
+              const isQuiz = event.event_type === 'QUIZ_DEADLINE';
+              const Icon = isQuiz ? FileQuestion : ClipboardList;
+              return (
+                <li key={event.id}>
+                  <Link href={hrefFor(event)} className="group flex items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-slate-50">
+                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${isQuiz ? 'bg-violet-50 text-violet-600' : 'bg-amber-50 text-amber-600'}`}>
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-xs font-bold text-slate-800 group-hover:text-brand-700">{event.title}</span>
+                      <span className="block truncate text-xs text-slate-500">{event.course_title || (isQuiz ? 'Bài kiểm tra' : 'Bài tập')}</span>
+                    </span>
+                    <span className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-bold ${URGENCY_CHIP[urgency]}`}>{dueLabel(due)}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    );
+  }
+
 
   return (
     <section aria-labelledby="upcoming-heading" className="mb-8">

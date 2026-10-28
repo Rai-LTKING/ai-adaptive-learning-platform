@@ -67,7 +67,7 @@ export default function StudentDashboardPage() {
   const enrollmentsQuery = useMyEnrollments<EnrolledCourse>(user?.role === 'STUDENT' ? user.id : null);
   const enrollments = enrollmentsQuery.data ?? [];
   const loading = enrollmentsQuery.isPending;
-    const [dashboardTab, setDashboardTab] = useState<'calendar' | 'courses' | 'analytics'>('calendar');
+      const [dashboardTab, setDashboardTab] = useState<'calendar' | 'courses' | 'analytics'>('courses');
   const queryClient = useQueryClient();
   const dailyQuery = useMyDaily(user?.role === 'STUDENT' ? user.id : null);
   const streak = learningStreak(dailyQuery.data ?? []);
@@ -187,30 +187,37 @@ export default function StudentDashboardPage() {
       </div>
 
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8">
-        {/* KPI Stats Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-8 animate-fade-up [animation-delay:80ms]">
-          <StatCard icon={BookOpen} tone="info" label="Khóa Học Đã Đăng Ký" value={enrollments.length} />
-          <StatCard icon={Clock} tone="accent" label="Đang Học" value={inProgressCount} />
-          <StatCard icon={CheckCircle2} tone="success" label="Hoàn Thành" value={completedCount} />
-          <StatCard icon={TrendingUp} tone="violet" label="Tiến Độ Trung Bình" value={avgProgress} unit="%" />
+                {/* Số liệu gọn trong một dải */}
+        <div className="mb-6 grid grid-cols-2 divide-slate-100 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-card animate-fade-up [animation-delay:80ms] sm:grid-cols-4 sm:divide-x">
+          {[
+            { label: 'Đã đăng ký', value: enrollments.length, unit: 'khóa', icon: BookOpen, tone: 'bg-blue-50 text-blue-600' },
+            { label: 'Đang học', value: inProgressCount, unit: 'khóa', icon: Clock, tone: 'bg-amber-50 text-amber-600' },
+            { label: 'Hoàn thành', value: completedCount, unit: 'khóa', icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-600' },
+            { label: 'Tiến độ TB', value: avgProgress, unit: '%', icon: TrendingUp, tone: 'bg-violet-50 text-violet-600' },
+          ].map(({ label, value, unit, icon: Icon, tone }) => (
+            <div key={label} className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${tone}`}>
+                <Icon className="h-5 w-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block whitespace-nowrap tabular-nums">
+                  <span className="text-xl font-bold text-slate-900">{value}</span> <span className="text-xs font-semibold text-slate-500">{unit}</span>
+                </span>
+                <span className="block truncate text-xs text-slate-500">{label}</span>
+              </span>
+            </div>
+          ))}
         </div>
 
-                {user ? <UpcomingStrip userId={user.id} /> : null}
-
-        {/* Lộ trình gợi ý của Adaptive Engine (cập nhật realtime) */}
-        <div className="mb-8">
-          <LearningPathWidget />
-        </div>
-
-        {/* Dashboard Navigation Tabs: Calendar vs Courses */}
+        {/* Dashboard Navigation Tabs */}
         <PillTabs
           className="mb-6 w-fit"
           label="Bảng học tập"
           value={dashboardTab}
           onChange={setDashboardTab}
           items={[
-            { value: 'calendar', label: 'Lịch Học & Hạn Nộp', icon: CalendarIcon },
             { value: 'courses', label: 'Khóa Học Của Tôi', icon: BookOpen, count: enrollments.length },
+            { value: 'calendar', label: 'Lịch Học & Hạn Nộp', icon: CalendarIcon },
             { value: 'analytics', label: 'Phân Tích Học Tập', icon: TrendingUp },
           ]}
         />
@@ -221,8 +228,9 @@ export default function StudentDashboardPage() {
           <div className="mb-12">
             <CalendarView />
           </div>
-        ) : (
-          <div>
+                ) : (
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0">
             <div className="flex items-start justify-between gap-4 mb-4">
               <div className="min-w-0 flex-1">
                 <h2 className="text-xl font-bold text-slate-900 tracking-tight">
@@ -259,7 +267,7 @@ export default function StudentDashboardPage() {
               </Link>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {enrollments.map((item, index) => {
                 const c = item.course;
                 const progress = Math.round(item.progress_percentage || 0);
@@ -278,7 +286,7 @@ export default function StudentDashboardPage() {
                       <CourseCover
                         src={c.thumbnail_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600'}
                         alt={c.title}
-                        className="h-44"
+                        className="h-36"
                         badge={<CoverChip dark>{courseLevelLabel(c.level) || c.level}</CoverChip>}
                       />
 
@@ -312,9 +320,18 @@ export default function StudentDashboardPage() {
                     </div>
                   </div>
                 );
-              })}
+                            })}
             </div>
           )}
+          </div>
+
+          {/* Cột phụ: việc sắp đến hạn và gợi ý học tiếp (chỉ ở tab Khóa học để các tab khác gọn) */}
+          <aside className="order-first space-y-6 lg:order-none lg:sticky lg:top-24">
+            {user ? <UpcomingStrip userId={user.id} variant="list" /> : null}
+            <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-card">
+              <LearningPathWidget compact collapsible limit={3} />
+            </div>
+          </aside>
         </div>
         )}
       </div>
