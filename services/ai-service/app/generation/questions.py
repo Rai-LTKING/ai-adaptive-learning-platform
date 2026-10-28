@@ -1,9 +1,12 @@
-"""Sinh câu hỏi trắc nghiệm từ tài liệu khóa học (dùng cho QUIZ_DRAFT của giảng viên và PRACTICE_SET luyện tập).
+"""Sinh câu hỏi từ tài liệu khóa học (dùng cho QUIZ_DRAFT của giảng viên và PRACTICE_SET luyện tập).
 
 Quy trình: lấy đoạn nguồn (bài học / chủ đề) -> LLM sinh câu hỏi JSON kèm `source_ref` -> kiểm tra từng câu
-(một lựa chọn đúng 1 đáp án, lựa chọn không trùng, đáp án nằm trong lựa chọn, cấm "tất cả các đáp án trên"...)
--> loại câu trùng với ngân hàng đề / quiz của khóa (cosine e5) -> đổi sang đúng định dạng câu hỏi của lms-api.
-Thiếu câu thì sinh bù đúng 1 lần.
+(một lựa chọn đúng 1 đáp án, lựa chọn không trùng, đáp án nằm trong lựa chọn, cấm "tất cả các đáp án trên",
+số chỗ trống khớp số đáp án, cặp ghép / bước sắp xếp không trùng...) -> loại câu trùng với ngân hàng đề / quiz
+của khóa (cosine e5) -> đổi sang đúng định dạng câu hỏi của lms-api. Thiếu câu thì sinh bù đúng 1 lần.
+
+AI soạn được 14/18 loại câu; IMAGE_CHOICE / HOTSPOT cần hình ảnh, RATING / LIKERT là câu khảo sát không có đáp án
+từ tài liệu nên không nằm trong danh sách.
 """
 
 from __future__ import annotations
@@ -28,11 +31,45 @@ from .prompts import SYSTEM_PROMPT
 from .source import Segment, load_lesson_source, split_text
 from .structured import GenerationError, generate_json
 
-GENERATABLE_TYPES = ("SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER", "FILL_BLANK")
+GENERATABLE_TYPES = (
+    "SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE", "YES_NO", "SHORT_ANSWER", "FILL_BLANK", "NUMERIC", "DROPDOWN",
+    "MATCHING", "ORDERING", "DRAG_DROP", "ESSAY", "CODE", "FILE_UPLOAD",
+)
+QuestionTypeName = Literal[
+    "SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE", "YES_NO", "SHORT_ANSWER", "FILL_BLANK", "NUMERIC", "DROPDOWN",
+    "MATCHING", "ORDERING", "DRAG_DROP", "ESSAY", "CODE", "FILE_UPLOAD",
+]
 TYPE_LABELS = {
     "SINGLE_CHOICE": "một lựa chọn đúng", "MULTIPLE_CHOICE": "nhiều lựa chọn đúng", "TRUE_FALSE": "đúng/sai",
-    "SHORT_ANSWER": "trả lời ngắn", "FILL_BLANK": "điền vào chỗ trống",
+    "YES_NO": "có/không", "SHORT_ANSWER": "trả lời ngắn", "FILL_BLANK": "điền vào chỗ trống", "NUMERIC": "đáp án là một số",
+    "DROPDOWN": "chọn đáp án thả xuống cho từng chỗ trống", "MATCHING": "ghép cặp", "ORDERING": "sắp xếp thứ tự",
+    "DRAG_DROP": "kéo thả mục vào nhóm", "ESSAY": "tự luận, chấm tay", "CODE": "lập trình chấm bằng test case",
+    "FILE_UPLOAD": "bài thực hành nộp tệp, chấm tay",
 }
+# Lời dặn riêng từng loại, chỉ đưa vào prompt những loại có trong lượt gọi.
+TYPE_RULES = {
+    "SINGLE_CHOICE": "SINGLE_CHOICE: {options} lựa chọn ngắn gọn, không trùng nhau, phương án nhiễu hợp lý; `correct` là văn bản CHÍNH XÁC "
+                     "của lựa chọn đúng (đúng 1). Không dùng “Tất cả các đáp án trên”, “Cả A và B”.",
+    "MULTIPLE_CHOICE": "MULTIPLE_CHOICE: {options} lựa chọn, `correct` gồm 2 lựa chọn đúng trở lên nhưng không phải tất cả; "
+                       "không dùng “Tất cả các đáp án trên”.",
+    "TRUE_FALSE": 'TRUE_FALSE: `answer` là "true" hoặc "false".',
+    "YES_NO": 'YES_NO: câu hỏi dạng có/không, `answer` là "yes" hoặc "no".',
+    "SHORT_ANSWER": "SHORT_ANSWER: `accepted_answers` gồm 1–3 cách viết đúng, mỗi cách ≤ 5 từ.",
+    "FILL_BLANK": "FILL_BLANK: nội dung có 1–3 chỗ trống, mỗi chỗ viết là ____ ; `blanks` có đúng một phần tử cho mỗi chỗ trống theo thứ tự, "
+                  "mỗi phần tử có `accepted_answers` (từ/cụm từ điền vào).",
+    "NUMERIC": "NUMERIC: câu tính toán có đáp án là một số; `value` là số đó, `tolerance` là sai số chấp nhận (0 nếu phải đúng tuyệt đối), "
+               "`unit` là đơn vị nếu có.",
+    "DROPDOWN": "DROPDOWN: nội dung có 1–3 chỗ trống ____ ; `blanks` mỗi phần tử có `options` (3–4 lựa chọn) và `correct` là văn bản "
+                "CHÍNH XÁC của lựa chọn đúng.",
+    "MATCHING": "MATCHING: `pairs` gồm 3–6 cặp {{left, right}} ghép đúng, không trùng; `distractors` 0–2 vế phải gây nhiễu.",
+    "ORDERING": "ORDERING: `items` gồm 3–6 bước/mục viết theo ĐÚNG thứ tự.",
+    "DRAG_DROP": "DRAG_DROP: `groups` gồm 2–4 nhóm {{zone, items}}; mỗi nhóm 1–4 mục thuộc về nhóm đó, các mục không trùng nhau.",
+    "ESSAY": "ESSAY: câu hỏi mở cần lập luận; `rubric` gồm 2–5 tiêu chí chấm; `explanation` là gợi ý đáp án.",
+    "CODE": 'CODE: bài lập trình nhỏ đọc stdin, in stdout; `language` = "{language}", `starter_code` là khung mã (có thể rỗng), '
+            "`test_cases` gồm 2–4 phần tử {{stdin, expected_output}} mà lời giải đúng chắc chắn in ra; `explanation` là hướng giải.",
+    "FILE_UPLOAD": "FILE_UPLOAD: bài thực hành sinh viên làm rồi nộp tệp (báo cáo, mã nguồn...); `rubric` gồm 2–5 tiêu chí chấm.",
+}
+CODE_LANGUAGES = ("javascript", "typescript", "python", "java", "c", "cpp", "csharp", "go", "rust", "kotlin")
 DIFFICULTIES = ("EASY", "MEDIUM", "HARD")
 BLOOM_LEVELS = ("REMEMBER", "UNDERSTAND", "APPLY", "ANALYZE", "EVALUATE", "CREATE")
 BANNED_OPTIONS = (
@@ -50,8 +87,29 @@ VECTOR_CACHE_SIZE = 5000
 _vector_cache: dict[str, list[float]] = {}
 
 
+class GenBlank(BaseModel):
+    accepted_answers: list[str] = Field(default_factory=list, max_length=8)
+    options: list[str] = Field(default_factory=list, max_length=8)
+    correct: str | None = Field(default=None, max_length=300)
+
+
+class GenPair(BaseModel):
+    left: str = Field(max_length=300)
+    right: str = Field(max_length=300)
+
+
+class GenGroup(BaseModel):
+    zone: str = Field(max_length=200)
+    items: list[str] = Field(default_factory=list, max_length=8)
+
+
+class GenTest(BaseModel):
+    stdin: str = Field(default="", max_length=2000)
+    expected_output: str = Field(default="", max_length=2000)
+
+
 class GenQuestion(BaseModel):
-    type: Literal["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER", "FILL_BLANK"]
+    type: QuestionTypeName
     content: str = Field(min_length=5, max_length=2000)
     options: list[str] = Field(default_factory=list, max_length=8)
     correct: list[str] = Field(default_factory=list, max_length=8)
@@ -61,6 +119,18 @@ class GenQuestion(BaseModel):
     difficulty: Literal["EASY", "MEDIUM", "HARD"] = "MEDIUM"
     bloom_level: Literal["REMEMBER", "UNDERSTAND", "APPLY", "ANALYZE", "EVALUATE", "CREATE"] = "UNDERSTAND"
     source_ref: str | None = Field(default=None, max_length=20)
+    blanks: list[GenBlank] = Field(default_factory=list, max_length=6)
+    value: float | None = None
+    tolerance: float = Field(default=0, ge=0)
+    unit: str | None = Field(default=None, max_length=30)
+    pairs: list[GenPair] = Field(default_factory=list, max_length=10)
+    distractors: list[str] = Field(default_factory=list, max_length=4)
+    items: list[str] = Field(default_factory=list, max_length=10)
+    groups: list[GenGroup] = Field(default_factory=list, max_length=6)
+    rubric: list[str] = Field(default_factory=list, max_length=8)
+    language: str | None = Field(default=None, max_length=20)
+    starter_code: str = Field(default="", max_length=4000)
+    test_cases: list[GenTest] = Field(default_factory=list, max_length=6)
 
 
 class GenBatch(BaseModel):
@@ -88,6 +158,16 @@ class Slot:
         if self.topic_name:
             parts.append(f"chủ đề “{self.topic_name}”")
         return ", ".join(parts)
+
+
+@dataclass
+class GenerationStyle:
+    """Tùy chọn chung của một lượt sinh: ngôn ngữ, số lựa chọn trắc nghiệm, ngôn ngữ lập trình, lời dặn thêm."""
+
+    language: str = "vi"
+    option_count: int = 4
+    code_language: str = "python"
+    instructions: str = ""
 
 
 @dataclass
@@ -133,6 +213,31 @@ def _option_issue(options: list[str]) -> str | None:
     return None
 
 
+def _distinct(values: list[str]) -> bool:
+    cleaned = [value.strip() for value in values]
+    return all(cleaned) and len({norm(value) for value in cleaned}) == len(cleaned)
+
+
+def _blank_issue(question: GenQuestion) -> str | None:
+    """FILL_BLANK theo `blanks` và DROPDOWN: số “____” phải bằng số phần tử `blanks` (1–4)."""
+    holes = len(BLANK.findall(question.content))
+    if not 1 <= len(question.blanks) <= 4 or holes != len(question.blanks):
+        return "Số chỗ trống “____” phải bằng số đáp án (1–4 chỗ)."
+    for blank in question.blanks:
+        if question.type == "DROPDOWN":
+            if not 2 <= len(blank.options) <= 6 or not _distinct(blank.options):
+                return "Mỗi chỗ chọn cần 2–6 lựa chọn không trùng nhau."
+            if norm(blank.correct or "") not in {norm(option) for option in blank.options}:
+                return "Đáp án của chỗ chọn không nằm trong các lựa chọn."
+        else:
+            answers = [answer.strip() for answer in blank.accepted_answers if answer.strip()]
+            if not answers:
+                return "Thiếu đáp án chấp nhận được."
+            if any(len(answer) > 80 for answer in answers):
+                return "Đáp án trả lời ngắn quá dài (tối đa 80 ký tự)."
+    return None
+
+
 def validate(question: GenQuestion, *, allowed_types: list[str], refs: set[str]) -> str | None:
     """Lý do loại câu hỏi (tiếng Việt), hoặc None nếu hợp lệ."""
     if question.type not in allowed_types:
@@ -158,6 +263,34 @@ def validate(question: GenQuestion, *, allowed_types: list[str], refs: set[str])
         return None
     if question.type == "TRUE_FALSE":
         return None if norm(question.answer or "") in ("true", "false", "dung", "sai") else "Câu đúng/sai thiếu đáp án."
+    if question.type == "YES_NO":
+        return None if norm(question.answer or "") in ("yes", "no", "co", "khong") else "Câu có/không thiếu đáp án."
+    if question.type == "NUMERIC":
+        return None if question.value is not None and math.isfinite(question.value) else "Câu số thiếu đáp án là một con số."
+    if question.type == "DROPDOWN" or (question.type == "FILL_BLANK" and question.blanks):
+        return _blank_issue(question)
+    if question.type == "MATCHING":
+        lefts = [pair.left for pair in question.pairs]
+        rights = [pair.right for pair in question.pairs] + question.distractors
+        if not 3 <= len(question.pairs) <= 8 or not _distinct(lefts) or not _distinct(rights):
+            return "Câu ghép cặp cần 3–8 cặp, các vế không trùng nhau."
+        return None
+    if question.type == "ORDERING":
+        return None if 3 <= len(question.items) <= 8 and _distinct(question.items) else "Câu sắp xếp cần 3–8 mục không trùng nhau."
+    if question.type == "DRAG_DROP":
+        items = [item for group in question.groups for item in group.items]
+        if (not 2 <= len(question.groups) <= 5 or any(not group.items for group in question.groups)
+                or not _distinct([group.zone for group in question.groups]) or not 3 <= len(items) <= 12 or not _distinct(items)):
+            return "Câu kéo thả cần 2–5 nhóm, mỗi nhóm ít nhất 1 mục, các mục không trùng nhau."
+        return None
+    if question.type in ("ESSAY", "FILE_UPLOAD"):
+        rubric = [item for item in question.rubric if item.strip()]
+        return None if 2 <= len(rubric) <= 6 else "Cần 2–6 tiêu chí chấm."
+    if question.type == "CODE":
+        if (question.language or "").lower() not in CODE_LANGUAGES:
+            return "Ngôn ngữ lập trình không được hỗ trợ."
+        cases = [case for case in question.test_cases if case.expected_output.strip()]
+        return None if 2 <= len(cases) <= 5 else "Câu lập trình cần 2–5 test case có kết quả mong đợi."
     answers = [answer.strip() for answer in question.accepted_answers if answer.strip()]
     if not answers:
         return "Thiếu đáp án chấp nhận được."
@@ -200,6 +333,70 @@ def to_contract(question: GenQuestion, *, points: float, topic_id: str | None, s
             base["grading_config"] = {"mode": "PARTIAL_WITH_PENALTY"}
     elif question.type == "TRUE_FALSE":
         base["answer_key"] = {"value": "true" if norm(question.answer or "") in ("true", "dung") else "false"}
+    elif question.type == "YES_NO":
+        base["answer_key"] = {"value": "yes" if norm(question.answer or "") in ("yes", "co") else "no"}
+    elif question.type == "NUMERIC":
+        unit = (question.unit or "").strip()
+        base["answer_key"] = {"value": question.value, **({"unit": unit} if unit else {})}
+        base["interaction_config"] = {"unitLabel": unit} if unit else {}
+        base["grading_config"] = {"absoluteTolerance": question.tolerance, "relativeTolerance": 0}
+    elif question.type == "DROPDOWN" or (question.type == "FILL_BLANK" and question.blanks):
+        base["content"] = _number_blanks(base["content"])
+        ids = [f"blank-{index + 1}" for index in range(len(question.blanks))]
+        if question.type == "DROPDOWN":
+            blanks, selections = [], {}
+            for index, (blank_id, blank) in enumerate(zip(ids, question.blanks)):
+                options = [{"id": chr(65 + i), "text": option.strip()} for i, option in enumerate(blank.options)]
+                blanks.append({"id": blank_id, "label": f"({index + 1})", "options": options})
+                selections[blank_id] = next(option["id"] for option in options if norm(option["text"]) == norm(blank.correct or ""))
+            base["interaction_config"] = {"blanks": blanks}
+            base["answer_key"] = {"selections": selections}
+            base["grading_config"] = {"partialCredit": True}
+        else:
+            base["interaction_config"] = {"blanks": [{"id": blank_id, "text": "", "label": f"({index + 1})"} for index, blank_id in enumerate(ids)]}
+            base["answer_key"] = {"blanks": [
+                {"id": blank_id, "acceptedAnswers": list(dict.fromkeys(answer.strip() for answer in blank.accepted_answers if answer.strip()))}
+                for blank_id, blank in zip(ids, question.blanks)
+            ]}
+            base["grading_config"] = {"caseSensitive": False, "accentSensitive": True, "collapseWhitespace": True}
+    elif question.type == "MATCHING":
+        rights = [{"id": f"r{i + 1}", "text": pair.right.strip()} for i, pair in enumerate(question.pairs)]
+        rights += [{"id": f"x{i + 1}", "text": extra.strip()} for i, extra in enumerate(question.distractors) if extra.strip()]
+        base["interaction_config"] = {
+            "leftItems": [{"id": f"l{i + 1}", "text": pair.left.strip()} for i, pair in enumerate(question.pairs)],
+            "rightItems": sorted(rights, key=lambda item: norm(item["text"])),
+        }
+        base["answer_key"] = {"pairs": [{"leftId": f"l{i + 1}", "rightId": f"r{i + 1}"} for i in range(len(question.pairs))]}
+        base["grading_config"] = {"partialCredit": True}
+    elif question.type == "ORDERING":
+        items = [{"id": f"s{i + 1}", "text": item.strip()} for i, item in enumerate(question.items)]
+        base["interaction_config"] = {"items": _shuffled(items)}
+        base["answer_key"] = {"order": [item["id"] for item in items]}
+        base["grading_config"] = {"partialCredit": True}
+    elif question.type == "DRAG_DROP":
+        zones = [{"id": f"z{i + 1}", "text": group.zone.strip()} for i, group in enumerate(question.groups)]
+        items, placements = [], []
+        for zone, group in zip(zones, question.groups):
+            for item in group.items:
+                item_id = f"d{len(items) + 1}"
+                items.append({"id": item_id, "text": item.strip()})
+                placements.append({"itemId": item_id, "zoneId": zone["id"]})
+        base["interaction_config"] = {"items": sorted(items, key=lambda item: norm(item["text"])), "zones": zones}
+        base["answer_key"] = {"placements": placements}
+        base["grading_config"] = {"partialCredit": True}
+    elif question.type in ("ESSAY", "FILE_UPLOAD"):
+        base["answer_key"] = {}
+        base["interaction_config"] = ({"minWords": 50, "maxWords": 400} if question.type == "ESSAY"
+                                      else {"allowedExtensions": ["pdf", "docx", "zip"], "maxSizeMb": 20})
+        base["grading_config"] = {"mode": "MANUAL", "rubric": [item.strip() for item in question.rubric if item.strip()]}
+    elif question.type == "CODE":
+        cases = [case for case in question.test_cases if case.expected_output.strip()]
+        base["answer_key"] = {}
+        base["interaction_config"] = {"languages": [(question.language or "python").lower()],
+                                      **({"starterCode": question.starter_code} if question.starter_code.strip() else {})}
+        base["grading_config"] = {"mode": "EXTERNAL", "testCases": [
+            {"stdin": case.stdin, "expectedOutput": case.expected_output, "weight": 1, "hidden": index > 0} for index, case in enumerate(cases)
+        ]}
     else:
         answers = list(dict.fromkeys(answer.strip() for answer in question.accepted_answers if answer.strip()))
         base["grading_config"] = {"caseSensitive": False, "accentSensitive": True, "collapseWhitespace": True}
@@ -210,6 +407,18 @@ def to_contract(question: GenQuestion, *, points: float, topic_id: str | None, s
             base["interaction_config"] = {"blanks": [{"id": "blank-1", "text": "", "label": "Chỗ trống 1"}]}
             base["answer_key"] = {"blanks": [{"id": "blank-1", "acceptedAnswers": answers}]}
     return base
+
+
+def _number_blanks(content: str) -> str:
+    """“____” thứ i -> “___(i)___” để khớp nhãn chỗ trống (1), (2)... như các đề mẫu."""
+    counter = iter(range(1, 100))
+    return BLANK.sub(lambda _match: f"___({next(counter)})___", content)
+
+
+def _shuffled(items: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Xếp theo chữ cái; nếu vô tình trùng đúng thứ tự đáp án thì xoay vòng để không lộ lời giải."""
+    ordered = sorted(items, key=lambda item: norm(item["text"]))
+    return ordered[1:] + ordered[:1] if ordered == items else ordered
 
 
 def split_counts(total: int, weights: dict[str, float]) -> dict[str, int]:
@@ -293,7 +502,11 @@ async def existing_vectors(course_id: str) -> list[list[float]]:
     return [_vector_cache[value] for value in texts if value in _vector_cache]
 
 
-def _prompt(slots: list[Slot], chunks: list[SourceChunk], avoid: list[str], language_note: str) -> str:
+def _prompt(slots: list[Slot], chunks: list[SourceChunk], avoid: list[str], language_note: str, style: GenerationStyle | None = None) -> str:
+    style = style or GenerationStyle()
+    types = list(dict.fromkeys(t for slot in slots for t in slot.types))
+    rules = "\n".join("- " + TYPE_RULES[t].format(options=style.option_count, language=style.code_language) for t in types)
+    extra = f"\n- Yêu cầu thêm của giảng viên: {style.instructions.strip()}" if style.instructions.strip() else ""
     sources = "\n\n".join(f"[{chunk.ref}] ({chunk.title}{f', trang {chunk.page}' if chunk.page else ''})\n{chunk.text}" for chunk in chunks)
     avoid_text = ("\nKHÔNG lặp lại các câu sau:\n" + "\n".join(f"- {item[:200]}" for item in avoid[:30])) if avoid else ""
     return (
@@ -301,16 +514,15 @@ def _prompt(slots: list[Slot], chunks: list[SourceChunk], avoid: list[str], lang
         "Yêu cầu:\n" + "\n".join(f"- {slot.describe()}" for slot in slots) + "\n"
         "Quy tắc:\n"
         "- Mỗi câu phải trả lời được từ đúng một đoạn nguồn; ghi mã đoạn đó vào `source_ref` (ví dụ \"S2\").\n"
-        "- SINGLE_CHOICE / MULTIPLE_CHOICE: 4 lựa chọn ngắn gọn, không trùng nhau, phương án nhiễu hợp lý; `correct` là văn bản CHÍNH XÁC "
-        "của (các) lựa chọn đúng. SINGLE_CHOICE có đúng 1 đáp án đúng. Không dùng “Tất cả các đáp án trên”, “Cả A và B”.\n"
-        "- TRUE_FALSE: `answer` là \"true\" hoặc \"false\", `options` để trống.\n"
-        "- SHORT_ANSWER: `accepted_answers` gồm 1–3 cách viết đúng, mỗi cách ≤ 5 từ.\n"
-        "- FILL_BLANK: nội dung có đúng một chỗ trống viết là ____ ; `accepted_answers` là từ/cụm từ điền vào.\n"
+        f"{rules}\n"
+        "- Chỉ điền các trường dành cho loại câu đó; các trường khác để trống / null.\n"
         "- `explanation`: 1–3 câu giải thích vì sao đáp án đúng, dựa trên tài liệu.\n"
         "- `difficulty` ∈ EASY/MEDIUM/HARD, `bloom_level` ∈ REMEMBER/UNDERSTAND/APPLY/ANALYZE/EVALUATE/CREATE, đúng với yêu cầu.\n"
-        f"- {language_note}{avoid_text}\n"
+        f"- {language_note}{extra}{avoid_text}\n"
         'Cấu trúc JSON: {"questions": [{"type": "SINGLE_CHOICE", "content": "...", "options": ["..."], "correct": ["..."], "answer": null, '
-        '"accepted_answers": [], "explanation": "...", "difficulty": "MEDIUM", "bloom_level": "UNDERSTAND", "source_ref": "S1"}]}\n\n'
+        '"accepted_answers": [], "blanks": [], "value": null, "tolerance": 0, "unit": null, "pairs": [], "distractors": [], "items": [], '
+        '"groups": [], "rubric": [], "language": null, "starter_code": "", "test_cases": [], '
+        '"explanation": "...", "difficulty": "MEDIUM", "bloom_level": "UNDERSTAND", "source_ref": "S1"}]}\n\n'
         f"ĐOẠN TÀI LIỆU:\n{sources}"
     )
 
@@ -329,7 +541,10 @@ def _match_slot(question: GenQuestion, slots: list[Slot], used: dict[int, int]) 
     return None
 
 
-async def generate_questions(ctx: JobContext, *, course_id: str, slots: list[Slot], chunks: list[SourceChunk], start: int = 20, end: int = 90) -> Outcome:
+async def generate_questions(
+    ctx: JobContext, *, course_id: str, slots: list[Slot], chunks: list[SourceChunk], start: int = 20, end: int = 90,
+    style: GenerationStyle | None = None,
+) -> Outcome:
     if not chunks:
         raise GenerationError("Không tìm thấy nội dung tài liệu để soạn câu hỏi. Hãy chọn bài học có nội dung hoặc tài liệu đã xử lý.")
     requested = sum(slot.count for slot in slots)
@@ -355,11 +570,12 @@ async def generate_questions(ctx: JobContext, *, course_id: str, slots: list[Slo
             current.append(slot)
         batches.append(current)
         for batch_index, batch in enumerate(batches):
-            note = "Viết tiếng Việt, giữ nguyên thuật ngữ chuyên ngành/tiếng Anh như trong tài liệu."
+            note = ("Write every question, option and explanation in English." if style and style.language == "en"
+                    else "Viết tiếng Việt, giữ nguyên thuật ngữ chuyên ngành/tiếng Anh như trong tài liệu.")
             if round_index:
                 note += " Đây là lượt bổ sung: các câu trước bị loại vì sai định dạng hoặc trùng, hãy viết câu khác hẳn."
             result = await generate_json(
-                [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": _prompt(batch, chunks, accepted_texts, note)}],
+                [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": _prompt(batch, chunks, accepted_texts, note, style)}],
                 GenBatch,
                 feature=ctx.spec.feature,
                 user_id=ctx.job["requested_by"],
