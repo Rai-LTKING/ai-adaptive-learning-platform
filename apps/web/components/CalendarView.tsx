@@ -719,7 +719,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                 setShowCreateModal(true);
                 setActionError(null);
               }}
-              className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl shadow-md shadow-brand-500/20 transition-ui flex items-center gap-1.5"
+              className="whitespace-nowrap px-4 py-2 bg-gradient-to-r from-brand-600 to-violet-600 hover:from-brand-500 hover:to-violet-500 text-white text-xs font-bold rounded-xl shadow-glow-brand transition-ui hover:-translate-y-0.5 flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4" />
               Tạo Lịch Học / Sự Kiện
@@ -927,15 +927,25 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                     const isSelected = selectedDayKey === dayObj.dateString;
 
                     return (
-                      <div
+                                            <div
                         key={index}
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={isSelected}
+                        aria-label={`Ngày ${dayObj.dayNumber}${isToday ? ' (hôm nay)' : ''}: ${dayEvents.length ? `${dayEvents.length} sự kiện` : 'không có sự kiện'}`}
                         onClick={() => setSelectedDayKey(dayObj.dateString)}
-                        className={`min-h-[105px] sm:min-h-[120px] p-2 rounded-2xl border transition-ui flex flex-col justify-between cursor-pointer ${
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            setSelectedDayKey(dayObj.dateString);
+                          }
+                        }}
+                        className={`min-h-[64px] sm:min-h-[120px] p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border transition-ui flex flex-col justify-between cursor-pointer focus-visible:ring-2 focus-visible:ring-brand-500/50 ${
                           dayObj.isCurrentMonth
                             ? isSelected
                               ? 'bg-brand-50/60 border-brand-500 shadow-sm ring-2 ring-brand-400/40'
-                              : isToday
-                              ? 'bg-brand-50/20 border-brand-300 shadow-2xs'
+                                                            : isToday
+                              ? 'bg-brand-50/40 border-brand-400 shadow-2xs ring-1 ring-brand-300/60'
                               : 'bg-white border-slate-100 hover:border-slate-300 hover:bg-slate-50/50'
                             : 'bg-slate-50/40 border-slate-100/60 opacity-45'
                         }`}
@@ -956,15 +966,25 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                             {dayObj.dayNumber}
                           </span>
 
-                          {dayEvents.length > 0 && (
-                            <span className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200/60">
+                                                    {dayEvents.length > 0 && (
+                            <span className="hidden sm:inline text-xs font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200/60 tabular-nums">
                               {dayEvents.length}
                             </span>
                           )}
                         </div>
 
+                                                {/* Màn hẹp (ô ~40px): chỉ hiện chấm màu theo loại sự kiện */}
+                        {dayEvents.length > 0 && (
+                          <div className="flex flex-wrap gap-0.5 sm:hidden" aria-hidden>
+                            {dayEvents.slice(0, 4).map((ev) => {
+                              const cfg = EVENT_CONFIG[ev.event_type] || EVENT_CONFIG.COURSE_EVENT;
+                              return <span key={ev.id} className={`h-1.5 w-1.5 rounded-full bg-current ${cfg.text}`} />;
+                            })}
+                          </div>
+                        )}
+
                         {/* Event Badges */}
-                        <div className="space-y-1 overflow-hidden flex-1 flex flex-col justify-start">
+                        <div className="hidden sm:flex space-y-1 overflow-hidden flex-1 flex-col justify-start">
                           {dayEvents.slice(0, 2).map((ev) => {
                             const cfg = EVENT_CONFIG[ev.event_type] || EVENT_CONFIG.COURSE_EVENT;
                             const IconComponent = cfg.icon;
