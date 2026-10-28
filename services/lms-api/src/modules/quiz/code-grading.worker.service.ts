@@ -11,6 +11,7 @@ import { resultAccess } from './result-visibility.service';
 import { codeAttemptStatus } from './code-grading.state';
 import { emitQuizGraded } from './quiz-events';
 import { publishToUser } from '../../services/realtime-bridge.service';
+import { roundHalfUp } from '../format/vn';
 
 const MAX_JOB_ATTEMPTS = 3;
 const LEASE_SECONDS = 90;
@@ -57,7 +58,7 @@ async function recomputeAttempt(tx: Prisma.TransactionClient, attemptId: string)
   const manualPending = attempt.answers.some((answer) => answer.final_score === null);
   const status = codeAttemptStatus([...latestJobs.values()].map((job) => job.status), manualPending);
   const earned = attempt.answers.reduce((sum, answer) => sum + (answer.final_score || 0), 0);
-  const score = attempt.total_points > 0 ? Math.round((earned / attempt.total_points) * 100) / 10 : 0;
+  const score = attempt.total_points > 0 ? roundHalfUp((earned / attempt.total_points) * 10, 1) : 0;
   const version = parseQuizVersionSnapshot(attempt.quiz_version?.snapshot);
   const isPassed = status === 'COMPLETED' && score >= (version?.settings.pass_percentage ?? attempt.quiz.pass_percentage) / 10;
   const wasRegrade = [...latestJobs.values()].some((job) => job.generation > 1);

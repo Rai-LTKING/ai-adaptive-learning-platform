@@ -14,6 +14,7 @@ import { resultAccess } from './result-visibility.service';
 import { hasWatchedRequiredVideo } from '../lesson/video-progress.service';
 import { emitQuizGraded, emitQuizStarted, emitQuizSubmitted } from './quiz-events';
 import { ensureLinkedAssessment } from '../gradebook/assessment-link';
+import { roundHalfUp } from '../format/vn';
 
 function record(value: unknown): Record<string, any> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {};
@@ -254,7 +255,7 @@ export async function gradeAttempt(attemptId: string, userId?: string, inlineAns
     }
   }
 
-  const score = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) / 10 : 0;
+  const score = totalPoints > 0 ? roundHalfUp((earnedPoints / totalPoints) * 10, 1) : 0;
   const completed = !pendingManual;
   const passPercentage = versionSnapshot?.settings.pass_percentage ?? attempt.quiz.pass_percentage;
   const isPassed = completed && score >= (passPercentage / 10);
@@ -294,7 +295,7 @@ export async function finalizeManualGrading(attemptId: string) {
   if (attempt.status !== 'PENDING_MANUAL') return attempt;
   if (attempt.answers.some((answer) => answer.final_score === null)) return attempt;
   const earned = attempt.answers.reduce((sum, answer) => sum + (answer.final_score || 0), 0);
-  const score = attempt.total_points > 0 ? Math.round((earned / attempt.total_points) * 100) / 10 : 0;
+  const score = attempt.total_points > 0 ? roundHalfUp((earned / attempt.total_points) * 10, 1) : 0;
   const snapshot = parseQuizVersionSnapshot(attempt.quiz_version?.snapshot);
   const isPassed = score >= (snapshot?.settings.pass_percentage ?? attempt.quiz.pass_percentage) / 10;
   const updated = await prisma.quiz_Attempts.update({ where: { id: attempt.id }, data: { earned_points: earned, score, provisional_score: score, is_passed: isPassed, status: 'COMPLETED', finished_at: new Date() } });

@@ -52,7 +52,8 @@ router.post('/:courseId', authenticateToken, async (req: AuthenticatedRequest, r
       include: { _count: { select: { lessons: true } } },
     });
 
-    if (!course) {
+    // Khóa nháp, đã lưu trữ hoặc đã xóa không nhận ghi danh (giống cách GET /courses/:id ẩn chúng với người ngoài).
+    if (!course || course.deleted_at || course.status !== 'PUBLISHED') {
       return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
     }
 
@@ -85,8 +86,10 @@ router.post('/:courseId', authenticateToken, async (req: AuthenticatedRequest, r
 
     const previousEnrollment = await prisma.enrollments.findUnique({
       where: { user_id_course_id: { user_id: userId, course_id: courseId } },
-      select: { id: true },
+      select: { id: true, status: true },
     });
+    // Đã đang học: không ghi lại, không gửi thông báo lần nữa.
+    const isNewOrReturning = !previousEnrollment || previousEnrollment.status === EnrollmentStatus.DROPPED;
 
     const enrollment = await prisma.enrollments.upsert({
       where: {
@@ -126,10 +129,14 @@ router.post('/:courseId', authenticateToken, async (req: AuthenticatedRequest, r
       });
     }
 
+    if (!isNewOrReturning) {
+      return res.status(200).json({ success: true, message: 'Bạn đã ghi danh khóa học này.', data: { enrollment } });
+    }
+
     // Notify student about successful enrollment
     await createNotification({
       userId,
-      title: 'Đăng ký khóa học thành công! 🎉',
+      title: 'Ghi danh khóa học thành công',
       message: `Bạn đã ghi danh thành công khóa học "${course.title}". Hãy bắt đầu học ngay!`,
       type: NotificationType.COURSE_ENROLLMENT,
       linkUrl: `/courses/${courseId}`,
@@ -139,7 +146,7 @@ router.post('/:courseId', authenticateToken, async (req: AuthenticatedRequest, r
     if (course.instructor_id && course.instructor_id !== userId) {
       await createNotification({
         userId: course.instructor_id,
-        title: 'Học viên mới tham gia khóa học 📚',
+        title: 'Sinh viên mới ghi danh',
         message: `Học viên ${req.user!.full_name || ''} đã đăng ký vào khóa học "${course.title}".`,
         type: NotificationType.COURSE_ENROLLMENT,
         linkUrl: `/courses/${courseId}?tab=students`,

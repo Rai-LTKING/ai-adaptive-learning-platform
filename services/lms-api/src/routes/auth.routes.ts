@@ -1488,7 +1488,7 @@ router.put('/instructors/:id/approve', authenticateToken, requireRole([Role.ADMI
 
     await createNotification({
       userId: id,
-      title: 'Hồ sơ Giảng viên đã được phê duyệt! 🎉',
+      title: 'Tài khoản giảng viên đã được duyệt',
       message: 'Chúc mừng bạn! Quản trị viên đã chính thức phê duyệt quyền Giảng viên của bạn.',
       type: 'SYSTEM',
     });

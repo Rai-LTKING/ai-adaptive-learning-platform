@@ -103,6 +103,8 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
       data: {
         lesson: {
           ...lesson,
+          // Sinh viên không thấy bài kiểm tra còn là bản nháp; giảng viên/admin vẫn thấy để soạn.
+          quizzes: isOwnerOrAdmin ? lesson.quizzes : lesson.quizzes.filter((quiz) => quiz.status !== 'DRAFT'),
           // Làm sạch cả khi đọc: nội dung cũ lưu trước khi có bộ lọc vẫn an toàn với mọi client.
           content: sanitizeRichHtml(lesson.content),
           isCompleted,

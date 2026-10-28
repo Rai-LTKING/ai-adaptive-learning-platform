@@ -32,6 +32,11 @@ const prisma = new PrismaClient();
  *   - First login:  MSSV 22692272 / 123456789 (must_change_password flow)
  */
 async function main() {
+  // Seed XÓA SẠCH dữ liệu rồi tạo dữ liệu mẫu: không bao giờ chạy trên môi trường production
+  // (trừ khi cố ý đặt ALLOW_SEED=1, ví dụ dựng máy demo mới).
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_SEED !== '1') {
+    throw new Error('Từ chối seed khi NODE_ENV=production (seed xóa toàn bộ dữ liệu). Đặt ALLOW_SEED=1 nếu thật sự muốn.');
+  }
   console.log('🌱 [SEED] Dọn dẹp dữ liệu cũ và khởi tạo dữ liệu mẫu...');
 
   // 1. Xóa dữ liệu cũ theo đúng thứ tự phụ thuộc khóa ngoại

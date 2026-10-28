@@ -419,3 +419,25 @@ guarded('grading an assignment needs the student to be in the course', async () 
   assert.equal(res.status, 400, JSON.stringify(res.json));
   assert.equal(await prisma.assignment_Submissions.count({ where: { assignment_id: assignment.id, user_id: outsider.id } }), 0, 'no submission row created');
 });
+
+guarded('students enrol only in published courses, once', async () => {
+  const { prisma } = await import('./prisma');
+  const student = (await login('22692271', 'Sinhvien@123456')).data;
+  const published = await prisma.courses.findFirstOrThrow({ where: { status: 'PUBLISHED', is_private: false, deleted_at: null }, select: { id: true, instructor_id: true, category_id: true } });
+  const draft = await prisma.courses.create({
+    data: { title: 'Khóa nháp kiểm thử ghi danh', instructor_id: published.instructor_id, category_id: published.category_id, status: 'DRAFT' },
+    select: { id: true },
+  });
+  try {
+    assert.equal((await call('POST', `/api/enrollments/${draft.id}`, { token: student.accessToken })).status, 404);
+    assert.equal(await prisma.enrollments.count({ where: { course_id: draft.id } }), 0);
+
+    await call('POST', `/api/enrollments/${published.id}`, { token: student.accessToken });
+    const before = await prisma.notifications.count({ where: { user_id: student.user.id } });
+    const again = await call('POST', `/api/enrollments/${published.id}`, { token: student.accessToken });
+    assert.equal(again.status, 200);
+    assert.equal(await prisma.notifications.count({ where: { user_id: student.user.id } }), before, 'no second enrolment notification');
+  } finally {
+    await prisma.courses.delete({ where: { id: draft.id } });
+  }
+});

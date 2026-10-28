@@ -16,6 +16,7 @@ import {
   planGradeImport,
 } from '../modules/gradebook/grade-import';
 import { sendServerError } from '../middlewares/server-error';
+import { roundHalfUp } from '../modules/format/vn';
 
 async function hiddenQuizAssessmentIds(assessments: Array<{ id: string; quiz_id: string | null }>): Promise<Set<string>> {
   const quizIds = assessments.flatMap((assessment) => assessment.quiz_id ? [assessment.quiz_id] : []);
@@ -105,21 +106,21 @@ function computeWeightedFinalScore(
 
   const regularAvg =
     regularScoresOn10.length > 0
-      ? Math.round((regularScoresOn10.reduce((s, val) => s + val, 0) / regularScoresOn10.length) * 100) / 100
+      ? roundHalfUp(regularScoresOn10.reduce((s, val) => s + val, 0) / regularScoresOn10.length, 2)
       : null;
 
   // 2. Tính điểm Giữa kỳ (hệ 10)
   let midtermScore: number | null = null;
   if (midtermItem && gradesMap.has(midtermItem.id)) {
     const raw = gradesMap.get(midtermItem.id)!;
-    midtermScore = Math.round(((raw / (midtermItem.max_score || 10)) * 10) * 100) / 100;
+    midtermScore = roundHalfUp((raw / (midtermItem.max_score || 10)) * 10, 2);
   }
 
   // 3. Tính điểm Cuối kỳ (hệ 10)
   let finalExamScore: number | null = null;
   if (finalItem && gradesMap.has(finalItem.id)) {
     const raw = gradesMap.get(finalItem.id)!;
-    finalExamScore = Math.round(((raw / (finalItem.max_score || 10)) * 10) * 100) / 100;
+    finalExamScore = roundHalfUp((raw / (finalItem.max_score || 10)) * 10, 2);
   }
 
   // 4. Kiểm tra điều kiện bài Cuối kỳ
@@ -159,7 +160,7 @@ function computeWeightedFinalScore(
 
   let finalScore: number | null = null;
   if (activeWeights > 0 && finalExamScore !== null) {
-    finalScore = Math.round((weightedSum / activeWeights) * 100) / 100;
+    finalScore = roundHalfUp(weightedSum / activeWeights, 2);
   }
 
   return {
@@ -329,8 +330,8 @@ gradeRouter.get(
         });
       }
 
-      const gpa10 = gradedCoursesCount > 0 ? Math.round((totalScoreSum10 / gradedCoursesCount) * 100) / 100 : null;
-      const gpa4 = gradedCoursesCount > 0 ? Math.round((totalGpaSum4 / gradedCoursesCount) * 100) / 100 : null;
+      const gpa10 = gradedCoursesCount > 0 ? roundHalfUp(totalScoreSum10 / gradedCoursesCount, 2) : null;
+      const gpa4 = gradedCoursesCount > 0 ? roundHalfUp(totalGpaSum4 / gradedCoursesCount, 2) : null;
       const overallRanking = gpa10 !== null
         ? (gpa10 >= 8.5 ? 'Xuất sắc' : gpa10 >= 8.0 ? 'Giỏi' : gpa10 >= 7.0 ? 'Khá' : gpa10 >= 5.5 ? 'Trung bình' : 'Yếu')
         : 'Đang theo học';
@@ -513,7 +514,7 @@ gradeRouter.get(
 
         const avgScore =
           studentFinalScores.length > 0
-            ? Math.round((studentFinalScores.reduce((a, b) => a + b, 0) / studentFinalScores.length) * 100) / 100
+            ? roundHalfUp(studentFinalScores.reduce((a, b) => a + b, 0) / studentFinalScores.length, 2)
             : null;
 
         const maxScore = studentFinalScores.length > 0 ? Math.max(...studentFinalScores) : null;
@@ -551,7 +552,7 @@ gradeRouter.get(
 
       const overallAvg =
         totalScoredClassesCount > 0
-          ? Math.round((totalClassScoresSum / totalScoredClassesCount) * 100) / 100
+          ? roundHalfUp(totalClassScoresSum / totalScoredClassesCount, 2)
           : null;
 
       const overallPassRate =
@@ -669,7 +670,7 @@ gradeRouter.get(
           const g = gradeDetails[a.id];
           const score = g?.score !== undefined ? g.score : null;
           const score_on_10 =
-            score !== null ? Number(((score / (a.max_score || 10)) * 10).toFixed(2)) : null;
+            score !== null ? roundHalfUp((score / (a.max_score || 10)) * 10, 2) : null;
           return {
             assessment_id: a.id,
             assessment_title: a.title,

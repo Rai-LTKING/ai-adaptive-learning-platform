@@ -1,6 +1,7 @@
 import { NotificationType } from '@prisma/client';
 import { prisma } from '../prisma';
 import { publishToUser } from './realtime-bridge.service';
+import { formatVN } from '../modules/format/vn';
 
 export interface CreateNotificationParams {
   userId: string;
@@ -93,7 +94,7 @@ export async function notifyAssignmentGraded(params: {
 
   await createNotification({
     userId: studentId,
-    title: 'Bài tập của bạn đã được chấm điểm! 🎓',
+    title: 'Bài tập đã được chấm điểm',
     message: `Bài tập "${assignmentTitle}" (${courseTitle}) đã có điểm: ${score}/${maxScore}.${
       feedback ? ` Lời phê: "${feedback}"` : ''
     }`,
@@ -115,17 +116,12 @@ export async function notifyClassSessionScheduled(params: {
 }) {
   const { enrolledStudentIds, courseId, courseTitle, sessionTitle, startTime, meetingUrl } = params;
 
-  const dateFormatted = startTime.toLocaleString('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    day: '2-digit',
-    month: '2-digit',
-  });
+  const dateFormatted = formatVN(startTime);
 
   const promises = enrolledStudentIds.map((studentId) =>
     createNotification({
       userId: studentId,
-      title: 'Lịch học trực tuyến mới 🎥',
+      title: 'Lịch học trực tuyến mới',
       message: `Giảng viên đã xếp lịch "${sessionTitle}" (${courseTitle}) vào lúc ${dateFormatted}. Hãy chuẩn bị tham gia!`,
       type: NotificationType.CLASS_SESSION_REMINDER,
       linkUrl: meetingUrl || `/courses/${courseId}?tab=calendar`,
