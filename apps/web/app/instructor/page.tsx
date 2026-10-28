@@ -8,10 +8,11 @@ import { useAuth } from '../../lib/auth-context';
 import { useModal } from '../../lib/modal-context';
 import { fetchApi } from '../../lib/api';
 import { useQueryClient } from '@tanstack/react-query';
-import { qk, useCategories, useTeachingCourses } from '../../lib/queries';
+import { qk, useCategories, useGradingQueue, useTeachingCourses } from '../../lib/queries';
 import {
   LayoutDashboard,
   Plus,
+  ClipboardCheck,
   BookOpen,
   Users,
   CheckCircle2,
@@ -71,6 +72,8 @@ export default function InstructorDashboard() {
   const isStaff = user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN';
   const coursesQuery = useTeachingCourses<any>(isStaff ? user!.id : null);
   const categoriesQuery = useCategories<any>(isStaff);
+  const gradingQueue = useGradingQueue(isStaff ? user!.id : null);
+  const pendingGrading = gradingQueue.data ? gradingQueue.data.totals.assignments + gradingQueue.data.totals.quizzes : null;
   const courses = coursesQuery.data ?? [];
   const categories = categoriesQuery.data ?? [];
   const loading = coursesQuery.isPending && isStaff;
@@ -448,6 +451,7 @@ export default function InstructorDashboard() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
       <PageHeader
         title="Khóa học"
+        meta={pendingGrading ? <StatChip icon={ClipboardCheck} value={pendingGrading} label="Bài chờ chấm" tone="warning" /> : null}
         actions={
           <Button icon={Plus} onClick={() => setShowCreateModal(true)}>
             Tạo khóa học

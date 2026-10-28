@@ -11,6 +11,7 @@ export const qk = {
   categories: ['categories'] as const,
   adminUsers: ['admin-users'] as const,
   profile: (userId: string) => ['profile', userId] as const,
+  gradingQueue: (userId: string) => ['grading-queue', userId] as const,
 };
 
 /** Đọc `data` của phản hồi `{ success, data }` hoặc ném lỗi để TanStack Query giữ trạng thái lỗi. */
@@ -65,5 +66,14 @@ export function usePublicProfile<T = unknown>(userId: string | null | undefined,
     queryKey: qk.profile(userId ?? ''),
     queryFn: () => getData<{ profile: T }>(`/auth/profile/${userId}`).then((data) => data.profile),
     enabled: Boolean(userId) && enabled,
+  });
+}
+
+/** Số bài chờ chấm của giảng viên (bài tập + quiz chấm tay), cùng nguồn với ô "Bài chờ chấm" trên mobile. */
+export function useGradingQueue(userId: string | null | undefined) {
+  return useQuery({
+    queryKey: qk.gradingQueue(userId ?? ''),
+    queryFn: () => getData<{ totals: { assignments: number; quizzes: number } }>('/grading/queue'),
+    enabled: Boolean(userId),
   });
 }
