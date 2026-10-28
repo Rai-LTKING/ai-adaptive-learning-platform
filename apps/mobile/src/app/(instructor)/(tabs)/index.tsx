@@ -22,6 +22,7 @@ import {
   Skeleton,
   SkeletonDashboard,
   StatTile,
+  Enter,
 } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { firstName, greeting } from '@/lib/format';
@@ -33,9 +34,9 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 function QuickAction({ icon: Icon, label, onPress, tone }: { icon: LucideIcon; label: string; onPress: () => void; tone: 'primary' | 'violet' | 'cyan' | 'success' }) {
   return (
-    <PressableScale onPress={onPress} accessibilityLabel={label} className="flex-1 items-center gap-2 rounded-xl border border-border bg-bg px-2 py-3" style={{ minWidth: '45%' }}>
+    <PressableScale onPress={onPress} accessibilityLabel={label} className="flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-bg px-2 py-3" style={{ minWidth: '45%', minHeight: 100 }}>
       <IconTile icon={Icon} tone={tone} size={40} />
-      <AppText variant="caption" tone="fg2" align="center">
+      <AppText variant="caption" tone="fg2" align="center" numberOfLines={2}>
         {label}
       </AppText>
     </PressableScale>
@@ -135,7 +136,8 @@ export default function InstructorOverview() {
             </View>
 
             <View className="px-4">
-              <Section title="Thao tác nhanh" subtitle="Các việc giảng viên làm thường xuyên" icon={Zap} tone="violet">
+              <Enter index={1}>
+<Section title="Thao tác nhanh" subtitle="Các việc giảng viên làm thường xuyên" icon={Zap} tone="violet">
                 <View className="flex-row flex-wrap gap-3">
                   <QuickAction icon={ClipboardCheck} label="Chấm bài" tone="primary" onPress={() => router.push('/(instructor)/(tabs)/grading')} />
                   <QuickAction icon={CalendarPlus} label="Tạo buổi học trực tuyến" tone="cyan" onPress={() => router.push('/manage/event/new')} />
@@ -143,10 +145,12 @@ export default function InstructorOverview() {
                   <QuickAction icon={MessagesSquare} label="Tin nhắn & nhóm" tone="success" onPress={() => router.push('/inbox')} />
                 </View>
               </Section>
+</Enter>
             </View>
 
             <View className="px-4">
-              <Section title="Hoạt động gần đây" subtitle="Sinh viên học, nộp bài, làm quiz theo thời gian thực" icon={Activity} tone="info">
+              <Enter index={2}>
+<Section title="Hoạt động gần đây" subtitle="Sinh viên học, nộp bài, làm quiz theo thời gian thực" icon={Activity} tone="info">
                 <CourseSelect value={courseId} onChange={setFeedCourse} courses={feedCourses} />
                 <View className="rounded-xl bg-bg px-3">
                   {feed.isPending ? (
@@ -167,6 +171,7 @@ export default function InstructorOverview() {
                   )}
                 </View>
               </Section>
+</Enter>
             </View>
           </>
         )}

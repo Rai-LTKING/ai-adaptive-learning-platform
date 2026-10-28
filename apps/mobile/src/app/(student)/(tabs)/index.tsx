@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { BookOpen, Bot, CalendarClock, CheckCircle2, Clock, Compass, Flame, Sparkles, Timer, TrendingUp } from 'lucide-react-native';
 import { useMemo } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, View } from 'react-native';
 import { AgendaRow, eventHref } from '@/components/calendar/AgendaRow';
 import { ContinueCourseCard } from '@/components/course/CourseCards';
 import { NotificationBell } from '@/components/shell/NotificationBell';
@@ -20,6 +20,7 @@ import {
   HeroPill,
   HeroStatusCover,
   OfflineBanner,
+  PressableFade,
   ProgressRing,
   QueryView,
   Section,
@@ -28,6 +29,7 @@ import {
   SkeletonDashboard,
   StatTile,
   useToast,
+  Enter,
 } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { firstName, formatMinutes, greeting, parseServerDate } from '@/lib/format';
@@ -131,7 +133,8 @@ export default function StudentHome() {
 
               <ActiveQuizBanner />
 
-              <Section title="Việc nên làm tiếp" subtitle="Lộ trình gợi ý bởi trợ lý học tập AI" icon={Sparkles} tone="violet">
+              <Enter index={1}>
+<Section title="Việc nên làm tiếp" subtitle="Lộ trình gợi ý bởi trợ lý học tập AI" icon={Sparkles} tone="violet">
                 {recs.isPending ? (
                   <Skeleton height={180} radius={20} />
                 ) : recs.isError ? (
@@ -161,7 +164,7 @@ export default function StudentHome() {
                   .filter((r) => r.id !== hero?.id)
                   .slice(0, 2)
                   .map((item) => (
-                    <Pressable
+                                        <PressableFade
                       key={item.id}
                       accessibilityRole="button"
                       accessibilityLabel={item.reasoning}
@@ -174,19 +177,21 @@ export default function StudentHome() {
                       <AppText variant="body" numberOfLines={2}>
                         {item.reasoning}
                       </AppText>
-                    </Pressable>
+                    </PressableFade>
                   ))}
               </Section>
+</Enter>
 
-              <Section title="Thói quen học tập" subtitle="Chuỗi ngày học và thời gian hôm nay" icon={Flame} tone="warning">
+              <Enter index={2}>
+<Section title="Thói quen học tập" subtitle="Chuỗi ngày học và thời gian hôm nay" icon={Flame} tone="warning">
                 <View className="flex-row gap-3">
-                  <View className="flex-1 flex-row items-center gap-3 rounded-xl bg-warning-soft p-3" accessibilityLabel={`Chuỗi ${streak} ngày học liên tục`}>
-                    <Flame size={22} color={colors.warning} />
-                    <View>
-                      <AppText variant="h1" tone="warning">
+                  <View className="flex-1 flex-row items-center gap-3 rounded-xl bg-accent-soft p-3" accessibilityLabel={`Chuỗi ${streak} ngày học liên tục`}>
+                    <Flame size={22} color={colors.accent} />
+                    <View className="flex-1">
+                      <AppText variant="h1" tone="accent" numberOfLines={1}>
                         {streak}
                       </AppText>
-                      <AppText variant="caption" tone="fg2">
+                      <AppText variant="caption" tone="fg2" numberOfLines={1}>
                         ngày liên tục
                       </AppText>
                     </View>
@@ -194,14 +199,17 @@ export default function StudentHome() {
                   <View className="flex-1 flex-row items-center gap-3 rounded-xl bg-success-soft p-3" accessibilityLabel={`Hôm nay học ${today} phút trên mục tiêu ${DAILY_GOAL_MINUTES} phút`}>
                     <ProgressRing value={(today / DAILY_GOAL_MINUTES) * 100} size={46} stroke={5} label={`${Math.min(99, Math.round((today / DAILY_GOAL_MINUTES) * 100))}`} tone="success" />
                     <View className="flex-1">
-                      <AppText variant="bodyStrong">{formatMinutes(today)}</AppText>
-                      <AppText variant="caption" tone="fg2">
+                      <AppText variant="bodyStrong" numberOfLines={1}>
+                        {formatMinutes(today)}
+                      </AppText>
+                      <AppText variant="caption" tone="fg2" numberOfLines={1}>
                         Mục tiêu {DAILY_GOAL_MINUTES} phút
                       </AppText>
                     </View>
                   </View>
                 </View>
               </Section>
+</Enter>
 
               {active.length > 0 ? (
                 <View className="-mx-4 gap-3">
@@ -217,7 +225,8 @@ export default function StudentHome() {
                 </View>
               ) : null}
 
-              <Section title="Lịch sắp tới" subtitle="Hạn nộp, bài kiểm tra và buổi học trực tuyến" icon={CalendarClock} tone="info" actionLabel="Mở lịch" onAction={() => router.push('/(student)/(tabs)/calendar')} flush>
+              <Enter index={3}>
+<Section title="Lịch sắp tới" subtitle="Hạn nộp, bài kiểm tra và buổi học trực tuyến" icon={CalendarClock} tone="info" actionLabel="Mở lịch" onAction={() => router.push('/(student)/(tabs)/calendar')} flush>
                 <QueryView
                   query={calendar}
                   compact
@@ -239,6 +248,7 @@ export default function StudentHome() {
                   }
                 </QueryView>
               </Section>
+</Enter>
             </>
           )}
         </View>

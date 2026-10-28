@@ -24,7 +24,8 @@ export function ProgressBar({ value, tone = 'primary', height = 8, label }: Prog
   const { colors } = useTheme();
   const reduceMotion = useMotionOff();
   const pct = clampPercent(value);
-  const width = useSharedValue(reduceMotion ? pct : 0);
+    // Bắt đầu ở giá trị hiện tại: vào lại màn không quét lại từ 0, chỉ chuyển động khi tiến độ đổi.
+  const width = useSharedValue(pct);
   useEffect(() => {
     width.value = reduceMotion ? pct : withTiming(pct, { duration: motion.slow, easing: Easing.out(Easing.cubic) });
   }, [pct, reduceMotion, width]);

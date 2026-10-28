@@ -23,6 +23,7 @@ import {
   Skeleton,
   SkeletonDashboard,
   StatTile,
+  Enter,
 } from '@/components/ui';
 import { compactNumber, countByStatus } from '@/lib/admin';
 import { errorMessage } from '@/lib/api/errors';
@@ -75,7 +76,7 @@ export default function AdminOverviewScreen() {
           }
         />
         <OfflineBanner />
-        <View className="gap-5 pt-4">
+                <View className="gap-5">
         {overview.isPending ? (
           <SkeletonDashboard />
         ) : overview.isError && !o ? (
@@ -108,17 +109,20 @@ export default function AdminOverviewScreen() {
             ) : null}
 
             <View className="px-4">
-              <Section title="Thao tác quản trị" subtitle="Các khu vực quản lý chính của hệ thống" icon={ShieldCheck} tone="violet" flush>
+              <Enter index={1}>
+<Section title="Thao tác quản trị" subtitle="Các khu vực quản lý chính của hệ thống" icon={ShieldCheck} tone="violet" flush>
                 <ListItem icon={Users} iconTone="info" title="Người dùng & học viên" subtitle="Thêm SV, import danh sách, khóa / mở khóa, duyệt GV" onPress={() => router.push('/(admin)/(tabs)/users')} chevron />
                 <Divider inset={68} />
                 <ListItem icon={FolderTree} iconTone="success" title="Danh mục & khóa học" subtitle="Chuyên ngành, xuất bản / lưu trữ khóa học" onPress={() => router.push('/(admin)/(tabs)/catalog')} chevron />
                 <Divider inset={68} />
                 <ListItem icon={Cpu} iconTone="cyan" title="Sử dụng AI & hạn mức" subtitle="Lượt gọi, token, lỗi, hạn mức mỗi ngày" onPress={() => router.push('/(admin)/(tabs)/ai-usage')} chevron />
               </Section>
+</Enter>
             </View>
 
             <View className="px-4">
-              <Section title="Hoạt động học tập 14 ngày" subtitle="Số sự kiện học (xem bài, nộp bài, làm quiz…) mỗi ngày" icon={Activity} tone="primary">
+              <Enter index={2}>
+<Section title="Hoạt động học tập 14 ngày" subtitle="Số sự kiện học (xem bài, nộp bài, làm quiz…) mỗi ngày" icon={Activity} tone="primary">
                 {o.events_per_day.length > 1 ? (
                   <LineChart values={o.events_per_day.map((d) => d.events)} labels={o.events_per_day.map((d) => d.date.slice(5).split('-').reverse().join('/'))} tone="primary" />
                 ) : (
@@ -127,12 +131,14 @@ export default function AdminOverviewScreen() {
                   </AppText>
                 )}
               </Section>
+</Enter>
             </View>
           </>
         ) : null}
 
         <View className="px-4">
-          <Section title="Sức khỏe dịch vụ" subtitle="LMS · Cộng tác · Phân tích · AI" icon={HeartPulse} tone="success" right={<IconButton icon={RefreshCw} label="Kiểm tra lại" onPress={() => void health.refetch()} />} flush>
+          <Enter index={3}>
+<Section title="Sức khỏe dịch vụ" subtitle="LMS · Cộng tác · Phân tích · AI" icon={HeartPulse} tone="success" right={<IconButton icon={RefreshCw} label="Kiểm tra lại" onPress={() => void health.refetch()} />} flush>
           {health.isPending ? (
             <View className="p-4">
               <Skeleton height={140} radius={16} />
@@ -144,10 +150,12 @@ export default function AdminOverviewScreen() {
                   {i ? <Divider inset={52} /> : null}
                   <View className="flex-row items-center gap-3 px-4 py-3" accessibilityLabel={`${service.name}: ${service.status}`}>
                     {service.ok ? <CircleCheck size={22} color={colors.success} /> : <CircleX size={22} color={colors.danger} />}
-                    <View className="flex-1">
-                      <AppText variant="bodyStrong">{service.name}</AppText>
+                                        <View className="flex-1">
+                      <AppText variant="bodyStrong" numberOfLines={1}>
+                        {service.name}
+                      </AppText>
                       {service.detail ? (
-                        <AppText variant="caption" tone="muted">
+                        <AppText variant="caption" tone="muted" numberOfLines={1}>
                           {service.detail}
                         </AppText>
                       ) : null}
@@ -166,6 +174,7 @@ export default function AdminOverviewScreen() {
             </View>
           )}
           </Section>
+</Enter>
         </View>
         </View>
       </ScrollView>
