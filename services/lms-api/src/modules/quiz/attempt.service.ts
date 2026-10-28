@@ -13,6 +13,7 @@ import { chooseQuestionIds, selectedQuestions } from './quiz-delivery.service';
 import { resultAccess } from './result-visibility.service';
 import { hasWatchedRequiredVideo } from '../lesson/video-progress.service';
 import { emitQuizGraded, emitQuizStarted, emitQuizSubmitted } from './quiz-events';
+import { ensureLinkedAssessment } from '../gradebook/assessment-link';
 
 function record(value: unknown): Record<string, any> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {};
@@ -137,17 +138,14 @@ export async function saveAttemptAnswers(attemptId: string, userId: string, answ
 export async function syncGradebookAndProgress(userId: string, quiz: any, score: number, isPassed: boolean, database: Prisma.TransactionClient = prisma) {
   const courseId = quiz.course_id || quiz.lesson?.course_id;
   if (!courseId) return null;
-  let assessment = await database.assessments.findFirst({ where: { quiz_id: quiz.id, course_id: courseId } });
-  if (!assessment) {
-    const mapping: Record<string, { type: AssessmentType; weight: number }> = {
-      PRACTICE: { type: AssessmentType.PRACTICE, weight: 0 },
-      MIDTERM: { type: AssessmentType.MIDTERM, weight: 30 },
-      FINAL: { type: AssessmentType.FINAL, weight: 50 },
-      REGULAR: { type: AssessmentType.REGULAR, weight: 20 },
-    };
-    const mapped = mapping[quiz.quiz_type] || mapping.REGULAR;
-    assessment = await database.assessments.create({ data: { course_id: courseId, quiz_id: quiz.id, title: quiz.title, type: mapped.type, weight: mapped.weight, max_score: 10, due_date: quiz.due_date } });
-  }
+  const mapping: Record<string, { type: AssessmentType; weight: number }> = {
+    PRACTICE: { type: AssessmentType.PRACTICE, weight: 0 },
+    MIDTERM: { type: AssessmentType.MIDTERM, weight: 30 },
+    FINAL: { type: AssessmentType.FINAL, weight: 50 },
+    REGULAR: { type: AssessmentType.REGULAR, weight: 20 },
+  };
+  const mapped = mapping[quiz.quiz_type] || mapping.REGULAR;
+  const assessment = await ensureLinkedAssessment(database, { quiz_id: quiz.id }, { course_id: courseId, title: quiz.title, type: mapped.type, weight: mapped.weight, max_score: 10, due_date: quiz.due_date });
   const best = await database.quiz_Attempts.findFirst({ where: { quiz_id: quiz.id, user_id: userId, status: 'COMPLETED' }, orderBy: { score: 'desc' } });
   const gradeScore = Math.max(score, best?.score || 0);
   await database.grades.upsert({

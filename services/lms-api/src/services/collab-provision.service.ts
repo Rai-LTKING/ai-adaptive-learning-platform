@@ -27,9 +27,10 @@ export async function provisionCourseWorkspace(params: {
   try {
     const { courseId, courseTitle, instructorId } = params;
 
-    const existing = await prisma.workspaces.findFirst({ where: { course_id: courseId } });
+    const existing = await prisma.workspaces.findFirst({ where: { course_id: courseId, workspace_type: 'COURSE_GROUP' } });
     if (existing) return existing;
 
+    // Unique index workspaces_course_group_unique: lần tạo thứ hai chạy song song sẽ lỗi P2002, khi đó dùng nhóm đã có.
     const workspace = await prisma.workspaces.create({
       data: {
         name: courseTitle,
@@ -78,6 +79,9 @@ export async function provisionCourseWorkspace(params: {
 
     return workspace;
   } catch (error: any) {
+    if (error?.code === 'P2002') {
+      return prisma.workspaces.findFirst({ where: { course_id: params.courseId, workspace_type: 'COURSE_GROUP' } });
+    }
     console.error('Error provisioning course workspace:', error.message);
     return null;
   }

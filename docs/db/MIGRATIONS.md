@@ -11,6 +11,7 @@ Schema changes go through SQL migrations in `packages/database/prisma/migrations
 | `202610280001_user_token_version` | `users.token_version` for revoking sessions. Idempotent (`IF NOT EXISTS`). |
 | `202610280002_soft_delete_users_courses` | `users.deleted_at`, `courses.deleted_at`; the course → instructor foreign key becomes `ON DELETE RESTRICT`. Idempotent. |
 | `202610280003_sync_db_push_changes` | Catch-up: everything that had been applied with `db push` but had no migration. |
+| `202610280004_unique_assessment_links` | Partial unique indexes: one gradebook column per quiz and per assignment, one `COURSE_GROUP` workspace per course. Before creating them it merges duplicates: keeps the oldest column (moving grades of students who have none on it) and turns extra course groups into `STUDY_POD` so no messages or tasks are lost. |
 
 `migrate deploy` on an empty database builds the full schema. `npm run db:drift` checks that `schema.prisma` and the migrations match, using its own shadow database (`lms_db_shadow`).
 
@@ -33,7 +34,11 @@ npx prisma migrate resolve --applied 202610280003_sync_db_push_changes --schema=
 #    lms_db (because of db push), is marked the same way, for example:
 #    npx prisma migrate resolve --applied 202609220001_quiz_redesign --schema=packages/database/prisma/schema.prisma
 
-# 4. Apply the new migrations (token_version, soft delete)
+# 4. Apply the new migrations (token_version, soft delete, unique gradebook links)
+#    Optional preview of what 202610280004 will merge:
+#    SELECT quiz_id, count(*) FROM assessments WHERE quiz_id IS NOT NULL GROUP BY 1 HAVING count(*) > 1;
+#    SELECT assignment_id, count(*) FROM assessments WHERE assignment_id IS NOT NULL GROUP BY 1 HAVING count(*) > 1;
+#    SELECT course_id, count(*) FROM workspaces WHERE workspace_type = 'COURSE_GROUP' GROUP BY 1 HAVING count(*) > 1;
 npm run db:migrate:deploy
 
 # 5. Check
@@ -48,4 +53,5 @@ If step 4 stops on a migration whose objects already exist, mark that one `--app
 1. Edit `schema.prisma`.
 2. Generate the SQL: `npx prisma migrate diff --from-migrations packages/database/prisma/migrations --to-schema-datamodel packages/database/prisma/schema.prisma --shadow-database-url <shadow url> --script > packages/database/prisma/migrations/<timestamp>_<name>/migration.sql`.
 3. Prefer `IF NOT EXISTS` so the migration is safe to re-run.
+   Partial indexes (`CREATE UNIQUE INDEX ... WHERE ...`) cannot be written in `schema.prisma`; put them only in the migration SQL. `migrate diff` ignores them, so they do not count as drift.
 4. `npm run db:drift` must print no drift before committing.

@@ -11,6 +11,7 @@ import { recalculateCourseProgress } from '../services/course-progress.service';
 import { planSubmission } from '../modules/assignment/submission';
 import { lessonLinkError } from '../modules/course/lesson-link';
 import { sendServerError } from '../middlewares/server-error';
+import { ensureLinkedAssessment } from '../modules/gradebook/assessment-link';
 
 export const assignmentRouter = Router();
 
@@ -175,8 +176,10 @@ assignmentRouter.post(
           : 20;
       const weight = validated.weight !== undefined ? validated.weight : defaultWeight;
 
+      // Bài tập, cột điểm và sự kiện hạn nộp được tạo cùng nhau hoặc không cái nào.
+      const assignment = await prisma.$transaction(async (tx) => {
       // 1. Create Assignment
-      const assignment = await prisma.assignments.create({
+      const assignment = await tx.assignments.create({
         data: {
           course_id: courseId,
           lesson_id: validated.lesson_id || null,
@@ -190,7 +193,7 @@ assignmentRouter.post(
       });
 
       // 2. Automatically create an Assessment column in the Gradebook matching the type
-      await prisma.assessments.create({
+      await tx.assessments.create({
         data: {
           course_id: courseId,
           title: validated.title,
@@ -203,7 +206,7 @@ assignmentRouter.post(
       });
 
       // 3. Automatically create a Calendar Event for the deadline
-      await prisma.calendar_Events.create({
+      await tx.calendar_Events.create({
         data: {
           course_id: courseId,
           created_by: user.id,
@@ -219,6 +222,9 @@ assignmentRouter.post(
             weight: validated.weight,
           },
         },
+      });
+
+      return assignment;
       });
 
       return res.status(201).json({
@@ -447,8 +453,19 @@ assignmentRouter.post(
         });
       }
 
+      // Chỉ chấm cho sinh viên còn học trong khóa (không phải người lạ hay đã rút).
+      const enrollment = await prisma.enrollments.findFirst({
+        where: { course_id: assignment.course_id, user_id: validated.student_id, status: { not: 'DROPPED' } },
+        select: { id: true },
+      });
+      if (!enrollment) {
+        return res.status(400).json({ success: false, message: 'Sinh viên này không còn học trong khóa.' });
+      }
+
+      // Bài nộp và điểm trong sổ điểm được ghi cùng nhau hoặc không cái nào.
+      const submission = await prisma.$transaction(async (tx) => {
       // 1. Update or create submission record
-      const submission = await prisma.assignment_Submissions.upsert({
+      const submission = await tx.assignment_Submissions.upsert({
         where: {
           assignment_id_user_id: {
             assignment_id: id,
@@ -474,23 +491,16 @@ assignmentRouter.post(
       });
 
       // 2. Synchronize to Grades table (Gradebook)
-      let assessment = assignment.assessments[0];
-      if (!assessment) {
-        // Fallback create assessment if missing
-        assessment = await prisma.assessments.create({
-          data: {
-            course_id: assignment.course_id,
-            title: assignment.title,
-            type: 'ASSIGNMENT',
-            max_score: assignment.max_score,
-            weight: assignment.weight,
-            due_date: assignment.due_date,
-            assignment_id: assignment.id,
-          },
-        });
-      }
+      const assessment = assignment.assessments[0] ?? (await ensureLinkedAssessment(tx, { assignment_id: assignment.id }, {
+        course_id: assignment.course_id,
+        title: assignment.title,
+        type: 'ASSIGNMENT',
+        max_score: assignment.max_score,
+        weight: assignment.weight,
+        due_date: assignment.due_date,
+      }));
 
-      await prisma.grades.upsert({
+      await tx.grades.upsert({
         where: {
           assessment_id_user_id: {
             assessment_id: assessment.id,
@@ -511,6 +521,9 @@ assignmentRouter.post(
           graded_at: new Date(),
           graded_by: user.id,
         },
+      });
+
+      return submission;
       });
 
       void trackEvent({

@@ -20,6 +20,7 @@ import { CONTENT_EVENT_KEYS } from '@khoaluanlms/learning-events';
 import { publishContentEvent } from '../services/learning-events.service';
 import { publishToUser } from '../services/realtime-bridge.service';
 import { sendServerError } from '../middlewares/server-error';
+import { clampWeight } from '../modules/gradebook/assessment-link';
 
 const router = Router();
 
@@ -918,7 +919,7 @@ router.put('/:id/quizzes/:quizId', authenticateToken, requireRole([Role.INSTRUCT
         assessmentUpdate.weight = 20;
       }
     } else if (weight !== undefined) {
-      assessmentUpdate.weight = Number(weight);
+      assessmentUpdate.weight = clampWeight(weight, 20);
     }
 
     if (Object.keys(assessmentUpdate).length > 0) {

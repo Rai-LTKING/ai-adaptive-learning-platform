@@ -391,3 +391,31 @@ guarded('public stats are real counts', async () => {
   const catalog = (await call('GET', '/api/courses?limit=1000')).json.data;
   assert.ok(res.json.data.courses >= Math.min(1, (catalog.courses ?? []).length));
 });
+
+guarded('one gradebook column per quiz even when two grades land at once', async () => {
+  const { prisma } = await import('./prisma');
+  const { ensureLinkedAssessment } = await import('./modules/gradebook/assessment-link');
+  const quiz = await prisma.quizzes.findFirstOrThrow({ where: { course_id: { not: null } }, select: { id: true, title: true, course_id: true } });
+  await prisma.assessments.deleteMany({ where: { quiz_id: quiz.id } });
+  const data = { course_id: quiz.course_id!, title: quiz.title, type: 'REGULAR' as const, weight: 20, max_score: 10 };
+  const [first, second] = await Promise.all([
+    ensureLinkedAssessment(prisma, { quiz_id: quiz.id }, data),
+    ensureLinkedAssessment(prisma, { quiz_id: quiz.id }, data),
+  ]);
+  assert.equal(first.id, second.id);
+  assert.equal(await prisma.assessments.count({ where: { quiz_id: quiz.id } }), 1);
+  await assert.rejects(prisma.assessments.create({ data: { ...data, quiz_id: quiz.id } }), (error: { code?: string }) => error.code === 'P2002');
+});
+
+guarded('grading an assignment needs the student to be in the course', async () => {
+  const { prisma } = await import('./prisma');
+  const gv = (await login('giangvien@lms.edu.vn', 'Giangvien@123456')).data;
+  const assignment = await prisma.assignments.findFirstOrThrow({ where: { course: { instructor_id: gv.user.id } }, select: { id: true, course_id: true, max_score: true } });
+  const outsider = await prisma.users.findFirstOrThrow({
+    where: { role: 'STUDENT', deleted_at: null, enrollments: { none: { course_id: assignment.course_id, status: { not: 'DROPPED' } } } },
+    select: { id: true },
+  });
+  const res = await call('POST', `/api/assignments/${assignment.id}/grade`, { token: gv.accessToken, body: { student_id: outsider.id, score: Math.min(5, assignment.max_score) } });
+  assert.equal(res.status, 400, JSON.stringify(res.json));
+  assert.equal(await prisma.assignment_Submissions.count({ where: { assignment_id: assignment.id, user_id: outsider.id } }), 0, 'no submission row created');
+});
