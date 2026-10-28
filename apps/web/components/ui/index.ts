@@ -12,4 +12,5 @@ export { Alert, Disclosure, EmptyState, ErrorState, FirstUseHint, Skeleton, Skel
 export { Card, PageHeader, SectionHeader, SegmentedControl, StatTile, Tabs, type TabItem } from './Layout';
 export { Field, Input, inputClass, PasswordChecklist, Select, Switch, Textarea } from './Form';
 export { DataTable, type Column } from './DataTable';
+export { CoverImage, isOptimizableImage } from './CoverImage';
 export { ToastProvider, useToast, type ToastTone } from './Toast';

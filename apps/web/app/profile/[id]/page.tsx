@@ -35,6 +35,7 @@ import {
   Card,
   Chip,
   ConfirmDialog,
+  CoverImage,
   EmptyState,
   ErrorState,
   Field,
@@ -336,8 +337,7 @@ export default function UserPublicProfilePage() {
                   <Link key={c.id} href={`/courses/${c.id}`} className="group flex flex-col overflow-hidden rounded-card border border-slate-200 bg-white hover:shadow-md">
                     <div className="relative h-32 bg-slate-100">
                       {c.thumbnail_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={c.thumbnail_url} alt="" className="h-full w-full object-cover" />
+                        <CoverImage src={c.thumbnail_url} />
                       ) : (
                         <BookOpen className="absolute inset-0 m-auto h-8 w-8 text-slate-300" aria-hidden />
                       )}

@@ -7,11 +7,14 @@ import { courseLevelLabel } from '@khoaluanlms/ui-semantics';
 import { useAuth } from '../../lib/auth-context';
 import { fetchApi } from '../../lib/api';
 import { ArrowRight, BookOpen, Calendar as CalendarIcon, CheckCircle2, Clock, PlayCircle, TrendingUp } from 'lucide-react';
-import CalendarView from '../../components/CalendarView';
-import StudentAnalyticsView from '../../components/analytics/StudentAnalyticsView';
 import CourseSearchBox from '../../components/ai/CourseSearchBox';
 import LearningPathWidget from '../../components/ai/LearningPathWidget';
-import { Avatar, Button, Card, EmptyState, ProgressBar, ProgressRing, SkeletonList, StatChip, Tabs } from '../../components/ui';
+import { Avatar, Button, Card, CoverImage, EmptyState, ProgressBar, ProgressRing, SkeletonList, StatChip, Tabs } from '../../components/ui';
+import dynamic from 'next/dynamic';
+
+// Tab Lịch và Phân tích (biểu đồ) chỉ tải khi mở; tab mặc định là Khóa học.
+const CalendarView = dynamic(() => import('../../components/CalendarView'), { ssr: false, loading: () => <SkeletonList count={3} /> });
+const StudentAnalyticsView = dynamic(() => import('../../components/analytics/StudentAnalyticsView'), { ssr: false, loading: () => <SkeletonList count={3} /> });
 
 interface EnrolledCourse {
   id: string;
@@ -111,10 +114,9 @@ export default function StudentDashboardPage() {
         {resume ? (
           <Card className="flex flex-col gap-4 sm:flex-row sm:items-center">
             <div className="flex min-w-0 flex-1 items-center gap-4">
-              <div className="h-16 w-24 shrink-0 overflow-hidden rounded-chip bg-slate-100">
+              <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-chip bg-slate-100">
                 {resume.course.thumbnail_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={resume.course.thumbnail_url} alt="" className="h-full w-full object-cover" />
+                  <CoverImage src={resume.course.thumbnail_url} sizes="96px" />
                 ) : (
                   <BookOpen className="m-auto mt-5 h-6 w-6 text-slate-400" aria-hidden />
                 )}
@@ -181,8 +183,7 @@ export default function StudentDashboardPage() {
                     >
                       <div className="relative h-36 w-full overflow-hidden bg-slate-100">
                         {c.thumbnail_url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={c.thumbnail_url} alt="" className="h-full w-full object-cover" />
+                          <CoverImage src={c.thumbnail_url} />
                         ) : (
                           <BookOpen className="absolute inset-0 m-auto h-8 w-8 text-slate-300" aria-hidden />
                         )}

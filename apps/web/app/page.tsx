@@ -6,7 +6,7 @@ import { BookOpen, ChevronRight, GraduationCap, PlayCircle, Search, Users } from
 import { courseLevelLabel } from '@khoaluanlms/ui-semantics';
 import { useAuth } from '../lib/auth-context';
 import { fetchApi } from '../lib/api';
-import { EmptyState, ProgressBar, Skeleton, StatChip, UserChip, cn } from '../components/ui';
+import { CoverImage, EmptyState, ProgressBar, Skeleton, StatChip, UserChip, cn } from '../components/ui';
 
 interface Course {
   id: string;
@@ -169,9 +169,8 @@ export default function HomePage() {
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {filteredCourses.map((course) => (
               <article key={course.id} className="group flex flex-col overflow-hidden rounded-card border border-slate-200 bg-white transition-colors hover:border-brand-300">
-                <Link href={`/courses/${course.id}`} className="block">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={course.thumbnail_url || FALLBACK_COVER} alt="" className="h-40 w-full object-cover" />
+                <Link href={`/courses/${course.id}`} className="relative block h-40">
+                  <CoverImage src={course.thumbnail_url || FALLBACK_COVER} />
                 </Link>
                 <div className="flex flex-1 flex-col gap-3 p-5">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">

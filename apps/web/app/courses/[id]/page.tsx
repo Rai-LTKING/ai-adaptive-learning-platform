@@ -1,10 +1,12 @@
+
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { COURSE_STATUS_META, courseLevelLabel } from '@khoaluanlms/ui-semantics';
-import { ActionMenu, Button, Chip, DueChip, EmptyState, ProgressRing, SkeletonList, StatChip, StatusBadge, Tabs, UserChip } from '../../../components/ui';
+import { ActionMenu, Button, Chip, CoverImage, DueChip, EmptyState, ProgressRing, SkeletonList, StatChip, StatusBadge, Tabs, UserChip } from '../../../components/ui';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useAuth } from '../../../lib/auth-context';
 import { trackClientEvent } from '../../../lib/learning-tracker';
 import { useModal } from '../../../lib/modal-context';
@@ -17,14 +19,6 @@ import {
   nextLessonId as findNextLessonId,
   upcomingDeadlines,
 } from '../../../lib/course-structure';
-import CalendarView from '../../../components/CalendarView';
-import GradebookView from '../../../components/GradebookView';
-import AssignmentSubmissionsModal from '../../../components/AssignmentSubmissionsModal';
-import EditCourseModal from '../../../components/EditCourseModal';
-import AddMaterialModal from '../../../components/AddMaterialModal';
-import LessonModal from '../../../components/LessonModal';
-import CreateAssignmentModal from '../../../components/CreateAssignmentModal';
-import QuizAttemptsGradingModal from '../../../components/QuizAttemptsGradingModal';
 import CourseCurriculum, { type CurriculumActions } from '../../../components/course/CourseCurriculum';
 import AssignmentSubmitModal from '../../../components/course/AssignmentSubmitModal';
 import { AssignmentRow, QuizRow, type AssignmentItem, type MaterialItem, type QuizItem } from '../../../components/course/CourseItemRows';
@@ -56,8 +50,19 @@ import {
   MoreHorizontal,
   CheckCircle2,
 } from 'lucide-react';
-import CourseAnalyticsTab from '../../../components/analytics/CourseAnalyticsTab';
 import CourseSearchBox from '../../../components/ai/CourseSearchBox';
+
+// Tab nặng (biểu đồ, lịch, sổ điểm) và các modal chỉ giảng viên dùng (trình soạn bài, chấm bài) được tải khi mở,
+// sinh viên vào trang khóa học không phải tải phần mã đó.
+const CalendarView = dynamic(() => import('../../../components/CalendarView'), { ssr: false, loading: () => <SkeletonList count={3} /> });
+const GradebookView = dynamic(() => import('../../../components/GradebookView'), { ssr: false, loading: () => <SkeletonList count={3} /> });
+const AssignmentSubmissionsModal = dynamic(() => import('../../../components/AssignmentSubmissionsModal'), { ssr: false, loading: () => null });
+const EditCourseModal = dynamic(() => import('../../../components/EditCourseModal'), { ssr: false, loading: () => null });
+const AddMaterialModal = dynamic(() => import('../../../components/AddMaterialModal'), { ssr: false, loading: () => null });
+const LessonModal = dynamic(() => import('../../../components/LessonModal'), { ssr: false, loading: () => null });
+const CreateAssignmentModal = dynamic(() => import('../../../components/CreateAssignmentModal'), { ssr: false, loading: () => null });
+const QuizAttemptsGradingModal = dynamic(() => import('../../../components/QuizAttemptsGradingModal'), { ssr: false, loading: () => null });
+const CourseAnalyticsTab = dynamic(() => import('../../../components/analytics/CourseAnalyticsTab'), { ssr: false, loading: () => <SkeletonList count={3} /> });
 
 type TabKey = 'overview' | 'content' | 'tasks' | 'students' | 'analytics' | 'grades' | 'calendar';
 
@@ -418,12 +423,9 @@ export default function CourseDetailPage() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       <header className="flex flex-col gap-5 rounded-card border border-slate-200 bg-white p-5 sm:p-6 md:flex-row md:items-center md:justify-between">
         <div className="flex min-w-0 items-start gap-4">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={course.thumbnail_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80'}
-            alt=""
-            className="h-20 w-20 shrink-0 rounded-chip object-cover sm:h-24 sm:w-24"
-          />
+          <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-chip bg-slate-100 sm:h-24 sm:w-24">
+            <CoverImage src={course.thumbnail_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80'} sizes="96px" priority />
+          </div>
           <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
               {course.category?.name ? <span>{course.category.name}</span> : null}

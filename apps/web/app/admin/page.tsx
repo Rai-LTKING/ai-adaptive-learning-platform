@@ -33,9 +33,12 @@ import {
   Textarea,
   type MenuItem,
 } from '../../components/ui';
-import CategoryManagementView from '../../components/CategoryManagementView';
-import AiUsageDashboard from '../../components/admin/AiUsageDashboard';
 import { TempPasswordDialog, type IssuedPassword } from '../../components/admin/TempPasswordDialog';
+import dynamic from 'next/dynamic';
+
+// Tab Danh mục và AI (biểu đồ recharts) chỉ tải khi mở; tab mặc định là Người dùng.
+const CategoryManagementView = dynamic(() => import('../../components/CategoryManagementView'), { ssr: false, loading: () => <SkeletonList count={3} /> });
+const AiUsageDashboard = dynamic(() => import('../../components/admin/AiUsageDashboard'), { ssr: false, loading: () => <SkeletonList count={3} /> });
 
 interface ManagedUser {
   id: string;
