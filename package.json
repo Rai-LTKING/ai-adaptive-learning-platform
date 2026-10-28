@@ -28,6 +28,8 @@
     "db:seed": "tsx ./packages/database/prisma/seed.ts",
     "db:studio": "prisma studio --schema=./packages/database/prisma/schema.prisma",
     "seed:sample": "node scripts/seed-sample-data.mjs",
+    "seed:quiz-templates": "node scripts/seed-quiz-templates.mjs",
+    "build:quiz-samples": "node scripts/build-quiz-samples.mjs",
     "seed:sample:reset": "node scripts/seed-sample-data.mjs --reset",
     "seed:analytics-demo": "node scripts/seed-analytics-demo.mjs",
     "seed:analytics-demo:reset": "node scripts/seed-analytics-demo.mjs --reset",

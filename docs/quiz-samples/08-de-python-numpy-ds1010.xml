@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quizPackage schemaVersion="1.0" generatedAt="2026-10-28T00:00:00.000Z">
+  <metadata>
+    <title>Luyện tập – Python &amp; NumPy (DS1010)</title>
+    <description>Kiểu dữ liệu, list/dict, hàm, NumPy cơ bản. Bài luyện tập không tính điểm, làm lại không giới hạn.</description>
+    <subject>Lập trình Python cho Khoa học dữ liệu</subject>
+    <author>TS. Nguyễn Văn Giảng</author>
+  </metadata>
+  <settings encoding="json">
+    <![CDATA[{"timeLimit":20,"passPercentage":50,"quizType":"PRACTICE","shuffleOptions":true,"shuffleQuestions":false,"allowRetake":true,"maxAttempts":0,"resultVisibility":"FULL_REVIEW"}]]>
+  </settings>
+  <blueprint>
+    <title>Ma trận – Luyện tập – Python &amp; NumPy (DS1010)</title>
+    <notes>Sinh tự động từ danh sách câu hỏi.</notes>
+    <rows>
+      <row index="0">
+        <data encoding="json">
+          <![CDATA[{"questionType":"SINGLE_CHOICE","targetCount":2,"pointsPerQuestion":1}]]>
+        </data>
+      </row>
+      <row index="1">
+        <data encoding="json">
+          <![CDATA[{"questionType":"MULTIPLE_CHOICE","targetCount":1,"pointsPerQuestion":2}]]>
+        </data>
+      </row>
+      <row index="2">
+        <data encoding="json">
+          <![CDATA[{"questionType":"TRUE_FALSE","targetCount":1,"pointsPerQuestion":1}]]>
+        </data>
+      </row>
+      <row index="3">
+        <data encoding="json">
+          <![CDATA[{"questionType":"NUMERIC","targetCount":1,"pointsPerQuestion":1}]]>
+        </data>
+      </row>
+      <row index="4">
+        <data encoding="json">
+          <![CDATA[{"questionType":"SHORT_ANSWER","targetCount":1,"pointsPerQuestion":1}]]>
+        </data>
+      </row>
+      <row index="5">
+        <data encoding="json">
+          <![CDATA[{"questionType":"FILL_BLANK","targetCount":1,"pointsPerQuestion":2}]]>
+        </data>
+      </row>
+      <row index="6">
+        <data encoding="json">
+          <![CDATA[{"questionType":"MATCHING","targetCount":1,"pointsPerQuestion":2}]]>
+        </data>
+      </row>
+    </rows>
+  </blueprint>
+  <questions>
+    <question type="SINGLE_CHOICE" orderIndex="0" points="1">
+      <content>
+        <text>Kết quả của biểu thức Python: len([1, [2, 3], (4, 5, 6)]) là bao nhiêu?</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[{"id":"A","text":"3"},{"id":"B","text":"5"},{"id":"C","text":"6"},{"id":"D","text":"Lỗi"}]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{"optionId":"A"}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{}]]>
+      </grading>
+      <explanation>List có 3 phần tử: 1, một list và một tuple.</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"PY","topicName":"Python & NumPy","outcomeCode":"CLO2","outcomeDescription":"Viết và đọc hiểu chương trình xử lý dữ liệu bằng Python","bloomLevel":"UNDERSTAND","difficulty":"EASY"}]]>
+      </taxonomy>
+    </question>
+    <question type="SINGLE_CHOICE" orderIndex="1" points="1">
+      <content>
+        <text>Kiểu dữ liệu nào trong Python là bất biến (immutable)?</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[{"id":"A","text":"list"},{"id":"B","text":"dict"},{"id":"C","text":"set"},{"id":"D","text":"tuple"}]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{"optionId":"D"}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{}]]>
+      </grading>
+      <explanation>tuple không thể thay đổi sau khi tạo.</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"PY","topicName":"Python & NumPy","outcomeCode":"CLO2","outcomeDescription":"Viết và đọc hiểu chương trình xử lý dữ liệu bằng Python","bloomLevel":"REMEMBER","difficulty":"EASY"}]]>
+      </taxonomy>
+    </question>
+    <question type="MULTIPLE_CHOICE" orderIndex="2" points="2">
+      <content>
+        <text>Chọn TẤT CẢ cách tạo mảng NumPy gồm 5 số 0.</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[{"id":"A","text":"np.zeros(5)"},{"id":"B","text":"np.array([0] * 5)"},{"id":"C","text":"np.empty(5)"},{"id":"D","text":"np.full(5, 0)"},{"id":"E","text":"np.ones(5) - 1"}]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{"optionIds":["A","B","D","E"]}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{"mode":"PARTIAL_NO_PENALTY"}]]>
+      </grading>
+      <explanation>np.empty không khởi tạo giá trị nên không chắc là 0.</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"PY","topicName":"Python & NumPy","outcomeCode":"CLO2","outcomeDescription":"Viết và đọc hiểu chương trình xử lý dữ liệu bằng Python","bloomLevel":"APPLY","difficulty":"MEDIUM"}]]>
+      </taxonomy>
+    </question>
+    <question type="TRUE_FALSE" orderIndex="3" points="1">
+      <content>
+        <text>Với a = np.array([1, 2, 3]), biểu thức a * 2 cho ra [1, 2, 3, 1, 2, 3].</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{"value":"false"}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{}]]>
+      </grading>
+      <explanation>Sai. NumPy nhân từng phần tử: [2, 4, 6]. Lặp list là hành vi của list Python.</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"PY","topicName":"Python & NumPy","outcomeCode":"CLO2","outcomeDescription":"Viết và đọc hiểu chương trình xử lý dữ liệu bằng Python","bloomLevel":"UNDERSTAND","difficulty":"EASY"}]]>
+      </taxonomy>
+    </question>
+    <question type="NUMERIC" orderIndex="4" points="1">
+      <content>
+        <text>Cho a = np.arange(10). Giá trị a[2:8:3].sum() bằng bao nhiêu?</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{"value":7}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{"absoluteTolerance":0,"relativeTolerance":0}]]>
+      </grading>
+      <explanation>a[2:8:3] = [2, 5] → tổng 7.</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"PY","topicName":"Python & NumPy","outcomeCode":"CLO2","outcomeDescription":"Viết và đọc hiểu chương trình xử lý dữ liệu bằng Python","bloomLevel":"APPLY","difficulty":"MEDIUM"}]]>
+      </taxonomy>
+    </question>
+    <question type="SHORT_ANSWER" orderIndex="5" points="1">
+      <content>
+        <text>Phương thức nào của list dùng để thêm MỘT phần tử vào cuối danh sách?</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{"acceptedAnswers":["append","append()",".append"]}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{"caseSensitive":false,"accentSensitive":false,"collapseWhitespace":true}]]>
+      </grading>
+      <explanation>list.append(x).</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"PY","topicName":"Python & NumPy","outcomeCode":"CLO2","outcomeDescription":"Viết và đọc hiểu chương trình xử lý dữ liệu bằng Python","bloomLevel":"REMEMBER","difficulty":"EASY"}]]>
+      </taxonomy>
+    </question>
+    <question type="FILL_BLANK" orderIndex="6" points="2">
+      <content>
+        <text>Hoàn thành để lấy trung bình theo từng cột của ma trận M: np.___(1)___(M, axis=___(2)___)</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{"blanks":[{"id":"blank-1","text":"","label":"(1) hàm"},{"id":"blank-2","text":"","label":"(2) axis"}]}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{"blanks":[{"id":"blank-1","acceptedAnswers":["mean"]},{"id":"blank-2","acceptedAnswers":["0"]}]}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{"caseSensitive":false,"accentSensitive":false,"collapseWhitespace":true}]]>
+      </grading>
+      <explanation>np.mean(M, axis=0) gộp theo hàng, cho kết quả từng cột.</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"PY","topicName":"Python & NumPy","outcomeCode":"CLO2","outcomeDescription":"Viết và đọc hiểu chương trình xử lý dữ liệu bằng Python","bloomLevel":"APPLY","difficulty":"MEDIUM"}]]>
+      </taxonomy>
+    </question>
+    <question type="MATCHING" orderIndex="7" points="2">
+      <content>
+        <text>Ghép mỗi hàm NumPy với công dụng.</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{"leftItems":[{"id":"l1","text":"np.reshape"},{"id":"l2","text":"np.concatenate"},{"id":"l3","text":"np.argmax"},{"id":"l4","text":"np.unique"}],"rightItems":[{"id":"r4","text":"Các giá trị khác nhau"},{"id":"r1","text":"Đổi hình dạng mảng"},{"id":"r2","text":"Nối các mảng"},{"id":"x1","text":"Sắp xếp giảm dần"},{"id":"r3","text":"Vị trí giá trị lớn nhất"}]}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{"pairs":[{"leftId":"l1","rightId":"r1"},{"leftId":"l2","rightId":"r2"},{"leftId":"l3","rightId":"r3"},{"leftId":"l4","rightId":"r4"}]}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{"partialCredit":true}]]>
+      </grading>
+      <explanation>Không có hàm nào trong danh sách sắp xếp giảm dần trực tiếp.</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"PY","topicName":"Python & NumPy","outcomeCode":"CLO2","outcomeDescription":"Viết và đọc hiểu chương trình xử lý dữ liệu bằng Python","bloomLevel":"REMEMBER","difficulty":"MEDIUM"}]]>
+      </taxonomy>
+    </question>
+  </questions>
+  <media/>
+</quizPackage>

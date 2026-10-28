@@ -7,9 +7,14 @@
 | `03-trac-nghiem-mau.txt` | TXT | 8 câu một lựa chọn, đủ các kiểu đánh dấu đáp án | Nút **Import tệp** trong trình soạn quiz |
 | `04-trac-nghiem-mau.csv` | CSV (UTF-8 BOM) | 6 câu một lựa chọn, có giải thích | Nút **Import tệp** |
 | `05-trac-nghiem-mau.json` | JSON | 5 câu một lựa chọn, có cả tên trường thay thế | Nút **Import tệp** |
+| `06-de-co-so-du-lieu-it3090.xml` | `quizPackage` 1.0 | Giữa kỳ IT3090: 11 câu, 18 điểm, 10 loại câu (SQL, chuẩn hóa, giao dịch; có 1 câu tự luận chấm tay) | Ngân hàng đề XML |
+| `07-de-mang-may-tinh-nt1050.xml` | `quizPackage` 1.0 | Thường xuyên NT1050: 10 câu, 14 điểm, 9 loại câu (OSI/TCP-IP, chia mạng con, cổng dịch vụ) | Ngân hàng đề XML |
+| `08-de-python-numpy-ds1010.xml` | `quizPackage` 1.0 | Luyện tập DS1010: 8 câu, 11 điểm, 7 loại câu (list/tuple, NumPy) | Ngân hàng đề XML |
 | `testcase-csv/*.csv` | CSV test case | Test case cho từng câu Code (khớp với XML) | Nút nhập CSV trong editor câu Code |
 | `loi-giai-code/*` | Mã nguồn | Lời giải mẫu để thử nộp bài và xem chấm 100% | Dán vào ô làm bài khi thử quiz |
 
+> Các đề 06–08 sinh bằng `npm run build:quiz-samples` (scripts/build-quiz-samples.mjs); `npm run seed:quiz-templates` nạp mọi file XML ở đây vào Thư viện đề (đề công khai, đứng tên giảng viên phụ trách môn).
+>
 > Chỉ XML giữ được đủ 18 loại câu, đáp án, quy tắc chấm, ảnh, khối mã và test case.
 > TXT/CSV/JSON/DOCX chỉ tạo câu **một lựa chọn A–D**.
 

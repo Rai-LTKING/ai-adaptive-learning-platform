@@ -1,0 +1,276 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quizPackage schemaVersion="1.0" generatedAt="2026-10-28T00:00:00.000Z">
+  <metadata>
+    <title>Kiểm tra thường xuyên – Mạng máy tính (NT1050)</title>
+    <description>Mô hình OSI/TCP-IP, địa chỉ IP và chia mạng con, TCP/UDP, DNS/HTTP.</description>
+    <subject>Mạng máy tính</subject>
+    <author>ThS. Lê Đăng Khoa</author>
+  </metadata>
+  <settings encoding="json">
+    <![CDATA[{"timeLimit":30,"passPercentage":60,"quizType":"REGULAR","shuffleOptions":true,"shuffleQuestions":true,"allowRetake":true,"maxAttempts":2,"resultVisibility":"FULL_REVIEW"}]]>
+  </settings>
+  <blueprint>
+    <title>Ma trận – Kiểm tra thường xuyên – Mạng máy tính (NT1050)</title>
+    <notes>Sinh tự động từ danh sách câu hỏi.</notes>
+    <rows>
+      <row index="0">
+        <data encoding="json">
+          <![CDATA[{"questionType":"SINGLE_CHOICE","targetCount":2,"pointsPerQuestion":1}]]>
+        </data>
+      </row>
+      <row index="1">
+        <data encoding="json">
+          <![CDATA[{"questionType":"MULTIPLE_CHOICE","targetCount":1,"pointsPerQuestion":2}]]>
+        </data>
+      </row>
+      <row index="2">
+        <data encoding="json">
+          <![CDATA[{"questionType":"TRUE_FALSE","targetCount":1,"pointsPerQuestion":1}]]>
+        </data>
+      </row>
+      <row index="3">
+        <data encoding="json">
+          <![CDATA[{"questionType":"NUMERIC","targetCount":1,"pointsPerQuestion":1}]]>
+        </data>
+      </row>
+      <row index="4">
+        <data encoding="json">
+          <![CDATA[{"questionType":"SHORT_ANSWER","targetCount":1,"pointsPerQuestion":1}]]>
+        </data>
+      </row>
+      <row index="5">
+        <data encoding="json">
+          <![CDATA[{"questionType":"MATCHING","targetCount":1,"pointsPerQuestion":2}]]>
+        </data>
+      </row>
+      <row index="6">
+        <data encoding="json">
+          <![CDATA[{"questionType":"ORDERING","targetCount":1,"pointsPerQuestion":1}]]>
+        </data>
+      </row>
+      <row index="7">
+        <data encoding="json">
+          <![CDATA[{"questionType":"FILL_BLANK","targetCount":1,"pointsPerQuestion":2}]]>
+        </data>
+      </row>
+      <row index="8">
+        <data encoding="json">
+          <![CDATA[{"questionType":"ESSAY","targetCount":1,"pointsPerQuestion":2}]]>
+        </data>
+      </row>
+    </rows>
+  </blueprint>
+  <questions>
+    <question type="SINGLE_CHOICE" orderIndex="0" points="1">
+      <content>
+        <text>Giao thức nào thuộc tầng Giao vận (Transport) trong mô hình TCP/IP?</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[{"id":"A","text":"IP"},{"id":"B","text":"UDP"},{"id":"C","text":"ARP"},{"id":"D","text":"HTTP"}]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{"optionId":"B"}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{}]]>
+      </grading>
+      <explanation>TCP và UDP là giao thức tầng giao vận; IP/ARP ở tầng mạng/liên kết, HTTP ở tầng ứng dụng.</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"MMT","topicName":"Mạng máy tính","outcomeCode":"CLO2","outcomeDescription":"Phân tích hoạt động của các giao thức mạng","bloomLevel":"REMEMBER","difficulty":"EASY"}]]>
+      </taxonomy>
+    </question>
+    <question type="SINGLE_CHOICE" orderIndex="1" points="1">
+      <content>
+        <text>Địa chỉ nào là địa chỉ IPv4 riêng (private)?</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[{"id":"A","text":"8.8.8.8"},{"id":"B","text":"172.20.10.5"},{"id":"C","text":"203.162.4.1"},{"id":"D","text":"1.1.1.1"}]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{"optionId":"B"}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{}]]>
+      </grading>
+      <explanation>Dải private: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16.</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"MMT","topicName":"Mạng máy tính","outcomeCode":"CLO2","outcomeDescription":"Phân tích hoạt động của các giao thức mạng","bloomLevel":"REMEMBER","difficulty":"EASY"}]]>
+      </taxonomy>
+    </question>
+    <question type="MULTIPLE_CHOICE" orderIndex="2" points="2">
+      <content>
+        <text>Chọn TẤT CẢ đặc điểm của giao thức TCP.</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[{"id":"A","text":"Hướng kết nối (bắt tay 3 bước)"},{"id":"B","text":"Đảm bảo thứ tự gói tin"},{"id":"C","text":"Không có cơ chế báo nhận"},{"id":"D","text":"Có điều khiển luồng và tắc nghẽn"},{"id":"E","text":"Phù hợp gọi video thời gian thực hơn UDP"}]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{"optionIds":["A","B","D"]}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{"mode":"PARTIAL_NO_PENALTY"}]]>
+      </grading>
+      <explanation>TCP hướng kết nối, đảm bảo thứ tự, có ACK, điều khiển luồng/tắc nghẽn; thời gian thực thường dùng UDP.</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"MMT","topicName":"Mạng máy tính","outcomeCode":"CLO2","outcomeDescription":"Phân tích hoạt động của các giao thức mạng","bloomLevel":"UNDERSTAND","difficulty":"MEDIUM"}]]>
+      </taxonomy>
+    </question>
+    <question type="TRUE_FALSE" orderIndex="3" points="1">
+      <content>
+        <text>DNS chủ yếu dùng UDP cổng 53 cho các truy vấn thông thường.</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{"value":"true"}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{}]]>
+      </grading>
+      <explanation>Đúng. DNS dùng UDP/53; chuyển vùng (zone transfer) hoặc phản hồi lớn dùng TCP/53.</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"MMT","topicName":"Mạng máy tính","outcomeCode":"CLO2","outcomeDescription":"Phân tích hoạt động của các giao thức mạng","bloomLevel":"REMEMBER","difficulty":"EASY"}]]>
+      </taxonomy>
+    </question>
+    <question type="NUMERIC" orderIndex="4" points="1">
+      <content>
+        <text>Mạng 192.168.10.0/27 có tối đa bao nhiêu địa chỉ host sử dụng được?</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{"value":30}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{"absoluteTolerance":0,"relativeTolerance":0}]]>
+      </grading>
+      <explanation>2^(32−27) − 2 = 32 − 2 = 30.</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"MMT","topicName":"Mạng máy tính","outcomeCode":"CLO2","outcomeDescription":"Phân tích hoạt động của các giao thức mạng","bloomLevel":"APPLY","difficulty":"MEDIUM"}]]>
+      </taxonomy>
+    </question>
+    <question type="SHORT_ANSWER" orderIndex="5" points="1">
+      <content>
+        <text>Lệnh dòng lệnh nào thường dùng để kiểm tra kết nối tới một máy bằng gói ICMP Echo?</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{"acceptedAnswers":["ping"]}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{"caseSensitive":false,"accentSensitive":false,"collapseWhitespace":true}]]>
+      </grading>
+      <explanation>ping gửi ICMP Echo Request và chờ Echo Reply.</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"MMT","topicName":"Mạng máy tính","outcomeCode":"CLO2","outcomeDescription":"Phân tích hoạt động của các giao thức mạng","bloomLevel":"REMEMBER","difficulty":"EASY"}]]>
+      </taxonomy>
+    </question>
+    <question type="MATCHING" orderIndex="6" points="2">
+      <content>
+        <text>Ghép mỗi giao thức với cổng mặc định.</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{"leftItems":[{"id":"l1","text":"HTTP"},{"id":"l2","text":"HTTPS"},{"id":"l3","text":"SSH"},{"id":"l4","text":"SMTP"}],"rightItems":[{"id":"x1","text":"110"},{"id":"r3","text":"22"},{"id":"r4","text":"25"},{"id":"r2","text":"443"},{"id":"r1","text":"80"}]}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{"pairs":[{"leftId":"l1","rightId":"r1"},{"leftId":"l2","rightId":"r2"},{"leftId":"l3","rightId":"r3"},{"leftId":"l4","rightId":"r4"}]}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{"partialCredit":true}]]>
+      </grading>
+      <explanation>110 là POP3 — phương án gây nhiễu.</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"MMT","topicName":"Mạng máy tính","outcomeCode":"CLO2","outcomeDescription":"Phân tích hoạt động của các giao thức mạng","bloomLevel":"REMEMBER","difficulty":"MEDIUM"}]]>
+      </taxonomy>
+    </question>
+    <question type="ORDERING" orderIndex="7" points="1">
+      <content>
+        <text>Sắp xếp các bước bắt tay 3 bước của TCP theo đúng thứ tự.</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{"items":[{"id":"s3","text":"Client gửi ACK"},{"id":"s1","text":"Client gửi SYN"},{"id":"s2","text":"Server gửi SYN-ACK"}]}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{"order":["s1","s2","s3"]}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{"partialCredit":true}]]>
+      </grading>
+      <explanation>SYN → SYN-ACK → ACK.</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"MMT","topicName":"Mạng máy tính","outcomeCode":"CLO2","outcomeDescription":"Phân tích hoạt động của các giao thức mạng","bloomLevel":"UNDERSTAND","difficulty":"EASY"}]]>
+      </taxonomy>
+    </question>
+    <question type="FILL_BLANK" orderIndex="8" points="2">
+      <content>
+        <text>Mặt nạ mạng của /24 là ___(1)___ và của /16 là ___(2)___ (viết dạng thập phân có dấu chấm).</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{"blanks":[{"id":"blank-1","text":"","label":"(1) /24"},{"id":"blank-2","text":"","label":"(2) /16"}]}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{"blanks":[{"id":"blank-1","acceptedAnswers":["255.255.255.0"]},{"id":"blank-2","acceptedAnswers":["255.255.0.0"]}]}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{"caseSensitive":false,"accentSensitive":false,"collapseWhitespace":true}]]>
+      </grading>
+      <explanation>/24 → 255.255.255.0; /16 → 255.255.0.0.</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"MMT","topicName":"Mạng máy tính","outcomeCode":"CLO2","outcomeDescription":"Phân tích hoạt động của các giao thức mạng","bloomLevel":"APPLY","difficulty":"MEDIUM"}]]>
+      </taxonomy>
+    </question>
+    <question type="ESSAY" orderIndex="9" points="2">
+      <content>
+        <text>Mô tả điều gì xảy ra từ lúc người dùng gõ https://lms.example.edu.vn vào trình duyệt cho đến khi trang hiện ra (DNS, TCP, TLS, HTTP).</text>
+      </content>
+      <options encoding="json">
+        <![CDATA[[]]]>
+      </options>
+      <interaction encoding="json">
+        <![CDATA[{"minWords":60,"maxWords":350}]]>
+      </interaction>
+      <answerKey encoding="json">
+        <![CDATA[{}]]>
+      </answerKey>
+      <grading encoding="json">
+        <![CDATA[{"mode":"MANUAL","rubric":["Phân giải DNS ra địa chỉ IP – 0.5 điểm","Thiết lập kết nối TCP (bắt tay 3 bước) – 0.5 điểm","Bắt tay TLS và trao đổi khóa – 0.5 điểm","Gửi HTTP request, nhận response và hiển thị – 0.5 điểm"]}]]>
+      </grading>
+      <explanation>Chấm theo từng bước, mỗi bước 0.5 điểm.</explanation>
+      <taxonomy encoding="json">
+        <![CDATA[{"topicCode":"MMT","topicName":"Mạng máy tính","outcomeCode":"CLO2","outcomeDescription":"Phân tích hoạt động của các giao thức mạng","bloomLevel":"ANALYZE","difficulty":"HARD"}]]>
+      </taxonomy>
+    </question>
+  </questions>
+  <media/>
+</quizPackage>

@@ -260,6 +260,7 @@ chạy lại cho cùng kết quả (ngày tháng tính theo ngày chạy).
 | :-- | :-- |
 | `npm run db:seed` | Làm mới toàn bộ cơ sở dữ liệu với dữ liệu nền (xóa hết dữ liệu cũ) |
 | `npm run seed:sample` / `seed:sample:reset` | Thêm / xóa học kỳ mẫu (4 khóa, 36 sinh viên) |
+| `npm run seed:quiz-templates` | Nạp các đề XML mẫu (`docs/quiz-samples/*.xml`) vào Thư viện đề qua API nhập XML (cần lms-api đang chạy; chạy lại không tạo trùng) |
 | `npm run seed:analytics-demo` / `:reset` | Khóa `DEMO-LA` với 24 sinh viên ảo (không đăng nhập được), dùng minh họa dashboard |
 | `node scripts/seed-analytics-demo.mjs --refresh-content` | Cập nhật nội dung bài và đề bài tập của `DEMO-LA`, đưa lại vào Qdrant |
 
