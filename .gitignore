@@ -53,3 +53,9 @@ __pycache__/
 .pytest_cache/
 services/ai-service/ml/data/
 services/ai-service/.cache/
+
+# Database backups (pg_dump): contain user emails, password hashes and session data
+*.dump
+*.backup
+*.sql.gz
+lms_db_backup_*

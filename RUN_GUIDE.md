@@ -126,6 +126,7 @@ npm run db:migrate:deploy
 npm run db:drift
 ```
 
+File `.dump` chứa toàn bộ dữ liệu (email, mã băm mật khẩu, phiên đăng nhập…) nên **không commit** (đã có `*.dump` trong `.gitignore`); cất ở thư mục riêng hoặc ổ cá nhân.
 Khôi phục bản sao lưu nếu cần: `docker cp .\<file>.dump lms_postgres:/tmp/r.dump` rồi
 `docker exec lms_postgres pg_restore -U postgres -d lms_db --clean /tmp/r.dump`. Chi tiết: [`docs/db/MIGRATIONS.md`](./docs/db/MIGRATIONS.md).
 Đổi schema: sửa `schema.prisma` rồi thêm migration SQL mới trong `packages/database/prisma/migrations` (không dùng `db:push`).
@@ -196,11 +197,13 @@ Web và mobile dùng chung nhãn, màu, icon trạng thái từ `packages/ui-sem
 
 ### Bước 7. Nạp dữ liệu mẫu cho học kỳ (nên chạy khi các service đã bật)
 ```bash
-npm run seed:sample
+npm run seed:sample           # 4 khóa học, 2 giảng viên, 36 sinh viên, ~6 tuần lịch sử học
+npm run seed:quiz-templates   # 5 đề XML mẫu vào Thư viện đề (cần lms-api đang chạy)
 ```
 Script thêm 4 khóa học có nội dung thật, 2 giảng viên, 36 sinh viên và khoảng 6 tuần lịch sử học tập (mục 5).
 Nếu ai-service và analytics-service đang chạy, script tự đưa nội dung vào Qdrant và tính Engagement + nguy cơ.
 Nếu chưa chạy, bật service rồi bấm "Tính lại" trong tab Phân tích học tập của từng khóa.
+Sau `db:seed` mọi tài khoản được tạo lại nên phiên đăng nhập cũ trên trình duyệt / điện thoại hết hiệu lực: đăng nhập lại.
 
 ---
 
@@ -290,8 +293,15 @@ Mở hai trình duyệt (hoặc một cửa sổ ẩn danh) để thấy realtim
 4. **Tính lại**: nút "Tính lại" chạy lại Engagement và nguy cơ; sinh viên chuyển lên mức cao hơn sẽ sinh thông báo `AI_ALERT` cho giảng viên.
 5. **Tắt AI Tutor**: "Chỉnh sửa khóa học" → tắt "AI Tutor cho sinh viên" → Trợ lý AI của sinh viên đang mở bị khóa ngay.
 6. **Chủ đề và tóm tắt AI** (tuần 12): "Sửa bài học" → chọn chủ đề kiến thức (hoặc "Gợi ý chủ đề") → "Tạo tóm tắt bằng AI" → xem tiến độ → sửa bản nháp → "Duyệt & dùng làm tóm tắt". Sinh viên thấy tóm tắt có nhãn "AI tạo · GV đã duyệt".
-7. **Câu hỏi AI**: tạo quiz nháp → bước "Câu hỏi" → "Tạo câu hỏi bằng AI" → chọn bài, số câu, loại câu (hoặc "Theo ma trận đề") → xem câu, câu bị loại kèm lý do → chọn câu → "Thêm vào quiz". Câu có nhãn "AI" và nguồn; tự bấm công bố.
-8. **Ẩn nội dung AI**: trong Trợ lý AI trên trang học, giảng viên ẩn được ghi chú / bộ thẻ AI không phù hợp.
+7. **Câu hỏi AI**: tạo quiz nháp → bước "Câu hỏi" → "Tạo câu hỏi bằng AI". Hai cách:
+   - *Tự chọn cấu trúc*: chọn bài học nguồn → đặt tổng số câu → bấm "+" để thêm loại câu (AI soạn được 14/18 loại: trắc nghiệm, điền khuyết, số, ghép cặp, sắp xếp, kéo thả, tự luận, lập trình…) và chỉnh số câu từng loại → độ khó / Bloom → (nâng cao) ngôn ngữ đề, số phương án, ghi chú cho AI. Cột "Kế hoạch tạo đề" tóm tắt trước khi tạo.
+   - *Tạo theo ma trận đề*: AI đọc ma trận của quiz (hoặc chép ma trận của quiz khác cùng khóa); bảng từng dòng cho biết cần / đã có / AI soạn; loại câu, độ khó, điểm lấy theo dòng. Ma trận lớn: mỗi lượt tối đa 60 câu, bấm "Soạn tiếp phần còn thiếu".
+
+   Xem câu (đáp án hiển thị theo từng loại), câu bị loại kèm lý do → chọn câu → "Thêm vào quiz". Câu có nhãn "AI" và nguồn; giảng viên tự bấm công bố.
+8. **Ma trận đề**: bước "Phát hành" → card "Ma trận đề": "AI lập từ đề" (AI đọc các câu đã có, gắn chủ đề / CLO / Bloom / độ khó rồi đề xuất ma trận để xem trước và áp dụng), "Dùng ma trận quiz khác", "AI soạn theo ma trận". Phát hành khi đề lệch ma trận sẽ được hỏi lại.
+9. **Thư viện đề**: bước "Câu hỏi" → nguồn "Ngân hàng đề" → "Thêm câu vào đề" (nối vào sau câu đang có) hoặc "Thay câu"; tiêu đề và thiết lập quiz giữ nguyên.
+10. **Bài chờ chấm**: chip "n bài chờ chấm" trên dashboard giảng viên mở danh sách bài tập / quiz cần chấm; bấm một dòng để vào thẳng màn chấm.
+11. **Ẩn nội dung AI**: trong Trợ lý AI trên trang học, giảng viên ẩn được ghi chú / bộ thẻ AI không phù hợp.
 
 ### Admin (`admin@lms.edu.vn`)
 Quản lý người dùng, duyệt giảng viên, danh mục. Tab **"Thống Kê AI"** (tuần 12): lượt dùng theo ngày và chức năng, token, tỷ lệ lỗi, độ trễ, đánh giá 👍/👎; đổi hạn mức mỗi sinh viên / ngày; bật / tắt AI theo khóa.
@@ -310,9 +320,23 @@ Quản lý người dùng, duyệt giảng viên, danh mục. Tab **"Thống Kê
 | `POST http://127.0.0.1:8000/internal/risk/recompute` | Tính nguy cơ ngay cho một khóa hoặc mọi khóa (header `X-Internal-Token`) |
 | `POST http://127.0.0.1:8000/internal/flashcards/remind` | Gửi ngay lượt nhắc ôn thẻ (bình thường tự chạy 19:00; vẫn 1 thông báo / sinh viên / ngày) |
 | `cd services/ai-service && .venv/Scripts/python -m ml.train` | Huấn luyện lại mô hình nguy cơ (cần `requirements-train.txt`, dữ liệu OULAD) |
-
 | `npm run db:migrate:deploy` | Áp dụng các migration chưa chạy |
 | `npm run db:drift` | Kiểm tra database có khớp `schema.prisma` không (phải ra drift = 0) |
+| `npm run build:quiz-samples` | Sinh lại các đề XML mẫu 06–08 trong `docs/quiz-samples/` bằng chính hàm xuất XML của lms-api |
+| `npm run preview:web` | Build rồi chạy web bản production (nhanh, dùng khi demo) |
+
+---
+
+## 7b. Sao lưu và bảo mật
+
+- **Không commit**: `.env` ở mọi thư mục (chỉ commit `.env.example` với giá trị mẫu), file sao lưu `*.dump`, khóa `*.pem` / `*.key`. Tất cả đã có trong `.gitignore`; trước khi `git add` hãy xem `git status`.
+- **Đổi khóa khi nghi bị lộ** (từng dán vào chat, commit nhầm, gửi file `.env` cho người khác):
+  - `JWT_SECRET`, `JWT_REFRESH_SECRET`, `INTERNAL_SERVICE_TOKEN`, `ADMIN_SECRET_KEY`: tạo chuỗi mới bằng lệnh ở Bước 2, sửa `.env` gốc **và** `services/*/.env` cho giống nhau, rồi khởi động lại mọi service (mọi người phải đăng nhập lại).
+  - `SMTP_PASS` (App Password Gmail): thu hồi ở *Google Account → Security → App passwords*, tạo mật khẩu mới.
+  - `CLOUDINARY_API_SECRET`, `PROXY_API_KEY`, `GEMINI_API_KEY`: tạo khóa mới trên trang quản lý của nhà cung cấp, xóa khóa cũ.
+  - `POSTGRES_PASSWORD`: đổi trong container (`docker exec lms_postgres psql -U postgres -c "ALTER USER postgres PASSWORD '<mật khẩu mới>';"`), rồi sửa `POSTGRES_PASSWORD` và `DATABASE_URL` ở mọi file `.env`.
+- **Xóa khỏi lịch sử Git không thay được việc đổi khóa**: ai đã clone repo vẫn giữ bản cũ. Luôn đổi khóa trước.
+- **Tài khoản mẫu** (mục 4) chỉ dùng cho demo. Khối "Tài khoản mẫu" trên trang đăng nhập tự ẩn ở bản build, trừ khi đặt `NEXT_PUBLIC_DEMO=1`. Khi triển khai thật: không chạy `db:seed` / `seed:sample`, và nhớ đặt `CORS_ORIGINS`.
 
 ## 8. Chạy kiểm thử
 
@@ -372,6 +396,9 @@ Kiểm tra giao diện (chỉ đọc mã nguồn): `node scripts/ui-copy-audit.m
 | Đăng nhập báo "thử lại sau …" | Đã nhập sai quá nhiều lần; chờ hết thời gian hoặc xóa khóa `rl:*` trong Redis khi đang thử nghiệm |
 | Tải tệp lên bị từ chối "không đúng định dạng" | Hệ thống kiểm tra nội dung thật của tệp, không chỉ đuôi; SVG/HTML luôn bị chặn |
 | Mobile không kết nối được backend | `EXPO_PUBLIC_*_URL` phải là IP LAN của máy tính (không phải `localhost`), cùng Wi-Fi, tường lửa Windows cho phép cổng 4000/5002/5003/8000; đổi `.env` thì chạy lại `npx expo start -c` |
+| Web dev báo `Cannot find module './xxxx.js'` hoặc trang trắng sau khi chạy `npm run build` | `next build` ghi đè thư mục `.next` mà dev server đang dùng: dừng rồi chạy lại `npm run dev:web` |
+| Bị đăng xuất / "phiên hết hạn" sau khi seed lại dữ liệu | `db:seed` tạo lại tài khoản nên phiên cũ không còn hợp lệ: đăng nhập lại |
+| Tính năng AI mới (loại câu, ma trận đề) chưa có tác dụng sau khi cập nhật code | ai-service trên Windows không tự nạp lại code: dừng và chạy lại `npm run dev:ai` |
 | lms-api khởi động nhưng không mở cổng 4000 | Thường do chạy trước khi Docker / RabbitMQ sẵn sàng: dừng và chạy lại `npm run dev:api` |
 
 ---
