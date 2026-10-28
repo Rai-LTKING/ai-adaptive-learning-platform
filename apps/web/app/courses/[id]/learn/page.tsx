@@ -51,6 +51,7 @@ import {
   X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useEscapeClose } from '../../../../components/ui/Overlay';
 import { LearnSkeleton } from '../../../../components/ui/Skeletons';
+import { Skeleton } from '../../../../components/ui/Feedback';
 
 interface ChecklistStep {
   key: string;
@@ -571,13 +572,25 @@ export default function CourseLearnPage() {
             )}
 
             {!activeLesson || !section ? (
-              <div className="py-24 text-center text-slate-500 text-sm">{activeLessonId ? 'Đang tải bài học...' : lessons.length ? 'Chọn một bài học trong mục lục để bắt đầu.' : 'Khóa học chưa có bài học nào.'}</div>
+                            activeLessonId ? (
+                <div role="status" aria-label="Đang tải bài học" className="space-y-4">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-8 w-3/4" />
+                  <Skeleton className="aspect-video w-full rounded-3xl" />
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-5/6" />
+                </div>
+              ) : (
+                <div className="py-24 text-center text-slate-500 text-sm">{lessons.length ? 'Chọn một bài học trong mục lục để bắt đầu.' : 'Khóa học chưa có bài học nào.'}</div>
+              )
             ) : (
               <>
-                {/* Tiêu đề bài học */}
-                <div className="space-y-2">
+                                {/* Tiêu đề bài học (hiện dần mỗi khi đổi bài) */}
+                <div key={activeLesson.id} className="space-y-2 animate-fade-up">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold text-brand-600">Bài {section.position}</span>
+                    <span className="whitespace-nowrap rounded-full bg-gradient-to-r from-brand-600 to-violet-600 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm tabular-nums">
+                      Bài {section.position}{lessons.length ? `/${lessons.length}` : ''}
+                    </span>
                     {isCurrentCompleted && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1"><CheckCheck className="w-3 h-3" /> Đã hoàn thành</span>}
                     {activeLesson.is_preview && !hasFullAccess && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Học thử miễn phí</span>}
                   </div>
@@ -586,14 +599,22 @@ export default function CourseLearnPage() {
 
                 {/* Việc cần làm trong bài */}
                 {steps.length > 0 && (
-                  <section className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 space-y-3">
+                                    <section className="bg-white rounded-3xl border border-slate-200/80 p-4 sm:p-5 space-y-3 shadow-card">
                     <div className="flex items-center justify-between gap-3">
-                      <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2"><ClipboardCheck className="w-4 h-4 text-brand-600" /> Việc cần làm trong bài</h2>
-                      <span className={`text-xs font-bold ${doneSteps === steps.length ? 'text-emerald-600' : 'text-slate-500'}`}>{doneSteps}/{steps.length}</span>
+                      <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand-50 text-brand-600"><ClipboardCheck className="w-4 h-4" /></span>
+                        Việc cần làm trong bài
+                      </h2>
+                      <span className="flex items-center gap-2">
+                        <span className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-slate-100 sm:block">
+                          <span className={`block h-full rounded-full transition-bar duration-[400ms] ${doneSteps === steps.length ? 'bg-emerald-500' : 'bg-brand-500'}`} style={{ width: `${steps.length ? (doneSteps / steps.length) * 100 : 0}%` }} />
+                        </span>
+                        <span className={`text-xs font-bold tabular-nums ${doneSteps === steps.length ? 'text-emerald-600' : 'text-slate-500'}`}>{doneSteps}/{steps.length}</span>
+                      </span>
                     </div>
                     <ol className="space-y-1.5">
                       {steps.map((step) => (
-                        <li key={step.key} className={`flex items-center gap-3 p-2.5 rounded-xl ${step.done ? 'bg-emerald-50/60' : 'bg-slate-50'}`}>
+                                                <li key={step.key} className={`flex items-center gap-3 p-2.5 rounded-xl transition-colors ${step.done ? 'bg-emerald-50/60' : 'bg-slate-50 hover:bg-slate-100/70'}`}>
                           <StatusDot done={step.done} />
                           <span className="min-w-0 flex-1">
                             <span className={`block text-xs font-bold ${step.done ? 'text-emerald-800' : 'text-slate-800'}`}>{step.label}</span>
@@ -630,7 +651,7 @@ export default function CourseLearnPage() {
                 {lessonHasVideo && canManage && <ManagerVideoPreview url={activeLesson.video_url.trim()} title={activeLesson.title} />}
 
                 {/* Nội dung */}
-                <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-8">
+                                <section className="bg-white border border-slate-200/80 rounded-3xl p-5 sm:p-8 shadow-card">
                   <h2 className="text-xs font-bold text-slate-500 mb-4">Nội dung bài học</h2>
                   {activeLesson.content ? (
                     <div className="lesson-rich-body leading-relaxed text-slate-800 text-sm sm:text-base space-y-3" dangerouslySetInnerHTML={{ __html: sanitizeLessonHtml(activeLesson.content) }} />
