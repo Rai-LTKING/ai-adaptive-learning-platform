@@ -9,6 +9,7 @@ import { Badge, btnPrimary, btnSecondary, btnSuccess, Card, CardHeader, formatPo
 import { ProgressRing } from '../ui';
 import { BLOOM_LEVELS, DIFFICULTY_LEVELS, QUESTION_TYPE_LABEL, questionPreviewText, type QuizTaxonomy } from './taxonomy';
 import { quizTypeLabel, type QuizSettings } from './QuizSettingsStep';
+import type { QuestionTag } from './AiBlueprintDialog';
 
 interface Props {
   settings: QuizSettings;
@@ -25,12 +26,14 @@ interface Props {
   quizId: string;
   taxonomy: QuizTaxonomy;
   onTaxonomyChanged: () => void | Promise<void>;
+  onBeforeAiBlueprint: () => Promise<void>;
+  onApplyQuestionTags: (tags: QuestionTag[]) => Promise<void>;
 }
 
 const bloomLabel = new Map<string, string>(BLOOM_LEVELS);
 const difficultyLabel = new Map<string, string>(DIFFICULTY_LEVELS);
 
-export default function QuizReviewStep({ settings, isPublished, reviewIssues, questions, totalPoints, onEditQuestion, onPublish, onSaveVersion, onSaveToBank, publishing, saving, quizId, taxonomy, onTaxonomyChanged }: Props) {
+export default function QuizReviewStep({ settings, isPublished, reviewIssues, questions, totalPoints, onEditQuestion, onPublish, onSaveVersion, onSaveToBank, publishing, saving, quizId, taxonomy, onTaxonomyChanged, onBeforeAiBlueprint, onApplyQuestionTags }: Props) {
   const ready = reviewIssues.length === 0;
   const topicLabel = new Map(taxonomy.topics.map((topic) => [topic.id, topic.code || topic.name || '']));
   const outcomeLabel = new Map(taxonomy.outcomes.map((outcome) => [outcome.id, outcome.code || outcome.name || '']));
@@ -124,7 +127,7 @@ export default function QuizReviewStep({ settings, isPublished, reviewIssues, qu
       <Card className="p-6 space-y-5">
         <CardHeader icon={Grid3x3} tone="violet" title="Ma trận đề" />
         {quizId
-          ? <QuizBlueprintEditor quizId={quizId} questions={questions} taxonomy={taxonomy} onTaxonomyChanged={onTaxonomyChanged} />
+          ? <QuizBlueprintEditor quizId={quizId} questions={questions} taxonomy={taxonomy} onTaxonomyChanged={onTaxonomyChanged} onBeforeAiBlueprint={onBeforeAiBlueprint} onApplyQuestionTags={onApplyQuestionTags} />
           : <p className="text-xs text-slate-500">Cần tiêu đề (từ 3 ký tự) để lưu bản nháp trước.</p>}
       </Card>
     </div>

@@ -1,5 +1,5 @@
 /** Tác vụ sinh nội dung AI (ai-service `/api/ai/generate`, `/api/ai/jobs/:id`). */
-export type AiJobKind = 'SUMMARY' | 'NOTES' | 'QUIZ_DRAFT' | 'FLASHCARD_SET' | 'PRACTICE_SET';
+export type AiJobKind = 'SUMMARY' | 'NOTES' | 'QUIZ_DRAFT' | 'QUIZ_BLUEPRINT' | 'FLASHCARD_SET' | 'PRACTICE_SET';
 export type AiJobStatus = 'QUEUED' | 'RUNNING' | 'READY' | 'FAILED' | 'APPROVED' | 'REJECTED';
 
 export interface AiJob<C = Record<string, any>> {

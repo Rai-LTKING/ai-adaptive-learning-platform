@@ -14,6 +14,7 @@ import { type LessonOption } from './course/LessonPicker';
 import QuizSettingsStep, { type QuizSettings } from './quiz-builder/QuizSettingsStep';
 import QuizQuestionsStep, { type QuestionSource } from './quiz-builder/QuizQuestionsStep';
 import QuizReviewStep from './quiz-builder/QuizReviewStep';
+import type { QuestionTag } from './quiz-builder/AiBlueprintDialog';
 import AiQuestionDialog from './quiz-builder/AiQuestionDialog';
 import { Badge, btnDark, btnPrimary, btnSecondary, formatPoints, Notice } from './quiz-builder/ui';
 import type { QuizTaxonomy } from './quiz-builder/taxonomy';
@@ -189,6 +190,32 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
     setSelectedIndex(Math.max(0, persisted.length - response.data.created));
     setLastSavedAt(new Date()); setSaveState('saved');
     return { created: response.data.created as number, rejected: (response.data.rejected || []) as Array<{ index: number; reason: string }> };
+  };
+
+  /** Trước khi AI đọc quiz (lập ma trận): lưu nếu còn thay đổi chưa lưu, để AI thấy đúng đề đang soạn. */
+  const flushUnsaved = async () => {
+    if (revisionRef.current === lastSavedRevision.current && quizId) return;
+    if (!(await saveDraftRef.current(true))) throw new Error('Chưa lưu được quiz, hãy kiểm tra tiêu đề rồi thử lại.');
+  };
+
+  /** Gắn nhãn AI đề xuất (chủ đề / CLO / Bloom / độ khó) vào câu hỏi rồi lưu. Khớp theo id, nếu id đã đổi (quiz vừa lưu
+   * phiên bản mới) thì theo thứ tự câu. */
+  const applyQuestionTags = async (tags: QuestionTag[]) => {
+    const byId = new Map(tags.map((tag) => [tag.id, tag]));
+    const byNumber = new Map(tags.map((tag) => [tag.number, tag]));
+    setQuestions((current) => {
+      let number = 0;
+      return current.map((question) => {
+        if (!hasQuestionContent(question)) return question;
+        number += 1;
+        const tag = (question.id && byId.get(question.id)) || byNumber.get(number);
+        return tag ? { ...question, topic_id: tag.topic_id, learning_outcome_id: tag.learning_outcome_id, bloom_level: tag.bloom_level, difficulty: tag.difficulty } : question;
+      });
+    });
+    markDirty();
+    // Chờ React vẽ lại để saveDraftRef trỏ tới bản có nhãn mới rồi mới lưu.
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    await saveDraftRef.current(true);
   };
 
   useEffect(() => {
@@ -451,6 +478,8 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
         quizId={quizId}
         taxonomy={taxonomy}
         onTaxonomyChanged={loadTaxonomy}
+        onBeforeAiBlueprint={flushUnsaved}
+        onApplyQuestionTags={applyQuestionTags}
       />}
 
     </div>

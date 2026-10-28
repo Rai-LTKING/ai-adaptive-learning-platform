@@ -1,17 +1,22 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Download, Loader2, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, Loader2, Plus, RefreshCw, Save, Sparkles, Trash2 } from 'lucide-react';
 import { downloadQuizXmlApi, fetchApi } from '../lib/api';
 import { QUESTION_TYPE_OPTIONS, QuestionDraft } from '../lib/quiz-types';
 import { btnDark, btnSecondary, btnSoft, compactFieldClass, Field, formatPoints, iconBtnDanger, Notice, SubHeading } from './quiz-builder/ui';
 import { BLOOM_LEVELS, DIFFICULTY_LEVELS, taxonomyLabel, type QuizTaxonomy } from './quiz-builder/taxonomy';
+import AiBlueprintDialog, { type QuestionTag } from './quiz-builder/AiBlueprintDialog';
 
 interface Props {
   quizId: string;
   questions: QuestionDraft[];
   taxonomy: QuizTaxonomy;
   onTaxonomyChanged: () => void | Promise<void>;
+  /** Lưu bản đang sửa trước khi AI đọc các câu đã lưu của quiz. */
+  onBeforeAiBlueprint?: () => Promise<void>;
+  /** Gắn nhãn AI đề xuất vào câu hỏi trong trình soạn và lưu bản nháp. */
+  onApplyQuestionTags?: (tags: QuestionTag[]) => Promise<void>;
 }
 
 interface BlueprintRow {
@@ -61,7 +66,7 @@ function saveBlob(blob: Blob, filename: string) {
 
 const cellSelect = `${compactFieldClass} min-w-[110px]`;
 
-export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTaxonomyChanged }: Props) {
+export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTaxonomyChanged, onBeforeAiBlueprint, onApplyQuestionTags }: Props) {
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [rows, setRows] = useState<BlueprintRow[]>([emptyRow()]);
@@ -75,6 +80,8 @@ export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTax
   const [topicDraft, setTopicDraft] = useState({ code: '', name: '' });
   const [outcomeDraft, setOutcomeDraft] = useState({ code: '', description: '' });
   const [taxonomyBusy, setTaxonomyBusy] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiPreparing, setAiPreparing] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -181,6 +188,33 @@ export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTax
     }
   };
 
+  const openAiBlueprint = async () => {
+    setAiPreparing(true);
+    setMessage(null);
+    try {
+      await onBeforeAiBlueprint?.();
+      setAiOpen(true);
+    } catch (error: unknown) {
+      setMessage({ tone: 'rose', text: error instanceof Error ? error.message : 'Chưa lưu được quiz.' });
+    } finally {
+      setAiPreparing(false);
+    }
+  };
+
+  const applyAiBlueprint = async (data: { blueprint: any; validation: BlueprintValidation; question_tags: QuestionTag[] }, tagQuestions: boolean) => {
+    setTitle(data.blueprint?.title || '');
+    setNotes(data.blueprint?.notes || '');
+    setRows(data.blueprint?.rows?.length ? data.blueprint.rows : [emptyRow()]);
+    setValidation(data.validation);
+    setMatrixDirty(false);
+    await onTaxonomyChanged();
+    if (tagQuestions && onApplyQuestionTags) {
+      await onApplyQuestionTags(data.question_tags);
+      await recheck();
+    }
+    setMessage({ tone: 'emerald', text: tagQuestions ? 'Đã lưu ma trận AI đề xuất và gắn nhãn cho câu hỏi.' : 'Đã lưu ma trận AI đề xuất.' });
+  };
+
   if (loading) return <div className="py-10 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-brand-600" /></div>;
 
   return (
@@ -203,7 +237,10 @@ export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTax
       </section>
 
       <section className="space-y-3">
-        <SubHeading action={<button type="button" onClick={() => { setRows((current) => [...current, emptyRow()]); setMatrixDirty(true); }} className={btnSoft}><Plus className="w-3.5 h-3.5" /> Thêm dòng</button>}>Ma trận câu hỏi</SubHeading>
+        <SubHeading action={<div className="flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={() => void openAiBlueprint()} disabled={aiPreparing || questions.length === 0} title={questions.length ? 'AI đọc các câu hiện có và đề xuất ma trận' : 'Quiz chưa có câu hỏi'} className={`${btnSoft} bg-violet-50 text-violet-700 hover:bg-violet-100`}>{aiPreparing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />} AI lập từ đề</button>
+          <button type="button" onClick={() => { setRows((current) => [...current, emptyRow()]); setMatrixDirty(true); }} className={btnSoft}><Plus className="w-3.5 h-3.5" /> Thêm dòng</button>
+        </div>}>Ma trận câu hỏi</SubHeading>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Tên ma trận"><input value={title} onChange={(event) => { setTitle(event.target.value); setMatrixDirty(true); }} placeholder="Đề giữa kỳ" className={compactFieldClass} /></Field>
           <Field label="Ghi chú"><input value={notes} onChange={(event) => { setNotes(event.target.value); setMatrixDirty(true); }} placeholder="Không bắt buộc" className={compactFieldClass} /></Field>
@@ -251,6 +288,15 @@ export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTax
           <button type="button" onClick={() => void save()} disabled={saving} className={btnDark}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Lưu ma trận</button>
         </div>
       </div>
+
+      <AiBlueprintDialog
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        quizId={quizId}
+        questionCount={questions.length}
+        existingRows={rows.filter((row) => row.id).length}
+        onApplied={applyAiBlueprint}
+      />
     </div>
   );
 }

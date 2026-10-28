@@ -1,4 +1,4 @@
-"""Danh sách loại nội dung AI sinh được (SUMMARY, NOTES, QUIZ_DRAFT, FLASHCARD_SET, PRACTICE_SET).
+"""Danh sách loại nội dung AI sinh được (SUMMARY, NOTES, QUIZ_DRAFT, QUIZ_BLUEPRINT, FLASHCARD_SET, PRACTICE_SET).
 
 Mỗi loại khai báo ai được yêu cầu / xem, phiên bản prompt (đổi prompt thì đổi `version` để không dùng lại
 cache cũ), cách lấy văn bản nguồn để tính hash và hàm chạy.

@@ -7,9 +7,10 @@ import { prisma } from '../prisma';
 import { validateQuizBlueprint } from '../modules/quiz/blueprint.service';
 import { createQuizXmlSnapshot, renderQuizXml } from '../modules/quiz/quiz-snapshot.service';
 import { parseQuizPackageXml } from '../modules/quiz/quiz-xml.service';
-import { buildLegacyAnswerKey, normalizeOptions, questionInputSchema, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
+import { buildLegacyAnswerKey, normalizeOptions, QUESTION_TYPES, questionInputSchema, toLegacyCorrectAnswer } from '../modules/quiz/question.types';
 import { validateQuestionsForPublish } from '../modules/quiz/quiz-publish.service';
 import { aiDraftInsertSchema, selectAiDraftQuestions } from '../modules/quiz/ai-drafts.service';
+import { aiBlueprintApplySchema, readBlueprintProposal, resolveBlueprintRows, resolveQuestionTags, uniqueCode } from '../modules/quiz/ai-blueprint.service';
 import { createQuizVersionWithClient } from '../modules/quiz/quiz-version.service';
 import { sendServerError } from '../middlewares/server-error';
 
@@ -212,6 +213,71 @@ quizAuthoringRouter.post('/:id/ai-drafts', async (req: AuthenticatedRequest, res
       return rows;
     });
     return res.status(201).json({ success: true, data: { created: created.length, questions: created, rejected: selection.rejected } });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
+    return sendServerError(res, error);
+  }
+});
+
+// Áp dụng ma trận đề AI đề xuất từ các câu đang có (kind QUIZ_BLUEPRINT): tạo chủ đề / CLO mới, lưu ma trận, trả về
+// nhãn từng câu để trình soạn quiz gắn vào câu hỏi.
+quizAuthoringRouter.post('/:id/ai-blueprint', async (req: AuthenticatedRequest, res) => {
+  try {
+    const quiz = await ownedQuiz(req.params.id, req);
+    const courseId = quiz.course_id || quiz.lesson?.course_id;
+    if (!courseId) return res.status(400).json({ success: false, message: 'Quiz chưa gắn với khóa học.' });
+    const { job_id, title } = aiBlueprintApplySchema.parse(req.body);
+    const job = await prisma.aI_Generated_Contents.findUnique({ where: { id: job_id } });
+    if (!job || job.kind !== 'QUIZ_BLUEPRINT' || job.quiz_id !== quiz.id) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy ma trận AI đề xuất cho quiz này.' });
+    }
+    if (!['READY', 'APPROVED'].includes(job.status)) return res.status(409).json({ success: false, message: 'AI chưa lập xong ma trận.' });
+    const proposal = readBlueprintProposal(job.content);
+    if (!proposal) return res.status(422).json({ success: false, message: 'Ma trận AI đề xuất không hợp lệ, hãy cho AI lập lại.' });
+
+    const result = await prisma.$transaction(async (tx) => {
+      const [topics, outcomes] = await Promise.all([
+        tx.course_Question_Topics.findMany({ where: { course_id: courseId }, select: { id: true, code: true, order_index: true } }),
+        tx.course_Learning_Outcomes.findMany({ where: { course_id: courseId }, select: { id: true, code: true } }),
+      ]);
+      const topicIds = new Set(topics.map((topic) => topic.id));
+      const outcomeIds = new Set(outcomes.map((outcome) => outcome.id));
+      const maps = { topics: new Map<string, string>(), outcomes: new Map<string, string>() };
+      const takenTopics = new Set(topics.flatMap((topic) => (topic.code ? [topic.code.toLowerCase()] : [])));
+      const takenOutcomes = new Set(outcomes.map((outcome) => outcome.code.toLowerCase()));
+      let order = topics.reduce((max, topic) => Math.max(max, topic.order_index), -1);
+      for (const topic of proposal.topics) {
+        if (!topic.new) {
+          if (topic.id && topicIds.has(topic.id)) maps.topics.set(topic.key, topic.id);
+          continue;
+        }
+        order += 1;
+        const created = await tx.course_Question_Topics.create({ data: { course_id: courseId, name: topic.name, code: uniqueCode(topic.code, 'C', takenTopics), order_index: order } });
+        maps.topics.set(topic.key, created.id);
+      }
+      for (const outcome of proposal.outcomes) {
+        if (!outcome.new) {
+          if (outcome.id && outcomeIds.has(outcome.id)) maps.outcomes.set(outcome.key, outcome.id);
+          continue;
+        }
+        const created = await tx.course_Learning_Outcomes.create({ data: { course_id: courseId, code: uniqueCode(outcome.code, 'CLO', takenOutcomes), description: outcome.description } });
+        maps.outcomes.set(outcome.key, created.id);
+      }
+      const rows = resolveBlueprintRows(proposal, maps, QUESTION_TYPES);
+      const blueprintTitle = title?.trim() || proposal.title || null;
+      const existing = await tx.quiz_Blueprints.upsert({
+        where: { quiz_id: quiz.id },
+        update: { title: blueprintTitle, version: { increment: 1 } },
+        create: { quiz_id: quiz.id, title: blueprintTitle },
+      });
+      await tx.quiz_Blueprint_Rows.deleteMany({ where: { blueprint_id: existing.id } });
+      await tx.quiz_Blueprint_Rows.createMany({ data: rows.map((row, index) => ({ ...row, blueprint_id: existing.id, order_index: index })) as any });
+      await tx.aI_Generated_Contents.update({ where: { id: job.id }, data: { status: 'APPROVED', approved_by: req.user!.id, approved_at: new Date() } });
+      const blueprint = await tx.quiz_Blueprints.findUnique({ where: { id: existing.id }, include: { rows: { orderBy: { order_index: 'asc' } } } });
+      return { blueprint, questionTags: resolveQuestionTags(proposal, maps) };
+    });
+    const validation = await validateQuizBlueprint(quiz.id);
+    return res.json({ success: true, data: { blueprint: result.blueprint, validation, question_tags: result.questionTags } });
   } catch (error: any) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
     return sendServerError(res, error);

@@ -41,7 +41,7 @@ interface Stats {
 }
 
 const COLORS = ['#7c3aed', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#6366f1', '#14b8a6', '#ec4899'];
-const KIND_LABELS: Record<string, string> = { SUMMARY: 'Tóm tắt', NOTES: 'Ghi chú', QUIZ_DRAFT: 'Câu hỏi quiz', PRACTICE_SET: 'Kho luyện tập', FLASHCARD_SET: 'Bộ thẻ' };
+const KIND_LABELS: Record<string, string> = { SUMMARY: 'Tóm tắt', NOTES: 'Ghi chú', QUIZ_DRAFT: 'Câu hỏi quiz', QUIZ_BLUEPRINT: 'Ma trận đề', PRACTICE_SET: 'Kho luyện tập', FLASHCARD_SET: 'Bộ thẻ' };
 
 /** Mục "Thống kê AI" trong /admin: lượt dùng theo ngày và chức năng, token, lỗi, độ trễ, 👍/👎, hạn mức, bật/tắt AI theo khóa. */
 export default function AiUsageDashboard() {
