@@ -841,7 +841,7 @@ export default function ProfilePage() {
                   </div>
 
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-sm">
+                    <table className="w-full text-left border-collapse text-sm tabular-nums">
                       <thead>
                         <tr className="bg-slate-50 text-slate-600 text-xs font-bold border-b border-slate-100">
                           <th className="py-3.5 px-4">Mã Môn</th>
@@ -1034,7 +1034,7 @@ export default function ProfilePage() {
                   </div>
 
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-sm">
+                    <table className="w-full text-left border-collapse text-sm tabular-nums">
                       <thead>
                         <tr className="bg-slate-50 text-slate-600 text-xs font-bold border-b border-slate-100">
                           <th className="py-3.5 px-4">Lớp / Khóa Học</th>

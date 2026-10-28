@@ -6,6 +6,7 @@ import { CHART, ENGAGEMENT_LEVEL_COLOR } from './chart-theme';
 import { ENGAGEMENT_COMPONENT_LABEL, ENGAGEMENT_LEVEL_LABEL } from '../../lib/analytics-format';
 import type { EngagementComponent, EngagementLevel, RiskFactor, RiskLevel } from '../../lib/analytics-types';
 import { RISK_LABEL, visibleFactors } from '../../lib/risk-format';
+import { nbsp } from '../../lib/text-fit';
 
 export function Card({ title, icon: Icon, action, children, className = '' }: {
   title?: React.ReactNode;
@@ -44,7 +45,7 @@ export function StatTile({ label, value, sub, icon: Icon, live, hint, compact }:
             </span>
           )}
         </p>
-        <p className="text-xl font-bold text-slate-900 leading-tight mt-0.5">{value}</p>
+        <p className="text-xl font-bold text-slate-900 leading-tight mt-0.5 tabular-nums">{typeof value === 'string' ? nbsp(value) : value}</p>
         {sub && <p className="text-xs text-slate-500 mt-0.5 truncate">{sub}</p>}
       </div>
     </div>

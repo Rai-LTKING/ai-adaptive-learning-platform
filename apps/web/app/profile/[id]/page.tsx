@@ -586,7 +586,7 @@ export default function UserPublicProfilePage() {
 
                   {transcript.courses && transcript.courses.length > 0 ? (
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
+                      <table className="w-full text-left text-xs tabular-nums">
                         <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 text-xs">
                           <tr>
                             <th className="py-3 px-3">Môn Học</th>

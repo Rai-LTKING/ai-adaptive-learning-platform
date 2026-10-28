@@ -444,7 +444,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-xs tabular-nums">
               <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200/80 text-xs">
                 <tr>
                   <th className="py-3.5 px-5 min-w-[220px]">Đầu Điểm Thành Phần</th>
@@ -657,7 +657,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
 
         {/* Matrix Table - Horizontal scrollable with Frozen Student Column (Excel style) */}
         <div className="w-full overflow-x-auto relative">
-          <table className="w-full text-left text-xs min-w-[1000px] border-separate border-spacing-0">
+          <table className="w-full text-left text-xs min-w-[1000px] border-separate border-spacing-0 tabular-nums">
             <thead className="bg-slate-50 text-slate-700 font-bold text-xs">
               <tr>
                 {/* Frozen Student Info Header */}
@@ -785,7 +785,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                               title={g?.feedback ? `Nhận xét: ${g.feedback}` : 'Bấm để nhập điểm'}
                             >
                               <span>{hasScore ? g.score : '--'}</span>
-                              <Edit3 className="w-3 h-3 opacity-0 group-hover:opacity-100 text-brand-600 transition-opacity shrink-0" />
+                              <Edit3 className="w-3 h-3 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-brand-600 transition-opacity shrink-0" />
                             </button>
                           </td>
                         );
