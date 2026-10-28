@@ -27,6 +27,7 @@ import LearningPathWidget from '../../components/ai/LearningPathWidget';
 import { CourseCover, CourseProgress, CoverChip, HeroBackdrop, PillTabs, SkeletonCards, SkeletonList, StatCard, cardSurface } from '../../components/ui';
 import { courseLevelLabel } from '@khoaluanlms/ui-semantics';
 import { learningStreak } from '../../lib/learning-streak';
+import { preloadWhenIdle } from '../../lib/idle-preload';
 import { greetingFor, pickResumeCourse } from '../../lib/student-home';
 import UpcomingStrip from '../../components/student/UpcomingStrip';
 import dynamic from 'next/dynamic';
@@ -70,6 +71,9 @@ export default function StudentDashboardPage() {
   const queryClient = useQueryClient();
   const dailyQuery = useMyDaily(user?.role === 'STUDENT' ? user.id : null);
   const streak = learningStreak(dailyQuery.data ?? []);
+
+  // Tab Lịch / Phân tích tải lười: tải sẵn mã khi rảnh để bấm tab là hiện ngay.
+  useEffect(() => preloadWhenIdle([() => import('../../components/CalendarView'), () => import('../../components/analytics/StudentAnalyticsView')]), []);
 
   // Route Guard
   useEffect(() => {

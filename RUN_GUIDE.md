@@ -161,6 +161,12 @@ npm run dev:web
 ```
 Không bắt buộc: `npm run dev:code-worker` (chấm câu hỏi lập trình trong Docker, chuẩn bị bằng `npm run setup:code-worker`).
 
+**Tốc độ chuyển trang của web**
+
+- Ở chế độ dev, Next.js chỉ biên dịch một trang khi trang đó được mở lần đầu, mất 1–7 giây mỗi trang.
+- `npm run dev:web` tự "làm nóng": sau khi server lên, nó mở trước mọi trang chính (khoảng 1 phút, chạy nền). Xong bước này chuyển trang chỉ còn khoảng 0,1–0,2 giây. Muốn bỏ bước làm nóng thì dùng `npm run dev:web:cold`.
+- Khi demo hoặc dùng thật, chạy bản production: `npm run preview:web` (build rồi chạy ở cổng 3000). Mọi trang phản hồi trong 10–40ms và link được tải trước. Lệnh này không tự cập nhật khi sửa code.
+
 Kiểm tra:
 
 | Service | Địa chỉ kiểm tra |

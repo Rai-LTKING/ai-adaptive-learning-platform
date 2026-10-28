@@ -13,6 +13,7 @@ import { fetchApi } from '../../../lib/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { courseQuery, enrollStatusQuery, qk } from '../../../lib/queries';
 import { notify } from '../../../lib/notify';
+import { preloadWhenIdle } from '../../../lib/idle-preload';
 import { quizOverviewHref, type CourseQuizAvailability } from '../../../lib/course-quiz-status';
 import {
   formatDateTime,
@@ -82,6 +83,8 @@ export default function CourseDetailPage() {
   const searchParams = useSearchParams();
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  // Tab Lịch / Sổ điểm tải lười: tải sẵn mã khi rảnh để bấm tab là hiện ngay.
+  useEffect(() => preloadWhenIdle([() => import('../../../components/CalendarView'), () => import('../../../components/GradebookView')]), []);
   const { showAlert, showConfirm } = useModal();
   const courseId = params?.id as string;
 
