@@ -10,6 +10,7 @@
  * Demo / dùng thật: `npm run preview:web` (bản production, chuyển trang ~10–40ms).
  */
 import { spawn } from 'node:child_process';
+import net from 'node:net';
 
 const PORT = Number(process.env.PORT || 3000);
 const BASE = `http://localhost:${PORT}`;
@@ -37,6 +38,26 @@ const ROUTES = [
   '/first-login-setup',
   '/already-logged-in',
 ];
+
+/** Cổng đã có tiến trình khác giữ (thường là một dev server cũ chưa tắt) thì báo rõ thay vì để Next in stack trace. */
+async function portInUse(port) {
+  return new Promise((resolve) => {
+    const probe = net.createServer();
+    probe.once('error', (error) => resolve(error.code === 'EADDRINUSE'));
+    probe.once('listening', () => probe.close(() => resolve(false)));
+    probe.listen(port);
+  });
+}
+
+if (await portInUse(PORT)) {
+  console.error(
+    `\nCổng ${PORT} đang bị một tiến trình khác dùng (thường là dev server cũ chưa tắt).\n` +
+      `  Xem tiến trình:  netstat -ano | findstr :${PORT}\n` +
+      `  Tắt tiến trình:  taskkill /PID <PID> /T /F\n` +
+      `Sau đó chạy lại npm run dev:web.\n`,
+  );
+  process.exit(1);
+}
 
 const child = spawn('npm', ['run', 'dev', '--workspace=apps/web'], { stdio: 'inherit', shell: true });
 const stop = () => {
