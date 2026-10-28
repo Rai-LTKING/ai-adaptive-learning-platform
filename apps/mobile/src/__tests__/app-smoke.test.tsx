@@ -67,8 +67,8 @@ describe('Expo Router app (mock mode)', () => {
   it('starts as an admin with overview, moderation and AI usage', async () => {
     await boot(mockAdmin);
     expect(await screen.findByText('Sức khỏe dịch vụ', {}, { timeout: 20_000 })).toBeTruthy();
-    expect(await screen.findByText('Hoạt động học tập 14 ngày', {}, { timeout: 20_000 })).toBeTruthy();
-    await visit('/(admin)/(tabs)/users', 'Thêm SV');
+    expect(await screen.findByText('Thao tác quản trị', {}, { timeout: 20_000 })).toBeTruthy();
+    await visit('/(admin)/(tabs)/users', 'Quản trị người dùng');
     await visit('/manage/user/u-sv-6', 'LÝ DO KHÓA');
     await visit('/(admin)/(tabs)/ai-usage', 'Hạn mức mỗi người / ngày');
     await visit('/(admin)/(tabs)/catalog', 'Thêm danh mục');

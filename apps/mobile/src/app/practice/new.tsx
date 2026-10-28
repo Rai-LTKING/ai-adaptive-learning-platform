@@ -42,7 +42,7 @@ export default function NewPracticeScreen() {
     <Screen
       back
       title="Luyện tập thích ứng"
-      subtitle="Không tính điểm"
+      subtitle="Củng cố chủ đề còn yếu"
       footer={
         <StickyFooter>
           <View className="flex-1">
@@ -56,7 +56,7 @@ export default function NewPracticeScreen() {
           <AppCard className="flex-row items-center gap-3 border-cyan bg-cyan-soft" accessibilityLiveRegion="polite">
             <ActivityIndicator color={colors.cyan} />
             <AppText variant="body" tone="fg2" className="flex-1">
-              AI đang soạn câu hỏi cho {generating}…
+              AI đang soạn thêm câu hỏi cho {generating}… Phiên sẽ tự mở khi xong.
             </AppText>
           </AppCard>
         ) : null}
@@ -107,6 +107,9 @@ export default function NewPracticeScreen() {
             </View>
           )}
         </QueryView>
+        <AppText variant="caption" tone="muted">
+          Không tính vào điểm, chỉ cập nhật mức thành thạo.
+        </AppText>
       </View>
     </Screen>
   );

@@ -42,7 +42,7 @@ export default function RiskTab() {
         <SearchBar value={q} onChangeText={setQ} placeholder="Tên hoặc MSSV" label="Tìm sinh viên" />
       </View>
       {!courseId && !courses.isPending ? (
-        <EmptyState icon={Users} title="Chưa có khóa đang mở" body="Chỉ tính cho khóa đã xuất bản." />
+        <EmptyState icon={Users} title="Chưa có khóa đang mở" body="Chỉ số nguy cơ được tính cho các khóa đã xuất bản." />
       ) : (
         <QueryView query={students} empty={{ icon: Users, title: 'Khóa chưa có sinh viên', body: 'Thêm học viên trong trình quản lý khóa học.' }}>
           {() => (
@@ -53,10 +53,10 @@ export default function RiskTab() {
               refreshControl={<RefreshControl refreshing={students.isRefetching} onRefresh={() => void students.refetch()} tintColor={colors.primary} />}
               ListHeaderComponent={
                 <AppText variant="caption" tone="muted">
-                  Mức nguy cơ do mô hình AI ước tính mỗi đêm. Sinh viên không thấy mức này — chỉ nhận lời nhắc mang tính hỗ trợ.
+                  AI ước tính mỗi đêm; sinh viên không thấy mức này.
                 </AppText>
               }
-              ListEmptyComponent={<EmptyState compact icon={ShieldCheck} tone="success" title="Không có sinh viên ở mức này" body="Chọn mức khác." />}
+              ListEmptyComponent={<EmptyState compact icon={ShieldCheck} tone="success" title="Không có sinh viên ở mức này" body="Chọn mức khác hoặc xem tất cả." />}
               renderItem={({ item }) => <RiskStudentCard row={item} onPress={() => router.push(`/manage/risk/${courseId}/${item.student.id}`)} />}
             />
           )}

@@ -69,7 +69,7 @@ export default function SpeedGraderScreen() {
         if (next != null) {
           setFilter('pending');
           setStudentId(all[next].student.id);
-        } else toast('Đã chấm hết bài chờ chấm', 'info');
+        } else toast('Đã chấm hết bài chờ chấm 🎉', 'info');
       }
     },
     onError: (e) => toast(errorMessage(e), 'error'),

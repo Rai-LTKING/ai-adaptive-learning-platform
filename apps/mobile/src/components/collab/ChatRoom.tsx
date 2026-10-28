@@ -93,7 +93,7 @@ const Bubble = memo(function Bubble({ row, myId, onLongPress, onRetry, onOpenFil
           <View className="flex-row items-center justify-end gap-1">
             {m.is_pinned ? <Pin size={11} color={mine ? colors.onPrimary : colors.warning} /> : null}
             {m.local_status === 'sending' ? <Clock size={11} color={mine ? colors.onPrimary : colors.muted} /> : null}
-            <AppText variant="caption" tone={mine && !m.is_deleted ? 'onPrimary' : 'muted'} style={{ fontSize: 12, lineHeight: 16, opacity: 0.85 }}>
+            <AppText variant="caption" tone={mine && !m.is_deleted ? 'onPrimary' : 'muted'} style={{ fontSize: 10, lineHeight: 13, opacity: 0.85 }}>
               {formatTime(m.sent_at)}
             </AppText>
           </View>

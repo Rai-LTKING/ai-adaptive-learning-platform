@@ -93,7 +93,7 @@ export default function StudentRiskScreen() {
                 ) : null}
               </AppCard>
 
-              <Section title="Hành động" subtitle="Ghi nhận can thiệp" icon={BellRing}>
+              <Section title="Hành động" subtitle="Ghi nhận can thiệp hoặc liên hệ sinh viên" icon={BellRing}>
                 <View className="flex-row flex-wrap justify-between gap-y-2">
                   {(Object.keys(INTERVENTION_META) as InterventionAction[]).map((a) => {
                     const Icon = ACTION_ICON[a];
@@ -110,7 +110,7 @@ export default function StudentRiskScreen() {
                 <AppButton label="Nhắn tin trực tiếp" icon={MessageCircle} variant="secondary" fullWidth loading={chat.isPending} onPress={() => chat.mutate()} />
               </Section>
 
-              <Section title="Diễn biến nguy cơ bỏ học" subtitle="Xác suất bỏ học" icon={TrendingUp} tone="danger">
+              <Section title="Diễn biến nguy cơ bỏ học" subtitle="Xác suất bỏ học theo từng lần dự đoán" icon={TrendingUp} tone="danger">
                 {detail.isPending ? (
                   <Skeleton height={120} radius={12} />
                 ) : (detail.data?.history ?? []).length < 2 ? (
@@ -122,13 +122,13 @@ export default function StudentRiskScreen() {
                 )}
               </Section>
 
-              <Section title="Nhật ký can thiệp" subtitle="Nhắc, liên hệ, ghi chú" icon={NotebookPen} tone="cyan" flush>
+              <Section title="Nhật ký can thiệp" subtitle="Các lần nhắc, liên hệ và ghi chú" icon={NotebookPen} tone="cyan" flush>
                 {detail.isPending ? (
                   <View className="p-4">
                     <Skeleton height={60} radius={12} />
                   </View>
                 ) : (detail.data?.interventions ?? []).length === 0 ? (
-                  <EmptyState compact icon={NotebookPen} title="Chưa có can thiệp" body="Chưa có can thiệp." />
+                  <EmptyState compact icon={NotebookPen} title="Chưa có can thiệp" body="Các lần nhắc, liên hệ, ghi chú sẽ lưu ở đây." />
                 ) : (
                   (detail.data?.interventions ?? []).map((iv, i) => (
                     <View key={iv.id}>

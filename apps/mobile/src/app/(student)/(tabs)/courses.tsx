@@ -103,9 +103,9 @@ export default function CoursesTab() {
           renderItem={({ item }) => <CourseListCard course={item.course} progress={item.progress_percentage} onPress={() => router.push(`/course/${item.course_id}`)} />}
           ListEmptyComponent={
             mineFilter === 'completed' ? (
-              <EmptyState icon={BookOpen} title="Chưa hoàn thành khóa nào" body="Khóa đạt 100% sẽ ở đây." compact />
+              <EmptyState icon={BookOpen} title="Chưa hoàn thành khóa nào" body="Khi đạt 100% tiến độ, khóa học sẽ chuyển vào đây." compact />
             ) : (
-              <EmptyState icon={Compass} title="Chưa có khóa đang học" body="Ghi danh một khóa để bắt đầu." actionLabel="Khám phá khóa học" onAction={() => setView('explore')} />
+              <EmptyState icon={Compass} title="Chưa có khóa đang học" body="Khám phá danh mục để ghi danh môn học đầu tiên." actionLabel="Khám phá khóa học" onAction={() => setView('explore')} />
             )
           }
         />
@@ -125,9 +125,9 @@ export default function CoursesTab() {
           )}
           ListEmptyComponent={
             hasFilters ? (
-              <EmptyState icon={SearchX} title="Không tìm thấy khóa học" body="Thử từ khóa khác." actionLabel="Xóa bộ lọc" onAction={clearFilters} />
+              <EmptyState icon={SearchX} title="Không tìm thấy khóa học" body="Thử từ khóa khác hoặc bỏ bớt bộ lọc." actionLabel="Xóa bộ lọc" onAction={clearFilters} />
             ) : (
-              <EmptyState icon={Compass} title="Chưa có khóa học công khai" body="Chưa có khóa mới." />
+              <EmptyState icon={Compass} title="Chưa có khóa học công khai" body="Danh mục sẽ được cập nhật khi giảng viên xuất bản khóa mới." />
             )
           }
         />

@@ -42,7 +42,10 @@ export default function AdminUsersScreen() {
   const header = (
     <View className="gap-4">
       <PageIntro
-        title="Người dùng"
+        badge="Admin Management Console"
+        badgeIcon={ShieldCheck}
+        title="Quản trị người dùng"
+        subtitle="Quản lý sinh viên theo mã số, import danh sách, phê duyệt giảng viên và kiểm soát bảo mật."
         actions={
           <>
             <AppButton label="Thêm SV" icon={GraduationCap} size="sm" variant="soft" onPress={() => setSheet('student')} />

@@ -101,7 +101,7 @@ export function CollabHome({ back }: { back?: boolean }) {
             q ? (
               <EmptyState icon={MessagesSquare} title="Không tìm thấy" body={`Không có cuộc trò chuyện khớp "${q}".`} compact />
             ) : (
-              <EmptyState icon={MessagesSquare} title="Chưa có cuộc trò chuyện" body="Bấm + để nhắn tin." actionLabel="Bắt đầu trò chuyện" onAction={() => setComposeOpen(true)} />
+              <EmptyState icon={MessagesSquare} title="Chưa có cuộc trò chuyện" body="Nhắn tin cho bạn học hoặc giảng viên để trao đổi bài." actionLabel="Bắt đầu trò chuyện" onAction={() => setComposeOpen(true)} />
             )
           }
           renderItem={({ item }) => {
@@ -146,7 +146,7 @@ export function CollabHome({ back }: { back?: boolean }) {
           keyExtractor={(w) => w.id}
           contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 12 }}
           refreshControl={<RefreshControl refreshing={workspaces.isRefetching} onRefresh={() => void workspaces.refetch()} tintColor={colors.primary} />}
-          ListEmptyComponent={<EmptyState icon={Users} title="Chưa tham gia nhóm nào" body="Nhóm lớp tự tạo khi ghi danh." />}
+          ListEmptyComponent={<EmptyState icon={Users} title="Chưa tham gia nhóm nào" body="Nhóm lớp được tạo tự động khi bạn ghi danh; nhóm đồ án do giảng viên hoặc trưởng nhóm mời." />}
           renderItem={({ item }) => {
             const progress = taskProgress(item.tasks ?? []);
             return (
@@ -196,7 +196,7 @@ export function CollabHome({ back }: { back?: boolean }) {
             <Divider inset={68} />
             <ListItem icon={BellOff} title={menu.is_muted ? 'Bật lại thông báo' : 'Tắt thông báo'} onPress={() => runMenu('mute')} />
             <Divider inset={68} />
-            <ListItem icon={EyeOff} title="Ẩn cuộc trò chuyện" subtitle="Hiện lại khi có tin mới" destructive onPress={() => runMenu('hide')} />
+            <ListItem icon={EyeOff} title="Ẩn cuộc trò chuyện" subtitle="Tin nhắn mới sẽ làm hiện lại" destructive onPress={() => runMenu('hide')} />
           </View>
         ) : null}
       </BottomSheet>
@@ -260,7 +260,7 @@ function NewChatSheet({ visible, onClose }: { visible: boolean; onClose: () => v
         ) : users.isError ? (
           <ErrorState compact message={errorMessage(users.error)} onRetry={() => void users.refetch()} />
         ) : (users.data ?? []).length === 0 ? (
-          <EmptyState compact icon={Users} title="Không tìm thấy người dùng" body="Thử tên hoặc mã khác." />
+          <EmptyState compact icon={Users} title="Không tìm thấy người dùng" body="Kiểm tra lại tên hoặc mã số." />
         ) : (
           <View className="rounded-card border border-border bg-surface">
             {(users.data ?? []).map((u, i) => {

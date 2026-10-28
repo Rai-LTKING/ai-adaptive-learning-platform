@@ -92,7 +92,7 @@ function PracticeSessionScreenBody() {
                     ) : null}
                     {q.explanation ? (
                       <AppText variant="body" tone="fg2">
-                        {q.explanation}
+                        💡 {q.explanation}
                       </AppText>
                     ) : null}
                     <AppButton label="Báo câu hỏi sai" icon={Flag} variant="ghost" size="sm" onPress={() => report.mutate(q.id)} />
