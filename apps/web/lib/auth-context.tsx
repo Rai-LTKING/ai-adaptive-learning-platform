@@ -157,8 +157,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setMounted(true);
+    // F5: hiện ngay hồ sơ đã lưu (nếu còn token) để header/trang không nháy về trạng thái "chưa đăng nhập",
+    // rồi xác thực lại ở nền — token sai/hết hạn thì refreshUser vẫn đăng xuất như trước.
+    try {
+      const savedToken = localStorage.getItem('lms_token');
+      const cached = localStorage.getItem('lms_user');
+      if (savedToken && cached) {
+        setUser(JSON.parse(cached));
+        setToken(savedToken);
+        setIsLoading(false);
+      }
+    } catch {
+      /* bản lưu hỏng hoặc bộ nhớ bị chặn: chờ xác thực như bình thường */
+    }
     refreshUser();
   }, []);
+
+  // Giữ bản hồ sơ gần nhất cho lần tải trang sau (xóa khi đăng xuất).
+  useEffect(() => {
+    if (!mounted) return;
+    try {
+      if (user) localStorage.setItem('lms_user', JSON.stringify(user));
+    } catch {
+      /* bộ nhớ đầy/bị chặn: bỏ qua, lần sau chỉ chậm hơn một chút */
+    }
+  }, [user, mounted]);
 
   useEffect(() => {
     const onLockedEvent = (e: any) => {

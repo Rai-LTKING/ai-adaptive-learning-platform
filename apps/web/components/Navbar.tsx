@@ -240,6 +240,14 @@ export default function Navbar() {
               )}
               </div>
             </div>
+          ) : isLoading ? (
+            /* Đang xác thực phiên: giữ chỗ khu tài khoản thay vì hiện nút "Đăng nhập" rồi nhảy */
+            <div aria-hidden className="flex items-center gap-2 md:pl-2 md:border-l border-slate-200">
+              <span className="h-9 w-9 animate-pulse rounded-xl bg-slate-100" />
+              <span className="h-9 w-9 animate-pulse rounded-xl bg-slate-100" />
+              <span className="h-9 w-9 animate-pulse rounded-full bg-slate-200" />
+              <span className="hidden lg:block h-8 w-28 animate-pulse rounded-lg bg-slate-100" />
+            </div>
           ) : (
             <div className="hidden sm:flex items-center gap-2">
               <Link
