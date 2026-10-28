@@ -447,11 +447,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       sessionStorage.removeItem('lms_temp_user');
       sessionStorage.clear();
     }
+    if (redirectUrl !== false && typeof window !== 'undefined') {
+      // Chuyển trang bằng tải lại toàn bộ: giữ nguyên user trong state cho tới khi trang cũ đóng, nếu không các trang
+      // có kiểm tra quyền (admin, giảng viên...) kịp vẽ lại màn "không có quyền truy cập" trước khi rời đi.
+      window.location.href = redirectUrl || '/';
+      return;
+    }
     setUser(null);
     setToken(null);
-    if (redirectUrl !== false && typeof window !== 'undefined') {
-      window.location.href = redirectUrl || '/';
-    }
   };
 
   return (
