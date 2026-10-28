@@ -20,12 +20,15 @@ import {
   Award,
   Calendar as CalendarIcon,
   Flame,
+  PlayCircle,
 } from 'lucide-react';
 import CourseSearchBox from '../../components/ai/CourseSearchBox';
 import LearningPathWidget from '../../components/ai/LearningPathWidget';
 import { CourseCover, CourseProgress, CoverChip, HeroBackdrop, PillTabs, SkeletonCards, SkeletonList, StatCard, cardSurface } from '../../components/ui';
 import { courseLevelLabel } from '@khoaluanlms/ui-semantics';
 import { learningStreak } from '../../lib/learning-streak';
+import { greetingFor, pickResumeCourse } from '../../lib/student-home';
+import UpcomingStrip from '../../components/student/UpcomingStrip';
 import dynamic from 'next/dynamic';
 
 // Tab Lịch và Phân tích (biểu đồ) chỉ tải khi mở.
@@ -97,6 +100,7 @@ export default function StudentDashboardPage() {
 
   const completedCount = enrollments.filter((e) => e.progress_percentage >= 100 || e.status === 'COMPLETED').length;
   const inProgressCount = enrollments.length - completedCount;
+    const resume = pickResumeCourse(enrollments);
   const avgProgress = enrollments.length
     ? Math.round(enrollments.reduce((acc, e) => acc + (e.progress_percentage || 0), 0) / enrollments.length)
     : 0;
@@ -129,23 +133,44 @@ export default function StudentDashboardPage() {
                   </span>
                 )}
               </div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                Xin chào, {user?.full_name}! 👋
-              </h1>
+                            <p className="text-sm font-semibold text-indigo-200">{greetingFor()} 👋</p>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{user?.full_name}</h1>
               <p className="truncate text-xs sm:text-sm text-indigo-200 mt-0.5">
-                {user?.email ? user.email : 'Tài khoản Sinh viên chính thức'} • Chúc bạn có một ngày học tập hiệu quả!
+                {inProgressCount > 0 ? `Bạn đang theo ${inProgressCount} khóa — tiếp tục giữ nhịp nhé!` : 'Chúc bạn có một ngày học tập hiệu quả!'}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+                    {/* Học tiếp: khóa chưa xong được mở gần nhất, vào thẳng bài đang học */}
+          {resume ? (
             <Link
-              href="/profile"
-              className="whitespace-nowrap px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/20 backdrop-blur-md transition-ui hover:-translate-y-0.5 flex items-center gap-1.5"
+              href={`/courses/${resume.course.id}/learn`}
+              onMouseEnter={() => prefetchCourse(queryClient, resume.course.id)}
+              className="group flex w-full max-w-md items-center gap-4 rounded-2xl border border-white/15 bg-white/10 p-3 pr-4 backdrop-blur-md transition-ui duration-200 hover:-translate-y-0.5 hover:bg-white/15 animate-fade-up [animation-delay:80ms] md:w-[26rem]"
             >
-              <User className="w-4 h-4" />
-              Hồ Sơ Cá Nhân
+              <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-white/10">
+                {resume.course.thumbnail_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={resume.course.thumbnail_url} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]" />
+                ) : (
+                  <BookOpen className="absolute inset-0 m-auto h-7 w-7 text-white/70" />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold uppercase tracking-wide text-amber-300">Học tiếp</p>
+                <p className="truncate text-sm font-bold text-white">{resume.course.title}</p>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15">
+                    <div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-amber-400" style={{ width: `${Math.round(resume.progress_percentage || 0)}%` }} />
+                  </div>
+                  <span className="shrink-0 text-xs font-bold text-white tabular-nums">{Math.round(resume.progress_percentage || 0)}%</span>
+                </div>
+              </div>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-brand-700 shadow-lg transition-transform group-hover:translate-x-0.5">
+                <PlayCircle className="h-5 w-5" />
+              </span>
             </Link>
+          ) : (
             <Link
               href="/"
               className="whitespace-nowrap px-4 py-2.5 rounded-xl bg-white text-brand-700 hover:bg-indigo-50 text-xs font-bold shadow-lg shadow-indigo-950/20 transition-ui hover:-translate-y-0.5 flex items-center gap-1.5"
@@ -153,7 +178,7 @@ export default function StudentDashboardPage() {
               <BookOpen className="w-4 h-4" />
               Khám Phá Khóa Học
             </Link>
-          </div>
+          )}
         </div>
       </div>
 
@@ -165,6 +190,8 @@ export default function StudentDashboardPage() {
           <StatCard icon={CheckCircle2} tone="success" label="Hoàn Thành" value={completedCount} />
           <StatCard icon={TrendingUp} tone="violet" label="Tiến Độ Trung Bình" value={avgProgress} unit="%" />
         </div>
+
+                {user ? <UpcomingStrip userId={user.id} /> : null}
 
         {/* Lộ trình gợi ý của Adaptive Engine (cập nhật realtime) */}
         <div className="mb-8">

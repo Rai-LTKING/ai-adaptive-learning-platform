@@ -107,3 +107,31 @@ export function prefetchCourse(client: QueryClient, courseId: string) {
   void client.prefetchQuery(courseQuery(courseId));
   void client.prefetchQuery(enrollStatusQuery(courseId));
 }
+
+export interface UpcomingEvent {
+  id: string;
+  course_id: string;
+  course_title?: string;
+  title: string;
+  event_type: string;
+  start_time: string;
+  assignment_id?: string | null;
+  quiz_id?: string | null;
+  metadata?: { is_submitted?: boolean; submission_status?: string; attempts_count?: number } | null;
+}
+
+/** Sự kiện lịch tháng này + tháng sau của người dùng (đủ cho "Sắp đến hạn" 14 ngày, kể cả khi sắp sang tháng). */
+export function useCalendarWindow(userId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['upcoming', userId ?? ''] as const,
+    enabled: Boolean(userId),
+    queryFn: async () => {
+      const now = new Date();
+      const months = [0, 1].map((offset) => new Date(now.getFullYear(), now.getMonth() + offset, 1));
+      const pages = await Promise.all(
+        months.map((m) => getData<{ events: UpcomingEvent[] }>(`/calendar/events?month=${m.getMonth() + 1}&year=${m.getFullYear()}`).then((d) => d.events ?? []).catch(() => [] as UpcomingEvent[])),
+      );
+      return pages.flat();
+    },
+  });
+}

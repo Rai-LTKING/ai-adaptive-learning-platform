@@ -15,6 +15,7 @@ const STALE_BY_ROOT: Record<string, number> = {
   course: 1 * MINUTE,
   'enroll-status': 30 * SECOND,
   lesson: 30 * SECOND,
+  upcoming: 1 * MINUTE,
   'admin-users': 1 * MINUTE,
   profile: 2 * MINUTE,
   transcript: 2 * MINUTE,
