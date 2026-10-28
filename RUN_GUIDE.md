@@ -12,7 +12,8 @@
 
 | Thành phần | Công nghệ | Cổng | Lệnh chạy | Vai trò |
 | :-- | :-- | --: | :-- | :-- |
-| `apps/web` | Next.js 14, React, Tailwind | 3000 | `npm run dev:web` | Giao diện cho sinh viên, giảng viên, admin |
+| `apps/web` | Next.js 14, React, Tailwind, TanStack Query | 3000 | `npm run dev:web` | Giao diện cho sinh viên, giảng viên, admin |
+| `apps/mobile` | Expo (React Native), React Query | 8081 | `npx expo start` (trong `apps/mobile`) | App điện thoại cho 3 vai trò, chạy trên Expo Go |
 | `services/lms-api` | Express, Prisma | 4000 | `npm run dev:api` | Tài khoản, khóa học, bài học, quiz, bài tập, điểm, thông báo |
 | `services/collab-service` | Socket.IO, Redis | 5002 | `npm run dev:collab` | Realtime: chat, workspace, Kanban, thông báo, đẩy sự kiện tới trình duyệt |
 | `services/analytics-service` | Express, RabbitMQ consumer | 5003 | `npm run dev:analytics` | Thu thập sự kiện học tập, Engagement Score, dashboard, can thiệp |
@@ -77,6 +78,16 @@ Bắt buộc sửa các dòng sau (các dòng còn lại để mặc định là
 | `ADMIN_SECRET_KEY` | Mã bí mật khi đăng ký tài khoản admin |
 
 Không bắt buộc: `SMTP_*` (gửi OTP quên mật khẩu qua email), `CLOUDINARY_*` (tải ảnh/video, xuất XML quiz).
+
+Các biến bảo mật mới (để trống là chạy được ở máy cá nhân):
+
+| Biến | Mặc định | Ý nghĩa |
+| :-- | :-- | :-- |
+| `CORS_ORIGINS` | trống | Danh sách domain web được gọi API, cách nhau dấu phẩy (vd. `https://lms.example.edu.vn`). Trống thì chỉ cho `localhost` và IP mạng nội bộ (192.168.x, 10.x…) — **bắt buộc điền khi triển khai thật** |
+| `JWT_EXPIRES_IN` / `JWT_REFRESH_EXPIRES_IN` | `1h` / `7d` | Thời hạn access / refresh token. Web và mobile tự gia hạn phiên; đặt lại mật khẩu, khóa tài khoản hay đổi vai trò sẽ thu hồi mọi phiên cũ |
+| `ALLOW_SEED` | trống | `db:seed` từ chối chạy khi `NODE_ENV=production`; đặt `1` nếu thật sự muốn seed máy demo mới |
+
+Web (`apps/web/.env.local`): `NEXT_PUBLIC_DEMO=1` để hiện menu "Tài khoản demo" trên trang đăng nhập ở bản build (`next start`). Ở `npm run dev:web` menu luôn hiện.
 Tạo chuỗi ngẫu nhiên: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 **Không commit file `.env`** (đã có trong `.gitignore`).
 
@@ -88,11 +99,36 @@ docker ps        # phải thấy lms_postgres, lms_redis, lms_rabbitmq, lms_qdra
 
 ### Bước 4. Tạo bảng và dữ liệu nền
 ```bash
-npm run db:generate     # sinh Prisma Client
-npm run db:push         # tạo / cập nhật bảng theo packages/database/prisma/schema.prisma
-npm run db:seed         # tài khoản admin, giảng viên, sinh viên mẫu, 3 khóa học, workspace demo
+npm run db:generate        # sinh Prisma Client
+npm run db:migrate:deploy  # tạo / cập nhật bảng bằng các migration trong packages/database/prisma/migrations
+npm run db:seed            # tài khoản admin, giảng viên, sinh viên mẫu, 3 khóa học, workspace demo
 ```
 > `db:seed` **xóa toàn bộ dữ liệu cũ** rồi tạo lại. Chỉ chạy khi muốn làm mới cơ sở dữ liệu.
+
+Cấu trúc bảng giờ quản lý bằng **migration**, không dùng `db:push` nữa:
+
+- **Database mới (trống)**: chỉ cần `npm run db:migrate:deploy` như trên.
+- **Database cũ tạo bằng `db:push`** (đã có bảng và dữ liệu): làm **một lần** các bước dưới, sau đó mỗi lần cập nhật code chỉ cần `npm run db:migrate:deploy`.
+
+```powershell
+# 1. Sao lưu (PostgreSQL chạy trong Docker nên gọi pg_dump qua docker exec)
+$f = "lms_db_backup_$(Get-Date -Format 'yyyyMMdd').dump"
+docker exec lms_postgres pg_dump -U postgres -d lms_db -Fc -f /tmp/$f
+docker cp lms_postgres:/tmp/$f .\$f
+
+# 2. Đánh dấu các migration mà database đã có sẵn (chỉ ghi sổ, không chạy SQL)
+npx prisma migrate status --schema=packages/database/prisma/schema.prisma
+npx prisma migrate resolve --applied 0_init --schema=packages/database/prisma/schema.prisma
+npx prisma migrate resolve --applied 202610280003_sync_db_push_changes --schema=packages/database/prisma/schema.prisma
+
+# 3. Chạy phần còn thiếu rồi kiểm tra database khớp schema (drift = 0)
+npm run db:migrate:deploy
+npm run db:drift
+```
+
+Khôi phục bản sao lưu nếu cần: `docker cp .\<file>.dump lms_postgres:/tmp/r.dump` rồi
+`docker exec lms_postgres pg_restore -U postgres -d lms_db --clean /tmp/r.dump`. Chi tiết: [`docs/db/MIGRATIONS.md`](./docs/db/MIGRATIONS.md).
+Đổi schema: sửa `schema.prisma` rồi thêm migration SQL mới trong `packages/database/prisma/migrations` (không dùng `db:push`).
 
 ### Bước 5. Cài ai-service (Python)
 ```bash
@@ -137,6 +173,21 @@ Kiểm tra:
 | RabbitMQ | http://localhost:15672 (guest / guest) |
 | Qdrant | http://localhost:6333/dashboard |
 
+### Bước 6b. Chạy app mobile (Expo Go)
+```powershell
+cd apps/mobile
+Copy-Item .env.example .env   # rồi sửa như bảng dưới
+npx expo start                # quét mã QR bằng Expo Go; điện thoại và máy tính cùng mạng Wi-Fi
+```
+
+| Biến (`apps/mobile/.env`) | Điền gì |
+| :-- | :-- |
+| `EXPO_PUBLIC_USE_MOCK` | `1` = dữ liệu giả, xem giao diện không cần backend; `0` = dùng backend thật |
+| `EXPO_PUBLIC_API_URL` … `EXPO_PUBLIC_AI_URL` | Thay `192.168.1.10` bằng IP LAN của máy tính (`ipconfig`); máy ảo Android dùng `10.0.2.2` |
+
+Đổi `.env` xong phải tắt và chạy lại `npx expo start -c`. Không để khóa bí mật trong file này (giá trị được đóng gói vào app).
+Web và mobile dùng chung nhãn, màu, icon trạng thái từ `packages/ui-semantics` (lịch, bài tập, quiz, nguy cơ, vai trò, Kanban, thông báo).
+
 ### Bước 7. Nạp dữ liệu mẫu cho học kỳ (nên chạy khi các service đã bật)
 ```bash
 npm run seed:sample
@@ -149,7 +200,11 @@ Nếu chưa chạy, bật service rồi bấm "Tính lại" trong tab Phân tíc
 
 ## 4. Tài khoản đăng nhập
 
-Sinh viên đăng nhập bằng **MSSV hoặc email**. Trang đăng nhập có nút "Điền mẫu" cho các tài khoản đầu bảng.
+Đăng nhập bằng **một ô "Email hoặc mã số"** (sinh viên dùng MSSV hoặc email). Menu "Tài khoản demo" trên trang đăng nhập điền sẵn các tài khoản đầu bảng (chỉ hiện ở bản dev hoặc khi `NEXT_PUBLIC_DEMO=1`).
+
+- Nhập sai mật khẩu nhiều lần sẽ bị chặn tạm (5 lần / 15 phút mỗi tài khoản), thông báo cho biết bao lâu thử lại.
+- Sinh viên do admin tạo / import / đặt lại mật khẩu nhận **mật khẩu tạm ngẫu nhiên**, hiện **một lần** cho admin (có nút sao chép, import thì tải CSV). Lần đầu đăng nhập phải đổi mật khẩu.
+- Tài khoản bị khóa thấy lý do khóa; mở khóa xong phải đăng nhập lại.
 
 | Vai trò | Tài khoản | Mật khẩu | Ghi chú |
 | :-- | :-- | :-- | :-- |
@@ -249,16 +304,39 @@ Quản lý người dùng, duyệt giảng viên, danh mục. Tab **"Thống Kê
 | `POST http://127.0.0.1:8000/internal/flashcards/remind` | Gửi ngay lượt nhắc ôn thẻ (bình thường tự chạy 19:00; vẫn 1 thông báo / sinh viên / ngày) |
 | `cd services/ai-service && .venv/Scripts/python -m ml.train` | Huấn luyện lại mô hình nguy cơ (cần `requirements-train.txt`, dữ liệu OULAD) |
 
+| `npm run db:migrate:deploy` | Áp dụng các migration chưa chạy |
+| `npm run db:drift` | Kiểm tra database có khớp `schema.prisma` không (phải ra drift = 0) |
+
 ## 8. Chạy kiểm thử
 
 ```bash
-npm test --workspace=apps/web                     # hàm thuần của giao diện (định dạng, SSE, Markdown, nguy cơ, lộ trình, tác vụ AI)
-npm test --workspace=services/lms-api             # quiz, chấm điểm, tiến độ, thêm câu AI vào quiz
+npm test --workspace=apps/web                     # hàm thuần của giao diện (định dạng, SSE, Markdown, nguy cơ, lộ trình, tác vụ AI, giờ địa phương)
+npm test --workspace=services/lms-api             # quiz, chấm điểm, tiến độ, bảo mật (CORS, upload, phiên, giờ VN)
+npm test --workspace=services/collab-service      # quyền thành viên chat / workspace, header bảo mật
 npm test --workspace=services/analytics-service   # Engagement Score, múi giờ
 npm test --workspace=packages/learning-events     # định dạng sự kiện
+npm test --workspace=packages/ui-semantics        # bảng nhãn / màu / icon dùng chung web + mobile
+cd apps/mobile && npm run typecheck && npm test   # app mobile
 cd services/ai-service && .venv/Scripts/python -m pytest      # RAG, AI Tutor, nguy cơ, mức thành thạo, lộ trình, sinh nội dung, SM-2
 cd services/ai-service && .venv/Scripts/python -m eval.eval_retrieval   # đánh giá truy xuất (cần khóa DEMO-LA)
 ```
+
+### Kiểm thử trên backend thật (database riêng `lms_db_test`)
+
+Các lệnh dưới **không đụng `lms_db`**: chúng dựng database `lms_db_test` từ migration (xóa sạch mỗi lần `up`), Redis DB số 1 và collection Qdrant `lms_chunks_test`.
+Tắt các service `dev:*` đang chạy trước (trùng cổng và Windows khóa file Prisma). Cần Docker đang chạy.
+
+```bash
+node scripts/test-stack.mjs up        # tạo lms_db_test, migrate, seed, bật 4 service
+node scripts/test-stack.mjs sample    # thêm học kỳ mẫu
+npm run test:routes --workspace=services/lms-api   # test route thật (IDOR, rate limit, thu hồi phiên…)
+npm run e2e:mobile                    # luồng của 3 vai trò + ca bảo mật → docs/perf/e2e-mobile.md
+node scripts/e2e-web-smoke.mjs        # request của các trang web chính → docs/perf/e2e-web.md
+npm run perf:api                      # đo thời gian / số câu SQL / kích thước phản hồi → docs/perf/
+node scripts/test-stack.mjs down      # tắt các service do script bật
+```
+
+Kiểm tra giao diện (chỉ đọc mã nguồn): `node scripts/ui-copy-audit.mjs` đếm câu giải thích luôn hiện, emoji, chữ < 12px…; kết quả trước/sau ở [`docs/ui/copy-audit.md`](./docs/ui/copy-audit.md). Quy tắc chữ và giao diện: [`docs/ui/STYLE.md`](./docs/ui/STYLE.md).
 
 ---
 
@@ -281,6 +359,12 @@ cd services/ai-service && .venv/Scripts/python -m eval.eval_retrieval   # đánh
 | Tác vụ AI đứng ở "Đang xếp hàng" | ai-service chưa chạy hoặc mất kết nối RabbitMQ; bật lại ai-service, tác vụ trong hàng đợi sẽ tự chạy tiếp |
 | Tạo nội dung AI báo "sai định dạng" hoặc "AI tạm thời không phản hồi" | Proxy LLM quá tải hoặc model trả JSON lỗi: thử lại sau, hoặc đổi model bằng `npm run ai:model`; lượt của sinh viên được hoàn lại |
 | Gợi ý "Cần ôn lại" không kèm tài liệu | Khóa chưa có tài liệu (PDF, DOCX…) đã được AI xử lý; dữ liệu mẫu chỉ có nội dung bài nên chỉ gợi ý bài |
+| `pg_dump` / `psql` "is not recognized" | PostgreSQL chạy trong Docker, máy không cài sẵn: dùng `docker exec lms_postgres pg_dump -U postgres …` (mục 3, Bước 4) |
+| `migrate deploy` báo bảng đã tồn tại (P3005 / P3018) | Database cũ tạo bằng `db:push` chưa được đánh dấu: chạy các lệnh `migrate resolve --applied` ở mục 3, Bước 4 |
+| Web báo lỗi CORS khi gọi API | Domain web chưa có trong `CORS_ORIGINS` (`.env` gốc); thêm vào rồi khởi động lại các service |
+| Đăng nhập báo "thử lại sau …" | Đã nhập sai quá nhiều lần; chờ hết thời gian hoặc xóa khóa `rl:*` trong Redis khi đang thử nghiệm |
+| Tải tệp lên bị từ chối "không đúng định dạng" | Hệ thống kiểm tra nội dung thật của tệp, không chỉ đuôi; SVG/HTML luôn bị chặn |
+| Mobile không kết nối được backend | `EXPO_PUBLIC_*_URL` phải là IP LAN của máy tính (không phải `localhost`), cùng Wi-Fi, tường lửa Windows cho phép cổng 4000/5002/5003/8000; đổi `.env` thì chạy lại `npx expo start -c` |
 | lms-api khởi động nhưng không mở cổng 4000 | Thường do chạy trước khi Docker / RabbitMQ sẵn sàng: dừng và chạy lại `npm run dev:api` |
 
 ---
@@ -289,7 +373,8 @@ cd services/ai-service && .venv/Scripts/python -m eval.eval_retrieval   # đánh
 
 ```text
 ai-adaptive-learning-platform/
-├── apps/web/                    # Next.js: trang học, quiz, dashboard, AI Tutor, tìm kiếm
+├── apps/web/                    # Next.js: trang học, quiz, dashboard, AI Tutor, tìm kiếm (kit giao diện ở components/ui)
+├── apps/mobile/                 # Expo: app điện thoại cho 3 vai trò
 ├── services/
 │   ├── lms-api/                 # REST API chính (Express + Prisma)
 │   ├── collab-service/          # Socket.IO: chat, workspace, realtime bridge
@@ -299,7 +384,8 @@ ai-adaptive-learning-platform/
 ├── packages/
 │   ├── database/                # Prisma schema + seed nền
 │   ├── learning-events/         # Định nghĩa sự kiện học tập dùng chung, publisher RabbitMQ
-│   └── quiz-domain/             # Kiểu câu hỏi, đáp án dùng chung
+│   ├── quiz-domain/             # Kiểu câu hỏi, đáp án dùng chung
+│   └── ui-semantics/            # Nhãn, màu, icon trạng thái dùng chung web + mobile
 ├── scripts/                     # seed-sample-data, seed-analytics-demo, chạy ai-service, smoke test
 ├── docker/docker-compose.yml    # PostgreSQL, Redis, RabbitMQ, Qdrant
 └── docs/                        # SRS, kiến trúc, quiz, kế hoạch, tài liệu tuần 10–11 và 12, chức năng tuần 10–12
