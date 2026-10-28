@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useAuth, Role } from '../../lib/auth-context';
 import { useModal } from '../../lib/modal-context';
 import { fetchApi } from '../../lib/api';
+import { useQueryClient } from '@tanstack/react-query';
+import { qk, useAdminUsers } from '../../lib/queries';
 import { Bot, Briefcase, Check, Clock, FileSpreadsheet, FolderTree, GraduationCap, KeyRound, Lock, MoreHorizontal, RefreshCw, Search, Sparkles, Trash2, Unlock, Upload, UserPlus, Users, X } from 'lucide-react';
 import { isStrongPassword } from '@khoaluanlms/ui-semantics';
 import { notify } from '../../lib/notify';
@@ -62,22 +64,16 @@ interface ManagedUser {
   };
 }
 
-interface NotificationItem {
-  id: string;
-  title: string;
-  message: string;
-  is_read: boolean;
-  created_at: string;
-}
 
 export default function AdminDashboardPage() {
   const router = useRouter();
   const { user, token, isLoading: authLoading } = useAuth();
   const { showAlert, showConfirm } = useModal();
 
-  const [usersList, setUsersList] = useState<ManagedUser[]>([]);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const usersQuery = useAdminUsers<ManagedUser>(!authLoading && user?.role === 'ADMIN');
+  const usersList = usersQuery.data ?? [];
+  const loading = usersQuery.isFetching;
   const [error, setError] = useState('');
   const [issuedPasswords, setIssuedPasswords] = useState<IssuedPassword[] | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -112,33 +108,12 @@ export default function AdminDashboardPage() {
 
   const isCreatePasswordStrong = isStrongPassword(createPassword);
 
-  const loadData = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const [usersRes, notifRes] = await Promise.all([
-        fetchApi('/auth/users'),
-        fetchApi('/auth/admin/notifications').catch(() => ({ success: false, data: { notifications: [] } })),
-      ]);
-
-      if (usersRes.success && usersRes.data?.users) {
-        setUsersList(usersRes.data.users);
-      }
-      if (notifRes.success && notifRes.data?.notifications) {
-        setNotifications(notifRes.data.notifications);
-      }
-    } catch (err: any) {
-      setError(err.message || 'Không thể tải danh sách tài khoản.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Danh sách người dùng nằm trong TanStack Query; sau mỗi thao tác chỉ cần đánh dấu cũ để tải lại.
+  const loadData = () => queryClient.invalidateQueries({ queryKey: qk.adminUsers });
 
   useEffect(() => {
-    if (!authLoading && user?.role === 'ADMIN') {
-      loadData();
-    }
-  }, [authLoading, user]);
+    if (usersQuery.error) setError(usersQuery.error instanceof Error ? usersQuery.error.message : 'Không thể tải danh sách tài khoản.');
+  }, [usersQuery.error]);
 
   // Handle Approve Instructor
   const handleApproveInstructor = async (id: string, name: string) => {

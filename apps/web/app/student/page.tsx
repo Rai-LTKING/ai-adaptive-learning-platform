@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { courseLevelLabel } from '@khoaluanlms/ui-semantics';
 import { useAuth } from '../../lib/auth-context';
-import { fetchApi } from '../../lib/api';
+import { useMyEnrollments } from '../../lib/queries';
 import { ArrowRight, BookOpen, Calendar as CalendarIcon, CheckCircle2, Clock, PlayCircle, TrendingUp } from 'lucide-react';
 import CourseSearchBox from '../../components/ai/CourseSearchBox';
 import LearningPathWidget from '../../components/ai/LearningPathWidget';
@@ -48,8 +48,9 @@ export default function StudentDashboardPage() {
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
 
-  const [enrollments, setEnrollments] = useState<EnrolledCourse[]>([]);
-  const [loading, setLoading] = useState(true);
+  const enrollmentsQuery = useMyEnrollments<EnrolledCourse>(user?.role === 'STUDENT' ? user.id : null);
+  const enrollments = enrollmentsQuery.data ?? [];
+  const loading = enrollmentsQuery.isPending;
   const [dashboardTab, setDashboardTab] = useState<DashboardTab>('courses');
 
   useEffect(() => {
@@ -59,22 +60,6 @@ export default function StudentDashboardPage() {
     else if (user.role === 'INSTRUCTOR') router.push('/instructor');
   }, [user, authLoading, router]);
 
-  useEffect(() => {
-    if (user?.role !== 'STUDENT') return;
-    let cancelled = false;
-    setLoading(true);
-    fetchApi('/enrollments/my-courses')
-      .then((res) => {
-        if (!cancelled && res.success && res.data?.enrollments) setEnrollments(res.data.enrollments);
-      })
-      .catch((err) => console.error('Lỗi tải khóa học đã ghi danh:', err))
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id, user?.role]);
 
   if (authLoading || !user) {
     return (

@@ -1,0 +1,69 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { fetchApi } from './api';
+
+/** Khóa truy vấn dùng chung; phần tử đầu quyết định staleTime (lib/query-policy.ts). */
+export const qk = {
+  myCourses: (userId: string) => ['my-courses', userId] as const,
+  teachingCourses: (userId: string) => ['teaching-courses', userId] as const,
+  teachingQuizzes: (userId: string) => ['teaching-quizzes', userId] as const,
+  categories: ['categories'] as const,
+  adminUsers: ['admin-users'] as const,
+  profile: (userId: string) => ['profile', userId] as const,
+};
+
+/** Đọc `data` của phản hồi `{ success, data }` hoặc ném lỗi để TanStack Query giữ trạng thái lỗi. */
+async function getData<T>(path: string): Promise<T> {
+  const res = await fetchApi(path);
+  if (!res?.success) throw Object.assign(new Error(res?.message || 'Không tải được dữ liệu.'), { status: 500 });
+  return res.data as T;
+}
+
+export function useMyEnrollments<T = unknown>(userId: string | null | undefined) {
+  return useQuery({
+    queryKey: qk.myCourses(userId ?? ''),
+    queryFn: () => getData<{ enrollments: T[] }>('/enrollments/my-courses').then((data) => data.enrollments ?? []),
+    enabled: Boolean(userId),
+  });
+}
+
+export function useTeachingCourses<T = unknown>(userId: string | null | undefined) {
+  return useQuery({
+    queryKey: qk.teachingCourses(userId ?? ''),
+    queryFn: () => getData<{ courses: T[] }>('/courses/instructor/my-created').then((data) => data.courses ?? []),
+    enabled: Boolean(userId),
+  });
+}
+
+export function useTeachingQuizzes<T = unknown>(userId: string | null | undefined) {
+  return useQuery({
+    queryKey: qk.teachingQuizzes(userId ?? ''),
+    queryFn: () => getData<{ quizzes: T[] }>('/courses/instructor/my-quizzes').then((data) => data.quizzes ?? []),
+    enabled: Boolean(userId),
+  });
+}
+
+export function useCategories<T = unknown>(enabled = true) {
+  return useQuery({
+    queryKey: qk.categories,
+    queryFn: () => getData<{ categories: T[] }>('/categories').then((data) => data.categories ?? []),
+    enabled,
+  });
+}
+
+export function useAdminUsers<T = unknown>(enabled: boolean) {
+  return useQuery({
+    queryKey: qk.adminUsers,
+    queryFn: () => getData<{ users: T[] }>('/auth/users').then((data) => data.users ?? []),
+    enabled,
+  });
+}
+
+export function usePublicProfile<T = unknown>(userId: string | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: qk.profile(userId ?? ''),
+    queryFn: () => getData<{ profile: T }>(`/auth/profile/${userId}`).then((data) => data.profile),
+    enabled: Boolean(userId) && enabled,
+  });
+}

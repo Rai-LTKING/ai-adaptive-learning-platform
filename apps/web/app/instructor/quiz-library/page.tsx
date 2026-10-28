@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, BookCopy, Download, FileUp, Link2, Loader2, Pencil, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react';
 import { API_BASE_URL, fetchApi } from '../../../lib/api';
+import { useTeachingCourses, useTeachingQuizzes } from '../../../lib/queries';
 import { copiedQuizSetupPath } from '../../../lib/quiz-template-copy';
 import { useAuth } from '../../../lib/auth-context';
 import { useModal } from '../../../lib/modal-context';
@@ -35,10 +36,14 @@ export default function QuizTemplateLibraryPage() {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [sharedLinkTemplate, setSharedLinkTemplate] = useState<Template | null>(null);
   const [shareTokens, setShareTokens] = useState<Record<string, string>>({});
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [coursesLoading, setCoursesLoading] = useState(true);
-  const [coursesError, setCoursesError] = useState(false);
-  const [quizzes, setQuizzes] = useState<QuizSource[]>([]);
+  // Dùng chung cache với dashboard giảng viên: mở thư viện đề sau dashboard không phải tải lại danh sách khóa.
+  const isStaff = Boolean(user && ['INSTRUCTOR', 'ADMIN'].includes(user.role));
+  const coursesQuery = useTeachingCourses<Course>(isStaff ? user!.id : null);
+  const quizzesQuery = useTeachingQuizzes<{ id: string; title: string; course_title: string }>(isStaff ? user!.id : null);
+  const courses = coursesQuery.data ?? [];
+  const coursesLoading = coursesQuery.isPending;
+  const coursesError = coursesQuery.isError;
+  const quizzes: QuizSource[] = (quizzesQuery.data ?? []).map((quiz) => ({ id: quiz.id, title: quiz.title, courseTitle: quiz.course_title }));
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -68,14 +73,6 @@ export default function QuizTemplateLibraryPage() {
   useEffect(() => {
     if (authLoading) return;
     if (!user || !['INSTRUCTOR', 'ADMIN'].includes(user.role)) { router.replace('/'); return; }
-    // Hai request song song: danh sách khóa và quiz của các khóa (endpoint gộp, không tải nội dung bài học).
-    Promise.all([fetchApi('/courses/instructor/my-created'), fetchApi('/courses/instructor/my-quizzes')])
-      .then(([coursesRes, quizzesRes]) => {
-        setCourses(coursesRes.data.courses || []);
-        setQuizzes((quizzesRes.data.quizzes || []).map((quiz: { id: string; title: string; course_title: string }) => ({ ...quiz, courseTitle: quiz.course_title })));
-      })
-      .catch(() => setCoursesError(true))
-      .finally(() => setCoursesLoading(false));
   }, [authLoading, user, router]);
 
   useEffect(() => {

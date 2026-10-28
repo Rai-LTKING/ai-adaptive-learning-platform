@@ -6,6 +6,7 @@ import FloatingChatBubble from '../components/FloatingChatBubble';
 import { AuthProvider } from '../lib/auth-context';
 import { ModalProvider } from '../lib/modal-context';
 import { SocketProvider } from '../lib/socket-context';
+import { QueryProvider } from '../lib/query-client';
 import { ToastProvider } from '../components/ui/Toast';
 
 import Footer from '../components/Footer';
@@ -27,6 +28,7 @@ export default function RootLayout({
     <html lang="vi" className={sans.variable}>
       <body className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
         <AuthProvider>
+          <QueryProvider>
           <SocketProvider>
             <ToastProvider>
               <ModalProvider>
@@ -38,6 +40,7 @@ export default function RootLayout({
               </ModalProvider>
             </ToastProvider>
           </SocketProvider>
+          </QueryProvider>
         </AuthProvider>
       </body>
     </html>

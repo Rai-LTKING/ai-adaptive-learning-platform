@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '../../lib/auth-context';
 import { useModal } from '../../lib/modal-context';
 import { fetchApi } from '../../lib/api';
+import { useQueryClient } from '@tanstack/react-query';
+import { qk, useCategories, useTeachingCourses } from '../../lib/queries';
 import {
   LayoutDashboard,
   Plus,
@@ -65,9 +67,13 @@ export default function InstructorDashboard() {
   const { user, isLoading: authLoading } = useAuth();
   const { showAlert, showConfirm } = useModal();
 
-  const [courses, setCourses] = useState<any[]>([]);
-  const [categories, setCategories] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const isStaff = user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN';
+  const coursesQuery = useTeachingCourses<any>(isStaff ? user!.id : null);
+  const categoriesQuery = useCategories<any>(isStaff);
+  const courses = coursesQuery.data ?? [];
+  const categories = categoriesQuery.data ?? [];
+  const loading = coursesQuery.isPending && isStaff;
   const [currentTab, setCurrentTab] = useState<'courses' | 'calendar'>('courses');
 
   // Form states for Course creation
@@ -110,26 +116,12 @@ export default function InstructorDashboard() {
   const [importingStudents, setImportingStudents] = useState(false);
   const [importResult, setImportResult] = useState<any>(null);
 
-  const loadData = async () => {
-    try {
-      const [coursesRes, catRes] = await Promise.all([
-        fetchApi('/courses/instructor/my-created'),
-        fetchApi('/categories'),
-      ]);
+  // Danh sách khóa được giữ trong TanStack Query: thêm/sửa/xóa xong chỉ cần đánh dấu cũ để tải lại.
+  const loadData = () => queryClient.invalidateQueries({ queryKey: qk.teachingCourses(user?.id ?? '') });
 
-      if (coursesRes.success) setCourses(coursesRes.data.courses);
-      if (catRes.success) {
-        setCategories(catRes.data.categories);
-        if (catRes.data.categories.length > 0) {
-          setNewCategory(catRes.data.categories[0].id);
-        }
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    if (!newCategory && categories.length > 0) setNewCategory(categories[0].id);
+  }, [categories, newCategory]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -137,7 +129,6 @@ export default function InstructorDashboard() {
         router.push('/login');
         return;
       }
-      loadData();
     }
   }, [user, authLoading, router]);
 
@@ -945,8 +936,8 @@ export default function InstructorDashboard() {
           course={editingCourse}
           onClose={() => setEditingCourse(null)}
           onCourseUpdated={(updated) => {
-            setCourses((prev) =>
-              prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item))
+            queryClient.setQueryData<any[]>(qk.teachingCourses(user?.id ?? ''), (prev) =>
+              prev?.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)),
             );
             showAlert('Đã cập nhật thông tin khóa học thành công!', 'success');
           }}

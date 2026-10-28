@@ -5,6 +5,8 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../lib/auth-context';
 import { fetchApi, fetchCollabApi } from '../../../lib/api';
+import { useQueryClient } from '@tanstack/react-query';
+import { qk, usePublicProfile } from '../../../lib/queries';
 import {
   ArrowLeft,
   Award,
@@ -59,9 +61,11 @@ export default function UserPublicProfilePage() {
   const { user: currentUser, isLoading: authLoading } = useAuth();
   const userId = params?.id as string;
 
-  const [targetUser, setTargetUser] = useState<any>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const profileQuery = usePublicProfile<any>(userId, !authLoading && Boolean(currentUser) && currentUser?.id !== userId);
+  const targetUser = profileQuery.data ?? null;
+  const loading = profileQuery.isPending;
+  const error = profileQuery.error ? (profileQuery.error instanceof Error ? profileQuery.error.message : 'Lỗi khi tải thông tin hồ sơ.') : null;
 
   const [activeTab, setActiveTab] = useState<ProfileTab>('OVERVIEW');
   // Quản trị viên: khóa/mở khóa, cấp mật khẩu tạm ngay trên hồ sơ.
@@ -108,25 +112,7 @@ export default function UserPublicProfilePage() {
       return;
     }
 
-    const loadProfile = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await fetchApi(`/auth/profile/${userId}`);
-        if (res.success && res.data?.profile) {
-          setTargetUser(res.data.profile);
-        } else {
-          setError(res.message || 'Không tìm thấy hồ sơ người dùng.');
-        }
-      } catch (err: any) {
-        setError(err.message || 'Lỗi khi tải thông tin hồ sơ.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (userId) loadProfile();
-  }, [userId, currentUser, authLoading, router]);
+  }, [currentUser, authLoading, router]);
 
   // Load academic transcript if student profile and viewer is Instructor/Admin
   useEffect(() => {
@@ -152,10 +138,7 @@ export default function UserPublicProfilePage() {
     }
   }, [activeTab, targetUser, currentUser, userId, transcript]);
 
-  const reloadProfile = async () => {
-    const res = await fetchApi(`/auth/profile/${userId}`);
-    if (res.success && res.data?.profile) setTargetUser(res.data.profile);
-  };
+  const reloadProfile = () => queryClient.invalidateQueries({ queryKey: qk.profile(userId) });
 
   const runAdminAction = async (action: () => Promise<void>) => {
     setAdminBusy(true);
