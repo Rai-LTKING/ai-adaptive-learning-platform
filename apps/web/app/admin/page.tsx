@@ -35,7 +35,7 @@ import {
   FolderTree,
   Bot,
 } from 'lucide-react';
-import { SkeletonList } from '../../components/ui';
+import { PillTabs, SkeletonList, StatCard } from '../../components/ui';
 import { TempPasswordDialog, type IssuedPassword } from '../../components/admin/TempPasswordDialog';
 import dynamic from 'next/dynamic';
 import { useEscapeClose } from '../../components/ui/Overlay';
@@ -433,30 +433,35 @@ export default function AdminDashboardPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 pb-6 border-b border-slate-200">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-purple-100 text-purple-800 text-xs font-bold mb-2">
-            <ShieldCheck className="w-4 h-4 text-purple-700" />
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 pb-6 border-b border-slate-200 animate-fade-up">
+        <div className="flex min-w-0 items-center gap-4">
+          <span aria-hidden className="hidden sm:grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-brand-600 text-white shadow-glow-brand">
+            <ShieldCheck className="h-7 w-7" />
+          </span>
+          <div className="min-w-0">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-violet-100 text-violet-800 text-xs font-bold mb-2">
+            <ShieldCheck className="w-4 h-4 text-violet-700" />
             Admin Management Console
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-            {adminTab === 'USERS' ? 'Quản Trị Người Dùng & Học Viên (RBAC)' : adminTab === 'AI' ? 'Thống Kê & Cấu Hình AI' : 'Quản Lý Danh Mục Khóa Học'}
+            {adminTab === 'USERS' ? 'Quản Trị Người Dùng & Học Viên' : adminTab === 'AI' ? 'Thống Kê & Cấu Hình AI' : 'Quản Lý Danh Mục Khóa Học'}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
             {adminTab === 'USERS'
               ? 'Quản lý sinh viên theo mã số, import danh sách hàng loạt, phê duyệt giảng viên & kiểm soát bảo mật.'
               : adminTab === 'AI'
                 ? 'Lượt dùng, token, tỷ lệ lỗi, độ trễ, đánh giá của sinh viên; hạn mức mỗi ngày và bật/tắt AI theo khóa.'
-                : 'Thiết lập danh mục chuyên ngành chuẩn hóa cho toàn hệ thống để Giảng viên chọn khi tạo khóa học.'}
+                                : 'Thiết lập danh mục chuyên ngành chuẩn hóa cho toàn hệ thống để Giảng viên chọn khi tạo khóa học.'}
           </p>
+          </div>
         </div>
 
         {adminTab === 'USERS' && (
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
             {/* Quick Add Student */}
             <button
               onClick={() => setShowCreateStudentModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-500/20 transition-ui"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-500/20 transition-ui hover:-translate-y-0.5 whitespace-nowrap"
             >
               <GraduationCap className="w-4 h-4" />
               + Thêm Sinh Viên
@@ -468,7 +473,7 @@ export default function AdminDashboardPage() {
                 setShowImportStudentsModal(true);
                 setImportResult(null);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-500/20 transition-ui"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-500/20 transition-ui hover:-translate-y-0.5 whitespace-nowrap"
             >
               <Upload className="w-4 h-4" />
               📥 Import Danh Sách SV
@@ -477,7 +482,7 @@ export default function AdminDashboardPage() {
             {/* General User */}
             <button
               onClick={() => setShowCreateModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/20 transition-ui"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/20 transition-ui hover:-translate-y-0.5 whitespace-nowrap"
             >
               <UserPlus className="w-4 h-4" />
               + Tạo Tài Khoản Khác
@@ -486,6 +491,8 @@ export default function AdminDashboardPage() {
             <button
               onClick={loadData}
               disabled={loading}
+              aria-label="Tải lại danh sách"
+              title="Tải lại danh sách"
               className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-bold text-slate-700 shadow-sm transition-ui"
             >
               <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
@@ -495,46 +502,17 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Module Switcher Tabs */}
-      <div className="flex items-center gap-2 mb-6 border-b border-slate-200 pb-3">
-        <button
-          onClick={() => setAdminTab('USERS')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-ui ${
-            adminTab === 'USERS'
-              ? 'bg-slate-900 text-white shadow-md shadow-slate-900/10'
-              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          Tài Khoản & Sinh Viên
-          <span className={`px-2 py-0.5 rounded-full text-xs ${adminTab === 'USERS' ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-600'}`}>
-            {totalCount}
-          </span>
-        </button>
-
-        <button
-          onClick={() => setAdminTab('CATEGORIES')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-ui ${
-            adminTab === 'CATEGORIES'
-              ? 'bg-purple-600 text-white shadow-md shadow-purple-600/20'
-              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <FolderTree className="w-4 h-4" />
-          Danh Mục Khóa Học
-        </button>
-
-        <button
-          onClick={() => setAdminTab('AI')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-ui ${
-            adminTab === 'AI'
-              ? 'bg-violet-600 text-white shadow-md shadow-violet-600/20'
-              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <Bot className="w-4 h-4" />
-          Thống Kê AI
-        </button>
-      </div>
+      <PillTabs
+        className="mb-6 w-fit"
+        label="Khu vực quản trị"
+        value={adminTab}
+        onChange={setAdminTab}
+        items={[
+          { value: 'USERS', label: 'Tài Khoản & Sinh Viên', icon: Users, count: totalCount },
+          { value: 'CATEGORIES', label: 'Danh Mục Khóa Học', icon: FolderTree },
+          { value: 'AI', label: 'Thống Kê AI', icon: Bot },
+        ]}
+      />
 
       {adminTab === 'USERS' ? (
         <>
@@ -563,68 +541,16 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* KPI Stats Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-        <div
-          onClick={() => setRoleFilter('ALL')}
-          className={`cursor-pointer p-4 rounded-2xl border transition-ui ${
-            roleFilter === 'ALL'
-              ? 'bg-slate-900 text-white border-slate-900 shadow-lg shadow-slate-900/10'
-              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-          }`}
-        >
-          <p className="text-xs font-bold opacity-75">Tất Cả Tài Khoản</p>
-          <h3 className="text-2xl font-bold mt-1">{totalCount}</h3>
-        </div>
-
-        <div
-          onClick={() => setRoleFilter('STUDENT')}
-          className={`cursor-pointer p-4 rounded-2xl border transition-ui ${
-            roleFilter === 'STUDENT'
-              ? 'bg-blue-600 text-white border-blue-600 shadow-lg shadow-blue-500/20'
-              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-bold opacity-75">Học Viên (Student)</p>
-            <GraduationCap className="w-4 h-4 text-blue-500" />
-          </div>
-          <h3 className="text-2xl font-bold mt-1">{studentCount}</h3>
-        </div>
-
-        <div
-          onClick={() => setRoleFilter('INSTRUCTOR')}
-          className={`cursor-pointer p-4 rounded-2xl border transition-ui ${
-            roleFilter === 'INSTRUCTOR'
-              ? 'bg-emerald-600 text-white border-emerald-600 shadow-lg shadow-emerald-500/20'
-              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-bold opacity-75">Giảng Viên (Instructor)</p>
-            <Briefcase className="w-4 h-4 text-emerald-500" />
-          </div>
-          <h3 className="text-2xl font-bold mt-1">{instructorCount}</h3>
-        </div>
-
-        <div
-          onClick={() => setRoleFilter('PENDING_INSTRUCTOR')}
-          className={`cursor-pointer p-4 rounded-2xl border transition-ui ${
-            roleFilter === 'PENDING_INSTRUCTOR'
-              ? 'bg-amber-600 text-white border-amber-600 shadow-lg shadow-amber-500/20'
-              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-bold opacity-75">Chờ Phê Duyệt</p>
-            <Clock className="w-4 h-4 text-amber-500" />
-          </div>
-          <h3 className="text-2xl font-bold mt-1">{pendingCount}</h3>
-        </div>
+      {/* KPI Stats Grid — bấm để lọc bảng */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-8">
+        <StatCard icon={Users} tone="neutral" label="Tất Cả Tài Khoản" value={totalCount} active={roleFilter === 'ALL'} onClick={() => setRoleFilter('ALL')} />
+        <StatCard icon={GraduationCap} tone="info" label="Học Viên" value={studentCount} active={roleFilter === 'STUDENT'} onClick={() => setRoleFilter('STUDENT')} />
+        <StatCard icon={Briefcase} tone="success" label="Giảng Viên" value={instructorCount} active={roleFilter === 'INSTRUCTOR'} onClick={() => setRoleFilter('INSTRUCTOR')} />
+        <StatCard icon={Clock} tone="accent" label="Chờ Phê Duyệt" value={pendingCount} active={roleFilter === 'PENDING_INSTRUCTOR'} onClick={() => setRoleFilter('PENDING_INSTRUCTOR')} />
       </div>
 
       {/* Main Table Container */}
-      <div className="bg-white border border-slate-200 rounded-3xl shadow-sm overflow-hidden mb-8">
+      <div className="bg-white border border-slate-200/80 rounded-3xl shadow-card overflow-hidden mb-8">
         {/* Table Search & Filter Bar */}
         <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="relative w-full sm:w-80">
