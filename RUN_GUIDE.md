@@ -200,7 +200,7 @@ Nếu chưa chạy, bật service rồi bấm "Tính lại" trong tab Phân tíc
 
 ## 4. Tài khoản đăng nhập
 
-Đăng nhập bằng **một ô "Email hoặc mã số"** (sinh viên dùng MSSV hoặc email). Menu "Tài khoản demo" trên trang đăng nhập điền sẵn các tài khoản đầu bảng (chỉ hiện ở bản dev hoặc khi `NEXT_PUBLIC_DEMO=1`).
+Sinh viên đăng nhập bằng **MSSV hoặc email** (tab "Email" / "Mã SV / Mã GV"). Khối "Tài khoản mẫu" trên trang đăng nhập có nút "Điền mẫu" cho các tài khoản đầu bảng (chỉ hiện ở bản dev hoặc khi `NEXT_PUBLIC_DEMO=1`).
 
 - Nhập sai mật khẩu nhiều lần sẽ bị chặn tạm (5 lần / 15 phút mỗi tài khoản), thông báo cho biết bao lâu thử lại.
 - Sinh viên do admin tạo / import / đặt lại mật khẩu nhận **mật khẩu tạm ngẫu nhiên**, hiện **một lần** cho admin (có nút sao chép, import thì tải CSV). Lần đầu đăng nhập phải đổi mật khẩu.
