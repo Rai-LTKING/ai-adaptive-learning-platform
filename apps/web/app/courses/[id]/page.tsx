@@ -206,6 +206,22 @@ export default function CourseDetailPage() {
     else if (action === 'submit') setSubmitTarget(found);
   }, [searchParams, assignments, canManage]);
 
+  // Link "chấm quiz" (VD từ danh sách bài chờ chấm trên dashboard giảng viên): mở thẳng modal chấm.
+  useEffect(() => {
+    if (searchParams.get('action') !== 'grade-quiz' || !canManage) return;
+    const quizId = searchParams.get('quizId');
+    const found = (course?.quizzes || []).find((quiz: any) => quiz.id === quizId);
+    if (!found) return;
+    setActiveTab('tasks');
+    setGradingQuiz(found);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('action');
+      url.searchParams.delete('quizId');
+      window.history.replaceState(null, '', url.pathname + (url.searchParams.toString() ? `?${url.searchParams.toString()}` : ''));
+    }
+  }, [searchParams, course, canManage]);
+
   const clearActionParams = () => {
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);

@@ -31,7 +31,7 @@ function linksFor(role: string | undefined): FooterLink[] {
   if (role === 'STUDENT') links.push({ href: '/student', label: 'Bảng học tập', icon: GraduationCap });
   if (role === 'INSTRUCTOR' || role === 'ADMIN') links.push({ href: '/instructor', label: 'Quản lý đào tạo', icon: LayoutDashboard });
   if (role === 'ADMIN') links.push({ href: '/admin', label: 'Quản trị hệ thống', icon: ShieldCheck });
-  if (role === 'STUDENT' || role === 'INSTRUCTOR') links.push({ href: '/assistant', label: 'Trợ lý AI', icon: Bot });
+  if (role === 'STUDENT') links.push({ href: '/assistant', label: 'Trợ lý AI', icon: Bot });
   if (role) {
     links.push({ href: '/workspaces', label: 'Không gian học tập', icon: Users });
     links.push({ href: '/messages', label: 'Tin nhắn', icon: MessageSquare });

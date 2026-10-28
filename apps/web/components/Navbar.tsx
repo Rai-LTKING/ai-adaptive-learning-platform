@@ -29,7 +29,7 @@ const ROLE_CHIP: Record<string, string> = {
 function navItems(role: string | undefined, signedIn: boolean): NavItem[] {
   const items: NavItem[] = [{ href: '/', label: 'Khám phá', icon: BookOpen, exact: true }];
   if (role === 'STUDENT') items.push({ href: '/student', label: 'Bảng Học Tập', short: 'Học tập', icon: GraduationCap });
-  if (role === 'STUDENT' || role === 'INSTRUCTOR') items.push({ href: '/assistant', label: 'Trợ lý AI', icon: Bot });
+  if (role === 'STUDENT') items.push({ href: '/assistant', label: 'Trợ lý AI', icon: Bot });
   if (role === 'INSTRUCTOR') items.push({ href: '/instructor', label: 'Không gian Giảng viên', short: 'Giảng dạy', icon: LayoutDashboard });
   if (role === 'ADMIN') {
     items.push({ href: '/admin', label: 'Quản Trị Hệ Thống', short: 'Quản trị', icon: ShieldCheck });

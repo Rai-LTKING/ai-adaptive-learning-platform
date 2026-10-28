@@ -43,6 +43,7 @@ import InstructorQuickTools from '../../components/InstructorQuickTools';
 import { parseStudentCodesFromCsv } from '../../lib/csv-parser';
 import { useEscapeClose } from '../../components/ui/Overlay';
 import { PillTabs, SkeletonList, cardSurface } from '../../components/ui';
+import GradingQueueButton from '../../components/instructor/GradingQueueButton';
 import { COURSE_STATUS_META } from '@khoaluanlms/ui-semantics';
 
 interface EnrolledStudentItem {
@@ -463,7 +464,7 @@ export default function InstructorDashboard() {
           </span>
           <div className="min-w-0">
           <div className="inline-flex max-w-full items-center gap-2 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 text-xs font-bold mb-2">
-            <ShieldCheck className="w-3.5 h-3.5" /> Bảng điều khiển Giảng viên (Instructor Studio)
+            <ShieldCheck className="w-3.5 h-3.5" /> Bảng điều khiển giảng viên
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">
                         Quản Lý Khóa Học & Học Viên
@@ -472,11 +473,7 @@ export default function InstructorDashboard() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {pendingGrading ? (
-            <span className="whitespace-nowrap px-4 py-2.5 bg-accent-soft text-accent-strong border border-amber-200 font-bold text-xs sm:text-sm rounded-xl flex items-center gap-2 shadow-xs">
-              <ClipboardCheck className="w-4 h-4" /> {pendingGrading}&nbsp;bài chờ chấm
-            </span>
-          ) : null}
+          {user ? <GradingQueueButton userId={user.id} /> : null}
           <button
             onClick={() => setShowCreateModal(true)}
             className="whitespace-nowrap px-5 py-2.5 bg-gradient-to-r from-brand-600 to-violet-600 hover:from-brand-500 hover:to-violet-500 text-white font-bold text-xs sm:text-sm rounded-xl shadow-glow-brand transition-ui hover:-translate-y-0.5 flex items-center gap-2"

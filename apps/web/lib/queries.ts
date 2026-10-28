@@ -75,11 +75,17 @@ export function usePublicProfile<T = unknown>(userId: string | null | undefined,
   });
 }
 
+export interface GradingQueueData {
+  assignments: Array<{ assignment: { id: string; title: string; course_id: string; due_date: string }; course: { id: string; title: string; course_code: string | null }; pending: number }>;
+  quizzes: Array<{ quiz: { id: string; title: string; course_id: string }; course: { id: string; title: string; course_code: string | null }; pending: number }>;
+  totals: { assignments: number; quizzes: number };
+}
+
 /** Số bài chờ chấm của giảng viên (bài tập + quiz chấm tay), cùng nguồn với ô "Bài chờ chấm" trên mobile. */
 export function useGradingQueue(userId: string | null | undefined) {
   return useQuery({
     queryKey: qk.gradingQueue(userId ?? ''),
-    queryFn: () => getData<{ totals: { assignments: number; quizzes: number } }>('/grading/queue'),
+    queryFn: () => getData<GradingQueueData>('/grading/queue'),
     enabled: Boolean(userId),
   });
 }
