@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { greetingFor, pickResumeCourse, upcomingDeadlines } from './student-home.ts';
+import { courseState, filterCourses, greetingFor, pickResumeCourse, upcomingDeadlines } from './student-home.ts';
 
 test('greeting follows Vietnam time', () => {
   assert.equal(greetingFor(Date.UTC(2026, 9, 28, 1, 0)), 'Chào buổi sáng'); // 08:00 VN
@@ -33,4 +33,19 @@ test('upcoming deadlines keep unsubmitted items due within the window, nearest f
     { id: '1', event_type: 'ASSIGNMENT_DEADLINE', start_time: at(5) },
   ];
   assert.deepEqual(upcomingDeadlines(events, now).map((e) => e.id), ['2', '1']);
+});
+
+test('course filter searches without accents, by status, and sorts', () => {
+  const items = [
+    { id: 'a', progress_percentage: 100, last_accessed_at: '2026-10-01T00:00:00Z', course: { title: 'Cơ sở dữ liệu', instructor: { full_name: 'Phạm Thị Hoa' } } },
+    { id: 'b', progress_percentage: 40, last_accessed_at: '2026-10-20T00:00:00Z', course: { title: 'Lập trình Python', instructor: { full_name: 'Nguyễn Văn Giảng' } } },
+    { id: 'c', progress_percentage: 0, last_accessed_at: null, course: { title: 'Mạng máy tính', instructor: null } },
+  ];
+  assert.deepEqual(filterCourses(items, 'co so du lieu', 'all', 'recent').map((e) => e.id), ['a']);
+  assert.deepEqual(filterCourses(items, 'giang', 'all', 'recent').map((e) => e.id), ['b']);
+  assert.deepEqual(filterCourses(items, '', 'active', 'recent').map((e) => e.id), ['b']);
+  assert.deepEqual(filterCourses(items, '', 'new', 'recent').map((e) => e.id), ['c']);
+  assert.deepEqual(filterCourses(items, '', 'all', 'progress').map((e) => e.id), ['a', 'b', 'c']);
+  assert.deepEqual(filterCourses(items, '', 'all', 'name').map((e) => e.id), ['a', 'b', 'c']);
+  assert.equal(courseState(items[0]), 'done');
 });
