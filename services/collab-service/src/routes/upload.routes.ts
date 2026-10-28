@@ -3,6 +3,7 @@ import multer from 'multer';
 import { CloudinaryService } from '../services/cloudinary.service';
 import { authenticateToken, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { sendServerError } from '../middlewares/server-error';
+import { checkUpload } from '../services/upload-check';
 
 const router = Router();
 const upload = multer({
@@ -19,12 +20,15 @@ router.post('/', upload.single('file'), async (req: AuthenticatedRequest, res: R
       return res.status(400).json({ success: false, message: 'Vui lòng chọn tệp tin cần tải lên.' });
     }
 
-    let resourceType: 'image' | 'video' | 'raw' | 'auto' = 'auto';
-    const mime = req.file.mimetype;
-
-    if (mime.startsWith('image/')) resourceType = 'image';
-    else if (mime.startsWith('video/') || mime.startsWith('audio/')) resourceType = 'video';
-    else resourceType = 'raw';
+    // Kiểm tra chữ ký nhị phân thật: tệp khai báo là ảnh/âm thanh/video phải đúng loại đó; SVG/HTML/tệp chạy bị từ chối.
+    const declared = req.file.mimetype;
+    const kind = declared.startsWith('image/') ? 'image' : declared.startsWith('video/') || declared.startsWith('audio/') ? 'video' : 'file';
+    const verdict = await checkUpload(kind, req.file.buffer, req.file.originalname);
+    if (!verdict.ok) {
+      return res.status(400).json({ success: false, code: 'UPLOAD_TYPE_REJECTED', message: verdict.message });
+    }
+    const mime = verdict.mime;
+    const resourceType: 'image' | 'video' | 'raw' = mime.startsWith('image/') ? 'image' : mime.startsWith('video/') || mime.startsWith('audio/') ? 'video' : 'raw';
 
     const result = await CloudinaryService.uploadBuffer(req.file.buffer, {
       folder: 'chat_attachments',
@@ -37,12 +41,11 @@ router.post('/', upload.single('file'), async (req: AuthenticatedRequest, res: R
         url: result.secure_url,
         fileName: req.file.originalname,
         fileSize: req.file.size,
-        mimeType: req.file.mimetype,
+        mimeType: mime,
         resourceType: result.resource_type,
       },
     });
   } catch (err: any) {
-    console.error('Error uploading file in collab-service:', err);
     sendServerError(res, err);
   }
 });

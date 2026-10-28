@@ -4,6 +4,8 @@ import multer from 'multer';
 import { CloudinaryService } from '../services/cloudinary.service';
 import { authenticateToken } from '../middlewares/auth.middleware';
 import { DOWNLOAD_TIMEOUT_MS, isAllowedDownloadUrl, MAX_DOWNLOAD_BYTES, safeDownloadName } from '../modules/upload/download-guard';
+import { checkUpload, safeUploadFolder } from '../modules/upload/upload-check';
+import { sendServerError } from '../middlewares/server-error';
 
 export const uploadRouter = Router();
 
@@ -34,16 +36,13 @@ uploadRouter.post(
         });
       }
 
-      // Validate mimetype
-      if (!req.file.mimetype.startsWith('image/')) {
-        return res.status(400).json({
-          success: false,
-          message: 'Tệp tải lên không phải là hình ảnh hợp lệ (jpg, png, webp, svg, ...)',
-        });
+      // Kiểm tra chữ ký nhị phân thật, không tin Content-Type trình duyệt khai báo (SVG/HTML bị từ chối).
+      const verdict = await checkUpload('image', req.file.buffer, req.file.originalname);
+      if (!verdict.ok) {
+        return res.status(400).json({ success: false, code: 'UPLOAD_TYPE_REJECTED', message: verdict.message });
       }
 
-      // Dynamic subfolder: 'avatars', 'thumbnails', 'general'
-      const folder = (req.body.folder as string) || (req.query.folder as string) || 'images';
+      const folder = safeUploadFolder(req.body.folder ?? req.query.folder, 'images');
 
       const result = await CloudinaryService.uploadBuffer(req.file.buffer, {
         folder,
@@ -56,11 +55,7 @@ uploadRouter.post(
         data: result,
       });
     } catch (error: any) {
-      console.error('Error uploading image to Cloudinary:', error);
-      return res.status(500).json({
-        success: false,
-        message: error.message || 'Lỗi khi tải hình ảnh lên Cloudinary',
-      });
+      return sendServerError(res, error);
     }
   }
 );
@@ -82,15 +77,12 @@ uploadRouter.post(
         });
       }
 
-      // Validate video mimetype
-      if (!req.file.mimetype.startsWith('video/')) {
-        return res.status(400).json({
-          success: false,
-          message: 'Tệp tải lên không phải là video hợp lệ (mp4, webm, mov, mkv, ...)',
-        });
+      const verdict = await checkUpload('video', req.file.buffer, req.file.originalname);
+      if (!verdict.ok) {
+        return res.status(400).json({ success: false, code: 'UPLOAD_TYPE_REJECTED', message: verdict.message });
       }
 
-      const folder = (req.body.folder as string) || (req.query.folder as string) || 'videos';
+      const folder = safeUploadFolder(req.body.folder ?? req.query.folder, 'videos');
 
       const result = await CloudinaryService.uploadBuffer(req.file.buffer, {
         folder,
@@ -103,11 +95,7 @@ uploadRouter.post(
         data: result,
       });
     } catch (error: any) {
-      console.error('Error uploading video to Cloudinary:', error);
-      return res.status(500).json({
-        success: false,
-        message: error.message || 'Lỗi khi tải video lên Cloudinary',
-      });
+      return sendServerError(res, error);
     }
   }
 );
@@ -130,9 +118,15 @@ uploadRouter.post(
         });
       }
 
-      const folder = (req.body.folder as string) || (req.query.folder as string) || 'general';
-      const isVideo = req.file.mimetype.startsWith('video/');
-      const isImage = req.file.mimetype.startsWith('image/');
+      const folder = safeUploadFolder(req.body.folder ?? req.query.folder, 'general');
+      // Loại tài nguyên theo chữ ký thật của tệp; tệp khai báo là ảnh/video phải đúng là ảnh/video.
+      const declaredKind = req.file.mimetype.startsWith('image/') ? 'image' : req.file.mimetype.startsWith('video/') ? 'video' : 'file';
+      const verdict = await checkUpload(declaredKind, req.file.buffer, req.file.originalname);
+      if (!verdict.ok) {
+        return res.status(400).json({ success: false, code: 'UPLOAD_TYPE_REJECTED', message: verdict.message });
+      }
+      const isVideo = verdict.mime.startsWith('video/');
+      const isImage = verdict.mime.startsWith('image/');
       const resourceType = isVideo ? 'video' : isImage ? 'image' : 'raw';
 
       // Preserve original extension and name for Cloudinary
@@ -163,11 +157,7 @@ uploadRouter.post(
         data: result,
       });
     } catch (error: any) {
-      console.error('Error in general upload to Cloudinary:', error);
-      return res.status(500).json({
-        success: false,
-        message: error.message || 'Lỗi khi tải tệp lên Cloudinary',
-      });
+      return sendServerError(res, error);
     }
   }
 );
