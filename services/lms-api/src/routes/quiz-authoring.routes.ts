@@ -131,6 +131,76 @@ quizAuthoringRouter.put('/:id/blueprint', async (req: AuthenticatedRequest, res)
   }
 });
 
+// Ma trận của các quiz khác trong cùng khóa để dùng lại (chủ đề / CLO là danh mục của khóa nên chép sang được nguyên vẹn).
+quizAuthoringRouter.get('/:id/blueprint/sources', async (req: AuthenticatedRequest, res) => {
+  try {
+    const quiz = await ownedQuiz(req.params.id, req);
+    const courseId = quiz.course_id || quiz.lesson?.course_id;
+    if (!courseId) return res.json({ success: true, data: { sources: [] } });
+    const blueprints = await prisma.quiz_Blueprints.findMany({
+      where: { quiz_id: { not: quiz.id }, rows: { some: {} }, quiz: { OR: [{ course_id: courseId }, { lesson: { course_id: courseId } }] } },
+      include: { quiz: { select: { id: true, title: true, status: true } }, rows: { select: { target_count: true, points_per_question: true } } },
+      orderBy: { updated_at: 'desc' },
+      take: 50,
+    });
+    const sources = blueprints.map((blueprint) => ({
+      quiz_id: blueprint.quiz.id,
+      quiz_title: blueprint.quiz.title,
+      quiz_status: blueprint.quiz.status,
+      title: blueprint.title,
+      rows: blueprint.rows.length,
+      target_count: blueprint.rows.reduce((sum, row) => sum + row.target_count, 0),
+      target_points: blueprint.rows.reduce((sum, row) => sum + row.target_count * row.points_per_question, 0),
+      updated_at: blueprint.updated_at,
+    }));
+    return res.json({ success: true, data: { sources } });
+  } catch (error: any) {
+    return sendServerError(res, error);
+  }
+});
+
+// Chép ma trận của quiz khác (cùng khóa) sang quiz này, thay ma trận hiện tại.
+quizAuthoringRouter.post('/:id/blueprint/copy', async (req: AuthenticatedRequest, res) => {
+  try {
+    const quiz = await ownedQuiz(req.params.id, req);
+    const { source_quiz_id } = z.object({ source_quiz_id: z.string().uuid() }).parse(req.body);
+    const source = await ownedQuiz(source_quiz_id, req);
+    const courseId = quiz.course_id || quiz.lesson?.course_id;
+    if (!courseId || (source.course_id || source.lesson?.course_id) !== courseId) {
+      return res.status(400).json({ success: false, message: 'Chỉ chép được ma trận từ quiz cùng khóa học.' });
+    }
+    const from = await prisma.quiz_Blueprints.findUnique({ where: { quiz_id: source.id }, include: { rows: { orderBy: { order_index: 'asc' } } } });
+    if (!from?.rows.length) return res.status(404).json({ success: false, message: 'Quiz nguồn chưa có ma trận.' });
+    const blueprint = await prisma.$transaction(async (tx) => {
+      const target = await tx.quiz_Blueprints.upsert({
+        where: { quiz_id: quiz.id },
+        update: { title: from.title, notes: from.notes, version: { increment: 1 } },
+        create: { quiz_id: quiz.id, title: from.title, notes: from.notes },
+      });
+      await tx.quiz_Blueprint_Rows.deleteMany({ where: { blueprint_id: target.id } });
+      await tx.quiz_Blueprint_Rows.createMany({
+        data: from.rows.map((row, index) => ({
+          blueprint_id: target.id,
+          order_index: index,
+          topic_id: row.topic_id,
+          learning_outcome_id: row.learning_outcome_id,
+          bloom_level: row.bloom_level,
+          difficulty: row.difficulty,
+          question_type: row.question_type,
+          target_count: row.target_count,
+          points_per_question: row.points_per_question,
+        })),
+      });
+      return tx.quiz_Blueprints.findUnique({ where: { id: target.id }, include: { rows: { orderBy: { order_index: 'asc' } } } });
+    });
+    const validation = await validateQuizBlueprint(quiz.id);
+    return res.json({ success: true, data: { blueprint, validation } });
+  } catch (error: any) {
+    if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: error.errors[0].message });
+    return sendServerError(res, error);
+  }
+});
+
 quizAuthoringRouter.get('/:id/blueprint/validate', async (req: AuthenticatedRequest, res) => {
   try {
     await ownedQuiz(req.params.id, req);

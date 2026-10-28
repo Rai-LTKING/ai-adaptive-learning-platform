@@ -36,6 +36,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
   const [settings, setSettings] = useState<QuizSettings>({ ...initialSettings, lessonId: initialLessonId || null });
   const [courseLessons, setCourseLessons] = useState<LessonOption[]>([]);
   const [aiOpen, setAiOpen] = useState(false);
+  const [aiMode, setAiMode] = useState<'source' | 'blueprint'>('source');
   const [questions, setQuestions] = useState<QuestionDraft[]>([createEmptyQuestion()]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [source, setSource] = useState<QuestionSource>('editor');
@@ -460,7 +461,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
         isPublished={isPublished}
         questionCount={meaningfulQuestions.length}
         totalPoints={totalPoints}
-        onAiClick={() => setAiOpen(true)}
+        onAiClick={() => { setAiMode('source'); setAiOpen(true); }}
       />}
 
       {step === 3 && <QuizReviewStep
@@ -480,6 +481,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
         onTaxonomyChanged={loadTaxonomy}
         onBeforeAiBlueprint={flushUnsaved}
         onApplyQuestionTags={applyQuestionTags}
+        onGenerateFromBlueprint={() => { setAiMode('blueprint'); setAiOpen(true); }}
       />}
 
     </div>
@@ -494,6 +496,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
       topics={taxonomy.topics.map((topic: any) => ({ id: topic.id, name: topic.name }))}
       defaultLessonId={settings.lessonId}
       onInsert={insertAiDrafts}
+      initialMode={aiMode}
     />
     <QuizTemplateSaveDialog
       open={showTemplateDialog}

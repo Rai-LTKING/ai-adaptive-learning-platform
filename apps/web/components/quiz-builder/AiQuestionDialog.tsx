@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Check, ChevronDown, Grid3x3, Loader2, Minus, Plus, RotateCcw, Settings2, Sparkles, X } from 'lucide-react';
 import { isJobActive, jobStatusText } from '../../lib/ai-jobs';
 import { useAiJob } from '../../lib/use-ai-job';
+import { fetchApi } from '../../lib/api';
+import BlueprintSourcePicker from './BlueprintSourcePicker';
 import { btnPrimary, btnSecondary, compactFieldClass } from './ui';
 import { useEscapeClose } from '../ui/Overlay';
 import { BLOOM_LEVELS, DIFFICULTY_LEVELS, QUESTION_TYPE_GROUPS, QUESTION_TYPE_LABEL } from './taxonomy';
@@ -49,19 +51,18 @@ interface QuizDraftContent {
   questions: GeneratedQuestion[];
   rejected: Array<{ content: string; reason: string }>;
   requested: number;
+  missing_total?: number;
+  blueprint?: boolean;
   notes: string[];
   inserted: number[];
 }
 
-/** Ước lượng số câu mỗi loại giống cách ai-service chia (xoay vòng các loại đã chọn). */
-function previewSplit(count: number, types: string[]): Array<[string, number]> {
-  if (!types.length) return [];
-  const split = new Map<string, number>();
-  for (let index = 0; index < count; index += 1) {
-    const type = types[index % types.length];
-    split.set(type, (split.get(type) || 0) + 1);
-  }
-  return Array.from(split.entries());
+/** Loại câu tốn công làm bài: thêm vào mặc định 1 câu thay vì 2. */
+const HEAVY_TYPES = new Set(['ESSAY', 'CODE', 'FILE_UPLOAD']);
+
+/** Chia đều `total` câu cho các loại theo thứ tự (loại đứng trước nhận phần dư). */
+function splitEvenly(total: number, types: string[]): Record<string, number> {
+  return Object.fromEntries(types.map((type, index) => [type, Math.floor(total / types.length) + (index < total % types.length ? 1 : 0)]));
 }
 
 const chip = (active: boolean, tone: 'violet' | 'slate' = 'violet') =>
@@ -78,6 +79,18 @@ function Section({ title, icon: Icon, aside, children }: { title: string; icon?:
       </div>
       {children}
     </section>
+  );
+}
+
+function Stepper({ label, value, min, max, onChange, compact }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void; compact?: boolean }) {
+  const size = compact ? 'h-7 w-7' : 'h-full w-8';
+  return (
+    <div className={`flex items-center rounded-xl border border-slate-200 bg-white ${compact ? 'h-7' : 'h-9'}`}>
+      <button type="button" aria-label={`Bớt — ${label}`} disabled={value <= min} onClick={() => onChange(value - 1)} className={`grid ${size} place-items-center rounded-l-xl text-slate-600 hover:bg-slate-50 disabled:opacity-30`}><Minus className="h-3.5 w-3.5" /></button>
+      <input aria-label={label} type="number" min={min} max={max} value={value} onChange={(event) => onChange(Number(event.target.value))}
+        className={`h-full border-x border-slate-200 text-center text-xs font-bold tabular-nums focus:outline-none ${compact ? 'w-9' : 'w-12'}`} />
+      <button type="button" aria-label={`Thêm — ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)} className={`grid ${size} place-items-center rounded-r-xl text-slate-600 hover:bg-slate-50 disabled:opacity-30`}><Plus className="h-3.5 w-3.5" /></button>
+    </div>
   );
 }
 
@@ -164,8 +177,10 @@ function AnswerPreview({ question }: { question: GeneratedQuestion }) {
  * 14 loại câu AI soạn được, độ khó / Bloom và tùy chọn nâng cao; xem câu AI soạn (đáp án theo từng loại, giải thích,
  * đoạn nguồn), câu bị loại kèm lý do, rồi chọn câu để thêm vào quiz nháp.
  */
-export default function AiQuestionDialog({ open, onClose, courseId, quizId, lessons, topics, defaultLessonId, onInsert }: {
+export default function AiQuestionDialog({ open, onClose, courseId, quizId, lessons, topics, defaultLessonId, onInsert, initialMode }: {
   open: boolean;
+  /** Mở thẳng ở chế độ nào (nút "Tạo đề từ ma trận" mở ở chế độ ma trận). */
+  initialMode?: 'source' | 'blueprint';
   onClose: () => void;
   courseId: string;
   quizId: string | null;
@@ -179,9 +194,8 @@ export default function AiQuestionDialog({ open, onClose, courseId, quizId, less
   const [useBlueprint, setUseBlueprint] = useState(false);
   const [lessonIds, setLessonIds] = useState<string[]>(defaultLessonId ? [defaultLessonId] : []);
   const [topicId, setTopicId] = useState('');
-  const [count, setCount] = useState(6);
+  const [typeCounts, setTypeCounts] = useState<Record<string, number>>({ SINGLE_CHOICE: 6 });
   const [points, setPoints] = useState(1);
-  const [types, setTypes] = useState<string[]>(['SINGLE_CHOICE']);
   const [autoDifficulty, setAutoDifficulty] = useState(true);
   const [difficulty, setDifficulty] = useState({ EASY: 2, MEDIUM: 3, HARD: 1 });
   const [blooms, setBlooms] = useState<string[]>([]);
@@ -198,6 +212,30 @@ export default function AiQuestionDialog({ open, onClose, courseId, quizId, less
   useEffect(() => {
     if (defaultLessonId) setLessonIds((current) => (current.length ? current : [defaultLessonId]));
   }, [defaultLessonId]);
+  useEffect(() => {
+    if (open && initialMode) setUseBlueprint(initialMode === 'blueprint');
+  }, [open, initialMode]);
+
+  // Chế độ ma trận: tóm tắt ma trận đang lưu của quiz (null = đang tải, rows 0 = chưa có).
+  const [blueprintInfo, setBlueprintInfo] = useState<{ rows: number; target: number; actual: number } | null>(null);
+  const [showSources, setShowSources] = useState(false);
+  const loadBlueprintInfo = React.useCallback(async () => {
+    if (!quizId) return;
+    try {
+      const response = await fetchApi(`/quizzes/${quizId}/blueprint`);
+      const rows = response.data.blueprint?.rows || [];
+      setBlueprintInfo({
+        rows: rows.length,
+        target: rows.reduce((sum: number, row: any) => sum + Number(row.target_count || 0), 0),
+        actual: Number(response.data.validation?.actualCount || 0),
+      });
+    } catch {
+      setBlueprintInfo({ rows: 0, target: 0, actual: 0 });
+    }
+  }, [quizId]);
+  useEffect(() => {
+    if (open && useBlueprint && !job) void loadBlueprintInfo();
+  }, [open, useBlueprint, loadBlueprintInfo, job]);
 
   const content = job && (job.status === 'READY' || job.status === 'APPROVED') ? job.content : null;
   const inserted = useMemo(() => new Set(content?.inserted || []), [content]);
@@ -205,20 +243,44 @@ export default function AiQuestionDialog({ open, onClose, courseId, quizId, less
     if (content) setSelected(content.questions.map((_, index) => index).filter((index) => !(content.inserted || []).includes(index)));
   }, [content]);
 
-  const split = useMemo(() => previewSplit(count, types), [count, types]);
+  const types = useMemo(() => Object.keys(typeCounts), [typeCounts]);
+  const count = useMemo(() => Object.values(typeCounts).reduce((sum, n) => sum + n, 0), [typeCounts]);
   if (!open) return null;
 
   const toggle = (list: string[], value: string) => (list.includes(value) ? list.filter((item) => item !== value) : list.concat(value));
+  const toggleType = (type: string) => setTypeCounts((current) => {
+    if (type in current) {
+      const { [type]: _removed, ...rest } = current;
+      return rest;
+    }
+    const used = Object.values(current).reduce((sum, n) => sum + n, 0);
+    return { ...current, [type]: Math.max(0, Math.min(HEAVY_TYPES.has(type) ? 1 : 2, MAX_COUNT - used)) };
+  });
+  const setTypeCount = (type: string, value: number) => setTypeCounts((current) => {
+    const others = count - (current[type] || 0);
+    return { ...current, [type]: Math.max(0, Math.min(MAX_COUNT - others, Math.round(value) || 0)) };
+  });
+  const setTotal = (value: number) => {
+    const total = Math.max(Math.max(1, types.length), Math.min(MAX_COUNT, Math.round(value) || 1));
+    setTypeCounts(splitEvenly(total, types.length ? types : ['SINGLE_CHOICE']));
+  };
+  const emptyType = types.find((type) => !typeCounts[type]);
   const difficultySum = difficulty.EASY + difficulty.MEDIUM + difficulty.HARD;
   const formIssue = !quizId
     ? 'Lưu quiz (nhập tiêu đề) trước khi tạo câu hỏi bằng AI.'
-    : !useBlueprint && !lessonIds.length && !topicId
+    : useBlueprint && blueprintInfo && !blueprintInfo.rows
+      ? 'Quiz chưa có ma trận: chọn ma trận của một quiz khác bên dưới, hoặc lập ma trận ở bước Phát hành.'
+      : !useBlueprint && !lessonIds.length && !topicId
       ? 'Chọn ít nhất một bài học hoặc chủ đề làm nguồn.'
       : !types.length
         ? 'Chọn ít nhất một loại câu hỏi.'
-        : !useBlueprint && !autoDifficulty && difficultySum !== count
-          ? `Tổng số câu theo độ khó (${difficultySum}) phải bằng số câu (${count}).`
-          : null;
+        : !useBlueprint && emptyType
+          ? `Loại “${QUESTION_TYPE_LABEL.get(emptyType) || emptyType}” đang 0 câu: tăng số câu hoặc bỏ chọn loại này.`
+          : !useBlueprint && !autoDifficulty && difficultySum !== count
+            ? `Tổng số câu theo độ khó (${difficultySum}) phải bằng số câu (${count}).`
+            : null;
+  // Soạn theo ma trận: số câu ma trận vẫn còn thiếu sau những câu đã thêm từ lượt này.
+  const blueprintLeft = content?.blueprint && content.missing_total ? Math.max(0, content.missing_total - (content.inserted?.length || 0)) : 0;
 
   const generate = async (force: boolean) => {
     setMessage(null);
@@ -230,8 +292,9 @@ export default function AiQuestionDialog({ open, onClose, courseId, quizId, less
       params: {
         lesson_ids: lessonIds,
         topic_id: topicId || null,
-        count,
+        count: Math.max(1, count),
         types,
+        type_counts: useBlueprint ? null : typeCounts,
         difficulty: autoDifficulty ? null : difficulty,
         bloom_levels: blooms,
         use_blueprint: useBlueprint,
@@ -261,7 +324,6 @@ export default function AiQuestionDialog({ open, onClose, courseId, quizId, less
   };
 
   const running = isJobActive(job);
-  const setCountClamped = (value: number) => setCount(Math.max(1, Math.min(MAX_COUNT, Math.round(value) || 1)));
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-end sm:items-center justify-center p-0 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="ai-question-title">
       <div className="bg-slate-50 w-full sm:max-w-5xl max-h-[94vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-pop">
@@ -313,20 +375,28 @@ export default function AiQuestionDialog({ open, onClose, courseId, quizId, less
                 </Section>
 
                 {useBlueprint ? (
-                  <Section title="Theo ma trận đề" icon={Grid3x3}>
-                    <p className="text-xs text-slate-600 leading-relaxed">AI đọc ma trận đã lưu, trừ đi số câu quiz đang có ở mỗi dòng rồi soạn phần còn thiếu (tối đa {MAX_COUNT} câu mỗi lượt), đúng chủ đề, mức Bloom, độ khó, loại câu và điểm của dòng.</p>
-                    <p className="text-xs text-slate-500">Dòng không quy định loại câu sẽ dùng các loại bạn chọn bên dưới.</p>
+                  <Section title="Theo ma trận đề" icon={Grid3x3}
+                    aside={blueprintInfo?.rows ? <button type="button" onClick={() => setShowSources((value) => !value)} className="rounded-lg px-2 py-0.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">{showSources ? 'Đóng' : 'Dùng ma trận quiz khác'}</button> : null}>
+                    {blueprintInfo === null ? (
+                      <p className="flex items-center gap-1.5 text-xs text-slate-500"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Đang đọc ma trận…</p>
+                    ) : blueprintInfo.rows ? (
+                      <p className="rounded-xl bg-violet-50/70 px-3 py-2 text-xs text-violet-900 tabular-nums">
+                        Ma trận hiện tại: <strong>{blueprintInfo.rows} dòng · {blueprintInfo.target} câu</strong> · đề đang có {blueprintInfo.actual} câu
+                        {blueprintInfo.target > blueprintInfo.actual ? <> → AI soạn khoảng <strong>{blueprintInfo.target - blueprintInfo.actual}</strong> câu còn thiếu</> : ' → đã đủ số câu'}
+                      </p>
+                    ) : null}
+                    {blueprintInfo && (!blueprintInfo.rows || showSources) && quizId && (
+                      <BlueprintSourcePicker quizId={quizId} replacing={blueprintInfo.rows} onCopied={async () => { setShowSources(false); await loadBlueprintInfo(); }} />
+                    )}
+                    <p className="text-xs text-slate-500 leading-relaxed">AI soạn đúng chủ đề, mức Bloom, độ khó, loại câu và điểm của từng dòng; mỗi lượt tối đa 60 câu. Dòng không quy định loại câu sẽ dùng các loại bạn chọn bên dưới.</p>
                   </Section>
                 ) : (
                   <Section title="Số lượng & mức độ" icon={Settings2}>
                     <div className="flex flex-wrap items-end gap-4">
                       <div>
-                        <p className="text-xs font-bold text-slate-700 mb-1">Số câu</p>
-                        <div className="flex h-9 items-center rounded-xl border border-slate-200 bg-white">
-                          <button type="button" aria-label="Bớt một câu" onClick={() => setCountClamped(count - 1)} className="grid h-full w-8 place-items-center text-slate-600 hover:bg-slate-50 rounded-l-xl"><Minus className="h-3.5 w-3.5" /></button>
-                          <input aria-label="Số câu" type="number" min={1} max={MAX_COUNT} value={count} onChange={(event) => setCountClamped(Number(event.target.value))} className="h-full w-12 border-x border-slate-200 text-center text-xs font-bold tabular-nums focus:outline-none" />
-                          <button type="button" aria-label="Thêm một câu" onClick={() => setCountClamped(count + 1)} className="grid h-full w-8 place-items-center text-slate-600 hover:bg-slate-50 rounded-r-xl"><Plus className="h-3.5 w-3.5" /></button>
-                        </div>
+                        <p className="text-xs font-bold text-slate-700 mb-1">Tổng số câu</p>
+                        <Stepper label="Tổng số câu" value={count} min={Math.max(1, types.length)} max={MAX_COUNT} onChange={setTotal} />
+                        {types.length > 1 && <p className="mt-1 text-xs text-slate-500">Đổi tổng sẽ chia đều lại cho các loại.</p>}
                       </div>
                       <label className="text-xs font-bold text-slate-700">Điểm mỗi câu
                         <input type="number" min={0.25} max={100} step={0.25} value={points} onChange={(event) => setPoints(Math.max(0.25, Math.min(100, Number(event.target.value) || 1)))} className={`${compactFieldClass} mt-1 h-9 w-24 tabular-nums`} />
@@ -370,7 +440,7 @@ export default function AiQuestionDialog({ open, onClose, courseId, quizId, less
                 aside={
                   <div className="flex flex-wrap justify-end gap-1">
                     {PRESETS.map((preset) => (
-                      <button key={preset.label} type="button" onClick={() => setTypes(preset.types)} className="rounded-lg px-2 py-0.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">{preset.label}</button>
+                      <button key={preset.label} type="button" onClick={() => setTypeCounts(splitEvenly(Math.max(count, preset.types.length), preset.types))} className="rounded-lg px-2 py-0.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">{preset.label}</button>
                     ))}
                   </div>
                 }
@@ -385,7 +455,7 @@ export default function AiQuestionDialog({ open, onClose, courseId, quizId, less
                           const active = types.includes(type);
                           return (
                             <button key={type} type="button" disabled={!supported} aria-pressed={active} title={supported ? undefined : UNSUPPORTED_REASON[type]}
-                              onClick={() => setTypes((current) => toggle(current, type))}
+                              onClick={() => toggleType(type)}
                               className={`${chip(active)} disabled:cursor-not-allowed disabled:border-dashed disabled:bg-slate-50 disabled:text-slate-400`}>
                               {active ? <Check className="h-3 w-3" /> : null}{QUESTION_TYPE_LABEL.get(type) || type}
                             </button>
@@ -395,10 +465,24 @@ export default function AiQuestionDialog({ open, onClose, courseId, quizId, less
                     </div>
                   ))}
                 </div>
-                {!useBlueprint && split.length > 0 && (
-                  <p className="rounded-xl bg-violet-50/70 px-3 py-2 text-xs text-violet-900">
-                    <strong>Dự kiến:</strong> {split.map(([type, n]) => `${n} ${QUESTION_TYPE_LABEL.get(type) || type}`).join(' · ')}
-                  </p>
+                {!useBlueprint && types.length > 0 && (
+                  <div className="rounded-xl bg-violet-50/70 p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-violet-900">Số câu mỗi loại <span className="font-semibold tabular-nums text-violet-700">· tổng {count}/{MAX_COUNT}</span></p>
+                      {types.length > 1 && <button type="button" onClick={() => setTotal(count)} className="rounded-lg px-2 py-0.5 text-xs font-semibold text-violet-700 hover:bg-white">Chia đều</button>}
+                    </div>
+                    <ul className="grid gap-2 sm:grid-cols-2">
+                      {types.map((type) => (
+                        <li key={type} className={`flex items-center justify-between gap-2 rounded-xl border bg-white px-2.5 py-1.5 ${typeCounts[type] ? 'border-violet-200' : 'border-amber-300'}`}>
+                          <span className="min-w-0 truncate text-xs font-semibold text-slate-800">{QUESTION_TYPE_LABEL.get(type) || type}</span>
+                          <span className="flex shrink-0 items-center gap-1">
+                            <Stepper label={`Số câu ${QUESTION_TYPE_LABEL.get(type) || type}`} value={typeCounts[type] || 0} min={0} max={MAX_COUNT - (count - (typeCounts[type] || 0))} onChange={(value) => setTypeCount(type, value)} compact />
+                            <button type="button" onClick={() => toggleType(type)} aria-label={`Bỏ loại ${QUESTION_TYPE_LABEL.get(type) || type}`} className="grid h-7 w-7 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"><X className="h-3.5 w-3.5" /></button>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
               </Section>
 
@@ -514,13 +598,16 @@ export default function AiQuestionDialog({ open, onClose, courseId, quizId, less
 
         <div className="px-5 py-3.5 border-t border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-2">
           <p className={`min-w-0 flex-1 text-xs ${!content && formIssue ? 'text-amber-700' : 'text-slate-500'}`}>
-            {content ? `${selected.length} câu đang chọn` : formIssue || (useBlueprint ? 'AI sẽ soạn phần còn thiếu của ma trận.' : `${count} câu · ${types.length} loại · ${points}đ/câu`)}
+            {content ? `${selected.length} câu đang chọn${blueprintLeft ? ` · ma trận còn thiếu khoảng ${blueprintLeft} câu` : ''}` : formIssue || (useBlueprint ? 'AI sẽ soạn phần còn thiếu của ma trận.' : `${count} câu · ${types.length} loại · ${points}đ/câu`)}
           </p>
           <div className="flex flex-wrap items-center justify-end gap-2">
             {content ? (
               <>
                 <button type="button" onClick={() => { setJob(null); setMessage(null); }} className={btnSecondary}><RotateCcw className="w-4 h-4" /> Đổi yêu cầu</button>
                 <button type="button" onClick={() => void generate(true)} disabled={starting} className={btnSecondary}><Sparkles className="w-4 h-4" /> Tạo bộ khác</button>
+                {blueprintLeft > 0 && (content?.inserted?.length || 0) > 0 && (
+                  <button type="button" onClick={() => { setJob(null); void generate(false); }} disabled={starting} className={btnSecondary}><Grid3x3 className="w-4 h-4" /> Soạn tiếp phần còn thiếu</button>
+                )}
                 <button type="button" onClick={() => void insert()} disabled={inserting || !selected.length} className={btnPrimary}>
                   {inserting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Thêm {selected.length} câu vào quiz
                 </button>

@@ -92,3 +92,24 @@ def test_plan_slots_split_types_evenly():
         by_type[slot.types[0]] = by_type.get(slot.types[0], 0) + slot.count
     assert by_type == {"SINGLE_CHOICE": 2, "MATCHING": 2, "ESSAY": 2}
     assert sum(s.count for s in slots) == 6
+
+
+def test_plan_slots_follow_teacher_type_counts():
+    params = QuizDraftParams(count=1, types=["SINGLE_CHOICE"], type_counts={"SINGLE_CHOICE": 5, "CODE": 2, "ESSAY": 0})
+    assert params.count == 7 and params.types == ["SINGLE_CHOICE", "CODE"]
+    slots = plan_slots(params, None, None)
+    by_type: dict[str, int] = {}
+    for slot in slots:
+        by_type[slot.types[0]] = by_type.get(slot.types[0], 0) + slot.count
+    assert by_type == {"SINGLE_CHOICE": 5, "CODE": 2}
+    assert {slot.difficulty for slot in slots if slot.types == ["CODE"]} != {"EASY"}  # loại ít câu vẫn rải qua các mức
+
+
+def test_type_counts_must_have_questions():
+    import pytest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        QuizDraftParams(type_counts={"ESSAY": 0})
+    with pytest.raises(ValidationError):
+        QuizDraftParams(type_counts={"SINGLE_CHOICE": 20, "ESSAY": 11})

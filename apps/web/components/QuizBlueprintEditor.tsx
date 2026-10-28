@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Download, Loader2, Plus, RefreshCw, Save, Sparkles, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Copy, Download, Loader2, Plus, RefreshCw, Save, Sparkles, Trash2, Wand2 } from 'lucide-react';
 import { downloadQuizXmlApi, fetchApi } from '../lib/api';
 import { QUESTION_TYPE_OPTIONS, QuestionDraft } from '../lib/quiz-types';
 import { btnDark, btnSecondary, btnSoft, compactFieldClass, Field, formatPoints, iconBtnDanger, Notice, SubHeading } from './quiz-builder/ui';
 import { BLOOM_LEVELS, DIFFICULTY_LEVELS, taxonomyLabel, type QuizTaxonomy } from './quiz-builder/taxonomy';
 import AiBlueprintDialog, { type QuestionTag } from './quiz-builder/AiBlueprintDialog';
+import BlueprintSourcePicker from './quiz-builder/BlueprintSourcePicker';
 
 interface Props {
   quizId: string;
@@ -17,6 +18,8 @@ interface Props {
   onBeforeAiBlueprint?: () => Promise<void>;
   /** Gắn nhãn AI đề xuất vào câu hỏi trong trình soạn và lưu bản nháp. */
   onApplyQuestionTags?: (tags: QuestionTag[]) => Promise<void>;
+  /** Mở hộp thoại AI ở chế độ soạn bù theo ma trận. */
+  onGenerateFromBlueprint?: () => void;
 }
 
 interface BlueprintRow {
@@ -66,7 +69,7 @@ function saveBlob(blob: Blob, filename: string) {
 
 const cellSelect = `${compactFieldClass} min-w-[110px]`;
 
-export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTaxonomyChanged, onBeforeAiBlueprint, onApplyQuestionTags }: Props) {
+export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTaxonomyChanged, onBeforeAiBlueprint, onApplyQuestionTags, onGenerateFromBlueprint }: Props) {
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [rows, setRows] = useState<BlueprintRow[]>([emptyRow()]);
@@ -82,6 +85,7 @@ export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTax
   const [taxonomyBusy, setTaxonomyBusy] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiPreparing, setAiPreparing] = useState(false);
+  const [showSources, setShowSources] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -215,6 +219,16 @@ export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTax
     setMessage({ tone: 'emerald', text: tagQuestions ? 'Đã lưu ma trận AI đề xuất và gắn nhãn cho câu hỏi.' : 'Đã lưu ma trận AI đề xuất.' });
   };
 
+  const applyCopied = (data: { blueprint: any; validation: BlueprintValidation }) => {
+    setTitle(data.blueprint?.title || '');
+    setNotes(data.blueprint?.notes || '');
+    setRows(data.blueprint?.rows?.length ? data.blueprint.rows : [emptyRow()]);
+    setValidation(data.validation);
+    setMatrixDirty(false);
+    setShowSources(false);
+    setMessage({ tone: 'emerald', text: 'Đã chép ma trận. Bấm “AI soạn theo ma trận” để AI soạn các câu còn thiếu.' });
+  };
+
   if (loading) return <div className="py-10 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-brand-600" /></div>;
 
   return (
@@ -238,9 +252,16 @@ export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTax
 
       <section className="space-y-3">
         <SubHeading action={<div className="flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={() => setShowSources((value) => !value)} aria-expanded={showSources} className={btnSoft}><Copy className="w-3.5 h-3.5" /> Dùng ma trận quiz khác</button>
           <button type="button" onClick={() => void openAiBlueprint()} disabled={aiPreparing || questions.length === 0} title={questions.length ? 'AI đọc các câu hiện có và đề xuất ma trận' : 'Quiz chưa có câu hỏi'} className={`${btnSoft} bg-violet-50 text-violet-700 hover:bg-violet-100`}>{aiPreparing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />} AI lập từ đề</button>
           <button type="button" onClick={() => { setRows((current) => [...current, emptyRow()]); setMatrixDirty(true); }} className={btnSoft}><Plus className="w-3.5 h-3.5" /> Thêm dòng</button>
         </div>}>Ma trận câu hỏi</SubHeading>
+        {showSources && (
+          <div className="rounded-2xl border border-violet-200 bg-violet-50/50 p-3 space-y-2">
+            <p className="text-xs font-bold text-violet-900">Chép ma trận từ quiz khác trong khóa</p>
+            <BlueprintSourcePicker quizId={quizId} replacing={rows.filter((row) => row.id).length} onCopied={applyCopied} />
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Tên ma trận"><input value={title} onChange={(event) => { setTitle(event.target.value); setMatrixDirty(true); }} placeholder="Đề giữa kỳ" className={compactFieldClass} /></Field>
           <Field label="Ghi chú"><input value={notes} onChange={(event) => { setNotes(event.target.value); setMatrixDirty(true); }} placeholder="Không bắt buộc" className={compactFieldClass} /></Field>
@@ -284,6 +305,11 @@ export default function QuizBlueprintEditor({ quizId, questions, taxonomy, onTax
           <button type="button" onClick={() => void download('package')} disabled={downloading !== null || questions.length === 0} className={`${btnSecondary} border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100`}>{downloading === 'package' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Tải gói XML đầy đủ ({questions.length} câu + đáp án)</button>
         </div>
         <div className="flex flex-wrap gap-2">
+          {onGenerateFromBlueprint && (
+            <button type="button" onClick={onGenerateFromBlueprint} disabled={matrixDirty || !configured || matrixMatches}
+              title={matrixDirty || !configured ? 'Lưu ma trận trước' : matrixMatches ? 'Đề đã khớp ma trận' : 'AI soạn các câu ma trận còn thiếu'}
+              className={`${btnSecondary} border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100`}><Wand2 className="h-4 w-4" /> AI soạn theo ma trận</button>
+          )}
           <button type="button" onClick={() => void recheck()} disabled={checking || matrixDirty} className={btnSecondary}>{checking ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Đối chiếu lại</button>
           <button type="button" onClick={() => void save()} disabled={saving} className={btnDark}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Lưu ma trận</button>
         </div>

@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import text
 
 from ...db import connect
@@ -23,6 +23,7 @@ from ..source import load_lesson_source
 from ..structured import GenerationError
 
 MAX_COUNT = 30
+BLUEPRINT_MAX = 60  # soạn bù theo ma trận: mỗi lượt tối đa 60 câu (LLM vẫn được gọi theo lô 10 câu)
 DEFAULT_DIFFICULTY = {"EASY": 3, "MEDIUM": 5, "HARD": 2}
 
 
@@ -39,6 +40,22 @@ class QuizDraftParams(BaseModel):
     option_count: int = Field(default=4, ge=3, le=5)
     code_language: Literal[CODE_LANGUAGES] = "python"  # type: ignore[valid-type]
     instructions: str = Field(default="", max_length=500)
+    # Số câu từng loại do giảng viên tự đặt; None = chia đều `count` cho các loại trong `types`.
+    type_counts: dict[QuestionTypeName, int] | None = None
+
+    @model_validator(mode="after")
+    def _apply_type_counts(self) -> "QuizDraftParams":
+        if self.type_counts is None:
+            return self
+        counts = {kind: n for kind, n in self.type_counts.items() if n > 0}
+        if not counts:
+            raise ValueError("Cần ít nhất một loại câu có số câu lớn hơn 0.")
+        if sum(counts.values()) > MAX_COUNT:
+            raise ValueError(f"Tổng số câu tối đa {MAX_COUNT}.")
+        self.type_counts = counts
+        self.types = list(counts)
+        self.count = sum(counts.values())
+        return self
 
     def style(self) -> GenerationStyle:
         return GenerationStyle(self.language, self.option_count, self.code_language, self.instructions)
@@ -49,17 +66,33 @@ class Plan(BaseModel):
     topic_names: list[str]
     slots: list[dict[str, Any]]
     notes: list[str] = Field(default_factory=list)
+    missing_total: int = 0  # soạn theo ma trận: tổng số câu ma trận còn thiếu (trước khi giới hạn mỗi lượt)
+
+
+def type_queue(params: QuizDraftParams) -> list[str]:
+    """Thứ tự loại câu cho từng câu: xoay vòng giữa các loại còn câu, để loại nào cũng rải đều qua các mức độ khó."""
+    types = list(dict.fromkeys(params.types))
+    left = dict(params.type_counts) if params.type_counts else {
+        kind: params.count // len(types) + (1 if index < params.count % len(types) else 0) for index, kind in enumerate(types)
+    }
+    queue: list[str] = []
+    while len(queue) < params.count and any(left.values()):
+        for kind in types:
+            if left.get(kind, 0) > 0:
+                queue.append(kind)
+                left[kind] -= 1
+    return queue
 
 
 def plan_slots(params: QuizDraftParams, topic_id: str | None, topic_name: str | None) -> list[Slot]:
-    """Chia số câu theo độ khó (và Bloom nếu giảng viên chọn), rồi chia đều cho các loại câu đã chọn (xoay vòng để
-    loại nào cũng có câu ở nhiều mức độ khó)."""
+    """Chia số câu theo độ khó (và Bloom nếu giảng viên chọn), rồi theo loại câu (số câu từng loại giảng viên đặt,
+    hoặc chia đều), xoay vòng để loại nào cũng có câu ở nhiều mức độ khó."""
     if params.difficulty and sum(params.difficulty.values()) == params.count:
         by_level = {level: count for level, count in params.difficulty.items() if count > 0}
     else:
         by_level = split_counts(params.count, DEFAULT_DIFFICULTY)
-    types = list(dict.fromkeys(params.types))
-    rotation = 0
+    queue = type_queue(params)
+    taken = 0
     slots: list[Slot] = []
     for level in DIFFICULTIES:
         count = by_level.get(level, 0)
@@ -68,15 +101,14 @@ def plan_slots(params: QuizDraftParams, topic_id: str | None, topic_name: str | 
         blooms = split_counts(count, {bloom: 1 for bloom in params.bloom_levels}) if params.bloom_levels else {None: count}
         for bloom, n in blooms.items():
             by_type: dict[str, int] = {}
-            for offset in range(n):
-                kind = types[(rotation + offset) % len(types)]
+            for kind in queue[taken:taken + n]:
                 by_type[kind] = by_type.get(kind, 0) + 1
-            rotation += n
+            taken += n
             slots.extend(Slot(k, [kind], level, bloom, topic_id, topic_name, params.points) for kind, k in by_type.items())
     return slots
 
 
-async def blueprint_slots(quiz_id: str, params: QuizDraftParams) -> tuple[list[Slot], list[str]]:
+async def blueprint_slots(quiz_id: str, params: QuizDraftParams) -> tuple[list[Slot], list[str], int]:
     """Các dòng ma trận đề còn thiếu câu (đã trừ câu đang có trong quiz khớp chủ đề / Bloom / độ khó / loại)."""
     async with connect() as conn:
         rows = (await conn.execute(
@@ -108,18 +140,18 @@ async def blueprint_slots(quiz_id: str, params: QuizDraftParams) -> tuple[list[S
             notes.append(f"Bỏ qua {missing} câu loại {row['qtype']} (AI chưa hỗ trợ loại này).")
             continue
         types = [row["qtype"]] if row["qtype"] else list(params.types)
-        slots.append(Slot(min(missing, MAX_COUNT), types, row["difficulty"], row["bloom"], row["topic_id"], row["topic_name"], float(row["points_per_question"])))
+        slots.append(Slot(missing, types, row["difficulty"], row["bloom"], row["topic_id"], row["topic_name"], float(row["points_per_question"])))
     if not slots:
         raise GenerationError("Ma trận đề đã đủ câu cho các loại AI hỗ trợ.")
     total = sum(slot.count for slot in slots)
-    if total > MAX_COUNT:
-        notes.append(f"Ma trận còn thiếu {total} câu, lượt này tạo tối đa {MAX_COUNT} câu.")
-        budget = MAX_COUNT
+    if total > BLUEPRINT_MAX:
+        notes.append(f"Ma trận còn thiếu {total} câu, lượt này tạo tối đa {BLUEPRINT_MAX} câu; thêm câu vào quiz rồi bấm “Soạn tiếp”.")
+        budget = BLUEPRINT_MAX
         for slot in slots:
             slot.count = min(slot.count, budget)
             budget -= slot.count
         slots = [slot for slot in slots if slot.count > 0]
-    return slots, notes
+    return slots, notes, total
 
 
 async def build_plan(request: GenerationRequest) -> tuple[Plan, list[Slot]]:
@@ -148,16 +180,17 @@ async def build_plan(request: GenerationRequest) -> tuple[Plan, list[Slot]]:
             if len(valid) != len(lesson_ids):
                 raise GenerationError("Có bài học không thuộc khóa học này.")
     notes: list[str] = []
+    missing_total = 0
     if params.use_blueprint:
         if not request.quiz_id:
             raise GenerationError("Tạo theo ma trận đề cần mở từ một quiz.")
-        slots, notes = await blueprint_slots(request.quiz_id, params)
+        slots, notes, missing_total = await blueprint_slots(request.quiz_id, params)
     else:
         slots = plan_slots(params, topic["id"] if topic else None, topic["name"] if topic else None)
     topic_names = list(dict.fromkeys([topic["name"]] if topic else [slot.topic_name for slot in slots if slot.topic_name]))
     if not lesson_ids and not topic_names:
         raise GenerationError("Hãy chọn ít nhất một bài học hoặc chủ đề làm nguồn.")
-    plan = Plan(lesson_ids=lesson_ids, topic_names=topic_names, notes=notes,
+    plan = Plan(lesson_ids=lesson_ids, topic_names=topic_names, notes=notes, missing_total=missing_total,
                 slots=[slot.__dict__ for slot in slots])
     return plan, slots
 
@@ -185,6 +218,7 @@ async def run(ctx: JobContext) -> dict[str, Any]:
         "questions": outcome.questions,
         "rejected": outcome.rejected,
         "requested": sum(slot.count for slot in slots),
+        "missing_total": plan.missing_total,
         "notes": plan.notes + (
             ["Câu lập trình: hãy chạy thử lời giải với các test case trước khi phát hành."] if any(q["type"] == "CODE" for q in outcome.questions) else []
         ),
