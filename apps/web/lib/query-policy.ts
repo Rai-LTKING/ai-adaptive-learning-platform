@@ -11,6 +11,7 @@ const STALE_BY_ROOT: Record<string, number> = {
   'teaching-courses': 2 * MINUTE,
   'teaching-quizzes': 2 * MINUTE,
   'my-courses': 1 * MINUTE,
+  'my-daily': 5 * MINUTE,
   'admin-users': 1 * MINUTE,
   profile: 2 * MINUTE,
   transcript: 2 * MINUTE,

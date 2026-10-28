@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../lib/auth-context';
-import { useMyEnrollments } from '../../lib/queries';
+import { useMyDaily, useMyEnrollments } from '../../lib/queries';
 import { fetchApi } from '../../lib/api';
 import {
   GraduationCap,
@@ -18,10 +18,13 @@ import {
   Users,
   Award,
   Calendar as CalendarIcon,
+  Flame,
 } from 'lucide-react';
 import CourseSearchBox from '../../components/ai/CourseSearchBox';
 import LearningPathWidget from '../../components/ai/LearningPathWidget';
-import { SkeletonCards, SkeletonList } from '../../components/ui';
+import { CourseCover, CourseProgress, CoverChip, HeroBackdrop, PillTabs, SkeletonCards, SkeletonList, StatCard, cardSurface } from '../../components/ui';
+import { courseLevelLabel } from '@khoaluanlms/ui-semantics';
+import { learningStreak } from '../../lib/learning-streak';
 import dynamic from 'next/dynamic';
 
 // Tab Lịch và Phân tích (biểu đồ) chỉ tải khi mở.
@@ -59,7 +62,9 @@ export default function StudentDashboardPage() {
   const enrollmentsQuery = useMyEnrollments<EnrolledCourse>(user?.role === 'STUDENT' ? user.id : null);
   const enrollments = enrollmentsQuery.data ?? [];
   const loading = enrollmentsQuery.isPending;
-  const [dashboardTab, setDashboardTab] = useState<'calendar' | 'courses' | 'analytics'>('calendar');
+    const [dashboardTab, setDashboardTab] = useState<'calendar' | 'courses' | 'analytics'>('calendar');
+  const dailyQuery = useMyDaily(user?.role === 'STUDENT' ? user.id : null);
+  const streak = learningStreak(dailyQuery.data ?? []);
 
   // Route Guard
   useEffect(() => {
@@ -97,45 +102,51 @@ export default function StudentDashboardPage() {
   return (
     <div className="min-h-screen bg-slate-50/60 pb-16">
       {/* Hero Welcome Banner */}
-      <div className="bg-gradient-to-r from-brand-700 via-indigo-700 to-slate-900 text-white py-10 px-4 sm:px-6 lg:px-8 shadow-lg shadow-indigo-950/10">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
+      <div className="relative overflow-hidden bg-gradient-to-r from-brand-700 via-indigo-700 to-slate-900 text-white pt-10 pb-14 px-4 sm:px-6 lg:px-8 shadow-lg shadow-indigo-950/10">
+        <HeroBackdrop />
+        <div className="relative max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="flex min-w-0 items-center gap-4 animate-fade-up">
             <img
               src={user?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.full_name || 'Student')}&background=random`}
               alt={user?.full_name}
-              className="w-16 h-16 rounded-2xl ring-4 ring-white/20 object-cover shadow-md"
+              className="w-16 h-16 shrink-0 rounded-2xl ring-4 ring-white/20 object-cover shadow-md"
             />
-            <div>
-              <div className="flex items-center gap-2 mb-1">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2 mb-1">
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-500/30 text-blue-200 border border-blue-400/30">
                   Cổng Sinh Viên
                 </span>
                 {user?.student_code && (
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-white/10 text-white border border-white/20">
-                    MSSV: {user.student_code}
+                                        MSSV: {user.student_code}
+                  </span>
+                )}
+                {streak > 0 && (
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-400/20 text-amber-200 border border-amber-300/40" title="Số ngày liên tiếp có học">
+                    <Flame className="w-3.5 h-3.5 text-amber-300" /> {streak}&nbsp;ngày liên tiếp
                   </span>
                 )}
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
                 Xin chào, {user?.full_name}! 👋
               </h1>
-              <p className="text-xs sm:text-sm text-indigo-200 mt-0.5">
+              <p className="truncate text-xs sm:text-sm text-indigo-200 mt-0.5">
                 {user?.email ? user.email : 'Tài khoản Sinh viên chính thức'} • Chúc bạn có một ngày học tập hiệu quả!
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Link
               href="/profile"
-              className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/20 backdrop-blur-md transition-ui flex items-center gap-1.5"
+              className="whitespace-nowrap px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/20 backdrop-blur-md transition-ui hover:-translate-y-0.5 flex items-center gap-1.5"
             >
               <User className="w-4 h-4" />
               Hồ Sơ Cá Nhân
             </Link>
             <Link
               href="/"
-              className="px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-lg shadow-brand-500/25 transition-ui flex items-center gap-1.5"
+              className="whitespace-nowrap px-4 py-2.5 rounded-xl bg-white text-brand-700 hover:bg-indigo-50 text-xs font-bold shadow-lg shadow-indigo-950/20 transition-ui hover:-translate-y-0.5 flex items-center gap-1.5"
             >
               <BookOpen className="w-4 h-4" />
               Khám Phá Khóa Học
@@ -144,48 +155,13 @@ export default function StudentDashboardPage() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8">
         {/* KPI Stats Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs font-bold text-slate-500">Khóa Học Đã Đăng Ký</p>
-              <h3 className="text-2xl font-bold text-slate-900 mt-1">{enrollments.length}</h3>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <BookOpen className="w-6 h-6" />
-            </div>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs font-bold text-slate-500">Đang Học</p>
-              <h3 className="text-2xl font-bold text-amber-600 mt-1">{inProgressCount}</h3>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <Clock className="w-6 h-6" />
-            </div>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs font-bold text-slate-500">Hoàn Thành</p>
-              <h3 className="text-2xl font-bold text-emerald-600 mt-1">{completedCount}</h3>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <CheckCircle2 className="w-6 h-6" />
-            </div>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-xs font-bold text-slate-500">Tiến Độ Trung Bình</p>
-              <h3 className="text-2xl font-bold text-indigo-600 mt-1">{avgProgress}%</h3>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-              <TrendingUp className="w-6 h-6" />
-            </div>
-          </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-8 animate-fade-up [animation-delay:80ms]">
+          <StatCard icon={BookOpen} tone="info" label="Khóa Học Đã Đăng Ký" value={enrollments.length} />
+          <StatCard icon={Clock} tone="accent" label="Đang Học" value={inProgressCount} />
+          <StatCard icon={CheckCircle2} tone="success" label="Hoàn Thành" value={completedCount} />
+          <StatCard icon={TrendingUp} tone="violet" label="Tiến Độ Trung Bình" value={avgProgress} unit="%" />
         </div>
 
         {/* Lộ trình gợi ý của Adaptive Engine (cập nhật realtime) */}
@@ -194,43 +170,17 @@ export default function StudentDashboardPage() {
         </div>
 
         {/* Dashboard Navigation Tabs: Calendar vs Courses */}
-        <div className="flex items-center gap-2 mb-6 border-b border-slate-200 pb-3">
-          <button
-            onClick={() => setDashboardTab('calendar')}
-            className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-ui flex items-center gap-2 ${
-              dashboardTab === 'calendar'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
-            }`}
-          >
-            <CalendarIcon className="w-4 h-4" />
-            Lịch Học & Hạn Nộp
-          </button>
-
-          <button
-            onClick={() => setDashboardTab('courses')}
-            className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-ui flex items-center gap-2 ${
-              dashboardTab === 'courses'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
-            }`}
-          >
-            <BookOpen className="w-4 h-4" />
-            Khóa Học Của Tôi ({enrollments.length})
-          </button>
-
-          <button
-            onClick={() => setDashboardTab('analytics')}
-            className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-ui flex items-center gap-2 ${
-              dashboardTab === 'analytics'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
-            }`}
-          >
-            <TrendingUp className="w-4 h-4" />
-            Phân Tích Học Tập
-          </button>
-        </div>
+        <PillTabs
+          className="mb-6 w-fit"
+          label="Bảng học tập"
+          value={dashboardTab}
+          onChange={setDashboardTab}
+          items={[
+            { value: 'calendar', label: 'Lịch Học & Hạn Nộp', icon: CalendarIcon },
+            { value: 'courses', label: 'Khóa Học Của Tôi', icon: BookOpen, count: enrollments.length },
+            { value: 'analytics', label: 'Phân Tích Học Tập', icon: TrendingUp },
+          ]}
+        />
 
         {dashboardTab === 'analytics' ? (
           <StudentAnalyticsView />
@@ -240,8 +190,8 @@ export default function StudentDashboardPage() {
           </div>
         ) : (
           <div>
-            <div className="flex items-center justify-between mb-4">
-              <div>
+            <div className="flex items-start justify-between gap-4 mb-4">
+              <div className="min-w-0 flex-1">
                 <h2 className="text-xl font-bold text-slate-900 tracking-tight">
                   Khóa Học Đang Theo Học
                 </h2>
@@ -251,7 +201,7 @@ export default function StudentDashboardPage() {
               </div>
               <Link
                 href="/"
-                className="text-xs font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1"
+                className="shrink-0 whitespace-nowrap text-xs font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1"
               >
                 Xem tất cả môn học <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -277,33 +227,30 @@ export default function StudentDashboardPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {enrollments.map((item) => {
+              {enrollments.map((item, index) => {
                 const c = item.course;
                 const progress = Math.round(item.progress_percentage || 0);
 
                 return (
                   <div
                     key={item.id}
-                    className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between group"
+                    style={index < 6 ? { animationDelay: `${index * 40}ms` } : undefined}
+                    className={`group ${cardSurface} overflow-hidden flex flex-col justify-between animate-fade-up`}
                   >
                     <div>
                       {/* Thumbnail */}
-                      <div className="relative h-44 w-full overflow-hidden bg-slate-100">
-                        <img
-                          src={c.thumbnail_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600'}
-                          alt={c.title}
-                          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                        />
-                        <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-900/80 text-white backdrop-blur-md">
-                          {c.level}
-                        </div>
-                      </div>
+                      <CourseCover
+                        src={c.thumbnail_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600'}
+                        alt={c.title}
+                        className="h-44"
+                        badge={<CoverChip dark>{courseLevelLabel(c.level) || c.level}</CoverChip>}
+                      />
 
                       {/* Content */}
                       <div className="p-5">
-                        <div className="flex items-center gap-2 text-xs text-slate-500 mb-2">
-                          <span className="font-semibold text-slate-700">Giảng viên:</span>
-                          <span>{c.instructor?.full_name}</span>
+                        <div className="flex min-w-0 items-center gap-2 text-xs text-slate-500 mb-2">
+                          <span className="shrink-0 font-semibold text-slate-700">Giảng viên:</span>
+                          <span className="truncate">{c.instructor?.full_name}</span>
                         </div>
 
                         <h3 className="font-bold text-slate-900 text-base line-clamp-2 mb-3 leading-snug group-hover:text-brand-600 transition-colors">
@@ -311,17 +258,8 @@ export default function StudentDashboardPage() {
                         </h3>
 
                         {/* Progress Bar */}
-                        <div className="space-y-1.5 pt-2">
-                          <div className="flex justify-between text-xs font-bold">
-                            <span className="text-slate-600">Tiến độ hoàn thành:</span>
-                            <span className="text-brand-600">{progress}%</span>
-                          </div>
-                          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-gradient-to-r from-brand-600 to-indigo-600 rounded-full transition-bar"
-                              style={{ width: `${progress}%` }}
-                            />
-                          </div>
+                        <div className="pt-2">
+                          <CourseProgress value={progress} label="Tiến độ hoàn thành" />
                         </div>
                       </div>
                     </div>
@@ -332,8 +270,8 @@ export default function StudentDashboardPage() {
                         href={`/courses/${c.id}`}
                         className="w-full py-2.5 px-4 bg-slate-50 hover:bg-brand-50 hover:text-brand-700 border border-slate-200 hover:border-brand-200 rounded-xl text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 transition-ui"
                       >
-                        <span>Tiếp Tục Học Tập</span>
-                        <ArrowRight className="w-4 h-4" />
+                        <span className="whitespace-nowrap">Tiếp Tục Học Tập</span>
+                        <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
                       </Link>
                     </div>
                   </div>

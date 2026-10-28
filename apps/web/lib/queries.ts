@@ -2,6 +2,8 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { fetchApi } from './api';
+import { fetchAnalytics } from './analytics-api';
+import type { DailyMinutes } from './learning-streak';
 
 /** Khóa truy vấn dùng chung; phần tử đầu quyết định staleTime (lib/query-policy.ts). */
 export const qk = {
@@ -12,6 +14,7 @@ export const qk = {
   adminUsers: ['admin-users'] as const,
   profile: (userId: string) => ['profile', userId] as const,
   gradingQueue: (userId: string) => ['grading-queue', userId] as const,
+  myDaily: (userId: string) => ['my-daily', userId] as const,
 };
 
 /** Đọc `data` của phản hồi `{ success, data }` hoặc ném lỗi để TanStack Query giữ trạng thái lỗi. */
@@ -75,5 +78,15 @@ export function useGradingQueue(userId: string | null | undefined) {
     queryKey: qk.gradingQueue(userId ?? ''),
     queryFn: () => getData<{ totals: { assignments: number; quizzes: number } }>('/grading/queue'),
     enabled: Boolean(userId),
+  });
+}
+
+/** Số phút học 30 ngày gần nhất của sinh viên (gộp mọi khóa) — để tính chuỗi ngày học. Lỗi analytics thì bỏ qua. */
+export function useMyDaily(userId: string | null | undefined) {
+  return useQuery({
+    queryKey: qk.myDaily(userId ?? ''),
+    queryFn: () => fetchAnalytics<{ daily: DailyMinutes[] }>('/me/daily?days=30').then((data) => data?.daily ?? []),
+    enabled: Boolean(userId),
+    retry: false,
   });
 }

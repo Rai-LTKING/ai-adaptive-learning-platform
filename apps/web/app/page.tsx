@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useAuth } from '../lib/auth-context';
 import { fetchApi } from '../lib/api';
 import { BookOpen, Users, PlayCircle, Award, Sparkles, CheckCircle2, Clock, ChevronRight, BarChart2, GraduationCap } from 'lucide-react';
-import { SkeletonCards } from '../components/ui';
+import { courseLevelLabel } from '@khoaluanlms/ui-semantics';
+import { CourseCover, CourseProgress, CoverChip, HeroBackdrop, SkeletonCards, StatCard, cardSurface } from '../components/ui';
 
 interface Course {
   id: string;
@@ -90,15 +91,15 @@ export default function HomePage() {
     <div className="min-h-screen">
       {/* 1. Hero Section */}
       <section className="relative overflow-hidden bg-gradient-to-b from-indigo-950 via-brand-900 to-slate-900 text-white pt-16 pb-20 px-4 sm:px-6 lg:px-8">
-        <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]"></div>
+        <HeroBackdrop />
         <div className="relative max-w-5xl mx-auto text-center space-y-6">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-indigo-200 text-xs font-semibold shadow-inner">
+          <div className="inline-flex max-w-full items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-indigo-100 text-xs font-semibold shadow-inner animate-fade-up">
             <Sparkles className="w-3.5 h-3.5 text-amber-400" />
             Nền Tảng Giáo Dục Số Thế Hệ Mới • Ứng Dụng AI Cá Nhân Hóa
           </div>
 
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight text-white">
-            Nâng Tầm Tri Thức Với <br className="hidden sm:inline" />
+          <h1 className="mx-auto max-w-4xl text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight text-white animate-fade-up [animation-delay:60ms]">
+            Nâng Tầm Tri Thức Với{' '}
             <span className="bg-gradient-to-r from-amber-300 via-indigo-200 to-white bg-clip-text text-transparent">
               Lộ Trình Học Cá Nhân Hóa
             </span>
@@ -111,52 +112,24 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <a
               href="#courses-catalog"
-              className="px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm shadow-lg shadow-brand-500/30 transition-ui hover:-translate-y-0.5"
+              className="whitespace-nowrap px-6 py-3 rounded-xl bg-gradient-to-r from-brand-600 to-violet-600 hover:from-brand-500 hover:to-violet-500 text-white font-bold text-sm shadow-glow-brand transition-ui hover:-translate-y-0.5"
             >
               Khám Phá Khóa Học
             </a>
             <Link
               href="/register"
-              className="px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm backdrop-blur-sm border border-white/20 transition-ui"
+              className="whitespace-nowrap px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm backdrop-blur-sm border border-white/20 transition-ui hover:-translate-y-0.5"
             >
               Bắt Đầu Học Miễn Phí
             </Link>
           </div>
 
           {/* Số liệu thật từ /api/stats/public */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-4xl mx-auto pt-6 text-left">
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-sm hover:bg-white/10 transition-colors">
-              <div className="flex items-center gap-2 text-amber-400 mb-1">
-                <BookOpen className="w-4 h-4" />
-                <span className="text-xs text-indigo-200 font-semibold">Chương trình</span>
-              </div>
-              <p className="text-lg font-bold text-white">{stats ? `${stats.courses} khóa học` : '—'}</p>
-              <p className="text-xs text-indigo-300 mt-0.5">Đang mở ghi danh</p>
-            </div>
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-sm hover:bg-white/10 transition-colors">
-              <div className="flex items-center gap-2 text-emerald-400 mb-1">
-                <GraduationCap className="w-4 h-4" />
-                <span className="text-xs text-indigo-200 font-semibold">Người học</span>
-              </div>
-              <p className="text-lg font-bold text-white">{stats ? `${stats.students} sinh viên` : '—'}</p>
-              <p className="text-xs text-indigo-300 mt-0.5">Đang theo học</p>
-            </div>
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-sm hover:bg-white/10 transition-colors">
-              <div className="flex items-center gap-2 text-sky-400 mb-1">
-                <Sparkles className="w-4 h-4" />
-                <span className="text-xs text-indigo-200 font-semibold">Trợ lý AI</span>
-              </div>
-              <p className="text-lg font-bold text-white">AI Tutor</p>
-              <p className="text-xs text-indigo-300 mt-0.5">Hỏi đáp theo tài liệu khóa</p>
-            </div>
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-sm hover:bg-white/10 transition-colors">
-              <div className="flex items-center gap-2 text-indigo-400 mb-1">
-                <Users className="w-4 h-4" />
-                <span className="text-xs text-indigo-200 font-semibold">Đội ngũ</span>
-              </div>
-              <p className="text-lg font-bold text-white">{stats ? `${stats.instructors} giảng viên` : '—'}</p>
-              <p className="text-xs text-indigo-300 mt-0.5">Phụ trách khóa học</p>
-            </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 max-w-4xl mx-auto pt-6 text-left animate-fade-up [animation-delay:120ms]">
+            <StatCard dark icon={BookOpen} label="Chương trình" value={stats ? stats.courses : '—'} unit={stats ? 'khóa học' : undefined} hint="Đang mở ghi danh" />
+            <StatCard dark icon={GraduationCap} label="Người học" value={stats ? stats.students : '—'} unit={stats ? 'sinh viên' : undefined} hint="Đang theo học" />
+            <StatCard dark icon={Sparkles} label="Trợ lý AI" value="AI Tutor" hint="Hỏi đáp theo tài liệu khóa" />
+            <StatCard dark icon={Users} label="Đội ngũ" value={stats ? stats.instructors : '—'} unit={stats ? 'giảng viên' : undefined} hint="Phụ trách khóa học" />
           </div>
         </div>
       </section>
@@ -178,15 +151,15 @@ export default function HomePage() {
             {myCourses.map((item) => (
               <div
                 key={item.id}
-                className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
+                className={`${cardSurface} p-5 flex flex-col justify-between`}
               >
                 <div>
                   <div className="flex items-center justify-between text-xs mb-3">
-                    <span className="font-semibold text-brand-600 bg-brand-50 px-2.5 py-1 rounded-md">
+                    <span className="min-w-0 truncate font-semibold text-brand-600 bg-brand-50 px-2.5 py-1 rounded-md">
                       {item.course.category?.name || 'Khóa học'}
                     </span>
                     <span
-                      className={`font-semibold px-2 py-0.5 rounded ${
+                      className={`shrink-0 whitespace-nowrap font-semibold px-2 py-0.5 rounded ${
                         item.progress_percentage >= 100
                           ? 'bg-emerald-50 text-emerald-600'
                           : 'bg-amber-50 text-amber-600'
@@ -202,16 +175,7 @@ export default function HomePage() {
 
                   {/* Progress Bar */}
                   <div className="mt-4">
-                    <div className="flex items-center justify-between text-xs font-semibold text-slate-600 mb-1">
-                      <span>Tiến độ</span>
-                      <span>{item.progress_percentage}%</span>
-                    </div>
-                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-brand-600 rounded-full transition-bar duration-[400ms]"
-                        style={{ width: `${item.progress_percentage}%` }}
-                      ></div>
-                    </div>
+                    <CourseProgress value={item.progress_percentage} label="Tiến độ" />
                   </div>
                 </div>
 
@@ -233,9 +197,9 @@ export default function HomePage() {
                   )}
                   <Link
                     href={`/courses/${item.course.id}/learn`}
-                    className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700 shrink-0"
+                    className="group/go inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-brand-600 hover:text-brand-700 shrink-0"
                   >
-                    Vào học ngay <ChevronRight className="w-4 h-4" />
+                    Vào học ngay <ChevronRight className="w-4 h-4 transition-transform group-hover/go:translate-x-0.5" />
                   </Link>
                 </div>
               </div>
@@ -254,13 +218,13 @@ export default function HomePage() {
           </div>
 
           {/* Category Filter Pills */}
-          <div className="flex flex-wrap gap-2">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:justify-end sm:overflow-visible sm:px-0 sm:pb-0 [scrollbar-width:none]">
             <button
               onClick={() => setSelectedCategory('ALL')}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
+              className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold transition-ui ${
                 selectedCategory === 'ALL'
-                  ? 'bg-brand-600 text-white shadow-sm'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                  ? 'bg-brand-600 text-white shadow-glow-brand'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:border-brand-200 hover:text-brand-700'
               }`}
             >
               Tất cả ({courses.length})
@@ -269,10 +233,10 @@ export default function HomePage() {
               <button
                 key={cat.id}
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold transition-ui ${
                   selectedCategory === cat.id
-                    ? 'bg-brand-600 text-white shadow-sm'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                    ? 'bg-brand-600 text-white shadow-glow-brand'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:border-brand-200 hover:text-brand-700'
                 }`}
               >
                 {cat.name}
@@ -289,26 +253,21 @@ export default function HomePage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {filteredCourses.map((course) => (
+            {filteredCourses.map((course, index) => (
               <div
                 key={course.id}
-                className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-card-hover hover:-translate-y-0.5 transition-ui duration-200 flex flex-col justify-between"
+                style={index < 6 ? { animationDelay: `${index * 40}ms` } : undefined}
+                className={`group ${cardSurface} overflow-hidden flex flex-col justify-between animate-fade-up`}
               >
                 <div>
                   {/* Thumbnail */}
-                  <div className="relative h-48 w-full bg-slate-100 overflow-hidden">
-                    <img
-                      src={course.thumbnail_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80'}
-                      alt={course.title}
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 shadow-sm">
-                      {course.category?.name}
-                    </div>
-                    <div className="absolute top-3 right-3 bg-slate-900/80 backdrop-blur-md text-white px-2 py-0.5 rounded text-xs font-semibold">
-                      {course.level}
-                    </div>
-                  </div>
+                  <CourseCover
+                    src={course.thumbnail_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80'}
+                    alt={course.title}
+                    className="h-48"
+                    topLeft={course.category?.name ? <CoverChip>{course.category.name}</CoverChip> : null}
+                    badge={<CoverChip dark>{courseLevelLabel(course.level) || course.level}</CoverChip>}
+                  />
 
                   {/* Body */}
                   <div className="p-6">
@@ -366,14 +325,14 @@ export default function HomePage() {
                 </div>
 
                 {/* Footer action */}
-                <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-xs text-slate-500 flex items-center gap-1.5 font-medium">
-                    <BookOpen className="w-4 h-4 text-slate-500" />
+                <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between gap-3">
+                  <span className="text-xs text-slate-500 flex items-center gap-1.5 font-medium whitespace-nowrap">
+                    <BookOpen className="w-4 h-4 text-brand-500" />
                     {course._count?.lessons || 0} bài học
                   </span>
                   <Link
                     href={`/courses/${course.id}`}
-                    className="px-4 py-2 text-xs font-bold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-sm transition-ui"
+                    className="whitespace-nowrap px-4 py-2 text-xs font-bold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-glow-brand transition-ui hover:-translate-y-0.5"
                   >
                     Xem chi tiết
                   </Link>
