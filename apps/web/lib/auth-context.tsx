@@ -457,8 +457,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       {/* Global Account Locked Modal */}
       {mounted && lockedReason && createPortal(
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-red-100 text-center animate-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-pop duration-200">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-red-100 text-center duration-200">
             <div className="w-16 h-16 rounded-3xl bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-4 ring-8 ring-red-50/50 shadow-inner">
               <Lock className="w-8 h-8 text-red-600" />
             </div>
@@ -491,7 +491,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 setLockedReason(null);
                 window.location.href = '/login';
               }}
-              className="w-full py-3 px-4 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-bold rounded-xl text-xs sm:text-sm shadow-lg shadow-red-500/25 transition-all"
+              className="w-full py-3 px-4 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-bold rounded-xl text-xs sm:text-sm shadow-lg shadow-red-500/25 transition-ui"
             >
               Đã Hiểu & Quay Về Trang Đăng Nhập
             </button>
@@ -502,8 +502,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       {/* Global Session Expired Modal — expired/invalid token, distinct from account-locked */}
       {mounted && sessionExpired && createPortal(
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-amber-100 text-center animate-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-pop duration-200">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-amber-100 text-center duration-200">
             <div className="w-16 h-16 rounded-3xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-4 ring-8 ring-amber-50/50 shadow-inner">
               <TimerReset className="w-8 h-8 text-amber-600" />
             </div>
@@ -526,7 +526,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 setSessionExpired(false);
                 window.location.href = '/login';
               }}
-              className="w-full py-3 px-4 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-bold rounded-xl text-xs sm:text-sm shadow-lg shadow-brand-500/25 transition-all"
+              className="w-full py-3 px-4 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-bold rounded-xl text-xs sm:text-sm shadow-lg shadow-brand-500/25 transition-ui"
             >
               Đăng Nhập Lại
             </button>

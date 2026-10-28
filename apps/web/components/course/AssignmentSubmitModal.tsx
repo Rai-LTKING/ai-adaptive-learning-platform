@@ -122,7 +122,7 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
 
   return (
     <div className="fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 animate-pop duration-150">
         <div className="flex items-start justify-between gap-3 p-5 border-b border-slate-100">
           <div className="min-w-0">
             <p className="text-xs font-bold text-brand-600">{hasSubmitted ? 'Sửa bài đã nộp' : 'Nộp bài tập'}</p>
@@ -187,7 +187,7 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
                     key={mode}
                     type="button"
                     onClick={() => setFileMode(mode)}
-                    className={`px-2.5 py-1 rounded-md transition-all ${fileMode === mode ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-800'}`}
+                    className={`px-2.5 py-1 rounded-md transition-ui ${fileMode === mode ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-800'}`}
                   >
                     {mode === 'upload' ? 'Tải tệp lên' : 'Dán link ngoài'}
                   </button>
@@ -230,7 +230,7 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
                     const file = event.dataTransfer?.files?.[0];
                     if (file && !uploading) void uploadFile(file);
                   }}
-                  className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all ${uploading ? 'border-brand-300 bg-brand-50/30 cursor-wait' : dragging ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:border-brand-400 hover:bg-slate-50/80'}`}
+                  className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-ui ${uploading ? 'border-brand-300 bg-brand-50/30 cursor-wait' : dragging ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:border-brand-400 hover:bg-slate-50/80'}`}
                 >
                   <input
                     ref={fileInputRef}

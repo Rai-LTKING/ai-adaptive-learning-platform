@@ -428,7 +428,7 @@ export default function InstructorDashboard() {
           </p>
           <a
             href="/"
-            className="inline-block w-full py-3 px-4 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl transition-all shadow-md text-sm text-center"
+            className="inline-block w-full py-3 px-4 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl transition-ui shadow-md text-sm text-center"
           >
             Trở về Trang Chủ
           </a>
@@ -468,7 +468,7 @@ export default function InstructorDashboard() {
           ) : null}
           <button
             onClick={() => setShowCreateModal(true)}
-            className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-brand-500/20 transition-all flex items-center gap-2"
+            className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-brand-500/20 transition-ui flex items-center gap-2"
           >
             <Plus className="w-4 h-4" /> Tạo Khóa Học Mới
           </button>
@@ -489,7 +489,7 @@ export default function InstructorDashboard() {
       <div className="flex items-center gap-2 my-6 border-b border-slate-200 pb-3">
         <button
           onClick={() => setCurrentTab('courses')}
-          className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 ${
+          className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-ui flex items-center gap-2 ${
             currentTab === 'courses'
               ? 'bg-slate-900 text-white shadow-sm'
               : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
@@ -501,7 +501,7 @@ export default function InstructorDashboard() {
 
         <button
           onClick={() => setCurrentTab('calendar')}
-          className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 ${
+          className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-ui flex items-center gap-2 ${
             currentTab === 'calendar'
               ? 'bg-slate-900 text-white shadow-sm'
               : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
@@ -596,13 +596,13 @@ export default function InstructorDashboard() {
                     <div className="flex gap-2">
                       <button
                         onClick={() => openManageStudents(c)}
-                        className="flex-1 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm shadow-blue-500/20 transition-all flex items-center justify-center gap-1.5"
+                        className="flex-1 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm shadow-blue-500/20 transition-ui flex items-center justify-center gap-1.5"
                       >
                         <Users className="w-3.5 h-3.5" /> Quản lý học viên ({c._count?.enrollments || 0})
                       </button>
                       <button
                         onClick={() => setSelectedCourseId(c.id)}
-                        className="py-2 px-3 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-xs rounded-xl border border-brand-200/80 shadow-2xs transition-all flex items-center justify-center gap-1.5 hover:scale-[1.02]"
+                        className="py-2 px-3 bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-xs rounded-xl border border-brand-200/80 shadow-2xs transition-ui flex items-center justify-center gap-1.5 hover:scale-[1.02]"
                         title="Thêm bài học mới"
                       >
                         <Plus className="w-3.5 h-3.5" /> Thêm bài học
@@ -633,8 +633,8 @@ export default function InstructorDashboard() {
 
       {/* MODAL: MANAGE COURSE STUDENTS (ADD, BATCH IMPORT, VIEW PROGRESS) */}
       {managingCourse && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-4xl w-full p-6 sm:p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto relative animate-in zoom-in-95">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white rounded-3xl max-w-4xl w-full p-6 sm:p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto relative animate-pop">
             <button
               onClick={() => setManagingCourse(null)}
               className="absolute top-6 right-6 p-2 rounded-full hover:bg-slate-100 text-slate-500 hover:text-slate-600"
@@ -691,7 +691,7 @@ export default function InstructorDashboard() {
                   <button
                     type="submit"
                     disabled={addingSingleStudent}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all disabled:opacity-60 whitespace-nowrap"
+                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition-ui disabled:opacity-60 whitespace-nowrap"
                   >
                     {addingSingleStudent ? 'Đang thêm...' : '+ Thêm Vào Lớp'}
                   </button>
@@ -708,7 +708,7 @@ export default function InstructorDashboard() {
                 <button
                   type="button"
                   onClick={openImportModal}
-                  className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center justify-center gap-1.5"
+                  className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition-ui flex items-center justify-center gap-1.5"
                 >
                   <FileSpreadsheet className="w-4 h-4" /> Import Danh Sách (File CSV)
                 </button>
@@ -803,8 +803,8 @@ export default function InstructorDashboard() {
 
       {/* SUB-MODAL: BATCH IMPORT STUDENTS VIA CSV OR MANUAL LIST */}
       {showImportModal && managingCourse && (
-        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl space-y-4 relative animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl space-y-4 relative animate-pop max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setShowImportModal(false)}
               className="absolute top-5 right-5 p-2 rounded-full hover:bg-slate-100 text-slate-500 hover:text-slate-600"
@@ -832,7 +832,7 @@ export default function InstructorDashboard() {
               <button
                 type="button"
                 onClick={() => setImportMode('csv')}
-                className={`flex-1 py-1.5 px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                className={`flex-1 py-1.5 px-3 rounded-lg transition-ui flex items-center justify-center gap-1.5 ${
                   importMode === 'csv'
                     ? 'bg-white text-emerald-700 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
@@ -843,7 +843,7 @@ export default function InstructorDashboard() {
               <button
                 type="button"
                 onClick={() => setImportMode('manual')}
-                className={`flex-1 py-1.5 px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                className={`flex-1 py-1.5 px-3 rounded-lg transition-ui flex items-center justify-center gap-1.5 ${
                   importMode === 'manual'
                     ? 'bg-white text-emerald-700 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
@@ -911,7 +911,7 @@ export default function InstructorDashboard() {
                       onDragLeave={handleCsvDragLeave}
                       onDrop={handleCsvDrop}
                       onClick={() => csvFileInputRef.current?.click()}
-                      className={`flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-2xl cursor-pointer transition-all ${
+                      className={`flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-2xl cursor-pointer transition-ui ${
                         csvIsDragging
                           ? 'border-emerald-600 bg-emerald-50 scale-[1.01] ring-4 ring-emerald-500/15'
                           : 'border-slate-300 hover:border-emerald-500 hover:bg-emerald-50/20'
@@ -1015,7 +1015,7 @@ export default function InstructorDashboard() {
                 <button
                   type="submit"
                   disabled={importingStudents || (importMode === 'csv' && parsedCsvCodes.length === 0)}
-                  className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-md shadow-emerald-500/20 transition-all disabled:opacity-50 flex items-center justify-center gap-1.5"
+                  className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-md shadow-emerald-500/20 transition-ui disabled:opacity-50 flex items-center justify-center gap-1.5"
                 >
                   {importingStudents ? (
                     'Đang xử lý import...'
@@ -1133,7 +1133,7 @@ export default function InstructorDashboard() {
                       onChange={(e) => setNewIsPrivate(e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-ui peer-checked:bg-amber-500"></div>
                   </label>
                 </div>
                 {newIsPrivate && (

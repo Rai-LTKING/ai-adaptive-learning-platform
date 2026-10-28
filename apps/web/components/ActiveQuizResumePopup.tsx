@@ -124,12 +124,12 @@ export default function ActiveQuizResumePopup() {
   // Minimized pill in the bottom corner
   if (isMinimized) {
     return (
-      <div className="fixed bottom-6 right-6 z-50 animate-in fade-in zoom-in-90 duration-200">
+      <div className="fixed bottom-6 right-6 z-50 animate-pop duration-200">
         <button
           onClick={() => setIsMinimized(false)}
-          className="flex items-center gap-2.5 px-4 py-2.5 bg-slate-900/95 hover:bg-black text-white rounded-2xl shadow-xl border border-amber-500/50 backdrop-blur-md transition-all hover:scale-105 cursor-pointer group"
+          className="flex items-center gap-2.5 px-4 py-2.5 bg-slate-900/95 hover:bg-black text-white rounded-2xl shadow-xl border border-amber-500/50 backdrop-blur-md transition-ui hover:-translate-y-0.5 cursor-pointer group"
         >
-          <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
+          <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
           <Clock className="w-4 h-4 text-amber-400" />
           <span className="text-xs font-bold tracking-tight">
             Quiz dở dang: <span className="font-mono text-amber-300 font-bold">{formatTime(timeLeft)}</span>
@@ -142,15 +142,15 @@ export default function ActiveQuizResumePopup() {
 
   // Full floating resume card
   return (
-    <div className="fixed top-20 right-4 sm:right-6 z-50 max-w-md w-[calc(100%-2rem)] bg-white/95 backdrop-blur-md rounded-3xl p-5 shadow-2xl border-2 border-amber-400/80 ring-4 ring-amber-400/20 animate-in slide-in-from-top-4 fade-in duration-300">
+    <div className="fixed top-20 right-4 sm:right-6 z-50 max-w-md w-[calc(100%-2rem)] bg-white/95 backdrop-blur-md rounded-3xl p-5 shadow-2xl border-2 border-amber-400/80 ring-4 ring-amber-400/20 animate-fade-up duration-300">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/30">
-            <Clock className="w-5 h-5 animate-pulse" />
+            <Clock className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
+              <span className="w-2 h-2 rounded-full bg-amber-500" />
               <h3 className="text-xs font-bold text-amber-800">
                 Bài kiểm tra đang làm dở dang
               </h3>
@@ -190,7 +190,7 @@ export default function ActiveQuizResumePopup() {
 
         <button
           onClick={handleResume}
-          className="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold text-xs rounded-xl shadow-md shadow-amber-600/25 flex items-center gap-1.5 transition-all hover:scale-105 cursor-pointer"
+          className="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold text-xs rounded-xl shadow-md shadow-amber-600/25 flex items-center gap-1.5 transition-ui hover:-translate-y-0.5 cursor-pointer"
         >
           <span>Tiếp tục làm bài</span>
           <ArrowRight className="w-3.5 h-3.5" />

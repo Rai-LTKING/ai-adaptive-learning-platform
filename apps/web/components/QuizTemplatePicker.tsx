@@ -103,7 +103,7 @@ export default function QuizTemplatePicker({ onUse, disabledReason }: Props) {
         const latest = template.versions?.[0];
         const meta = VISIBILITY[template.visibility] || VISIBILITY.PRIVATE;
         const VisibilityIcon = meta.icon;
-        return <article key={template.id} className="rounded-3xl border border-slate-200/80 bg-white p-4 flex flex-col gap-3 hover:border-brand-200 hover:shadow-sm transition-all">
+        return <article key={template.id} className="rounded-3xl border border-slate-200/80 bg-white p-4 flex flex-col gap-3 hover:border-brand-200 hover:shadow-sm transition-ui">
           <div className="flex items-center justify-between gap-2"><Badge tone={meta.tone}><VisibilityIcon className="w-3 h-3" /> {meta.label}</Badge><span className="text-xs font-bold text-slate-500">v{latest?.version || template.current_version}</span></div>
           <div className="min-w-0"><h3 className="font-bold text-sm text-slate-900 line-clamp-2">{template.title}</h3><p className="mt-1 text-xs text-slate-500 flex items-center gap-1 truncate"><UserRound className="w-3 h-3 shrink-0" />{template.subject || 'Chưa phân loại'} · {template.owner?.full_name || 'Không rõ tác giả'}</p></div>
           <div className="grid grid-cols-2 gap-2 text-center">

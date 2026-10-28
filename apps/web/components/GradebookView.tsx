@@ -607,7 +607,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
               setShowAddModal(true);
               setModalError(null);
             }}
-            className="px-4 py-2.5 bg-white text-brand-700 hover:bg-brand-50 text-xs font-bold rounded-2xl shadow-sm transition-all flex items-center gap-1.5 flex-shrink-0"
+            className="px-4 py-2.5 bg-white text-brand-700 hover:bg-brand-50 text-xs font-bold rounded-2xl shadow-sm transition-ui flex items-center gap-1.5 flex-shrink-0"
           >
             <Plus className="w-4 h-4" />
             Thêm Cột Điểm
@@ -740,7 +740,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                                 )}&background=random`
                               }
                               alt={st.full_name}
-                              className="w-8 h-8 rounded-xl object-cover ring-2 ring-slate-100 hover:ring-brand-500 transition-all"
+                              className="w-8 h-8 rounded-xl object-cover ring-2 ring-slate-100 hover:ring-brand-500 transition-ui"
                             />
                           </Link>
                           <div className="min-w-0">
@@ -773,7 +773,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                                 setInputFeedback(g?.feedback || '');
                                 setShowGradeModal(true);
                               }}
-                              className={`w-full py-1.5 px-2 rounded-lg text-xs font-bold transition-all border group flex items-center justify-center gap-1 cursor-pointer ${
+                              className={`w-full py-1.5 px-2 rounded-lg text-xs font-bold transition-ui border group flex items-center justify-center gap-1 cursor-pointer ${
                                 hasScore
                                   ? 'bg-slate-50 hover:bg-brand-50 border-slate-200 hover:border-brand-300 text-slate-900 hover:text-brand-700'
                                   : 'bg-white hover:bg-slate-50 border-dashed border-slate-300 text-slate-500 hover:text-slate-600'
@@ -795,7 +795,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                               {st.final_score.toFixed(2)}
                             </span>
                             <span
-                              className={`text-xs font-bold px-1.5 py-0.2 rounded-md ${finalInfo.color}`}
+                              className={`text-xs font-bold px-1.5 py-0.5 rounded-md ${finalInfo.color}`}
                             >
                               {finalInfo.letter}
                             </span>
@@ -822,7 +822,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
       {/* ========================================================================= */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-in fade-in zoom-in duration-150">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-pop duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center border border-brand-200">
@@ -927,7 +927,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                 <button
                   type="submit"
                   disabled={addingAssessment}
-                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-all disabled:opacity-50"
+                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-ui disabled:opacity-50"
                 >
                   {addingAssessment ? 'Đang tạo...' : 'Tạo Cột Điểm'}
                 </button>
@@ -942,7 +942,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
       {/* ========================================================================= */}
       {editingAssessment && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-in fade-in zoom-in duration-150">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-pop duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center border border-brand-200">
@@ -1047,7 +1047,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                 <button
                   type="submit"
                   disabled={savingAssessment}
-                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-all disabled:opacity-50"
+                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-ui disabled:opacity-50"
                 >
                   {savingAssessment ? 'Đang lưu...' : 'Lưu Thay Đổi'}
                 </button>
@@ -1076,7 +1076,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
       {/* ========================================================================= */}
       {showGradeModal && gradeTargetStudent && gradeTargetAssessment && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-in fade-in zoom-in duration-150">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-pop duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
                 <h3 className="text-base font-bold text-slate-900">Nhập & Chấm Điểm</h3>
@@ -1147,7 +1147,7 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
                 <button
                   type="submit"
                   disabled={savingGrade}
-                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-all disabled:opacity-50"
+                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-ui disabled:opacity-50"
                 >
                   {savingGrade ? 'Đang lưu...' : 'Lưu Điểm Số'}
                 </button>

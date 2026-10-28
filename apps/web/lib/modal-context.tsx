@@ -236,10 +236,10 @@ export function ModalProvider({ children }: { children: ReactNode }) {
         createPortal(
           <div
             style={{ zIndex: 9999999 }}
-            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150"
+            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in duration-150"
           >
             <div
-              className="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-7 shadow-2xl border border-slate-100 text-center animate-in zoom-in-95 duration-150 relative"
+              className="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-7 shadow-2xl border border-slate-100 text-center animate-pop duration-150 relative"
               role="dialog"
               aria-modal="true"
             >
@@ -262,7 +262,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={handleCloseAlert}
                 autoFocus
-                className={`w-full py-3 px-5 font-bold rounded-xl text-xs sm:text-sm shadow-md transition-all cursor-pointer ${getConfirmButtonClass(
+                className={`w-full py-3 px-5 font-bold rounded-xl text-xs sm:text-sm shadow-md transition-ui cursor-pointer ${getConfirmButtonClass(
                   alertState.type
                 )}`}
               >
@@ -279,10 +279,10 @@ export function ModalProvider({ children }: { children: ReactNode }) {
         createPortal(
           <div
             style={{ zIndex: 9999999 }}
-            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150"
+            className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in duration-150"
           >
             <div
-              className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 text-center animate-in zoom-in-95 duration-150 relative"
+              className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 text-center animate-pop duration-150 relative"
               role="dialog"
               aria-modal="true"
             >
@@ -313,7 +313,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
                   type="button"
                   onClick={() => handleConfirmAction(true)}
                   autoFocus
-                  className={`flex-1 py-2.5 px-4 font-bold rounded-xl text-xs sm:text-sm shadow-md transition-all cursor-pointer ${getConfirmButtonClass(
+                  className={`flex-1 py-2.5 px-4 font-bold rounded-xl text-xs sm:text-sm shadow-md transition-ui cursor-pointer ${getConfirmButtonClass(
                     confirmState.type
                   )}`}
                 >

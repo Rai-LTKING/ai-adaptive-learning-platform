@@ -135,7 +135,7 @@ export default function QuestionTypeEditor({ question, answerOnly = false, onCha
       <div role="radiogroup" aria-label="Đáp án đúng" className="grid grid-cols-2 gap-2">
         {(question.type === 'TRUE_FALSE' ? [['true', 'Đúng'], ['false', 'Sai']] : [['yes', 'Có'], ['no', 'Không']]).map(([value, label]) => {
           const selected = (question.answer_key.value || question.correct_answer) === value;
-          return <button key={value} type="button" role="radio" aria-checked={selected} onClick={() => update({ correct_answer: value, answer_key: { value } })} className={`rounded-2xl border px-4 py-3 text-sm font-bold flex items-center justify-center gap-2 transition-all ${selected ? 'border-emerald-400 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-500/15' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>{selected && <Check className="w-4 h-4" />}{label}</button>;
+          return <button key={value} type="button" role="radio" aria-checked={selected} onClick={() => update({ correct_answer: value, answer_key: { value } })} className={`rounded-2xl border px-4 py-3 text-sm font-bold flex items-center justify-center gap-2 transition-ui ${selected ? 'border-emerald-400 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-500/15' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>{selected && <Check className="w-4 h-4" />}{label}</button>;
         })}
       </div>
     </div>}

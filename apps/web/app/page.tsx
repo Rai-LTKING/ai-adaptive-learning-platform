@@ -110,13 +110,13 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <a
               href="#courses-catalog"
-              className="px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm shadow-lg shadow-brand-500/30 transition-all hover:scale-105"
+              className="px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm shadow-lg shadow-brand-500/30 transition-ui hover:-translate-y-0.5"
             >
               Khám Phá Khóa Học
             </a>
             <Link
               href="/register"
-              className="px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm backdrop-blur-sm border border-white/20 transition-all"
+              className="px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm backdrop-blur-sm border border-white/20 transition-ui"
             >
               Bắt Đầu Học Miễn Phí
             </Link>
@@ -207,7 +207,7 @@ export default function HomePage() {
                     </div>
                     <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-brand-600 rounded-full transition-all duration-500"
+                        className="h-full bg-brand-600 rounded-full transition-bar duration-[400ms]"
                         style={{ width: `${item.progress_percentage}%` }}
                       ></div>
                     </div>
@@ -222,7 +222,7 @@ export default function HomePage() {
                       title={`Xem hồ sơ giảng viên ${item.course.instructor.full_name}`}
                     >
                       <span className="truncate">GV: {item.course.instructor.full_name}</span>
-                      <ChevronRight className="w-3 h-3 text-slate-500 group-hover/inst:text-brand-600 group-hover/inst:translate-x-0.5 transition-all shrink-0" />
+                      <ChevronRight className="w-3 h-3 text-slate-500 group-hover/inst:text-brand-600 group-hover/inst:translate-x-0.5 transition-ui shrink-0" />
                     </Link>
                   ) : (
                     <span className="text-xs text-slate-500 flex items-center gap-1">
@@ -291,7 +291,7 @@ export default function HomePage() {
             {filteredCourses.map((course) => (
               <div
                 key={course.id}
-                className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between"
+                className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-card-hover hover:-translate-y-0.5 transition-ui duration-200 flex flex-col justify-between"
               >
                 <div>
                   {/* Thumbnail */}
@@ -322,7 +322,7 @@ export default function HomePage() {
                     {course.instructor?.id ? (
                       <Link
                         href={`/profile/${course.instructor.id}`}
-                        className="flex items-center gap-3 mt-5 pt-4 border-t border-slate-100 hover:bg-slate-50 p-2 -mx-2 rounded-xl transition-all group/inst"
+                        className="flex items-center gap-3 mt-5 pt-4 border-t border-slate-100 hover:bg-slate-50 p-2 -mx-2 rounded-xl transition-ui group/inst"
                         title={`Xem hồ sơ giảng viên ${course.instructor.full_name}`}
                       >
                         <img
@@ -333,12 +333,12 @@ export default function HomePage() {
                             )}&background=random`
                           }
                           alt={course.instructor.full_name}
-                          className="w-8 h-8 rounded-full ring-2 ring-slate-100 group-hover/inst:ring-brand-500 object-cover transition-all"
+                          className="w-8 h-8 rounded-full ring-2 ring-slate-100 group-hover/inst:ring-brand-500 object-cover transition-ui"
                         />
                         <div className="text-xs min-w-0">
                           <p className="font-bold text-slate-800 group-hover/inst:text-brand-600 transition-colors flex items-center gap-1 truncate">
                             {course.instructor.full_name}
-                            <ChevronRight className="w-3 h-3 text-slate-500 group-hover/inst:text-brand-600 group-hover/inst:translate-x-0.5 transition-all shrink-0" />
+                            <ChevronRight className="w-3 h-3 text-slate-500 group-hover/inst:text-brand-600 group-hover/inst:translate-x-0.5 transition-ui shrink-0" />
                           </p>
                           <p className="text-slate-500 text-xs">Giảng viên phụ trách</p>
                         </div>
@@ -372,7 +372,7 @@ export default function HomePage() {
                   </span>
                   <Link
                     href={`/courses/${course.id}`}
-                    className="px-4 py-2 text-xs font-bold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-sm transition-all"
+                    className="px-4 py-2 text-xs font-bold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-sm transition-ui"
                   >
                     Xem chi tiết
                   </Link>

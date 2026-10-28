@@ -354,7 +354,7 @@ export default function QuizBuilder({ courseId, quizId: initialQuizId, creationM
             const description = number === 2 ? `${meaningfulQuestions.length} câu · ${formatPoints(totalPoints)} điểm` : '';
             return (
               <li key={item.title}>
-                <button type="button" onClick={() => goToStep(number)} aria-current={active ? 'step' : undefined} className={`w-full h-full flex flex-col sm:flex-row items-center sm:items-center gap-1.5 sm:gap-3 rounded-2xl border px-2 py-2.5 sm:px-4 sm:py-3 text-center sm:text-left transition-all ${active ? 'border-brand-300 bg-white ring-2 ring-brand-500/15 shadow-sm' : 'border-slate-200/80 bg-white/70 hover:bg-white'}`}>
+                <button type="button" onClick={() => goToStep(number)} aria-current={active ? 'step' : undefined} className={`w-full h-full flex flex-col sm:flex-row items-center sm:items-center gap-1.5 sm:gap-3 rounded-2xl border px-2 py-2.5 sm:px-4 sm:py-3 text-center sm:text-left transition-bar ${active ? 'border-brand-300 bg-white ring-2 ring-brand-500/15 shadow-sm' : 'border-slate-200/80 bg-white/70 hover:bg-white'}`}>
                   <span className={`w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl grid place-items-center text-sm font-bold ${active ? 'bg-brand-600 text-white shadow-md shadow-brand-500/20' : done ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500'}`}>{done ? <Check className="w-4 h-4" /> : number}</span>
                   <span className="min-w-0 w-full sm:w-auto">
                     <span className={`block text-xs leading-tight font-bold ${active ? 'text-brand-700' : 'text-slate-800'}`}>{item.title}</span>

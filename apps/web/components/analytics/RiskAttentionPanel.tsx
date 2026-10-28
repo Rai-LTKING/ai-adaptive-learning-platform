@@ -35,7 +35,7 @@ export default function RiskAttentionPanel({ rows, flashing, onSelect, onShowAll
               <button
                 type="button"
                 onClick={() => onSelect(row.student.id)}
-                className={`w-full text-left px-3 py-2.5 flex items-center gap-3 transition-colors duration-700 ${flashing.has(row.student.id) ? 'bg-brand-50' : 'hover:bg-slate-50'}`}
+                className={`w-full text-left px-3 py-2.5 flex items-center gap-3 transition-colors duration-300 ${flashing.has(row.student.id) ? 'bg-brand-50' : 'hover:bg-slate-50'}`}
               >
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2">

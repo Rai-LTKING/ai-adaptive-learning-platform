@@ -24,15 +24,6 @@
   }
 }
 
-@layer utilities {
-  /* Chỉ chuyển các thuộc tính rẻ (màu, viền, bóng, transform) thay cho `transition-all`. */
-  .transition-ui {
-    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: 180ms;
-  }
-}
-
 /* Người dùng chọn giảm chuyển động: bỏ dịch chuyển, phóng to và vòng lặp; chỉ giữ đổi màu/độ mờ rất ngắn. */
 @media (prefers-reduced-motion: reduce) {
   *,

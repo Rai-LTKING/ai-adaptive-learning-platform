@@ -131,7 +131,7 @@ export default function UserPublicProfilePage() {
         <div>
           <button
             onClick={() => router.back()}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-ui cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" /> Quay lại trang trước
           </button>
@@ -213,14 +213,14 @@ export default function UserPublicProfilePage() {
             <button
               onClick={handleStartChat}
               disabled={startingChat}
-              className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-xs font-bold transition-ui flex items-center gap-1.5 cursor-pointer"
             >
               <MessageSquare className="w-3.5 h-3.5" /> {startingChat ? 'Đang mở...' : 'Nhắn Tin'}
             </button>
             {targetUser.email && (
               <a
                 href={`mailto:${targetUser.email}`}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-ui flex items-center gap-1.5"
               >
                 <Mail className="w-3.5 h-3.5" /> Gửi Email
               </a>
@@ -233,7 +233,7 @@ export default function UserPublicProfilePage() {
           <button
             type="button"
             onClick={() => setActiveTab('OVERVIEW')}
-            className={`pb-3 px-4 text-sm font-bold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+            className={`pb-3 px-4 text-sm font-bold border-b-2 transition-ui flex items-center gap-2 whitespace-nowrap cursor-pointer ${
               activeTab === 'OVERVIEW'
                 ? 'border-brand-600 text-brand-600'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -246,7 +246,7 @@ export default function UserPublicProfilePage() {
           <button
             type="button"
             onClick={() => setActiveTab('COURSES')}
-            className={`pb-3 px-4 text-sm font-bold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+            className={`pb-3 px-4 text-sm font-bold border-b-2 transition-ui flex items-center gap-2 whitespace-nowrap cursor-pointer ${
               activeTab === 'COURSES'
                 ? 'border-brand-600 text-brand-600'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -262,7 +262,7 @@ export default function UserPublicProfilePage() {
             <button
               type="button"
               onClick={() => setActiveTab('ACADEMICS')}
-              className={`pb-3 px-4 text-sm font-bold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+              className={`pb-3 px-4 text-sm font-bold border-b-2 transition-ui flex items-center gap-2 whitespace-nowrap cursor-pointer ${
                 activeTab === 'ACADEMICS'
                   ? 'border-brand-600 text-brand-600'
                   : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -426,7 +426,7 @@ export default function UserPublicProfilePage() {
                   {targetUser.instructed_courses.map((c: any) => (
                     <div
                       key={c.id}
-                      className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-4 group"
+                      className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm hover:shadow-md transition-ui flex flex-col justify-between space-y-4 group"
                     >
                       <div className="space-y-3">
                         {c.thumbnail_url ? (
@@ -524,7 +524,7 @@ export default function UserPublicProfilePage() {
 
         {/* TAB 3: ACADEMICS (Only for Student and Authorized Viewers) */}
         {activeTab === 'ACADEMICS' && canViewGrades && (
-          <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="space-y-6 animate-fade-in duration-200">
             {loadingTranscript ? (
               <div className="bg-white border border-slate-200 rounded-3xl p-12 text-center space-y-3">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600 mx-auto" />

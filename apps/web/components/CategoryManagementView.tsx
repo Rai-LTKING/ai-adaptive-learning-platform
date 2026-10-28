@@ -195,7 +195,7 @@ export default function CategoryManagementView() {
     <div className="space-y-6">
       {/* Alert Banners */}
       {successMsg && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between shadow-sm animate-in fade-in">
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between shadow-sm animate-fade-in">
           <div className="flex items-center gap-2 font-bold">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
             {successMsg}
@@ -207,7 +207,7 @@ export default function CategoryManagementView() {
       )}
 
       {errorMsg && (
-        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center justify-between shadow-sm animate-in fade-in">
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center justify-between shadow-sm animate-fade-in">
           <div className="flex items-center gap-2 font-bold">
             <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0" />
             {errorMsg}
@@ -268,7 +268,7 @@ export default function CategoryManagementView() {
           <button
             onClick={fetchCategories}
             disabled={loading}
-            className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 transition-all text-xs font-bold"
+            className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 transition-ui text-xs font-bold"
             title="Làm mới"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -276,7 +276,7 @@ export default function CategoryManagementView() {
 
           <button
             onClick={openCreateModal}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/20 transition-all"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/20 transition-ui"
           >
             <Plus className="w-4 h-4" />
             + Thêm Danh Mục Mới
@@ -301,11 +301,11 @@ export default function CategoryManagementView() {
           {filteredCategories.map((cat) => (
             <div
               key={cat.id}
-              className="bg-white border border-slate-200 hover:border-purple-300 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group"
+              className="bg-white border border-slate-200 hover:border-purple-300 rounded-2xl p-5 shadow-sm hover:shadow-md transition-ui flex flex-col justify-between group"
             >
               <div>
                 <div className="flex items-start justify-between gap-3 mb-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-700 font-bold flex-shrink-0 group-hover:scale-105 transition-transform">
+                  <div className="w-9 h-9 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-700 font-bold flex-shrink-0 group-hover:scale-[1.04] transition-transform">
                     <Layers className="w-4 h-4" />
                   </div>
                   <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-100 flex items-center gap-1">
@@ -355,7 +355,7 @@ export default function CategoryManagementView() {
 
       {/* Modal: Add or Edit Category */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
@@ -449,14 +449,14 @@ export default function CategoryManagementView() {
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-ui"
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/20 transition-all flex items-center gap-2"
+                  className="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/20 transition-ui flex items-center gap-2"
                 >
                   {submitting && <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />}
                   {editingCategory ? 'Lưu Thay Đổi' : 'Tạo Danh Mục'}
@@ -469,7 +469,7 @@ export default function CategoryManagementView() {
 
       {/* Modal Confirm Delete */}
       {deleteConfirmCat && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
             <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-4">
               <Trash2 className="w-6 h-6" />
@@ -496,7 +496,7 @@ export default function CategoryManagementView() {
               <button
                 type="button"
                 onClick={() => setDeleteConfirmCat(null)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all"
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-ui"
               >
                 Hủy bỏ
               </button>
@@ -504,7 +504,7 @@ export default function CategoryManagementView() {
                 type="button"
                 onClick={handleDelete}
                 disabled={deleting}
-                className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md shadow-red-500/20 transition-all flex items-center gap-2"
+                className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md shadow-red-500/20 transition-ui flex items-center gap-2"
               >
                 {deleting && <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />}
                 Xác Nhận Xóa

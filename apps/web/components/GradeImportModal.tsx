@@ -348,7 +348,7 @@ export default function GradeImportModal({ courseId, courseTitle, assessments, s
 
   return (
     <div className="fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4">
-      <div className="bg-white w-full h-full sm:h-[92vh] sm:max-w-7xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in duration-150">
+      <div className="bg-white w-full h-full sm:h-[92vh] sm:max-w-7xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-pop duration-150">
         {/* Header */}
         <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -846,7 +846,7 @@ export default function GradeImportModal({ courseId, courseTitle, assessments, s
                   type="button"
                   onClick={goToMapping}
                   disabled={!sheet}
-                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-all disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-ui disabled:opacity-50 flex items-center gap-1.5"
                 >
                   Tiếp tục
                   <ArrowRight className="w-4 h-4" />
@@ -870,7 +870,7 @@ export default function GradeImportModal({ courseId, courseTitle, assessments, s
                   type="button"
                   onClick={handleSubmit}
                   disabled={!canSubmit}
-                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-all disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-ui disabled:opacity-50 flex items-center gap-1.5"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   {submitting ? 'Đang nhập...' : 'Nhập điểm vào sổ'}

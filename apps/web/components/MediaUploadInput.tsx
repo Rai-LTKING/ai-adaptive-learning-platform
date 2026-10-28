@@ -109,7 +109,7 @@ export default function MediaUploadInput({
           <button
             type="button"
             onClick={() => setMode('UPLOAD')}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-all ${
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-ui ${
               mode === 'UPLOAD'
                 ? 'bg-white text-indigo-700 shadow-xs font-bold'
                 : 'text-slate-600 hover:text-slate-900'
@@ -121,7 +121,7 @@ export default function MediaUploadInput({
           <button
             type="button"
             onClick={() => setMode('URL')}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-all ${
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-ui ${
               mode === 'URL'
                 ? 'bg-white text-indigo-700 shadow-xs font-bold'
                 : 'text-slate-600 hover:text-slate-900'
@@ -154,7 +154,7 @@ export default function MediaUploadInput({
             onDragOver={handleDrag}
             onDrop={handleDrop}
             onClick={() => !isUploading && fileInputRef.current?.click()}
-            className={`border-2 border-dashed rounded-xl p-4 sm:p-6 text-center cursor-pointer transition-all ${
+            className={`border-2 border-dashed rounded-xl p-4 sm:p-6 text-center cursor-pointer transition-ui ${
               dragActive
                 ? 'border-indigo-600 bg-indigo-50/50'
                 : 'border-slate-200 hover:border-indigo-400 bg-slate-50/60 hover:bg-slate-50'
@@ -207,7 +207,7 @@ export default function MediaUploadInput({
                   ? 'https://example.com/image.jpg hoặc liên kết ảnh'
                   : 'https://www.youtube.com/watch?v=... hoặc liên kết video trực tiếp')
               }
-              className="w-full pl-9 pr-8 py-2.5 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-hidden bg-slate-50/50"
+              className="w-full pl-9 pr-8 py-2.5 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-slate-50/50"
             />
             <LinkIcon className="w-4 h-4 text-slate-600 absolute left-3 top-3" />
             {value && (

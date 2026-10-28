@@ -248,7 +248,7 @@ export default function FloatingChatBubble() {
     <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
       {/* Mini Messenger Popover */}
       {isOpen && (
-        <div className="mb-4 w-96 max-w-[calc(100vw-2rem)] h-[520px] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-6 duration-200">
+        <div className="mb-4 w-96 max-w-[calc(100vw-2rem)] h-[520px] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-fade-up duration-200">
           {/* Header */}
           <div className="bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-700 text-white p-3.5 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-2">
@@ -433,7 +433,7 @@ export default function FloatingChatBubble() {
                             </div>
                             <div className="flex-1 min-w-0">
                               <p className="text-xs font-semibold text-slate-800 truncate">{u.full_name}</p>
-                              <span className="text-xs px-1 py-0.2 rounded bg-indigo-100/70 text-indigo-700">
+                              <span className="text-xs px-1 py-0.5 rounded bg-indigo-100/70 text-indigo-700">
                                 {u.role === 'INSTRUCTOR' ? 'Giảng viên' : u.student_code ? `MSSV: ${u.student_code}` : 'Sinh viên'}
                               </span>
                             </div>
@@ -548,12 +548,12 @@ export default function FloatingChatBubble() {
           setIsOpen(!isOpen);
           setUnreadCount(0);
         }}
-        className="w-14 h-14 rounded-full bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-700 text-white flex items-center justify-center shadow-lg hover:shadow-indigo-500/40 hover:scale-105 active:scale-95 transition-all relative group"
+        className="w-14 h-14 rounded-full bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-700 text-white flex items-center justify-center shadow-lg hover:shadow-indigo-500/40 hover:-translate-y-0.5 active:scale-95 transition-ui relative group"
         aria-label="Mở khung chat cộng tác"
       >
         <MessageSquare className="w-6 h-6 group-hover:rotate-6 transition-transform" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center border-2 border-white animate-bounce">
+          <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center border-2 border-white">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}

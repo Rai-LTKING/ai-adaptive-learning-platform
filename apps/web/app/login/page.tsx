@@ -124,7 +124,7 @@ export default function LoginPage() {
                 setLoginMode('EMAIL');
                 setError('');
               }}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all ${
+              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-ui ${
                 loginMode === 'EMAIL'
                   ? 'bg-white text-slate-900 shadow-md shadow-slate-200'
                   : 'text-slate-600 hover:text-slate-900'
@@ -140,7 +140,7 @@ export default function LoginPage() {
                 setLoginMode('STUDENT_ID');
                 setError('');
               }}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all ${
+              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-ui ${
                 loginMode === 'STUDENT_ID'
                   ? 'bg-white text-slate-900 shadow-md shadow-slate-200'
                   : 'text-slate-600 hover:text-slate-900'
@@ -153,14 +153,14 @@ export default function LoginPage() {
 
           {/* Alert Messages */}
           {error && (
-            <div className="mb-6 p-4 rounded-2xl bg-red-50/90 border border-red-200 text-red-700 text-xs sm:text-sm font-medium flex items-start gap-3 animate-in fade-in duration-200">
+            <div className="mb-6 p-4 rounded-2xl bg-red-50/90 border border-red-200 text-red-700 text-xs sm:text-sm font-medium flex items-start gap-3 animate-fade-in duration-200">
               <AlertCircle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
               <div className="flex-1">{error}</div>
             </div>
           )}
 
           {successMsg && (
-            <div className="mb-6 p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-medium flex items-start gap-3 animate-in fade-in duration-200">
+            <div className="mb-6 p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-medium flex items-start gap-3 animate-fade-in duration-200">
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
               <div className="flex-1">{successMsg}</div>
             </div>
@@ -183,7 +183,7 @@ export default function LoginPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="ví dụ: admin@lms.edu.vn hoặc sinhvien@lms.edu.vn"
-                    className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-all"
+                    className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-ui"
                   />
                 </div>
               </div>
@@ -202,7 +202,7 @@ export default function LoginPage() {
                     value={studentCode}
                     onChange={(e) => setStudentCode(e.target.value)}
                     placeholder="Ví dụ: 22692271 hoặc GV202601"
-                    className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all font-mono"
+                    className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-ui font-mono"
                   />
                 </div>
               </div>
@@ -230,7 +230,7 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Mật khẩu"
-                  className="w-full pl-10 pr-11 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-all"
+                  className="w-full pl-10 pr-11 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-ui"
                 />
                 <button
                   type="button"
@@ -245,7 +245,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full mt-2 py-3.5 px-4 bg-gradient-to-r from-brand-600 via-indigo-600 to-indigo-700 hover:from-brand-700 hover:to-indigo-800 text-white font-bold rounded-xl text-sm shadow-lg shadow-brand-500/25 transition-all flex items-center justify-center gap-2 group disabled:opacity-60"
+              className="w-full mt-2 py-3.5 px-4 bg-gradient-to-r from-brand-600 via-indigo-600 to-indigo-700 hover:from-brand-700 hover:to-indigo-800 text-white font-bold rounded-xl text-sm shadow-lg shadow-brand-500/25 transition-ui flex items-center justify-center gap-2 group disabled:opacity-60"
             >
               {loading ? (
                 <span>Đang xác thực thông tin...</span>

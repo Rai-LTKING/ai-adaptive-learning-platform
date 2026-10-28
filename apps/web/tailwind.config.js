@@ -61,6 +61,11 @@ module.exports = {
       backdropBlur: {
         xs: '2px',
       },
+      // `transition-ui` thay `transition-all`: chỉ chuyển các thuộc tính rẻ; vẫn ăn theo `duration-*` như class gốc.
+      transitionProperty: {
+        ui: 'color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform',
+        bar: 'width, background-color',
+      },
       // Chuyển động tinh tế: dịch tối đa 8–12px, 160–240ms. globals.css tắt transform khi người dùng chọn giảm chuyển động.
       keyframes: {
         'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },

@@ -1312,7 +1312,7 @@ function MessagesPageContent() {
                         <h4 className="font-bold text-xs text-slate-800 group-hover:text-white truncate">
                           {u.full_name}
                         </h4>
-                        <span className="text-xs font-bold px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-700 group-hover:bg-white/20 group-hover:text-white">
+                        <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 group-hover:bg-white/20 group-hover:text-white">
                           {u.role === 'INSTRUCTOR' ? 'Giảng Viên' : u.role === 'ADMIN' ? 'Admin' : 'Sinh Viên'}
                         </span>
                       </div>
@@ -1390,7 +1390,7 @@ function MessagesPageContent() {
                         <h3 className="font-semibold text-xs text-slate-900 truncate">{conv.title}</h3>
                         {isGroup && (
                           <span
-                            className={`text-xs font-bold px-1.5 py-0.2 rounded flex-shrink-0 ${
+                            className={`text-xs font-bold px-1.5 py-0.5 rounded flex-shrink-0 ${
                               isSynced ? 'bg-emerald-50 text-emerald-700' : 'bg-indigo-50 text-indigo-700'
                             }`}
                           >
@@ -1447,7 +1447,7 @@ function MessagesPageContent() {
                         <div className="fixed inset-0 z-20" onClick={(e) => { e.stopPropagation(); setOpenQuickMenuId(null); }} />
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 text-xs z-30 animate-in fade-in zoom-in-95"
+                          className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 text-xs z-30 animate-pop"
                         >
                           <button
                             onClick={() => { handleTogglePinConversation(conv); setOpenQuickMenuId(null); }}
@@ -1647,7 +1647,7 @@ function MessagesPageContent() {
                   <div
                     key={m.id}
                     id={`msg-${m.id}`}
-                    className={`group flex gap-2.5 relative min-w-0 rounded-xl transition-colors duration-500 ${
+                    className={`group flex gap-2.5 relative min-w-0 rounded-xl transition-colors duration-300 ${
                       isMe ? 'justify-end' : 'justify-start'
                     } ${highlightedMsgId === m.id ? 'bg-amber-100/80 ring-2 ring-amber-300' : ''}`}
                   >
@@ -1734,7 +1734,7 @@ function MessagesPageContent() {
                                     }`}
                                   >
                                     <div
-                                      className="absolute left-0 top-0 bottom-0 bg-indigo-100/60 transition-all duration-300"
+                                      className="absolute left-0 top-0 bottom-0 bg-indigo-100/60 transition-ui duration-300"
                                       style={{ width: `${percent}%` }}
                                     />
                                     <div className="relative z-10 flex items-center justify-between text-xs">
@@ -1870,7 +1870,7 @@ function MessagesPageContent() {
                             <button
                               key={emoji}
                               onClick={() => handleReactMessage(m.id, emoji)}
-                              className="p-1 hover:scale-125 transition text-xs"
+                              className="p-1 hover:scale-110 transition-transform text-xs"
                               title={`Thả cảm xúc ${emoji}`}
                             >
                               {emoji}
@@ -1903,7 +1903,7 @@ function MessagesPageContent() {
 
                           {/* Action Dropdown */}
                           {activeActionMenuMsgId === m.id && (
-                            <div className="absolute right-0 top-full mt-1 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 text-xs z-30 animate-in fade-in zoom-in-95">
+                            <div className="absolute right-0 top-full mt-1 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 text-xs z-30 animate-pop">
                               <button
                                 onClick={() => handlePinMessage(m.id)}
                                 className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-50 text-slate-700 transition"
@@ -2075,7 +2075,7 @@ function MessagesPageContent() {
 
       {/* 3. RIGHT DRAWER: Details, Members & Tools */}
       {showRightDrawer && selectedConv && (
-        <div className="w-80 md:w-88 bg-white border-l border-slate-200 p-5 flex flex-col overflow-y-auto animate-in slide-in-from-right-10 duration-200">
+        <div className="w-80 md:w-[22rem] bg-white border-l border-slate-200 p-5 flex flex-col overflow-y-auto animate-slide-in-right-sm duration-200">
           <div className="text-center pb-5 border-b border-slate-100">
             {selectedConv.type !== 'GROUP' && selectedConv.otherUser?.id ? (
               <Link href={`/profile/${selectedConv.otherUser.id}`} className="group/profile block">
@@ -2286,7 +2286,7 @@ function MessagesPageContent() {
                         onClick={() => setViewerMedia({ url: m.file_url, type: 'image', name: m.file_name })}
                         className="aspect-square rounded-lg overflow-hidden bg-slate-100"
                       >
-                        <img src={m.file_url} alt="" className="w-full h-full object-cover hover:scale-105 transition" />
+                        <img src={m.file_url} alt="" className="w-full h-full object-cover hover:scale-[1.03] transition-transform" />
                       </button>
                     ))}
                   </div>
@@ -2526,7 +2526,7 @@ function MessagesPageContent() {
       {/* MODAL 1: NEW CHAT / NEW GROUP MODAL */}
       {showNewChatModal && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-pop duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">
                 {newChatTab === 'DIRECT' ? 'Soạn tin nhắn mới' : 'Tạo nhóm chat & Không gian cộng tác'}
@@ -2606,7 +2606,7 @@ function MessagesPageContent() {
                             <h4 className="font-bold text-xs text-slate-800 group-hover:text-indigo-700 truncate">
                               {u.full_name}
                             </h4>
-                            <span className="text-xs font-bold px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-700">
+                            <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">
                               {u.role === 'INSTRUCTOR' ? 'Giảng Viên' : u.role === 'ADMIN' ? 'Admin' : 'Sinh Viên'}
                             </span>
                           </div>
@@ -2749,7 +2749,7 @@ function MessagesPageContent() {
       {/* MODAL 2: CREATE POLL MODAL */}
       {showCreatePollModal && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-pop duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <div className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600">
@@ -2857,7 +2857,7 @@ function MessagesPageContent() {
       {/* MODAL 3: ADD MEMBERS TO EXISTING GROUP */}
       {showAddMemberModal && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-pop duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">Thêm thành viên vào nhóm</h3>
               <button
@@ -2979,7 +2979,7 @@ function MessagesPageContent() {
       {/* MODAL: HIDDEN CHATS */}
       {showHiddenChats && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 animate-pop duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">Đoạn chat đã ẩn</h3>
               <button

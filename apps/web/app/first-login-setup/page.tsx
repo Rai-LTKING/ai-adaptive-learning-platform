@@ -283,7 +283,7 @@ export default function FirstLoginSetupPage() {
             </div>
             <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-brand-600 via-indigo-600 to-purple-600 transition-all duration-500"
+                className="h-full bg-gradient-to-r from-brand-600 via-indigo-600 to-purple-600 transition-bar duration-[400ms]"
                 style={{ width: `${(currentStep / 3) * 100}%` }}
               />
             </div>
@@ -323,7 +323,7 @@ export default function FirstLoginSetupPage() {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Tối thiểu 8 ký tự, hoa, thường, số, ký tự đặc biệt"
-                    className="w-full pl-10 pr-11 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-all"
+                    className="w-full pl-10 pr-11 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-ui"
                   />
                   <button
                     type="button"
@@ -361,14 +361,14 @@ export default function FirstLoginSetupPage() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Nhập lại mật khẩu mới"
-                  className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-all"
+                  className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-ui"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3.5 px-4 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-bold rounded-xl text-sm shadow-lg shadow-brand-500/25 transition-all flex items-center justify-center gap-2 group disabled:opacity-60"
+                className="w-full py-3.5 px-4 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-bold rounded-xl text-sm shadow-lg shadow-brand-500/25 transition-ui flex items-center justify-center gap-2 group disabled:opacity-60"
               >
                 {loading ? 'Đang cập nhật mật khẩu...' : 'Lưu Mật Khẩu & Tiếp Tục'}
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -400,7 +400,7 @@ export default function FirstLoginSetupPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="ví dụ: sinhvien22692271@gmail.com"
-                    className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-all"
+                    className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-ui"
                   />
                 </div>
               </div>
@@ -415,7 +415,7 @@ export default function FirstLoginSetupPage() {
                   value={confirmEmail}
                   onChange={(e) => setConfirmEmail(e.target.value)}
                   placeholder="Nhập lại chính xác email ở trên"
-                  className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-all"
+                  className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 transition-ui"
                 />
               </div>
 
@@ -430,7 +430,7 @@ export default function FirstLoginSetupPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="flex-1 py-3.5 px-4 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-bold rounded-xl text-sm shadow-lg shadow-brand-500/25 transition-all flex items-center justify-center gap-2 group disabled:opacity-60"
+                  className="flex-1 py-3.5 px-4 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-bold rounded-xl text-sm shadow-lg shadow-brand-500/25 transition-ui flex items-center justify-center gap-2 group disabled:opacity-60"
                 >
                   {loading ? 'Đang gửi mã OTP...' : 'Gửi Mã OTP Xác Thực'}
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -494,7 +494,7 @@ export default function FirstLoginSetupPage() {
                   type="button"
                   onClick={() => handleVerifyOtp()}
                   disabled={loading || otpDigits.some((d) => d === '')}
-                  className="flex-1 py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold rounded-xl text-sm shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+                  className="flex-1 py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold rounded-xl text-sm shadow-lg shadow-emerald-500/25 transition-ui flex items-center justify-center gap-2 disabled:opacity-60"
                 >
                   {loading ? 'Đang kiểm tra OTP...' : 'Xác Nhận & Hoàn Tất Kích Hoạt'}
                 </button>

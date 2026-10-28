@@ -120,7 +120,7 @@ function EditorWorkspace({ questions, selectedIndex, onSelect, onAdd, onUpdate, 
             const preview = questionPreviewText(question);
             return (
               <li key={question.client_key}>
-                <button type="button" onClick={() => onSelect(itemIndex)} aria-current={selected ? 'true' : undefined} className={`w-full flex items-start gap-2.5 rounded-2xl border p-2.5 text-left transition-all ${selected ? 'border-brand-300 bg-brand-50 ring-2 ring-brand-500/10' : 'border-transparent hover:bg-slate-50'}`}>
+                <button type="button" onClick={() => onSelect(itemIndex)} aria-current={selected ? 'true' : undefined} className={`w-full flex items-start gap-2.5 rounded-2xl border p-2.5 text-left transition-ui ${selected ? 'border-brand-300 bg-brand-50 ring-2 ring-brand-500/10' : 'border-transparent hover:bg-slate-50'}`}>
                   <span className={`w-7 h-7 shrink-0 rounded-xl grid place-items-center text-xs font-bold ${selected ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{itemIndex + 1}</span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-slate-500"><span className="truncate">{QUESTION_TYPE_LABEL.get(question.type) || question.type}</span><span className="shrink-0 normal-case">· {question.points}đ</span>{question.is_ai_generated && <span className="shrink-0 rounded bg-violet-100 px-1 text-violet-700" title="Câu do AI soạn">AI</span>}</span>

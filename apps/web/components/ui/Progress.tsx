@@ -44,7 +44,7 @@ export function ProgressRing({ value, size = 56, stroke = 6, tone = 'primary', l
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
-          className={cn('fill-none transition-[stroke-dashoffset] duration-500', TONE_STROKE[tone])}
+          className={cn('fill-none transition-[stroke-dashoffset] duration-[400ms]', TONE_STROKE[tone])}
         />
       </svg>
       {markerAngle != null ? (

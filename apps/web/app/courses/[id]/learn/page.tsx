@@ -470,7 +470,7 @@ export default function CourseLearnPage() {
               <span className="text-emerald-600">Tiến độ {progress}%</span>
             </div>
             <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-              <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${Math.min(100, progress)}%` }} />
+              <div className="h-full bg-emerald-500 rounded-full transition-bar" style={{ width: `${Math.min(100, progress)}%` }} />
             </div>
           </div>
         )}
@@ -658,7 +658,7 @@ export default function CourseLearnPage() {
                         <button
                           onClick={handleMarkComplete}
                           disabled={completing || isCurrentCompleted || videoLocksCompletion}
-                          className={`w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-xs inline-flex items-center justify-center gap-2 transition-all ${
+                          className={`w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-xs inline-flex items-center justify-center gap-2 transition-ui ${
                             isCurrentCompleted
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
                               : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/20 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-emerald-600'

@@ -29,7 +29,7 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Logo */}
         <Link href="/" className="flex items-center gap-3 group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-brand-500/20 group-hover:scale-105 transition-transform">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-brand-500/20 group-hover:scale-[1.04] transition-transform">
             <GraduationCap className="w-6 h-6" />
           </div>
           <div>
@@ -46,7 +46,7 @@ export default function Navbar() {
         <nav className="hidden md:flex items-center gap-1.5 text-sm font-medium">
           <Link
             href="/"
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all ${
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-ui ${
               pathname === '/'
                 ? 'text-brand-700 bg-brand-50 font-bold shadow-sm border border-brand-200/70'
                 : 'text-slate-600 hover:text-brand-600 hover:bg-slate-50'
@@ -59,7 +59,7 @@ export default function Navbar() {
           {user?.role === 'STUDENT' && (
             <Link
               href="/student"
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-ui ${
                 isActive('/student')
                   ? 'text-blue-700 bg-blue-50 font-bold shadow-sm border border-blue-200/70'
                   : 'text-slate-600 hover:text-blue-600 hover:bg-slate-50'
@@ -73,7 +73,7 @@ export default function Navbar() {
           {(user?.role === 'STUDENT' || user?.role === 'INSTRUCTOR') && (
             <Link
               href="/assistant"
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-ui ${
                 isActive('/assistant')
                   ? 'text-violet-700 bg-violet-50 font-bold shadow-sm border border-violet-200/70'
                   : 'text-slate-600 hover:text-violet-600 hover:bg-slate-50'
@@ -87,7 +87,7 @@ export default function Navbar() {
           {user?.role === 'INSTRUCTOR' && (
             <Link
               href="/instructor"
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-ui ${
                 isActive('/instructor')
                   ? 'text-emerald-700 bg-emerald-50 font-bold shadow-sm border border-emerald-200/70'
                   : 'text-slate-600 hover:text-emerald-600 hover:bg-slate-50'
@@ -102,7 +102,7 @@ export default function Navbar() {
             <>
               <Link
                 href="/admin"
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all ${
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-ui ${
                   isActive('/admin')
                     ? 'text-purple-700 bg-purple-50 font-bold shadow-sm border border-purple-200/70'
                     : 'text-slate-600 hover:text-purple-600 hover:bg-slate-50'
@@ -113,7 +113,7 @@ export default function Navbar() {
               </Link>
               <Link
                 href="/instructor"
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all ${
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-ui ${
                   isActive('/instructor')
                     ? 'text-emerald-700 bg-emerald-50 font-bold shadow-sm border border-emerald-200/70'
                     : 'text-slate-600 hover:text-emerald-600 hover:bg-slate-50'
@@ -128,7 +128,7 @@ export default function Navbar() {
           {user && (
             <Link
               href="/workspaces"
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-ui ${
                 isActive('/workspaces')
                   ? 'text-indigo-700 bg-indigo-50 font-bold shadow-sm border border-indigo-200/70'
                   : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-50'
@@ -147,7 +147,7 @@ export default function Navbar() {
               {/* Message Icon Button */}
               <Link
                 href="/messages"
-                className={`relative p-2 rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-brand-500/30 flex items-center justify-center ${
+                className={`relative p-2 rounded-xl transition-ui focus:outline-none focus:ring-2 focus:ring-brand-500/30 flex items-center justify-center ${
                   isActive('/messages')
                     ? 'text-brand-600 bg-brand-50 shadow-sm'
                     : 'text-slate-600 hover:text-brand-600 hover:bg-slate-100'
@@ -163,7 +163,7 @@ export default function Navbar() {
               {/* Profile Badge Link */}
               <Link
                 href="/profile"
-                className={`flex items-center gap-2.5 p-1 rounded-2xl hover:bg-slate-100 transition-all group ${
+                className={`flex items-center gap-2.5 p-1 rounded-2xl hover:bg-slate-100 transition-ui group ${
                   isActive('/profile') ? 'bg-slate-100 ring-1 ring-slate-200' : ''
                 }`}
                 title="Hồ sơ cá nhân"
@@ -171,7 +171,7 @@ export default function Navbar() {
                 <img
                   src={user.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.full_name)}`}
                   alt={user.full_name}
-                  className="w-9 h-9 rounded-full ring-2 ring-brand-500/30 object-cover group-hover:scale-105 transition-transform"
+                  className="w-9 h-9 rounded-full ring-2 ring-brand-500/30 object-cover group-hover:scale-[1.04] transition-transform"
                 />
                 <div className="hidden sm:block text-left pr-1.5">
                   <p className="text-xs font-semibold text-slate-800 leading-tight group-hover:text-brand-600 transition-colors">
@@ -179,7 +179,7 @@ export default function Navbar() {
                   </p>
                   <div className="flex items-center gap-1 mt-0.5">
                     <span
-                      className={`inline-block text-xs font-bold px-1.5 py-0.2 rounded border ${
+                      className={`inline-block text-xs font-bold px-1.5 py-0.5 rounded border ${
                         user.role === 'ADMIN'
                           ? 'bg-purple-100 text-purple-800 border-purple-200'
                           : user.role === 'INSTRUCTOR'
@@ -216,7 +216,7 @@ export default function Navbar() {
               </Link>
               <Link
                 href="/register"
-                className="px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-sm shadow-brand-500/20 transition-all hover:shadow-md"
+                className="px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-sm shadow-brand-500/20 transition-ui hover:shadow-md"
               >
                 Đăng ký
               </Link>
@@ -229,8 +229,8 @@ export default function Navbar() {
 
     {/* Logout Confirmation Dialog Modal (Rendered to body for perfect screen centering) */}
     {mounted && showLogoutModal && createPortal(
-      <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150">
-        <div className="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-7 shadow-2xl border border-slate-100 text-center animate-in zoom-in-95 duration-150">
+      <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in duration-150">
+        <div className="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-7 shadow-2xl border border-slate-100 text-center animate-pop duration-150">
           <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-4 ring-8 ring-red-50/50">
             <LogOut className="w-7 h-7" />
           </div>
@@ -256,7 +256,7 @@ export default function Navbar() {
                 setShowLogoutModal(false);
                 logout();
               }}
-              className="flex-1 py-2.5 px-4 bg-red-600 hover:bg-red-700 text-white text-sm font-bold rounded-xl shadow-md shadow-red-500/20 transition-all hover:shadow-lg"
+              className="flex-1 py-2.5 px-4 bg-red-600 hover:bg-red-700 text-white text-sm font-bold rounded-xl shadow-md shadow-red-500/20 transition-ui hover:shadow-lg"
             >
               Đăng xuất
             </button>

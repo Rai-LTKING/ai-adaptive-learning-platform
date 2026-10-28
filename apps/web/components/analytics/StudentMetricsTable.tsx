@@ -105,7 +105,7 @@ export default function StudentMetricsTable({ rows, onlineIds, flashing, onSelec
                 <tr
                   key={row.student.id}
                   onClick={() => onSelect(row.student.id)}
-                  className={`cursor-pointer transition-colors duration-700 ${flashing.has(row.student.id) ? 'bg-brand-50' : 'hover:bg-slate-50/70'}`}
+                  className={`cursor-pointer transition-colors duration-300 ${flashing.has(row.student.id) ? 'bg-brand-50' : 'hover:bg-slate-50/70'}`}
                 >
                   <td className="py-2.5 px-3">
                     <div className="flex items-center gap-2.5 min-w-[180px]">

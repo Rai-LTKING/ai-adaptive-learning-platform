@@ -279,7 +279,7 @@ export default function CreateAssignmentModal({
         if (e.target === e.currentTarget) handleCloseModal();
       }}
     >
-      <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-pop duration-150">
         {/* Header */}
         <div className="p-5 bg-gradient-to-r from-slate-50 to-slate-100/70 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -302,7 +302,7 @@ export default function CreateAssignmentModal({
 
         {/* Draft Notice Banner */}
         {draftSavedAt && (
-          <div className="mx-6 mt-3 px-4 py-2 bg-amber-50 text-amber-900 text-xs rounded-2xl border border-amber-200 flex flex-wrap items-center justify-between gap-2 shadow-2xs animate-in fade-in">
+          <div className="mx-6 mt-3 px-4 py-2 bg-amber-50 text-amber-900 text-xs rounded-2xl border border-amber-200 flex flex-wrap items-center justify-between gap-2 shadow-2xs animate-fade-in">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
               <span>
@@ -365,7 +365,7 @@ export default function CreateAssignmentModal({
               <button
                 type="button"
                 onClick={() => setAssignmentType('PRACTICE')}
-                className={`p-3 rounded-2xl border text-left transition-all ${
+                className={`p-3 rounded-2xl border text-left transition-ui ${
                   assignmentType === 'PRACTICE'
                     ? 'border-emerald-500 bg-emerald-50/70 text-emerald-900 ring-2 ring-emerald-500/20 shadow-xs'
                     : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
@@ -389,7 +389,7 @@ export default function CreateAssignmentModal({
               <button
                 type="button"
                 onClick={() => setAssignmentType('REGULAR')}
-                className={`p-3 rounded-2xl border text-left transition-all ${
+                className={`p-3 rounded-2xl border text-left transition-ui ${
                   assignmentType === 'REGULAR'
                     ? 'border-blue-500 bg-blue-50/70 text-blue-900 ring-2 ring-blue-500/20 shadow-xs'
                     : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
@@ -413,7 +413,7 @@ export default function CreateAssignmentModal({
               <button
                 type="button"
                 onClick={() => setAssignmentType('MIDTERM')}
-                className={`p-3 rounded-2xl border text-left transition-all ${
+                className={`p-3 rounded-2xl border text-left transition-ui ${
                   assignmentType === 'MIDTERM'
                     ? 'border-purple-500 bg-purple-50/70 text-purple-900 ring-2 ring-purple-500/20 shadow-xs'
                     : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
@@ -437,7 +437,7 @@ export default function CreateAssignmentModal({
               <button
                 type="button"
                 onClick={() => setAssignmentType('FINAL')}
-                className={`p-3 rounded-2xl border text-left transition-all ${
+                className={`p-3 rounded-2xl border text-left transition-ui ${
                   assignmentType === 'FINAL'
                     ? 'border-rose-500 bg-rose-50/70 text-rose-900 ring-2 ring-rose-500/20 shadow-xs'
                     : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
@@ -560,7 +560,7 @@ export default function CreateAssignmentModal({
                 onDragEnter={handleAttachmentDragOver}
                 onDragLeave={handleAttachmentDragLeave}
                 onDrop={handleAttachmentDrop}
-                className={`border-2 border-dashed rounded-2xl p-4 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                className={`border-2 border-dashed rounded-2xl p-4 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-ui ${
                   uploadingAttachment
                     ? 'border-brand-300 bg-brand-50/30 cursor-wait'
                     : isDraggingAttachment

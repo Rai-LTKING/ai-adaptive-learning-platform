@@ -480,13 +480,13 @@ export default function CourseDetailPage() {
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
           {canManage ? (
             <>
-              <button onClick={() => setShowEditCourseModal(true)} className="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-2xl transition-all flex items-center justify-center gap-1.5 text-xs shadow-2xs cursor-pointer">
+              <button onClick={() => setShowEditCourseModal(true)} className="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-2xl transition-ui flex items-center justify-center gap-1.5 text-xs shadow-2xs cursor-pointer">
                 <Edit3 className="w-4 h-4 text-slate-600" /> Chỉnh Sửa Khóa Học
               </button>
-              <button onClick={() => setActiveTab('calendar')} className="px-4 py-3 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold rounded-2xl transition-all flex items-center justify-center gap-1.5 text-xs border border-purple-200 shadow-2xs cursor-pointer">
+              <button onClick={() => setActiveTab('calendar')} className="px-4 py-3 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold rounded-2xl transition-ui flex items-center justify-center gap-1.5 text-xs border border-purple-200 shadow-2xs cursor-pointer">
                 <Video className="w-4 h-4 text-purple-600" /> + Lịch Học Trực Tuyến
               </button>
-              <Link href={`/courses/${courseId}/learn`} className="px-6 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-2xl shadow-md shadow-brand-500/20 transition-all flex items-center justify-center gap-2 text-xs">
+              <Link href={`/courses/${courseId}/learn`} className="px-6 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-2xl shadow-md shadow-brand-500/20 transition-ui flex items-center justify-center gap-2 text-xs">
                 <PlayCircle className="w-4 h-4" /> Xem Nội Dung Bài Học
               </Link>
             </>
@@ -499,13 +499,13 @@ export default function CourseDetailPage() {
                     <span className="text-emerald-600 font-bold">{enrollment.progress_percentage || 0}%</span>
                   </div>
                   <div className="w-24 h-1.5 bg-slate-200 rounded-full mt-1 overflow-hidden">
-                    <div className="h-full bg-emerald-500 rounded-full transition-all duration-300" style={{ width: `${Math.min(100, enrollment.progress_percentage || 0)}%` }} />
+                    <div className="h-full bg-emerald-500 rounded-full transition-bar duration-300" style={{ width: `${Math.min(100, enrollment.progress_percentage || 0)}%` }} />
                   </div>
                 </div>
               )}
               <Link
                 href={`/courses/${courseId}/learn${nextLessonId ? `?lessonId=${nextLessonId}` : ''}`}
-                className="px-6 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 text-xs"
+                className="px-6 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-md shadow-emerald-500/20 transition-ui flex items-center justify-center gap-2 text-xs"
               >
                 <PlayCircle className="w-4 h-4" /> {completedLessonIds.size > 0 ? 'Tiếp Tục Học' : 'Vào Học Bài Ngay'}
               </Link>
@@ -520,12 +520,12 @@ export default function CourseDetailPage() {
               {lessons.some((l: any) => l.is_preview) && (
                 <Link
                   href={`/courses/${courseId}/learn?lessonId=${lessons.find((l: any) => l.is_preview)?.id}`}
-                  className="px-5 py-3.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 font-bold rounded-2xl shadow-2xs transition-all flex items-center justify-center gap-2 text-xs"
+                  className="px-5 py-3.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 font-bold rounded-2xl shadow-2xs transition-ui flex items-center justify-center gap-2 text-xs"
                 >
                   <PlayCircle className="w-4 h-4 text-emerald-600" /> Học Thử Miễn Phí
                 </Link>
               )}
-              <button onClick={handleEnroll} disabled={enrolling} className="px-6 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-2xl shadow-md shadow-brand-500/20 transition-all flex items-center justify-center gap-2 text-xs disabled:opacity-50">
+              <button onClick={handleEnroll} disabled={enrolling} className="px-6 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-2xl shadow-md shadow-brand-500/20 transition-ui flex items-center justify-center gap-2 text-xs disabled:opacity-50">
                 <Sparkles className="w-4 h-4" /> {enrolling ? 'Đang ghi danh...' : 'Đăng Ký Khóa Học'}
               </button>
             </div>
@@ -548,7 +548,7 @@ export default function CourseDetailPage() {
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 flex-shrink-0 ${
+              className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-ui flex items-center gap-2 flex-shrink-0 ${
                 isActive ? 'bg-slate-900 text-white shadow-sm' : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200/80'
               }`}
             >
@@ -691,7 +691,7 @@ export default function CourseDetailPage() {
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <CalendarIcon className="w-4 h-4 text-brand-600" /> Lịch học & sự kiện
                 </h4>
-                <button type="button" onClick={() => setActiveTab('calendar')} className="px-4 py-2.5 bg-slate-50 hover:bg-brand-50 text-slate-700 hover:text-brand-700 rounded-2xl border border-slate-200 text-xs font-bold transition-all flex items-center gap-2">
+                <button type="button" onClick={() => setActiveTab('calendar')} className="px-4 py-2.5 bg-slate-50 hover:bg-brand-50 text-slate-700 hover:text-brand-700 rounded-2xl border border-slate-200 text-xs font-bold transition-ui flex items-center gap-2">
                   <CalendarIcon className="w-4 h-4 text-brand-600" /> Mở lịch học
                 </button>
               </div>
@@ -848,7 +848,7 @@ export default function CourseDetailPage() {
                               <img
                                 src={item.student?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(item.student?.full_name || 'SV')}`}
                                 alt={item.student?.full_name}
-                                className="w-8 h-8 rounded-lg object-cover hover:ring-2 hover:ring-brand-500 transition-all"
+                                className="w-8 h-8 rounded-lg object-cover hover:ring-2 hover:ring-brand-500 transition-ui"
                               />
                             </Link>
                             <div>

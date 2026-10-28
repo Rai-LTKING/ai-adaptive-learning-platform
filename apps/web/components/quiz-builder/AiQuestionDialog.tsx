@@ -224,7 +224,7 @@ export default function AiQuestionDialog({ open, onClose, courseId, quizId, less
           {job?.status === 'FAILED' && <p className="text-xs text-rose-600">{job.error}</p>}
           {running && job && (
             <div className="space-y-1">
-              <div className="h-1.5 bg-violet-100 rounded-full overflow-hidden"><div className="h-full bg-violet-500 transition-all" style={{ width: `${Math.max(5, job.progress)}%` }} /></div>
+              <div className="h-1.5 bg-violet-100 rounded-full overflow-hidden"><div className="h-full bg-violet-500 transition-bar" style={{ width: `${Math.max(5, job.progress)}%` }} /></div>
               <p className="text-xs text-violet-700 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> {jobStatusText(job)} {job.progress}%</p>
             </div>
           )}

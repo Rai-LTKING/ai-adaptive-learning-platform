@@ -121,7 +121,7 @@ export default function InstructorQuickTools({ courses, onBulkEnroll, onAddLesso
               key={tool.key}
               type="button"
               onClick={() => openTool(tool.key)}
-              className="group text-left p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-brand-300 hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col gap-2.5"
+              className="group text-left p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-brand-300 hover:shadow-md hover:-translate-y-0.5 transition-ui flex flex-col gap-2.5"
             >
               <span className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shadow-sm ${tool.tone}`}>
                 <Icon className="w-4 h-4" />

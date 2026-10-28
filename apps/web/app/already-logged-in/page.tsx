@@ -56,7 +56,7 @@ export default function AlreadyLoggedInPage() {
         </div>
 
         {/* Warning Card */}
-        <div className="bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-slate-200/80 relative overflow-hidden space-y-5 animate-in fade-in zoom-in-95">
+        <div className="bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-slate-200/80 relative overflow-hidden space-y-5 animate-pop">
           <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-500 via-brand-600 to-indigo-600" />
 
           <div className="text-center space-y-2">
@@ -90,7 +90,7 @@ export default function AlreadyLoggedInPage() {
             <button
               type="button"
               onClick={handleContinueSession}
-              className="w-full py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-md shadow-brand-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-md shadow-brand-500/20 transition-ui flex items-center justify-center gap-2 cursor-pointer"
             >
               Tiếp tục phiên với tài khoản này
               <ArrowRight className="w-4 h-4" />
@@ -99,7 +99,7 @@ export default function AlreadyLoggedInPage() {
             <button
               type="button"
               onClick={handleLogoutAndSwitch}
-              className="w-full py-3 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-ui flex items-center justify-center gap-2 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               Đăng xuất tài khoản này để đăng nhập tài khoản khác

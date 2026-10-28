@@ -325,7 +325,7 @@ export default function RegisterPage() {
                           setSelectedRole(role);
                           setError('');
                         }}
-                        className={`p-4 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between ${
+                        className={`p-4 rounded-2xl border text-left transition-ui duration-200 flex flex-col justify-between ${
                           isSelected
                             ? 'border-indigo-600 bg-indigo-50/50 shadow-md ring-2 ring-indigo-500/20'
                             : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/60'
@@ -382,7 +382,7 @@ export default function RegisterPage() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Nguyễn Văn A"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all text-slate-800"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-ui text-slate-800"
                   />
                 </div>
               </div>
@@ -400,7 +400,7 @@ export default function RegisterPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@example.com"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all text-slate-800"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-ui text-slate-800"
                   />
                 </div>
               </div>
@@ -419,7 +419,7 @@ export default function RegisterPage() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Ít nhất 8 ký tự..."
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all text-slate-800"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-ui text-slate-800"
                     />
                   </div>
                 </div>
@@ -436,7 +436,7 @@ export default function RegisterPage() {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Nhập lại mật khẩu..."
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all text-slate-800"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-ui text-slate-800"
                     />
                   </div>
                 </div>
@@ -505,7 +505,7 @@ export default function RegisterPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className={`w-full mt-3 py-3.5 px-4 bg-gradient-to-r ${currentRole.color} hover:opacity-95 text-white font-bold rounded-xl shadow-lg shadow-indigo-500/20 transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50`}
+                className={`w-full mt-3 py-3.5 px-4 bg-gradient-to-r ${currentRole.color} hover:opacity-95 text-white font-bold rounded-xl shadow-lg shadow-indigo-500/20 transition-ui flex items-center justify-center gap-2 text-sm disabled:opacity-50`}
               >
                 <UserPlus className="w-4 h-4" />
                 {loading
@@ -560,7 +560,7 @@ export default function RegisterPage() {
                 type="button"
                 onClick={() => submitOtp()}
                 disabled={loading || countdown <= 0}
-                className={`w-full py-3 px-4 bg-gradient-to-r ${currentRole.color} hover:opacity-95 text-white font-bold rounded-xl shadow-lg shadow-indigo-500/25 transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50`}
+                className={`w-full py-3 px-4 bg-gradient-to-r ${currentRole.color} hover:opacity-95 text-white font-bold rounded-xl shadow-lg shadow-indigo-500/25 transition-ui flex items-center justify-center gap-2 text-sm disabled:opacity-50`}
               >
                 <CheckCircle2 className="w-4 h-4" />
                 {loading ? 'Đang xác thực mã...' : 'Kích Hoạt Tài Khoản Ngay'}

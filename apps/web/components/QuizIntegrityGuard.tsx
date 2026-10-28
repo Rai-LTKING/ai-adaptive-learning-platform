@@ -178,7 +178,7 @@ export function QuizIntegrityWarningDialog({ warning, onDismiss }: { warning: In
   const remaining = remainingLeavesBeforeSubmit(warning.count, warning.max);
   return (
     <div className="fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-labelledby="integrity-warning-title">
-      <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-200 text-center space-y-4 animate-in fade-in zoom-in duration-150">
+      <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-200 text-center space-y-4 animate-pop duration-150">
         <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center">
           <AlertTriangle className="w-7 h-7" />
         </div>

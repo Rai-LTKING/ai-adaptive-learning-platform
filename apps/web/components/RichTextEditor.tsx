@@ -657,7 +657,7 @@ function viDuBaiHoc() {
 
   return (
     <div
-      className={`bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col transition-all shadow-xs ${
+      className={`bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col transition-ui shadow-xs ${
         isFullscreen ? 'fixed inset-4 z-[99999] shadow-2xl border-slate-300' : 'w-full'
       }`}
     >
@@ -695,7 +695,7 @@ function viDuBaiHoc() {
                 setShowHighlightPicker(false);
                 setShowInsertMenu(false);
               }}
-              className="px-2.5 py-1.5 bg-white rounded-xl border border-slate-200 hover:border-slate-300 shadow-2xs text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-all"
+              className="px-2.5 py-1.5 bg-white rounded-xl border border-slate-200 hover:border-slate-300 shadow-2xs text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-ui"
             >
               <span>
                 {selectedHeading === 'h1'
@@ -710,7 +710,7 @@ function viDuBaiHoc() {
             </button>
 
             {showHeadingMenu && (
-              <div className="absolute left-0 top-full mt-1.5 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-50 animate-in fade-in zoom-in-95 duration-100 text-xs">
+              <div className="absolute left-0 top-full mt-1.5 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-50 animate-pop duration-100 text-xs">
                 <button
                   type="button"
                   onClick={() => setFormatBlock('p')}
@@ -804,7 +804,7 @@ function viDuBaiHoc() {
               </button>
 
               {showColorPicker && (
-                <div className="absolute left-0 top-full mt-1.5 w-36 bg-white rounded-xl shadow-xl border border-slate-200 p-2 z-50 animate-in fade-in zoom-in-95 duration-100 space-y-1">
+                <div className="absolute left-0 top-full mt-1.5 w-36 bg-white rounded-xl shadow-xl border border-slate-200 p-2 z-50 animate-pop duration-100 space-y-1">
                   <div className="text-xs font-bold text-slate-500 px-1 mb-1">
                     Màu chữ
                   </div>
@@ -848,7 +848,7 @@ function viDuBaiHoc() {
               </button>
 
               {showHighlightPicker && (
-                <div className="absolute left-0 top-full mt-1.5 w-36 bg-white rounded-xl shadow-xl border border-slate-200 p-2 z-50 animate-in fade-in zoom-in-95 duration-100 space-y-1">
+                <div className="absolute left-0 top-full mt-1.5 w-36 bg-white rounded-xl shadow-xl border border-slate-200 p-2 z-50 animate-pop duration-100 space-y-1">
                   <div className="text-xs font-bold text-slate-500 px-1 mb-1">
                     Màu tô highlight
                   </div>
@@ -960,7 +960,7 @@ function viDuBaiHoc() {
 
           {/* Active Table Operations Ribbon (Appears whenever cursor is inside a table) */}
           {isInTable && (
-            <div className="flex items-center bg-emerald-50 border border-emerald-300 rounded-xl px-2 py-0.5 shadow-2xs gap-0.5 text-emerald-950 animate-in fade-in zoom-in-95 duration-100">
+            <div className="flex items-center bg-emerald-50 border border-emerald-300 rounded-xl px-2 py-0.5 shadow-2xs gap-0.5 text-emerald-950 animate-pop duration-100">
               <div className="flex items-center gap-1 mr-1 text-xs font-bold text-emerald-700 select-none">
                 <TableIcon className="w-3.5 h-3.5 text-emerald-600" />
                 <span className="hidden xl:inline">Bảng:</span>
@@ -1065,7 +1065,7 @@ function viDuBaiHoc() {
             </button>
 
             {showInsertMenu && (
-              <div className="absolute left-0 top-full mt-1.5 w-60 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-50 animate-in fade-in zoom-in-95 duration-100 text-xs space-y-0.5">
+              <div className="absolute left-0 top-full mt-1.5 w-60 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-50 animate-pop duration-100 text-xs space-y-0.5">
                 <button
                   type="button"
                   onClick={handleOpenTableModal}
@@ -1178,7 +1178,7 @@ function viDuBaiHoc() {
             type="button"
             onClick={() => setShowSource(!showSource)}
             title={showSource ? 'Chuyển sang chế độ Word WYSIWYG' : 'Chỉnh sửa mã nguồn HTML'}
-            className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ${
+            className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-ui flex items-center gap-1 ${
               showSource
                 ? 'bg-slate-900 text-white shadow-xs'
                 : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
@@ -1244,8 +1244,8 @@ function viDuBaiHoc() {
 
       {/* 4. LINK MODAL POPUP */}
       {mounted && showLinkModal && typeof document !== 'undefined' && createPortal(
-        <div style={{ zIndex: 1000000 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150 relative">
+        <div style={{ zIndex: 1000000 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in duration-150">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-pop duration-150 relative">
             <button
               type="button"
               onClick={() => setShowLinkModal(false)}
@@ -1348,8 +1348,8 @@ function viDuBaiHoc() {
 
       {/* 5. IMAGE MODAL POPUP */}
       {mounted && showImageModal && typeof document !== 'undefined' && createPortal(
-        <div style={{ zIndex: 1000000 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150 relative">
+        <div style={{ zIndex: 1000000 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in duration-150">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 animate-pop duration-150 relative">
             <button
               type="button"
               onClick={() => setShowImageModal(false)}
@@ -1376,7 +1376,7 @@ function viDuBaiHoc() {
                   setImageTab('upload');
                   setImageUploadError(null);
                 }}
-                className={`flex-1 py-1.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`flex-1 py-1.5 rounded-lg transition-ui flex items-center justify-center gap-1.5 cursor-pointer ${
                   imageTab === 'upload' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -1390,7 +1390,7 @@ function viDuBaiHoc() {
                   setImageTab('url');
                   setImageUploadError(null);
                 }}
-                className={`flex-1 py-1.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`flex-1 py-1.5 rounded-lg transition-ui flex items-center justify-center gap-1.5 cursor-pointer ${
                   imageTab === 'url' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -1425,7 +1425,7 @@ function viDuBaiHoc() {
                     onDragEnter={handleImageDragOver}
                     onDragLeave={handleImageDragLeave}
                     onDrop={handleImageDrop}
-                    className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
+                    className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-ui ${
                       isImageDragging
                         ? 'border-indigo-600 bg-indigo-50 scale-[1.01] ring-4 ring-indigo-500/10'
                         : 'border-slate-200 hover:border-indigo-400 bg-slate-50/60 hover:bg-indigo-50/20'
@@ -1570,8 +1570,8 @@ function viDuBaiHoc() {
 
       {/* 6. TABLE CONFIGURATION MODAL POPUP */}
       {mounted && showTableModal && typeof document !== 'undefined' && createPortal(
-        <div style={{ zIndex: 1000000 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150 relative">
+        <div style={{ zIndex: 1000000 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in duration-150">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-pop duration-150 relative">
             <button
               type="button"
               onClick={() => setShowTableModal(false)}
@@ -1656,7 +1656,7 @@ function viDuBaiHoc() {
                         setTableRows(p.r);
                         setTableCols(p.c);
                       }}
-                      className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
+                      className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-ui cursor-pointer ${
                         tableRows === p.r && tableCols === p.c
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
                           : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'

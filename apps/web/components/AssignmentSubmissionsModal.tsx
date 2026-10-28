@@ -223,7 +223,7 @@ export default function AssignmentSubmissionsModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-pop duration-150">
         
         {/* Header */}
         <div className="p-5 sm:p-6 bg-gradient-to-r from-slate-50 to-slate-100/70 border-b border-slate-200 flex items-start justify-between">
@@ -358,7 +358,7 @@ export default function AssignmentSubmissionsModal({
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-slate-900 text-sm">{item.student.full_name}</span>
                           {item.student.student_code && (
-                            <span className="px-2 py-0.2 rounded-md font-mono text-xs font-bold bg-slate-100 text-slate-700">
+                            <span className="px-2 py-0.5 rounded-md font-mono text-xs font-bold bg-slate-100 text-slate-700">
                               {item.student.student_code}
                             </span>
                           )}

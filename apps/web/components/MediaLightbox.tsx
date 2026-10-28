@@ -22,7 +22,7 @@ export default function MediaLightbox({ media, onClose }: MediaLightboxProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[9999] bg-black/85 flex items-center justify-center p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-[9999] bg-black/85 flex items-center justify-center p-4 animate-fade-in duration-150"
       onClick={onClose}
     >
       <button

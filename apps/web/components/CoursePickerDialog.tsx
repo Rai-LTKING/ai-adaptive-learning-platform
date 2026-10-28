@@ -32,7 +32,7 @@ export default function CoursePickerDialog({ title, description, courses, busyCo
   return (
     <div className="fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4" onClick={onClose}>
       <div
-        className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 flex flex-col max-h-[80vh] animate-in fade-in zoom-in duration-150"
+        className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 flex flex-col max-h-[80vh] animate-pop duration-150"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="p-5 border-b border-slate-100 flex items-start justify-between gap-4">

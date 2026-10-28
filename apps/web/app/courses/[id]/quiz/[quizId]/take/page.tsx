@@ -518,7 +518,7 @@ export default function QuizTakePage() {
   // Locked: Before start date (Student only)
   if (!isTeacherMode && isBeforeStart && !result) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5 animate-in fade-in zoom-in-95">
+      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5 animate-pop">
         <div className="w-16 h-16 rounded-3xl bg-amber-50 text-amber-600 border border-amber-200 mx-auto flex items-center justify-center">
           <Clock className="w-8 h-8" />
         </div>
@@ -549,7 +549,7 @@ export default function QuizTakePage() {
   // Locked: Past due date and no current session (Student only)
   if (!isTeacherMode && isPastDue && !result) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5 animate-in fade-in zoom-in-95">
+      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5 animate-pop">
         <div className="w-16 h-16 rounded-3xl bg-rose-50 text-rose-600 border border-rose-200 mx-auto flex items-center justify-center">
           <AlertCircle className="w-8 h-8" />
         </div>
@@ -581,7 +581,7 @@ export default function QuizTakePage() {
   // Locked: Max attempts reached and user hasn't just submitted in this session (Student only)
   if (!isTeacherMode && isMaxAttemptsReached && !result && myAttemptsCount > 0) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5 animate-in fade-in zoom-in-95">
+      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5 animate-pop">
         <div className="w-16 h-16 rounded-3xl bg-indigo-50 text-indigo-600 border border-indigo-200 mx-auto flex items-center justify-center">
           <RotateCcw className="w-8 h-8" />
         </div>
@@ -651,9 +651,9 @@ export default function QuizTakePage() {
       )}
 
       {!hasStarted && !isTeacherMode ? (
-        <div className="bg-white rounded-3xl border border-slate-200 p-8 sm:p-12 text-center max-w-xl mx-auto my-8 shadow-sm space-y-4 animate-in fade-in">
+        <div className="bg-white rounded-3xl border border-slate-200 p-8 sm:p-12 text-center max-w-xl mx-auto my-8 shadow-sm space-y-4 animate-fade-in">
           <div className="w-16 h-16 rounded-3xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-200 shadow-xs">
-            <Clock className="w-8 h-8 animate-pulse" />
+            <Clock className="w-8 h-8" />
           </div>
           <div>
             <h2 className="text-lg sm:text-xl font-bold text-slate-900">{quiz.title}</h2>
@@ -673,7 +673,7 @@ export default function QuizTakePage() {
             </Link>
             <Link
               href={`/courses/${courseId}/quiz/${quizId}`}
-              className="px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-all flex items-center gap-1.5 cursor-pointer"
+              className="px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-ui flex items-center gap-1.5 cursor-pointer"
             >
               <span>Xem thông tin bài kiểm tra</span>
             </Link>
@@ -719,7 +719,7 @@ export default function QuizTakePage() {
           </div>
         ) : !result ? (
           <div className="flex items-center gap-2 px-4 py-2 bg-amber-50 text-amber-800 border border-amber-200 rounded-xl font-mono text-sm font-bold shadow-sm">
-            <Clock className="w-4 h-4 text-amber-600 animate-pulse" />
+            <Clock className="w-4 h-4 text-amber-600" />
             <span>Thời gian còn lại: {formatTime(timeLeft)}</span>
           </div>
         ) : null}
@@ -778,7 +778,7 @@ export default function QuizTakePage() {
                   <span className="font-bold text-slate-700">Tiến độ khóa học:</span>
                   <div className="w-24 bg-slate-200 h-2.5 rounded-full overflow-hidden">
                     <div
-                      className="bg-emerald-500 h-full rounded-full transition-all duration-700"
+                      className="bg-emerald-500 h-full rounded-full transition-bar duration-[400ms]"
                       style={{ width: `${result.progressPercentage}%` }}
                     />
                   </div>
@@ -818,7 +818,7 @@ export default function QuizTakePage() {
           return (
             <div
               key={q.id}
-              className={`bg-white border rounded-3xl p-6 sm:p-7 transition-all shadow-sm ${
+              className={`bg-white border rounded-3xl p-6 sm:p-7 transition-ui shadow-sm ${
                 result
                   ? reviewState === 'correct'
                     ? 'border-emerald-300 ring-2 ring-emerald-200/60'
@@ -925,11 +925,11 @@ export default function QuizTakePage() {
                       type="button"
                       disabled={!!result || isTeacherMode}
                       onClick={() => handleSelectOption(q.id, { optionId: opt.id })}
-                      className={`w-full text-left p-3.5 sm:p-4 rounded-2xl border transition-all flex items-center justify-between gap-3 group ${optionStyle} ${isTeacherMode ? 'cursor-default' : ''}`}
+                      className={`w-full text-left p-3.5 sm:p-4 rounded-2xl border transition-ui flex items-center justify-between gap-3 group ${optionStyle} ${isTeacherMode ? 'cursor-default' : ''}`}
                     >
                       <div className="flex items-center gap-3.5 flex-1">
                         <span
-                          className={`w-7 h-7 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 transition-all ${
+                          className={`w-7 h-7 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 transition-ui ${
                             isTeacherMode
                               ? isCorrectTeacherOption
                                 ? 'bg-emerald-600 text-white shadow-xs'
@@ -971,7 +971,7 @@ export default function QuizTakePage() {
                           ) : null
                         ) : (
                           <div
-                            className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all ${
+                            className={`w-5 h-5 rounded-full border flex items-center justify-center transition-ui ${
                               isChecked
                                 ? 'border-brand-600 bg-brand-600 text-white shadow-2xs'
                                 : 'border-slate-300 bg-white group-hover:border-slate-400'
@@ -1023,7 +1023,7 @@ export default function QuizTakePage() {
             </span>
             <Link
               href={`/courses/${courseId}?tab=quizzes`}
-              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-indigo-500/20 transition-all flex items-center gap-2"
+              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-indigo-500/20 transition-ui flex items-center gap-2"
             >
               <Eye className="w-4 h-4" /> Danh sách Quiz môn học
             </Link>
@@ -1032,7 +1032,7 @@ export default function QuizTakePage() {
           <button
             onClick={() => handleSubmit()}
             disabled={isSubmitting || Object.keys(selectedAnswers).length === 0}
-            className="px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-brand-500/20 transition-all disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+            className="px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-brand-500/20 transition-ui disabled:opacity-50 flex items-center gap-2 cursor-pointer"
           >
             <CheckCheck className="w-4 h-4" />
             {isSubmitting ? 'Đang nộp bài...' : `Nộp bài kiểm tra (${Object.keys(selectedAnswers).length}/${questionsList.length})`}
@@ -1042,7 +1042,7 @@ export default function QuizTakePage() {
             {canRetakeQuiz(allowRetake, maxAttempts, myAttemptsCount) ? (
               <button
                 onClick={handleRetake}
-                className="px-5 py-2.5 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+                className="px-5 py-2.5 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl shadow-sm transition-ui flex items-center gap-2 cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" /> Làm lại bài Quiz
                 {maxAttempts > 0 && (

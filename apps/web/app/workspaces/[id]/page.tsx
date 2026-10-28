@@ -1741,7 +1741,7 @@ export default function WorkspaceDetailPage() {
                     <div
                       key={m.id}
                       id={`msg-${m.id}`}
-                      className={`group flex gap-2.5 relative min-w-0 rounded-xl transition-colors duration-500 ${
+                      className={`group flex gap-2.5 relative min-w-0 rounded-xl transition-colors duration-300 ${
                         isMe ? 'justify-end' : 'justify-start'
                       } ${highlightedMsgId === m.id ? 'bg-amber-500/20 ring-2 ring-amber-400/60' : ''}`}
                     >
@@ -1765,7 +1765,7 @@ export default function WorkspaceDetailPage() {
                               {m.user?.full_name}
                             </Link>
                             {m.user?.role === 'INSTRUCTOR' && (
-                              <span className="px-1 py-0.2 text-xs bg-purple-500/20 text-purple-300 rounded font-bold">
+                              <span className="px-1 py-0.5 text-xs bg-purple-500/20 text-purple-300 rounded font-bold">
                                 Giảng Viên
                               </span>
                             )}
@@ -1889,7 +1889,7 @@ export default function WorkspaceDetailPage() {
                               <button
                                 key={emoji}
                                 onClick={() => handleReactMessage(m.id, emoji)}
-                                className="p-1 hover:scale-125 transition text-xs"
+                                className="p-1 hover:scale-110 transition-transform text-xs"
                                 title={`Thả cảm xúc ${emoji}`}
                               >
                                 {emoji}
@@ -2004,9 +2004,9 @@ export default function WorkspaceDetailPage() {
                 {typingUser && (
                   <div className="flex items-center gap-1.5 px-2 text-xs text-slate-500 italic">
                     <span className="flex gap-0.5">
-                      <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                      <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                      <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                      <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-blink" style={{ animationDelay: '0ms' }} />
+                      <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-blink" style={{ animationDelay: '150ms' }} />
+                      <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-blink" style={{ animationDelay: '300ms' }} />
                     </span>
                     <span>{typingUser} đang soạn thảo...</span>
                   </div>
@@ -2840,7 +2840,7 @@ export default function WorkspaceDetailPage() {
                       onClick={() => setViewerMedia({ url: m.file_url, type: 'image', name: m.file_name })}
                       className="aspect-square rounded-xl overflow-hidden bg-slate-800 border border-slate-700/60"
                     >
-                      <img src={m.file_url} alt="" className="w-full h-full object-cover hover:scale-105 transition" />
+                      <img src={m.file_url} alt="" className="w-full h-full object-cover hover:scale-[1.03] transition-transform" />
                     </button>
                   ))}
                 </div>
@@ -3089,7 +3089,7 @@ export default function WorkspaceDetailPage() {
                       </div>
                       <div className="h-1.5 w-full bg-slate-700 rounded-full overflow-hidden">
                         <div
-                          className={`h-full bg-gradient-to-r ${roleColor} rounded-full transition-all duration-500`}
+                          className={`h-full bg-gradient-to-r ${roleColor} rounded-full transition-bar duration-[400ms]`}
                           style={{ width: `${percent}%` }}
                         />
                       </div>

@@ -356,7 +356,7 @@ export default function ProfilePage() {
               setError('');
               setSuccessMsg('');
             }}
-            className={`pb-3 px-4 text-sm font-bold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
+            className={`pb-3 px-4 text-sm font-bold border-b-2 transition-ui flex items-center gap-2 whitespace-nowrap ${
               activeTab === 'PERSONAL'
                 ? 'border-brand-600 text-brand-600'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -374,7 +374,7 @@ export default function ProfilePage() {
                 setError('');
                 setSuccessMsg('');
               }}
-              className={`pb-3 px-4 text-sm font-bold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
+              className={`pb-3 px-4 text-sm font-bold border-b-2 transition-ui flex items-center gap-2 whitespace-nowrap ${
                 activeTab === 'PROFESSIONAL'
                   ? 'border-brand-600 text-brand-600'
                   : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -392,7 +392,7 @@ export default function ProfilePage() {
               setError('');
               setSuccessMsg('');
             }}
-            className={`pb-3 px-4 text-sm font-bold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
+            className={`pb-3 px-4 text-sm font-bold border-b-2 transition-ui flex items-center gap-2 whitespace-nowrap ${
               activeTab === 'SECURITY'
                 ? 'border-brand-600 text-brand-600'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -409,7 +409,7 @@ export default function ProfilePage() {
               setError('');
               setSuccessMsg('');
             }}
-            className={`pb-3 px-4 text-sm font-bold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
+            className={`pb-3 px-4 text-sm font-bold border-b-2 transition-ui flex items-center gap-2 whitespace-nowrap ${
               activeTab === 'ACADEMICS'
                 ? 'border-brand-600 text-brand-600'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -489,7 +489,7 @@ export default function ProfilePage() {
                   <button
                     type="button"
                     onClick={() => setShowChangeEmailModal(true)}
-                    className="flex-shrink-0 px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                    className="flex-shrink-0 px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-ui flex items-center gap-1.5 cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                     Đổi
@@ -547,7 +547,7 @@ export default function ProfilePage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="py-2.5 px-6 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-sm shadow-md shadow-brand-500/20 transition-all disabled:opacity-60 cursor-pointer"
+                className="py-2.5 px-6 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-sm shadow-md shadow-brand-500/20 transition-ui disabled:opacity-60 cursor-pointer"
               >
                 {loading ? 'Đang lưu...' : 'Lưu Thay Đổi Thông Tin'}
               </button>
@@ -660,7 +660,7 @@ export default function ProfilePage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="py-2.5 px-6 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-sm shadow-md shadow-brand-500/20 transition-all disabled:opacity-60 cursor-pointer"
+                className="py-2.5 px-6 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-sm shadow-md shadow-brand-500/20 transition-ui disabled:opacity-60 cursor-pointer"
               >
                 {loading ? 'Đang lưu...' : 'Lưu Thay Đổi'}
               </button>
@@ -722,7 +722,7 @@ export default function ProfilePage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="py-2.5 px-6 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-sm shadow-md shadow-brand-500/20 transition-all disabled:opacity-60 cursor-pointer"
+                className="py-2.5 px-6 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-sm shadow-md shadow-brand-500/20 transition-ui disabled:opacity-60 cursor-pointer"
               >
                 {loading ? 'Đang cập nhật...' : 'Xác Nhận Đổi Mật Khẩu'}
               </button>
@@ -807,7 +807,7 @@ export default function ProfilePage() {
                     </div>
                     <div className="w-full bg-slate-100 h-2 rounded-full mt-3 overflow-hidden">
                       <div
-                        className="bg-purple-600 h-full rounded-full transition-all"
+                        className="bg-purple-600 h-full rounded-full transition-bar"
                         style={{
                           width: `${
                             academicsData?.summary?.totalCourses > 0
@@ -1004,7 +1004,7 @@ export default function ProfilePage() {
                     </div>
                     <div className="w-full bg-slate-100 h-2 rounded-full mt-3 overflow-hidden">
                       <div
-                        className="bg-emerald-500 h-full rounded-full transition-all"
+                        className="bg-emerald-500 h-full rounded-full transition-bar"
                         style={{ width: `${academicsData?.overallStats?.overallPassRate ?? 0}%` }}
                       />
                     </div>
@@ -1081,7 +1081,7 @@ export default function ProfilePage() {
                                 <td className="py-3.5 px-4 text-right">
                                   <Link
                                     href={`/courses/${courseId}`}
-                                    className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-xl transition-all"
+                                    className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-xl transition-ui"
                                   >
                                     Ma Trận Điểm <ChevronRight className="w-3.5 h-3.5" />
                                   </Link>
@@ -1250,7 +1250,7 @@ export default function ProfilePage() {
       {/* CHANGE EMAIL MODAL (#23) */}
       {showChangeEmailModal && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 animate-pop duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
                 {emailOtpStep === 'OTP' ? <KeyRound className="w-4 h-4 text-brand-600" /> : <Mail className="w-4 h-4 text-brand-600" />}
@@ -1283,7 +1283,7 @@ export default function ProfilePage() {
                 <button
                   onClick={handleSendEmailOtp}
                   disabled={emailChangeLoading || !newEmailInput.trim()}
-                  className="w-full py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white rounded-xl text-sm font-bold transition-all"
+                  className="w-full py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white rounded-xl text-sm font-bold transition-ui"
                 >
                   {emailChangeLoading ? 'Đang gửi...' : 'Gửi mã xác thực'}
                 </button>
@@ -1305,7 +1305,7 @@ export default function ProfilePage() {
                 <button
                   onClick={() => handleVerifyEmailOtp(emailOtpDigits.join(''))}
                   disabled={emailChangeLoading || emailOtpDigits.some((d) => !d)}
-                  className="w-full py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white rounded-xl text-sm font-bold transition-all"
+                  className="w-full py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white rounded-xl text-sm font-bold transition-ui"
                 >
                   {emailChangeLoading ? 'Đang xác thực...' : 'Xác nhận'}
                 </button>

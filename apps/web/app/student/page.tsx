@@ -128,14 +128,14 @@ export default function StudentDashboardPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/profile"
-              className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/20 backdrop-blur-md transition-all flex items-center gap-1.5"
+              className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/20 backdrop-blur-md transition-ui flex items-center gap-1.5"
             >
               <User className="w-4 h-4" />
               Hồ Sơ Cá Nhân
             </Link>
             <Link
               href="/"
-              className="px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-lg shadow-brand-500/25 transition-all flex items-center gap-1.5"
+              className="px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-lg shadow-brand-500/25 transition-ui flex items-center gap-1.5"
             >
               <BookOpen className="w-4 h-4" />
               Khám Phá Khóa Học
@@ -197,7 +197,7 @@ export default function StudentDashboardPage() {
         <div className="flex items-center gap-2 mb-6 border-b border-slate-200 pb-3">
           <button
             onClick={() => setDashboardTab('calendar')}
-            className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 ${
+            className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-ui flex items-center gap-2 ${
               dashboardTab === 'calendar'
                 ? 'bg-slate-900 text-white shadow-sm'
                 : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
@@ -209,7 +209,7 @@ export default function StudentDashboardPage() {
 
           <button
             onClick={() => setDashboardTab('courses')}
-            className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 ${
+            className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-ui flex items-center gap-2 ${
               dashboardTab === 'courses'
                 ? 'bg-slate-900 text-white shadow-sm'
                 : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
@@ -221,7 +221,7 @@ export default function StudentDashboardPage() {
 
           <button
             onClick={() => setDashboardTab('analytics')}
-            className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 ${
+            className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-ui flex items-center gap-2 ${
               dashboardTab === 'analytics'
                 ? 'bg-slate-900 text-white shadow-sm'
                 : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
@@ -272,7 +272,7 @@ export default function StudentDashboardPage() {
               </p>
               <Link
                 href="/"
-                className="inline-flex items-center gap-2 py-3 px-6 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-xs shadow-md shadow-brand-500/20 transition-all"
+                className="inline-flex items-center gap-2 py-3 px-6 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-xs shadow-md shadow-brand-500/20 transition-ui"
               >
                 Khám Phá Khóa Học Ngay
               </Link>
@@ -294,7 +294,7 @@ export default function StudentDashboardPage() {
                         <img
                           src={c.thumbnail_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600'}
                           alt={c.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                         />
                         <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-900/80 text-white backdrop-blur-md">
                           {c.level}
@@ -320,7 +320,7 @@ export default function StudentDashboardPage() {
                           </div>
                           <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                             <div
-                              className="h-full bg-gradient-to-r from-brand-600 to-indigo-600 rounded-full transition-all"
+                              className="h-full bg-gradient-to-r from-brand-600 to-indigo-600 rounded-full transition-bar"
                               style={{ width: `${progress}%` }}
                             />
                           </div>
@@ -332,7 +332,7 @@ export default function StudentDashboardPage() {
                     <div className="p-5 pt-0">
                       <Link
                         href={`/courses/${c.id}`}
-                        className="w-full py-2.5 px-4 bg-slate-50 hover:bg-brand-50 hover:text-brand-700 border border-slate-200 hover:border-brand-200 rounded-xl text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 transition-all"
+                        className="w-full py-2.5 px-4 bg-slate-50 hover:bg-brand-50 hover:text-brand-700 border border-slate-200 hover:border-brand-200 rounded-xl text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 transition-ui"
                       >
                         <span>Tiếp Tục Học Tập</span>
                         <ArrowRight className="w-4 h-4" />

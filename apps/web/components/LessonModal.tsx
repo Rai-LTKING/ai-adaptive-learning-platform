@@ -424,7 +424,7 @@ export default function LessonModal({
         if (e.target === e.currentTarget) handleCloseModal();
       }}
     >
-      <div className="bg-white rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-pop duration-150">
         
         {/* MODAL HEADER */}
         <div className="px-6 py-4 bg-gradient-to-r from-slate-50 via-slate-100/70 to-slate-50 border-b border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -454,7 +454,7 @@ export default function LessonModal({
             <button
               type="button"
               onClick={() => setActiveTab('content')}
-              className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+              className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl text-xs font-bold transition-ui flex items-center justify-center gap-1.5 ${
                 activeTab === 'content'
                   ? 'bg-white text-brand-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -467,7 +467,7 @@ export default function LessonModal({
             <button
               type="button"
               onClick={() => setActiveTab('video')}
-              className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+              className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl text-xs font-bold transition-ui flex items-center justify-center gap-1.5 ${
                 activeTab === 'video'
                   ? 'bg-white text-brand-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -481,7 +481,7 @@ export default function LessonModal({
             <button
               type="button"
               onClick={() => setActiveTab('preview')}
-              className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+              className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl text-xs font-bold transition-ui flex items-center justify-center gap-1.5 ${
                 activeTab === 'preview'
                   ? 'bg-white text-brand-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -504,7 +504,7 @@ export default function LessonModal({
 
         {/* DRAFT NOTIFICATION BANNER */}
         {draftSavedAt && (
-          <div className="mx-6 mt-3 px-4 py-2 bg-amber-50 text-amber-900 text-xs rounded-2xl border border-amber-200 flex flex-wrap items-center justify-between gap-2 shadow-2xs animate-in fade-in">
+          <div className="mx-6 mt-3 px-4 py-2 bg-amber-50 text-amber-900 text-xs rounded-2xl border border-amber-200 flex flex-wrap items-center justify-between gap-2 shadow-2xs animate-fade-in">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
               <span>
@@ -642,7 +642,7 @@ export default function LessonModal({
                     <button
                       type="button"
                       onClick={() => setVideoMode('link')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-ui flex items-center gap-1.5 ${
                         videoMode === 'link'
                           ? 'bg-white text-slate-900 shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
@@ -654,7 +654,7 @@ export default function LessonModal({
                     <button
                       type="button"
                       onClick={() => setVideoMode('upload')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-ui flex items-center gap-1.5 ${
                         videoMode === 'upload'
                           ? 'bg-brand-600 text-white shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
@@ -738,7 +738,7 @@ export default function LessonModal({
                         onDragEnter={handleVideoDragOver}
                         onDragLeave={handleVideoDragLeave}
                         onDrop={handleVideoDrop}
-                        className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all ${
+                        className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-ui ${
                           uploadingVideo
                             ? 'border-brand-300 bg-brand-50/50 cursor-not-allowed'
                             : isVideoDragging
@@ -908,7 +908,7 @@ export default function LessonModal({
                 type="button"
                 onClick={handleSubmit}
                 disabled={loading || uploadingVideo}
-                className="px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                className="px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-ui disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
               >
                 {loading ? (
                   <>

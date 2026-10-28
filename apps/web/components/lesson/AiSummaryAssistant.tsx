@@ -134,7 +134,7 @@ export default function AiSummaryAssistant({ lessonId, onApplied }: { lessonId?:
       {job && running && (
         <div className="space-y-1">
           <div className="h-1.5 bg-violet-100 rounded-full overflow-hidden">
-            <div className="h-full bg-violet-500 rounded-full transition-all" style={{ width: `${Math.max(5, job.progress)}%` }} />
+            <div className="h-full bg-violet-500 rounded-full transition-bar" style={{ width: `${Math.max(5, job.progress)}%` }} />
           </div>
           <p className="text-xs text-violet-700 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> {jobStatusText(job)} {job.progress}%</p>
         </div>

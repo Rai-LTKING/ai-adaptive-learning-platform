@@ -135,7 +135,7 @@ export default function AddMaterialModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-pop duration-150">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center border border-brand-200">
@@ -164,7 +164,7 @@ export default function AddMaterialModal({
           <button
             type="button"
             onClick={() => setMode('upload')}
-            className={`flex-1 py-1.5 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+            className={`flex-1 py-1.5 rounded-lg transition-ui flex items-center justify-center gap-1.5 ${
               mode === 'upload' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -174,7 +174,7 @@ export default function AddMaterialModal({
           <button
             type="button"
             onClick={() => setMode('url')}
-            className={`flex-1 py-1.5 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+            className={`flex-1 py-1.5 rounded-lg transition-ui flex items-center justify-center gap-1.5 ${
               mode === 'url' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -230,7 +230,7 @@ export default function AddMaterialModal({
                 onDragEnter={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
-                className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
+                className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-ui ${
                   isDragging
                     ? 'border-brand-600 bg-brand-50/80 scale-[1.01] ring-4 ring-brand-500/10'
                     : 'border-slate-200 hover:border-brand-500 bg-slate-50/50 hover:bg-brand-50/20'

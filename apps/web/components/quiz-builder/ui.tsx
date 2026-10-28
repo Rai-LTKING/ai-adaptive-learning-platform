@@ -9,11 +9,11 @@ export const fieldClass = 'w-full px-3.5 py-2.5 rounded-xl border border-slate-2
 export const compactFieldClass = 'w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800 placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-500/20 disabled:bg-slate-100 disabled:text-slate-500 transition-colors';
 export const labelClass = 'block text-xs font-bold text-slate-700';
 
-export const btnPrimary = 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-md shadow-brand-500/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none';
-export const btnSuccess = 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-500/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none';
-export const btnDark = 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed';
-export const btnSecondary = 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed';
-export const btnSoft = 'inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed';
+export const btnPrimary = 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-md shadow-brand-500/20 transition-ui disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none';
+export const btnSuccess = 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-500/20 transition-ui disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none';
+export const btnDark = 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition-ui disabled:opacity-50 disabled:cursor-not-allowed';
+export const btnSecondary = 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-ui disabled:opacity-50 disabled:cursor-not-allowed';
+export const btnSoft = 'inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold transition-ui disabled:opacity-50 disabled:cursor-not-allowed';
 export const iconBtn = 'inline-flex items-center justify-center w-8 h-8 rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed';
 export const iconBtnDanger = 'inline-flex items-center justify-center w-8 h-8 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed';
 
@@ -113,7 +113,7 @@ export function PillTabs<T extends string>({ value, onChange, items, className =
       {items.map(({ value: itemValue, label, icon: Icon, count }) => {
         const active = itemValue === value;
         return (
-          <button key={itemValue} type="button" role="tab" aria-selected={active} onClick={() => onChange(itemValue)} className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 ${active ? 'bg-slate-900 text-white shadow-sm' : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200/80'}`}>
+          <button key={itemValue} type="button" role="tab" aria-selected={active} onClick={() => onChange(itemValue)} className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-ui flex items-center gap-2 ${active ? 'bg-slate-900 text-white shadow-sm' : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200/80'}`}>
             {Icon && <Icon className={`w-4 h-4 ${active ? 'text-white' : 'text-slate-500'}`} />}
             {label}
             {count !== undefined && <span className={`px-1.5 rounded-md text-xs ${active ? 'bg-white/20' : 'bg-slate-100 text-slate-500'}`}>{count}</span>}
@@ -126,7 +126,7 @@ export function PillTabs<T extends string>({ value, onChange, items, className =
 
 export function ChoiceCard({ selected, onSelect, title, description, icon: Icon, disabled }: { selected: boolean; onSelect: () => void; title: string; description?: string; icon?: LucideIcon; disabled?: boolean }) {
   return (
-    <button type="button" role="radio" aria-checked={selected} disabled={disabled} onClick={onSelect} className={`text-left rounded-2xl border px-4 py-3 transition-all disabled:opacity-50 disabled:cursor-not-allowed ${selected ? 'border-brand-500 bg-brand-50/70 ring-2 ring-brand-500/15' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}`}>
+    <button type="button" role="radio" aria-checked={selected} disabled={disabled} onClick={onSelect} className={`text-left rounded-2xl border px-4 py-3 transition-ui disabled:opacity-50 disabled:cursor-not-allowed ${selected ? 'border-brand-500 bg-brand-50/70 ring-2 ring-brand-500/15' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}`}>
       <span className="flex items-center gap-2">
         {Icon && <Icon className={`w-4 h-4 shrink-0 ${selected ? 'text-brand-600' : 'text-slate-500'}`} />}
         <span className={`text-xs font-bold ${selected ? 'text-brand-700' : 'text-slate-800'}`}>{title}</span>
