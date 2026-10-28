@@ -58,7 +58,7 @@ export default function MyAnalyticsScreen() {
                     </View>
                     <View className="gap-1">
                       <ProgressBar value={item.progress_percentage} height={6} label={`Tiến độ ${item.progress_percentage}%`} />
-                      <View className="flex-row items-center justify-between gap-2">
+                      <View className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1">
                         <Metric label="Tiến độ" value={`${Math.round(item.progress_percentage)}%`} />
                         {m?.expected_progress != null ? <Metric label="Lộ trình" value={`${Math.round(m.expected_progress)}%`} /> : null}
                       </View>

@@ -56,7 +56,7 @@ export function RiskStudentCard({ row, onPress }: { row: StudentRiskRow; onPress
       ) : null}
       <View className="gap-1">
         <ProgressBar value={row.progress_percentage} height={6} tone={row.behind_schedule ? 'warning' : 'primary'} label={`Tiến độ ${Math.round(row.progress_percentage)}%`} />
-        <View className="flex-row items-center justify-between gap-2">
+        <View className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <Metric label="Tiến độ" value={`${Math.round(row.progress_percentage)}%`} />
           {m?.projected_completion != null ? <Metric label="Dự báo hoàn thành" value={`${Math.round(m.projected_completion)}%`} /> : null}
         </View>
@@ -95,11 +95,11 @@ export function ActivityRow({ item }: { item: ActivityItem }) {
   const extra = item.detail.score != null ? ` · ${item.detail.score} điểm` : item.detail.is_late ? ' · nộp trễ' : '';
   return (
     <View className="flex-row items-start gap-3 py-2.5">
-      <View className="h-9 w-9 items-center justify-center rounded-full bg-bg">
+            <View className="h-9 w-9 items-center justify-center rounded-full bg-surface border border-border">
         <Icon size={16} color={colors[meta.tone]} />
       </View>
-      <View className="flex-1">
-        <AppText variant="body">
+            <View className="flex-1">
+        <AppText variant="body" numberOfLines={3}>
           <AppText variant="bodyStrong">{item.student?.full_name ?? 'Sinh viên'}</AppText> {meta.label}
           {item.entity.title ? ` "${item.entity.title}"` : ''}
           {extra}

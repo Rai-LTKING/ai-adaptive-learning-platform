@@ -7,7 +7,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { brandGradient, fonts, type Palette } from '@/theme/tokens';
 import { AppCard } from './AppCard';
 import { AppText } from './AppText';
-import { PressableScale } from './PressableScale';
+import { PressableFade, PressableScale } from './PressableScale';
 
 /** Giá trị trễ (debounce) — dùng cho ô tìm kiếm. */
 export function useDebounced<T>(value: T, delay = 300): T {
@@ -47,22 +47,22 @@ export function SearchBar({ value, onChangeText, placeholder = 'Tìm kiếm', la
 export function SectionHeader({ title, subtitle, actionLabel, onAction, className }: { title: string; subtitle?: string; actionLabel?: string; onAction?: () => void; className?: string }) {
   return (
     <View className={`flex-row items-end justify-between gap-3 px-4 ${className ?? ''}`}>
-      <View className="flex-1">
-        <AppText variant="h2" accessibilityRole="header">
+            <View className="flex-1">
+        <AppText variant="h2" accessibilityRole="header" numberOfLines={2}>
           {title}
         </AppText>
         {subtitle ? (
-          <AppText variant="caption" tone="muted">
+          <AppText variant="caption" tone="muted" numberOfLines={2}>
             {subtitle}
           </AppText>
         ) : null}
       </View>
       {actionLabel && onAction ? (
-        <Pressable accessibilityRole="button" onPress={onAction} hitSlop={10} className="min-h-[40px] justify-center">
+        <PressableFade accessibilityRole="button" onPress={onAction} hitSlop={10} className="min-h-[40px] justify-center">
           <AppText variant="caption" tone="primary" style={{ fontFamily: fonts.bold }}>
             {actionLabel} →
           </AppText>
-        </Pressable>
+        </PressableFade>
       ) : null}
     </View>
   );
@@ -76,7 +76,8 @@ const SOFT: Partial<Record<keyof Palette, keyof Palette>> = {
   success: 'successSoft',
   warning: 'warningSoft',
   orange: 'orangeSoft',
-  danger: 'dangerSoft',
+    danger: 'dangerSoft',
+  accent: 'accentSoft',
 };
 
 /** Ô màu nhạt chứa icon (web: w-12 h-12 rounded-xl bg-blue-50 text-blue-600). */
@@ -90,16 +91,24 @@ export function IconTile({ icon: Icon, tone = 'primary', size = 44 }: { icon: Lu
 }
 
 /** Thẻ KPI như web: nhãn chữ hoa nhỏ, số lớn đậm theo màu, icon trong ô màu nhạt bên phải. */
-export function StatTile({ label, value, icon: Icon, tone = 'primary', hint, onPress }: { label: string; value: string | number; icon?: LucideIcon; tone?: keyof Palette; hint?: string; onPress?: () => void }) {
+export function StatTile({ label, value, unit, icon: Icon, tone = 'primary', hint, onPress }: { label: string; value: string | number; unit?: string; icon?: LucideIcon; tone?: keyof Palette; hint?: string; onPress?: () => void }) {
   const { colors } = useTheme();
   return (
     // Bố cục dọc: biểu tượng → số → nhãn. Số luôn nằm cùng một hàng giữa các thẻ cạnh nhau dù nhãn dài/ngắn.
-    <AppCard onPress={onPress} className="flex-1 gap-2" accessibilityLabel={`${label}: ${value}`}>
+    <AppCard onPress={onPress} className="flex-1 gap-2" accessibilityLabel={`${label}: ${value}${unit ? ` ${unit}` : ''}`}>
       {Icon ? <IconTile icon={Icon} tone={tone} size={36} /> : null}
       <View className="gap-0.5">
-        <AppText variant="h1" style={{ color: colors[tone] }} numberOfLines={1} adjustsFontSizeToFit>
-          {value}
-        </AppText>
+                {/* Số và đơn vị cùng một dòng, cỡ chữ cố định để các ô cạnh nhau đều nhau. */}
+        <View className="flex-row items-baseline gap-1">
+          <AppText variant="h1" style={{ color: colors[tone], flexShrink: 1 }} numberOfLines={1}>
+            {value}
+          </AppText>
+          {unit ? (
+            <AppText variant="caption" tone="muted" numberOfLines={1} style={{ fontFamily: fonts.semibold }}>
+              {unit}
+            </AppText>
+          ) : null}
+        </View>
         <AppText variant="label" tone="muted" numberOfLines={2}>
           {label}
         </AppText>

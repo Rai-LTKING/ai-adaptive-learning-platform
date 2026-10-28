@@ -73,8 +73,8 @@ export function ContinueCourseCard({ course, progress, onPress, width = 270 }: {
           {course.title}
         </AppText>
         <View className="gap-1.5">
-          <View className="flex-row justify-between">
-            <AppText variant="caption" tone="fg2" style={{ fontFamily: fonts.bold }}>
+          <View className="flex-row justify-between gap-2">
+            <AppText variant="caption" tone="fg2" numberOfLines={1} className="flex-1" style={{ fontFamily: fonts.bold }}>
               Tiến độ hoàn thành
             </AppText>
             <AppText variant="caption" tone="primary" style={{ fontFamily: fonts.bold }}>

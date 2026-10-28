@@ -55,7 +55,7 @@ export function AgendaRow({ event, onPress, variant = 'card' }: { event: Calenda
       <View className="flex-1 gap-0.5">
         <View className="flex-row items-center gap-1.5">
           <Icon size={14} color={colors[meta.tone]} />
-          <AppText variant="caption" tone="muted">
+          <AppText variant="caption" tone="muted" numberOfLines={1} className="flex-1">
             {meta.label} · {formatTime(start)}
           </AppText>
         </View>

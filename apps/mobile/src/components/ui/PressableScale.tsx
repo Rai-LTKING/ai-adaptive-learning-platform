@@ -32,7 +32,28 @@ export function PressableScale({ pressedScale = 0.97, onPressIn, onPressOut, sty
         setPressed(false);
         onPressOut?.(event);
       }}
-      style={[style, scaled ? { transform: [{ scale: pressedScale }], opacity: 0.94 } : pressed && still ? { opacity: 0.85 } : null]}
+            style={[style, scaled ? { transform: [{ scale: pressedScale }], opacity: 0.94 } : pressed && still ? { opacity: 0.85 } : null]}
+      {...rest}
+    />
+  );
+}
+
+/** Link chữ, dòng danh sách: chỉ mờ khi nhấn (không co giãn), để mọi chỗ bấm được đều có phản hồi. */
+export function PressableFade({ onPressIn, onPressOut, style, disabled, ...rest }: Omit<PressableScaleProps, 'pressedScale'>) {
+  const [pressed, setPressed] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPressIn={(event) => {
+        setPressed(true);
+        onPressIn?.(event);
+      }}
+      onPressOut={(event) => {
+        setPressed(false);
+        onPressOut?.(event);
+      }}
+      style={[style, pressed ? { opacity: 0.6 } : null, disabled ? { opacity: 0.5 } : null]}
       {...rest}
     />
   );

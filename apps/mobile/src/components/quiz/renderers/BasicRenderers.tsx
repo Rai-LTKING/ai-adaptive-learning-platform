@@ -265,10 +265,10 @@ export function DropdownAnswer({ question, value, onChange, disabled }: Renderer
               accessibilityLabel={`${blank.label ?? 'Lựa chọn'}: ${chosen?.text ?? 'chưa chọn'}`}
               disabled={disabled}
               onPress={() => setOpen(blank.id)}
-              className={`flex-row items-center justify-between rounded-button border bg-surface px-4 ${chosen ? 'border-primary' : 'border-border'}`}
+              className={`flex-row items-center justify-between gap-2 rounded-button border bg-surface px-4 ${chosen ? 'border-primary' : 'border-border'}`}
               style={{ minHeight: 52 }}
             >
-              <AppText variant="bodyL" tone={chosen ? 'fg' : 'muted'} style={{ fontSize: 15 }}>
+              <AppText variant="bodyL" tone={chosen ? 'fg' : 'muted'} className="flex-1" numberOfLines={2} style={{ fontSize: 15 }}>
                 {chosen?.text ?? 'Chọn đáp án'}
               </AppText>
               <ChevronDown size={18} color={colors.muted} />
@@ -289,10 +289,10 @@ export function DropdownAnswer({ question, value, onChange, disabled }: Renderer
                 onChange(single ? { optionId: option.id } : { selections: { ...(value?.selections ?? {}), [openBlank.id]: option.id } });
                 setOpen(null);
               }}
-              className={`flex-row items-center justify-between rounded-button border px-4 ${checked ? 'border-primary bg-primary-soft' : 'border-border bg-surface'}`}
+              className={`flex-row items-center justify-between gap-2 rounded-button border px-4 ${checked ? 'border-primary bg-primary-soft' : 'border-border bg-surface'}`}
               style={{ minHeight: 52 }}
             >
-              <AppText variant="bodyL" style={{ fontSize: 15 }}>
+              <AppText variant="bodyL" className="flex-1" style={{ fontSize: 15 }}>
                 {option.text}
               </AppText>
               {checked ? <Check size={18} color={colors.primary} /> : null}

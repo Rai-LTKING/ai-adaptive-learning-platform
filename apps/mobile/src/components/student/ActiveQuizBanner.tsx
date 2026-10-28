@@ -14,7 +14,7 @@ export function ActiveQuizBanner() {
   if (!activeId || !draft) return null;
   const answered = Object.keys(draft.answers).length;
   return (
-    <AppCard className="mx-4 gap-2 border-warning bg-warning-soft" accessibilityRole="alert">
+    <AppCard className="gap-2 border-warning bg-warning-soft" accessibilityRole="alert">
       <View className="flex-row items-center gap-2">
         <RotateCcw size={18} color={colors.warning} />
         <AppText variant="bodyStrong" className="flex-1">

@@ -1,6 +1,6 @@
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { Palette } from '@/theme/tokens';
 import { AppText } from './AppText';
@@ -51,7 +51,7 @@ export function ListItem({ title, subtitle, meta, icon: Icon, iconTone = 'primar
   );
   if (!onPress) return content;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? (subtitle ? `${title}. ${subtitle}` : title)} onPress={onPress} android_ripple={{ color: colors.border }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? (subtitle ? `${title}. ${subtitle}` : title)} onPress={onPress} android_ripple={{ color: colors.border }} style={({ pressed }) => (pressed && Platform.OS === 'ios' ? { backgroundColor: colors.subtle } : null)}>
       {content}
     </Pressable>
   );

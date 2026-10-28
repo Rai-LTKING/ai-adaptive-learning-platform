@@ -1,7 +1,7 @@
 import { CheckCircle2, ChevronDown, ChevronUp, Circle, ClipboardList, FileQuestion, FileText, Lock, PlayCircle } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { AppText, Badge } from '@/components/ui';
+import { View } from 'react-native';
+import { AppText, Badge, PressableFade } from '@/components/ui';
 import { lessonState, type LessonState } from '@/lib/course-progress';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
@@ -48,8 +48,8 @@ export function Curriculum({ lessons, materials, quizzes, assignments, enrolled,
 
   return (
     <View className="gap-2">
-      <View className="flex-row items-center justify-between px-1 pb-1">
-        <AppText variant="h2" accessibilityRole="header">
+      <View className="flex-row items-center justify-between gap-2 px-1 pb-1">
+        <AppText variant="h2" accessibilityRole="header" numberOfLines={1} className="flex-1">
           Giáo trình · {sorted.length} bài
         </AppText>
         {enrolled ? (
@@ -72,7 +72,7 @@ export function Curriculum({ lessons, materials, quizzes, assignments, enrolled,
         return (
           <View key={lesson.id} className={`overflow-hidden rounded-2xl border bg-surface ${state === 'current' ? 'border-primary' : 'border-border'}`} style={state === 'current' ? { borderWidth: 1.5 } : undefined}>
             <View className="flex-row items-center">
-              <Pressable
+              <PressableFade
                 accessibilityRole="button"
                 accessibilityLabel={`Bài ${index + 1}: ${lesson.title}. ${STATE_LABEL[state]}`}
                 onPress={() => (state === 'locked' ? onLocked() : onOpenLesson(lesson))}
@@ -91,9 +91,9 @@ export function Curriculum({ lessons, materials, quizzes, assignments, enrolled,
                   </AppText>
                 </View>
                 {state === 'current' ? <Badge label="Đang học" tone="primary" /> : null}
-              </Pressable>
+              </PressableFade>
               {children > 0 ? (
-                <Pressable
+                <PressableFade
                   accessibilityRole="button"
                   accessibilityLabel={isOpen ? 'Thu gọn nội dung bài' : `Xem ${children} mục của bài`}
                   accessibilityState={{ expanded: isOpen }}
@@ -101,7 +101,7 @@ export function Curriculum({ lessons, materials, quizzes, assignments, enrolled,
                   className="h-14 w-12 items-center justify-center"
                 >
                   {isOpen ? <ChevronUp size={20} color={colors.muted} /> : <ChevronDown size={20} color={colors.muted} />}
-                </Pressable>
+                </PressableFade>
               ) : null}
             </View>
             {isOpen && children > 0 ? (
@@ -126,14 +126,14 @@ export function Curriculum({ lessons, materials, quizzes, assignments, enrolled,
 
 function ChildRow({ icon, label, meta, locked, onPress }: { icon: React.ReactNode; label: string; meta: string; locked: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${meta}: ${label}${locked ? '. Cần ghi danh' : ''}`} onPress={onPress} className="flex-row items-center gap-2.5 rounded-md px-2 py-2" style={{ minHeight: 44 }}>
+    <PressableFade accessibilityRole="button" accessibilityLabel={`${meta}: ${label}${locked ? '. Cần ghi danh' : ''}`} onPress={onPress} className="flex-row items-center gap-2.5 rounded-md px-2 py-2" style={{ minHeight: 44 }}>
       {icon}
       <AppText variant="body" className="flex-1" numberOfLines={1} tone={locked ? 'muted' : 'fg'}>
         {label}
       </AppText>
-      <AppText variant="caption" tone="muted">
+            <AppText variant="caption" tone="muted" numberOfLines={1} style={{ flexShrink: 0, maxWidth: '40%' }}>
         {meta}
       </AppText>
-    </Pressable>
+    </PressableFade>
   );
 }

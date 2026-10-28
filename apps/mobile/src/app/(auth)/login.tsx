@@ -2,10 +2,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { AlertCircle, ArrowRight, Fingerprint, GraduationCap, IdCard, Lock, Mail } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeToggle } from '@/components/shell/ThemeToggle';
-import { AppButton, AppInput, AppText, OfflineBanner, SegmentedControl, type TextInputRef } from '@/components/ui';
+import { AppButton, AppInput, AppText, OfflineBanner, PressableFade, SegmentedControl, type TextInputRef } from '@/components/ui';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useCompleteSignIn } from '@/hooks/useSession';
 import { ApiError, errorMessage, lockReasonOf } from '@/lib/api/errors';
 import { biometricAvailable, promptBiometric, readBiometricCredential, type BiometricCredential } from '@/lib/biometric';
@@ -118,6 +119,7 @@ export default function LoginScreen() {
         </View>
         <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerClassName="flex-grow justify-center px-4 pb-8 gap-6" keyboardShouldPersistTaps="handled">
+                        <Animated.View entering={FadeIn.duration(220)}>
             <View className="items-center gap-3">
               <LinearGradient colors={brandGradient} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={{ width: 64, height: 64, borderRadius: 18, alignItems: 'center', justifyContent: 'center', shadowColor: '#4F46E5', shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 8 }}>
                 <GraduationCap size={34} color="#FFFFFF" />
@@ -126,12 +128,14 @@ export default function LoginScreen() {
                 Smart LMS
               </AppText>
               <AppText variant="body" tone="muted" align="center" style={{ fontFamily: fonts.semibold }}>
-                Đăng nhập để tiếp tục hành trình học tập cùng AI
+                                Đăng nhập để tiếp tục hành trình học tập cùng AI
               </AppText>
             </View>
+            </Animated.View>
 
+                        <Animated.View entering={FadeIn.duration(220).delay(60)}>
             <View className="overflow-hidden rounded-3xl border border-border bg-surface" style={scheme === 'light' ? { shadowColor: '#64748B', shadowOpacity: 0.18, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 8 } : undefined}>
-              <LinearGradient colors={['#4F46E5', '#4F46E5', '#9333EA']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 6 }} />
+              <LinearGradient colors={brandGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 6 }} />
               <View className="gap-4 p-5">
                 {configError ? (
                   <View className="rounded-xl border border-danger bg-danger-soft p-3" accessibilityRole="alert">
@@ -212,11 +216,11 @@ export default function LoginScreen() {
                     returnKeyType="go"
                     onSubmitEditing={submit}
                   />
-                  <Pressable accessibilityRole="link" onPress={() => router.push('/forgot-password')} hitSlop={8} className="min-h-[40px] justify-center self-end">
+                  <PressableFade accessibilityRole="link" onPress={() => router.push('/forgot-password')} hitSlop={8} className="min-h-[40px] justify-center self-end">
                     <AppText variant="caption" tone="primary" style={{ fontFamily: fonts.bold }}>
                       Quên mật khẩu?
                     </AppText>
-                  </Pressable>
+                  </PressableFade>
                 </View>
 
                 <AppButton label="Đăng nhập ngay" iconRight={ArrowRight} size="lg" fullWidth loading={loading} onPress={submit} />
@@ -229,7 +233,7 @@ export default function LoginScreen() {
                       {config.useMock ? 'Tài khoản mẫu · chế độ mock (OTP 123456)' : 'Tài khoản mẫu đánh giá đồ án'}
                     </AppText>
                     {DEMO_ACCOUNTS.filter((account) => config.useMock || !account.mockOnly).map((account) => (
-                      <Pressable
+                      <PressableFade
                         key={account.identifier}
                         accessibilityRole="button"
                         accessibilityLabel={`Điền tài khoản mẫu ${account.label}`}
@@ -250,25 +254,26 @@ export default function LoginScreen() {
                             {account.identifier} · {account.password}
                           </AppText>
                         </AppText>
-                        <AppText variant="caption" style={{ fontFamily: fonts.semibold, color: colors[account.tone] }}>
+                        <AppText variant="caption" numberOfLines={1} style={{ fontFamily: fonts.semibold, color: colors[account.tone], flexShrink: 0 }}>
                           Điền mẫu
                         </AppText>
-                      </Pressable>
+                      </PressableFade>
                     ))}
                     {config.useMock ? <AppButton label="Mở Component Gallery" variant="ghost" size="sm" onPress={() => router.push('/dev/gallery')} /> : null}
                   </View>
               </View>
             </View>
+            </Animated.View>
 
             <View className="flex-row items-center justify-center gap-1">
               <AppText variant="caption" tone="muted" style={{ fontFamily: fonts.semibold }}>
                 Chưa có tài khoản?
               </AppText>
-              <Pressable accessibilityRole="link" onPress={() => router.push('/register')} hitSlop={8} className="min-h-[44px] justify-center">
+              <PressableFade accessibilityRole="link" onPress={() => router.push('/register')} hitSlop={8} className="min-h-[44px] justify-center">
                 <AppText variant="caption" tone="primary" style={{ fontFamily: fonts.bold }}>
                   Đăng ký học viên mới
                 </AppText>
-              </Pressable>
+              </PressableFade>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>

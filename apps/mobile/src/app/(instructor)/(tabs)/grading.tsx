@@ -67,7 +67,7 @@ export default function GradingQueue() {
                     <AppText variant="bodyStrong" numberOfLines={2}>
                       {assignment.title}
                     </AppText>
-                    <AppText variant="caption" tone="muted">
+                    <AppText variant="caption" tone="muted" numberOfLines={1}>
                       {course.title} · {urgency === 'overdue' ? `hạn ${formatDateTime(assignment.due_date)}` : dueLabel(assignment.due_date)}
                     </AppText>
                   </View>
@@ -88,7 +88,7 @@ export default function GradingQueue() {
                 <AppText variant="bodyStrong" numberOfLines={2}>
                   {quiz.title}
                 </AppText>
-                <AppText variant="caption" tone="muted">
+                <AppText variant="caption" tone="muted" numberOfLines={1}>
                   {course.title}
                 </AppText>
               </View>

@@ -36,7 +36,7 @@ export function SegmentedControl<T extends string>({ segments, value, onChange, 
             className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-xl px-2 ${active ? 'bg-surface' : ''}`}
             style={[{ minHeight: 38 }, active ? lifted : null]}
           >
-            <AppText variant="bodyStrong" tone={active ? 'primary' : 'muted'} numberOfLines={1}>
+            <AppText variant="bodyStrong" tone={active ? 'primary' : 'muted'} numberOfLines={1} style={{ flexShrink: 1 }}>
               {segment.label}
             </AppText>
             {segment.badge ? (

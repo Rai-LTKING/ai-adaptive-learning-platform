@@ -67,7 +67,7 @@ export function AppButton({
   const content = (
     <View className="flex-row items-center justify-center gap-2" style={{ minHeight: s.minHeight, paddingHorizontal: s.pad }}>
       {loading ? <ActivityIndicator size="small" color={iconColor} /> : Icon ? <Icon size={s.icon} color={iconColor} /> : null}
-      <AppText variant={size === 'sm' ? 'caption' : 'bodyStrong'} tone={v.tone} numberOfLines={1} style={size === 'sm' ? { fontFamily: fonts.bold } : undefined}>
+      <AppText variant={size === 'sm' ? 'caption' : 'bodyStrong'} tone={v.tone} numberOfLines={1} style={size === 'sm' ? { fontFamily: fonts.bold, flexShrink: 1 } : { flexShrink: 1 }}>
         {label}
       </AppText>
       {IconRight && !loading ? <IconRight size={s.icon} color={iconColor} /> : null}

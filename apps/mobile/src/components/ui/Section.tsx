@@ -1,9 +1,10 @@
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, type Palette } from '@/theme/tokens';
 import { AppCard } from './AppCard';
+import { PressableFade } from './PressableScale';
 import { AppText } from './AppText';
 import { IconTile } from './Misc';
 
@@ -45,12 +46,12 @@ export function Section({ title, subtitle, icon, tone = 'primary', actionLabel, 
         </View>
         {right}
         {actionLabel && onAction ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={actionLabel} onPress={onAction} hitSlop={8} className="min-h-[40px] flex-row items-center gap-0.5">
+          <PressableFade accessibilityRole="button" accessibilityLabel={actionLabel} onPress={onAction} hitSlop={8} className="min-h-[40px] flex-row items-center gap-0.5">
             <AppText variant="caption" tone="primary" style={{ fontFamily: fonts.bold }}>
               {actionLabel}
             </AppText>
             <ChevronRight size={14} color={colors.primary} />
-          </Pressable>
+          </PressableFade>
         ) : null}
       </View>
       <View className="h-px bg-border" />
@@ -76,9 +77,11 @@ export function PageIntro({ badge, badgeIcon: BadgeIcon, tone = 'violet', title,
           </AppText>
         </View>
       ) : null}
-      <AppText variant="h1">{title}</AppText>
+      <AppText variant="h1" numberOfLines={2}>
+        {title}
+      </AppText>
       {subtitle ? (
-        <AppText variant="caption" tone="muted">
+        <AppText variant="caption" tone="muted" numberOfLines={2}>
           {subtitle}
         </AppText>
       ) : null}

@@ -20,10 +20,10 @@ export function EmptyState({ icon: Icon, title, body, actionLabel, onAction, ton
   const { colors } = useTheme();
   return (
     <View className={`items-center px-8 ${compact ? 'py-6' : 'py-12'}`} accessibilityRole="summary">
-      <View className="mb-4 h-16 w-16 items-center justify-center rounded-full bg-primary-soft">
+            <View className="mb-4 h-16 w-16 items-center justify-center rounded-full" style={{ backgroundColor: colors[`${tone}Soft` as keyof typeof colors] ?? colors.primarySoft }}>
         <Icon size={28} color={colors[tone]} />
       </View>
-      <AppText variant="h2" align="center">
+      <AppText variant="h2" align="center" numberOfLines={2}>
         {title}
       </AppText>
       {body ? (
