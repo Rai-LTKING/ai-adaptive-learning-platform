@@ -95,6 +95,12 @@ function NativeVideo({ lessonId, url, progress, track, onProgress }: LessonVideo
 }
 
 /**
+ * Origin của trang nhúng. YouTube chặn trang tự nhận là youtube.com (lỗi 152-4) và trang không có Referer (lỗi 153),
+ * nên dùng một origin https riêng theo app id, khai báo luôn trong `origin` của player cho khớp.
+ */
+const EMBED_ORIGIN = 'https://vn.edu.iuh.smartlms';
+
+/**
  * Đọc vị trí YouTube mỗi 0,5s: ở tốc độ 2× mỗi lần đo cách nhau 1s video, vẫn dưới ngưỡng 1,5s phân biệt
  * phát bình thường với tua (MAX_NATURAL_STEP_SECONDS); đo thưa hơn sẽ khiến xem 2× bị coi là tua và bị kéo lại.
  */
@@ -103,7 +109,7 @@ function youtubeHtml(videoId: string, start: number): string {
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 var player;function post(m){window.ReactNativeWebView.postMessage(JSON.stringify(m));}
-function onYouTubeIframeAPIReady(){player=new YT.Player('p',{videoId:'${videoId}',playerVars:{playsinline:1,rel:0,modestbranding:1,start:${Math.floor(start)}},events:{onReady:function(){setInterval(function(){try{post({type:'time',t:player.getCurrentTime(),d:player.getDuration(),playing:player.getPlayerState()===1});}catch(e){}},500);}}});}
+function onYouTubeIframeAPIReady(){player=new YT.Player('p',{videoId:'${videoId}',playerVars:{playsinline:1,rel:0,modestbranding:1,origin:'${EMBED_ORIGIN}',start:${Math.floor(start)}},events:{onReady:function(){setInterval(function(){try{post({type:'time',t:player.getCurrentTime(),d:player.getDuration(),playing:player.getPlayerState()===1});}catch(e){}},500);}}});}
 window.cmd=function(c){if(!player)return;if(c.type==='seek')player.seekTo(c.t,true);if(c.type==='rate')player.setPlaybackRate(c.r);};
 </script></body></html>`;
 }
@@ -147,7 +153,7 @@ function YouTubeVideo({ lessonId, url, progress, track, onProgress }: LessonVide
       <View className="bg-black" style={{ aspectRatio: 16 / 9 }}>
         <WebView
           ref={ref}
-          source={{ html, baseUrl: 'https://www.youtube.com' }}
+          source={{ html, baseUrl: EMBED_ORIGIN }}
           onMessage={onMessage}
           allowsInlineMediaPlayback
           allowsFullscreenVideo
