@@ -15,7 +15,7 @@ app.use(securityMiddleware());
 app.use(jsonResponse());
 app.use(express.json({ limit: '1mb' }));
 
-app.get('/health', async (_req: Request, res: Response) => {
+app.get(['/health', '/api/analytics/health'], async (_req: Request, res: Response) => {
   let database = 'ok';
   try {
     await prisma.$queryRaw`SELECT 1`;

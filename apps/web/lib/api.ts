@@ -1,6 +1,6 @@
-import { API_BASE_URL, authorizedFetch, clearTokens, isTokenError } from './session.ts';
+import { API_BASE_URL, GATEWAY_BASE_URL, authorizedFetch, clearTokens, isTokenError } from './session.ts';
 
-export { API_BASE_URL };
+export { API_BASE_URL, GATEWAY_BASE_URL };
 
 export class ApiError extends Error {
   readonly status: number;
@@ -169,7 +169,7 @@ export async function downloadAttachmentApi(fileUrl: string, filename: string) {
   setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
-export const COLLAB_BASE_URL = process.env.NEXT_PUBLIC_COLLAB_URL || 'http://localhost:5002';
+export const COLLAB_BASE_URL = (process.env.NEXT_PUBLIC_COLLAB_URL || GATEWAY_BASE_URL).replace(/\/+$/, '');
 
 export async function fetchCollabApi(endpoint: string, options: RequestInit = {}) {
 

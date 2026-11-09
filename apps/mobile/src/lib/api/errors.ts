@@ -63,7 +63,11 @@ export function payloadMessage(payload: unknown): string | null {
 /** Thông điệp thân thiện cho người dùng: không đổ lỗi, luôn gợi ý cách xử lý. */
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 0) return 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
+    if (error.status === 0) {
+      return error.message && error.message.includes('Không kết nối')
+        ? `${error.message} — Kiểm tra mạng rồi thử lại.`
+        : 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
+    }
     if (error.status === 503) return error.message || 'Dịch vụ đang tạm bận. Vui lòng thử lại sau ít phút.';
     if (error.status >= 500) return 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau ít phút.';
     return error.message;

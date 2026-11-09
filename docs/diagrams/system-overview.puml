@@ -1,0 +1,119 @@
+@startuml System_Overview
+left to right direction
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam roundCorner 6
+skinparam nodesep 30
+skinparam ranksep 70
+skinparam ArrowColor #333333
+skinparam ArrowFontSize 11
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+}
+skinparam frame {
+  BackgroundColor #F5F5F5
+  BorderColor #333333
+  FontStyle bold
+}
+
+' Lưu ý: với "left to right direction"
+'   -->  : nối sang cột bên phải
+'   ->   : nối xuống dưới trong cùng một cột
+
+' ======================== FRONTEND ========================
+frame "FRONTEND" {
+  rectangle "Web\n(ReactJS, Next.js)" as web
+  rectangle "Mobile\n(React Native)" as mobile
+  rectangle "PC" as pc
+}
+web -[hidden]- mobile
+mobile -[hidden]- pc
+
+cloud "CDN\n(Cloudinary)" as cdn
+pc <- cdn
+
+' ======================== BACKEND ========================
+frame "BACKEND MICROSERVICE (Docker)" {
+
+  rectangle "API Gateway" as gwBox {
+    rectangle "API Gateway" as gw
+    rectangle "Load balancer" as lb
+    rectangle "Rate limit" as rl
+  }
+
+  rectangle "Express.js" {
+    rectangle "lms-service" as lms
+    rectangle "code-grading\nworker" as worker
+  }
+
+  rectangle "collab-service\n(Socket.IO)" as collab
+  rectangle "ai-service\n(FastAPI)" as ai
+  rectangle "analytics-service" as ana
+
+  database "Redis" as redis
+  database "PostgreSQL" as pg
+  queue "RabbitMQ" as mq
+  database "Qdrant" as qdrant
+}
+
+cloud "Jitsi Meet" as jitsi
+cloud "LLM" as llm
+
+' ======================== CI/CD ========================
+frame "CI/CD" {
+  actor "Developers" as dev
+  rectangle "GitHub\n(origin/branch)" as gh
+  rectangle "origin/main" as main
+  rectangle "GitHub Actions" as actions
+  node "VPS" as vps
+  artifact "Dockerfile" as dockerfile
+  rectangle "Docker" as docker
+  rectangle "Docker Hub" as hub
+}
+
+' ======================== LUỒNG CHÍNH ========================
+web --> gw
+mobile --> gw : http
+pc --> gw
+
+gw -> lb
+lb -> rl
+
+gw --> lms : http
+gw --> collab : WebSocket
+gw --> ai : http
+gw --> ana : http
+
+lms -> worker
+
+lms --> redis
+lms --> pg
+lms --> mq : push event
+collab --> redis
+collab --> pg
+collab --> mq : push event
+ana <-- mq : consume
+ana --> pg
+ai --> qdrant
+
+collab --> jitsi
+ai --> llm
+
+' Đặt khối CI/CD bên phải khối Backend
+qdrant -[hidden]-> dev
+
+' ======================== LUỒNG CI/CD ========================
+dev --> gh : Push code
+gh -> main : Create pull request
+main --> actions : CI/CD Build
+actions -> vps : Deploy
+actions --> dockerfile : Create Dockerfile
+dockerfile -> docker
+actions --> docker : Build Dockerfile
+docker -> hub : Push Docker Hub
+vps --> hub : Docker pull
+
+@enduml

@@ -1,7 +1,7 @@
 import { ApiError } from './api';
-import { authorizedFetch, clearTokens, getAccessToken, isTokenError } from './session';
+import { GATEWAY_BASE_URL, authorizedFetch, clearTokens, getAccessToken, isTokenError } from './session';
 
-export const AI_BASE_URL = process.env.NEXT_PUBLIC_AI_URL || 'http://localhost:8000/api/ai';
+export const AI_BASE_URL = (process.env.NEXT_PUBLIC_AI_URL || `${GATEWAY_BASE_URL}/api/ai`).replace(/\/+$/, '');
 
 export function authHeaders(extra?: HeadersInit): Record<string, string> {
   const token = getAccessToken();

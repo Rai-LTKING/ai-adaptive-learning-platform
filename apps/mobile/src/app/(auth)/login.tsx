@@ -85,6 +85,7 @@ export default function LoginScreen() {
       }
       await completeSignIn(result.session);
     } catch (error) {
+      console.error('[Login Screen Error]', error);
       haptics.error();
       if (error instanceof ApiError && error.code === 'ACCOUNT_LOCKED') setLockReason(lockReasonOf(error.details as never));
       else setFormError(errorMessage(error));

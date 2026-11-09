@@ -28,6 +28,7 @@ export const SERVICES = [
   { name: 'collab', health: 'http://127.0.0.1:5002/health', cwd: 'services/collab-service', cmd: 'tsx', args: ['src/index.ts'] },
   { name: 'analytics', health: 'http://127.0.0.1:5003/health', cwd: 'services/analytics-service', cmd: 'tsx', args: ['src/index.ts'] },
   { name: 'ai', health: 'http://127.0.0.1:8000/health', cwd: '.', cmd: 'node', args: ['scripts/run-ai-service.mjs', '--no-reload'] },
+  { name: 'gateway', health: 'http://127.0.0.1:8080/health', cwd: 'services/api-gateway', cmd: 'tsx', args: ['src/index.ts'] },
 ];
 
 /** URL Postgres của database test (đổi tên database trong DATABASE_URL gốc). */

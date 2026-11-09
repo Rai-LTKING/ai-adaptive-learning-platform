@@ -4,7 +4,8 @@
  * phiên bị thu hồi (đặt lại mật khẩu, khóa tài khoản).
  */
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+export const GATEWAY_BASE_URL = (process.env.NEXT_PUBLIC_GATEWAY_URL || 'http://localhost:8080').replace(/\/+$/, '');
+export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || `${GATEWAY_BASE_URL}/api`).replace(/\/+$/, '');
 
 const ACCESS_KEY = 'lms_token';
 const REFRESH_KEY = 'lms_refresh';

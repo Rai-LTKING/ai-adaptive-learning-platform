@@ -9,8 +9,11 @@ Nền tảng học tập thích ứng thông minh ứng dụng Trí tuệ nhân 
 ---
 
 ## 🏛️ Kiến Trúc Hệ Thống (Microservices Architecture)
-- **Frontend**: `apps/web` — Next.js 14 (App Router, Tailwind CSS, TypeScript).
-- **Backend Services**:
+- **Frontend**:
+  - `apps/web` — Next.js 14 (App Router, Tailwind CSS, TypeScript).
+  - `apps/mobile` — React Native (Expo SDK 58, Expo Router, NativeWind v4).
+- **API Gateway & Backend Services**:
+  - `services/api-gateway` (Express + HTTP/WebSocket Reverse Proxy, cổng 8080): điểm vào duy nhất cho Web & Mobile, tích hợp Load Balancer (Round-Robin + Least-Active + Circuit Breaker), Rate Limiter phân tán (Redis + Memory fallback), CORS/Helmet và định tuyến REST, SSE, Multipart, Socket.IO.
   - `services/lms-api` (Express + Prisma, cổng 4000): xác thực JWT + RBAC, khóa học, bài học, quiz và chấm tự động, bài tập, sổ điểm, thông báo.
   - `services/collab-service` (Socket.IO, cổng 5002): chat, workspace nhóm, Kanban, Jitsi, cầu nối realtime cho mọi service.
   - `services/analytics-service` (cổng 5003): thu thập sự kiện học tập qua RabbitMQ, Engagement Score, dashboard giảng viên, can thiệp nguy cơ.
@@ -39,6 +42,7 @@ npm install
 docker compose -f docker/docker-compose.yml --env-file .env up -d   # PostgreSQL, Redis, RabbitMQ, Qdrant
 npm run db:generate && npm run db:push && npm run db:seed          # bảng + dữ liệu nền
 # mỗi lệnh một terminal
+npm run dev:gateway
 npm run dev:api
 npm run dev:collab
 npm run dev:analytics

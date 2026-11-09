@@ -24,8 +24,8 @@ app.use('/api/workspaces', express.json({ limit: '5mb' }));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-// Health check
-app.get('/health', (req, res) => {
+// Health check (hỗ trợ cả đường dẫn trực tiếp và qua API Gateway)
+app.get(['/health', '/api/collab/health'], (req, res) => {
   res.json({
     status: 'ok',
     service: 'collab-service',
@@ -47,7 +47,7 @@ app.set('io', io);
 // REST Routes
 app.use('/api/workspaces', workspaceRoutes);
 app.use('/api/conversations', conversationRoutes);
-app.use('/api/upload', uploadRoutes);
+app.use(['/api/upload', '/api/collab/upload'], uploadRoutes);
 
 const PORT = parseInt(process.env.COLLAB_PORT || '5002', 10);
 

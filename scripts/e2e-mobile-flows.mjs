@@ -85,7 +85,13 @@ const ack = (socket, event, payload, timeoutMs = 8000) => new Promise((resolve, 
 
 // ------------------------------------------------------------------ flows
 async function health() {
-  for (const [name, url] of [['lms-api', `${BASES.lms}/api/health`], ['collab', `${BASES.collab}/health`], ['analytics', `${BASES.analytics}/health`], ['ai', `${BASES.ai}/health`]]) {
+  for (const [name, url] of [
+    ['gateway', `${BASES.lms}/health`],
+    ['lms-api', `${BASES.lms}/api/health`],
+    ['collab', `${BASES.collab}/api/collab/health`],
+    ['analytics', `${BASES.analytics}/api/analytics/health`],
+    ['ai', `${BASES.ai}/api/ai/health`],
+  ]) {
     await step('stack', `health ${name}`, async () => {
       const res = await request('GET', url);
       expect(res.status === 200, `${url} → ${res.status}`);

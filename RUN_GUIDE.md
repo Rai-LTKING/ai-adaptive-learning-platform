@@ -14,6 +14,7 @@
 | :-- | :-- | --: | :-- | :-- |
 | `apps/web` | Next.js 14, React, Tailwind, TanStack Query | 3000 | `npm run dev:web` | Giao diện cho sinh viên, giảng viên, admin |
 | `apps/mobile` | Expo (React Native), React Query | 8081 | `npx expo start` (trong `apps/mobile`) | App điện thoại cho 3 vai trò, chạy trên Expo Go |
+| `services/api-gateway` | Express, Reverse Proxy, Redis Rate Limit | 8080 | `npm run dev:gateway` | Cổng vào duy nhất cho Web & Mobile: Load Balancer, Rate Limit, định tuyến HTTP/SSE/WebSocket |
 | `services/lms-api` | Express, Prisma | 4000 | `npm run dev:api` | Tài khoản, khóa học, bài học, quiz, bài tập, điểm, thông báo |
 | `services/collab-service` | Socket.IO, Redis | 5002 | `npm run dev:collab` | Realtime: chat, workspace, Kanban, thông báo, đẩy sự kiện tới trình duyệt |
 | `services/analytics-service` | Express, RabbitMQ consumer | 5003 | `npm run dev:analytics` | Thu thập sự kiện học tập, Engagement Score, dashboard, can thiệp |
@@ -25,10 +26,12 @@
 
 ```mermaid
 flowchart LR
-  Web[apps/web :3000] -->|REST| API[lms-api :4000]
-  Web -->|REST| AN[analytics-service :5003]
-  Web -->|REST + SSE| AI[ai-service :8000]
-  Web <-->|Socket.IO| CO[collab-service :5002]
+  Web[apps/web :3000] -->|HTTP · SSE · WS| GW[api-gateway :8080]
+  Mobile[apps/mobile] -->|HTTP · SSE · WS| GW
+  GW -->|REST| API[lms-api :4000]
+  GW -->|REST| AN[analytics-service :5003]
+  GW -->|REST + SSE| AI[ai-service :8000]
+  GW <-->|REST + Socket.IO| CO[collab-service :5002]
   API -->|sự kiện| MQ[(RabbitMQ)]
   AI -->|sự kiện| MQ
   MQ --> AN

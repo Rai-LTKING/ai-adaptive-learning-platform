@@ -78,18 +78,27 @@ async function request<T>(base: string, path: string, options: RequestOptions = 
   if (bearer) headers.Authorization = `Bearer ${bearer}`;
 
   let res: Response;
+  const fullUrl = buildUrl(base, path, query);
+  if (typeof __DEV__ !== "undefined" && __DEV__) {
+    console.log("[API Request] " + method + " " + fullUrl);
+  }
   try {
-    res = await fetch(buildUrl(base, path, query), {
+    res = await fetch(fullUrl, {
       method,
       headers,
       body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
       signal,
     });
   } catch (error) {
-    if ((error as Error)?.name === 'AbortError') throw error;
-    throw new ApiError('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.', 0, 'NETWORK');
+    if ((error as Error)?.name === "AbortError") throw error;
+    const msg = (error as Error)?.message || "Network request failed";
+    console.error("[API Network Error] " + method + " " + fullUrl + " ->", error);
+    throw new ApiError("Không kết nối được máy chủ (" + method + " " + fullUrl + "): " + msg, 0, "NETWORK", {
+      url: fullUrl,
+      method,
+      error: msg,
+    });
   }
-
   const text = await res.text();
   let payload: any = null;
   try {
@@ -141,7 +150,7 @@ export function uploadImageToLms(file: { uri: string; name: string; mimeType?: s
   return lmsApi.post<{ secure_url?: string; url?: string }>('/upload/image', fileForm(file, folder));
 }
 
-/** Tải tệp đính kèm chat lên collab-service. */
+/** Tải tệp đính kèm chat lên collab-service (qua API Gateway `/api/collab/upload`). */
 export function uploadToCollab(file: { uri: string; name: string; mimeType?: string | null }) {
-  return collabApi.post<{ url: string; fileName: string; fileSize: number; mimeType: string }>('/upload', fileForm(file));
+  return collabApi.post<{ url: string; fileName: string; fileSize: number; mimeType: string }>('/collab/upload', fileForm(file));
 }

@@ -34,9 +34,9 @@ Every OTP in mock mode is `123456`. In chats a classmate "types" and replies a m
 
 Open **Component Gallery** (`/dev/gallery`, also linked from Profile in dev builds) to switch the theme and the mock scenario — Normal, Slow (skeletons), Empty, Error (retry) and Offline (banner) — and every screen follows that scenario.
 
-### Real backend
+### Real backend (via API Gateway)
 
-Set `EXPO_PUBLIC_USE_MOCK=0` and the four `EXPO_PUBLIC_*_URL` values. On a phone use the computer's LAN IP; on the Android emulator use `10.0.2.2`. A release build without `EXPO_PUBLIC_API_URL` shows a configuration error on the login screen instead of falling back to mock data.
+Set `EXPO_PUBLIC_USE_MOCK=0` and `EXPO_PUBLIC_GATEWAY_URL=http://<host>:8080` (or the individual `EXPO_PUBLIC_*_URL` values pointing to port `8080`). On a phone use the computer's LAN IP; on the Android emulator use `10.0.2.2`. A release build without `EXPO_PUBLIC_GATEWAY_URL` / `EXPO_PUBLIC_API_URL` shows a configuration error on the login screen instead of falling back to mock data.
 
 After pulling changes to `babel.config.js` (per-icon lucide imports) start Metro with a clean cache: `npx expo start -c`.
 

@@ -28,11 +28,14 @@ const COMPARE = arg('--compare', null);
 const MD = arg('--md', 'docs/perf/comparison.md');
 const RUNS = Number(arg('--runs', '3'));
 
+const GATEWAY = (process.env.GATEWAY_URL || 'http://127.0.0.1:8080').replace(/\/+$/, '');
+
 export const BASES = {
-  lms: 'http://127.0.0.1:4000',
-  collab: 'http://127.0.0.1:5002',
-  analytics: 'http://127.0.0.1:5003',
-  ai: 'http://127.0.0.1:8000',
+  gateway: GATEWAY,
+  lms: GATEWAY,
+  collab: GATEWAY,
+  analytics: GATEWAY,
+  ai: GATEWAY,
 };
 
 /** GET/POST thô qua node:http để đo đúng số byte trên dây (fetch tự giải nén). */
@@ -68,7 +71,7 @@ export function request(method, url, { token, body, gzip = true } = {}) {
 
 async function queryCount(service) {
   if (!['lms', 'collab', 'analytics'].includes(service)) return null;
-  const res = await request('GET', `${BASES[service]}/__debug/query-count`, { gzip: false });
+  const res = await request('GET', `${BASES[service]}/__debug/query-count/${service}`, { gzip: false });
   return res.status === 200 ? res.json.count : null;
 }
 

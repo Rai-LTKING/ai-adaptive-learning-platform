@@ -111,6 +111,7 @@ async def server_error(request, exc: Exception):
 
 
 @app.get("/health")
+@app.get("/api/ai/health")
 async def health() -> dict[str, Any]:
     settings = get_settings()
     database = "ok"

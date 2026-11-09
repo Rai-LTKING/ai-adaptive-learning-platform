@@ -10,8 +10,9 @@ Hệ thống được thiết kế theo hướng Microservices, sử dụng Mono
 1. **Client Layer**:
    - Web Portal: Next.js (App Router, Tailwind CSS, TypeScript).
    - Mobile: React Native (Expo) - kế thừa các API chung.
-2. **Gateway & Security Layer**:
-   - Định tuyến Reverse Proxy, xác thực JWT tập trung, RBAC Guard, Rate Limiting, CORS.
+2. **Gateway & Security Layer (`services/api-gateway` - Port `8080`)**:
+   - Single Entry Point cho cả Web Portal và Mobile App (`http://localhost:8080`).
+   - Định tuyến Reverse Proxy (HTTP, SSE Streaming, Multipart Upload, WebSocket `Upgrade` cho Socket.IO), Load Balancer (Round-Robin + Least-Active + Passive Circuit Breaker), Tiered Rate Limiting (`auth`, `ai`, `upload`, `general` qua Redis/Memory), trích xuất ngữ cảnh JWT (`X-User-Id`, `X-User-Role`), CORS & Helmet.
 3. **Core Services Layer**:
    - `auth-service` (hoặc Auth Module): Xác thực người dùng, cấp phát JWT và quản lý Profile.
    - `lms-service` (hoặc LMS Core Module): Quản lý Khóa học, Bài học, Học liệu, Quiz, Chấm điểm, Ghi nhận hoàn thành bài học và Tiến độ khóa học.

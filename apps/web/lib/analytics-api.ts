@@ -1,7 +1,7 @@
 import { ApiError } from './api';
-import { authorizedFetch, clearTokens, isTokenError } from './session';
+import { GATEWAY_BASE_URL, authorizedFetch, clearTokens, isTokenError } from './session';
 
-export const ANALYTICS_BASE_URL = process.env.NEXT_PUBLIC_ANALYTICS_URL || 'http://localhost:5003/api';
+export const ANALYTICS_BASE_URL = (process.env.NEXT_PUBLIC_ANALYTICS_URL || `${GATEWAY_BASE_URL}/api`).replace(/\/+$/, '');
 
 /** Gọi analytics-service với cùng token và cách xử lý hết phiên như fetchApi của lms-api. */
 export async function fetchAnalytics<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {

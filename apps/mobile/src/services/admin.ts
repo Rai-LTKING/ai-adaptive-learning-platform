@@ -214,9 +214,9 @@ export const systemAdminService = {
   health: async (): Promise<ServiceHealth[]> => {
     const targets: { key: ServiceKey; name: string; url: string }[] = [
       { key: 'lms', name: 'LMS & Xác thực', url: `${config.apiUrl}/health` },
-      { key: 'collab', name: 'Cộng tác (chat, nhóm)', url: `${serviceOrigin(config.collabUrl)}/health` },
-      { key: 'analytics', name: 'Phân tích học tập', url: `${serviceOrigin(config.analyticsUrl)}/health` },
-      { key: 'ai', name: 'AI (Tutor, sinh nội dung)', url: `${serviceOrigin(config.aiUrl)}/health` },
+      { key: 'collab', name: 'Cộng tác (chat, nhóm)', url: `${serviceOrigin(config.collabUrl)}/api/collab/health` },
+      { key: 'analytics', name: 'Phân tích học tập', url: `${config.analyticsUrl}/health` },
+      { key: 'ai', name: 'AI (Tutor, sinh nội dung)', url: `${config.aiUrl}/health` },
     ];
     if (config.useMock) {
       await wait(400);
