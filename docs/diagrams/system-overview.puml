@@ -5,8 +5,8 @@ skinparam defaultFontName Arial
 skinparam defaultFontSize 12
 skinparam shadowing false
 skinparam roundCorner 6
-skinparam nodesep 30
-skinparam ranksep 70
+skinparam nodesep 28
+skinparam ranksep 65
 skinparam ArrowColor #333333
 skinparam ArrowFontSize 11
 skinparam rectangle {
@@ -19,101 +19,104 @@ skinparam frame {
   FontStyle bold
 }
 
-' Lưu ý: với "left to right direction"
-'   -->  : nối sang cột bên phải
-'   ->   : nối xuống dưới trong cùng một cột
-
 ' ======================== FRONTEND ========================
-frame "FRONTEND" {
-  rectangle "Web\n(ReactJS, Next.js)" as web
-  rectangle "Mobile\n(React Native)" as mobile
-  rectangle "PC" as pc
+frame "FRONTEND & CDN" {
+  rectangle "Web Portal\n(Next.js 14 / React 18 :3000)" as web
+  rectangle "Mobile App\n(React Native / Expo 54)" as mobile
+  rectangle "Shared Packages\n(@khoaluanlms/database,\nlearning-events, quiz-domain)" as pkg
 }
 web -[hidden]- mobile
-mobile -[hidden]- pc
+mobile -[hidden]- pkg
 
-cloud "CDN\n(Cloudinary)" as cdn
-pc <- cdn
+cloud "CDN Storage\n(Cloudinary)" as cdn
 
 ' ======================== BACKEND ========================
-frame "BACKEND MICROSERVICE (Docker)" {
+frame "BACKEND MICROSERVICES (Docker Network)" {
 
-  rectangle "API Gateway" as gwBox {
-    rectangle "API Gateway" as gw
-    rectangle "Load balancer" as lb
-    rectangle "Rate limit" as rl
+  rectangle "API Gateway (:8080)" as gwBox {
+    rectangle "Reverse Proxy Router\n(HTTP / SSE / Multipart / WS)" as gw
+    rectangle "Load Balancer & Circuit Breaker\n(Round-Robin / Least-Active)" as lb
+    rectangle "Tiered Rate Limiter\n(auth / ai / upload / general)" as rl
   }
 
-  rectangle "Express.js" {
-    rectangle "lms-service" as lms
-    rectangle "code-grading\nworker" as worker
+  rectangle "LMS Core (:4000 - Express.js)" {
+    rectangle "lms-api\n(Auth, Course, Lesson, Quiz 19 loại,\nAssignment, Gradebook, Calendar)" as lms
+    rectangle "code-grading.worker\n(Background Lease Worker)" as worker
   }
 
-  rectangle "collab-service\n(Socket.IO)" as collab
-  rectangle "ai-service\n(FastAPI)" as ai
-  rectangle "analytics-service" as ana
+  rectangle "collab-service (:5002)\n(Express + Socket.IO + Redis Adapter)" as collab
+  rectangle "analytics-service (:5003)\n(Express + RabbitMQ Consumer + Nightly Job)" as ana
+  rectangle "ai-service (:8000)\n(FastAPI + RAG + OULAD ML + Adaptive + SM-2)" as ai
 
-  database "Redis" as redis
-  database "PostgreSQL" as pg
-  queue "RabbitMQ" as mq
-  database "Qdrant" as qdrant
+  database "PostgreSQL 16 (:5432)\n(56 bảng Prisma)" as pg
+  database "Redis 7 (:6379)\n(Cache, Rate Limit,\nSocket Adapter, collab:sync)" as redis
+  queue "RabbitMQ 3 (:5672)\n(learning.events:\nanalytics.activity, ai.ingest,\nai.adaptive, ai.generate)" as mq
+  database "Qdrant (:6333)\n(Hybrid Dense + Sparse BM25)" as qdrant
 }
 
-cloud "Jitsi Meet" as jitsi
-cloud "LLM" as llm
+cloud "Jitsi Meet\n(Virtual Class)" as jitsi
+cloud "LLM API\n(Gemini / OpenAI)" as llm
+cloud "SMTP Mail\n(OTP & Alerts)" as smtp
 
 ' ======================== CI/CD ========================
-frame "CI/CD" {
+frame "CI/CD PIPELINE" {
   actor "Developers" as dev
-  rectangle "GitHub\n(origin/branch)" as gh
+  rectangle "GitHub\n(Monorepo)" as gh
   rectangle "origin/main" as main
-  rectangle "GitHub Actions" as actions
-  node "VPS" as vps
+  rectangle "GitHub Actions\n(Typecheck + 441 Tests)" as actions
+  node "VPS / Server" as vps
   artifact "Dockerfile" as dockerfile
-  rectangle "Docker" as docker
+  rectangle "Docker Compose" as docker
   rectangle "Docker Hub" as hub
 }
 
 ' ======================== LUỒNG CHÍNH ========================
-web --> gw
-mobile --> gw : http
-pc --> gw
+web --> gw : HTTP / SSE / WS
+mobile --> gw : HTTP / SSE / WS
+web --> cdn
+mobile --> cdn
 
 gw -> lb
 lb -> rl
 
-gw --> lms : http
-gw --> collab : WebSocket
-gw --> ai : http
-gw --> ana : http
+gw --> lms : HTTP (:4000)
+gw --> collab : REST + WebSocket (:5002)
+gw --> ana : HTTP (:5003)
+gw --> ai : HTTP + SSE (:8000)
 
-lms -> worker
+lms -> worker : Code_Grading_Jobs
+ana --> ai : POST /internal/risk/recompute
 
-lms --> redis
 lms --> pg
-lms --> mq : push event
-collab --> redis
+lms --> redis : Cache + collab:sync
+lms --> mq : Publish learning.events
+lms --> smtp
+
 collab --> pg
-collab --> mq : push event
-ana <-- mq : consume
-ana --> pg
-ai --> qdrant
-
+collab --> redis : Adapter + collab:sync
+collab --> mq : Publish activity.#
 collab --> jitsi
-ai --> llm
 
-' Đặt khối CI/CD bên phải khối Backend
+ana <-- mq : Consume analytics.activity
+ana --> pg
+ana --> redis : Cache + collab:sync
+
+ai <-- mq : Consume ai.ingest / ai.adaptive / ai.generate
+ai --> pg
+ai --> redis : collab:sync
+ai --> qdrant : Hybrid Vector Search
+ai --> llm : RAG & Generation
+
 qdrant -[hidden]-> dev
 
 ' ======================== LUỒNG CI/CD ========================
 dev --> gh : Push code
-gh -> main : Create pull request
-main --> actions : CI/CD Build
+gh -> main : Pull Request
+main --> actions : CI Build & Test
 actions -> vps : Deploy
-actions --> dockerfile : Create Dockerfile
+actions --> dockerfile
 dockerfile -> docker
-actions --> docker : Build Dockerfile
-docker -> hub : Push Docker Hub
-vps --> hub : Docker pull
+docker -> hub : Push Image
+vps --> hub : Pull & Compose Up
 
 @enduml
