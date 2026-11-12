@@ -15,6 +15,8 @@ RUN python -c "from fastembed import TextEmbedding, SparseTextEmbedding; TextEmb
 
 COPY app ./app
 COPY scripts ./scripts
+# app.risk import ml.features và nạp mô hình đã huấn luyện trong ml/models.
+COPY ml ./ml
 
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

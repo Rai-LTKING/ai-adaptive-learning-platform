@@ -16,8 +16,10 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 SERVICE_DIR = Path(__file__).resolve().parents[1]
-ROOT_DIR = SERVICE_DIR.parents[1]
-ENV_FILES = (ROOT_DIR / ".env", SERVICE_DIR / ".env")
+# Trong monorepo: services/ai-service -> thư mục gốc. Trong container (/app) không có thư mục cha đó:
+# chỉ đọc .env của chính service, cấu hình còn lại lấy từ biến môi trường.
+ROOT_DIR = SERVICE_DIR.parents[1] if len(SERVICE_DIR.parents) > 1 else SERVICE_DIR
+ENV_FILES = tuple(dict.fromkeys((ROOT_DIR / ".env", SERVICE_DIR / ".env")))
 SERVICE_ENV_FILE = SERVICE_DIR / ".env"
 
 LLMRole = Literal["chat", "fast"]
