@@ -2,7 +2,16 @@ import numpy as np
 import pytest
 
 from ml.features import FEATURE_COLUMNS, MODEL_FEATURES
-from ml.train import classification_metrics, expected_calibration_error, pick_thresholds, select_one_se
+from ml.train import (
+    ALGORITHM_VI,
+    SIMPLICITY_ORDER,
+    balance_classes,
+    candidates,
+    classification_metrics,
+    expected_calibration_error,
+    pick_thresholds,
+    select_one_se,
+)
 
 
 def test_model_features_drop_the_scale_dependent_activity_count():
@@ -48,3 +57,31 @@ def test_one_se_rule_prefers_the_simplest_model_within_noise():
     scores = {"logistic_regression": (0.60, 0.01), "hist_gradient_boosting": (0.645, 0.01), "random_forest": (0.65, 0.02)}
     assert select_one_se(scores) == "hist_gradient_boosting"
     assert select_one_se({"logistic_regression": (0.5, 0.0), "random_forest": (0.9, 0.0)}) == "random_forest"
+
+
+def test_one_se_rule_with_xgboost_between_histgb_and_random_forest():
+    scores = {
+        "logistic_regression": (0.60, 0.01), "hist_gradient_boosting": (0.62, 0.01),
+        "xgboost": (0.648, 0.01), "random_forest": (0.65, 0.01),
+    }
+    assert select_one_se(scores) == "xgboost"   # 0.648 >= 0.65 - 0.01/2, đơn giản hơn RF
+    scores["hist_gradient_boosting"] = (0.647, 0.01)
+    assert select_one_se(scores) == "hist_gradient_boosting"
+
+
+def test_four_algorithms_are_compared_in_both_modes():
+    assert SIMPLICITY_ORDER == ["logistic_regression", "hist_gradient_boosting", "xgboost", "random_forest"]
+    assert set(SIMPLICITY_ORDER) == set(ALGORITHM_VI)
+    for quick in (False, True):
+        assert set(candidates(quick)) == set(ALGORITHM_VI)
+    _, grid = candidates()["xgboost"]
+    assert grid == {"max_depth": [3, 5], "learning_rate": [0.05, 0.1], "n_estimators": [200, 400]}
+
+
+def test_xgboost_gets_scale_pos_weight_from_class_ratio():
+    y = np.array([0] * 30 + [1] * 10)
+    xgb, _ = candidates(quick=True)["xgboost"]
+    assert balance_classes("xgboost", xgb, y).get_params()["scale_pos_weight"] == pytest.approx(3.0)
+    assert xgb.get_params()["scale_pos_weight"] is None   # không sửa estimator gốc
+    lr, _ = candidates(quick=True)["logistic_regression"]
+    assert balance_classes("logistic_regression", lr, y) is lr

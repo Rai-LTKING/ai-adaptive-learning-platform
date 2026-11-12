@@ -73,7 +73,7 @@ def _safe_div(numerator: pd.Series, denominator: pd.Series) -> pd.Series:
 
 def derive_features(raw: pd.DataFrame) -> pd.DataFrame:
     """Tính FEATURE_COLUMNS từ RAW_COLUMNS. Giữ NaN ở các feature không xác định (chưa có bài tới hạn,
-    chưa có điểm) để mô hình tự xử lý (HistGradientBoosting) hoặc impute (Logistic Regression)."""
+    chưa có điểm) để mô hình tự xử lý (HistGradientBoosting, XGBoost) hoặc impute (Logistic Regression, Random Forest)."""
     missing = [col for col in RAW_COLUMNS if col not in raw.columns]
     if missing:
         raise ValueError(f"Thiếu cột raw: {missing}")

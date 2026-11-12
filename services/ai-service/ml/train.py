@@ -4,14 +4,16 @@ Chạy (trong services/ai-service, sau `python -m ml.build_dataset`; cần requi
     .venv/Scripts/python -m ml.train
 
 Quy trình cho mỗi nhãn × mốc:
-1. So sánh Logistic Regression (baseline dễ giải thích), Random Forest, HistGradientBoosting.
-   Tham số chọn bằng GroupKFold theo học phần (code_module) trên các kỳ huấn luyện, chấm ROC-AUC:
-   mô hình phải dùng được cho học phần chưa từng thấy.
+1. So sánh Logistic Regression (baseline dễ giải thích), Random Forest, HistGradientBoosting (scikit-learn) và
+   XGBoost. Tham số chọn bằng GroupKFold theo học phần (code_module) trên các kỳ huấn luyện, chấm ROC-AUC:
+   mô hình phải dùng được cho học phần chưa từng thấy. Mất cân bằng lớp: class_weight="balanced" cho các mô hình
+   scikit-learn; XGBoost không có class_weight nên dùng scale_pos_weight = số mẫu âm / số mẫu dương của từng nhãn.
 2. Chọn thuật toán theo quy tắc 1-SE trên ROC-AUC kiểm định chéo (không nhìn tập test): mô hình đơn giản nhất
-   (Logistic Regression -> HistGradientBoosting -> Random Forest) có điểm không thấp hơn mô hình tốt nhất quá một
-   sai số chuẩn. Chênh lệch nhỏ hơn mức nhiễu giữa các fold không đáng đổi lấy mô hình nặng, khó giải thích.
-3. Hiệu chỉnh xác suất (CalibratedClassifierCV, isotonic): class_weight làm xác suất bị đẩy lên, sau hiệu
-   chỉnh "nguy cơ 70%" mới gần đúng 70%.
+   (Logistic Regression -> HistGradientBoosting -> XGBoost -> Random Forest) có điểm không thấp hơn mô hình tốt
+   nhất quá một sai số chuẩn. Chênh lệch nhỏ hơn mức nhiễu giữa các fold không đáng đổi lấy mô hình nặng, khó
+   giải thích.
+3. Hiệu chỉnh xác suất (CalibratedClassifierCV, isotonic): class_weight / scale_pos_weight làm xác suất bị đẩy
+   lên, sau hiệu chỉnh "nguy cơ 70%" mới gần đúng 70%.
 4. Ngưỡng chọn trên dự đoán out-of-fold của tập huấn luyện (không dùng test):
    - medium: ngưỡng cao nhất còn giữ Recall >= 0.80 (bỏ sót SV nguy cơ tốn kém hơn báo nhầm);
    - high: ngưỡng cao nhất còn giữ Recall >= 0.50 — nhóm xác suất cao nhất chứa một nửa số SV có nguy cơ,
@@ -39,6 +41,7 @@ import joblib
 import numpy as np
 import pandas as pd
 import sklearn
+import xgboost
 from sklearn.base import clone
 from sklearn.calibration import CalibratedClassifierCV, calibration_curve
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
@@ -60,6 +63,7 @@ from sklearn.metrics import (
 from sklearn.model_selection import GridSearchCV, GroupKFold, StratifiedKFold, cross_val_predict
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
+from xgboost import XGBClassifier
 
 from .build_dataset import OUT_DIR, REPORT_DIR, TEST_PRESENTATIONS, TRAIN_PRESENTATIONS
 from .features import FEATURE_LABELS_VI, MODEL_FEATURES
@@ -78,8 +82,13 @@ LABELS = {
     "dropout": {"file": "dropout", "name_vi": "Bỏ học", "positive": "Withdrawn (rút khỏi học phần sau mốc)"},
     "performance_risk": {"file": "performance", "name_vi": "Trượt môn", "positive": "Fail (so với Pass / Distinction, bỏ SV đã rút)"},
 }
-ALGORITHM_VI = {"logistic_regression": "Logistic Regression", "random_forest": "Random Forest", "hist_gradient_boosting": "HistGradientBoosting"}
-SIMPLICITY_ORDER = ["logistic_regression", "hist_gradient_boosting", "random_forest"]
+ALGORITHM_VI = {
+    "logistic_regression": "Logistic Regression",
+    "random_forest": "Random Forest",
+    "hist_gradient_boosting": "HistGradientBoosting",
+    "xgboost": "XGBoost",
+}
+SIMPLICITY_ORDER = ["logistic_regression", "hist_gradient_boosting", "xgboost", "random_forest"]
 CV_SPLITS = 4
 
 
@@ -95,13 +104,24 @@ def candidates(quick: bool = False) -> dict[str, tuple[object, dict]]:
         ("model", RandomForestClassifier(n_estimators=60 if quick else 200, class_weight="balanced_subsample", n_jobs=2, random_state=RANDOM_STATE)),
     ])
     hgb = HistGradientBoostingClassifier(class_weight="balanced", max_iter=60 if quick else 300, early_stopping=True, random_state=RANDOM_STATE)
+    # XGBoost tự xử lý giá trị thiếu (NaN) như HistGB nên không cần impute; scale_pos_weight đặt trong train_one().
+    xgb = XGBClassifier(eval_metric="auc", tree_method="hist", n_estimators=60 if quick else 200, n_jobs=2, random_state=RANDOM_STATE)
     if quick:
-        return {"logistic_regression": (lr, {}), "random_forest": (rf, {}), "hist_gradient_boosting": (hgb, {})}
+        return {"logistic_regression": (lr, {}), "random_forest": (rf, {}), "hist_gradient_boosting": (hgb, {}), "xgboost": (xgb, {"max_depth": [3]})}
     return {
         "logistic_regression": (lr, {"model__C": [0.1, 1.0]}),
         "random_forest": (rf, {"model__min_samples_leaf": [10, 30]}),
         "hist_gradient_boosting": (hgb, {"learning_rate": [0.05, 0.1], "max_leaf_nodes": [15, 31]}),
+        "xgboost": (xgb, {"max_depth": [3, 5], "learning_rate": [0.05, 0.1], "n_estimators": [200, 400]}),
     }
+
+
+def balance_classes(name: str, estimator: object, y: np.ndarray) -> object:
+    """XGBoost không có class_weight: dùng scale_pos_weight = số mẫu âm / số mẫu dương (tương đương "balanced")."""
+    if name != "xgboost":
+        return estimator
+    positives = int(y.sum())
+    return clone(estimator).set_params(scale_pos_weight=(len(y) - positives) / max(positives, 1))
 
 
 # ---------------------------------------------------------------- ngưỡng & chỉ số (hàm thuần, có test)
@@ -192,6 +212,7 @@ def train_one(cutoff: int, label: str, quick: bool) -> dict:
 
     for name, (estimator, grid) in candidates(quick).items():
         started = time.perf_counter()
+        estimator = balance_classes(name, estimator, y)
         search = GridSearchCV(estimator, grid or {}, cv=group_cv, scoring="roc_auc", n_jobs=1, refit=True)
         search.fit(X, y, groups=groups)
         tuned[name] = search.best_estimator_
@@ -200,7 +221,8 @@ def train_one(cutoff: int, label: str, quick: bool) -> dict:
         threshold = pick_thresholds(y, oof)["medium"]
         proba = search.best_estimator_.predict_proba(X_test)[:, 1]
         comparison[name] = {
-            "params": {k.replace("model__", ""): v for k, v in search.best_params_.items()},
+            "params": {k.replace("model__", ""): v for k, v in search.best_params_.items()}
+            | ({"scale_pos_weight": round(float(estimator.get_params()["scale_pos_weight"]), 3)} if name == "xgboost" else {}),
             "cv_roc_auc": round(float(search.best_score_), 4),
             "cv_roc_auc_std": round(float(search.cv_results_["std_test_score"][search.best_index_]), 4),
             "test": {**ranking_metrics(y_test, proba), **classification_metrics(y_test, proba, threshold)},
@@ -273,12 +295,13 @@ def plot_curves(label: str, runs: dict[int, dict]) -> list[str]:
 
     fig, ax = plt.subplots(figsize=(7, 4.2))
     algorithms = list(ALGORITHM_VI)
-    width = 0.25
+    width = 0.8 / len(algorithms)
     cutoffs = list(runs)
     for i, algo in enumerate(algorithms):
         values = [runs[c]["result"]["comparison"][algo]["test"]["roc_auc"] for c in cutoffs]
-        bars = ax.bar(np.arange(len(cutoffs)) + (i - 1) * width, values, width, label=ALGORITHM_VI[algo])
-        ax.bar_label(bars, fmt="%.3f", fontsize=7)
+        offset = (i - (len(algorithms) - 1) / 2) * width  # các cột đặt đối xứng quanh nhãn mốc
+        bars = ax.bar(np.arange(len(cutoffs)) + offset, values, width, label=ALGORITHM_VI[algo])
+        ax.bar_label(bars, fmt="%.3f", fontsize=6, rotation=90, padding=2)
     ax.set_xticks(np.arange(len(cutoffs)), [f"Ngày {c}" for c in cutoffs])
     ax.set_ylim(0.5, 1.0)
     ax.set(title=f"So sánh thuật toán — {name_vi} (ROC-AUC test 2014J)", ylabel="ROC-AUC")
@@ -336,8 +359,11 @@ def write_report(card: dict) -> None:
         f"- **Feature ({len(MODEL_FEATURES)}):** chỉ hành vi học tập và kết quả đánh giá; không dùng nhân khẩu học. "
         "Bỏ `events_per_active_day` vì phụ thuộc thang đo (OULAD đếm click, LMS đếm sự kiện).",
         "- **Chọn tham số:** GroupKFold 4 phần theo học phần (`code_module`), chấm ROC-AUC, để mô hình dùng được cho học phần mới.",
-        "- **Chọn thuật toán:** quy tắc 1-SE — mô hình đơn giản nhất (LR → HistGB → RF) có ROC-AUC CV không thấp hơn mô hình tốt nhất quá một sai số chuẩn.",
-        "- **Mất cân bằng lớp:** `class_weight=balanced`, sau đó hiệu chỉnh xác suất bằng isotonic (CalibratedClassifierCV, 5 phần).",
+        f"- **Thuật toán so sánh ({len(ALGORITHM_VI)}):** {', '.join(ALGORITHM_VI.values())} "
+        f"(XGBoost {card['environment'].get('xgboost', '?')}, `tree_method=hist`).",
+        "- **Chọn thuật toán:** quy tắc 1-SE — mô hình đơn giản nhất (LR → HistGB → XGBoost → RF) có ROC-AUC CV không thấp hơn mô hình tốt nhất quá một sai số chuẩn.",
+        "- **Mất cân bằng lớp:** `class_weight=balanced` (LR, RF, HistGB), `scale_pos_weight` = số mẫu âm / số mẫu dương (XGBoost); "
+        "sau đó hiệu chỉnh xác suất bằng isotonic (CalibratedClassifierCV, 5 phần).",
         f"- **Ngưỡng** (chọn trên dự đoán out-of-fold của tập huấn luyện): MEDIUM = ngưỡng cao nhất giữ Recall ≥ {RECALL_TARGET:.2f}; "
         f"HIGH = ngưỡng cao nhất giữ Recall ≥ {HIGH_RECALL_TARGET:.2f} (nhóm xác suất cao nhất, Precision cao hơn).",
         "",
@@ -395,7 +421,7 @@ def main() -> None:
     card: dict = {
         "model_version": MODEL_VERSION,
         "trained_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "environment": {"python": platform.python_version(), "sklearn": sklearn.__version__, "numpy": np.__version__, "pandas": pd.__version__},
+        "environment": {"python": platform.python_version(), "sklearn": sklearn.__version__, "xgboost": xgboost.__version__, "numpy": np.__version__, "pandas": pd.__version__},
         "dataset": {
             "name": "OULAD — Open University Learning Analytics Dataset (Kuzilek et al., 2017, CC BY 4.0)",
             "train_presentations": TRAIN_PRESENTATIONS,
@@ -413,7 +439,7 @@ def main() -> None:
             "algorithms": list(ALGORITHM_VI.values()),
             "tuning": f"GridSearchCV, GroupKFold({CV_SPLITS}) theo {CV_GROUP}, ROC-AUC",
             "selection": "quy tắc 1-SE theo thứ tự đơn giản: " + " -> ".join(ALGORITHM_VI[a] for a in SIMPLICITY_ORDER),
-            "imbalance": "class_weight=balanced",
+            "imbalance": "class_weight=balanced (LR, RF, HistGB); scale_pos_weight = neg/pos (XGBoost)",
             "calibration": "CalibratedClassifierCV(isotonic, StratifiedKFold 5)",
             "thresholds": f"ngưỡng cao nhất giữ Recall trên out-of-fold: medium >= {RECALL_TARGET}, high >= {HIGH_RECALL_TARGET}",
             "quick_mode": bool(args.quick),
