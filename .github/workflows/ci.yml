@@ -23,9 +23,9 @@ jobs:
       INTERNAL_SERVICE_TOKEN: ci_internal_service_token
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -127,9 +127,9 @@ jobs:
       CLOUDINARY_API_SECRET: ci_api_secret
       CLOUDINARY_FOLDER: khoaluanlms-ci
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -169,9 +169,9 @@ jobs:
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           # Khớp Dockerfile (python:3.12-slim) và README; code dùng cú pháp f-string của 3.12 (PEP 701).
           python-version: '3.12'
