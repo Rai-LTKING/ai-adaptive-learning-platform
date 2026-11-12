@@ -5,6 +5,7 @@ import { ActivityIndicator, Linking, PermissionsAndroid, Platform, View } from '
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton, AppText, EmptyState, Header, IconButton, OfflineBanner } from '@/components/ui';
+import { lmsApi } from '@/lib/api/client';
 import { jitsiUrl, sanitizeRoomCode } from '@/lib/chat';
 import { useAuth } from '@/stores/auth';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -20,7 +21,7 @@ async function requestMediaPermissions(): Promise<boolean> {
 
 /** Phòng họp Jitsi chạy trong app; có lối thoát mở bằng trình duyệt khi WebView không hỗ trợ. */
 export default function MeetingScreen() {
-  const { roomId } = useLocalSearchParams<{ roomId: string; workspaceId?: string }>();
+  const { roomId, eventId } = useLocalSearchParams<{ roomId: string; workspaceId?: string; eventId?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -31,14 +32,35 @@ export default function MeetingScreen() {
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  // Điểm danh buổi học (mở từ lịch học): ghi lúc vào, đóng lúc rời màn hình. Họp nhóm (không có eventId) bỏ qua.
+  const [attendance, setAttendance] = useState<'none' | 'checking' | 'recorded' | { blocked: string }>(eventId ? 'checking' : 'none');
+
   useEffect(() => {
     requestMediaPermissions()
       .then((granted) => setPermission(granted ? 'granted' : 'denied'))
       .catch(() => setPermission('denied'));
   }, []);
 
+  useEffect(() => {
+    if (!eventId) return;
+    let joined = false;
+    let cancelled = false;
+    lmsApi
+      .post<{ recorded: boolean }>(`/calendar/events/${encodeURIComponent(eventId)}/attendance/join`)
+      .then((data) => {
+        joined = Boolean(data?.recorded);
+        if (!cancelled) setAttendance(joined ? 'recorded' : 'none');
+      })
+      .catch((err: Error) => !cancelled && setAttendance({ blocked: err.message || 'Không vào được lớp học.' }));
+    return () => {
+      cancelled = true;
+      if (joined) void lmsApi.post(`/calendar/events/${encodeURIComponent(eventId)}/attendance/leave`).catch(() => undefined);
+    };
+  }, [eventId]);
+
   const openExternal = () => void Linking.openURL(`https://meet.jit.si/${room}`);
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const blocked = typeof attendance === 'object' ? attendance.blocked : null;
 
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
@@ -46,7 +68,9 @@ export default function MeetingScreen() {
       <OfflineBanner />
       {!room ? (
         <EmptyState icon={VideoOff} title="Mã phòng không hợp lệ" body="Liên kết cuộc họp bị thiếu mã phòng." actionLabel="Quay lại" onAction={leave} />
-      ) : permission === 'checking' ? (
+      ) : blocked ? (
+        <EmptyState icon={VideoOff} title="Chưa vào được lớp" body={blocked} actionLabel="Quay lại" onAction={leave} />
+      ) : permission === 'checking' || attendance === 'checking' ? (
         <View className="flex-1 items-center justify-center gap-3">
           <ActivityIndicator color={colors.primary} />
           <AppText variant="body" tone="muted">
@@ -57,6 +81,13 @@ export default function MeetingScreen() {
         <EmptyState icon={VideoOff} title="Không mở được phòng họp trong app" body="Bạn vẫn có thể tham gia bằng trình duyệt hoặc ứng dụng Jitsi Meet." actionLabel="Mở bằng trình duyệt" onAction={openExternal} />
       ) : (
         <View className="flex-1">
+          {attendance === 'recorded' ? (
+            <View className="bg-success-soft px-4 py-2" accessibilityRole="text">
+              <AppText variant="caption" tone="success">
+                Đã điểm danh buổi học.
+              </AppText>
+            </View>
+          ) : null}
           {permission === 'denied' ? (
             <View className="bg-warning-soft px-4 py-2" accessibilityRole="alert">
               <AppText variant="caption" tone="warning">

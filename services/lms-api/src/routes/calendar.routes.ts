@@ -4,6 +4,8 @@ import { httpUrl } from '../modules/security/html';
 import { z } from 'zod';
 import { Role, CalendarEventType, EnrollmentStatus, QuizStatus } from '@prisma/client';
 import { indexAttempts, indexSubmissions, quizAttemptStatus, submissionStatus } from '../modules/calendar/learner-status';
+import { JOIN_EARLY_MINUTES, LATE_AFTER_MINUTES, joinWindow, meetingLink, sessionDurationMinutes, summarizeAttendance } from '../modules/calendar/attendance';
+import { trackEvent } from '../services/learning-events.service';
 import { prisma } from '../prisma';
 import { authenticateToken, requireRole, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { sendServerError } from '../middlewares/server-error';
@@ -481,6 +483,128 @@ calendarRouter.post(
     }
   }
 );
+
+// ---------------------------------------------------------------- điểm danh buổi học trực tuyến
+
+const JOIN_WINDOW_MESSAGE: Record<'TOO_EARLY' | 'ENDED', string> = {
+  TOO_EARLY: `Lớp học chưa mở. Bạn có thể vào sớm tối đa ${JOIN_EARLY_MINUTES} phút trước giờ bắt đầu.`,
+  ENDED: 'Buổi học đã kết thúc.',
+};
+
+/** Buổi học có phòng trực tuyến; null nếu không tồn tại hoặc không phải buổi học trực tuyến. */
+async function findOnlineSession(id: string) {
+  const event = await prisma.calendar_Events.findUnique({
+    where: { id },
+    select: { id: true, course_id: true, event_type: true, start_time: true, end_time: true, meeting_url: true, location_or_url: true },
+  });
+  if (!event || event.event_type !== CalendarEventType.CLASS_SESSION || !meetingLink(event)) return null;
+  return event;
+}
+
+/**
+ * POST /api/calendar/events/:id/attendance/join
+ * Sinh viên vào phòng học: ghi một lần vào lớp. Đang có lần vào chưa rời phòng thì dùng lại, không tạo bản ghi mới.
+ */
+calendarRouter.post('/events/:id/attendance/join', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const user = req.user!;
+    const event = await findOnlineSession(req.params.id);
+    if (!event) return res.status(404).json({ success: false, message: 'Buổi học trực tuyến không tồn tại.' });
+
+    const found = await loadCourseAccess(event.course_id, user);
+    if (!found) return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
+    const meeting_url = meetingLink(event);
+    // Giảng viên / admin vào phòng để dạy: không ghi điểm danh.
+    if (found.access.manage) return res.json({ success: true, data: { recorded: false, meeting_url } });
+    if (!found.access.learn) return res.status(403).json({ success: false, message: 'Bạn chưa ghi danh khóa học này.' });
+
+    const now = new Date();
+    const joinState = joinWindow(event, now);
+    if (joinState !== 'OPEN') return res.status(409).json({ success: false, code: `CLASS_${joinState}`, message: JOIN_WINDOW_MESSAGE[joinState] });
+
+    const open = await prisma.attendance_Logs.findFirst({
+      where: { event_id: event.id, user_id: user.id, left_at: null },
+      orderBy: { joined_at: 'desc' },
+    });
+    const log = open ?? (await prisma.attendance_Logs.create({ data: { event_id: event.id, user_id: user.id, joined_at: now } }));
+
+    if (!open) {
+      void trackEvent({
+        event_type: 'MEETING_JOINED',
+        user_id: user.id,
+        actor_role: user.role,
+        course_id: event.course_id,
+        entity_type: 'COURSE',
+        entity_id: event.course_id,
+        metadata: { calendar_event_id: event.id, attendance_log_id: log.id },
+      });
+    }
+
+    return res.status(open ? 200 : 201).json({
+      success: true,
+      data: { recorded: true, attendance_id: log.id, joined_at: log.joined_at, late: now.getTime() > event.start_time.getTime() + LATE_AFTER_MINUTES * 60_000, meeting_url },
+    });
+  } catch (error: any) {
+    return sendServerError(res, error);
+  }
+});
+
+/**
+ * POST /api/calendar/events/:id/attendance/leave
+ * Sinh viên rời phòng: đóng các lần vào lớp còn mở và tính thời lượng. Gọi nhiều lần vẫn an toàn.
+ */
+calendarRouter.post('/events/:id/attendance/leave', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const user = req.user!;
+    const event = await findOnlineSession(req.params.id);
+    if (!event) return res.status(404).json({ success: false, message: 'Buổi học trực tuyến không tồn tại.' });
+
+    const now = new Date();
+    const open = await prisma.attendance_Logs.findMany({ where: { event_id: event.id, user_id: user.id, left_at: null } });
+    const left_at = now.getTime() > event.end_time.getTime() ? event.end_time : now;
+    await Promise.all(
+      open.map((log) =>
+        prisma.attendance_Logs.update({
+          where: { id: log.id },
+          data: { left_at, duration_minutes: sessionDurationMinutes({ ...log, left_at }, event, now) },
+        }),
+      ),
+    );
+    return res.json({ success: true, data: { closed: open.length } });
+  } catch (error: any) {
+    return sendServerError(res, error);
+  }
+});
+
+/**
+ * GET /api/calendar/events/:id/attendance
+ * Giảng viên phụ trách / admin: danh sách có mặt, đi muộn, vắng và số phút có mặt của từng sinh viên.
+ */
+calendarRouter.get('/events/:id/attendance', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const user = req.user!;
+    const event = await findOnlineSession(req.params.id);
+    if (!event) return res.status(404).json({ success: false, message: 'Buổi học trực tuyến không tồn tại.' });
+
+    const found = await loadCourseAccess(event.course_id, user);
+    if (!found) return res.status(404).json({ success: false, message: 'Khóa học không tồn tại.' });
+    if (!found.access.manage) return res.status(403).json({ success: false, message: 'Chỉ giảng viên phụ trách mới xem được điểm danh.' });
+
+    const [enrollments, logs] = await Promise.all([
+      prisma.enrollments.findMany({
+        where: { course_id: event.course_id, status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] }, user: { deleted_at: null } },
+        select: { user: { select: { id: true, full_name: true, email: true, student_code: true } } },
+      }),
+      prisma.attendance_Logs.findMany({ where: { event_id: event.id }, select: { user_id: true, joined_at: true, left_at: true } }),
+    ]);
+    const students = enrollments.map((e) => ({ ...e.user, email: e.user.email ?? '' }));
+    const summary = summarizeAttendance(students, logs, event, new Date());
+
+    return res.json({ success: true, data: { event: { id: event.id, start_time: event.start_time, end_time: event.end_time }, ...summary } });
+  } catch (error: any) {
+    return sendServerError(res, error);
+  }
+});
 
 /**
  * DELETE /api/calendar/events/:id

@@ -22,11 +22,12 @@ export function eventMeta(type: string | null | undefined): EventMeta {
 }
 
 /** Route mở khi chạm sự kiện lịch. */
-export function eventHref(event: Pick<CalendarEvent, 'event_type' | 'assignment_id' | 'quiz_id' | 'course_id' | 'meeting_url'>): string {
+export function eventHref(event: Pick<CalendarEvent, 'event_type' | 'assignment_id' | 'quiz_id' | 'course_id' | 'meeting_url'> & { id?: string }): string {
   if (event.event_type === 'ASSIGNMENT_DEADLINE' && event.assignment_id) return `/assignment/${event.assignment_id}`;
   if (event.event_type === 'QUIZ_DEADLINE' && event.quiz_id) return `/quiz/${event.quiz_id}?courseId=${event.course_id}`;
   const jitsi = event.meeting_url ? /meet\.jit\.si\/([^/?#]+)/.exec(event.meeting_url) : null;
-  if (jitsi) return `/meeting/${jitsi[1]}`;
+  // Buổi học trên lịch: kèm id sự kiện để màn hình họp ghi điểm danh.
+  if (jitsi) return event.event_type === 'CLASS_SESSION' && event.id ? `/meeting/${jitsi[1]}?eventId=${encodeURIComponent(event.id)}` : `/meeting/${jitsi[1]}`;
   return `/course/${event.course_id}?tab=calendar`;
 }
 
