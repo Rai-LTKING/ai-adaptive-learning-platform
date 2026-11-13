@@ -75,8 +75,8 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_USER: postgres
-          # Mật khẩu sinh theo từng lần chạy: container chỉ tồn tại trong job này.
-          POSTGRES_PASSWORD: pg-${{ github.run_id }}
+          # Container chỉ tồn tại trong job và chỉ mở trên runner: cho kết nối không cần mật khẩu.
+          POSTGRES_HOST_AUTH_METHOD: trust
           # Tên phải kết thúc bằng _test: routes.integration.test.ts bỏ qua mọi test với database khác.
           POSTGRES_DB: lms_db_test
         ports:
@@ -109,7 +109,7 @@ jobs:
           --health-retries 12
     env:
       NODE_ENV: test
-      DATABASE_URL: postgresql://postgres:pg-${{ github.run_id }}@localhost:5432/lms_db_test?schema=public
+      DATABASE_URL: postgresql://postgres@localhost:5432/lms_db_test?schema=public
       REDIS_URL: redis://localhost:6379/1
       COLLAB_SYNC_REDIS_URL: redis://localhost:6379/1
       RABBITMQ_URL: amqp://ci:mq-${{ github.run_id }}@localhost:5672
