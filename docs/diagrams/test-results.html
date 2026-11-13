@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+    body{margin:0;padding:22px;width:1100px;font-family:Arial,Helvetica,sans-serif;background:#fff;color:#0f172a}
+    h1{font-size:20px;margin:0 0 4px} p{margin:0 0 14px;color:#475569;font-size:13px}
+    table{border-collapse:collapse;width:100%;font-size:14px} th,td{border:1px solid #cbd5e1;padding:7px 10px;text-align:right}
+    th{background:#0f172a;color:#fff} td:nth-child(1),td:nth-child(2),th:nth-child(1),th:nth-child(2){text-align:left}
+    .m{font-family:Consolas,monospace;font-size:13px} .ok{color:#15803d;font-weight:bold} .bad{color:#b91c1c;font-weight:bold}
+    tfoot td{font-weight:bold;background:#f1f5f9}
+  </style></head><body>
+    <h1>Kết quả kiểm thử tự động toàn hệ thống</h1>
+    <p>node scripts/test-summary.mjs --integration · 15:17:25 12/11/2026</p>
+    <table><thead><tr><th>Lớp</th><th>Bộ kiểm thử</th><th>Tổng</th><th>Đạt</th><th>Lỗi</th><th>Bỏ qua</th><th>Thời gian (s)</th></tr></thead>
+    <tbody><tr><td>Gói dùng chung</td><td class="m">packages/learning-events</td><td>7</td><td class="ok">7</td><td class="">0</td><td>0</td><td>5</td></tr><tr><td>Gói dùng chung</td><td class="m">packages/quiz-domain</td><td>7</td><td class="ok">7</td><td class="">0</td><td>0</td><td>5</td></tr><tr><td>Gói dùng chung</td><td class="m">packages/ui-semantics</td><td>7</td><td class="ok">7</td><td class="">0</td><td>0</td><td>4</td></tr><tr><td>Backend</td><td class="m">services/api-gateway</td><td>8</td><td class="ok">8</td><td class="">0</td><td>0</td><td>7</td></tr><tr><td>Backend</td><td class="m">services/lms-api (unit)</td><td>149</td><td class="ok">149</td><td class="">0</td><td>0</td><td>28</td></tr><tr><td>Backend</td><td class="m">services/collab-service</td><td>19</td><td class="ok">19</td><td class="">0</td><td>0</td><td>14</td></tr><tr><td>Backend</td><td class="m">services/analytics-service</td><td>16</td><td class="ok">16</td><td class="">0</td><td>0</td><td>13</td></tr><tr><td>Backend (Python)</td><td class="m">services/ai-service (pytest)</td><td>145</td><td class="ok">145</td><td class="">0</td><td>0</td><td>18</td></tr><tr><td>Frontend Web</td><td class="m">apps/web</td><td>132</td><td class="ok">132</td><td class="">0</td><td>0</td><td>3</td></tr><tr><td>Frontend Mobile</td><td class="m">apps/mobile (jest)</td><td>270</td><td class="ok">270</td><td class="">0</td><td>0</td><td>39</td></tr><tr><td>Tích hợp</td><td class="m">services/lms-api (route, DB thật)</td><td>24</td><td class="ok">24</td><td class="">0</td><td>0</td><td>42</td></tr></tbody>
+    <tfoot><tr><td>Tổng</td><td></td><td>784</td><td class="ok">784</td><td>0</td><td>0</td><td>178</td></tr></tfoot></table>
+    <script>document.body.setAttribute('data-height',String(Math.ceil(document.querySelector('table').getBoundingClientRect().bottom+22)))</script>
+  </body></html>

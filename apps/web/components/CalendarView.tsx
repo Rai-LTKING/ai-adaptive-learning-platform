@@ -29,8 +29,10 @@ import {
   CheckCircle2,
   CalendarDays,
   BookOpen,
+  UserCheck,
 } from 'lucide-react';
 import { useEscapeClose } from './ui/Overlay';
+import { AttendanceRollModal, ClassMeetingModal } from './ClassAttendance';
 import { SkeletonList } from './ui';
 
 export type CalendarEventType = 'CLASS_SESSION' | 'ASSIGNMENT_DEADLINE' | 'QUIZ_DEADLINE' | 'COURSE_EVENT';
@@ -129,6 +131,18 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
   // Selected event for detail modal
   const [activeEvent, setActiveEvent] = useState<CalendarEventItem | null>(null);
   useEscapeClose(Boolean(activeEvent), () => setActiveEvent(null));
+
+  // Buổi học trực tuyến: sinh viên vào lớp (có điểm danh) / giảng viên xem điểm danh
+  const [meetingEvent, setMeetingEvent] = useState<CalendarEventItem | null>(null);
+  const [rollEvent, setRollEvent] = useState<CalendarEventItem | null>(null);
+  const openMeeting = (ev: CalendarEventItem) => {
+    setActiveEvent(null);
+    setMeetingEvent(ev);
+  };
+  const openRoll = (ev: CalendarEventItem) => {
+    setActiveEvent(null);
+    setRollEvent(ev);
+  };
 
   const openEvent = (event: CalendarEventItem) => {
     const quizId = event.quiz_id || event.metadata?.quiz_id;
@@ -507,16 +521,30 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
     }
 
     if (meetingUrl) {
+      const btn = `px-3 py-1.5 text-white font-bold rounded-xl shadow-xs transition-ui flex items-center gap-1.5 text-xs`;
+      // Buổi học trên lịch (CLASS_SESSION) có điểm danh; link họp trong metadata của mục khác thì chỉ mở link.
+      const isClassSession = ev.event_type === 'CLASS_SESSION' && !ev.is_deadline && /^https?:\/\//i.test(String(meetingUrl));
+      if (!isClassSession || isInstructorOrAdmin) {
+        return (
+          <>
+            <a href={safeHref(meetingUrl)} target="_blank" rel="noopener noreferrer" className={`${btn} bg-purple-600 hover:bg-purple-700`}>
+              <Video className="w-3.5 h-3.5" />
+              Vào Lớp Trực Tuyến
+            </a>
+            {isClassSession && (
+              <button type="button" onClick={() => openRoll(ev)} className={`${btn} bg-emerald-600 hover:bg-emerald-700`}>
+                <UserCheck className="w-3.5 h-3.5" />
+                Điểm Danh
+              </button>
+            )}
+          </>
+        );
+      }
       return (
-        <a
-          href={safeHref(meetingUrl)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl shadow-xs transition-ui flex items-center gap-1.5 ${isMini ? 'text-xs' : 'text-xs'}`}
-        >
+        <button type="button" onClick={() => openMeeting(ev)} className={`${btn} bg-purple-600 hover:bg-purple-700`}>
           <Video className="w-3.5 h-3.5" />
           Vào Lớp Trực Tuyến
-        </a>
+        </button>
       );
     }
 
@@ -1276,6 +1304,9 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
           </div>
         </div>
       )}
+
+      {meetingEvent && <ClassMeetingModal session={meetingEvent} onClose={() => setMeetingEvent(null)} />}
+      {rollEvent && <AttendanceRollModal session={rollEvent} onClose={() => setRollEvent(null)} />}
 
       {/* ========================================================================= */}
       {/* 2. CREATE EVENT MODAL (INSTRUCTOR / ADMIN) */}

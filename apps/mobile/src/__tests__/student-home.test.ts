@@ -93,6 +93,7 @@ describe('recommendation routing', () => {
     expect(eventHref({ event_type: 'ASSIGNMENT_DEADLINE', assignment_id: 'a1', course_id: 'c1' })).toBe('/assignment/a1');
     expect(eventHref({ event_type: 'QUIZ_DEADLINE', quiz_id: 'q1', course_id: 'c1' })).toBe('/quiz/q1?courseId=c1');
     expect(eventHref({ event_type: 'CLASS_SESSION', meeting_url: 'https://meet.jit.si/room-1', course_id: 'c1' })).toBe('/meeting/room-1');
+    expect(eventHref({ id: 'e1', event_type: 'CLASS_SESSION', meeting_url: 'https://meet.jit.si/room-1', course_id: 'c1' })).toBe('/meeting/room-1?eventId=e1');
     expect(eventHref({ event_type: 'COURSE_EVENT', course_id: 'c1' })).toBe('/course/c1?tab=calendar');
   });
 });

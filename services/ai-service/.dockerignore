@@ -1,0 +1,12 @@
+# Ngữ cảnh build của Dockerfile dịch vụ AI
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.env
+.env.*
+!.env.example
+tests
+eval
+ml/data
+ml/reports

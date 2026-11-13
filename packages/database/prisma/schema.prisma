@@ -1425,17 +1425,22 @@ model Virtual_Classes {
   @@map("virtual_classes")
 }
 
+/// Một lần vào phòng học trực tuyến. Buổi học trên lịch (`event_id`, loại CLASS_SESSION) là nguồn chính;
+/// `class_id` giữ lại cho bảng Virtual_Classes cũ.
 model Attendance_Logs {
-  id               String          @id @default(uuid())
-  class_id         String
+  id               String           @id @default(uuid())
+  class_id         String?
+  event_id         String?
   user_id          String
-  joined_at        DateTime        @default(now())
+  joined_at        DateTime         @default(now())
   left_at          DateTime?
   duration_minutes Int?
 
-  class            Virtual_Classes @relation(fields: [class_id], references: [id], onDelete: Cascade)
-  user             Users           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  class            Virtual_Classes? @relation(fields: [class_id], references: [id], onDelete: Cascade)
+  event            Calendar_Events? @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  user             Users            @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
+  @@index([event_id, user_id])
   @@map("attendance_logs")
 }
 
@@ -1859,6 +1864,7 @@ model Calendar_Events {
 
   course          Courses           @relation(fields: [course_id], references: [id], onDelete: Cascade)
   creator         Users             @relation("CreatedCalendarEvents", fields: [created_by], references: [id], onDelete: Cascade)
+  attendance_logs Attendance_Logs[]
 
   @@index([course_id, start_time])
   @@map("calendar_events")

@@ -456,3 +456,53 @@ guarded('my-quizzes lists only the instructor\'s quizzes, without lesson bodies'
   assert.ok(quizzes.every((quiz) => quiz.course_id && ownCourses.has(quiz.course_id) && quiz.course_title));
   assert.doesNotMatch(JSON.stringify(res.json), /"content"/);
 });
+
+guarded('online class attendance: enrolled students join and leave, outsiders and early joins are refused, the instructor sees the roll', async () => {
+  const admin = await login('admin@lms.edu.vn', 'Admin@123456');
+  const student = await login('22692271', 'Sinhvien@123456');
+  const email = `gv-diemdanh-${Date.now()}@lms.edu.vn`;
+  await call('POST', '/api/auth/admin/create-user', { token: admin.data.accessToken, body: { role: 'INSTRUCTOR', full_name: 'GV Điểm danh', email, password: 'Giangvien@123456' } });
+  const gv = (await login(email, 'Giangvien@123456')).data.accessToken;
+  const categories = (await call('GET', '/api/categories')).json.data;
+  const course = (await call('POST', '/api/courses', { token: gv, body: { title: 'Khóa điểm danh', category_id: (categories.categories ?? categories)[0].id, status: 'PUBLISHED' } })).json.data.course;
+
+  const session = (start: number, end: number) =>
+    call('POST', '/api/calendar/events', {
+      token: gv,
+      body: { course_id: course.id, title: 'Buổi học trực tuyến', event_type: 'CLASS_SESSION', start_time: new Date(Date.now() + start).toISOString(), end_time: new Date(Date.now() + end).toISOString(), meeting_url: 'https://meet.jit.si/lms-diem-danh' },
+    });
+  const live = (await session(-5 * 60_000, 60 * 60_000)).json.data.event;
+  const later = (await session(2 * 86_400_000, 2 * 86_400_000 + 3_600_000)).json.data.event;
+  const join = (id: string, token: string) => call('POST', `/api/calendar/events/${id}/attendance/join`, { token });
+
+  // Chưa ghi danh: không được vào; ghi danh rồi thì vào được, vào lại không tạo bản ghi mới.
+  assert.equal((await join(live.id, student.data.accessToken)).status, 403);
+  assert.equal((await call('POST', `/api/enrollments/courses/${course.id}/add-student`, { token: gv, body: { studentCode: '22692271' } })).status, 201);
+  const first = await join(live.id, student.data.accessToken);
+  assert.equal(first.status, 201, JSON.stringify(first.json));
+  assert.equal(first.json.data.meeting_url, 'https://meet.jit.si/lms-diem-danh');
+  const again = await join(live.id, student.data.accessToken);
+  assert.equal(again.status, 200);
+  assert.equal(again.json.data.attendance_id, first.json.data.attendance_id);
+
+  // Buổi chưa tới giờ: từ chối. Giảng viên vào phòng không bị ghi điểm danh.
+  const early = await join(later.id, student.data.accessToken);
+  assert.equal(early.status, 409);
+  assert.equal(early.json.code, 'CLASS_TOO_EARLY');
+  assert.equal((await join(live.id, gv)).json.data.recorded, false);
+
+  // Rời phòng: đóng lần vào lớp; gọi lại vẫn an toàn.
+  assert.equal((await call('POST', `/api/calendar/events/${live.id}/attendance/leave`, { token: student.data.accessToken })).json.data.closed, 1);
+  assert.equal((await call('POST', `/api/calendar/events/${live.id}/attendance/leave`, { token: student.data.accessToken })).json.data.closed, 0);
+
+  // Chỉ giảng viên phụ trách xem được danh sách; sinh viên vừa vào lớp được tính có mặt.
+  assert.equal((await call('GET', `/api/calendar/events/${live.id}/attendance`, { token: student.data.accessToken })).status, 403);
+  const roll = await call('GET', `/api/calendar/events/${live.id}/attendance`, { token: gv });
+  assert.equal(roll.status, 200, JSON.stringify(roll.json));
+  assert.equal(roll.json.data.total_students, 1);
+  assert.equal(roll.json.data.present, 1);
+  assert.equal(roll.json.data.rows[0].user_id, student.data.user.id);
+  assert.equal(roll.json.data.rows[0].join_count, 1);
+
+  assert.equal((await call('DELETE', `/api/courses/${course.id}`, { token: gv })).status, 200);
+});

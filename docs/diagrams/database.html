@@ -1,0 +1,247 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>ERD</title><style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; width: 2400px; background: #fff; font-family: Arial, Helvetica, sans-serif; color: #0f172a; }
+  header { background: #0f172a; color: #fff; border-radius: 14px; padding: 16px 24px; text-align: center; margin-bottom: 18px; }
+  header h1 { margin: 0; font-size: 28px; letter-spacing: .3px; }
+  header p { margin: 6px 0 0; color: #cbd5e1; font-size: 15px; }
+  main { columns: 2; column-gap: 18px; }
+  section { break-inside: avoid; border: 2px solid var(--c); border-radius: 14px; padding: 12px; margin-bottom: 18px;
+            background: color-mix(in srgb, var(--c) 5%, white); }
+  h2 { margin: 2px 4px 12px; font-size: 17px; color: var(--c); }
+  h2 span { font-weight: normal; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .card { border: 1.5px solid var(--c); border-radius: 8px; background: #fff; overflow: hidden; }
+  .head { background: var(--c); color: #fff; font-weight: bold; font-size: 13.5px; padding: 6px 8px; text-align: center; }
+  .head small { font-weight: normal; opacity: .9; }
+  .body { padding: 6px 8px; font-size: 12px; line-height: 1.45; }
+  .keys { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-bottom: 3px; }
+  .k b { color: var(--c); }
+  .rest { color: #334155; }
+  .rest i { color: #94a3b8; font-style: normal; }
+</style></head><body>
+  <header>
+    <h1>LƯỢC ĐỒ THỰC THỂ LIÊN KẾT — POSTGRESQL 16 (67 BẢNG, 32 KIỂU LIỆT KÊ)</h1>
+    <p>Sinh tự động từ packages/database/prisma/schema.prisma bằng scripts/render-erd.mjs · PK: khóa chính · FK: khóa ngoại · UK: duy nhất</p>
+  </header>
+  <main><section style="--c:#2563eb">
+    <h2>1. NGƯỜI DÙNG, XÁC THỰC &amp; THÔNG BÁO <span>(6 bảng)</span></h2>
+    <div class="grid"><div class="card" style="--c:#2563eb">
+    <div class="head">Users <small>(users)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>UK</b> email</span><span class="k"><b>UK</b> student_code</span><span class="k"><b>UK</b> instructor_code</span></div><div class="rest"><span>password_hash<i>:text</i></span>, <span>full_name<i>:text</i></span>, <span>role<i>:enum</i></span>, <span>avatar_url<i>:text</i></span>, <span>phone<i>:text</i></span>, <span>date_of_birth<i>:timestamp</i></span>, <span>gender<i>:text</i></span>, <span>address<i>:text</i></span>, <span>department<i>:text</i></span>, <span>academic_title<i>:text</i></span>, <span>specialization<i>:text</i></span>, <span>bio<i>:text</i></span>, <span>is_verified<i>:bool</i></span>, <span>is_locked<i>:bool</i></span>, <span>lock_reason<i>:text</i></span>, <span>instructor_status<i>:text</i></span>, <span>must_change_password<i>:bool</i></span>, <span>first_login_completed<i>:bool</i></span>, <span>last_login_at<i>:timestamp</i></span>, <span>token_version<i>:int</i></span>, <span>deleted_at<i>:timestamp</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#2563eb">
+    <div class="head">Students <small>(students)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK UK</b> user_id</span><span class="k"><b>UK</b> student_code</span></div><div class="rest"><span>major<i>:text</i></span>, <span>class_name<i>:text</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#2563eb">
+    <div class="head">Instructors <small>(instructors)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK UK</b> user_id</span><span class="k"><b>UK</b> instructor_code</span></div><div class="rest"><span>department<i>:text</i></span>, <span>academic_title<i>:text</i></span>, <span>specialization<i>:text</i></span>, <span>bio<i>:text</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#2563eb">
+    <div class="head">Otp_Codes <small>(otp_codes)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span></div><div class="rest"><span>email<i>:text</i></span>, <span>code_hash<i>:text</i></span>, <span>purpose<i>:text</i></span>, <span>metadata<i>:jsonb</i></span>, <span>attempts<i>:int</i></span>, <span>is_used<i>:bool</i></span>, <span>expires_at<i>:timestamp</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#2563eb">
+    <div class="head">Notifications <small>(notifications)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> user_id</span></div><div class="rest"><span>title<i>:text</i></span>, <span>message<i>:text</i></span>, <span>type<i>:enum</i></span>, <span>link_url<i>:text</i></span>, <span>is_read<i>:bool</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#2563eb">
+    <div class="head">System_Settings <small>(system_settings)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> key</span></div><div class="rest"><span>value<i>:jsonb</i></span>, <span>updated_by<i>:text</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div></div>
+  </section><section style="--c:#15803d">
+    <h2>2. KHÓA HỌC, BÀI GIẢNG, BÀI TẬP, BẢNG ĐIỂM &amp; LỊCH HỌC <span>(12 bảng)</span></h2>
+    <div class="grid"><div class="card" style="--c:#15803d">
+    <div class="head">Categories <small>(categories)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>UK</b> slug</span></div><div class="rest"><span>name<i>:text</i></span>, <span>description<i>:text</i></span></div></div>
+  </div><div class="card" style="--c:#15803d">
+    <div class="head">Courses <small>(courses)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> instructor_id</span><span class="k"><b>FK</b> category_id</span></div><div class="rest"><span>title<i>:text</i></span>, <span>description<i>:text</i></span>, <span>course_code<i>:text</i></span>, <span>thumbnail_url<i>:text</i></span>, <span>status<i>:enum</i></span>, <span>level<i>:enum</i></span>, <span>is_private<i>:bool</i></span>, <span>ai_enabled<i>:bool</i></span>, <span>start_date<i>:timestamp</i></span>, <span>end_date<i>:timestamp</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span>, <span>deleted_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#15803d">
+    <div class="head">Enrollments <small>(enrollments)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> user_id</span><span class="k"><b>FK</b> course_id</span></div><div class="rest"><span>progress_percentage<i>:float</i></span>, <span>status<i>:enum</i></span>, <span>enrollment_source<i>:text</i></span>, <span>enrolled_by<i>:text</i></span>, <span>completed_at<i>:timestamp</i></span>, <span>enrolled_at<i>:timestamp</i></span>, <span>last_accessed_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#15803d">
+    <div class="head">Lessons <small>(lessons)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> course_id</span></div><div class="rest"><span>title<i>:text</i></span>, <span>content<i>:text</i></span>, <span>video_url<i>:text</i></span>, <span>order_index<i>:int</i></span>, <span>is_preview<i>:bool</i></span>, <span>summary<i>:text</i></span>, <span>summary_source<i>:text</i></span>, <span>summary_updated_at<i>:timestamp</i></span>, <span>summary_source_hash<i>:text</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#15803d">
+    <div class="head">Course_Materials <small>(course_materials)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> course_id</span><span class="k"><b>FK</b> lesson_id</span></div><div class="rest"><span>file_name<i>:text</i></span>, <span>file_url<i>:text</i></span>, <span>file_type<i>:text</i></span>, <span>parsed_status<i>:enum</i></span>, <span>chunk_count<i>:int</i></span>, <span>parse_error<i>:text</i></span>, <span>indexed_at<i>:timestamp</i></span>, <span>uploaded_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#15803d">
+    <div class="head">Lesson_Completions <small>(lesson_completions)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> user_id</span><span class="k"><b>FK</b> lesson_id</span></div><div class="rest"><span>completed_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#15803d">
+    <div class="head">Lesson_Video_Progress <small>(lesson_video_progress)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> user_id</span><span class="k"><b>FK</b> lesson_id</span></div><div class="rest"><span>video_url<i>:text</i></span>, <span>duration_seconds<i>:float</i></span>, <span>watched_seconds<i>:float</i></span>, <span>last_position<i>:float</i></span>, <span>last_heartbeat_at<i>:timestamp</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#15803d">
+    <div class="head">Assignments <small>(assignments)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> course_id</span><span class="k"><b>FK</b> lesson_id</span></div><div class="rest"><span>title<i>:text</i></span>, <span>description<i>:text</i></span>, <span>attachments<i>:jsonb</i></span>, <span>max_score<i>:float</i></span>, <span>weight<i>:float</i></span>, <span>due_date<i>:timestamp</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#15803d">
+    <div class="head">Assignment_Submissions <small>(assignment_submissions)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> assignment_id</span><span class="k"><b>FK</b> user_id</span></div><div class="rest"><span>content<i>:text</i></span>, <span>file_url<i>:text</i></span>, <span>status<i>:enum</i></span>, <span>score<i>:float</i></span>, <span>feedback<i>:text</i></span>, <span>submitted_at<i>:timestamp</i></span>, <span>first_submitted_at<i>:timestamp</i></span>, <span>last_edited_at<i>:timestamp</i></span>, <span>edit_count<i>:int</i></span>, <span>graded_at<i>:timestamp</i></span>, <span>graded_by<i>:text</i></span></div></div>
+  </div><div class="card" style="--c:#15803d">
+    <div class="head">Assessments <small>(assessments)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> course_id</span><span class="k"><b>FK</b> assignment_id</span><span class="k"><b>FK</b> quiz_id</span></div><div class="rest"><span>title<i>:text</i></span>, <span>type<i>:enum</i></span>, <span>max_score<i>:float</i></span>, <span>weight<i>:float</i></span>, <span>due_date<i>:timestamp</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#15803d">
+    <div class="head">Grades <small>(grades)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> assessment_id</span><span class="k"><b>FK</b> user_id</span></div><div class="rest"><span>score<i>:float</i></span>, <span>feedback<i>:text</i></span>, <span>graded_at<i>:timestamp</i></span>, <span>graded_by<i>:text</i></span></div></div>
+  </div><div class="card" style="--c:#15803d">
+    <div class="head">Calendar_Events <small>(calendar_events)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> course_id</span><span class="k"><b>FK</b> created_by</span></div><div class="rest"><span>title<i>:text</i></span>, <span>description<i>:text</i></span>, <span>event_type<i>:enum</i></span>, <span>start_time<i>:timestamp</i></span>, <span>end_time<i>:timestamp</i></span>, <span>location_or_url<i>:text</i></span>, <span>meeting_url<i>:text</i></span>, <span>is_mandatory<i>:bool</i></span>, <span>metadata<i>:jsonb</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div></div>
+  </section><section style="--c:#c2410c">
+    <h2>3. KIỂM TRA ĐÁNH GIÁ, NGÂN HÀNG CÂU HỎI, MA TRẬN ĐỀ &amp; MẪU ĐỀ CHIA SẺ <span>(19 bảng)</span></h2>
+    <div class="grid"><div class="card" style="--c:#c2410c">
+    <div class="head">Quizzes <small>(quizzes)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> course_id</span><span class="k"><b>FK</b> lesson_id</span></div><div class="rest"><span>title<i>:text</i></span>, <span>time_limit<i>:int</i></span>, <span>pass_percentage<i>:float</i></span>, <span>is_ai_generated<i>:bool</i></span>, <span>quiz_type<i>:enum</i></span>, <span>shuffle_options<i>:bool</i></span>, <span>shuffle_questions<i>:bool</i></span>, <span>question_limit<i>:int</i></span>, <span>result_visibility<i>:text</i></span>, <span>grades_released_at<i>:timestamp</i></span>, <span>allow_retake<i>:bool</i></span>, <span>max_attempts<i>:int</i></span>, <span>max_tab_switches<i>:int</i></span>, <span>start_date<i>:timestamp</i></span>, <span>due_date<i>:timestamp</i></span>, <span>status<i>:enum</i></span>, <span>current_version<i>:int</i></span>, <span>total_points<i>:float</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Questions <small>(questions)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> quiz_id</span><span class="k"><b>FK</b> bank_revision_id</span><span class="k"><b>FK</b> topic_id</span><span class="k"><b>FK</b> learning_outcome_id</span></div><div class="rest"><span>content<i>:text</i></span>, <span>type<i>:enum</i></span>, <span>options<i>:jsonb</i></span>, <span>correct_answer<i>:text</i></span>, <span>explanation<i>:text</i></span>, <span>is_ai_generated<i>:bool</i></span>, <span>ai_source<i>:jsonb</i></span>, <span>content_blocks<i>:jsonb</i></span>, <span>interaction_config<i>:jsonb</i></span>, <span>answer_key<i>:jsonb</i></span>, <span>grading_config<i>:jsonb</i></span>, <span>points<i>:float</i></span>, <span>order_index<i>:int</i></span>, <span>bloom_level<i>:enum</i></span>, <span>difficulty<i>:enum</i></span>, <span>is_active<i>:bool</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Quiz_Attempts <small>(quiz_attempts)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> user_id</span><span class="k"><b>FK</b> quiz_id</span><span class="k"><b>FK</b> quiz_version_id</span></div><div class="rest"><span>score<i>:float</i></span>, <span>total_correct<i>:int</i></span>, <span>is_passed<i>:bool</i></span>, <span>started_at<i>:timestamp</i></span>, <span>finished_at<i>:timestamp</i></span>, <span>submitted_at<i>:timestamp</i></span>, <span>status<i>:enum</i></span>, <span>earned_points<i>:float</i></span>, <span>total_points<i>:float</i></span>, <span>provisional_score<i>:float</i></span>, <span>grading_error<i>:text</i></span>, <span>selected_question_ids<i>:text[]</i></span>, <span>tab_switch_count<i>:int</i></span>, <span>integrity_events<i>:jsonb</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Quiz_Attempt_Answers <small>(quiz_attempt_answers)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> attempt_id</span><span class="k"><b>FK</b> question_id</span></div><div class="rest"><span>answer_payload<i>:jsonb</i></span>, <span>auto_score<i>:float</i></span>, <span>manual_score<i>:float</i></span>, <span>final_score<i>:float</i></span>, <span>is_correct<i>:bool</i></span>, <span>feedback<i>:text</i></span>, <span>graded_by<i>:text</i></span>, <span>graded_at<i>:timestamp</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Code_Grading_Jobs <small>(code_grading_jobs)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> attempt_id</span><span class="k"><b>FK</b> attempt_answer_id</span></div><div class="rest"><span>generation<i>:int</i></span>, <span>status<i>:enum</i></span>, <span>snapshot<i>:jsonb</i></span>, <span>attempts<i>:int</i></span>, <span>next_run_at<i>:timestamp</i></span>, <span>lease_token<i>:text</i></span>, <span>lease_expires_at<i>:timestamp</i></span>, <span>error_code<i>:text</i></span>, <span>error_message<i>:text</i></span>, <span>result<i>:jsonb</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span>, <span>finished_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Quiz_Versions <small>(quiz_versions)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> quiz_id</span></div><div class="rest"><span>version<i>:int</i></span>, <span>snapshot<i>:jsonb</i></span>, <span>created_by<i>:text</i></span>, <span>change_reason<i>:text</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Answer_Key_Revisions <small>(answer_key_revisions)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> question_id</span><span class="k"><b>FK</b> changed_by</span></div><div class="rest"><span>previous_key<i>:jsonb</i></span>, <span>new_key<i>:jsonb</i></span>, <span>reason<i>:text</i></span>, <span>affected_attempts<i>:int</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Question_Bank_Items <small>(question_bank_items)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> course_id</span><span class="k"><b>FK</b> owner_id</span></div><div class="rest"><span>title<i>:text</i></span>, <span>current_version<i>:int</i></span>, <span>is_archived<i>:bool</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Question_Bank_Revisions <small>(question_bank_revisions)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> item_id</span><span class="k"><b>FK</b> topic_id</span><span class="k"><b>FK</b> learning_outcome_id</span></div><div class="rest"><span>version<i>:int</i></span>, <span>type<i>:enum</i></span>, <span>content<i>:text</i></span>, <span>content_blocks<i>:jsonb</i></span>, <span>options<i>:jsonb</i></span>, <span>interaction_config<i>:jsonb</i></span>, <span>answer_key<i>:jsonb</i></span>, <span>grading_config<i>:jsonb</i></span>, <span>explanation<i>:text</i></span>, <span>explanation_blocks<i>:jsonb</i></span>, <span>points<i>:float</i></span>, <span>bloom_level<i>:enum</i></span>, <span>difficulty<i>:enum</i></span>, <span>tags<i>:jsonb</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Course_Question_Topics <small>(course_question_topics)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> course_id</span><span class="k"><b>FK</b> parent_id</span></div><div class="rest"><span>name<i>:text</i></span>, <span>code<i>:text</i></span>, <span>order_index<i>:int</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Course_Learning_Outcomes <small>(course_learning_outcomes)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> course_id</span></div><div class="rest"><span>code<i>:text</i></span>, <span>description<i>:text</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Quiz_Blueprints <small>(quiz_blueprints)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK UK</b> quiz_id</span></div><div class="rest"><span>version<i>:int</i></span>, <span>title<i>:text</i></span>, <span>notes<i>:text</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Quiz_Blueprint_Rows <small>(quiz_blueprint_rows)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> blueprint_id</span><span class="k"><b>FK</b> topic_id</span><span class="k"><b>FK</b> learning_outcome_id</span></div><div class="rest"><span>bloom_level<i>:enum</i></span>, <span>difficulty<i>:enum</i></span>, <span>question_type<i>:enum</i></span>, <span>target_count<i>:int</i></span>, <span>points_per_question<i>:float</i></span>, <span>order_index<i>:int</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Quiz_Xml_Snapshots <small>(quiz_xml_snapshots)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> quiz_id</span></div><div class="rest"><span>kind<i>:enum</i></span>, <span>schema_version<i>:text</i></span>, <span>version<i>:int</i></span>, <span>storage_url<i>:text</i></span>, <span>storage_public_id<i>:text</i></span>, <span>checksum<i>:text</i></span>, <span>byte_size<i>:int</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Shared_Quiz_Templates <small>(shared_quiz_templates)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> owner_id</span><span class="k"><b>FK</b> course_id</span><span class="k"><b>FK</b> source_quiz_id</span></div><div class="rest"><span>title<i>:text</i></span>, <span>description<i>:text</i></span>, <span>subject<i>:text</i></span>, <span>tags<i>:jsonb</i></span>, <span>visibility<i>:enum</i></span>, <span>status<i>:enum</i></span>, <span>current_version<i>:int</i></span>, <span>view_count<i>:int</i></span>, <span>download_count<i>:int</i></span>, <span>use_count<i>:int</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Shared_Quiz_Template_Versions <small>(shared_quiz_template_versions)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> template_id</span><span class="k"><b>FK</b> xml_snapshot_id</span></div><div class="rest"><span>version<i>:int</i></span>, <span>question_count<i>:int</i></span>, <span>total_points<i>:float</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Shared_Quiz_Template_Access <small>(shared_quiz_template_access)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> template_id</span><span class="k"><b>FK</b> grantee_id</span><span class="k"><b>UK</b> link_token_hash</span></div><div class="rest"><span>expires_at<i>:timestamp</i></span>, <span>revoked_at<i>:timestamp</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Shared_Quiz_Template_Reports <small>(shared_quiz_template_reports)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> template_id</span><span class="k"><b>FK</b> reporter_id</span></div><div class="rest"><span>reason<i>:text</i></span>, <span>status<i>:enum</i></span>, <span>resolution<i>:text</i></span>, <span>created_at<i>:timestamp</i></span>, <span>resolved_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#c2410c">
+    <div class="head">Shared_Quiz_Template_Copies <small>(shared_quiz_template_copies)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> template_id</span><span class="k"><b>FK</b> template_version_id</span><span class="k"><b>FK</b> target_quiz_id</span></div><div class="rest"><span>copied_by<i>:text</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div></div>
+  </section><section style="--c:#7e22ce">
+    <h2>4. CỘNG TÁC NHÓM, LỚP HỌC TRỰC TUYẾN &amp; ĐIỂM DANH <span>(15 bảng)</span></h2>
+    <div class="grid"><div class="card" style="--c:#7e22ce">
+    <div class="head">Workspaces <small>(workspaces)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> course_id</span><span class="k"><b>FK</b> assignment_id</span><span class="k"><b>FK</b> created_by</span><span class="k"><b>FK</b> parent_workspace_id</span></div><div class="rest"><span>name<i>:text</i></span>, <span>description<i>:text</i></span>, <span>avatar_url<i>:text</i></span>, <span>workspace_type<i>:enum</i></span>, <span>jitsi_room_code<i>:text</i></span>, <span>is_archived<i>:bool</i></span>, <span>is_approval_required<i>:bool</i></span>, <span>max_subgroup_size<i>:int</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#7e22ce">
+    <div class="head">Workspace_Members <small>(workspace_members)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> workspace_id</span><span class="k"><b>FK</b> user_id</span></div><div class="rest"><span>role<i>:enum</i></span>, <span>nickname<i>:text</i></span>, <span>contribution_points<i>:float</i></span>, <span>contribution_percentage<i>:float</i></span>, <span>is_pinned<i>:bool</i></span>, <span>is_muted<i>:bool</i></span>, <span>status<i>:enum</i></span>, <span>joined_at<i>:timestamp</i></span>, <span>last_active_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#7e22ce">
+    <div class="head">Workspace_Channels <small>(workspace_channels)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> workspace_id</span></div><div class="rest"><span>name<i>:text</i></span>, <span>description<i>:text</i></span>, <span>type<i>:enum</i></span>, <span>is_default<i>:bool</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#7e22ce">
+    <div class="head">Workspace_Canvas <small>(workspace_canvas)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK UK</b> workspace_id</span></div><div class="rest"><span>title<i>:text</i></span>, <span>canvas_data<i>:jsonb</i></span>, <span>thumbnail_url<i>:text</i></span>, <span>last_modified_by<i>:text</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#7e22ce">
+    <div class="head">Shared_Notes <small>(shared_notes)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> workspace_id</span><span class="k"><b>FK</b> author_id</span></div><div class="rest"><span>title<i>:text</i></span>, <span>content<i>:text</i></span>, <span>content_state<i>:jsonb</i></span>, <span>doc_url<i>:text</i></span>, <span>doc_type<i>:text</i></span>, <span>is_locked<i>:bool</i></span>, <span>last_edited_by<i>:text</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#7e22ce">
+    <div class="head">Shared_Note_Links <small>(shared_note_links)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> note_id</span><span class="k"><b>FK</b> added_by</span></div><div class="rest"><span>title<i>:text</i></span>, <span>doc_url<i>:text</i></span>, <span>doc_type<i>:text</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#7e22ce">
+    <div class="head">Workspace_Tasks <small>(workspace_tasks)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> workspace_id</span><span class="k"><b>FK</b> assignee_id</span><span class="k"><b>FK</b> created_by</span></div><div class="rest"><span>title<i>:text</i></span>, <span>description<i>:text</i></span>, <span>status<i>:enum</i></span>, <span>priority<i>:enum</i></span>, <span>due_date<i>:timestamp</i></span>, <span>order_index<i>:int</i></span>, <span>completed_at<i>:timestamp</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#7e22ce">
+    <div class="head">Direct_Conversations <small>(direct_conversations)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> workspace_id</span><span class="k"><b>FK</b> created_by</span></div><div class="rest"><span>type<i>:enum</i></span>, <span>title<i>:text</i></span>, <span>avatar_url<i>:text</i></span>, <span>is_approval_required<i>:bool</i></span>, <span>last_message_id<i>:text</i></span>, <span>last_activity_at<i>:timestamp</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#7e22ce">
+    <div class="head">Direct_Conversation_Members <small>(direct_conversation_members)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> conversation_id</span><span class="k"><b>FK</b> user_id</span></div><div class="rest"><span>role<i>:enum</i></span>, <span>status<i>:enum</i></span>, <span>nickname<i>:text</i></span>, <span>is_pinned<i>:bool</i></span>, <span>is_hidden<i>:bool</i></span>, <span>deleted_before_at<i>:timestamp</i></span>, <span>is_muted<i>:bool</i></span>, <span>mute_until<i>:timestamp</i></span>, <span>last_read_at<i>:timestamp</i></span>, <span>joined_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#7e22ce">
+    <div class="head">Chat_Messages <small>(chat_messages)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> workspace_id</span><span class="k"><b>FK</b> channel_id</span><span class="k"><b>FK</b> conversation_id</span><span class="k"><b>FK</b> user_id</span><span class="k"><b>FK</b> reply_to_id</span></div><div class="rest"><span>message<i>:text</i></span>, <span>type<i>:enum</i></span>, <span>file_url<i>:text</i></span>, <span>file_name<i>:text</i></span>, <span>file_size<i>:int</i></span>, <span>mime_type<i>:text</i></span>, <span>is_pinned<i>:bool</i></span>, <span>pinned_at<i>:timestamp</i></span>, <span>pinned_by<i>:text</i></span>, <span>reactions<i>:jsonb</i></span>, <span>is_deleted<i>:bool</i></span>, <span>deleted_for_ids<i>:text[]</i></span>, <span>sent_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#7e22ce">
+    <div class="head">Polls <small>(polls)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> workspace_id</span><span class="k"><b>FK</b> conversation_id</span><span class="k"><b>FK</b> created_by</span></div><div class="rest"><span>question<i>:text</i></span>, <span>is_anonymous<i>:bool</i></span>, <span>is_multiple_choice<i>:bool</i></span>, <span>is_closed<i>:bool</i></span>, <span>expires_at<i>:timestamp</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#7e22ce">
+    <div class="head">Poll_Options <small>(poll_options)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> poll_id</span></div><div class="rest"><span>option_text<i>:text</i></span></div></div>
+  </div><div class="card" style="--c:#7e22ce">
+    <div class="head">Poll_Votes <small>(poll_votes)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> option_id</span><span class="k"><b>FK</b> user_id</span></div><div class="rest"><span>voted_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#7e22ce">
+    <div class="head">Virtual_Classes <small>(virtual_classes)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> course_id</span><span class="k"><b>FK</b> instructor_id</span></div><div class="rest"><span>title<i>:text</i></span>, <span>meeting_room_id<i>:text</i></span>, <span>start_time<i>:timestamp</i></span>, <span>end_time<i>:timestamp</i></span>, <span>status<i>:enum</i></span></div></div>
+  </div><div class="card" style="--c:#7e22ce">
+    <div class="head">Attendance_Logs <small>(attendance_logs)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> class_id</span><span class="k"><b>FK</b> event_id</span><span class="k"><b>FK</b> user_id</span></div><div class="rest"><span>joined_at<i>:timestamp</i></span>, <span>left_at<i>:timestamp</i></span>, <span>duration_minutes<i>:int</i></span></div></div>
+  </div></div>
+  </section><section style="--c:#0f766e">
+    <h2>5. PHÂN TÍCH DỮ LIỆU HỌC TẬP &amp; DỰ BÁO NGUY CƠ <span>(5 bảng)</span></h2>
+    <div class="grid"><div class="card" style="--c:#0f766e">
+    <div class="head">Activity_Logs <small>(activity_logs)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>UK</b> event_id</span><span class="k"><b>FK</b> user_id</span></div><div class="rest"><span>course_id<i>:text</i></span>, <span>actor_role<i>:text</i></span>, <span>source<i>:text</i></span>, <span>event_type<i>:text</i></span>, <span>entity_type<i>:text</i></span>, <span>entity_id<i>:text</i></span>, <span>metadata<i>:jsonb</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#0f766e">
+    <div class="head">Learning_Daily_Stats <small>(learning_daily_stats)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> user_id</span><span class="k"><b>FK</b> course_id</span></div><div class="rest"><span>date<i>:timestamp</i></span>, <span>events<i>:int</i></span>, <span>active_minutes<i>:int</i></span>, <span>video_seconds<i>:int</i></span>, <span>lesson_views<i>:int</i></span>, <span>lessons_completed<i>:int</i></span>, <span>materials_opened<i>:int</i></span>, <span>quiz_starts<i>:int</i></span>, <span>quiz_submits<i>:int</i></span>, <span>assignment_submits<i>:int</i></span>, <span>collab_actions<i>:int</i></span>, <span>ai_questions<i>:int</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#0f766e">
+    <div class="head">Student_Course_Metrics <small>(student_course_metrics)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> user_id</span><span class="k"><b>FK</b> course_id</span></div><div class="rest"><span>engagement_score<i>:float</i></span>, <span>engagement_level<i>:text</i></span>, <span>engagement_breakdown<i>:jsonb</i></span>, <span>progress_percentage<i>:float</i></span>, <span>expected_progress<i>:float</i></span>, <span>avg_score<i>:float</i></span>, <span>visible_avg_score<i>:float</i></span>, <span>on_time_rate<i>:float</i></span>, <span>submitted_count<i>:int</i></span>, <span>due_count<i>:int</i></span>, <span>active_days_14d<i>:int</i></span>, <span>active_minutes_14d<i>:int</i></span>, <span>last_active_at<i>:timestamp</i></span>, <span>dropout_risk<i>:float</i></span>, <span>performance_risk<i>:float</i></span>, <span>risk_level<i>:enum</i></span>, <span>risk_factors<i>:jsonb</i></span>, <span>risk_model_version<i>:text</i></span>, <span>risk_updated_at<i>:timestamp</i></span>, <span>risk_below_count<i>:int</i></span>, <span>risk_alerted_level<i>:enum</i></span>, <span>risk_alerted_at<i>:timestamp</i></span>, <span>projected_completion<i>:float</i></span>, <span>computed_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#0f766e">
+    <div class="head">AI_Analytics_Predictions <small>(ai_analytics_predictions)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> user_id</span><span class="k"><b>FK</b> course_id</span></div><div class="rest"><span>dropout_risk_score<i>:float</i></span>, <span>performance_risk_score<i>:float</i></span>, <span>predicted_performance<i>:float</i></span>, <span>engagement_score<i>:float</i></span>, <span>risk_level<i>:enum</i></span>, <span>model_version<i>:text</i></span>, <span>cutoff_day<i>:int</i></span>, <span>features<i>:jsonb</i></span>, <span>top_factors<i>:jsonb</i></span>, <span>computed_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#0f766e">
+    <div class="head">Risk_Interventions <small>(risk_interventions)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> course_id</span><span class="k"><b>FK</b> student_id</span><span class="k"><b>FK</b> instructor_id</span><span class="k"><b>FK</b> prediction_id</span></div><div class="rest"><span>action<i>:text</i></span>, <span>note<i>:text</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div></div>
+  </section><section style="--c:#b91c1c">
+    <h2>6. AI TUTOR (RAG), HỌC THÍCH ỨNG, SINH HỌC LIỆU &amp; FLASHCARD <span>(10 bảng)</span></h2>
+    <div class="grid"><div class="card" style="--c:#b91c1c">
+    <div class="head">Vector_Store_Chunks <small>(vector_store_chunks)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> material_id</span></div><div class="rest"><span>lesson_id<i>:text</i></span>, <span>course_id<i>:text</i></span>, <span>source_type<i>:text</i></span>, <span>qdrant_point_id<i>:text</i></span>, <span>content_chunk<i>:text</i></span>, <span>chunk_index<i>:int</i></span>, <span>page<i>:int</i></span>, <span>embedding_model<i>:text</i></span>, <span>metadata<i>:jsonb</i></span></div></div>
+  </div><div class="card" style="--c:#b91c1c">
+    <div class="head">AI_Tutor_Conversations <small>(ai_tutor_conversations)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> user_id</span><span class="k"><b>FK</b> course_id</span><span class="k"><b>FK</b> lesson_id</span></div><div class="rest"><span>title<i>:text</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#b91c1c">
+    <div class="head">AI_Tutor_Messages <small>(ai_tutor_messages)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> conversation_id</span></div><div class="rest"><span>sender<i>:enum</i></span>, <span>message<i>:text</i></span>, <span>retrieved_sources<i>:jsonb</i></span>, <span>mode<i>:text</i></span>, <span>status<i>:text</i></span>, <span>model<i>:text</i></span>, <span>latency_ms<i>:int</i></span>, <span>feedback<i>:int</i></span>, <span>feedback_comment<i>:text</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#b91c1c">
+    <div class="head">Lesson_Topics <small>(lesson_topics)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK FK</b> lesson_id</span><span class="k"><b>PK FK</b> topic_id</span></div><div class="rest"><span>created_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#b91c1c">
+    <div class="head">Student_Topic_Mastery <small>(student_topic_mastery)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> user_id</span><span class="k"><b>FK</b> course_id</span><span class="k"><b>FK</b> topic_id</span><span class="k"><b>FK</b> lesson_id</span></div><div class="rest"><span>unit_key<i>:text</i></span>, <span>mastery<i>:float</i></span>, <span>correct_weight<i>:float</i></span>, <span>total_weight<i>:float</i></span>, <span>evidence_count<i>:int</i></span>, <span>last_evidence_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#b91c1c">
+    <div class="head">Adaptive_Learning_Paths <small>(adaptive_learning_paths)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> user_id</span><span class="k"><b>FK</b> course_id</span><span class="k"><b>FK</b> recommended_lesson_id</span></div><div class="rest"><span>item_type<i>:text</i></span>, <span>item_id<i>:text</i></span>, <span>reason_code<i>:text</i></span>, <span>confidence_score<i>:float</i></span>, <span>reasoning<i>:text</i></span>, <span>payload<i>:jsonb</i></span>, <span>status<i>:enum</i></span>, <span>expires_at<i>:timestamp</i></span>, <span>accepted_at<i>:timestamp</i></span>, <span>completed_at<i>:timestamp</i></span>, <span>skipped_at<i>:timestamp</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#b91c1c">
+    <div class="head">AI_Generated_Contents <small>(ai_generated_contents)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> course_id</span><span class="k"><b>FK</b> lesson_id</span><span class="k"><b>FK</b> quiz_id</span><span class="k"><b>FK</b> requested_by</span><span class="k"><b>FK</b> approved_by</span></div><div class="rest"><span>kind<i>:text</i></span>, <span>status<i>:text</i></span>, <span>source_hash<i>:text</i></span>, <span>params<i>:jsonb</i></span>, <span>content<i>:jsonb</i></span>, <span>progress<i>:int</i></span>, <span>model<i>:text</i></span>, <span>approved_at<i>:timestamp</i></span>, <span>error<i>:text</i></span>, <span>created_at<i>:timestamp</i></span>, <span>updated_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#b91c1c">
+    <div class="head">Practice_Sessions <small>(practice_sessions)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> user_id</span><span class="k"><b>FK</b> course_id</span><span class="k"><b>FK</b> topic_id</span><span class="k"><b>FK</b> lesson_id</span></div><div class="rest"><span>source<i>:text</i></span>, <span>questions<i>:jsonb</i></span>, <span>answers<i>:jsonb</i></span>, <span>reports<i>:jsonb</i></span>, <span>score<i>:float</i></span>, <span>correct_count<i>:int</i></span>, <span>status<i>:text</i></span>, <span>created_at<i>:timestamp</i></span>, <span>completed_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#b91c1c">
+    <div class="head">AI_Usage_Logs <small>(ai_usage_logs)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> user_id</span><span class="k"><b>FK</b> course_id</span></div><div class="rest"><span>feature<i>:text</i></span>, <span>provider<i>:text</i></span>, <span>model<i>:text</i></span>, <span>status<i>:text</i></span>, <span>prompt_tokens<i>:int</i></span>, <span>completion_tokens<i>:int</i></span>, <span>latency_ms<i>:int</i></span>, <span>error<i>:text</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div><div class="card" style="--c:#b91c1c">
+    <div class="head">Flashcards <small>(flashcards)</small></div>
+    <div class="body"><div class="keys"><span class="k"><b>PK</b> id</span><span class="k"><b>FK</b> user_id</span><span class="k"><b>FK</b> lesson_id</span><span class="k"><b>FK</b> source_content_id</span></div><div class="rest"><span>course_id<i>:text</i></span>, <span>front_side<i>:text</i></span>, <span>back_side<i>:text</i></span>, <span>repetition_interval<i>:int</i></span>, <span>ease_factor<i>:float</i></span>, <span>repetitions<i>:int</i></span>, <span>lapses<i>:int</i></span>, <span>next_review_at<i>:timestamp</i></span>, <span>last_reviewed_at<i>:timestamp</i></span>, <span>is_ai_generated<i>:bool</i></span>, <span>source_card_key<i>:text</i></span>, <span>created_at<i>:timestamp</i></span></div></div>
+  </div></div>
+  </section></main>
+  <script>document.body.setAttribute('data-height', String(Math.ceil(document.querySelector('main').getBoundingClientRect().bottom + 6)));</script>
+</body></html>
