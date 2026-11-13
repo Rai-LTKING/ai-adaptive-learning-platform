@@ -18,9 +18,9 @@ jobs:
     timeout-minutes: 30
     env:
       # Không có .env trong CI: các service đọc biến môi trường trực tiếp. Giá trị giả, chỉ dùng cho test.
-      JWT_SECRET: ci_jwt_access_secret_at_least_32_characters_long
-      JWT_REFRESH_SECRET: ci_jwt_refresh_secret_at_least_32_characters_long
-      INTERNAL_SERVICE_TOKEN: ci_internal_service_token
+      JWT_SECRET: jwt-access-${{ github.run_id }}-ci-only-padding-to-32-chars
+      JWT_REFRESH_SECRET: jwt-refresh-${{ github.run_id }}-ci-only-padding-to-32-chars
+      INTERNAL_SERVICE_TOKEN: internal-${{ github.run_id }}
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v7
@@ -75,7 +75,8 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
+          # Mật khẩu sinh theo từng lần chạy: container chỉ tồn tại trong job này.
+          POSTGRES_PASSWORD: pg-${{ github.run_id }}
           # Tên phải kết thúc bằng _test: routes.integration.test.ts bỏ qua mọi test với database khác.
           POSTGRES_DB: lms_db_test
         ports:
@@ -96,6 +97,9 @@ jobs:
           --health-retries 20
       rabbitmq:
         image: rabbitmq:3-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: ci
+          RABBITMQ_DEFAULT_PASS: mq-${{ github.run_id }}
         ports:
           - 5672:5672
         options: >-
@@ -105,26 +109,26 @@ jobs:
           --health-retries 12
     env:
       NODE_ENV: test
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/lms_db_test?schema=public
+      DATABASE_URL: postgresql://postgres:pg-${{ github.run_id }}@localhost:5432/lms_db_test?schema=public
       REDIS_URL: redis://localhost:6379/1
       COLLAB_SYNC_REDIS_URL: redis://localhost:6379/1
-      RABBITMQ_URL: amqp://guest:guest@localhost:5672
+      RABBITMQ_URL: amqp://ci:mq-${{ github.run_id }}@localhost:5672
       # Secret giả, chỉ dùng trong CI.
-      JWT_SECRET: ci_jwt_access_secret_at_least_32_characters_long
-      JWT_REFRESH_SECRET: ci_jwt_refresh_secret_at_least_32_characters_long
+      JWT_SECRET: jwt-access-${{ github.run_id }}-ci-only-padding-to-32-chars
+      JWT_REFRESH_SECRET: jwt-refresh-${{ github.run_id }}-ci-only-padding-to-32-chars
       JWT_EXPIRES_IN: 1d
       JWT_REFRESH_EXPIRES_IN: 7d
-      INTERNAL_SERVICE_TOKEN: ci_internal_service_token
-      ADMIN_SECRET_KEY: ci_admin_secret_key
+      INTERNAL_SERVICE_TOKEN: internal-${{ github.run_id }}
+      ADMIN_SECRET_KEY: admin-${{ github.run_id }}
       SMTP_HOST: localhost
       SMTP_PORT: '1025'
       SMTP_SECURE: 'false'
       SMTP_USER: ci@example.com
-      SMTP_PASS: ci_smtp_password
+      SMTP_PASS: smtp-${{ github.run_id }}
       SMTP_FROM: CI <ci@example.com>
       CLOUDINARY_CLOUD_NAME: ci-cloud
-      CLOUDINARY_API_KEY: ci_api_key
-      CLOUDINARY_API_SECRET: ci_api_secret
+      CLOUDINARY_API_KEY: key-${{ github.run_id }}
+      CLOUDINARY_API_SECRET: cloudinary-${{ github.run_id }}
       CLOUDINARY_FOLDER: khoaluanlms-ci
     steps:
       - uses: actions/checkout@v7
@@ -163,9 +167,9 @@ jobs:
     env:
       # Settings (app/config.py) bắt buộc có DATABASE_URL và JWT_SECRET; CI không có .env nên đặt giá trị giả.
       # Test dùng stub cho LLM, Qdrant, Postgres, Redis, RabbitMQ: không cần service container nào.
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/lms_db_test
-      JWT_SECRET: ci_jwt_access_secret_at_least_32_characters_long
-      INTERNAL_SERVICE_TOKEN: ci_internal_service_token
+      DATABASE_URL: postgresql://ci@localhost:5432/lms_db_test
+      JWT_SECRET: jwt-access-${{ github.run_id }}-ci-only-padding-to-32-chars
+      INTERNAL_SERVICE_TOKEN: internal-${{ github.run_id }}
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '1'
     steps:
