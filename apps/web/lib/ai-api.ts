@@ -25,13 +25,18 @@ export function getAiBaseUrl(): string {
   return getCustomAiBaseUrl() || DEFAULT_AI_BASE_URL;
 }
 
-/** Lưu hoặc xóa URL máy chủ ai-service tùy chỉnh trên trình duyệt (không cần build lại frontend). */
+/** Lưu hoặc xóa URL máy chủ ai-service tùy chỉnh trên trình duyệt (và đồng bộ sang API Gateway nếu có). */
 export function setCustomAiBaseUrl(url: string | null | undefined): string {
   if (typeof window === 'undefined') return DEFAULT_AI_BASE_URL;
   const normalized = normalizeAiBaseUrl(url);
   try {
     if (normalized && normalized !== DEFAULT_AI_BASE_URL) {
       window.localStorage.setItem(CUSTOM_AI_URL_STORAGE_KEY, normalized);
+      void authorizedFetch(`${GATEWAY_BASE_URL}/api/gateway/upstreams/ai`, {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify({ url: normalized }),
+      }).catch(() => {});
     } else {
       window.localStorage.removeItem(CUSTOM_AI_URL_STORAGE_KEY);
     }

@@ -58,3 +58,18 @@ test('Least-Active tie-breaker prefers idle instance over busy instance', () => 
   assert.equal(lb.getPool('lms')[0].lastLatencyMs, 18);
 });
 
+test('setPool dynamically replaces upstream instances and strips /api/ai suffixes', () => {
+  const lb = new LoadBalancer({
+    lms: ['http://127.0.0.1:4000'],
+    collab: ['http://127.0.0.1:5002'],
+    analytics: ['http://127.0.0.1:5003'],
+    ai: ['http://127.0.0.1:8000'],
+  });
+
+  const pool = lb.setPool('ai', ['https://ai-backup.onrender.com/api/ai/', 'https://ai-2.trycloudflare.com/']);
+  assert.equal(pool.length, 2);
+  assert.equal(pool[0].url, 'https://ai-backup.onrender.com');
+  assert.equal(pool[1].url, 'https://ai-2.trycloudflare.com');
+  assert.equal(lb.selectTarget('ai').url, 'https://ai-backup.onrender.com');
+});
+

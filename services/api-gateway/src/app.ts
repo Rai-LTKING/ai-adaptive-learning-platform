@@ -68,6 +68,44 @@ export function createGatewayServer(options: CreateGatewayOptions = {}) {
     });
   });
 
+  // 1b. Admin cập nhật nóng danh sách upstream của một microservice (vd: đổi máy chủ ai-service khi failover)
+  app.put('/api/gateway/upstreams/:service', express.json({ limit: '64kb' }), (req: GatewayRequest, res: Response) => {
+    if (req.gatewayIdentity?.role !== 'ADMIN') {
+      return res.status(403).json({
+        success: false,
+        code: 'FORBIDDEN',
+        message: 'Chỉ Quản trị viên mới được phép cập nhật địa chỉ upstream trên API Gateway.',
+      });
+    }
+    const service = req.params.service as ServiceId;
+    if (!['lms', 'collab', 'analytics', 'ai'].includes(service)) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_SERVICE',
+        message: 'Tên dịch vụ không hợp lệ.',
+      });
+    }
+    const rawUrls = Array.isArray(req.body?.urls)
+      ? (req.body.urls as string[])
+      : typeof req.body?.url === 'string'
+        ? [req.body.url]
+        : [];
+    try {
+      const pool = lb.setPool(service, rawUrls);
+      return res.json({
+        success: true,
+        message: `Đã cập nhật nóng upstream cho dịch vụ "${service}".`,
+        data: { service, pool, upstreams: lb.snapshot() },
+      });
+    } catch (err: any) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_UPSTREAM_URLS',
+        message: err?.message || 'Danh sách URL upstream không hợp lệ.',
+      });
+    }
+  });
+
   // 2. Endpoint gom sức khỏe của cả 4 microservice phía sau Gateway
   app.get('/api/health/services', async (_req: Request, res: Response) => {
     const services: ServiceId[] = ['lms', 'collab', 'analytics', 'ai'];

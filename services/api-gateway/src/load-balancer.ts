@@ -145,6 +145,35 @@ export class LoadBalancer {
     });
   }
 
+  /** Cập nhật nóng danh sách upstream của một microservice khi đang chạy (dành cho Admin failover). */
+  setPool(service: ServiceId, urls: string[]): UpstreamInstance[] {
+    const cleaned = Array.from(
+      new Set(
+        urls
+          .map((u) => (u ?? '').trim().replace(/\/+$/, '').replace(/\/api\/ai$/, '').replace(/\/api$/, ''))
+          .filter((u) => /^https?:\/\/.+/i.test(u)),
+      ),
+    );
+    if (cleaned.length === 0) {
+      throw new Error(`Danh sách upstream cho dịch vụ "${service}" không hợp lệ.`);
+    }
+    this.pools.set(
+      service,
+      cleaned.map((url) => ({
+        url,
+        healthy: true,
+        consecutiveFailures: 0,
+        lastFailureAt: null,
+        activeRequests: 0,
+        totalRequests: 0,
+        totalFailures: 0,
+        lastLatencyMs: null,
+      })),
+    );
+    this.cursors.set(service, 0);
+    return this.getPool(service);
+  }
+
   snapshot(): Record<ServiceId, UpstreamInstance[]> {
     return {
       lms: this.getPool('lms'),
