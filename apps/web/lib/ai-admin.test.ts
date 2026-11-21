@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compactNumber, featureLabel, percent, pivotDaily } from './ai-admin.ts';
+import { QUICK_PROVIDER_TEMPLATES, compactNumber, featureLabel, normalizeAiBaseUrl, percent, pivotDaily } from './ai-admin.ts';
 
 test('pivot fills missing days and stacks features per day', () => {
   const today = new Date('2026-10-20T03:00:00Z'); // 10:00 giờ VN ngày 20/10
@@ -24,4 +24,13 @@ test('formatting helpers', () => {
   assert.equal(percent(0.1234), '12.3%');
   assert.equal(percent(null), '—');
   assert.equal(compactNumber(15300), '15.3k');
+});
+
+test('normalizeAiBaseUrl appends /api/ai to bare origins and preserves existing /api/ai', () => {
+  assert.equal(normalizeAiBaseUrl(''), '');
+  assert.equal(normalizeAiBaseUrl('http://localhost:8000'), 'http://localhost:8000/api/ai');
+  assert.equal(normalizeAiBaseUrl('https://ai-backup.onrender.com/'), 'https://ai-backup.onrender.com/api/ai');
+  assert.equal(normalizeAiBaseUrl('https://gateway.example.com/api'), 'https://gateway.example.com/api/ai');
+  assert.equal(normalizeAiBaseUrl('https://gateway.example.com/api/ai/'), 'https://gateway.example.com/api/ai');
+  assert.ok(QUICK_PROVIDER_TEMPLATES.length >= 4);
 });

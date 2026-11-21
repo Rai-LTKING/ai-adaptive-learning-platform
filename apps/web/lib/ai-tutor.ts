@@ -1,6 +1,6 @@
 import { ApiError } from './api';
 import { authorizedFetch } from './session';
-import { AI_BASE_URL, authHeaders, fetchAi, handleSessionExpiry } from './ai-api';
+import { authHeaders, fetchAi, getAiBaseUrl, handleSessionExpiry } from './ai-api';
 import { createSseParser, type SseEvent, type TutorConversation, type TutorMessage, type TutorStatus } from './ai-tutor-state';
 
 export * from './ai-tutor-state';
@@ -29,7 +29,7 @@ export async function streamTutorAnswer(
 ): Promise<void> {
   let res: Response;
   try {
-    res = await authorizedFetch(`${AI_BASE_URL}/tutor/conversations/${conversationId}/messages`, {
+    res = await authorizedFetch(`${getAiBaseUrl()}/tutor/conversations/${conversationId}/messages`, {
       method: 'POST',
       headers: authHeaders({ Accept: 'text/event-stream' }),
       body: JSON.stringify(body),

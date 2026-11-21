@@ -5,7 +5,8 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { Bot, Loader2, RefreshCw, Save, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { fetchApi } from '../../lib/api';
 import { fetchAi } from '../../lib/ai-api';
-import { compactNumber, featureLabel, percent, pivotDaily, type AiDailyRow } from '../../lib/ai-admin';
+import { compactNumber, featureLabel, percent, pivotDaily, type AiDailyRow, type AiLlmConfig } from '../../lib/ai-admin';
+import AiServerConfigPanel from './AiServerConfigPanel';
 
 interface FeatureRow {
   feature: string;
@@ -38,6 +39,7 @@ interface Stats {
   generation: Array<{ kind: string; status: string; n: number }>;
   courses: CourseRow[];
   limits: { tutor_daily_limit: number; generate_daily_limit: number };
+  llm?: AiLlmConfig;
 }
 
 const COLORS = ['#7c3aed', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#6366f1', '#14b8a6', '#ec4899'];
@@ -100,8 +102,29 @@ export default function AiUsageDashboard() {
     }
   };
 
-  if (loading && !stats) return <p className="text-sm text-slate-500 py-10 text-center"><Loader2 className="w-4 h-4 animate-spin inline mr-1" /> Đang tải thống kê AI...</p>;
-  if (error && !stats) return <p className="text-sm text-rose-600 py-10 text-center">{error}</p>;
+  if (loading && !stats) {
+    return (
+      <div className="space-y-6">
+        <AiServerConfigPanel onConfigChanged={() => void load()} />
+        <p className="text-sm text-slate-500 py-10 text-center">
+          <Loader2 className="w-4 h-4 animate-spin inline mr-1" /> Đang tải thống kê AI...
+        </p>
+      </div>
+    );
+  }
+  if (error && !stats) {
+    return (
+      <div className="space-y-6">
+        <AiServerConfigPanel onConfigChanged={() => void load()} />
+        <div className="bg-rose-50 border border-rose-200 rounded-3xl p-5 text-center space-y-2">
+          <p className="text-sm font-bold text-rose-700">{error}</p>
+          <p className="text-xs text-rose-600">
+            Bạn có thể đổi sang địa chỉ AI Server dự phòng ở bảng trên rồi bấm <strong>Đổi sang AI Server này</strong> để kết nối lại ngay.
+          </p>
+        </div>
+      </div>
+    );
+  }
   if (!stats) return null;
 
   const { summary } = stats;
@@ -114,6 +137,8 @@ export default function AiUsageDashboard() {
 
   return (
     <div className="space-y-6">
+      <AiServerConfigPanel initialLlm={stats.llm} onConfigChanged={() => void load()} />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2"><Bot className="w-5 h-5 text-violet-600" /> Thống kê AI</h2>
         <div className="flex items-center gap-2">
