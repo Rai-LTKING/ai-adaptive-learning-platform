@@ -35,6 +35,19 @@ def split_list(value: str) -> list[str]:
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
+def normalize_openai_base_url(url: str) -> str:
+    """Chuẩn hóa base_url OpenAI-compatible: tự thêm /v1 nếu chỉ nhập origin gốc (vd. https://gcli.ggchan.dev)."""
+    cleaned = (url or "").strip()
+    if not cleaned:
+        return ""
+    parts = urlsplit(cleaned)
+    if parts.scheme in {"http", "https"} and parts.netloc and parts.path.rstrip("/") == "":
+        return urlunsplit((parts.scheme, parts.netloc, "/v1", parts.query, parts.fragment))
+    if cleaned.endswith("/openai/"):
+        return cleaned
+    return cleaned.rstrip("/")
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=tuple(str(path) for path in ENV_FILES),

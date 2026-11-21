@@ -21,7 +21,7 @@ from typing import Any
 
 from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI
 
-from ..config import LLMRole, Settings, env_signature
+from ..config import LLMRole, Settings, env_signature, normalize_openai_base_url
 
 log = logging.getLogger(__name__)
 
@@ -119,16 +119,18 @@ def is_retryable(exc: Exception) -> bool:
 
 class LLMClient:
     def __init__(self, settings: Settings | None = None, providers: list[Provider] | None = None) -> None:
-        self.settings = settings or Settings()  # type: ignore[call-arg]
+        self.settings = settings or effective_settings()
         if providers is not None:
             self.providers = providers
             return
         s = self.settings
         self.providers = []
-        if s.proxy_api_key:
-            self.providers.append(Provider("proxy", AsyncOpenAI(base_url=s.llm_base_url, api_key=s.proxy_api_key, timeout=s.llm_timeout_seconds, max_retries=0)))
-        if s.gemini_api_key:
-            self.providers.append(Provider("gemini", AsyncOpenAI(base_url=s.gemini_base_url, api_key=s.gemini_api_key, timeout=s.llm_timeout_seconds, max_retries=0)))
+        proxy_url = normalize_openai_base_url(s.llm_base_url)
+        gemini_url = normalize_openai_base_url(s.gemini_base_url)
+        if s.proxy_api_key and proxy_url:
+            self.providers.append(Provider("proxy", AsyncOpenAI(base_url=proxy_url, api_key=s.proxy_api_key, timeout=s.llm_timeout_seconds, max_retries=0)))
+        if s.gemini_api_key and gemini_url:
+            self.providers.append(Provider("gemini", AsyncOpenAI(base_url=gemini_url, api_key=s.gemini_api_key, timeout=s.llm_timeout_seconds, max_retries=0)))
 
     @property
     def configured(self) -> bool:
@@ -141,6 +143,11 @@ class LLMClient:
             "providers": [{"name": p.name, "available": p.available()} for p in self.providers],
             "models": {"chat": s.models_for("chat"), "fast": s.models_for("fast")},
             "reasoning": {"chat": s.reasoning_for("chat"), "fast": s.reasoning_for("fast")},
+            "base_urls": {
+                "proxy": normalize_openai_base_url(s.llm_base_url),
+                "gemini": normalize_openai_base_url(s.gemini_base_url),
+            },
+            "timeout_seconds": s.llm_timeout_seconds,
         }
 
     async def chat(
@@ -302,10 +309,60 @@ class LLMClient:
 
 _client: LLMClient | None = None
 _signature: tuple | None = None
+_runtime_overrides: dict[str, Any] = {}
+_override_env_signature: tuple | None = None
+
+LLM_OVERRIDE_FIELDS = (
+    "llm_base_url",
+    "proxy_api_key",
+    "gemini_base_url",
+    "gemini_api_key",
+    "llm_model_chat",
+    "llm_model_fast",
+    "llm_model_fallbacks",
+    "llm_reasoning_chat",
+    "llm_reasoning_fast",
+    "llm_timeout_seconds",
+)
+
+
+def get_runtime_overrides() -> dict[str, Any]:
+    return dict(_runtime_overrides)
+
+
+def set_runtime_overrides(overrides: dict[str, Any] | None) -> None:
+    """Áp dụng cấu hình LLM động từ Admin (và làm mới client ngay lập tức)."""
+    global _client, _signature, _runtime_overrides, _override_env_signature
+    cleaned: dict[str, Any] = {}
+    if overrides:
+        for key in LLM_OVERRIDE_FIELDS:
+            if key in overrides and overrides[key] is not None:
+                cleaned[key] = overrides[key]
+    _runtime_overrides = cleaned
+    _override_env_signature = env_signature()
+    _client = None
+    _signature = None
+
+
+def effective_settings(base: Settings | None = None, overrides: dict[str, Any] | None = None) -> Settings:
+    """Tạo đối tượng Settings đã gộp cấu hình động từ Admin (hoặc bản nháp khi test)."""
+    s = base or Settings()  # type: ignore[call-arg]
+    active = overrides if overrides is not None else _runtime_overrides
+    if not active:
+        return s
+    updates: dict[str, Any] = {}
+    for key in LLM_OVERRIDE_FIELDS:
+        if key not in active or active[key] is None:
+            continue
+        val = active[key]
+        if key in {"llm_base_url", "gemini_base_url"} and isinstance(val, str):
+            val = normalize_openai_base_url(val)
+        updates[key] = val
+    return s.model_copy(update=updates)
 
 
 def llm() -> LLMClient:
-    """Client dùng chung; tự tạo lại khi file .env thay đổi (đổi model / key không cần restart)."""
+    """Client dùng chung; tự tạo lại khi file .env thay đổi hoặc Admin cập nhật cấu hình trên giao diện."""
     global _client, _signature
     signature = env_signature()
     if _client is None or signature != _signature:

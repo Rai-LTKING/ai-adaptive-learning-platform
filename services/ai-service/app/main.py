@@ -30,6 +30,7 @@ from .consumers.content_consumer import run_content_consumer
 from .generation import kinds as _generation_kinds  # noqa: F401 - đăng ký các loại nội dung AI
 from .flashcards.service import run_reminder_loop
 from .routes import adaptive, admin, flashcards, generate, internal, practice, risk, search, tutor
+from .system_settings import load_llm_config
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 log = logging.getLogger("ai-service")
@@ -54,6 +55,10 @@ async def _warm_up_models() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    try:
+        await load_llm_config(force_db=True)
+    except Exception:  # noqa: BLE001
+        log.warning("Không nạp được cấu hình LLM từ DB khi khởi động, dùng cấu hình .env")
     background: list[asyncio.Task[Any]] = [
         asyncio.create_task(_warm_up_models()),
         asyncio.create_task(run_content_consumer()),
