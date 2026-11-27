@@ -87,15 +87,15 @@ Bấm **+ Create** tạo lần lượt 3 card:
 > RabbitMQ chỉ đọc user/password lúc ổ đĩa Volume còn trống; nếu sửa sau sẽ bị lỗi `403 ACCESS_REFUSED`. Cứ giữ nguyên tài khoản Template tự sinh và dùng biến `${{RabbitMQ.RABBITMQ_PRIVATE_URL}}`.
 
 ### 2.2. Tạo Shared Variables (CHỈ chứa biến tĩnh!)
-Vào **Project Settings** ➔ **Shared Variables**, thêm **đúng 6 biến tĩnh** sau:
+Vào **Project Settings** ➔ **Shared Variables** ➔ bấm biểu tượng **RAW Editor (`{}`)** và dán **đúng 6 biến tĩnh** sau *(lưu ý: dán vào **RAW Editor** thì bọc `"..."` để Railway parse chuẩn; còn nếu gõ tay vào ô đơn lẻ từng dòng thì **không** gõ dấu `""`)*:
 
 ```env
-NODE_ENV=production
-JWT_SECRET=<chuỗi 1 ở Bước 0>
-JWT_REFRESH_SECRET=<chuỗi 2 ở Bước 0>
-INTERNAL_SERVICE_TOKEN=<chuỗi 3 ở Bước 0>
-ADMIN_SECRET_KEY=KhoaLuanAdmin@2026
-CORS_ORIGINS=*
+NODE_ENV="production"
+JWT_SECRET="<chuỗi 1 ở Bước 0>"
+JWT_REFRESH_SECRET="<chuỗi 2 ở Bước 0>"
+INTERNAL_SERVICE_TOKEN="<chuỗi 3 ở Bước 0>"
+ADMIN_SECRET_KEY="KhoaLuanAdmin@2026"
+CORS_ORIGINS="*"
 ```
 *(Nếu dùng Cloudinary upload ảnh/tệp hoặc Gmail SMTP gửi OTP, thêm luôn `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` vào đây).*
 
@@ -115,20 +115,20 @@ CORS_ORIGINS=*
    - Bấm **Add Shared Variable** để gắn 6 biến tĩnh ở Bước 2.2.
    - Bấm **RAW Editor** dán thêm các biến sau *(nếu tên card Postgres/Redis/RabbitMQ của bạn khác chữ hoa/thường, gõ `${{` để chọn bằng chuột từ gợi ý của Railway)*:
      ```env
-     PORT=8000
-     DATABASE_URL=${{Postgres.DATABASE_URL}}
-     COLLAB_SYNC_REDIS_URL=${{Redis.REDIS_URL}}
-     RABBITMQ_URL=${{RabbitMQ.RABBITMQ_PRIVATE_URL}}
-     QDRANT_URL=<QDRANT_URL từ Bước 1>
-     QDRANT_API_KEY=<QDRANT_API_KEY từ Bước 1>
-     QDRANT_COLLECTION=lms_chunks_minilm
-     EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
-     RAG_MIN_DENSE=0.45
-     RAG_STRONG_DENSE=0.55
-     LLM_BASE_URL=https://gcli.ggchan.dev/v1
-     PROXY_API_KEY=<key proxy LLM của bạn>
-     LLM_MODEL_CHAT=pg-gemini-3.8-flash
-     LLM_MODEL_FAST=pg-gemini-3.8-flash
+     PORT="8000"
+     DATABASE_URL="${{Postgres.DATABASE_URL}}"
+     COLLAB_SYNC_REDIS_URL="${{Redis.REDIS_URL}}"
+     RABBITMQ_URL="${{RabbitMQ.RABBITMQ_PRIVATE_URL}}"
+     QDRANT_URL="<QDRANT_URL từ Bước 1>"
+     QDRANT_API_KEY="<QDRANT_API_KEY từ Bước 1>"
+     QDRANT_COLLECTION="lms_chunks_minilm"
+     EMBEDDING_MODEL="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+     RAG_MIN_DENSE="0.45"
+     RAG_STRONG_DENSE="0.55"
+     LLM_BASE_URL="https://gcli.ggchan.dev/v1"
+     PROXY_API_KEY="<key proxy LLM của bạn>"
+     LLM_MODEL_CHAT="pg-gemini-3.8-flash"
+     LLM_MODEL_FAST="pg-gemini-3.8-flash"
      ```
    > [!IMPORTANT]
    > Riêng `ai-service` (Python) dùng `COLLAB_SYNC_REDIS_URL=${{Redis.REDIS_URL}}` (**KHÔNG** thêm `?family=0`).
@@ -152,11 +152,11 @@ Tạo lần lượt 4 card bằng **+ Create ➔ GitHub Repo ➔ `ai-adaptive-le
   - Bật **Enable Serverless (App Sleeping)**. *(Không cần Public Domain).*
 - **Variables (thêm vào RAW Editor)**:
   ```env
-  PORT=4000
-  DATABASE_URL=${{Postgres.DATABASE_URL}}
-  REDIS_URL=${{Redis.REDIS_URL}}?family=0
-  COLLAB_SYNC_REDIS_URL=${{Redis.REDIS_URL}}?family=0
-  RABBITMQ_URL=${{RabbitMQ.RABBITMQ_PRIVATE_URL}}
+  PORT="4000"
+  DATABASE_URL="${{Postgres.DATABASE_URL}}"
+  REDIS_URL="${{Redis.REDIS_URL}}?family=0"
+  COLLAB_SYNC_REDIS_URL="${{Redis.REDIS_URL}}?family=0"
+  RABBITMQ_URL="${{RabbitMQ.RABBITMQ_PRIVATE_URL}}"
   ```
 
 ### 4.2. `collab-service`
@@ -166,11 +166,11 @@ Tạo lần lượt 4 card bằng **+ Create ➔ GitHub Repo ➔ `ai-adaptive-le
   - Bật **Enable Serverless (App Sleeping)**. *(Không cần Public Domain).*
 - **Variables (thêm vào RAW Editor)**:
   ```env
-  PORT=5002
-  DATABASE_URL=${{Postgres.DATABASE_URL}}
-  REDIS_URL=${{Redis.REDIS_URL}}?family=0
-  COLLAB_SYNC_REDIS_URL=${{Redis.REDIS_URL}}?family=0
-  RABBITMQ_URL=${{RabbitMQ.RABBITMQ_PRIVATE_URL}}
+  PORT="5002"
+  DATABASE_URL="${{Postgres.DATABASE_URL}}"
+  REDIS_URL="${{Redis.REDIS_URL}}?family=0"
+  COLLAB_SYNC_REDIS_URL="${{Redis.REDIS_URL}}?family=0"
+  RABBITMQ_URL="${{RabbitMQ.RABBITMQ_PRIVATE_URL}}"
   ```
 
 ### 4.3. `analytics-service`
@@ -180,12 +180,12 @@ Tạo lần lượt 4 card bằng **+ Create ➔ GitHub Repo ➔ `ai-adaptive-le
   - Bật **Enable Serverless (App Sleeping)**. *(Không cần Public Domain).*
 - **Variables (thêm vào RAW Editor)**:
   ```env
-  PORT=5003
-  DATABASE_URL=${{Postgres.DATABASE_URL}}
-  REDIS_URL=${{Redis.REDIS_URL}}?family=0
-  COLLAB_SYNC_REDIS_URL=${{Redis.REDIS_URL}}?family=0
-  RABBITMQ_URL=${{RabbitMQ.RABBITMQ_PRIVATE_URL}}
-  AI_SERVICE_INTERNAL_URL=http://${{ai-service.RAILWAY_PRIVATE_DOMAIN}}:8000
+  PORT="5003"
+  DATABASE_URL="${{Postgres.DATABASE_URL}}"
+  REDIS_URL="${{Redis.REDIS_URL}}?family=0"
+  COLLAB_SYNC_REDIS_URL="${{Redis.REDIS_URL}}?family=0"
+  RABBITMQ_URL="${{RabbitMQ.RABBITMQ_PRIVATE_URL}}"
+  AI_SERVICE_INTERNAL_URL="http://${{ai-service.RAILWAY_PRIVATE_DOMAIN}}:8000"
   ```
 
 ### 4.4. `api-gateway` (Cổng Public HTTPS duy nhất cho cả Web & Mobile)
@@ -195,12 +195,12 @@ Tạo lần lượt 4 card bằng **+ Create ➔ GitHub Repo ➔ `ai-adaptive-le
   - **Networking ➔ Public Networking**: bấm **Generate Domain** (cổng `8080`) ➔ nhận link kiểu `https://api-gateway-production-xxxx.up.railway.app`.
 - **Variables (thêm vào RAW Editor)**:
   ```env
-  PORT=8080
-  REDIS_URL=${{Redis.REDIS_URL}}?family=0
-  LMS_SERVICE_URLS=http://${{lms-api.RAILWAY_PRIVATE_DOMAIN}}:4000
-  COLLAB_SERVICE_URLS=http://${{collab-service.RAILWAY_PRIVATE_DOMAIN}}:5002
-  ANALYTICS_SERVICE_URLS=http://${{analytics-service.RAILWAY_PRIVATE_DOMAIN}}:5003
-  AI_SERVICE_URLS=http://${{ai-service.RAILWAY_PRIVATE_DOMAIN}}:8000
+  PORT="8080"
+  REDIS_URL="${{Redis.REDIS_URL}}?family=0"
+  LMS_SERVICE_URLS="http://${{lms-api.RAILWAY_PRIVATE_DOMAIN}}:4000"
+  COLLAB_SERVICE_URLS="http://${{collab-service.RAILWAY_PRIVATE_DOMAIN}}:5002"
+  ANALYTICS_SERVICE_URLS="http://${{analytics-service.RAILWAY_PRIVATE_DOMAIN}}:5003"
+  AI_SERVICE_URLS="http://${{ai-service.RAILWAY_PRIVATE_DOMAIN}}:8000"
   ```
   *(Mẹo: Nếu tên card của bạn khác `lms-api`/`collab-service`/`ai-service`, hãy gõ `${{` trên giao diện Railway để chọn đúng tên card rồi nối `:4000` / `:5002` / `:5003` / `:8000`).*
 
