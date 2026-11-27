@@ -122,39 +122,32 @@ CORS_ORIGINS=*
 
 ---
 
-## BƯỚC 3. Deploy `ai-service` (Model 4GB `e5-large`) lên Hugging Face Spaces ($0 - 16GB RAM)
+## BƯỚC 3. Deploy `ai-service` thẳng lên Railway (Nhẹ ~400MB RAM nhờ FastEmbed ONNX)
 
-1. Đăng nhập [https://huggingface.co](https://huggingface.co) ➔ bấm avatar góc phải ➔ **New Space**:
-   - **Space name**: `smart-lms-ai`
-   - **Select the Space SDK**: chọn **Docker** ➔ chọn mẫu **Blank**.
-   - **Space hardware**: giữ mặc định **CPU basic · 2 vCPU · 16 GB · FREE**.
-   - **Visibility**: chọn **Public** (gói Free bắt buộc Public code, nhưng toàn bộ API key nằm an toàn tuyệt đối trong mục **Secrets** ẩn!).
-   - Bấm **Create Space**.
-2. Vào tab **Settings** của Space vừa tạo ➔ kéo xuống mục **Variables and secrets** ➔ bấm **New secret** để thêm lần lượt các khóa sau (lấy URL Public TCP Proxy từ Railway ở Bước 2.1):
-   - `DATABASE_URL` = `<giá trị DATABASE_PUBLIC_URL của Postgres trên Railway>`
-   - `COLLAB_SYNC_REDIS_URL` = `<giá trị REDIS_PUBLIC_URL của Redis trên Railway>`
-   - `RABBITMQ_URL` = `amqp://lms_mq:MatKhauRabbitMqManh123@<domain-tcp-proxy-rabbitmq>:<port-tcp-proxy>`
-   - `QDRANT_URL` = `<QDRANT_URL từ Bước 1>`
-   - `QDRANT_API_KEY` = `<QDRANT_API_KEY từ Bước 1>`
-   - `JWT_SECRET` = `<chuỗi 1 ở Bước 0>`
-   - `INTERNAL_SERVICE_TOKEN` = `<chuỗi 3 ở Bước 0>`
-   - `LLM_BASE_URL` = `https://gcli.ggchan.dev/v1`
-   - `PROXY_API_KEY` = `<key proxy LLM của bạn>`
-   - `LLM_MODEL_CHAT` = `pg-gemini-3.8-flash`
-   - `LLM_MODEL_FAST` = `pg-gemini-3.8-flash`
-   - `CORS_ORIGINS` = `*`
-3. Lấy **Access Token** của Hugging Face:
-   - Vào [https://huggingface.co/settings/tokens](https://huggingface.co/settings/tokens) ➔ **Create new token** ➔ chọn loại **Write** ➔ Copy mã `hf_...`.
-4. Tại thư mục gốc của project trên máy tính của bạn, chạy **đúng 1 lệnh duy nhất** đã được viết sẵn:
+> [!TIP]
+> Hiện tại Hugging Face đã khóa mục **Docker Spaces** đối với tài khoản chưa gắn thẻ thanh toán. Tin vui là `ai-service` của dự án dùng **FastEmbed (ONNX CPU)** chứ không dùng PyTorch nặng nề — khi bật model đa ngôn ngữ `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, toàn bộ `ai-service` chỉ chiếm **~400 MB RAM**, chạy trực tiếp ngay trong cùng Project Railway của bạn cực kỳ mượt và không cần mở TCP Proxy cho Redis/RabbitMQ!
 
-   ```bash
-   npm run deploy:hf -- https://huggingface.co/spaces/<ten-tai-khoan-hf>/smart-lms-ai
+1. Ngay trong Project Railway đang mở, bấm **+ Create** ➔ **GitHub Repo** ➔ chọn `ai-adaptive-learning-platform` ➔ đổi tên service thành **`ai-service`**.
+2. Vào tab **Settings** của `ai-service`:
+   - **Source ➔ Root Directory**: nhập **`services/ai-service`** *(riêng `ai-service` là Python độc lập có sẵn `Dockerfile` bên trong nên trỏ thẳng vào `services/ai-service`)*.
+   - **Deploy**: bật **Enable Serverless (App Sleeping)**.
+3. Vào tab **Variables** của `ai-service` ➔ bấm **Add All Shared Variables**, và thêm các biến riêng sau:
+   ```env
+   PORT=8000
+   QDRANT_URL=<QDRANT_URL từ Bước 1>
+   QDRANT_API_KEY=<QDRANT_API_KEY từ Bước 1>
+   QDRANT_COLLECTION=lms_chunks_minilm
+   EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+   RAG_MIN_DENSE=0.45
+   RAG_STRONG_DENSE=0.55
+   LLM_BASE_URL=https://gcli.ggchan.dev/v1
+   PROXY_API_KEY=<key proxy LLM của bạn>
+   LLM_MODEL_CHAT=pg-gemini-3.8-flash
+   LLM_MODEL_FAST=pg-gemini-3.8-flash
    ```
-   *(Khi Git hỏi Username thì nhập tên tài khoản Hugging Face, khi hỏi Password thì dán mã `hf_...` vừa tạo).*
-
-5. Chờ khoảng 5–8 phút để Hugging Face build Docker image và tải sẵn model 4GB `multilingual-e5-large`. Khi trạng thái Space hiện màu xanh **`Running`**, URL trực tiếp của `ai-service` sẽ là:
-   - `https://<ten-tai-khoan-hf>-smart-lms-ai.hf.space`
-   - Mở thử `https://<ten-tai-khoan-hf>-smart-lms-ai.hf.space/health` trên trình duyệt ➔ thấy `"status": "ok"` là thành công mỹ mãn!
+4. Bấm **Deploy**! Railway sẽ tự đọc `services/ai-service/Dockerfile`, cài đặt ONNX + tải sẵn model `MiniLM-L12-v2` (~220MB) ngay trong lúc build (chỉ mất ~2 phút).
+   - Khi đó địa chỉ nội bộ của `ai-service` cho `api-gateway` và `analytics-service` trên Railway sẽ là:
+     `http://${{ai-service.RAILWAY_PRIVATE_DOMAIN}}:8000` *(0ms độ trễ, không tốn băng thông ra ngoài!)*.
 
 ---
 
@@ -194,7 +187,7 @@ Quay lại Project trên Railway, chúng ta tạo lần lượt 4 service từ c
 2. Vào tab **Variables** ➔ bấm **Add All Shared Variables**, thêm:
    ```env
    PORT=5003
-   AI_SERVICE_INTERNAL_URL=https://<ten-tai-khoan-hf>-smart-lms-ai.hf.space
+   AI_SERVICE_INTERNAL_URL=http://${{ai-service.RAILWAY_PRIVATE_DOMAIN}}:8000
    ```
 3. Vào tab **Settings**:
    - **Custom Build Command**: `npm run build:analytics`
@@ -209,7 +202,7 @@ Quay lại Project trên Railway, chúng ta tạo lần lượt 4 service từ c
    LMS_SERVICE_URLS=http://${{lms-api.RAILWAY_PRIVATE_DOMAIN}}:4000
    COLLAB_SERVICE_URLS=http://${{collab-service.RAILWAY_PRIVATE_DOMAIN}}:5002
    ANALYTICS_SERVICE_URLS=http://${{analytics-service.RAILWAY_PRIVATE_DOMAIN}}:5003
-   AI_SERVICE_URLS=https://<ten-tai-khoan-hf>-smart-lms-ai.hf.space
+   AI_SERVICE_URLS=http://${{ai-service.RAILWAY_PRIVATE_DOMAIN}}:8000
    ```
 3. Vào tab **Settings**:
    - **Custom Build Command**: `npm run build:gateway`
