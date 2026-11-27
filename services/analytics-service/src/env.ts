@@ -6,7 +6,7 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
 export const config = {
-  port: parseInt(process.env.ANALYTICS_PORT || '5003', 10),
+  port: parseInt(process.env.ANALYTICS_PORT || process.env.PORT || '5003', 10),
   rabbitmqUrl: process.env.RABBITMQ_URL || 'amqp://guest:guest@localhost:5672',
   redisUrl: process.env.COLLAB_SYNC_REDIS_URL || process.env.REDIS_URL || 'redis://localhost:6379',
   /** Gom các sự kiện của cùng sinh viên × khóa trước khi tính lại chỉ số. */

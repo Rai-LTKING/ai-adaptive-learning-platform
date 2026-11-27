@@ -49,7 +49,7 @@ app.use('/api/workspaces', workspaceRoutes);
 app.use('/api/conversations', conversationRoutes);
 app.use(['/api/upload', '/api/collab/upload'], uploadRoutes);
 
-const PORT = parseInt(process.env.COLLAB_PORT || '5002', 10);
+const PORT = parseInt(process.env.COLLAB_PORT || process.env.PORT || '5002', 10);
 
 server.listen(PORT, () => {
   console.log(`🚀 [Collab Service] Realtime server listening on port ${PORT}`);

@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import uuid
 from typing import Any
+from urllib.parse import urlsplit
 
 from qdrant_client import AsyncQdrantClient, models
 
@@ -29,7 +30,17 @@ _client: AsyncQdrantClient | None = None
 def qdrant() -> AsyncQdrantClient:
     global _client
     if _client is None:
-        _client = AsyncQdrantClient(url=get_settings().qdrant_url, timeout=30)
+        s = get_settings()
+        parts = urlsplit(s.qdrant_url)
+        # Trên Railway Public Domain (https://...up.railway.app không ghi kèm :port), Qdrant lắng nghe qua HTTPS cổng 443
+        # thay vì cổng mặc định 6333 của qdrant-client.
+        explicit_port = 443 if (parts.scheme == "https" and parts.port is None) else parts.port
+        kwargs: dict[str, Any] = {"url": s.qdrant_url, "timeout": 30}
+        if explicit_port is not None:
+            kwargs["port"] = explicit_port
+        if s.qdrant_api_key.strip():
+            kwargs["api_key"] = s.qdrant_api_key.strip()
+        _client = AsyncQdrantClient(**kwargs)
     return _client
 
 

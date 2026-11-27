@@ -1,3 +1,12 @@
+---
+title: Smart LMS AI Service
+emoji: 🎓
+colorFrom: indigo
+colorTo: purple
+sdk: docker
+app_port: 7860
+---
+
 # ai-service (FastAPI)
 
 Dịch vụ AI của nền tảng: đưa tài liệu khóa học vào Qdrant (RAG), AI Tutor, Semantic Search,

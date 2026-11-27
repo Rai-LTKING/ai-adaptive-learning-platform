@@ -35,7 +35,7 @@ export function parseUpstreamUrls(value: string | undefined, fallback: string): 
 }
 
 export function loadGatewayConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig {
-  const lmsPort = env.LMS_PORT || env.PORT || '4000';
+  const lmsPort = env.LMS_PORT || '4000';
   const collabPort = env.COLLAB_PORT || '5002';
   const analyticsPort = env.ANALYTICS_PORT || '5003';
   const aiPort = env.AI_SERVICE_PORT || '8000';
@@ -43,7 +43,7 @@ export function loadGatewayConfig(env: NodeJS.ProcessEnv = process.env): Gateway
   const isTestOrPerf = env.NODE_ENV === 'test' || env.QUERY_STATS === '1' || env.GATEWAY_RATE_LIMIT_DISABLED === '1';
 
   return {
-    port: Number(env.GATEWAY_PORT || 8080),
+    port: Number(env.GATEWAY_PORT || env.PORT || 8080),
     redisUrl: env.REDIS_URL || 'redis://localhost:6379',
     jwtSecret: env.JWT_SECRET || '',
     corsOrigins: env.CORS_ORIGINS,

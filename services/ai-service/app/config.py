@@ -65,6 +65,7 @@ class Settings(BaseSettings):
     # Cùng Redis mà collab-service đang lắng nghe kênh collab:sync.
     collab_sync_redis_url: str = Field(default="redis://localhost:6379")
     qdrant_url: str = "http://localhost:6333"
+    qdrant_api_key: str = ""
     qdrant_collection: str = "lms_chunks"
 
     # LLM: ưu tiên proxy Gemini CLI (OpenAI-compatible), dự phòng Gemini trực tiếp.
