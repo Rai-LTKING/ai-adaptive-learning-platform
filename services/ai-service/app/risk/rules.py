@@ -144,6 +144,30 @@ def reasons(raw: dict, features: dict, class_size: int) -> list[dict]:
     return unique[:MAX_REASONS]
 
 
+RULE_MODEL_VERSION = "rules-v1"
+
+
+def rule_based_level(raw: dict) -> str:
+    """Mức nguy cơ khi CHƯA đủ dữ liệu cho mô hình ML (SV/khóa dưới 7 ngày): chỉ dựa trên tín hiệu rõ ràng,
+    để giảng viên không phải đợi 1 tuần mới thấy SV bỏ học hoặc bỏ bài.
+
+    - HIGH: không vào học >= 7 ngày; chưa từng vào học sau >= 3 ngày ghi danh; hoặc nộp < 50% bài tới hạn (>= 2 bài).
+    - MEDIUM: không vào học >= 4 ngày; còn bài tới hạn chưa nộp; hoặc điểm TB < 5/10.
+    - Còn lại LOW.
+    """
+    days_enrolled = int(raw["days_enrolled"])
+    since = raw["days_since_last_activity"]
+    idle = None if _missing(since) else int(since - 1)
+    due, submitted = int(raw["due_count"]), int(raw["submitted_count"])
+    score = raw["score_mean"]
+
+    if (idle is None and days_enrolled >= 3) or (idle is not None and idle >= 7) or (due >= 2 and submitted / due < 0.5):
+        return "HIGH"
+    if (idle is not None and idle >= 4) or (due and submitted < due) or (not _missing(score) and score < 50):
+        return "MEDIUM"
+    return "LOW"
+
+
 _CLASS_COMPARISONS = {
     "pct_active_days": "Số ngày học",
     "pct_events": "Mức hoạt động",

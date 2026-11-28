@@ -28,6 +28,7 @@ from .model import RiskModels, load_models
 from .rules import (
     HYSTERESIS_MARGIN,
     MIN_DAYS,
+    RULE_MODEL_VERSION,
     apply_hysteresis,
     fallback_reason,
     level_for,
@@ -35,6 +36,7 @@ from .rules import (
     projected_completion,
     rank,
     reasons,
+    rule_based_level,
     should_alert,
 )
 
@@ -102,8 +104,19 @@ def evaluate(course: CourseContext, raw: pd.DataFrame, models: RiskModels, previ
         cutoff = nearest_cutoff(row["days_enrolled"], models.cutoffs) if course_days >= MIN_DAYS else None
         base = {"user_id": row["user_id"], "full_name": row["full_name"], "previous_level": prev_level, "projected_completion": projected}
         if cutoff is None:
-            results.append({**base, "risk_level": None, "dropout": None, "performance": None, "cutoff": None,
-                            "factors": INSUFFICIENT, "below_count": 0, "alert": False, "features": None})
+            # Chưa đủ dữ liệu cho mô hình ML: vẫn đánh giá bằng luật (không học nhiều ngày, bỏ bài, điểm thấp)
+            # để cảnh báo sớm không bị "trống" suốt tuần đầu. Không có xác suất nên không ghi lịch sử dự đoán.
+            level = rule_based_level(row.to_dict())
+            factors = reasons(row.to_dict(), features.iloc[index].to_dict(), class_size) if level != "LOW" else []
+            if level != "LOW" and not factors:
+                factors = INSUFFICIENT
+            alerted_at = state.get("risk_alerted_at")
+            if alerted_at is not None and alerted_at.tzinfo is None:
+                alerted_at = alerted_at.replace(tzinfo=timezone.utc)
+            results.append({**base, "risk_level": level, "dropout": None, "performance": None, "cutoff": None,
+                            "factors": factors, "below_count": 0, "rule_based": True,
+                            "alert": should_alert(prev_level, level, state.get("risk_alerted_level"), alerted_at, now),
+                            "features": None})
             continue
         X = features.iloc[[index]]
         dropout = float(models.predict("dropout", cutoff, X)[0])
@@ -140,7 +153,7 @@ async def _persist(course: CourseContext, results: list[dict], models: RiskModel
     prediction_ids: dict[str, str] = {}
     async with transaction() as conn:
         for result in results:
-            if result["risk_level"] is not None:
+            if result["risk_level"] is not None and result["dropout"] is not None:
                 prediction_id = str(uuid.uuid4())
                 prediction_ids[result["user_id"]] = prediction_id
                 await conn.execute(
@@ -182,7 +195,7 @@ async def _persist(course: CourseContext, results: list[dict], models: RiskModel
                 {
                     "id": str(uuid.uuid4()), "u": result["user_id"], "c": course.id, "dropout": result["dropout"],
                     "performance": result["performance"], "level": result["risk_level"],
-                    "factors": json.dumps(result["factors"], ensure_ascii=False), "version": models.version if result["risk_level"] else None,
+                    "factors": json.dumps(result["factors"], ensure_ascii=False), "version": (RULE_MODEL_VERSION if result.get("rule_based") else models.version) if result["risk_level"] else None,
                     "now": stamp, "below": result["below_count"], "projected": result["projected_completion"], "alert": result["alert"],
                 },
             )

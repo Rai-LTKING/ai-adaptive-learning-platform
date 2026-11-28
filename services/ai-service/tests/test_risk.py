@@ -14,6 +14,7 @@ from app.risk.rules import (
     nearest_cutoff,
     projected_completion,
     reasons,
+    rule_based_level,
     should_alert,
 )
 from app.risk.service import alert_message, evaluate, summarize
@@ -71,6 +72,17 @@ def _raw_row(**overrides) -> dict:
            "score_mean": 80.0, "score_first": np.nan, "score_last": np.nan, "active_days": 20, "events_last14": 50, "events_prev14": 50}
     row.update(overrides)
     return row
+
+
+def test_rule_based_level_for_students_without_enough_data():
+    assert rule_based_level(_raw_row(days_enrolled=5, due_count=0, submitted_count=0)) == "LOW"
+    assert rule_based_level(_raw_row(days_enrolled=5, days_since_last_activity=np.nan)) == "HIGH"   # chưa từng vào học
+    assert rule_based_level(_raw_row(days_enrolled=2, days_since_last_activity=np.nan, due_count=0, submitted_count=0)) == "LOW"
+    assert rule_based_level(_raw_row(days_enrolled=6, days_since_last_activity=8.0)) == "HIGH"      # 7 ngày không học
+    assert rule_based_level(_raw_row(days_enrolled=6, days_since_last_activity=5.0)) == "MEDIUM"    # 4 ngày không học
+    assert rule_based_level(_raw_row(due_count=2, submitted_count=0)) == "HIGH"                     # nộp < 50%
+    assert rule_based_level(_raw_row(due_count=3, submitted_count=2)) == "MEDIUM"                   # còn bài chưa nộp
+    assert rule_based_level(_raw_row(score_mean=40.0)) == "MEDIUM"                                  # điểm TB < 5/10
 
 
 def test_reasons_are_vietnamese_sorted_and_capped():
@@ -163,11 +175,14 @@ def _models(dropout: float, performance: float) -> RiskModels:
 def test_evaluate_applies_cold_start_levels_and_alerts():
     raw = build_raw(COURSE, _tables(), date(2026, 10, 9))
     results = {r["user_id"]: r for r in evaluate(COURSE, raw, _models(0.3, 0.2), {"s1": {"risk_level": "LOW"}}, NOW)}
-    assert results["s2"]["risk_level"] is None and results["s2"]["factors"][0]["code"] == "INSUFFICIENT_DATA"
+    # s2 mới ghi danh 5 ngày (chưa đủ cho mô hình) nhưng chưa từng vào học: luật vẫn cảnh báo, không có xác suất.
+    s2 = results["s2"]
+    assert s2["risk_level"] == "HIGH" and s2["rule_based"] and s2["dropout"] is None and s2["cutoff"] is None
+    assert s2["factors"][0]["code"] == "NEVER_ACTIVE" and s2["alert"]
     s1 = results["s1"]
     assert s1["risk_level"] == "HIGH" and s1["cutoff"] == 28 and s1["alert"]
     assert s1["projected_completion"] is not None
-    assert summarize(list(results.values())) == {"HIGH": 1, "MEDIUM": 0, "LOW": 0, "INSUFFICIENT": 1}
+    assert summarize(list(results.values())) == {"HIGH": 2, "MEDIUM": 0, "LOW": 0, "INSUFFICIENT": 0}
     # đã HIGH từ trước: không báo lại
     again = evaluate(COURSE, raw, _models(0.3, 0.2), {"s1": {"risk_level": "HIGH", "risk_alerted_level": "HIGH", "risk_alerted_at": NOW}}, NOW)
     assert not next(r for r in again if r["user_id"] == "s1")["alert"]
