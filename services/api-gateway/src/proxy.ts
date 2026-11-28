@@ -110,7 +110,8 @@ export function proxyHttpRequest(
       }
 
       res.setHeader('X-Gateway-Service', route.service);
-      res.setHeader('X-Gateway-Target', target.url);
+      // Địa chỉ upstream nội bộ chỉ dùng để debug; không lộ ra ngoài ở production.
+      if (process.env.NODE_ENV !== 'production') res.setHeader('X-Gateway-Target', target.url);
 
       if (isSse) {
         res.setHeader('Cache-Control', 'no-cache, no-transform');
