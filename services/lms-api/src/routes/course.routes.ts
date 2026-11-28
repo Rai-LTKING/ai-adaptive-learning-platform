@@ -390,7 +390,12 @@ router.delete('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMI
     }
 
     // Xóa mềm: ẩn khỏi danh mục và mọi danh sách, giữ điểm/bài nộp của sinh viên.
-    await prisma.courses.update({ where: { id }, data: { deleted_at: new Date(), status: 'ARCHIVED' } });
+    // Không gian cộng tác của lớp (kể cả nhóm nhỏ) được lưu trữ cùng lúc: biến khỏi danh sách "Nhóm học"
+    // nhưng giữ lịch sử. Trước đây chúng mồ côi và collab cũng không cho xóa workspace tạo tự động.
+    await prisma.$transaction([
+      prisma.courses.update({ where: { id }, data: { deleted_at: new Date(), status: 'ARCHIVED' } }),
+      prisma.workspaces.updateMany({ where: { course_id: id }, data: { is_archived: true } }),
+    ]);
     void publishContentEvent(CONTENT_EVENT_KEYS.COURSE_DELETED, { course_id: id, requested_by: req.user!.id });
 
     return res.json({ success: true, message: 'Đã xóa khóa học thành công.' });
