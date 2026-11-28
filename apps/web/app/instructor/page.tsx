@@ -89,7 +89,6 @@ function InstructorDashboard() {
   const [newDesc, setNewDesc] = useState('');
   const [newThumbnailUrl, setNewThumbnailUrl] = useState('');
   const [newIsPrivate, setNewIsPrivate] = useState(false);
-  const [newCourseCode, setNewCourseCode] = useState('');
   const [newStartDate, setNewStartDate] = useState('');
   const [newEndDate, setNewEndDate] = useState('');
   const [createDateError, setCreateDateError] = useState('');
@@ -163,7 +162,6 @@ function InstructorDashboard() {
           thumbnail_url: newThumbnailUrl || undefined,
           status: 'PUBLISHED',
           is_private: newIsPrivate,
-          course_code: newCourseCode.trim() || undefined,
           start_date: newStartDate ? new Date(newStartDate).toISOString() : null,
           end_date: newEndDate ? new Date(newEndDate).toISOString() : null,
         }),
@@ -175,7 +173,6 @@ function InstructorDashboard() {
         setNewDesc('');
         setNewThumbnailUrl('');
         setNewIsPrivate(false);
-        setNewCourseCode('');
         setNewStartDate('');
         setNewEndDate('');
         await loadData();
@@ -1079,19 +1076,6 @@ function InstructorDashboard() {
                     </option>
                   ))}
                 </select>
-              </div>
-
-              <div>
-                <label htmlFor="new-course-code" className="block font-bold text-slate-700 mb-1">Mã môn <span className="font-normal text-slate-400">(không bắt buộc)</span></label>
-                <input
-                  id="new-course-code"
-                  type="text"
-                  value={newCourseCode}
-                  onChange={(e) => setNewCourseCode(e.target.value.toUpperCase())}
-                  maxLength={20}
-                  placeholder="Ví dụ: INT3306"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 outline-none"
-                />
               </div>
 
               <div>

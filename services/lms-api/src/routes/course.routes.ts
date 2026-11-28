@@ -22,6 +22,7 @@ import { publishToUser } from '../services/realtime-bridge.service';
 import { sendServerError } from '../middlewares/server-error';
 import { clampWeight } from '../modules/gradebook/assessment-link';
 import { COURSE_DATES_MESSAGE, courseDatesInvalid } from '../modules/course/course-dates';
+import { courseCodePrefix, nextCourseCode } from '../modules/course/course-code';
 
 const router = Router();
 
@@ -240,12 +241,23 @@ router.post('/', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), 
       return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: COURSE_DATES_MESSAGE });
     }
 
+    // Không gửi mã môn thì tự sinh từ tên khóa (MMT1001…), không trùng với mã đang có cùng tiền tố.
+    let courseCode = validated.course_code?.trim().toUpperCase() || null;
+    if (!courseCode) {
+      const prefix = courseCodePrefix(validated.title);
+      const existing = await prisma.courses.findMany({
+        where: { course_code: { startsWith: prefix, mode: 'insensitive' } },
+        select: { course_code: true },
+      });
+      courseCode = nextCourseCode(prefix, existing.map((item) => item.course_code));
+    }
+
     const course = await prisma.courses.create({
       data: {
         title: validated.title,
         description: validated.description,
         category_id: validated.category_id,
-        course_code: validated.course_code || null,
+        course_code: courseCode,
         thumbnail_url: validated.thumbnail_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80',
         level: validated.level,
         status: validated.status,
