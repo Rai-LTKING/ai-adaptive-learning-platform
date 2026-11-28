@@ -149,6 +149,7 @@ async def stats(days: int = Query(14, ge=1, le=90), _admin: CurrentUser = Depend
                 SELECT c.id, c.title, c.course_code, c.ai_enabled, COUNT(l.id) AS calls,
                        COUNT(l.id) FILTER (WHERE l.status = ANY(:errors)) AS errors
                 FROM courses c LEFT JOIN ai_usage_logs l ON l.course_id = c.id AND l.created_at >= :since
+                WHERE c.deleted_at IS NULL
                 GROUP BY c.id ORDER BY calls DESC, c.title LIMIT 50
                 """
             ),

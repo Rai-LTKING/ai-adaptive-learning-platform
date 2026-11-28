@@ -100,3 +100,15 @@ def test_clean_removes_source_ids_with_or_without_brackets():
     assert clean("Mã 201 (S1) là đã tạo [S2].") == "Mã 201 là đã tạo."
     assert clean("Theo đoạn S1 và S3, xem thêm.") == "Theo đoạn, xem thêm."
     assert clean("Ghế S1 không đổi") == "Ghế S1 không đổi"  # "S1" không đứng sau tài liệu/đoạn/nguồn thì giữ nguyên
+
+
+def test_generated_question_accepts_scalar_answers_and_question_key():
+    from app.generation.questions import GenBatch
+
+    batch = GenBatch.model_validate({"questions": [
+        {"type": "SINGLE_CHOICE", "content": "TCP là giao thức gì?", "options": ["A", "B"], "correct": "B"},
+        {"type": "SINGLE_CHOICE", "content": "Cổng HTTPS?", "options": ["80", "443"], "correct": 1},
+        {"type": "SHORT_ANSWER", "question": "DNS dùng cổng nào?", "accepted_answers": "53", "correct": None},
+    ]})
+    assert [q.correct for q in batch.questions] == [["B"], ["1"], []]
+    assert batch.questions[2].content == "DNS dùng cổng nào?" and batch.questions[2].accepted_answers == ["53"]

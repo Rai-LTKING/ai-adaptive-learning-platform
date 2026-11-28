@@ -18,7 +18,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import text
 
 from ..config import get_settings
@@ -133,6 +133,26 @@ class GenQuestion(BaseModel):
     language: str | None = Field(default=None, max_length=20)
     starter_code: str = Field(default="", max_length=4000)
     test_cases: list[GenTest] = Field(default_factory=list, max_length=6)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _content_alias(cls, data: Any) -> Any:
+        # Mô hình đôi khi đặt nội dung câu hỏi ở khóa "question" / "text" thay vì "content".
+        if isinstance(data, dict) and not data.get("content"):
+            for key in ("question", "text", "stem"):
+                if isinstance(data.get(key), str) and data[key].strip():
+                    return {**data, "content": data[key]}
+        return data
+
+    @field_validator("correct", "accepted_answers", "distractors", "rubric", "items", mode="before")
+    @classmethod
+    def _scalar_to_list(cls, value: Any) -> Any:
+        # Câu một đáp án hay được trả về dạng "B" / 1 thay vì ["B"]: nhận luôn thay vì bắt AI gọi lại cả lô.
+        if value is None:
+            return []
+        if isinstance(value, (str, int, float)) and not isinstance(value, bool):
+            return [str(value)]
+        return value
 
 
 class GenBatch(BaseModel):
