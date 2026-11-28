@@ -306,12 +306,14 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
   const stats = useMemo(() => {
     if (!data?.students || data.students.length === 0) return null;
     const students = data.students as InstructorStudentRow[];
-    const scores = students.map((s) => s.final_score).filter((sc): sc is number => sc !== null);
-    const avg = scores.length ? Number((scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(2)) : 0;
-    const highest = scores.length ? Math.max(...scores) : 0;
-    const lowest = scores.length ? Math.min(...scores) : 0;
-    const passCount = scores.filter((sc) => sc >= 5.0).length;
-    const passRate = scores.length ? Math.round((passCount / scores.length) * 100) : 0;
+    // Chỉ tính trên sinh viên đã có điểm tổng kết; chưa ai có (VD khóa chưa có cột giữa kỳ/cuối kỳ) thì để trống
+    // thay vì hiện "0/10 · 0%" như thể cả lớp bị 0 điểm.
+    const scores = students.map((s) => s.final_score).filter((sc): sc is number => typeof sc === 'number');
+    const has = scores.length > 0;
+    const avg = has ? Number((scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(2)) : null;
+    const highest = has ? Math.max(...scores) : null;
+    const lowest = has ? Math.min(...scores) : null;
+    const passRate = has ? Math.round((scores.filter((sc) => sc >= 5.0).length / scores.length) * 100) : null;
     return { avg, highest, lowest, passRate, totalGraded: scores.length, totalStudents: students.length };
   }, [data?.students]);
 
@@ -568,8 +570,9 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
           <>
             <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold text-slate-500">Điểm Trung Bình Lớp</p>
-                <h3 className="text-2xl font-bold text-brand-600 mt-1">{stats.avg} / 10</h3>
+                <p className="text-xs font-bold text-slate-500">Điểm trung bình lớp</p>
+                <h3 className="text-2xl font-bold text-brand-600 mt-1">{stats.avg === null ? '—' : `${stats.avg} / 10`}</h3>
+                {stats.totalGraded === 0 && <p className="text-[11px] text-slate-500 mt-0.5">Chưa có điểm tổng kết</p>}
               </div>
               <div className="w-12 h-12 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center">
                 <TrendingUp className="w-6 h-6" />
@@ -578,8 +581,8 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
 
             <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold text-slate-500">Tỷ Lệ Đạt (Score ≥ 5.0)</p>
-                <h3 className="text-2xl font-bold text-emerald-600 mt-1">{stats.passRate}%</h3>
+                <p className="text-xs font-bold text-slate-500">Tỷ lệ đạt (≥ 5.0)</p>
+                <h3 className="text-2xl font-bold text-emerald-600 mt-1">{stats.passRate === null ? '—' : `${stats.passRate}%`}</h3>
               </div>
               <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
                 <CheckCircle2 className="w-6 h-6" />
@@ -588,9 +591,9 @@ export default function GradebookView({ courseId, courseTitle }: GradebookViewPr
 
             <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold text-slate-500">Cao Nhất / Thấp Nhất</p>
+                <p className="text-xs font-bold text-slate-500">Cao nhất / thấp nhất</p>
                 <h3 className="text-2xl font-bold text-indigo-600 mt-1">
-                  {stats.highest} / {stats.lowest}
+                  {stats.highest === null ? '—' : `${stats.highest} / ${stats.lowest}`}
                 </h3>
               </div>
               <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
