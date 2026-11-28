@@ -275,6 +275,8 @@ export default function WorkspaceDetailPage() {
       console.error(err);
       if (err?.message?.includes('không có quyền') || err?.message?.toLowerCase().includes('access denied')) {
         setAccessDenied(true);
+        // Đã gửi yêu cầu trước đó: hiện trạng thái chờ duyệt thay vì nút gửi lại.
+        if (err?.message?.includes('chờ duyệt')) setJoinRequestSent(true);
       }
     } finally {
       setLoading(false);

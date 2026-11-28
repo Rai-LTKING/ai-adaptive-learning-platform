@@ -465,8 +465,9 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
       return res.status(404).json({ success: false, message: 'Không tìm thấy không gian làm việc này.' });
     }
 
-    // Access control
-    const isMember = workspace.members.some((m) => m.user_id === userId);
+    // Access control — chỉ thành viên ACTIVE; người mới gửi yêu cầu (PENDING_APPROVAL) chưa được xem nội dung.
+    const ownMembership = workspace.members.find((m) => m.user_id === userId);
+    const isMember = ownMembership?.status === 'ACTIVE';
     const isCreator = workspace.created_by === userId;
     const isCourseInstructor = workspace.course?.instructor_id === userId;
     const isAdmin = req.user!.role === 'ADMIN';
@@ -486,13 +487,18 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
     }
 
     if (!isMember && !isCreator && !isCourseInstructor && !isAdmin && !isParentManager) {
+      const pending = ownMembership?.status === 'PENDING_APPROVAL';
       return res.status(403).json({
         success: false,
-        message: 'Bạn không có quyền truy cập vào không gian học tập này.',
+        code: pending ? 'JOIN_PENDING' : 'FORBIDDEN',
+        message: pending
+          ? 'Bạn không có quyền truy cập vào không gian học tập này: yêu cầu tham gia đang chờ duyệt.'
+          : 'Bạn không có quyền truy cập vào không gian học tập này.',
       });
     }
 
-    res.json({ success: true, data: workspace });
+    // Người chờ duyệt không phải thành viên: quản lý xem họ qua GET /:id/members/pending.
+    res.json({ success: true, data: { ...workspace, members: workspace.members.filter((m) => m.status === 'ACTIVE') } });
   } catch (err: any) {
     console.error('Error fetching workspace detail:', err);
     sendServerError(res, err);
