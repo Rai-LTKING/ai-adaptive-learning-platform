@@ -184,7 +184,7 @@ export default function QuizTemplateLibraryPage() {
     finally { setBusy(null); }
   };
 
-  return <div className="max-w-7xl mx-auto px-4 py-10 space-y-6">
+  return <div className="w-full max-w-7xl mx-auto px-4 py-10 space-y-6">
     <div className="flex flex-col sm:flex-row gap-4 justify-between border-b pb-6">
       <div><Link href="/instructor" className="text-xs font-bold text-slate-500 flex items-center gap-1 mb-3"><ArrowLeft className="w-4 h-4" /> Khóa học</Link><h1 className="text-2xl font-bold text-slate-900">Ngân hàng đề</h1></div>
       <div className="flex flex-wrap gap-2 self-start">

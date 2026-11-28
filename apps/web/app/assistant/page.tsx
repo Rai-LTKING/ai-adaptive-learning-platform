@@ -73,7 +73,7 @@ function AssistantPage() {
   if (isLoading || !user) return <div className="min-h-[60vh] grid place-items-center text-sm text-slate-500">Đang tải...</div>;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-4">
+    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link href={user.role === 'STUDENT' ? '/student' : '/instructor'} className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><ArrowLeft className="w-4 h-4" /></Link>

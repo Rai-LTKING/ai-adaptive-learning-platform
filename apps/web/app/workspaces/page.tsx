@@ -208,7 +208,7 @@ export default function WorkspacesDirectoryPage() {
   ).length;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
+    <div className="w-full max-w-7xl mx-auto px-4 py-8">
       {/* Header Banner */}
       <div className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-900 via-indigo-800 to-violet-900 p-6 text-white shadow-xl shadow-indigo-950/20 mb-8 sm:p-8 animate-fade-up">
         <HeroBackdrop className="-z-10" />

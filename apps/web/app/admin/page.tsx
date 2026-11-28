@@ -431,7 +431,7 @@ export default function AdminDashboardPage() {
   const pendingCount = usersList.filter((u) => u.role === 'INSTRUCTOR' && u.instructor_status === 'PENDING').length;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5 animate-fade-up">
         <div className="flex min-w-0 items-center gap-4">
@@ -566,7 +566,7 @@ export default function AdminDashboardPage() {
                     : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
                 }`}
               >
-                {r === 'ALL' ? 'Tất Cả' : r === 'STUDENT' ? 'Sinh Viên' : r === 'INSTRUCTOR' ? 'Giảng Viên' : 'Admin'}
+                {r === 'ALL' ? 'Tất cả' : r === 'STUDENT' ? 'Sinh viên' : r === 'INSTRUCTOR' ? 'Giảng viên' : 'Admin'}
               </button>
             ))}
           </div>
@@ -644,7 +644,7 @@ export default function AdminDashboardPage() {
                       {/* Role */}
                       <td className="py-3.5 px-4">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold tracking-wide ${
+                          className={`inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-bold tracking-wide ${
                             u.role === 'ADMIN'
                               ? 'bg-purple-100 text-purple-800 border border-purple-200'
                               : u.role === 'INSTRUCTOR'
@@ -663,20 +663,20 @@ export default function AdminDashboardPage() {
                       <td className="py-3.5 px-4">
                         {isStudent ? (
                           u.must_change_password || !u.first_login_completed ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
+                            <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
                               <KeyRound className="w-3 h-3 text-amber-600" /> Chưa đổi MK
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                            <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
                               <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Đã kích hoạt
                             </span>
                           )
                         ) : isPending ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
                             <Clock className="w-3 h-3 text-amber-600" /> Chờ duyệt
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
                             <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Đã kích hoạt
                           </span>
                         )}
@@ -685,11 +685,11 @@ export default function AdminDashboardPage() {
                       {/* Account Status */}
                       <td className="py-3.5 px-4">
                         {u.is_locked ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-red-700 bg-red-100/90 px-2.5 py-1 rounded-full border border-red-200">
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-bold text-red-700 bg-red-100/90 px-2.5 py-1 rounded-full border border-red-200">
                             <Lock className="w-3 h-3 text-red-600" /> Bị khóa
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
                             <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Hoạt động
                           </span>
                         )}
@@ -703,7 +703,7 @@ export default function AdminDashboardPage() {
                             <button
                               onClick={() => handleResetStudentPassword(u.id, u.full_name)}
                               title="Cấp mật khẩu tạm mới"
-                              className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold rounded-lg text-xs flex items-center gap-1 transition-ui"
+                              className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold rounded-lg text-xs flex items-center gap-1 whitespace-nowrap transition-ui"
                             >
                               <KeyRound className="w-3 h-3 text-amber-600" /> Reset MK
                             </button>
@@ -714,7 +714,7 @@ export default function AdminDashboardPage() {
                             <>
                               <button
                                 onClick={() => handleApproveInstructor(u.id, u.full_name)}
-                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs flex items-center gap-1 transition-ui shadow-sm"
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs flex items-center gap-1 whitespace-nowrap transition-ui shadow-sm"
                                 title="Phê duyệt giảng viên"
                               >
                                 <Check className="w-3 h-3" /> Duyệt
@@ -740,7 +740,7 @@ export default function AdminDashboardPage() {
                                 <button
                                   onClick={() => setConfirmAction({ type: 'UNLOCK', user: u })}
                                   title="Gỡ khóa tài khoản"
-                                  className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-bold rounded-lg text-xs flex items-center gap-1 transition-ui"
+                                  className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-bold rounded-lg text-xs flex items-center gap-1 whitespace-nowrap transition-ui"
                                 >
                                   <Unlock className="w-3 h-3 text-emerald-600" /> Mở
                                 </button>
@@ -748,7 +748,7 @@ export default function AdminDashboardPage() {
                                 <button
                                   onClick={() => setConfirmAction({ type: 'LOCK', user: u, reason: '' })}
                                   title="Khóa tài khoản"
-                                  className="px-2.5 py-1 bg-slate-100 hover:bg-amber-50 border border-slate-200 hover:border-amber-200 text-slate-700 hover:text-amber-800 font-bold rounded-lg text-xs flex items-center gap-1 transition-ui"
+                                  className="px-2.5 py-1 bg-slate-100 hover:bg-amber-50 border border-slate-200 hover:border-amber-200 text-slate-700 hover:text-amber-800 font-bold rounded-lg text-xs flex items-center gap-1 whitespace-nowrap transition-ui"
                                 >
                                   <Lock className="w-3 h-3 text-slate-500" /> Khóa
                                 </button>
