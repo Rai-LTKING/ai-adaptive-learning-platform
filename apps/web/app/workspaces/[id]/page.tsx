@@ -210,6 +210,8 @@ function WorkspaceDetailPage() {
 
   // Jitsi Meet modal
   const [showJitsiModal, setShowJitsiModal] = useState(false);
+  // Màn < xl: panel đóng góp mở dạng ngăn kéo để Kanban/bảng trắng có đủ chỗ.
+  const [showContribution, setShowContribution] = useState(false);
   useEscapeClose(showJitsiModal, () => setShowJitsiModal(false));
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -1520,6 +1522,17 @@ function WorkspaceDetailPage() {
             <span className="hidden sm:inline">Mời</span>
           </button>
 
+          <button
+            type="button"
+            onClick={() => setShowContribution(true)}
+            className="xl:hidden flex items-center gap-1.5 px-3 py-1.5 bg-slate-700/70 hover:bg-slate-700 text-white rounded-lg text-xs font-semibold shadow transition"
+            title="Xem đóng góp của thành viên"
+            aria-label="Xem đóng góp của thành viên"
+          >
+            <Award className="w-4 h-4 text-amber-400" />
+            <span className="hidden sm:inline">Đóng góp</span>
+          </button>
+
           {/* Messages link button */}
           <Link
             href="/messages"
@@ -1527,7 +1540,7 @@ function WorkspaceDetailPage() {
             title="Mở Tin nhắn & Đoạn chat"
           >
             <MessageSquare className="w-4 h-4" />
-            <span className="hidden sm:inline">Tin Nhắn</span>
+            <span className="hidden sm:inline">Tin nhắn</span>
           </Link>
 
           {/* Jitsi Meet Button */}
@@ -1541,7 +1554,7 @@ function WorkspaceDetailPage() {
             className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold shadow transition"
           >
             <Video className="w-4 h-4" />
-            <span className="hidden sm:inline">Họp Nhóm Video</span>
+            <span className="hidden sm:inline">Họp video</span>
           </button>
         </div>
       </header>
@@ -1549,9 +1562,11 @@ function WorkspaceDetailPage() {
       {/* 2. MAIN WORKSPACE BODY */}
       <div className="flex-1 flex overflow-hidden">
         {/* Left Sub-Navigation: Tabs */}
-        <aside className="w-16 md:w-56 bg-slate-800/50 border-r border-slate-700/50 flex flex-col justify-between flex-shrink-0">
+        <aside className="w-16 lg:w-56 bg-slate-800/50 border-r border-slate-700/50 flex flex-col justify-between flex-shrink-0">
           <div className="p-2 space-y-1">
             <button
+              aria-label="Thảo luận"
+              title="Thảo luận"
               onClick={() => changeTab('chat')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'chat'
@@ -1560,10 +1575,12 @@ function WorkspaceDetailPage() {
               }`}
             >
               <MessageSquare className="w-4 h-4 flex-shrink-0" />
-              <span className="hidden md:inline">Thảo Luận</span>
+              <span className="hidden lg:inline">Thảo luận</span>
             </button>
 
             <button
+              aria-label="Bảng trắng"
+              title="Bảng trắng"
               onClick={() => changeTab('whiteboard')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'whiteboard'
@@ -1572,10 +1589,12 @@ function WorkspaceDetailPage() {
               }`}
             >
               <Layout className="w-4 h-4 flex-shrink-0" />
-              <span className="hidden md:inline">Bảng Trắng</span>
+              <span className="hidden lg:inline">Bảng trắng</span>
             </button>
 
             <button
+              aria-label="Tài liệu sống"
+              title="Tài liệu sống"
               onClick={() => changeTab('docs')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'docs'
@@ -1584,10 +1603,12 @@ function WorkspaceDetailPage() {
               }`}
             >
               <FileText className="w-4 h-4 flex-shrink-0" />
-              <span className="hidden md:inline">Tài Liệu Sống</span>
+              <span className="hidden lg:inline">Tài liệu sống</span>
             </button>
 
             <button
+              aria-label="Kanban"
+              title="Kanban"
               onClick={() => changeTab('kanban')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'kanban'
@@ -1596,10 +1617,12 @@ function WorkspaceDetailPage() {
               }`}
             >
               <CheckSquare className="w-4 h-4 flex-shrink-0" />
-              <span className="hidden md:inline">Bảng Kanban</span>
+              <span className="hidden lg:inline">Kanban</span>
             </button>
 
             <button
+              aria-label="Bình chọn"
+              title="Bình chọn"
               onClick={() => changeTab('polls')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'polls'
@@ -1608,10 +1631,12 @@ function WorkspaceDetailPage() {
               }`}
             >
               <BarChart3 className="w-4 h-4 flex-shrink-0" />
-              <span className="hidden md:inline">Bình Chọn</span>
+              <span className="hidden lg:inline">Bình chọn</span>
             </button>
 
             <button
+              aria-label="File & ảnh"
+              title="File & ảnh"
               onClick={() => handleOpenMediaTab('images')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'media'
@@ -1620,11 +1645,13 @@ function WorkspaceDetailPage() {
               }`}
             >
               <ImageIcon className="w-4 h-4 flex-shrink-0" />
-              <span className="hidden md:inline">File & Ảnh</span>
+              <span className="hidden lg:inline">File & ảnh</span>
             </button>
 
             {workspace?.workspace_type === 'COURSE_GROUP' && !workspace?.parent_workspace_id && (
               <button
+              aria-label="Nhóm nhỏ"
+              title="Nhóm nhỏ"
                 onClick={() => { changeTab('subgroups'); loadSubgroups(); }}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                   activeTab === 'subgroups'
@@ -1633,14 +1660,14 @@ function WorkspaceDetailPage() {
                 }`}
               >
                 <Layers className="w-4 h-4 flex-shrink-0" />
-                <span className="hidden md:inline">Nhóm Nhỏ</span>
+                <span className="hidden lg:inline">Nhóm nhỏ</span>
               </button>
             )}
           </div>
 
           {/* Pending join requests (managers only) */}
           {pendingMembers.length > 0 && (
-            <div className="p-3 border-t border-slate-700/50 hidden md:block">
+            <div className="p-3 border-t border-slate-700/50 hidden lg:block">
               <h4 className="text-xs font-bold text-amber-400 mb-2">
                 Chờ duyệt ({pendingMembers.length})
               </h4>
@@ -1670,7 +1697,7 @@ function WorkspaceDetailPage() {
 
           {/* Approval setting (managers only) */}
           {isManager && (
-            <div className="p-3 border-t border-slate-700/50 hidden md:block">
+            <div className="p-3 border-t border-slate-700/50 hidden lg:block">
               <label className="flex items-start gap-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -1687,7 +1714,7 @@ function WorkspaceDetailPage() {
           )}
 
           {/* Members quick list */}
-          <div className="p-3 border-t border-slate-700/50 hidden md:block">
+          <div className="p-3 border-t border-slate-700/50 hidden lg:block">
             <div className="flex items-center justify-between mb-2">
               <h4 className="text-xs font-bold text-slate-500">
                 Thành viên ({workspace.members?.length || 0})
@@ -3131,13 +3158,22 @@ function WorkspaceDetailPage() {
           )}
         </main>
 
-        {/* Right Panel: Contribution Analytics */}
-        <aside className="w-80 bg-slate-800/80 border-l border-slate-700/60 flex flex-col flex-shrink-0">
+        {/* Right Panel: Contribution Analytics — cố định từ xl, ngăn kéo ở màn nhỏ hơn */}
+        {showContribution && (
+          <button type="button" aria-label="Đóng panel đóng góp" onClick={() => setShowContribution(false)} className="xl:hidden fixed inset-0 z-40 bg-slate-950/50" />
+        )}
+        <aside
+          aria-label="Đóng góp của thành viên"
+          className={`${showContribution ? 'flex fixed inset-y-0 right-0 z-50 shadow-2xl max-w-[85vw]' : 'hidden'} xl:static xl:z-auto xl:flex xl:shadow-none w-72 bg-slate-800 xl:bg-slate-800/80 border-l border-slate-700/60 flex-col flex-shrink-0`}
+        >
           {/* Contribution Analytics Section */}
           <div className="p-3 border-t border-slate-700/60 bg-slate-800/40">
             <h4 className="font-bold text-xs text-slate-500 mb-2 flex items-center gap-1.5">
               <Award className="w-3.5 h-3.5 text-amber-400" />
-              <span>Đo lường đóng góp (Chống Free-rider)</span>
+              <span className="flex-1">Đóng góp của thành viên</span>
+              <button type="button" onClick={() => setShowContribution(false)} aria-label="Đóng" className="xl:hidden p-1.5 -m-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700">
+                <X className="w-4 h-4" />
+              </button>
             </h4>
             <div className="space-y-2 text-xs">
               {workspace.members?.length > 0 ? (() => {
@@ -3157,12 +3193,12 @@ function WorkspaceDetailPage() {
                       : 'from-indigo-500 to-purple-500';
                   return (
                     <div key={m.id}>
-                      <div className="flex items-center justify-between text-slate-300 mb-1">
-                        <span className="truncate max-w-[120px] flex items-center gap-1">
-                          {m.role === 'OWNER' && <span className="text-amber-400" title="Nhóm trưởng">👑</span>}
-                          {m.user?.full_name}
+                      <div className="flex items-center justify-between gap-2 text-slate-300 mb-1">
+                        <span className="min-w-0 flex-1 flex items-center gap-1" title={m.user?.full_name}>
+                          {m.role === 'OWNER' && <span className="shrink-0 text-amber-400" title="Nhóm trưởng">👑</span>}
+                          <span className="truncate">{m.user?.full_name}</span>
                         </span>
-                        <div className="flex items-center gap-1.5">
+                        <div className="shrink-0 flex items-center gap-1.5">
                           <span className="text-xs text-slate-500">{pts}pt</span>
                           <span className="font-bold text-indigo-400">{percent}%</span>
                         </div>
@@ -3194,6 +3230,7 @@ function WorkspaceDetailPage() {
             </div>
             <button
               onClick={() => setShowJitsiModal(false)}
+              aria-label="Đóng phòng họp"
               className="p-1 text-slate-500 hover:text-white rounded-lg"
             >
               <X className="w-5 h-5" />

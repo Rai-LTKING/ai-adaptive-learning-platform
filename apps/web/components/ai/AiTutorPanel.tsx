@@ -175,6 +175,8 @@ export default function AiTutorPanel({
     }
     return ['Khóa học này gồm những nội dung chính nào?'];
   }, [lessonTitle]);
+  // Gợi ý chưa hỏi: vẫn hiện (gọn) phía trên ô nhập sau khi đã có hội thoại.
+  const remainingSuggestions = suggestions.filter((item) => !messages.some((message) => message.sender === 'USER' && message.message === item));
 
   const send = async (raw: string) => {
     const question = raw.trim();
@@ -431,7 +433,7 @@ export default function AiTutorPanel({
   const quota = quotaLabel(status.quota);
 
   return (
-    <aside className={embedded ? 'flex flex-col flex-1 min-h-0 bg-slate-50' : 'fixed inset-0 z-50 flex flex-col bg-slate-50 sm:static sm:z-auto sm:w-[400px] sm:shrink-0 sm:border-l sm:border-slate-200'}>
+    <aside className={embedded ? 'flex flex-col flex-1 min-h-0 bg-slate-50' : 'fixed inset-0 z-50 flex flex-col bg-slate-50 lg:static lg:z-auto lg:w-[400px] lg:shrink-0 lg:border-l lg:border-slate-200'}>
       <div className="flex items-center gap-2 px-4 py-3 bg-white border-b border-slate-200">
         <div className="w-8 h-8 rounded-xl bg-violet-600 text-white flex items-center justify-center"><Bot className="w-4 h-4" /></div>
         <div className="min-w-0 flex-1">
@@ -526,6 +528,21 @@ export default function AiTutorPanel({
       <div className="p-3 bg-white border-t border-slate-200 space-y-2">
         {notice && <p className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">{notice}</p>}
         {status.unavailable && !blocked && <p className="px-3 py-2 rounded-xl bg-slate-100 text-xs text-slate-600">{status.unavailable}</p>}
+        {!blocked && !busy && messages.length > 0 && remainingSuggestions.length > 0 && (
+          <div className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-0.5" aria-label="Gợi ý câu hỏi">
+            {remainingSuggestions.map((suggestion) => (
+              <button
+                key={suggestion}
+                type="button"
+                onClick={() => void send(suggestion)}
+                title={suggestion}
+                className="shrink-0 max-w-[260px] truncate px-2.5 py-1.5 rounded-lg border border-violet-200 bg-violet-50 text-xs font-semibold text-violet-800 hover:bg-violet-100 transition-colors"
+              >
+                {suggestion}
+              </button>
+            ))}
+          </div>
+        )}
         {blocked ? (
           <p className="px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex gap-2">
             <Lock className="w-4 h-4 shrink-0" /> {blocked.message}
@@ -551,7 +568,7 @@ export default function AiTutorPanel({
               placeholder="Hỏi về bài học…"
               className="flex-1 resize-none px-3 py-2 rounded-xl border border-slate-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-violet-200 focus:border-violet-400"
             />
-            <button type="submit" disabled={busy || !input.trim()} title="Gửi" className="p-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white disabled:opacity-40">
+            <button type="submit" disabled={busy || !input.trim()} title="Gửi" aria-label="Gửi câu hỏi" className="p-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white disabled:opacity-40">
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUp className="w-4 h-4" />}
             </button>
           </form>

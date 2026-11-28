@@ -558,7 +558,7 @@ export default function CourseLearnPage() {
         )}
 
         {/* Nội dung bài học */}
-        <main ref={mainRef} className="flex-1 overflow-y-auto">
+        <main ref={mainRef} className="flex-1 min-w-0 overflow-y-auto">
           <div className="max-w-4xl mx-auto w-full p-4 sm:p-8 space-y-6">
             {previewAlertMsg && (
               <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 flex items-center justify-between gap-3">

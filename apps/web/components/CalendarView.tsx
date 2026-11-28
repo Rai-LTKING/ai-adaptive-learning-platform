@@ -203,9 +203,14 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
   useEffect(() => {
     const fetchCoursesList = async () => {
       try {
-        const endpoint = user?.role === 'INSTRUCTOR' ? '/courses/instructor/my-created' : '/courses';
+        // SV chỉ lọc theo khóa đã ghi danh; GV theo khóa mình dạy; admin theo toàn bộ danh mục.
+        const endpoint = user?.role === 'INSTRUCTOR'
+          ? '/courses/instructor/my-created'
+          : user?.role === 'STUDENT' ? '/enrollments/my-courses' : '/courses';
         const res = await fetchApi(endpoint);
-        const list = res.data?.courses || [];
+        const list: { id: string; title: string }[] = user?.role === 'STUDENT'
+          ? (res.data?.enrollments || []).map((item: any) => item.course).filter(Boolean)
+          : res.data?.courses || [];
         if (list.length > 0) {
           setCourses(list);
           if (!newEventCourseId) {

@@ -172,24 +172,24 @@ export default function AIAssistantPanel({ courseId, lessonId, lessonTitle, canM
 
   const weak = (mastery || []).filter((unit) => unit.weak);
   return (
-    <aside className="fixed inset-0 z-50 flex flex-col bg-slate-50 sm:static sm:z-auto sm:w-[420px] sm:shrink-0 sm:border-l sm:border-slate-200 animate-slide-in-right-sm" aria-label="Trợ lý học tập AI">
+    <aside className="fixed inset-0 z-50 flex flex-col bg-slate-50 lg:static lg:z-auto lg:w-[420px] lg:shrink-0 lg:border-l lg:border-slate-200 animate-slide-in-right-sm" aria-label="Trợ lý học tập AI">
       <div className="flex items-center gap-2 px-4 py-3 bg-white border-b border-slate-200">
         <div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-violet-600 to-brand-600 text-white flex items-center justify-center shadow-md shadow-violet-600/25"><Sparkles className="w-4 h-4" /></div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-slate-900">Trợ lý học tập AI</p>
           <p className="text-xs text-slate-500 truncate">{lessonTitle ? `Đang học: ${lessonTitle}` : 'Ngữ cảnh: cả khóa học'}</p>
         </div>
-        <Link href={`/assistant?course=${courseId}`} title="Mở trang Trợ lý đầy đủ" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><Maximize2 className="w-4 h-4" /></Link>
-        <button type="button" onClick={() => setOpen(false)} title="Đóng" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><X className="w-4 h-4" /></button>
+        <Link href={`/assistant?course=${courseId}`} title="Mở trang Trợ lý đầy đủ" aria-label="Mở trang Trợ lý đầy đủ" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><Maximize2 className="w-4 h-4" /></Link>
+        <button type="button" onClick={() => setOpen(false)} title="Đóng" aria-label="Đóng trợ lý" className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"><X className="w-4 h-4" /></button>
       </div>
 
       {/* 6 chức năng vừa khít một hàng (icon trên, nhãn dưới) — không cuộn ngang, không cắt chữ. */}
       <nav className="grid grid-cols-6 gap-1 px-2 py-2 bg-white border-b border-slate-200" aria-label="Chức năng trợ lý">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button key={id} type="button" onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined} title={label}
-            className={`min-w-0 flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-xs font-bold leading-tight transition-ui ${tab === id ? 'bg-violet-600 text-white shadow-md shadow-violet-600/25' : 'text-slate-600 hover:bg-violet-50 hover:text-violet-700'}`}>
+            className={`min-w-0 flex flex-col items-center gap-0.5 rounded-xl px-0.5 py-1.5 text-[11px] tracking-tight font-bold leading-tight transition-ui ${tab === id ? 'bg-violet-600 text-white shadow-md shadow-violet-600/25' : 'text-slate-600 hover:bg-violet-50 hover:text-violet-700'}`}>
             <Icon className="w-4 h-4 shrink-0" />
-            <span className="max-w-full truncate">{label}</span>
+            <span className="max-w-full whitespace-nowrap">{label}</span>
           </button>
         ))}
       </nav>
