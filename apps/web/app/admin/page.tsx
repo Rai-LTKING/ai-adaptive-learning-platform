@@ -1,5 +1,6 @@
 'use client';
 
+import AuthGate from '../../components/AuthGate';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -67,7 +68,7 @@ interface ManagedUser {
 }
 
 
-export default function AdminDashboardPage() {
+function AdminDashboardPage() {
   const router = useRouter();
   const { user, token, isLoading: authLoading } = useAuth();
   const { showAlert, showConfirm } = useModal();
@@ -1156,5 +1157,14 @@ export default function AdminDashboardPage() {
 
       <TempPasswordDialog rows={issuedPasswords} onClose={() => setIssuedPasswords(null)} />
     </div>
+  );
+}
+
+/** Chặn theo đăng nhập/vai trò bằng AuthGate dùng chung. */
+export default function GuardedAdminDashboardPage(props: any) {
+  return (
+    <AuthGate roles={['ADMIN']}>
+      <AdminDashboardPage {...props} />
+    </AuthGate>
   );
 }

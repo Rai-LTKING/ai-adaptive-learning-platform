@@ -1,5 +1,6 @@
 'use client';
 
+import AuthGate from '../../components/AuthGate';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../lib/auth-context';
 import { useSocket } from '../../lib/socket-context';
@@ -27,7 +28,7 @@ import { HeroBackdrop, SkeletonCards, cardSurface } from '../../components/ui';
 
 const MAX_SELF_CREATED_WORKSPACES = 4;
 
-export default function WorkspacesDirectoryPage() {
+function WorkspacesDirectoryPage() {
   const { user } = useAuth();
   const { socket } = useSocket();
   const { showConfirm, showAlert } = useModal();
@@ -628,5 +629,14 @@ function WorkspaceCard({
         </Link>
       </div>
     </div>
+  );
+}
+
+/** Chặn theo đăng nhập/vai trò bằng AuthGate dùng chung. */
+export default function GuardedWorkspacesDirectoryPage(props: any) {
+  return (
+    <AuthGate>
+      <WorkspacesDirectoryPage {...props} />
+    </AuthGate>
   );
 }

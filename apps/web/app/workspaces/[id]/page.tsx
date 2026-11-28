@@ -1,5 +1,6 @@
 'use client';
 
+import AuthGate from '../../../components/AuthGate';
 import React, { useState, useEffect, useRef } from 'react';
 import AiTutorPanel from '../../../components/ai/AiTutorPanel';
 import { safeHref } from '../../../lib/safe-href';
@@ -63,7 +64,7 @@ import { useEscapeClose } from '../../../components/ui/Overlay';
 
 const CHAT_EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 
-export default function WorkspaceDetailPage() {
+function WorkspaceDetailPage() {
   const params = useParams();
   const router = useRouter();
   const workspaceId = params.id as string;
@@ -3370,5 +3371,14 @@ export default function WorkspaceDetailPage() {
       )}
       {workspace.course?.id ? <AiTutorPanel courseId={workspace.course.id} /> : null}
     </div>
+  );
+}
+
+/** Chặn theo đăng nhập/vai trò bằng AuthGate dùng chung. */
+export default function GuardedWorkspaceDetailPage(props: any) {
+  return (
+    <AuthGate>
+      <WorkspaceDetailPage {...props} />
+    </AuthGate>
   );
 }

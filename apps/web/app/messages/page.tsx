@@ -1,5 +1,6 @@
 'use client';
 
+import AuthGate from '../../components/AuthGate';
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -3052,10 +3053,19 @@ function MessagesPageContent() {
   );
 }
 
-export default function MessagesPage() {
+function MessagesPage() {
   return (
     <React.Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Đang tải tin nhắn...</div>}>
       <MessagesPageContent />
     </React.Suspense>
+  );
+}
+
+/** Chặn theo đăng nhập/vai trò bằng AuthGate dùng chung. */
+export default function GuardedMessagesPage(props: any) {
+  return (
+    <AuthGate>
+      <MessagesPage {...props} />
+    </AuthGate>
   );
 }

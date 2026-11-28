@@ -1,5 +1,6 @@
 'use client';
 
+import AuthGate from '../../components/AuthGate';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../lib/auth-context';
@@ -63,7 +64,7 @@ interface EnrolledStudentItem {
   };
 }
 
-export default function InstructorDashboard() {
+function InstructorDashboard() {
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
   const { showAlert, showConfirm } = useModal();
@@ -1190,5 +1191,14 @@ export default function InstructorDashboard() {
         />
       )}
     </div>
+  );
+}
+
+/** Chặn theo đăng nhập/vai trò bằng AuthGate dùng chung. */
+export default function GuardedInstructorDashboard(props: any) {
+  return (
+    <AuthGate roles={['INSTRUCTOR', 'ADMIN']}>
+      <InstructorDashboard {...props} />
+    </AuthGate>
   );
 }

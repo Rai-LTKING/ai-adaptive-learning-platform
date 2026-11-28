@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth, Role } from '../../lib/auth-context';
+import { roleHome, safeNextPath } from '../../components/AuthGate';
 import {
   LogIn,
   Mail,
@@ -88,7 +89,9 @@ export default function LoginPage() {
       // Đăng nhập thành công -> Điều hướng ngay lập tức dựa trên Role do Backend trả về
       const role = res.role || res.user?.role;
       setRedirecting(true);
-      router.replace(role === 'ADMIN' ? '/admin' : role === 'INSTRUCTOR' ? '/instructor' : '/student');
+      // Bị AuthGate đẩy về đây từ một trang cụ thể → quay lại đúng trang đó.
+      const next = safeNextPath(new URLSearchParams(window.location.search).get('next'));
+      router.replace(next ?? roleHome(role));
     } catch (err: any) {
       setError(err.message || 'Đăng nhập không thành công. Vui lòng kiểm tra lại thông tin.');
       setLoading(false);

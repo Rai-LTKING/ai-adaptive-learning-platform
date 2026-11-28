@@ -1,5 +1,6 @@
 'use client';
 
+import AuthGate from '../../../components/AuthGate';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -26,7 +27,7 @@ const visibilityLabels: Record<TemplateVisibility, string> = { PRIVATE: 'Riêng 
 const scopes: [Scope, string][] = [['available', 'Khám phá'], ['mine', 'Của tôi'], ['shared', 'Được chia sẻ'], ['removed', 'Đã xóa']];
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Có lỗi xảy ra. Vui lòng thử lại.';
 
-export default function QuizTemplateLibraryPage() {
+function QuizTemplateLibraryPage() {
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
   const { showAlert, showConfirm } = useModal();
@@ -231,4 +232,13 @@ export default function QuizTemplateLibraryPage() {
     <QuizTemplateSaveDialog open={showCreate} onClose={() => setShowCreate(false)} sources={quizzes.map((quiz) => ({ id: quiz.id, title: quiz.title, label: `${quiz.courseTitle} · ${quiz.title}` }))} onSaved={async () => { await loadTemplates(); void showAlert('Đã lưu đề XML vào ngân hàng.', 'success'); }} onError={(message) => void showAlert(message, 'error')} />
     <QuizTemplateImportDialog open={showUpload} file={uploadFile} onClose={() => { setShowUpload(false); setUploadFile(null); }} onImported={async () => { await loadTemplates(); void showAlert('Đã import đề XML vào ngân hàng.', 'success'); }} onError={(message) => void showAlert(message, 'error')} />
   </div>;
+}
+
+/** Chặn theo đăng nhập/vai trò bằng AuthGate dùng chung. */
+export default function GuardedQuizTemplateLibraryPage(props: any) {
+  return (
+    <AuthGate roles={['INSTRUCTOR', 'ADMIN']}>
+      <QuizTemplateLibraryPage {...props} />
+    </AuthGate>
+  );
 }
