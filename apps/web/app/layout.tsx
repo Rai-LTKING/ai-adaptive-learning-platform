@@ -17,8 +17,15 @@ import { Suspense } from 'react';
 const sans = Be_Vietnam_Pro({ subsets: ['latin', 'vietnamese'], weight: ['400', '500', '600', '700'], display: 'swap', variable: '--font-sans' });
 
 export const metadata = {
+  applicationName: 'Smart LMS',
   title: 'Smart LMS - AI-Driven Adaptive Learning Platform',
   description: 'Nền tảng học tập thông minh Microservices với Learning Analytics và AI Tutor',
+};
+
+export const viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: '#4f46e5',
 };
 
 export default function RootLayout({
