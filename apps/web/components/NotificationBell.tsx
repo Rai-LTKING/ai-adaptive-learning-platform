@@ -44,8 +44,13 @@ export default function NotificationBell() {
   const [activeFilter, setActiveFilter] = useState<'all' | 'unread'>('all');
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const fetchNotifications = async () => {
+  // Mốc lần tải gần nhất: socket nối xong ngay sau khi mở trang cũng kích hoạt đồng bộ lại → tránh gọi API 2 lần liền.
+  const lastFetchRef = useRef(0);
+
+  const fetchNotifications = async (force = true) => {
     if (!token) return;
+    if (!force && Date.now() - lastFetchRef.current < 5000) return;
+    lastFetchRef.current = Date.now();
     try {
       const data = await fetchApi('/notifications');
       if (data.success && data.data) {
@@ -63,9 +68,9 @@ export default function NotificationBell() {
   // Thông báo mới đến qua socket ('notification:new'); chỉ hỏi định kỳ khi mất socket.
   useEffect(() => {
     if (user && token) {
-      fetchNotifications();
+      void fetchNotifications(false);
       const interval = isConnected ? null : setInterval(fetchNotifications, 15000);
-      const onFocus = () => fetchNotifications();
+      const onFocus = () => void fetchNotifications(false);
       const onCustomRefresh = () => fetchNotifications();
       window.addEventListener('focus', onFocus);
       window.addEventListener('refresh-notifications', onCustomRefresh);
