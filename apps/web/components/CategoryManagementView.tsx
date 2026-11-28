@@ -373,7 +373,7 @@ export default function CategoryManagementView() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+            <form noValidate onSubmit={handleSubmit} className="mt-4 space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">
                   Tên danh mục <span className="text-red-500">*</span>

@@ -43,6 +43,7 @@ import { useEscapeClose } from '../../components/ui/Overlay';
 
 // Tab Danh mục và AI (biểu đồ recharts) chỉ tải khi mở; tab mặc định là Người dùng.
 const CategoryManagementView = dynamic(() => import('../../components/CategoryManagementView'), { ssr: false, loading: () => <SkeletonList count={3} /> });
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const AiUsageDashboard = dynamic(() => import('../../components/admin/AiUsageDashboard'), { ssr: false, loading: () => <SkeletonList count={3} /> });
 const AiReindexCard = dynamic(() => import('../../components/admin/AiReindexCard'), { ssr: false });
 
@@ -167,10 +168,20 @@ function AdminDashboardPage() {
   };
 
   // Handle Create General User Submit
+  const [importError, setImportError] = useState('');
+
   const handleCreateUserSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreateError('');
 
+    if (!createFullName.trim()) {
+      setCreateError('Vui lòng nhập họ và tên.');
+      return;
+    }
+    if (!EMAIL_PATTERN.test(createEmail.trim())) {
+      setCreateError('Email chưa đúng định dạng.');
+      return;
+    }
     if (!isCreatePasswordStrong) {
       setCreateError('Mật khẩu chưa đủ mạnh. Cần tối thiểu 8 ký tự gồm chữ hoa, thường, số và ký tự đặc biệt.');
       return;
@@ -222,6 +233,14 @@ function AdminDashboardPage() {
   const handleCreateStudentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreateStudentError('');
+    if (!studentFullName.trim()) {
+      setCreateStudentError('Vui lòng nhập họ tên sinh viên.');
+      return;
+    }
+    if (studentEmail.trim() && !EMAIL_PATTERN.test(studentEmail.trim())) {
+      setCreateStudentError('Email chưa đúng định dạng.');
+      return;
+    }
     setCreateStudentLoading(true);
 
     try {
@@ -262,6 +281,11 @@ function AdminDashboardPage() {
   // Handle Batch Import Students Submit
   const handleImportStudentsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!importText.trim()) {
+      setImportError('Dán danh sách sinh viên vào ô bên dưới (mỗi dòng một sinh viên).');
+      return;
+    }
+    setImportError('');
     setImportLoading(true);
     setImportResult(null);
 
@@ -811,7 +835,7 @@ function AdminDashboardPage() {
               </div>
             )}
 
-            <form onSubmit={handleCreateStudentSubmit} className="space-y-4">
+            <form noValidate onSubmit={handleCreateStudentSubmit} className="space-y-4">
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="block text-xs font-bold text-slate-700">Mã sinh viên</label>
@@ -857,7 +881,7 @@ function AdminDashboardPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Số Điện Thoại</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Số điện thoại</label>
                   <input
                     type="tel"
                     value={studentPhone}
@@ -951,14 +975,15 @@ function AdminDashboardPage() {
               </div>
             )}
 
-            <form onSubmit={handleImportStudentsSubmit} className="space-y-4">
+            <form noValidate onSubmit={handleImportStudentsSubmit} className="space-y-4">
+              {importError && <p className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700" role="alert">{importError}</p>}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Danh sách</label>
                 <textarea
                   rows={7}
                   required
                   value={importText}
-                  onChange={(e) => setImportText(e.target.value)}
+                  onChange={(e) => { setImportText(e.target.value); setImportError(''); }}
                   placeholder="22692271, Nguyen Van A, a@gmail.com&#10;22692272, Tran Van B&#10;22692273, Le Van C, c@lms.edu.vn"
                   className="w-full p-3 font-mono text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 text-slate-800"
                 />
@@ -1011,7 +1036,7 @@ function AdminDashboardPage() {
               </div>
             )}
 
-            <form onSubmit={handleCreateUserSubmit} className="space-y-4">
+            <form noValidate onSubmit={handleCreateUserSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Vai trò tài khoản</label>
                 <div className="grid grid-cols-2 gap-2">
@@ -1028,7 +1053,7 @@ function AdminDashboardPage() {
                           : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                       }`}
                     >
-                      {r === 'ADMIN' ? '🛡️ Quản Trị Viên' : '👨‍🏫 Giảng Viên'}
+                      {r === 'ADMIN' ? '🛡️ Quản trị viên' : '👨‍🏫 Giảng viên'}
                     </button>
                   ))}
                 </div>
