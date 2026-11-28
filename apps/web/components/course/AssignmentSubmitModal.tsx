@@ -64,6 +64,7 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
   const [fileMode, setFileMode] = useState<'upload' | 'url'>('upload');
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -96,9 +97,11 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!content.trim() && !fileUrl.trim()) {
-      showAlert('Vui lòng nhập nội dung trả lời hoặc đính kèm tệp bài làm.', 'warning');
+      // Báo ngay dưới ô nhập thay vì mở thêm hộp thoại chồng lên hộp nộp bài.
+      setFormError('Nhập bài làm hoặc đính kèm tệp trước khi nộp.');
       return;
     }
+    setFormError(null);
     setSubmitting(true);
     try {
       const res = await fetchApi(`/assignments/${assignment.id}/submit`, {
@@ -174,11 +177,20 @@ export default function AssignmentSubmitModal({ assignment, onClose, onSubmitted
             <span className="block font-bold text-slate-700 mb-1.5">Bài làm</span>
             <textarea
               rows={4}
-              placeholder="Không bắt buộc"
+              placeholder="Nhập bài làm (hoặc đính kèm tệp bên dưới)"
               value={content}
-              onChange={(event) => setContent(event.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs"
+              onChange={(event) => {
+                setContent(event.target.value);
+                if (formError) setFormError(null);
+              }}
+              aria-invalid={formError ? true : undefined}
+              className={`w-full px-3.5 py-2.5 rounded-xl border focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs ${formError ? 'border-rose-300' : 'border-slate-200'}`}
             />
+            {formError && (
+              <span role="alert" className="mt-1 block text-xs font-semibold text-rose-600">
+                {formError}
+              </span>
+            )}
           </label>
 
           <div className="space-y-2">

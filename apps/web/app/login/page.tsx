@@ -170,7 +170,7 @@ export default function LoginPage() {
           )}
 
           {/* Login Form */}
-          <form onSubmit={handleLoginSubmit} className="space-y-4">
+          <form noValidate onSubmit={handleLoginSubmit} className="space-y-4">
             {loginMode === 'EMAIL' ? (
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-2">

@@ -70,6 +70,8 @@ export default function AssignmentSubmissionsModal({
 
   // Grading states per student: studentId -> { score, feedback, saving }
   const [gradingState, setGradingState] = useState<Record<string, { score: string; feedback: string; saving: boolean }>>({});
+  // Lỗi nhập điểm theo từng sinh viên, hiện ngay dưới ô điểm.
+  const [gradeErrors, setGradeErrors] = useState<Record<string, string>>({});
   const [gradeSuccessMsg, setGradeSuccessMsg] = useState<string | null>(null);
 
   const fetchSubmissions = async () => {
@@ -137,15 +139,19 @@ export default function AssignmentSubmissionsModal({
     const current = gradingState[studentId] || { score: '', feedback: '', saving: false };
     const rawScore = String(current.score ?? '').trim().replace(',', '.');
     if (rawScore === '') {
-      showAlert('Vui lòng nhập điểm trước khi lưu.', 'warning');
+      setGradeErrors((prev) => ({ ...prev, [studentId]: 'Nhập điểm trước khi lưu.' }));
       return;
     }
 
     const numScore = parseFloat(rawScore);
     if (isNaN(numScore) || numScore < 0 || numScore > assignment.max_score) {
-      showAlert(`Điểm số phải nằm trong khoảng từ 0 đến ${assignment.max_score}`, 'warning');
+      setGradeErrors((prev) => ({ ...prev, [studentId]: `Điểm phải từ 0 đến ${assignment.max_score}.` }));
       return;
     }
+    setGradeErrors((prev) => {
+      const { [studentId]: _removed, ...rest } = prev;
+      return rest;
+    });
 
     setGradingState(prev => ({
       ...prev,
@@ -453,9 +459,17 @@ export default function AssignmentSubmissionsModal({
                         max={assignment.max_score}
                         placeholder={`Điểm (0-${assignment.max_score})`}
                         value={state.score}
-                        onChange={e => handleScoreChange(item.student.id, e.target.value)}
-                        className="w-full px-3 py-2 text-xs font-bold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                        onChange={e => {
+                          handleScoreChange(item.student.id, e.target.value);
+                          if (gradeErrors[item.student.id]) setGradeErrors((prev) => ({ ...prev, [item.student.id]: '' }));
+                        }}
+                        aria-invalid={gradeErrors[item.student.id] ? true : undefined}
+                        aria-label={`Điểm của ${item.student.full_name}`}
+                        className={`w-full px-3 py-2 text-xs font-bold bg-white border rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 ${gradeErrors[item.student.id] ? 'border-rose-300' : 'border-slate-200'}`}
                       />
+                      {gradeErrors[item.student.id] && (
+                        <p role="alert" className="mt-1 text-[11px] font-semibold text-rose-600">{gradeErrors[item.student.id]}</p>
+                      )}
                     </div>
 
                     <div className="flex-1">

@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useDialogA11y } from '../components/ui/Overlay';
+import { notify } from './notify';
 
 export type ModalType = 'success' | 'error' | 'warning' | 'info' | 'danger';
 
@@ -92,6 +93,13 @@ export function ModalProvider({ children }: { children: ReactNode }) {
         }
 
         const type = opts.type || defaultType;
+        // Báo thành công không cần người dùng bấm "Đóng": hiện toast tự tắt cho thống nhất với các thao tác khác.
+        // Chỉ giữ dạng hộp thoại khi trang tự đặt nút / hành động sau khi đóng.
+        if (type === 'success' && !opts.buttonText && !opts.onClose) {
+          notify.success(opts.message);
+          resolve();
+          return;
+        }
         let defaultTitle = 'Thông báo';
         if (type === 'success') defaultTitle = 'Thành công';
         if (type === 'error' || type === 'danger') defaultTitle = 'Đã có lỗi xảy ra';
