@@ -11,6 +11,7 @@ import { useModal } from '../../../lib/modal-context';
 import { fetchCollabApi, uploadFileApi } from '../../../lib/api';
 import MediaLightbox, { LightboxMedia } from '../../../components/MediaLightbox';
 import Link from 'next/link';
+import { notify } from '../../../lib/notify';
 import {
   MessageSquare,
   Layout,
@@ -18,6 +19,7 @@ import {
   CheckSquare,
   Users,
   Video,
+  Link2,
   Phone,
   Sparkles,
   Send,
@@ -1456,6 +1458,30 @@ function WorkspaceDetailPage() {
             <Circle className={`w-2 h-2 fill-current ${isConnected ? 'text-emerald-400' : 'text-amber-400'}`} />
             <span>{isConnected ? 'Realtime kết nối' : 'Ngoại tuyến'}</span>
           </div>
+
+          {/* Link mời: người chưa là thành viên mở link sẽ thấy nút "Yêu cầu tham gia nhóm". */}
+          <button
+            type="button"
+            onClick={async () => {
+              const url = `${window.location.origin}/workspaces/${workspaceId}`;
+              try {
+                await navigator.clipboard.writeText(url);
+                notify.success(
+                  workspace?.is_approval_required
+                    ? 'Đã sao chép link mời. Người nhận cần gửi yêu cầu và chờ duyệt.'
+                    : 'Đã sao chép link mời.'
+                );
+              } catch {
+                notify.error('Không sao chép được, hãy chép link trên thanh địa chỉ.');
+              }
+            }}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700/70 hover:bg-slate-700 text-white rounded-lg text-xs font-semibold shadow transition"
+            title="Sao chép link mời vào nhóm"
+            aria-label="Sao chép link mời vào nhóm"
+          >
+            <Link2 className="w-4 h-4" />
+            <span className="hidden sm:inline">Mời</span>
+          </button>
 
           {/* Messages link button */}
           <Link
