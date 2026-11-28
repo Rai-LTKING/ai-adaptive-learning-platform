@@ -270,7 +270,7 @@ export default function AdminDashboardPage() {
       const parts = line.split(',').map((p) => p.trim());
       return {
         student_code: parts[0] || '',
-        full_name: parts[1] || parts[0] || '',
+        full_name: parts[1] || '',
         email: parts[2] || undefined,
       };
     });
@@ -934,6 +934,15 @@ export default function AdminDashboardPage() {
                     <p className="text-xs">Lỗi định dạng</p>
                   </div>
                 </div>
+                {Array.isArray(importResult.invalid) && importResult.invalid.length > 0 && (
+                  <ul className="max-h-32 overflow-y-auto space-y-1 text-red-700">
+                    {importResult.invalid.map((row: { item?: { student_code?: string }; reason?: string }, index: number) => (
+                      <li key={index}>
+                        <span className="font-mono">{row.item?.student_code || '—'}</span>: {row.reason}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
 

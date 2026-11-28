@@ -17,6 +17,7 @@ import { jwtSecrets } from '../config/auth-secrets';
 import { buildLoginLookup, loginNotFoundMessage } from '../modules/auth/login-identifier';
 import { FIRST_LOGIN_PURPOSE, isFirstLoginPayload, toSafeUser } from '../modules/auth/session-tokens';
 import { generateTempPassword } from '../modules/auth/temp-password';
+import { studentCodeError, validateStudentRow } from '../modules/auth/student-row';
 import { clearLimit, clientIp, hitLimit, LIMITS, peekLimit, rateLimit, retryMinutes, sendTooMany } from '../middlewares/rate-limit';
 import { sendServerError } from '../middlewares/server-error';
 
@@ -1175,6 +1176,9 @@ router.post('/admin/students', authenticateToken, requireRole([Role.ADMIN]), asy
       // Tự động cấp mã sinh viên 8 chữ số với tiền tố 2 số cuối năm hiện tại (VD: 26xxxxxx)
       cleanCode = await generateStudentCode(prisma);
     } else {
+      const codeError = studentCodeError(cleanCode);
+      if (codeError) return res.status(400).json({ success: false, message: codeError });
+
       // Kiểm tra trùng student_code khi admin nhập thủ công
       const existingCode = await prisma.users.findFirst({
         where: {
@@ -1265,17 +1269,16 @@ router.post('/admin/students/import', authenticateToken, requireRole([Role.ADMIN
     const invalid: any[] = [];
 
     for (const item of students) {
-      const studentCode = item.student_code || item.studentId || item.id;
-      const fullName = item.full_name || item.fullName || item.name;
-      const email = item.email ? String(item.email).trim().toLowerCase() : null;
-
-      if (!studentCode || !fullName) {
-        invalid.push({ item, reason: 'Thiếu Mã số sinh viên hoặc Họ tên' });
+      const row = validateStudentRow({
+        student_code: item.student_code ?? item.studentId ?? item.id,
+        full_name: item.full_name ?? item.fullName ?? item.name,
+        email: item.email,
+      });
+      if (!row.ok) {
+        invalid.push({ item, reason: row.reason });
         continue;
       }
-
-      const cleanCode = String(studentCode).trim();
-      const cleanName = String(fullName).trim();
+      const { studentCode: cleanCode, fullName: cleanName, email } = row;
 
       // Kiểm tra trùng mã
       const existing = await prisma.users.findFirst({
