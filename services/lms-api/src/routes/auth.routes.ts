@@ -250,9 +250,14 @@ router.get('/generate-student-code', async (req, res) => {
 // =============================================================
 // 3. LOGIN (Tự động nhận diện Email hoặc Student ID - KHÔNG CHỌN ROLE)
 // =============================================================
+// Thiếu hẳn trường (undefined) cũng phải ra câu tiếng Việt, không phải "Required" mặc định của Zod.
 const loginSchema = z.object({
-  identifier: z.string().min(1, 'Vui lòng nhập Email, Mã sinh viên hoặc Mã giảng viên'),
-  password: z.string().min(1, 'Vui lòng nhập mật khẩu'),
+  identifier: z
+    .string({ required_error: 'Vui lòng nhập Email, Mã sinh viên hoặc Mã giảng viên', invalid_type_error: 'Email / mã đăng nhập không hợp lệ' })
+    .min(1, 'Vui lòng nhập Email, Mã sinh viên hoặc Mã giảng viên'),
+  password: z
+    .string({ required_error: 'Vui lòng nhập mật khẩu', invalid_type_error: 'Mật khẩu không hợp lệ' })
+    .min(1, 'Vui lòng nhập mật khẩu'),
 });
 
 router.post('/login', async (req, res) => {

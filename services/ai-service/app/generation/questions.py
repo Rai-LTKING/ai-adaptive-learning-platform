@@ -80,7 +80,9 @@ CONTEXT_CHARS = 22_000
 CHUNK_CHARS = 1_500
 MAX_PER_CALL = 10
 BLANK = re.compile(r"_{3,}")
-SOURCE_MARK = re.compile(r"\s*\[(?:Nguồn:\s*)?S\d+\]", re.IGNORECASE)
+SOURCE_MARK = re.compile(r"\s*[\[(](?:Nguồn:\s*)?S\d+(?:\s*,\s*S\d+)*[\])]", re.IGNORECASE)
+# LLM đôi khi viết mã đoạn không có ngoặc: "Theo tài liệu S1, ..." → "Theo tài liệu, ...".
+SOURCE_REF = re.compile(r"\b(tài liệu|đoạn|nguồn)\s+S\d+(?:\s*(?:,|và)\s*S\d+)*\b", re.IGNORECASE)
 VECTOR_CACHE_SIZE = 5000
 
 # Vector của câu hỏi đã có (theo nội dung) để không phải embed lại toàn bộ ngân hàng đề ở mỗi tác vụ.
@@ -303,7 +305,7 @@ def validate(question: GenQuestion, *, allowed_types: list[str], refs: set[str])
 
 def clean(value: str) -> str:
     """Bỏ mã đoạn nguồn ([S1]) mà LLM đôi khi chèn vào nội dung / giải thích."""
-    return SOURCE_MARK.sub("", value).strip()
+    return SOURCE_REF.sub(r"\1", SOURCE_MARK.sub("", value)).strip()
 
 
 def to_contract(question: GenQuestion, *, points: float, topic_id: str | None, source: SourceChunk | None) -> dict[str, Any]:

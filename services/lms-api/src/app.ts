@@ -95,6 +95,11 @@ export function createApp() {
   app.use('/api/grading', gradingRouter);
   app.use('/api', assignmentRouter);
 
+  // Đường dẫn API không tồn tại: trả JSON như mọi lỗi khác (trước đây là trang HTML "Cannot GET" của Express).
+  app.use('/api', (req: Request, res: Response) => {
+    res.status(404).json({ success: false, message: 'Không tìm thấy API này.' });
+  });
+
   // Global Error Handler
   app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
     if (err.type === 'entity.too.large' || err.status === 413) {

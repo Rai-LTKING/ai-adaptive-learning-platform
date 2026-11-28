@@ -90,3 +90,13 @@ def test_practice_prefers_unseen_questions():
     pool = [{"id": str(i)} for i in range(6)]
     chosen = pick(pool, 4, seen={"0", "1", "2"}, rng=random.Random(1))
     assert {"3", "4", "5"} <= {item["id"] for item in chosen} and len(chosen) == 4
+
+
+def test_clean_removes_source_ids_with_or_without_brackets():
+    from app.generation.questions import clean
+
+    assert clean("Theo tài liệu S1, GET dùng để đọc.") == "Theo tài liệu, GET dùng để đọc."
+    assert clean("Tài liệu S1 quy định 403 là không có quyền.") == "Tài liệu quy định 403 là không có quyền."
+    assert clean("Mã 201 (S1) là đã tạo [S2].") == "Mã 201 là đã tạo."
+    assert clean("Theo đoạn S1 và S3, xem thêm.") == "Theo đoạn, xem thêm."
+    assert clean("Ghế S1 không đổi") == "Ghế S1 không đổi"  # "S1" không đứng sau tài liệu/đoạn/nguồn thì giữ nguyên
