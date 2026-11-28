@@ -63,7 +63,7 @@ export const mockAdmin: User = {
 };
 
 /**
- * Tài khoản mẫu — trùng với seed của backend (packages/database/prisma/seed.ts) và nút "Điền mẫu" của web,
+ * Tài khoản mẫu — trùng với seed của backend (packages/database/prisma/seed.ts),
  * nên cùng một thông tin đăng nhập dùng được ở chế độ mock lẫn khi nối backend thật.
  */
 export const DEMO_LOGINS = {

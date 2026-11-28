@@ -57,7 +57,7 @@ describe('login response parsing', () => {
 
   it('mock sign-in picks a role from the identifier', () => {
     expect(mockUserForIdentifier('GV202601')?.role).toBe('INSTRUCTOR');
-    // Trùng tài khoản seed của backend & nút "Điền mẫu" của web.
+    // Trùng tài khoản seed của backend.
     expect(mockUserForIdentifier('admin@lms.edu.vn')?.role).toBe('ADMIN');
     expect(mockUserForIdentifier('giangvien@lms.edu.vn')?.role).toBe('INSTRUCTOR');
     expect(mockUserForIdentifier('22692271')?.role).toBe('STUDENT');
