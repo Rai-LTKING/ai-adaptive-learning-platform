@@ -15,6 +15,7 @@ from app.risk.rules import (
     projected_completion,
     reasons,
     rule_based_level,
+    rule_floor,
     should_alert,
 )
 from app.risk.service import alert_message, evaluate, summarize
@@ -201,3 +202,19 @@ def test_flagged_students_always_get_a_reason():
     assert reason["text"] == "Số ngày học thấp hơn 65% lớp"
     assert fallback_reason({"pct_events": 0.4}, class_size=2)["code"] == "COMBINED"
     assert fallback_reason({"pct_events": 0.7}, class_size=20)["code"] == "COMBINED"
+
+
+def test_rule_floor_keeps_clear_high_signals_over_the_model():
+    assert rule_floor("LOW", _raw_row(days_since_last_activity=np.nan)) == "HIGH"      # chưa từng vào học
+    assert rule_floor("MEDIUM", _raw_row(days_since_last_activity=9.0)) == "HIGH"      # nghỉ >= 7 ngày
+    assert rule_floor("LOW", _raw_row(due_count=3, submitted_count=2)) == "LOW"        # tín hiệu MEDIUM: để mô hình quyết
+    assert rule_floor("MEDIUM", _raw_row()) == "MEDIUM"
+
+
+def test_evaluate_does_not_rate_a_never_active_student_as_stable():
+    raw = build_raw(COURSE, _tables(), date(2026, 10, 9))
+    raw.loc[raw["user_id"] == "s1" if "user_id" in raw.columns else raw.index == "s1", "days_since_last_activity"] = np.nan
+    results = {r["user_id"]: r for r in evaluate(COURSE, raw, _models(0.01, 0.01), {}, NOW)}
+    s1 = results["s1"]
+    assert s1["cutoff"] == 28 and s1["risk_level"] == "HIGH"
+    assert s1["factors"] and s1["factors"][0]["code"] == "NEVER_ACTIVE"

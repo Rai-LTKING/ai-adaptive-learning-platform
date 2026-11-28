@@ -168,6 +168,12 @@ def rule_based_level(raw: dict) -> str:
     return "LOW"
 
 
+def rule_floor(level: str, raw: dict) -> str:
+    """Sàn theo luật cho mức của mô hình ML: tín hiệu HIGH rõ ràng (chưa từng vào học, nghỉ >= 7 ngày, nộp < 50% bài)
+    không bị mô hình hạ xuống. Mô hình so SV với cả lớp, nên khi cả lớp cùng ít hoạt động thì không ai bị coi là kém."""
+    return "HIGH" if rule_based_level(raw) == "HIGH" else level
+
+
 _CLASS_COMPARISONS = {
     "pct_active_days": "Số ngày học",
     "pct_events": "Mức hoạt động",

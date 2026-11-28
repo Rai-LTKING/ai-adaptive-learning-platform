@@ -13,10 +13,12 @@ import time
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from redis.asyncio import Redis
+from sqlalchemy import text
 
 from .. import events
 from ..config import get_settings
-from ..deps.access import accessible_course_ids, course_titles, require_course_access
+from ..db import connect
+from ..deps.access import accessible_course_ids, course_titles, is_course_staff, require_course_access
 from ..deps.auth import CurrentUser, current_user
 from ..rag.retrieve import Hit, relevant_hits, retrieve
 from ..rag.snippets import highlight_terms, make_snippet, query_terms
@@ -78,10 +80,17 @@ async def search(
     if not ModelState.ready.is_set():
         raise HTTPException(503, "Chức năng tìm kiếm đang khởi động, vui lòng thử lại sau ít phút.")
     if course_id:
-        await require_course_access(user, course_id)
+        course = await require_course_access(user, course_id)
+        # Giảng viên tắt AI cho khóa thì sinh viên cũng không dùng tìm kiếm AI (giống AI Tutor).
+        if not course.ai_enabled and not await is_course_staff(user, course):
+            raise HTTPException(403, "Khóa học này đang tắt các chức năng AI.")
         course_ids = [course_id]
     else:
         course_ids = await accessible_course_ids(user)
+        if course_ids and user.role == "STUDENT":
+            async with connect() as conn:
+                enabled = await conn.execute(text("SELECT id FROM courses WHERE id = ANY(:ids) AND ai_enabled"), {"ids": course_ids})
+                course_ids = [row[0] for row in enabled.all()]
         if not course_ids:
             return {"success": True, "data": {"query": q, "terms": query_terms(q), "results": []}}
 

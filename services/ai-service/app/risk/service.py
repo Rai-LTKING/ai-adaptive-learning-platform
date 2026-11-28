@@ -37,6 +37,7 @@ from .rules import (
     rank,
     reasons,
     rule_based_level,
+    rule_floor,
     should_alert,
 )
 
@@ -125,6 +126,7 @@ def evaluate(course: CourseContext, raw: pd.DataFrame, models: RiskModels, previ
         raw_level = level_for(dropout, performance, d_t, p_t)
         sticky = level_for(dropout, performance, d_t, p_t, margin=HYSTERESIS_MARGIN)
         level, below = apply_hysteresis(prev_level, raw_level, sticky, int(state.get("risk_below_count") or 0))
+        level = rule_floor(level, row.to_dict())
         alerted_at = state.get("risk_alerted_at")
         if alerted_at is not None and alerted_at.tzinfo is None:
             alerted_at = alerted_at.replace(tzinfo=timezone.utc)
