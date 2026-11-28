@@ -8,7 +8,40 @@ export interface SendOtpEmailParams {
   role?: string;
 }
 
-// Khởi tạo Transporter hoàn toàn từ biến môi trường (.env)
+const BREVO_ACCOUNT_URL = 'https://api.brevo.com/v3/account';
+const BREVO_SEND_URL = 'https://api.brevo.com/v3/smtp/email';
+
+function getBrevoApiKey(): string {
+  return (process.env.BREVO_API_KEY || '').trim();
+}
+
+/** Tách tên và địa chỉ email từ chuỗi kiểu `"Smart LMS" <user@gmail.com>` hoặc `user@gmail.com`. */
+function parseFromHeader(raw: string | undefined): { name?: string; email?: string } {
+  const cleaned = (raw || '').trim();
+  if (!cleaned) return {};
+  const match = cleaned.match(/^(?:"?([^"<]+?)"?\s*)?<([^>\s]+@[^>\s]+)>$/);
+  if (match) {
+    return { name: match[1]?.trim() || undefined, email: match[2].trim() };
+  }
+  if (cleaned.includes('@')) {
+    return { email: cleaned };
+  }
+  return {};
+}
+
+function getBrevoSender(): { name: string; email: string } {
+  const parsedFrom = parseFromHeader(process.env.SMTP_FROM);
+  const email = (process.env.BREVO_SENDER_EMAIL || parsedFrom.email || process.env.SMTP_USER || '').trim();
+  const name = (process.env.BREVO_SENDER_NAME || parsedFrom.name || 'Smart LMS Platform').trim();
+  if (!email) {
+    throw new Error(
+      'Thiếu địa chỉ email người gửi cho Brevo (khai báo BREVO_SENDER_EMAIL hoặc SMTP_USER đã xác thực trên Brevo).'
+    );
+  }
+  return { name, email };
+}
+
+// Khởi tạo Transporter SMTP từ biến môi trường (.env) cho môi trường local hoặc máy chủ mở cổng SMTP
 function getTransporter() {
   const host = process.env.SMTP_HOST;
   const port = Number(process.env.SMTP_PORT) || 587;
@@ -18,7 +51,7 @@ function getTransporter() {
 
   if (!host || !user || !pass) {
     throw new Error(
-      'Cấu hình Mail SMTP chưa được khai báo đầy đủ trong file .env (Thiếu SMTP_HOST, SMTP_USER hoặc SMTP_PASS).'
+      'Cấu hình Mail chưa được khai báo đầy đủ (điền BREVO_API_KEY + BREVO_SENDER_EMAIL cho Cloud, hoặc SMTP_HOST/SMTP_USER/SMTP_PASS cho local).'
     );
   }
 
@@ -36,10 +69,73 @@ function getTransporter() {
   });
 }
 
+async function sendViaBrevo({
+  to,
+  toName,
+  subject,
+  htmlContent,
+}: {
+  to: string;
+  toName?: string;
+  subject: string;
+  htmlContent: string;
+}): Promise<void> {
+  const apiKey = getBrevoApiKey();
+  const sender = getBrevoSender();
+
+  const res = await fetch(BREVO_SEND_URL, {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'content-type': 'application/json',
+      'api-key': apiKey,
+    },
+    body: JSON.stringify({
+      sender,
+      to: [{ email: to, ...(toName ? { name: toName } : {}) }],
+      subject,
+      htmlContent,
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { message?: string; code?: string };
+    throw new Error(
+      `Brevo API lỗi (${res.status}): ${body.message || body.code || 'Không thể gửi email OTP.'}`
+    );
+  }
+}
+
 /**
- * Kiểm tra kết nối SMTP server
+ * Kiểm tra kết nối dịch vụ Mail khi khởi động (ưu tiên Brevo HTTP API qua HTTPS 443, dự phòng SMTP)
  */
 export async function verifySmtpConnection(): Promise<boolean> {
+  const brevoApiKey = getBrevoApiKey();
+  if (brevoApiKey) {
+    try {
+      const sender = getBrevoSender();
+      const res = await fetch(BREVO_ACCOUNT_URL, {
+        method: 'GET',
+        headers: {
+          accept: 'application/json',
+          'api-key': brevoApiKey,
+        },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { message?: string };
+        console.error(`❌ [MailService] Brevo API từ chối kết nối (${res.status}): ${body.message || 'API key không hợp lệ'}`);
+        return false;
+      }
+      console.log(`✅ [MailService] Kết nối Brevo HTTP API thành công! (Sender: ${sender.email})`);
+      return true;
+    } catch (error: any) {
+      console.error('❌ [MailService] Không thể kết nối tới Brevo HTTP API:', error.message);
+      return false;
+    }
+  }
+
   try {
     const transporter = getTransporter();
     await transporter.verify();
@@ -61,9 +157,6 @@ export async function sendOtpEmail({
   fullName,
   role,
 }: SendOtpEmailParams): Promise<void> {
-  const transporter = getTransporter();
-  const from = process.env.SMTP_FROM || `"Smart LMS Platform" <${process.env.SMTP_USER}>`;
-
   let title = 'Xác Thực Tài Khoản';
   let descText = 'Vui lòng sử dụng mã OTP dưới đây để hoàn tất thao tác:';
 
@@ -148,10 +241,20 @@ export async function sendOtpEmail({
   </html>
   `;
 
+  const subject = `[Smart LMS] Mã OTP ${title}: ${otp}`;
+
+  // Ưu tiên gửi qua Brevo HTTP API (cổng 443 HTTPS — không bị Railway/Render chặn như cổng SMTP 587)
+  if (getBrevoApiKey()) {
+    await sendViaBrevo({ to, toName: fullName, subject, htmlContent });
+    return;
+  }
+
+  const transporter = getTransporter();
+  const from = process.env.SMTP_FROM || `"Smart LMS Platform" <${process.env.SMTP_USER}>`;
   await transporter.sendMail({
     from,
     to,
-    subject: `[Smart LMS] Mã OTP ${title}: ${otp}`,
+    subject,
     html: htmlContent,
   });
 }

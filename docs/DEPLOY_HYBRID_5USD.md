@@ -97,7 +97,7 @@ INTERNAL_SERVICE_TOKEN="<chuỗi 3 ở Bước 0>"
 ADMIN_SECRET_KEY="KhoaLuanAdmin@2026"
 CORS_ORIGINS="*"
 ```
-*(Nếu dùng Cloudinary upload ảnh/tệp hoặc Gmail SMTP gửi OTP, thêm luôn `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` vào đây).*
+*(Nếu dùng Cloudinary upload ảnh/tệp, thêm `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` vào đây. Để gửi mail OTP trên Railway — nơi chặn cổng SMTP 587 — thêm 3 biến **Brevo HTTP API** vào `lms-api`: `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`.)*
 
 > [!CAUTION]
 > **TUYỆT ĐỐI KHÔNG đưa `DATABASE_URL`, `REDIS_URL`, `COLLAB_SYNC_REDIS_URL`, `RABBITMQ_URL` vào Shared Variables!**
