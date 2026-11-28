@@ -108,7 +108,7 @@ export default function ForgotPasswordPage() {
             <KeyRound className="w-8 h-8" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-            Quên Mật Khẩu
+            Quên mật khẩu
           </h1>
           <p className="text-sm text-slate-500 mt-2 font-medium">
             Khôi phục quyền truy cập vào tài khoản Smart LMS của bạn
@@ -134,7 +134,7 @@ export default function ForgotPasswordPage() {
             <form onSubmit={handleRequestOtp} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-2">
-                  Địa Chỉ Email Của Bạn
+                  Email của bạn
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
@@ -156,7 +156,7 @@ export default function ForgotPasswordPage() {
                 disabled={loading}
                 className="w-full py-3.5 px-4 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold rounded-xl text-sm shadow-lg shadow-purple-500/25 transition-ui flex items-center justify-center gap-2 group disabled:opacity-60"
               >
-                {loading ? 'Đang gửi mã OTP...' : 'Gửi Mã OTP Đặt Lại Mật Khẩu'}
+                {loading ? 'Đang gửi mã OTP...' : 'Gửi mã OTP'}
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </button>
 
@@ -190,7 +190,7 @@ export default function ForgotPasswordPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-2">
-                  Mật Khẩu Mới
+                  Mật khẩu mới
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
@@ -216,7 +216,7 @@ export default function ForgotPasswordPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-2">
-                  Xác Nhận Mật Khẩu Mới
+                  Nhập lại mật khẩu mới
                 </label>
                 <input
                   type="password"
@@ -251,7 +251,7 @@ export default function ForgotPasswordPage() {
                 disabled={loading}
                 className="w-full py-3.5 px-4 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold rounded-xl text-sm shadow-lg shadow-purple-500/25 transition-ui flex items-center justify-center gap-2 group disabled:opacity-60"
               >
-                {loading ? 'Đang cập nhật...' : 'Xác Nhận Đổi Mật Khẩu'}
+                {loading ? 'Đang cập nhật...' : 'Đổi mật khẩu'}
               </button>
             </form>
           )}

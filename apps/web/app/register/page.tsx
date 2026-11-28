@@ -79,7 +79,7 @@ export default function RegisterPage() {
     STUDENT: {
       displayName: 'Sinh Viên',
       subTitle: 'Người Học',
-      badge: 'Đăng Ký Học Tập',
+      badge: 'Đăng ký học tập',
       desc: 'Học tập tương tác, lộ trình cá nhân hóa và làm Quiz có AI hỗ trợ.',
       color: 'from-blue-600 to-indigo-600',
       activeBorder: 'border-blue-500 bg-blue-50/60 text-blue-800',
@@ -282,10 +282,10 @@ export default function RegisterPage() {
               <CurrentIcon className="w-7 h-7" />
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-              Tạo Tài Khoản Smart LMS
+              Tạo tài khoản Smart LMS
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Phân quyền thông minh & Kích hoạt qua OTP Gmail SMTP
+              Kích hoạt tài khoản bằng mã OTP gửi qua email
             </p>
           </div>
 
@@ -310,7 +310,7 @@ export default function RegisterPage() {
               {/* Role Selection Cards (STUDENT & INSTRUCTOR only) */}
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-2">
-                  Chọn Vai Trò Đăng Ký:
+                  Bạn đăng ký với vai trò
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {(['STUDENT', 'INSTRUCTOR'] as ('STUDENT' | 'INSTRUCTOR')[]).map((role) => {
@@ -390,7 +390,7 @@ export default function RegisterPage() {
               {/* Email */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Địa Chỉ Email (Nhận mã OTP kích hoạt)
+                  Email (nhận mã OTP)
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
@@ -409,7 +409,7 @@ export default function RegisterPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Mật Khẩu Phức Tạp
+                    Mật khẩu
                   </label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
@@ -426,7 +426,7 @@ export default function RegisterPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Xác Nhận Mật Khẩu
+                    Nhập lại mật khẩu
                   </label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
@@ -510,7 +510,7 @@ export default function RegisterPage() {
                 <UserPlus className="w-4 h-4" />
                 {loading
                   ? 'Đang kiểm tra & gửi mã OTP...'
-                  : `Tạo Tài Khoản ${currentRole.displayName}`}
+                  : `Tạo tài khoản ${currentRole.displayName}`}
               </button>
             </form>
           )}

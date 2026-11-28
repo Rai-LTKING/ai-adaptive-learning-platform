@@ -104,7 +104,7 @@ export default function LoginPage() {
             <GraduationCap className="w-9 h-9" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-            Đăng Nhập Smart LMS
+            Đăng nhập Smart LMS
           </h1>
           <p className="text-sm text-slate-500 mt-2 font-medium">
             Nền tảng đào tạo thích ứng & phân tích học tập AI thông minh
@@ -171,7 +171,7 @@ export default function LoginPage() {
             {loginMode === 'EMAIL' ? (
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-2">
-                  Địa Chỉ Email / Gmail
+                  Email
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
@@ -211,7 +211,7 @@ export default function LoginPage() {
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label className="block text-xs font-bold text-slate-700">
-                  Mật Khẩu
+                  Mật khẩu
                 </label>
                 <Link
                   href="/forgot-password"
@@ -251,7 +251,7 @@ export default function LoginPage() {
                 <span>{redirecting ? 'Đăng nhập thành công, đang mở trang…' : 'Đang xác thực thông tin...'}</span>
               ) : (
                 <>
-                  <span>Đăng Nhập Ngay</span>
+                  <span>Đăng nhập</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </>
               )}

@@ -517,7 +517,7 @@ async function simulate(ctx, student, personaKey, collab) {
       skill += 0.15;
     }
     if (attempts.some((a) => a.quiz_id === quiz.id)) {
-      grades.push({ assessment_id: quiz.assessment.id, user_id: user.id, score: best, feedback: `Quiz graded: ${best}/10.`, graded_at: attempts.filter((a) => a.quiz_id === quiz.id).at(-1).submitted_at });
+      grades.push({ assessment_id: quiz.assessment.id, user_id: user.id, score: best, feedback: `Chấm tự động: ${best}/10.`, graded_at: attempts.filter((a) => a.quiz_id === quiz.id).at(-1).submitted_at });
     }
   }
 

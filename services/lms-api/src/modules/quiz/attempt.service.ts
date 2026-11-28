@@ -151,8 +151,8 @@ export async function syncGradebookAndProgress(userId: string, quiz: any, score:
   const gradeScore = Math.max(score, best?.score || 0);
   await database.grades.upsert({
     where: { assessment_id_user_id: { assessment_id: assessment.id, user_id: userId } },
-    update: { score: gradeScore, feedback: `Quiz graded: ${gradeScore}/10.`, graded_at: new Date() },
-    create: { assessment_id: assessment.id, user_id: userId, score: gradeScore, feedback: `Quiz graded: ${gradeScore}/10.` },
+    update: { score: gradeScore, feedback: `Chấm tự động: ${gradeScore}/10.`, graded_at: new Date() },
+    create: { assessment_id: assessment.id, user_id: userId, score: gradeScore, feedback: `Chấm tự động: ${gradeScore}/10.` },
   });
   if (quiz.lesson_id) {
     const anyPassed = isPassed || Boolean(await database.quiz_Attempts.findFirst({ where: { quiz_id: quiz.id, user_id: userId, status: 'COMPLETED', is_passed: true } }));
