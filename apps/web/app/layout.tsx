@@ -20,6 +20,12 @@ export const metadata = {
   applicationName: 'Smart LMS',
   title: 'Smart LMS - AI-Driven Adaptive Learning Platform',
   description: 'Nền tảng học tập thông minh Microservices với Learning Analytics và AI Tutor',
+  openGraph: {
+    title: 'Smart LMS - AI-Driven Adaptive Learning Platform',
+    description: 'Nền tảng học tập thông minh Microservices với Learning Analytics và AI Tutor',
+    type: 'website',
+    locale: 'vi_VN',
+  },
 };
 
 export const viewport = {
