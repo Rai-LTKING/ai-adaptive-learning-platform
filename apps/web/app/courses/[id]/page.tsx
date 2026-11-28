@@ -122,12 +122,18 @@ export default function CourseDetailPage() {
   const canManage = isInstructor || isAdmin;
 
   const loadAssignments = async () => {
+    // Danh sách bài tập cần đăng nhập: khách chỉ xem số lượng trong thông tin khóa, không gọi API (tránh 401 thừa).
+    if (!user) {
+      setAssignments([]);
+      return;
+    }
     setLoadingAssignments(true);
     try {
       const res = await fetchApi(`/courses/${courseId}/assignments`);
       if (res.success && res.data) setAssignments(res.data.assignments || []);
-    } catch (err) {
-      console.error('Lỗi khi tải bài tập:', err);
+    } catch (err: any) {
+      // 403 = chưa ghi danh / không dạy khóa này: không phải lỗi cần báo.
+      if (err?.status !== 401 && err?.status !== 403) console.error('Lỗi khi tải bài tập:', err);
     } finally {
       setLoadingAssignments(false);
     }

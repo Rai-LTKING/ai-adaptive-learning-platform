@@ -275,8 +275,10 @@ function WorkspaceDetailPage() {
         loadPolls();
       }
     } catch (err: any) {
-      console.error(err);
-      if (err?.message?.includes('không có quyền') || err?.message?.toLowerCase().includes('access denied')) {
+      const denied = err?.message?.includes('không có quyền') || err?.message?.toLowerCase().includes('access denied');
+      // Chưa là thành viên là trạng thái bình thường (hiện màn "Yêu cầu tham gia"), không ghi lỗi ra console.
+      if (!denied) console.error(err);
+      if (denied) {
         setAccessDenied(true);
         // Đã gửi yêu cầu trước đó: hiện trạng thái chờ duyệt thay vì nút gửi lại.
         if (err?.message?.includes('chờ duyệt')) setJoinRequestSent(true);
