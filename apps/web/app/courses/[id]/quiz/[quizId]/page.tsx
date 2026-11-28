@@ -160,11 +160,12 @@ export default function QuizOverviewPage() {
                       : 'Chưa thể bắt đầu'}
               </strong>
               <p className="mt-0.5">{availability.message}</p>
-              {availability.attemptsRemaining !== null && <p className="mt-0.5">Còn {availability.attemptsRemaining}&nbsp;lượt làm mới.</p>}
+              {availability.attemptsRemaining !== null && (availability.canStart || availability.canResume) && <p className="mt-0.5">Còn {availability.attemptsRemaining}&nbsp;lượt làm mới.</p>}
             </div>
           </div>
         )}
-        <p className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" /><span>{integrityRuleText(quiz.max_tab_switches || 0)}{isTeacher && ' (Sinh viên sẽ thấy thông báo này trước khi làm bài.)'}</span></p>
+        {/* Quiz đã đóng / đã hoàn thành thì cảnh báo rời trang không còn ý nghĩa. */}
+        {(isTeacher || availability?.canStart || availability?.canResume) && <p className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" /><span>{integrityRuleText(quiz.max_tab_switches || 0)}{isTeacher && ' (Sinh viên sẽ thấy thông báo này trước khi làm bài.)'}</span></p>}
 
         <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-6">
           {isTeacher ? (
