@@ -40,7 +40,7 @@ export default function QuizTakePage() {
   const searchParams = useSearchParams();
   const { user, isLoading: authLoading } = useAuth();
   const queryClient = useQueryClient();
-  const { showAlert } = useModal();
+  const { showAlert, showConfirm } = useModal();
   const { socket } = useSocket();
   const courseId = params?.id as string;
   const quizId = params?.quizId as string;
@@ -380,7 +380,21 @@ export default function QuizTakePage() {
     return () => window.clearTimeout(timer);
   }, [attemptId, selectedAnswers, hasStarted, result, isTeacherMode]);
 
-  // 3. Submit Quiz
+  // 3. Submit Quiz — nút bấm tay hỏi xác nhận trước (nộp xong không làm lại được); hết giờ thì nộp thẳng.
+  const confirmAndSubmit = async () => {
+    const answered = Object.keys(selectedAnswers).length;
+    const missing = questionsList.length - answered;
+    const confirmed = await showConfirm({
+      title: 'Nộp bài kiểm tra?',
+      message: missing > 0
+        ? `Bạn còn ${missing} câu chưa trả lời. Sau khi nộp sẽ không sửa được bài.`
+        : 'Sau khi nộp sẽ không sửa được bài.',
+      type: missing > 0 ? 'warning' : 'info',
+      confirmText: 'Nộp bài',
+    });
+    if (confirmed) await handleSubmit();
+  };
+
   const handleSubmit = async (overrideAnswers?: Record<string, any>) => {
     if (!quiz || isSubmitting || isTeacherMode) return;
 
@@ -1042,7 +1056,7 @@ export default function QuizTakePage() {
           </div>
         ) : !result ? (
           <button
-            onClick={() => handleSubmit()}
+            onClick={() => void confirmAndSubmit()}
             disabled={isSubmitting || Object.keys(selectedAnswers).length === 0}
             className="px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-brand-500/20 transition-ui disabled:opacity-50 flex items-center gap-2 cursor-pointer"
           >
