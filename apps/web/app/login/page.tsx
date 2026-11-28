@@ -218,7 +218,7 @@ export default function LoginPage() {
                 </label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs font-bold text-brand-600 hover:text-brand-700 hover:underline transition-colors"
+                  className="inline-flex min-h-[32px] items-center px-1 text-xs font-bold text-brand-600 hover:text-brand-700 hover:underline transition-colors"
                 >
                   Quên mật khẩu?
                 </Link>
@@ -238,7 +238,9 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-600"
+                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  aria-pressed={showPassword}
+                  className="absolute inset-y-0 right-0 px-3.5 flex items-center text-slate-500 hover:text-slate-600"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -265,7 +267,7 @@ export default function LoginPage() {
         {/* Footer Note */}
         <p className="text-center text-xs text-slate-500 mt-6 font-medium">
           Chưa có tài khoản?{' '}
-          <Link href="/register" className="font-bold text-brand-600 hover:text-brand-700 hover:underline">
+          <Link href="/register" className="inline-flex min-h-[32px] items-center px-1 font-bold text-brand-600 hover:text-brand-700 hover:underline">
             Đăng ký học viên mới
           </Link>
         </p>

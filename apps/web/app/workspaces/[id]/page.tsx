@@ -2130,6 +2130,7 @@ function WorkspaceDetailPage() {
                   <button
                     type="submit"
                     disabled={!inputText.trim()}
+                    aria-label="Gửi tin nhắn"
                     className="w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center hover:bg-indigo-500 disabled:opacity-40 transition"
                   >
                     <Send className="w-4 h-4" />

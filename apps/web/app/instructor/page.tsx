@@ -567,7 +567,7 @@ function InstructorDashboard() {
                           onClick={() => setEditingCourse(c)}
                           title="Chỉnh sửa thông tin và chế độ khóa học"
                           aria-label="Chỉnh sửa khóa học"
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-brand-50 transition-colors"
+                          className="p-2.5 -m-1 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-brand-50 transition-colors"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>

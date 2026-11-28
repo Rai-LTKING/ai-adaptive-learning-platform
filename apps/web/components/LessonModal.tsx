@@ -430,7 +430,7 @@ export default function LessonModal({
       <div className="bg-white rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-pop duration-150">
         
         {/* MODAL HEADER */}
-        <div className="px-6 py-4 bg-gradient-to-r from-slate-50 via-slate-100/70 to-slate-50 border-b border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="px-6 py-4 bg-gradient-to-r from-slate-50 via-slate-100/70 to-slate-50 border-b border-slate-200 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center border border-brand-200 shadow-2xs">
               <PlayCircle className="w-5 h-5" />
@@ -438,7 +438,7 @@ export default function LessonModal({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-slate-900">
-                  {isEditing ? 'Chỉnh Sửa Bài Học & Giáo Án' : 'Thêm Bài Học & Giáo Án Mới'}
+                  {isEditing ? 'Sửa bài học' : 'Thêm bài học'}
                 </h3>
                 {isPreview && (
                   <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -447,51 +447,51 @@ export default function LessonModal({
                 )}
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Soạn thảo giáo án chi tiết dạng văn bản Word và cấu hình bài giảng video
+                Soạn nội dung bài và gắn video bài giảng
               </p>
             </div>
           </div>
 
           {/* Navigation Tabs */}
-          <div className="flex items-center gap-1.5 self-stretch sm:self-auto bg-slate-200/70 p-1 rounded-2xl">
+          <div className="flex items-center gap-1.5 self-stretch lg:self-auto bg-slate-200/70 p-1 rounded-2xl" role="tablist" aria-label="Phần soạn bài học">
             <button
               type="button"
               onClick={() => setActiveTab('content')}
-              className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl text-xs font-bold transition-ui flex items-center justify-center gap-1.5 ${
+              className={`flex-1 lg:flex-none px-3.5 py-1.5 rounded-xl text-xs font-bold transition-ui flex items-center justify-center gap-1.5 ${
                 activeTab === 'content'
                   ? 'bg-white text-brand-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>Soạn Thảo Giáo Án</span>
+              <span>Nội dung</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('video')}
-              className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl text-xs font-bold transition-ui flex items-center justify-center gap-1.5 ${
+              className={`flex-1 lg:flex-none px-3.5 py-1.5 rounded-xl text-xs font-bold transition-ui flex items-center justify-center gap-1.5 ${
                 activeTab === 'video'
                   ? 'bg-white text-brand-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Video className="w-3.5 h-3.5" />
-              <span>Video & Cài Đặt</span>
+              <span>Video & cài đặt</span>
               {videoUrl && <span className="w-2 h-2 rounded-full bg-brand-600" />}
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('preview')}
-              className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl text-xs font-bold transition-ui flex items-center justify-center gap-1.5 ${
+              className={`flex-1 lg:flex-none px-3.5 py-1.5 rounded-xl text-xs font-bold transition-ui flex items-center justify-center gap-1.5 ${
                 activeTab === 'preview'
                   ? 'bg-white text-brand-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Eye className="w-3.5 h-3.5" />
-              <span>Xem Trước</span>
+              <span>Xem trước</span>
             </button>
 
             <button
@@ -499,6 +499,7 @@ export default function LessonModal({
               onClick={handleCloseModal}
               className="p-1.5 text-slate-500 hover:text-slate-700 rounded-xl hover:bg-slate-200/70 transition-colors ml-1"
               title="Đóng (tự động lưu nháp)"
+              aria-label="Đóng (tự động lưu nháp)"
             >
               <X className="w-4 h-4" />
             </button>
@@ -882,10 +883,7 @@ export default function LessonModal({
 
           {/* MODAL FOOTER */}
           <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="text-xs text-slate-500 flex items-center gap-2">
-              <span className="font-bold text-slate-700">Khóa học:</span>
-              <span className="truncate max-w-[280px]">Mã ID: {courseId}</span>
-            </div>
+            <div className="text-xs text-slate-500">Bản nháp tự lưu khi đóng.</div>
 
             <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
               <button
@@ -904,7 +902,7 @@ export default function LessonModal({
                 title="Lưu tạm bản nháp vào trình duyệt để tiếp tục sau"
               >
                 <Bookmark className="w-4 h-4 text-amber-600" />
-                <span>Lưu Bản Nháp</span>
+                <span>Lưu nháp</span>
               </button>
 
               <button
@@ -916,12 +914,12 @@ export default function LessonModal({
                 {loading ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Đang lưu bài học...</span>
+                    <span>Đang lưu…</span>
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>{isEditing ? 'Lưu Thay Đổi Bài Học' : 'Hoàn Tất & Thêm Bài Học'}</span>
+                    <span>{isEditing ? 'Lưu thay đổi' : 'Thêm bài học'}</span>
                   </>
                 )}
               </button>

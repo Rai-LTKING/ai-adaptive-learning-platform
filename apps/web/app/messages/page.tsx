@@ -2066,6 +2066,7 @@ function MessagesPageContent() {
               <button
                 type="submit"
                 disabled={!inputText.trim()}
+                aria-label="Gửi tin nhắn"
                 className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center hover:bg-indigo-700 disabled:opacity-40 transition shadow-sm"
               >
                 <Send className="w-4 h-4" />
