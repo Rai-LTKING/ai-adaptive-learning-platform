@@ -2,15 +2,11 @@
 
 from __future__ import annotations
 
-import asyncio
-
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import text
 
-from ..db import connect
 from ..deps.auth import require_internal
-from ..rag import ingest
+from ..rag import ingest, reindex
 from ..state import ModelState
 
 router = APIRouter(prefix="/internal", dependencies=[Depends(require_internal)])
@@ -40,24 +36,13 @@ class ReindexRequest(BaseModel):
 
 
 @router.post("/reindex")
-async def reindex(body: ReindexRequest) -> dict:
+async def reindex_all(body: ReindexRequest) -> dict:
     """Xử lý lại toàn bộ tài liệu + nội dung bài (dùng khi đổi model embedding hoặc lần đầu cài đặt)."""
     _require_model()
-    where = "WHERE COALESCE(m.course_id, l.course_id) = :course" if body.course_id else ""
-    lesson_where = "WHERE course_id = :course" if body.course_id else ""
-    params = {"course": body.course_id} if body.course_id else {}
-    async with connect() as conn:
-        materials = (await conn.execute(text(f"SELECT m.id FROM course_materials m LEFT JOIN lessons l ON l.id = m.lesson_id {where}"), params)).scalars().all()
-        lessons = (await conn.execute(text(f"SELECT id FROM lessons {lesson_where}"), params)).scalars().all()
-
-    async def run() -> None:
-        for material_id in materials:
-            await ingest.ingest_material(material_id)
-        for lesson_id in lessons:
-            await ingest.ingest_lesson(lesson_id)
-
-    asyncio.create_task(run())
-    return {"success": True, "data": {"materials": len(materials), "lessons": len(lessons)}, "message": "Đang xử lý lại ở chế độ nền."}
+    started = await reindex.start(body.course_id)
+    if started is None:
+        raise HTTPException(409, "Đang có một lượt lập chỉ mục chạy, vui lòng chờ xong.")
+    return {"success": True, "data": started, "message": "Đang xử lý lại ở chế độ nền."}
 
 
 @router.post("/flashcards/remind")

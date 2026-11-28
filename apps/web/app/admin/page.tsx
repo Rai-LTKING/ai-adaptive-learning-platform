@@ -44,6 +44,7 @@ import { useEscapeClose } from '../../components/ui/Overlay';
 // Tab Danh mục và AI (biểu đồ recharts) chỉ tải khi mở; tab mặc định là Người dùng.
 const CategoryManagementView = dynamic(() => import('../../components/CategoryManagementView'), { ssr: false, loading: () => <SkeletonList count={3} /> });
 const AiUsageDashboard = dynamic(() => import('../../components/admin/AiUsageDashboard'), { ssr: false, loading: () => <SkeletonList count={3} /> });
+const AiReindexCard = dynamic(() => import('../../components/admin/AiReindexCard'), { ssr: false });
 
 interface ManagedUser {
   id: string;
@@ -776,7 +777,10 @@ function AdminDashboardPage() {
       </div>
         </>
       ) : adminTab === 'AI' ? (
-        <AiUsageDashboard />
+        <div className="space-y-4">
+          <AiReindexCard />
+          <AiUsageDashboard />
+        </div>
       ) : (
         <CategoryManagementView />
       )}

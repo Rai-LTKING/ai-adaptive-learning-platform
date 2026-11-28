@@ -12,6 +12,8 @@ POST /api/ai/admin/llm/test                       gửi câu hỏi kiểm tra k�
 POST /api/ai/admin/llm/presets                    lưu / cập nhật một Preset cấu hình máy chủ LLM dự phòng
 POST /api/ai/admin/llm/presets/{preset_id}/activate  kích hoạt nhanh một Preset dự phòng chỉ với 1 cú nhấp
 DELETE /api/ai/admin/llm/presets/{preset_id}      xóa một Preset dự phòng
+GET  /api/ai/admin/reindex                        tiến độ lượt lập chỉ mục + số đoạn đã có trong kho vector
+POST /api/ai/admin/reindex                        lập chỉ mục lại toàn bộ tài liệu + nội dung bài (chạy nền)
 """
 
 from __future__ import annotations
@@ -27,6 +29,8 @@ from ..config import LLMRole, split_list
 from ..db import connect
 from ..deps.auth import CurrentUser, current_user
 from ..llm.client import LLMClient, LLMUnavailableError, effective_settings
+from ..rag import reindex
+from ..state import ModelState
 from ..system_settings import (
     activate_llm_preset,
     ai_limits,
@@ -347,3 +351,27 @@ async def delete_llm_preset_route(preset_id: str, admin: CurrentUser = Depends(r
         "message": "Đã xóa Preset cấu hình LLM.",
         "data": {"llm": public_llm_config(saved, has_custom_override=True)},
     }
+
+
+async def _indexed_chunks() -> dict:
+    async with connect() as conn:
+        row = (await conn.execute(text(
+            "SELECT COUNT(*) AS chunks, COUNT(DISTINCT course_id) AS courses FROM vector_store_chunks v "
+            "JOIN courses c ON c.id = v.course_id WHERE c.deleted_at IS NULL"
+        ))).mappings().one()
+    return {"chunks": int(row["chunks"]), "courses": int(row["courses"])}
+
+
+@router.get("/reindex")
+async def reindex_status(_admin: CurrentUser = Depends(require_admin)) -> dict:
+    return {"success": True, "data": {**reindex.status(), "indexed": await _indexed_chunks()}}
+
+
+@router.post("/reindex")
+async def reindex_start(_admin: CurrentUser = Depends(require_admin)) -> dict:
+    if not ModelState.ready.is_set():
+        raise HTTPException(503, "Model embedding chưa sẵn sàng, vui lòng thử lại sau ít phút.")
+    started = await reindex.start()
+    if started is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Đang có một lượt lập chỉ mục chạy, vui lòng chờ xong.")
+    return {"success": True, "data": {**started, **reindex.status()}, "message": "Đang lập chỉ mục lại ở chế độ nền."}
