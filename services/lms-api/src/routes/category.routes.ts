@@ -42,7 +42,17 @@ router.post('/', authenticateToken, requireRole([Role.ADMIN]), async (req, res) 
     if (!name || name.trim().length < 2) {
       return res.status(400).json({ success: false, message: 'Tên danh mục tối thiểu 2 ký tự' });
     }
-    if (!slug || slug.trim().length < 2) {
+    // Trùng tên (không phân biệt hoa thường) → báo lỗi, tránh 2 lựa chọn y hệt nhau trong dropdown của giảng viên.
+    const sameName = await prisma.categories.findFirst({
+      where: { name: { equals: name.trim(), mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (sameName) {
+      return res.status(409).json({ success: false, message: `Danh mục "${name.trim()}" đã tồn tại.` });
+    }
+
+    const slugProvided = Boolean(slug && slug.trim().length >= 2);
+    if (!slugProvided) {
       // Auto-generate slug from name
       slug = name
         .toLowerCase()
@@ -53,9 +63,12 @@ router.post('/', authenticateToken, requireRole([Role.ADMIN]), async (req, res) 
         .replace(/^-+|-+$/g, '');
     }
 
-    // Check slug collision
+    // Slug do admin tự nhập mà trùng thì báo lỗi; slug tự sinh trùng (tên khác nhưng cùng dạng không dấu) thì thêm hậu tố.
     const existing = await prisma.categories.findUnique({ where: { slug } });
     if (existing) {
+      if (slugProvided) {
+        return res.status(409).json({ success: false, message: 'Đường dẫn (slug) đã tồn tại.' });
+      }
       slug = `${slug}-${Date.now().toString().slice(-4)}`;
     }
 
@@ -85,7 +98,16 @@ router.put('/:id', authenticateToken, requireRole([Role.ADMIN]), async (req, res
     }
 
     const updateData: any = {};
-    if (name) updateData.name = name.trim();
+    if (name) {
+      const sameName = await prisma.categories.findFirst({
+        where: { name: { equals: name.trim(), mode: 'insensitive' }, NOT: { id } },
+        select: { id: true },
+      });
+      if (sameName) {
+        return res.status(409).json({ success: false, message: `Danh mục "${name.trim()}" đã tồn tại.` });
+      }
+      updateData.name = name.trim();
+    }
     if (slug) {
       const slugExisting = await prisma.categories.findFirst({
         where: { slug: slug.trim(), NOT: { id } }
