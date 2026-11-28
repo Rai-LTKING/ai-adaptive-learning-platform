@@ -17,7 +17,7 @@ from qdrant_client import models
 from ..config import get_settings
 from . import store
 from .embeddings import embedder
-from .snippets import contains_all, query_terms
+from .snippets import contains_all, distinctive_terms, query_terms
 
 RRF_K = 60
 LESSON_BOOST = 1.15
@@ -136,6 +136,13 @@ def has_relevant_source(hits: list[Hit], query: str | None = None) -> bool:
     dense = max((h.dense_score or 0.0) for h in hits)
     if dense >= s.rag_strong_dense:
         return True
+    # Câu hỏi xoay quanh mã số / viết tắt ("Mã 401 và 403 khác nhau thế nào?"): embedding nhỏ như MiniLM gần như không
+    # hiểu con số nên cosine thấp dưới ngưỡng, dù đoạn đứng đầu BM25 chứa đủ đúng các mã đó. Bằng chứng từ khóa
+    # chắc chắn này được chấp nhận trước cổng dense; một viết tắt đơn lẻ (không có số) vẫn phải qua cổng như cũ.
+    distinct = distinctive_terms(query) if query else []
+    if distinct and (any(ch.isdigit() for term in distinct for ch in term) or len(distinct) >= 2):
+        if any(h.sparse_rank is not None and h.sparse_rank <= 3 and contains_all(h.text, distinct) for h in hits):
+            return True
     if dense < s.rag_min_dense:
         return False
     if max((h.sparse_score or 0.0) for h in hits) >= s.rag_min_bm25:

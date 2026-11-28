@@ -36,6 +36,21 @@ def query_terms(query: str) -> list[str]:
     return terms
 
 
+def distinctive_terms(query: str) -> list[str]:
+    """Từ khóa mà embedding hiểu kém nhưng khớp từ khóa rất chắc: chứa chữ số (mã lỗi 401, phiên bản 3.11, năm 2024)
+    hoặc viết tắt in hoa (JWT, REST). Trả về dạng chữ thường, không trùng."""
+    found: list[str] = []
+    for word in _WORD.findall(unicodedata.normalize("NFC", query)):
+        word = word.strip(".-")
+        if not word:
+            continue
+        if any(ch.isdigit() for ch in word) or (len(word) >= 2 and word.isalpha() and word.isupper()):
+            lowered = word.lower()
+            if lowered not in found:
+                found.append(lowered)
+    return found
+
+
 def highlight_terms(query: str) -> list[str]:
     """Cụm để tô sáng. Âm tiết tiếng Việt ngắn ("báo", "viên") xuất hiện khắp nơi nên ưu tiên cụm
     2 từ liên tiếp của câu hỏi; từ đơn chỉ tô khi đủ đặc trưng (>= 4 ký tự, có số hoặc viết hoa như LRS)."""

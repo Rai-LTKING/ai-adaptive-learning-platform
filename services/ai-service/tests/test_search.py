@@ -1,5 +1,5 @@
 from app.rag.retrieve import Hit, has_relevant_source, relevant_hits
-from app.rag.snippets import contains_all, find_matches, fold, highlight_terms, make_snippet, query_terms
+from app.rag.snippets import contains_all, distinctive_terms, find_matches, fold, highlight_terms, make_snippet, query_terms
 from app.routes.search import group_results
 
 
@@ -52,6 +52,17 @@ def test_short_keyword_question_passes_when_every_term_is_in_a_close_chunk():
     assert not has_relevant_source([hit("a", 0.77, text="LRS")], "LRS là gì?")  # quá xa về nghĩa
     assert contains_all("Điểm Engagement (0–100)", ["diem", "engagement"])
     assert not contains_all("Engagements", ["engagement"])      # khớp nguyên từ
+
+
+def test_code_and_acronym_questions_pass_on_keyword_evidence():
+    chunk = "REST API dùng GET để đọc. Mã 200 là thành công, 401 là chưa xác thực, 403 là không có quyền."
+    codes = hit("a", 0.41, bm25=4.0, rank=1, text=chunk)  # MiniLM: cosine thấp với câu toàn mã số
+    assert has_relevant_source([codes], "Mã 401 và 403 khác nhau thế nào?")
+    assert not has_relevant_source([codes], "Mã 418 là gì?")                      # mã không có trong tài liệu
+    assert not has_relevant_source([codes])                                       # không có câu hỏi thì không đoán
+    assert not has_relevant_source([hit("a", 0.41, bm25=4.0, rank=7, text=chunk)], "Mã 401 và 403 khác nhau thế nào?")
+    assert has_relevant_source([hit("a", 0.41, bm25=4.0, rank=2, text="Dùng JWT cho REST API.")], "JWT và REST liên quan gì?")
+    assert distinctive_terms("Mã 401 và JWT, phiên bản 3.11?") == ["401", "jwt", "3.11"]
 
 
 def test_relevant_hits_cut_the_weak_tail():
