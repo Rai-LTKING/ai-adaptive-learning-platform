@@ -246,10 +246,9 @@ npm run seed:quiz-templates
    - **Build and Output Settings** (bật Override):
      - **Install Command**: `cd ../.. && npm install`
      - **Build Command**: `cd ../.. && npm run build:packages && npm run build --workspace=apps/web`
-3. Thêm **Environment Variables**:
+3. Thêm **Environment Variable**:
    ```env
    NEXT_PUBLIC_GATEWAY_URL=https://api-gateway-production-xxxx.up.railway.app
-   NEXT_PUBLIC_DEMO=1
    ```
 4. Bấm **Deploy**! Sau ~2 phút có ngay trang Web HTTPS tại `https://ten-du-an.vercel.app`.
 5. *(Bảo mật chuẩn Production)*: Quay lại **Shared Variables** trên Railway, đổi `CORS_ORIGINS` từ `*` thành `https://ten-du-an.vercel.app`.

@@ -10,26 +10,16 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useCompleteSignIn } from '@/hooks/useSession';
 import { ApiError, errorMessage, lockReasonOf } from '@/lib/api/errors';
 import { biometricAvailable, promptBiometric, readBiometricCredential, type BiometricCredential } from '@/lib/biometric';
-import { config, configError } from '@/lib/config';
+import { configError } from '@/lib/config';
 import { haptics } from '@/lib/haptics';
 import { identifierKind, validateIdentifier } from '@/lib/validation';
 import { authService } from '@/services/auth';
 import { useAuth } from '@/stores/auth';
-import { DEMO_LOGINS } from '@/mocks/users';
 import { usePrefs } from '@/stores/prefs';
 import { useTheme } from '@/theme/ThemeProvider';
-import { brandGradient, fonts, type Palette } from '@/theme/tokens';
+import { brandGradient, fonts } from '@/theme/tokens';
 
 type LoginMode = 'EMAIL' | 'CODE';
-
-/** Thẻ tài khoản mẫu như trang đăng nhập web (trùng seed backend, dùng được cả mock lẫn API thật). */
-const DEMO_ACCOUNTS: { label: string; identifier: string; password: string; emoji: string; tone: keyof Palette; soft: keyof Palette; mockOnly?: boolean }[] = [
-  { label: 'Admin', ...DEMO_LOGINS.admin, emoji: '👑', tone: 'violet', soft: 'violetSoft' },
-  { label: 'Giảng viên', ...DEMO_LOGINS.instructor, emoji: '👨‍🏫', tone: 'success', soft: 'successSoft' },
-  { label: 'Sinh viên', ...DEMO_LOGINS.student, emoji: '🎓', tone: 'info', soft: 'infoSoft' },
-  { label: 'Đăng nhập lần đầu', ...DEMO_LOGINS.firstLogin, emoji: '⚡', tone: 'warning', soft: 'warningSoft' },
-  { label: 'GV chờ duyệt', ...DEMO_LOGINS.pendingInstructor, emoji: '⏳', tone: 'fg2', soft: 'subtle', mockOnly: true },
-];
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -182,7 +172,7 @@ export default function LoginScreen() {
 
                 <AppInput
                   label={mode === 'EMAIL' ? 'Địa chỉ email' : 'Mã sinh viên / Mã giảng viên'}
-                  placeholder={mode === 'EMAIL' ? 'ví dụ: admin@lms.edu.vn' : 'Ví dụ: 22692271 hoặc GV202601'}
+                  placeholder={mode === 'EMAIL' ? 'Nhập địa chỉ email' : 'Nhập mã sinh viên hoặc mã giảng viên'}
                   icon={mode === 'EMAIL' ? Mail : IdCard}
                   value={identifier}
                   onChangeText={(text) => {
@@ -228,40 +218,6 @@ export default function LoginScreen() {
                 {biometric ? (
                   <AppButton label={`Đăng nhập nhanh · ${biometric.user.full_name}`} icon={Fingerprint} variant="secondary" size="lg" fullWidth disabled={loading} onPress={loginWithBiometric} />
                 ) : null}
-
-                <View className="gap-2 border-t border-border pt-4">
-                    <AppText variant="label" tone="muted">
-                      {config.useMock ? 'Tài khoản mẫu · chế độ mock (OTP 123456)' : 'Tài khoản mẫu đánh giá đồ án'}
-                    </AppText>
-                    {DEMO_ACCOUNTS.filter((account) => config.useMock || !account.mockOnly).map((account) => (
-                      <PressableFade
-                        key={account.identifier}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Điền tài khoản mẫu ${account.label}`}
-                        onPress={() => {
-                          setMode(account.identifier.includes('@') ? 'EMAIL' : 'CODE');
-                          setIdentifier(account.identifier);
-                          setPassword(account.password);
-                          setFormError(null);
-                        }}
-                        className="flex-row items-center gap-2 rounded-xl border px-3 py-2.5"
-                        style={{ backgroundColor: colors[account.soft], borderColor: colors[account.soft] }}
-                      >
-                        <AppText variant="caption" className="flex-1" numberOfLines={1}>
-                          <AppText variant="caption" style={{ fontFamily: fonts.bold, color: colors[account.tone] }}>
-                            {account.emoji} {account.label}:{' '}
-                          </AppText>
-                          <AppText variant="caption" tone="fg2" >
-                            {account.identifier} · {account.password}
-                          </AppText>
-                        </AppText>
-                        <AppText variant="caption" numberOfLines={1} style={{ fontFamily: fonts.semibold, color: colors[account.tone], flexShrink: 0 }}>
-                          Điền mẫu
-                        </AppText>
-                      </PressableFade>
-                    ))}
-                    {config.useMock ? <AppButton label="Mở Component Gallery" variant="ghost" size="sm" onPress={() => router.push('/dev/gallery')} /> : null}
-                  </View>
               </View>
             </View>
             </Animated.View>
