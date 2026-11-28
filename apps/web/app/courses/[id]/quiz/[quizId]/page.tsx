@@ -29,7 +29,7 @@ interface QuizOverview {
   shuffle_options: boolean;
   shuffle_questions: boolean;
   availability: CourseQuizAvailability | null;
-  my_attempts?: Array<{ id: string; status: string }>;
+  my_attempts?: Array<{ id: string; status: string; score?: number | null; is_passed?: boolean | null }>;
 }
 
 const quizTypeName: Record<string, string> = {
@@ -106,6 +106,8 @@ export default function QuizOverviewPage() {
     { label: 'Lượt làm', value: `${attemptsUsed}`, unit: maxAttempts > 0 ? `/ ${maxAttempts}` : '/ ∞', icon: RotateCcw, tone: 'bg-violet-50 text-violet-600' },
   ];
   const ready = !isTeacher && availability?.canStart;
+  // Đã nộp và không còn lượt: báo "Đã hoàn thành" (kèm điểm nếu được xem) thay cho "Chưa thể bắt đầu".
+  const finished = Boolean(latestSubmitted) && !availability?.canStart && !availability?.canResume;
 
   return <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 space-y-6">
     <Link href={`/courses/${courseId}?tab=quizzes`} className="group inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-indigo-700"><ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" /> Quay lại khóa học</Link>
@@ -145,10 +147,18 @@ export default function QuizOverviewPage() {
         </div>
 
         {!isTeacher && availability && (
-          <div className={`flex items-start gap-3 rounded-2xl border p-4 text-sm ${availability.canStart ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
-            {availability.canStart ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" /> : <Clock3 className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />}
+          <div className={`flex items-start gap-3 rounded-2xl border p-4 text-sm ${availability.canStart || finished ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+            {availability.canStart || finished ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" /> : <Clock3 className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />}
             <div>
-              <strong>{availability.canResume ? 'Có bài đang làm' : availability.canStart ? attemptsUsed > 0 ? 'Có thể làm lại' : 'Sẵn sàng làm bài' : 'Chưa thể bắt đầu'}</strong>
+              <strong>
+                {availability.canResume
+                  ? 'Có bài đang làm'
+                  : availability.canStart
+                    ? attemptsUsed > 0 ? 'Có thể làm lại' : 'Sẵn sàng làm bài'
+                    : finished
+                      ? `Đã hoàn thành${typeof latestSubmitted?.score === 'number' ? ` · ${latestSubmitted.score}/10 điểm` : ''}`
+                      : 'Chưa thể bắt đầu'}
+              </strong>
               <p className="mt-0.5">{availability.message}</p>
               {availability.attemptsRemaining !== null && <p className="mt-0.5">Còn {availability.attemptsRemaining}&nbsp;lượt làm mới.</p>}
             </div>
