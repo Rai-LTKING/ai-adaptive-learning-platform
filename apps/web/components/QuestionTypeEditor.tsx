@@ -311,7 +311,7 @@ function LikertEditor({ question, answerOnly, update }: { question: QuestionDraf
     {scored ? <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2">
       <p className="text-xs font-bold text-emerald-800">Đáp án chuẩn theo từng phát biểu</p>
       {statements.map((statement) => <label key={statement.id} className="grid sm:grid-cols-[minmax(0,1fr)_220px] gap-2 items-center text-xs"><span className="font-semibold text-slate-700">{statement.text || 'Phát biểu chưa có nội dung'}</span><select value={getLikertCorrectLevelId(scores, statement.id, levels)} onChange={(event) => update({ answer_key: { scores: setLikertCorrectLevel(scores, statement.id, levels, event.target.value) } })} className={compactFieldClass}><option value="">-- Chọn mức đúng --</option>{levels.map((level) => <option key={level.id} value={level.id}>{level.text}</option>)}</select></label>)}
-    </div> : <p className="rounded-2xl bg-slate-100/70 px-3 py-2.5 text-xs text-slate-500">Câu Likert đang ở chế độ khảo sát nên không có đáp án đúng và không tính điểm.</p>}
+    </div> : <p className="rounded-2xl bg-slate-100/70 px-3 py-2.5 text-xs text-slate-500">Câu likert đang ở chế độ khảo sát nên không có đáp án đúng và không tính điểm.</p>}
   </section>;
 }
 

@@ -540,7 +540,7 @@ export default function LessonModal({
           {/* TAB 1: RICH TEXT EDITOR & LESSON META */}
           {activeTab === 'content' && (
             <div className="p-6 space-y-4 flex-1 flex flex-col">
-              {/* Row 1: Title & Order Index & Preview */}
+              {/* Row 1: Title & order Index & preview */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                 <div className="md:col-span-8">
                   <label className="block font-bold text-slate-700 text-xs mb-1.5">
@@ -873,7 +873,7 @@ export default function LessonModal({
                     />
                   ) : (
                     <p className="text-slate-500 italic text-xs">
-                      Chưa có nội dung giáo án chi tiết. Vui lòng chuyển sang tab "Soạn Thảo Giáo Án" để viết bài học.
+                      Chưa có nội dung giáo án chi tiết. Vui lòng chuyển sang tab "Soạn thảo giáo án" để viết bài học.
                     </p>
                   )}
                 </div>

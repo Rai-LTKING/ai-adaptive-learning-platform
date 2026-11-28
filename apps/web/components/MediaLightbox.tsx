@@ -65,7 +65,7 @@ export default function MediaLightbox({ media, onClose }: MediaLightboxProps) {
               className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition"
             >
               <Download className="w-4 h-4" />
-              <span>Mở / Tải xuống</span>
+              <span>Mở / tải xuống</span>
             </a>
           </div>
         )}

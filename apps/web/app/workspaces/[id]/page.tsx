@@ -180,7 +180,7 @@ function WorkspaceDetailPage() {
   const [newLinkUrl, setNewLinkUrl] = useState('');
   const [addingLink, setAddingLink] = useState(false);
 
-  // Media / Files / Links tab
+  // Media / files / links tab
   const [mediaTab, setMediaTab] = useState<'images' | 'videos' | 'files' | 'links' | null>(null);
   const [mediaItems, setMediaItems] = useState<any[]>([]);
   const [mediaCursor, setMediaCursor] = useState<string | null>(null);
@@ -1313,7 +1313,7 @@ function WorkspaceDetailPage() {
       ? 'Google Slides'
       : 'Liên kết ngoài';
 
-  // Media / Files / Links tab
+  // Media / files / links tab
   const loadWorkspaceMedia = async (category: 'images' | 'videos' | 'files' | 'links', reset = true) => {
     setLoadingMedia(true);
     try {
@@ -1464,12 +1464,12 @@ function WorkspaceDetailPage() {
               </h1>
               <span className="px-2 py-0.5 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded text-xs font-bold">
                 {workspace.workspace_type === 'ASSIGNMENT_TEAM'
-                  ? 'Nhóm Đồ Án'
+                  ? 'Nhóm đồ án'
                   : workspace.workspace_type === 'SUBGROUP'
-                  ? 'Nhóm Nhỏ'
+                  ? 'Nhóm nhỏ'
                   : workspace.workspace_type === 'STUDY_POD'
-                  ? 'Nhóm Tự Học'
-                  : 'Nhóm Học Tập'}
+                  ? 'Nhóm tự học'
+                  : 'Nhóm học tập'}
               </span>
             </div>
             {workspace.parent ? (
@@ -1537,7 +1537,7 @@ function WorkspaceDetailPage() {
           <Link
             href="/messages"
             className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600/80 hover:bg-indigo-600 text-white rounded-lg text-xs font-semibold shadow transition"
-            title="Mở Tin nhắn & Đoạn chat"
+            title="Mở tin nhắn & đoạn chat"
           >
             <MessageSquare className="w-4 h-4" />
             <span className="hidden sm:inline">Tin nhắn</span>
@@ -1869,7 +1869,7 @@ function WorkspaceDetailPage() {
                             </Link>
                             {m.user?.role === 'INSTRUCTOR' && (
                               <span className="px-1 py-0.5 text-xs bg-purple-500/20 text-purple-300 rounded font-bold">
-                                Giảng Viên
+                                Giảng viên
                               </span>
                             )}
                           </div>
@@ -2197,7 +2197,7 @@ function WorkspaceDetailPage() {
                     value={addMemberIdentifier}
                     onChange={(e) => setAddMemberIdentifier(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleAddMemberSubmit()}
-                    placeholder="Nhập Email hoặc MSSV..."
+                    placeholder="Nhập email hoặc MSSV..."
                     className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     autoFocus
                   />

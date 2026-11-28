@@ -246,7 +246,7 @@ export default function AssignmentSubmissionsModal({
               </span>
             </div>
             <h2 className="text-lg sm:text-xl font-bold text-slate-900 leading-snug">
-              Quản Lý Bài Nộp & Chấm Điểm: {assignment.title}
+              Quản lý bài nộp & chấm điểm: {assignment.title}
             </h2>
           </div>
           <button
@@ -493,7 +493,7 @@ export default function AssignmentSubmissionsModal({
                       ) : (
                         <Save className="w-3.5 h-3.5" />
                       )}
-                      Lưu Điểm
+                      Lưu điểm
                     </button>
                   </div>
                 </div>
@@ -509,7 +509,7 @@ export default function AssignmentSubmissionsModal({
             onClick={onClose}
             className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-sm"
           >
-            Hoàn tất & Đóng
+            Hoàn tất & đóng
           </button>
         </div>
       </div>

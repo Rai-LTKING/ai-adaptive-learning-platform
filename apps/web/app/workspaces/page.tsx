@@ -220,7 +220,7 @@ function WorkspacesDirectoryPage() {
             <span>Cộng tác thời gian thực</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                        Không Gian Học Tập Nhóm
+                        Không gian học tập nhóm
 
           </h1>
           <p className="mt-2 text-sm text-indigo-100/90 leading-relaxed">
@@ -232,7 +232,7 @@ function WorkspacesDirectoryPage() {
             className="mt-5 inline-flex items-center gap-2 whitespace-nowrap px-4 py-2.5 bg-white text-indigo-900 rounded-xl text-xs font-bold shadow-lg transition-ui hover:-translate-y-0.5 hover:bg-indigo-50"
           >
             <Plus className="w-4 h-4" />
-                        <span>Tạo Không Gian Học Tập Mới</span>
+                        <span>Tạo không gian học tập mới</span>
           </button>
         </div>
 
@@ -259,7 +259,7 @@ function WorkspacesDirectoryPage() {
         </div>
       </div>
 
-      {/* Filter & Search Bar */}
+      {/* Filter & search Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
         <div className="relative w-full sm:w-80">
           <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
@@ -300,7 +300,7 @@ function WorkspacesDirectoryPage() {
             <div>
               <h2 className="flex items-center gap-2 text-sm font-bold text-slate-700 mb-3">
                 <GraduationCap className="w-4 h-4 text-indigo-600" />
-                <span>Nhóm Môn Học ({courseWorkspaces.length})</span>
+                <span>Nhóm môn học ({courseWorkspaces.length})</span>
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {courseWorkspaces.map((ws) => (
@@ -316,7 +316,7 @@ function WorkspacesDirectoryPage() {
               <div className="flex items-center justify-between mb-3">
                 <h2 className="flex items-center gap-2 text-sm font-bold text-slate-700">
                   <Layers className="w-4 h-4 text-purple-600" />
-                  <span>Nhóm Tự Tạo ({selfCreatedWorkspaces.length})</span>
+                  <span>Nhóm tự tạo ({selfCreatedWorkspaces.length})</span>
                 </h2>
                 <span className="text-xs font-semibold text-slate-500">
                   {myOwnSelfCreatedCount}/{MAX_SELF_CREATED_WORKSPACES} nhóm tự tạo
@@ -355,7 +355,7 @@ function WorkspacesDirectoryPage() {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2 text-slate-800">
                 <FolderPlus className="w-5 h-5 text-indigo-600" />
-                <h3 className="font-bold text-base">Tạo Không Gian Học Tập Mới</h3>
+                <h3 className="font-bold text-base">Tạo không gian học tập mới</h3>
               </div>
               <button
                 onClick={() => setShowCreateModal(false)}
@@ -410,8 +410,8 @@ function WorkspacesDirectoryPage() {
                     onChange={(e) => setWorkspaceType(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                   >
-                    <option value="ASSIGNMENT_TEAM">Nhóm làm bài tập lớn / Đồ án (Project Team)</option>
-                    <option value="STUDY_POD">Nhóm ôn thi / Tự học tự do</option>
+                    <option value="ASSIGNMENT_TEAM">Nhóm làm bài tập lớn / đồ án (Project Team)</option>
+                    <option value="STUDY_POD">Nhóm ôn thi / tự học tự do</option>
                   </select>
                 </div>
               )}

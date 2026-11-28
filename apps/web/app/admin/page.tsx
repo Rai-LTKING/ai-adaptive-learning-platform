@@ -323,7 +323,7 @@ function AdminDashboardPage() {
     }
   };
 
-  // Action Confirmation State (Lock / Unlock / Delete)
+  // Action Confirmation State (Lock / unlock / delete)
   const [confirmAction, setConfirmAction] = useState<{
     type: 'LOCK' | 'UNLOCK' | 'DELETE';
     user: ManagedUser;
@@ -390,7 +390,7 @@ function AdminDashboardPage() {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-red-50 text-red-600 mb-4">
             <Lock className="w-8 h-8" />
           </div>
-          <h2 className="text-2xl font-bold text-slate-900 mb-2">Quyền Truy Cập Bị Giới Hạn</h2>
+          <h2 className="text-2xl font-bold text-slate-900 mb-2">Quyền truy cập bị giới hạn</h2>
           <p className="text-sm text-slate-600 leading-relaxed mb-6">
             Trang này chỉ dành cho <strong className="text-purple-600">Quản trị viên</strong>.
           </p>
@@ -400,7 +400,7 @@ function AdminDashboardPage() {
               className="w-full py-3 px-4 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl shadow-lg shadow-purple-500/20 transition-ui flex items-center justify-center gap-2 text-sm"
             >
               <ShieldCheck className="w-4 h-4" />
-              Đăng Nhập Với Quyền Quản Trị Viên
+              Đăng nhập với quyền quản trị viên
             </Link>
           </div>
         </div>
@@ -507,7 +507,7 @@ function AdminDashboardPage() {
 
       {adminTab === 'USERS' ? (
         <>
-          {/* Success / Error Banners */}
+          {/* Success / error Banners */}
       {successMsg && (
         <div className="mb-6 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between">
           <div className="flex items-center gap-2 font-bold">
@@ -542,7 +542,7 @@ function AdminDashboardPage() {
 
       {/* Main Table Container */}
       <div className="bg-white border border-slate-200/80 rounded-3xl shadow-card overflow-hidden mb-8">
-        {/* Table Search & Filter Bar */}
+        {/* Table Search & filter Bar */}
         <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -606,7 +606,7 @@ function AdminDashboardPage() {
                         u.is_locked ? 'bg-red-50/30 hover:bg-red-50/50' : 'hover:bg-slate-50/60'
                       }`}
                     >
-                      {/* Name & Identifiers */}
+                      {/* Name & identifiers */}
                       <td className="py-3.5 px-4 sm:px-6">
                         <div className="flex items-center gap-3">
                           <img
@@ -660,7 +660,7 @@ function AdminDashboardPage() {
                         </span>
                       </td>
 
-                      {/* First Login & Security State */}
+                      {/* First Login & security State */}
                       <td className="py-3.5 px-4">
                         {isStudent ? (
                           u.must_change_password || !u.first_login_completed ? (
@@ -730,7 +730,7 @@ function AdminDashboardPage() {
                             </>
                           )}
 
-                          {/* Lock / Unlock / Delete */}
+                          {/* Lock / unlock / delete */}
                           {u.id === user.id ? (
                             <span className="text-purple-600 font-bold text-xs bg-purple-50 px-2 py-0.5 rounded-lg border border-purple-200">
                               Bạn
@@ -863,7 +863,7 @@ function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Lớp Sinh Hoạt</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Lớp sinh hoạt</label>
                   <input
                     type="text"
                     value={studentClass}
@@ -1009,7 +1009,7 @@ function AdminDashboardPage() {
 
             <form onSubmit={handleCreateUserSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Vai Trò Tài Khoản</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Vai trò tài khoản</label>
                 <div className="grid grid-cols-2 gap-2">
                   {(['INSTRUCTOR', 'ADMIN'] as Role[]).map((r) => (
                     <button
@@ -1031,7 +1031,7 @@ function AdminDashboardPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Họ và Tên</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Họ và tên</label>
                 <input
                   type="text"
                   required
@@ -1043,7 +1043,7 @@ function AdminDashboardPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Địa Chỉ Email</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Địa chỉ email</label>
                 <input
                   type="email"
                   required
@@ -1055,7 +1055,7 @@ function AdminDashboardPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Mật Khẩu Cấp Ban Đầu</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Mật khẩu cấp ban đầu</label>
                 <input
                   type="password"
                   required
@@ -1079,7 +1079,7 @@ function AdminDashboardPage() {
                   disabled={createLoading}
                   className="flex-1 py-2.5 px-4 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs shadow-md shadow-purple-500/20 transition-ui disabled:opacity-60"
                 >
-                  {createLoading ? 'Đang tạo...' : 'Khởi Tạo'}
+                  {createLoading ? 'Đang tạo...' : 'Khởi tạo'}
                 </button>
               </div>
             </form>
@@ -1148,7 +1148,7 @@ function AdminDashboardPage() {
                     : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20'
                 }`}
               >
-                {actionLoading ? 'Đang xử lý...' : 'Xác Nhận'}
+                {actionLoading ? 'Đang xử lý...' : 'Xác nhận'}
               </button>
             </div>
           </div>

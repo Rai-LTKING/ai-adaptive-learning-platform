@@ -428,9 +428,9 @@ function InstructorDashboard() {
             <Clock className="w-8 h-8" />
           </div>
           <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 mb-3">
-            Trạng thái: Chờ Admin Phê Duyệt
+            Trạng thái: Chờ admin phê duyệt
           </span>
-          <h2 className="text-2xl font-bold text-slate-900 mb-2">Hồ Sơ Giảng Viên Đang Được Xét Duyệt</h2>
+          <h2 className="text-2xl font-bold text-slate-900 mb-2">Hồ sơ giảng viên đang được xét duyệt</h2>
           <p className="text-sm text-slate-600 leading-relaxed mb-6">
             Xin chào <strong>{user.full_name}</strong>! Yêu cầu của bạn đang chờ Quản trị viên phê duyệt.
           </p>
@@ -438,7 +438,7 @@ function InstructorDashboard() {
             href="/"
             className="inline-block w-full py-3 px-4 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl transition-ui shadow-md text-sm text-center"
           >
-            Trở về Trang Chủ
+            Trở về Trang chủ
           </a>
         </div>
       </div>
@@ -468,7 +468,7 @@ function InstructorDashboard() {
             <ShieldCheck className="w-3.5 h-3.5" /> Bảng điều khiển giảng viên
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">
-                        Quản Lý Khóa Học & Học Viên
+                        Quản lý khóa học & học viên
           </h1>
           </div>
         </div>
@@ -479,7 +479,7 @@ function InstructorDashboard() {
             onClick={() => setShowCreateModal(true)}
             className="whitespace-nowrap px-5 py-2.5 bg-gradient-to-r from-brand-600 to-violet-600 hover:from-brand-500 hover:to-violet-500 text-white font-bold text-xs sm:text-sm rounded-xl shadow-glow-brand transition-ui hover:-translate-y-0.5 flex items-center gap-2"
           >
-            <Plus className="w-4 h-4" /> Tạo Khóa Học Mới
+            <Plus className="w-4 h-4" /> Tạo khóa học mới
           </button>
         </div>
       </div>
@@ -501,8 +501,8 @@ function InstructorDashboard() {
         value={currentTab}
         onChange={setCurrentTab}
         items={[
-          { value: 'courses', label: 'Khóa Học Giảng Dạy', icon: BookOpen, count: courses.length },
-          { value: 'calendar', label: 'Lịch Giảng Dạy & Sự Kiện', icon: CalendarIcon },
+          { value: 'courses', label: 'Khóa học giảng dạy', icon: BookOpen, count: courses.length },
+          { value: 'calendar', label: 'Lịch giảng dạy & sự kiện', icon: CalendarIcon },
         ]}
       />
 
@@ -667,12 +667,12 @@ function InstructorDashboard() {
               </div>
             )}
 
-            {/* Top Action Bars: Add Single Student & Batch Import */}
+            {/* Top Action Bars: Add Single Student & batch Import */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-slate-50 rounded-2xl border border-slate-200">
               {/* Add Single Student */}
               <form onSubmit={handleAddSingleStudent} className="space-y-2">
                 <label className="block text-xs font-bold text-slate-700">
-                  Thêm 1 Học Viên (Nhập Mã Số Học Viên)
+                  Thêm 1 Học viên (Nhập mã số học viên)
                 </label>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
@@ -691,7 +691,7 @@ function InstructorDashboard() {
                     disabled={addingSingleStudent}
                     className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition-ui disabled:opacity-60 whitespace-nowrap"
                   >
-                    {addingSingleStudent ? 'Đang thêm...' : '+ Thêm Vào Lớp'}
+                    {addingSingleStudent ? 'Đang thêm...' : '+ Thêm vào lớp'}
                   </button>
                 </div>
               </form>
@@ -700,7 +700,7 @@ function InstructorDashboard() {
               <div className="flex flex-col justify-between border-t md:border-t-0 md:border-l border-slate-200 pt-3 md:pt-0 md:pl-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Import Hàng Loạt Danh Sách Học Viên
+                    Import hàng loạt danh sách học viên
                   </label>
                 </div>
                 <button
@@ -708,7 +708,7 @@ function InstructorDashboard() {
                   onClick={openImportModal}
                   className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition-ui flex items-center justify-center gap-1.5"
                 >
-                  <FileSpreadsheet className="w-4 h-4" /> Import Danh Sách (File CSV)
+                  <FileSpreadsheet className="w-4 h-4" /> Import danh sách (File CSV)
                 </button>
               </div>
             </div>
@@ -717,7 +717,7 @@ function InstructorDashboard() {
             <div>
               <div className="flex items-center justify-between mb-3">
                 <h3 className="font-bold text-sm text-slate-900">
-                  Danh Sách Học Viên Đang Học ({courseStudents.length})
+                  Danh sách học viên đang học ({courseStudents.length})
                 </h3>
                 <div className="relative w-64">
                   <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -742,11 +742,11 @@ function InstructorDashboard() {
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50 border-b border-slate-200 font-bold text-slate-600 text-xs">
                       <tr>
-                        <th className="py-2.5 px-4">Học Viên</th>
+                        <th className="py-2.5 px-4">Học viên</th>
                         <th className="py-2.5 px-3">Mã SV</th>
-                        <th className="py-2.5 px-3">Tiến Độ</th>
-                        <th className="py-2.5 px-3">Nguồn Ghi Danh</th>
-                        <th className="py-2.5 px-4 text-right">Thao Tác</th>
+                        <th className="py-2.5 px-3">Tiến độ</th>
+                        <th className="py-2.5 px-3">Nguồn ghi danh</th>
+                        <th className="py-2.5 px-4 text-right">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -816,7 +816,7 @@ function InstructorDashboard() {
                   <FileSpreadsheet className="w-5 h-5" />
                 </div>
                 <h3 className="text-lg font-bold text-slate-900">
-                  Import Danh Sách Học Viên
+                  Import danh sách học viên
                 </h3>
               </div>
               <p className="text-xs text-slate-500">
@@ -847,7 +847,7 @@ function InstructorDashboard() {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <FileText className="w-3.5 h-3.5" /> Dán Mã Thủ Công
+                <FileText className="w-3.5 h-3.5" /> Dán mã thủ công
               </button>
             </div>
 
@@ -856,7 +856,7 @@ function InstructorDashboard() {
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="font-bold text-slate-900 flex items-center gap-1.5">
-                    <CheckCheck className="w-4 h-4 text-emerald-600" /> Báo Cáo Kết Quả Import:
+                    <CheckCheck className="w-4 h-4 text-emerald-600" /> Báo cáo kết quả import:
                   </h4>
                   {importResult.validCsvCodesCount !== undefined && (
                     <span className="text-xs font-medium text-slate-500">
@@ -868,15 +868,15 @@ function InstructorDashboard() {
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="p-2.5 bg-emerald-50 text-emerald-800 rounded-xl border border-emerald-200">
                     <span className="font-bold text-xl leading-tight block">{importResult.addedCount}</span>
-                    <p className="text-xs font-bold mt-0.5 text-emerald-700">Đã Thêm Vào Lớp</p>
+                    <p className="text-xs font-bold mt-0.5 text-emerald-700">Đã thêm vào lớp</p>
                   </div>
                   <div className="p-2.5 bg-blue-50 text-blue-800 rounded-xl border border-blue-200">
                     <span className="font-bold text-xl leading-tight block">{importResult.alreadyEnrolledCount}</span>
-                    <p className="text-xs font-bold mt-0.5 text-blue-700">Đã Có Sẵn</p>
+                    <p className="text-xs font-bold mt-0.5 text-blue-700">Đã có sẵn</p>
                   </div>
                   <div className="p-2.5 bg-amber-50 text-amber-800 rounded-xl border border-amber-200">
                     <span className="font-bold text-xl leading-tight block">{importResult.notFoundCount}</span>
-                    <p className="text-xs font-bold mt-0.5 text-amber-700">Không Tìm Thấy</p>
+                    <p className="text-xs font-bold mt-0.5 text-amber-700">Không tìm thấy</p>
                   </div>
                 </div>
 
@@ -990,7 +990,7 @@ function InstructorDashboard() {
               ) : (
                 <div className="space-y-2">
                   <label className="block text-xs font-bold text-slate-700">
-                    Danh Sách Mã Học Viên (Mỗi dòng 1 mã số)
+                    Danh sách mã học viên (Mỗi dòng 1 mã số)
                   </label>
                   <textarea
                     rows={5}
@@ -1022,7 +1022,7 @@ function InstructorDashboard() {
                       <CheckCircle2 className="w-4 h-4" />
                       {importMode === 'csv'
                         ? `Import ${parsedCsvCodes.length > 0 ? `(${parsedCsvCodes.length} MSSV)` : ''}`
-                        : 'Thực Hiện Import'}
+                        : 'Thực hiện import'}
                     </>
                   )}
                 </button>
@@ -1036,7 +1036,7 @@ function InstructorDashboard() {
       {showCreateModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-8 max-w-lg w-full shadow-2xl space-y-4">
-            <h2 className="text-xl font-bold text-slate-900">Tạo Khóa Học Mới</h2>
+            <h2 className="text-xl font-bold text-slate-900">Tạo khóa học mới</h2>
 
             <form onSubmit={handleCreateCourse} className="space-y-4 text-xs">
               <div>
@@ -1092,7 +1092,7 @@ function InstructorDashboard() {
 
               <div>
                 <MediaUploadInput
-                  label="Ảnh Bìa Khóa Học (Thumbnail)"
+                  label="Ảnh bìa khóa học (Thumbnail)"
                   type="image"
                   folder="thumbnails"
                   value={newThumbnailUrl}
@@ -1154,7 +1154,7 @@ function InstructorDashboard() {
                   disabled={creating}
                   className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md disabled:opacity-50"
                 >
-                  {creating ? 'Đang tạo...' : 'Lưu Khóa Học'}
+                  {creating ? 'Đang tạo...' : 'Lưu khóa học'}
                 </button>
               </div>
             </form>

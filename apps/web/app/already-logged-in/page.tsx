@@ -63,7 +63,7 @@ export default function AlreadyLoggedInPage() {
             <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 mx-auto flex items-center justify-center">
               <ShieldCheck className="w-7 h-7" />
             </div>
-            <h2 className="text-lg font-bold text-slate-900">Tài Khoản Đang Đăng Nhập</h2>
+            <h2 className="text-lg font-bold text-slate-900">Tài khoản đang đăng nhập</h2>
             <p className="text-xs text-slate-500">
               Hệ thống nhận diện bạn đã có phiên đăng nhập hoạt động với thông tin sau:
             </p>

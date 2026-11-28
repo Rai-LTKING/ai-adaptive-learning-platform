@@ -11,7 +11,7 @@ import type { StudentRow } from '../../lib/analytics-types';
 
 const FILTERS: Array<{ key: StudentFilter; label: string }> = [
   { key: 'all', label: 'Tất cả' },
-  { key: 'online', label: 'Đang học' },
+  { key: 'online', label: 'Đang online' },
   { key: 'risk', label: 'Cần chú ý' },
   { key: 'risk_high', label: 'Nguy cơ cao' },
   { key: 'low', label: 'Gắn kết thấp' },
@@ -113,7 +113,7 @@ export default function StudentMetricsTable({ rows, onlineIds, flashing, onSelec
                         {row.student.avatar_url
                           ? <img src={row.student.avatar_url} alt="" className="w-8 h-8 rounded-full object-cover" />
                           : <span className="w-8 h-8 rounded-full bg-slate-200 text-slate-600 font-bold flex items-center justify-center">{row.student.full_name.charAt(0)}</span>}
-                        {online && <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white" style={{ background: CHART.status.good }} title="Đang học" />}
+                        {online && <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white" style={{ background: CHART.status.good }} title="Đang online" />}
                       </span>
                       <span className="min-w-0">
                         <span className="block font-bold text-slate-900 truncate">{row.student.full_name}</span>
@@ -132,7 +132,7 @@ export default function StudentMetricsTable({ rows, onlineIds, flashing, onSelec
                   <td className="py-2.5 px-3 text-right tabular-nums text-slate-700 whitespace-nowrap">{m ? `${formatMinutes(m.active_minutes_14d)} · ${m.active_days_14d} ngày` : '—'}</td>
                   <td className="py-2.5 px-3 text-center tabular-nums text-slate-700">{m && m.due_count > 0 ? `${Math.round((m.on_time_rate ?? 0) * m.due_count)}/${m.due_count}` : '—'}</td>
                   <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums">{m?.avg_score ?? '—'}</td>
-                  <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">{online ? 'Đang học' : formatRelativeTime(m?.last_active_at)}</td>
+                  <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">{online ? 'Đang online' : formatRelativeTime(m?.last_active_at)}</td>
                   <td className="py-2.5 px-3">
                     <div className="flex flex-wrap gap-1">
                       {row.behind_schedule && <WarningTag kind="behind" />}

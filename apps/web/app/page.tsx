@@ -98,13 +98,13 @@ export default function HomePage() {
         <div className="relative max-w-5xl mx-auto text-center space-y-6">
           <div className="inline-flex max-w-full items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-indigo-100 text-xs font-semibold shadow-inner animate-fade-up">
             <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            Nền Tảng Giáo Dục Số Thế Hệ Mới • Ứng Dụng AI Cá Nhân Hóa
+            Nền tảng giáo dục số thế hệ mới • Ứng dụng AI Cá nhân hóa
           </div>
 
           <h1 className="mx-auto max-w-4xl text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight text-white animate-fade-up [animation-delay:60ms]">
-            Nâng Tầm Tri Thức Với{' '}
+            Nâng tầm tri thức với{' '}
             <span className="bg-gradient-to-r from-amber-300 via-indigo-200 to-white bg-clip-text text-transparent">
-              Lộ Trình Học Cá Nhân Hóa
+              Lộ trình học cá nhân hóa
             </span>
           </h1>
           <p className="text-base sm:text-lg text-indigo-200/90 max-w-3xl mx-auto font-light leading-relaxed">
@@ -117,13 +117,13 @@ export default function HomePage() {
               href="#courses-catalog"
               className="whitespace-nowrap px-6 py-3 rounded-xl bg-gradient-to-r from-brand-600 to-violet-600 hover:from-brand-500 hover:to-violet-500 text-white font-bold text-sm shadow-glow-brand transition-ui hover:-translate-y-0.5"
             >
-              Khám Phá Khóa Học
+              Khám phá khóa học
             </a>
             <Link
               href="/register"
               className="whitespace-nowrap px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm backdrop-blur-sm border border-white/20 transition-ui hover:-translate-y-0.5"
             >
-              Bắt Đầu Học Miễn Phí
+              Bắt đầu học miễn phí
             </Link>
           </div>
 
@@ -219,7 +219,7 @@ export default function HomePage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
-              Khám Phá Khóa Học
+              Khám phá khóa học
             </h2>
           </div>
 

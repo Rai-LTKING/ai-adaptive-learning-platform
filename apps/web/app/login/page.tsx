@@ -193,7 +193,7 @@ export default function LoginPage() {
             ) : (
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-2">
-                  Mã Sinh Viên / Mã Giảng Viên
+                  Mã sinh viên / mã giảng viên
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">

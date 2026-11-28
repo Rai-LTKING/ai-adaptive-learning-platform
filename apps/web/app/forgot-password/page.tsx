@@ -177,7 +177,7 @@ export default function ForgotPasswordPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-2 text-center">
-                  Mã OTP 6 Chữ Số
+                  Mã OTP 6 Chữ số
                 </label>
                 <div className="my-2">
                   <OtpInput

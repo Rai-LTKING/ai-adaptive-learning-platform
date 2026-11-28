@@ -126,7 +126,7 @@ function MessagesPageContent() {
   const [liveUserResults, setLiveUserResults] = useState<any[]>([]);
   const [isSearchingLive, setIsSearchingLive] = useState(false);
 
-  // Audio / File
+  // Audio / file
   const [isRecording, setIsRecording] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -159,7 +159,7 @@ function MessagesPageContent() {
   };
   const typingTimeoutRef = useRef<any>(null);
 
-  // Modals & Sub-features
+  // Modals & sub-features
   const [showNewChatModal, setShowNewChatModal] = useState(false);
   useEscapeClose(showNewChatModal, () => setShowNewChatModal(false));
   const [newChatTab, setNewChatTab] = useState<'DIRECT' | 'GROUP'>('DIRECT');
@@ -748,7 +748,7 @@ function MessagesPageContent() {
     }
   };
 
-  // Message Actions: Pin / Unpin — use socket-context helper
+  // Message Actions: Pin / unpin — use socket-context helper
   const handlePinMessage = async (msgId: string) => {
     setActiveActionMenuMsgId(null);
     const msg = messages.find((m) => m.id === msgId);
@@ -759,7 +759,7 @@ function MessagesPageContent() {
     });
   };
 
-  // Message Actions: Delete / Revoke — use socket-context helper
+  // Message Actions: Delete / revoke — use socket-context helper
   const handleDeleteMessage = async (msgId: string) => {
     if (!(await showConfirm({ message: 'Bạn có chắc chắn muốn thu hồi tin nhắn này không?', type: 'danger' }))) return;
     setActiveActionMenuMsgId(null);
@@ -1254,7 +1254,7 @@ function MessagesPageContent() {
             }`}
           >
             <Users className="w-3.5 h-3.5" />
-            <span>Nhóm & Workspace</span>
+            <span>Nhóm & workspace</span>
           </button>
         </div>
 
@@ -1579,10 +1579,10 @@ function MessagesPageContent() {
                 <Link
                   href={`/workspaces/${selectedConv.workspace_id || selectedConv.workspace?.id}`}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-semibold hover:opacity-90 shadow-sm transition"
-                  title="Mở Không gian cộng tác (Whiteboard, Live Docs, Kanban)"
+                  title="Mở không gian cộng tác (Whiteboard, Live Docs, Kanban)"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Mở Không Gian Cộng Tác</span>
+                  <span className="hidden sm:inline">Mở không gian cộng tác</span>
                 </Link>
               )}
 
@@ -1591,7 +1591,7 @@ function MessagesPageContent() {
                 className={`p-2 rounded-xl transition ${
                   showRightDrawer ? 'bg-indigo-50 text-indigo-600' : 'hover:bg-slate-100 text-slate-500'
                 }`}
-                title="Thông tin cuộc trò chuyện & Nhóm"
+                title="Thông tin cuộc trò chuyện & nhóm"
               >
                 <Info className="w-5 h-5" />
               </button>
@@ -1856,7 +1856,7 @@ function MessagesPageContent() {
                         </div>
                       )}
 
-                      {/* Timestamp & Pin indicator */}
+                      {/* Timestamp & pin indicator */}
                       <div className="flex items-center gap-1 text-xs text-slate-500 mt-1 px-1">
                         {m.is_pinned && <Pin className="w-3 h-3 text-amber-500 fill-amber-500" />}
                         <span>
@@ -2056,7 +2056,7 @@ function MessagesPageContent() {
 
               <input
                 type="text"
-                placeholder={isRecording ? 'Đang ghi âm giọng nói...' : 'Nhập tin nhắn... (Nhấn Enter để gửi)'}
+                placeholder={isRecording ? 'Đang ghi âm giọng nói...' : 'Nhập tin nhắn... (Nhấn enter để gửi)'}
                 value={inputText}
                 onChange={handleInputChange}
                 disabled={isRecording}
@@ -2079,14 +2079,14 @@ function MessagesPageContent() {
           <div className="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4 shadow-sm">
             <CheckCheck className="w-8 h-8" />
           </div>
-          <h2 className="text-base font-bold text-slate-700 mb-1">Chào mừng bạn đến với Tin Nhắn & Cộng Tác</h2>
+          <h2 className="text-base font-bold text-slate-700 mb-1">Chào mừng bạn đến với Tin nhắn & cộng tác</h2>
           <p className="text-xs text-slate-500 max-w-sm">
             Chọn một cuộc trò chuyện hoặc bấm (+) để bắt đầu.
           </p>
         </div>
       )}
 
-      {/* 3. RIGHT DRAWER: Details, Members & Tools */}
+      {/* 3. RIGHT DRAWER: Details, Members & tools */}
       {showRightDrawer && selectedConv && (
         <div aria-hidden className="fixed inset-0 z-30 bg-slate-900/40 lg:hidden animate-fade-in" onClick={() => setShowRightDrawer(false)} />
       )}
@@ -2218,7 +2218,7 @@ function MessagesPageContent() {
             ) : selectedConv.type === 'GROUP' ? (
               <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
                 <p className="text-xs text-slate-600">
-                  Nhóm chat thường. Cần Whiteboard, Live Docs, Kanban? Tạo nhóm từ trang{' '}
+                  Nhóm chat thường. Cần whiteboard, Live Docs, Kanban? Tạo nhóm từ trang{' '}
                   <Link href="/workspaces" className="text-indigo-600 font-semibold hover:underline">
                     Không gian học tập
                   </Link>
@@ -2255,7 +2255,7 @@ function MessagesPageContent() {
             </div>
           )}
 
-          {/* Media / Files / Links Section */}
+          {/* Media / files / links Section */}
           <div className="py-4 border-b border-slate-100">
             <h4 className="font-bold text-slate-700 text-xs mb-2">
               File phương tiện, ảnh, liên kết
@@ -2645,7 +2645,7 @@ function MessagesPageContent() {
                   <input
                     type="text"
                     required
-                    placeholder="VD: Nhóm Đồ Án Chuyên Ngành - Nhóm 4..."
+                    placeholder="VD: Nhóm đồ án chuyên ngành - Nhóm 4..."
                     value={groupTitle}
                     onChange={(e) => setGroupTitle(e.target.value)}
                     className="w-full px-3 py-2 text-xs bg-slate-100 rounded-xl border-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
@@ -2733,7 +2733,7 @@ function MessagesPageContent() {
                 </div>
 
                 <p className="px-1 text-xs text-slate-500 leading-relaxed">
-                  Cần Whiteboard, Live Docs, Kanban? Tạo nhóm từ trang{' '}
+                  Cần whiteboard, Live Docs, Kanban? Tạo nhóm từ trang{' '}
                   <Link href="/workspaces" className="text-indigo-600 font-semibold hover:underline">
                     Không gian học tập
                   </Link>{' '}

@@ -259,7 +259,7 @@ export default function FirstLoginSetupPage() {
             <Sparkles className="w-8 h-8 text-amber-300" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-            Thiết Lập Tài Khoản Lần Đầu
+            Thiết lập tài khoản lần đầu
           </h1>
           <p className="text-sm text-slate-500 mt-2 font-medium">
             Học viên: <strong className="text-slate-800">{tempUser?.full_name || 'Sinh viên'}</strong> (Mã số: {tempUser?.student_code || '---'})
@@ -272,13 +272,13 @@ export default function FirstLoginSetupPage() {
           <div className="mb-8">
             <div className="flex items-center justify-between text-xs font-bold mb-3">
               <span className={currentStep >= 1 ? 'text-brand-600' : 'text-slate-500'}>
-                1. Đổi Mật Khẩu
+                1. Đổi mật khẩu
               </span>
               <span className={currentStep >= 2 ? 'text-brand-600' : 'text-slate-500'}>
-                2. Cập Nhật Email
+                2. Cập nhật email
               </span>
               <span className={currentStep >= 3 ? 'text-brand-600' : 'text-slate-500'}>
-                3. Xác Thực OTP
+                3. Xác thực OTP
               </span>
             </div>
             <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
@@ -311,7 +311,7 @@ export default function FirstLoginSetupPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-2">
-                  Mật Khẩu Mới
+                  Mật khẩu mới
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
@@ -353,7 +353,7 @@ export default function FirstLoginSetupPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-2">
-                  Xác Nhận Mật Khẩu Mới
+                  Xác nhận mật khẩu mới
                 </label>
                 <input
                   type="password"
@@ -370,7 +370,7 @@ export default function FirstLoginSetupPage() {
                 disabled={loading}
                 className="w-full py-3.5 px-4 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-bold rounded-xl text-sm shadow-lg shadow-brand-500/25 transition-ui flex items-center justify-center gap-2 group disabled:opacity-60"
               >
-                {loading ? 'Đang cập nhật mật khẩu...' : 'Lưu Mật Khẩu & Tiếp Tục'}
+                {loading ? 'Đang cập nhật mật khẩu...' : 'Lưu mật khẩu & tiếp tục'}
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </button>
             </form>
@@ -388,7 +388,7 @@ export default function FirstLoginSetupPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-2">
-                  Địa Chỉ Email / Gmail Của Bạn
+                  Địa chỉ email / Gmail của bạn
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
@@ -407,7 +407,7 @@ export default function FirstLoginSetupPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-2">
-                  Xác Nhận Lại Email
+                  Xác nhận lại email
                 </label>
                 <input
                   type="email"
@@ -432,7 +432,7 @@ export default function FirstLoginSetupPage() {
                   disabled={loading}
                   className="flex-1 py-3.5 px-4 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-bold rounded-xl text-sm shadow-lg shadow-brand-500/25 transition-ui flex items-center justify-center gap-2 group disabled:opacity-60"
                 >
-                  {loading ? 'Đang gửi mã OTP...' : 'Gửi Mã OTP Xác Thực'}
+                  {loading ? 'Đang gửi mã OTP...' : 'Gửi mã OTP xác thực'}
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </button>
               </div>
@@ -464,7 +464,7 @@ export default function FirstLoginSetupPage() {
                 />
               </div>
 
-              {/* Timer & Resend */}
+              {/* Timer & resend */}
               <div className="flex items-center justify-between text-xs px-2">
                 <div className="flex items-center gap-1.5 text-amber-600 font-semibold">
                   <Clock className="w-4 h-4" />
@@ -496,7 +496,7 @@ export default function FirstLoginSetupPage() {
                   disabled={loading || otpDigits.some((d) => d === '')}
                   className="flex-1 py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold rounded-xl text-sm shadow-lg shadow-emerald-500/25 transition-ui flex items-center justify-center gap-2 disabled:opacity-60"
                 >
-                  {loading ? 'Đang kiểm tra OTP...' : 'Xác Nhận & Hoàn Tất Kích Hoạt'}
+                  {loading ? 'Đang kiểm tra OTP...' : 'Xác nhận & hoàn tất kích hoạt'}
                 </button>
               </div>
             </div>

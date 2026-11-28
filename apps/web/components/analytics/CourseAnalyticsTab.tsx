@@ -79,7 +79,7 @@ export default function CourseAnalyticsTab({ courseId, courseTitle }: { courseId
 
       {kpi && (
         <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-3">
-          <StatTile icon={Radio} label="Đang học" live={isLive} value={presence?.online ?? 0} sub={`trên ${kpi.enrolled} sinh viên`} />
+          <StatTile icon={Radio} label="Đang online" live={isLive} value={presence?.online ?? 0} sub="Sinh viên đang mở khóa học" />
           <StatTile icon={AlertOctagon} label="Nguy cơ cao" live={isLive} value={risk.HIGH} sub="Cảnh báo sớm (bỏ học / trượt môn)" />
           <StatTile icon={Users} label="Hoạt động 7 ngày" value={`${kpi.active7d}/${kpi.enrolled}`} sub={kpi.notStarted ? `${kpi.notStarted} sinh viên chưa bắt đầu` : 'Tất cả đã bắt đầu học'} />
           <StatTile icon={TrendingUp} label="Tiến độ trung bình" value={`${kpi.avgProgress}%`} sub={kpi.expectedProgress !== null ? `Dự kiến ${kpi.expectedProgress}%` : 'Khóa chưa đặt ngày kết thúc'} />

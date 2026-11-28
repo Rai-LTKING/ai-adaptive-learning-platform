@@ -668,7 +668,7 @@ function viDuBaiHoc() {
       {/* 1. WORD-STYLE TOP TOOLBAR (RIBBON) */}
       <div className="bg-gradient-to-r from-slate-50 via-slate-100/80 to-slate-50 border-b border-slate-200 p-2 sm:p-2.5 flex flex-wrap items-center justify-between gap-1.5 select-none text-slate-700">
         <div className="flex flex-wrap items-center gap-1">
-          {/* Undo / Redo */}
+          {/* Undo / redo */}
           <div className="flex items-center bg-white rounded-xl border border-slate-200 shadow-2xs p-0.5 mr-1">
             <button
               type="button"
@@ -787,7 +787,7 @@ function viDuBaiHoc() {
             </button>
           </div>
 
-          {/* Text Color & Highlight Dropdown */}
+          {/* Text Color & highlight Dropdown */}
           <div className="flex items-center bg-white rounded-xl border border-slate-200 shadow-2xs p-0.5">
             {/* Font Color */}
             <div className="relative rte-dropdown">
@@ -934,7 +934,7 @@ function viDuBaiHoc() {
             </button>
           </div>
 
-          {/* Quick Link, Image & Table Toolbar Buttons */}
+          {/* Quick Link, Image & table Toolbar Buttons */}
           <div className="flex items-center bg-white rounded-xl border border-slate-200 shadow-2xs p-0.5">
             <button
               type="button"
@@ -1089,7 +1089,7 @@ function viDuBaiHoc() {
                 >
                   <Info className="w-4 h-4 text-blue-600" />
                   <div>
-                    <p className="font-bold">Hộp Ghi chú quan trọng</p>
+                    <p className="font-bold">Hộp ghi chú quan trọng</p>
                     <p className="text-xs text-blue-500">Khung viền xanh làm nổi bật</p>
                   </div>
                 </button>
@@ -1101,7 +1101,7 @@ function viDuBaiHoc() {
                 >
                   <AlertTriangle className="w-4 h-4 text-amber-600" />
                   <div>
-                    <p className="font-bold">Hộp Lưu ý / Cảnh báo</p>
+                    <p className="font-bold">Hộp lưu ý / cảnh báo</p>
                     <p className="text-xs text-amber-600">Những lỗi thường gặp cần tránh</p>
                   </div>
                 </button>
@@ -1113,7 +1113,7 @@ function viDuBaiHoc() {
                 >
                   <Lightbulb className="w-4 h-4 text-emerald-600" />
                   <div>
-                    <p className="font-bold">Hộp Mẹo hay / Best practice</p>
+                    <p className="font-bold">Hộp mẹo hay / best practice</p>
                     <p className="text-xs text-emerald-600">Kinh nghiệm thực tiễn</p>
                   </div>
                 </button>
@@ -1189,7 +1189,7 @@ function viDuBaiHoc() {
             }`}
           >
             <Code className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{showSource ? 'Xem Soạn Thảo' : 'Mã HTML'}</span>
+            <span className="hidden sm:inline">{showSource ? 'Xem soạn thảo' : 'Mã HTML'}</span>
           </button>
 
           <button
@@ -1589,7 +1589,7 @@ function viDuBaiHoc() {
                 <TableIcon className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900">Chèn Bảng Dữ Liệu</h3>
+                <h3 className="text-base font-bold text-slate-900">Chèn bảng dữ liệu</h3>
                 <p className="text-xs text-slate-500">Tùy chỉnh số lượng hàng và cột cho bảng</p>
               </div>
             </div>

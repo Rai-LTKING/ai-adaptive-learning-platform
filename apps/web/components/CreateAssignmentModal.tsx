@@ -290,7 +290,7 @@ export default function CreateAssignmentModal({
               <FileText className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">Giao Bài Tập & Tạo Cột Điểm Mới</h3>
+              <h3 className="text-base font-bold text-slate-900">Giao bài tập & tạo cột điểm mới</h3>
             </div>
           </div>
           <button
@@ -341,7 +341,7 @@ export default function CreateAssignmentModal({
             <input
               type="text"
               required
-              placeholder="VD: Bài tập 02: Xây Dựng API Gateway & Xác Thực JWT"
+              placeholder="VD: Bài tập 02: Xây dựng API Gateway & xác thực JWT"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-xs"
@@ -352,11 +352,11 @@ export default function CreateAssignmentModal({
             <LessonPicker lessons={lessons} value={lessonId} onChange={setLessonId} hint="Để trống nếu dùng chung cho cả khóa." />
           )}
 
-          {/* Classification & Weight Selector (Matching Quiz) */}
+          {/* Classification & weight Selector (Matching Quiz) */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="block font-bold text-slate-700">
-                Phân loại bài tập & Trọng số tính điểm *
+                Phân loại bài tập & trọng số tính điểm *
               </label>
               <span className="text-xs text-slate-500 font-medium">
                 Tự động gán vào Sổ điểm môn học
@@ -462,7 +462,7 @@ export default function CreateAssignmentModal({
             </div>
           </div>
 
-          {/* Dates & Score scale */}
+          {/* Dates & score scale */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
@@ -499,7 +499,7 @@ export default function CreateAssignmentModal({
           {/* Description */}
           <div>
             <label className="block font-bold text-slate-700 mb-1.5">
-              Mô tả / Đề bài chi tiết
+              Mô tả / đề bài chi tiết
             </label>
             <textarea
               rows={3}
@@ -621,7 +621,7 @@ export default function CreateAssignmentModal({
               title="Lưu tạm bản nháp bài tập vào trình duyệt"
             >
               <Bookmark className="w-4 h-4 text-amber-600" />
-              <span>Lưu Bản Nháp</span>
+              <span>Lưu bản nháp</span>
             </button>
             <button
               type="submit"
@@ -634,7 +634,7 @@ export default function CreateAssignmentModal({
                   Đang tạo và đồng bộ...
                 </>
               ) : (
-                'Giao Bài Tập & Đồng Bộ Sổ Điểm'
+                'Giao bài tập & đồng bộ sổ điểm'
               )}
             </button>
           </div>

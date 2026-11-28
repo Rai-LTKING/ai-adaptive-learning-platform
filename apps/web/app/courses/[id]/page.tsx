@@ -83,7 +83,7 @@ export default function CourseDetailPage() {
   const searchParams = useSearchParams();
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  // Tab Lịch / Sổ điểm tải lười: tải sẵn mã khi rảnh để bấm tab là hiện ngay.
+  // Tab Lịch / sổ điểm tải lười: tải sẵn mã khi rảnh để bấm tab là hiện ngay.
   useEffect(() => preloadWhenIdle([() => import('../../../components/CalendarView'), () => import('../../../components/GradebookView')]), []);
   const { showAlert, showConfirm } = useModal();
   const courseId = params?.id as string;
@@ -513,7 +513,7 @@ export default function CourseDetailPage() {
               )}
               {isAdmin && !isInstructor && (
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-purple-800 border border-purple-300 flex items-center gap-1 whitespace-nowrap">
-                  <Shield className="w-3 h-3 text-purple-600" /> Quyền Quản trị viên
+                  <Shield className="w-3 h-3 text-purple-600" /> Quyền quản trị viên
                 </span>
               )}
             </div>
@@ -544,13 +544,13 @@ export default function CourseDetailPage() {
           {canManage ? (
             <>
               <button onClick={() => setShowEditCourseModal(true)} className="whitespace-nowrap px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-2xl transition-ui flex items-center justify-center gap-1.5 text-xs shadow-2xs cursor-pointer">
-                <Edit3 className="w-4 h-4 text-slate-600" /> Chỉnh Sửa Khóa Học
+                <Edit3 className="w-4 h-4 text-slate-600" /> Chỉnh sửa khóa học
               </button>
               <button onClick={() => setActiveTab('calendar')} className="whitespace-nowrap px-4 py-3 bg-violet-50 hover:bg-violet-100 text-violet-700 font-bold rounded-2xl transition-ui flex items-center justify-center gap-1.5 text-xs border border-violet-200 shadow-2xs cursor-pointer">
-                <Video className="w-4 h-4 text-purple-600" /> + Lịch Học Trực Tuyến
+                <Video className="w-4 h-4 text-purple-600" /> + Lịch học trực tuyến
               </button>
               <Link href={`/courses/${courseId}/learn`} className="whitespace-nowrap px-6 py-3.5 bg-gradient-to-r from-brand-600 to-violet-600 hover:from-brand-500 hover:to-violet-500 text-white font-bold rounded-2xl shadow-glow-brand transition-ui hover:-translate-y-0.5 flex items-center justify-center gap-2 text-xs">
-                <PlayCircle className="w-4 h-4" /> Xem Nội Dung Bài Học
+                <PlayCircle className="w-4 h-4" /> Xem nội dung bài học
               </Link>
             </>
           ) : isEnrolled ? (
@@ -570,7 +570,7 @@ export default function CourseDetailPage() {
                 href={`/courses/${courseId}/learn${nextLessonId ? `?lessonId=${nextLessonId}` : ''}`}
                 className="whitespace-nowrap px-6 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-md shadow-emerald-500/25 transition-ui hover:-translate-y-0.5 flex items-center justify-center gap-2 text-xs"
               >
-                <PlayCircle className="w-4 h-4" /> {completedLessonIds.size > 0 ? 'Tiếp Tục Học' : 'Vào Học Bài Ngay'}
+                <PlayCircle className="w-4 h-4" /> {completedLessonIds.size > 0 ? 'Tiếp tục học' : 'Vào học bài ngay'}
               </Link>
             </div>
           ) : course.is_private ? (
@@ -585,11 +585,11 @@ export default function CourseDetailPage() {
                   href={`/courses/${courseId}/learn?lessonId=${lessons.find((l: any) => l.is_preview)?.id}`}
                   className="whitespace-nowrap px-5 py-3.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 font-bold rounded-2xl shadow-2xs transition-ui flex items-center justify-center gap-2 text-xs"
                 >
-                  <PlayCircle className="w-4 h-4 text-emerald-600" /> Học Thử Miễn Phí
+                  <PlayCircle className="w-4 h-4 text-emerald-600" /> Học thử miễn phí
                 </Link>
               )}
               <button onClick={handleEnroll} disabled={enrolling} className="whitespace-nowrap px-6 py-3.5 bg-gradient-to-r from-brand-600 to-violet-600 hover:from-brand-500 hover:to-violet-500 text-white font-bold rounded-2xl shadow-glow-brand transition-ui hover:-translate-y-0.5 flex items-center justify-center gap-2 text-xs disabled:opacity-50 disabled:hover:translate-y-0">
-                <Sparkles className="w-4 h-4" /> {enrolling ? 'Đang ghi danh...' : 'Đăng Ký Khóa Học'}
+                <Sparkles className="w-4 h-4" /> {enrolling ? 'Đang ghi danh...' : 'Đăng ký khóa học'}
               </button>
             </div>
           )}
@@ -879,7 +879,7 @@ export default function CourseDetailPage() {
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
                 <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <Users className="w-5 h-5 text-brand-600" /> Danh Sách Học Viên Đã Ghi Danh ({studentsList.length})
+                  <Users className="w-5 h-5 text-brand-600" /> Danh sách học viên đã ghi danh ({studentsList.length})
                 </h3>
               </div>
               <form onSubmit={handleAddStudent} className="flex items-center gap-2 w-full sm:w-auto">
@@ -891,7 +891,7 @@ export default function CourseDetailPage() {
                   className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                 />
                 <button type="submit" disabled={addingStudent} className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl shadow-sm flex-shrink-0">
-                  {addingStudent ? 'Đang thêm...' : '+ Thêm Học Viên'}
+                  {addingStudent ? 'Đang thêm...' : '+ Thêm học viên'}
                 </button>
               </form>
             </div>
@@ -900,11 +900,11 @@ export default function CourseDetailPage() {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 text-xs">
                   <tr>
-                    <th className="py-3.5 px-4">Học Viên</th>
+                    <th className="py-3.5 px-4">Học viên</th>
                     <th className="py-3.5 px-4 text-center">MSSV</th>
-                    <th className="py-3.5 px-4 text-center">Ngày Ghi Danh</th>
-                    <th className="py-3.5 px-4 text-center">Tiến Độ Học</th>
-                    <th className="py-3.5 px-4 text-center">Thao Tác</th>
+                    <th className="py-3.5 px-4 text-center">Ngày ghi danh</th>
+                    <th className="py-3.5 px-4 text-center">Tiến độ học</th>
+                    <th className="py-3.5 px-4 text-center">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">

@@ -269,7 +269,7 @@ export default function FloatingChatBubble() {
               )}
               <div>
                 <h3 className="font-semibold text-sm leading-tight truncate max-w-[180px]">
-                  {activeChat ? activeChat.title || activeChat.name : 'Trao đổi & Cộng tác'}
+                  {activeChat ? activeChat.title || activeChat.name : 'Trao đổi & cộng tác'}
                 </h3>
                 <div className="flex items-center gap-1.5 text-xs text-indigo-100">
                   <Circle className={`w-2 h-2 fill-current ${isConnected ? 'text-emerald-400' : 'text-amber-400'}`} />
@@ -372,7 +372,7 @@ export default function FloatingChatBubble() {
                   }`}
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
-                  <span>Tin Nhắn</span>
+                  <span>Tin nhắn</span>
                 </button>
                 <button
                   onClick={() => setActiveTab('workspaces')}
@@ -381,7 +381,7 @@ export default function FloatingChatBubble() {
                   }`}
                 >
                   <Users className="w-3.5 h-3.5" />
-                  <span>Không Gian Học Tập</span>
+                  <span>Không gian học tập</span>
                 </button>
               </div>
 
@@ -522,7 +522,7 @@ export default function FloatingChatBubble() {
                       <Link
                         href={`/workspaces/${ws.id}`}
                         className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition"
-                        title="Vào Không gian làm việc đầy đủ"
+                        title="Vào không gian làm việc đầy đủ"
                       >
                         <ExternalLink className="w-4 h-4" />
                       </Link>
@@ -537,7 +537,7 @@ export default function FloatingChatBubble() {
                   href="/workspaces"
                   className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 hover:underline"
                 >
-                  Xem tất cả Không Gian Cộng Tác & Đồ Án →
+                  Xem tất cả Không gian cộng tác & đồ án →
                 </Link>
               </div>
             </div>

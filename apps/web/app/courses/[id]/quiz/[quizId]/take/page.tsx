@@ -108,7 +108,7 @@ export default function QuizTakePage() {
     });
   };
 
-  // 1. Fetch Quiz & Restore/Start Session
+  // 1. Fetch Quiz & restore/Start Session
   useEffect(() => {
     if (authLoading) return;
 
@@ -543,7 +543,7 @@ export default function QuizTakePage() {
           <Clock className="w-8 h-8" />
         </div>
         <div className="space-y-2">
-          <h2 className="text-xl font-bold text-slate-900">Bài Kiểm Tra Chưa Mở</h2>
+          <h2 className="text-xl font-bold text-slate-900">Bài kiểm tra chưa mở</h2>
           <p className="text-xs text-slate-600">
             Giảng viên đã lên lịch mở bài kiểm tra này vào lúc:
           </p>
@@ -574,7 +574,7 @@ export default function QuizTakePage() {
           <AlertCircle className="w-8 h-8" />
         </div>
         <div className="space-y-2">
-          <h2 className="text-xl font-bold text-slate-900">Hạn Làm Bài Đã Kết Thúc</h2>
+          <h2 className="text-xl font-bold text-slate-900">Hạn làm bài đã kết thúc</h2>
           <p className="text-xs text-slate-600 leading-relaxed">
             Bài kiểm tra đã kết thúc vào lúc: <strong className="text-slate-800 font-bold">{new Date(quiz.due_date).toLocaleString('vi-VN')}</strong>.
             
@@ -606,7 +606,7 @@ export default function QuizTakePage() {
           <RotateCcw className="w-8 h-8" />
         </div>
         <div className="space-y-2">
-          <h2 className="text-xl font-bold text-slate-900">Đã Đạt Giới Hạn Số Lần Làm Bài</h2>
+          <h2 className="text-xl font-bold text-slate-900">Đã đạt giới hạn số lần làm bài</h2>
           <p className="text-xs text-slate-600 leading-relaxed">
             {!allowRetake
               ? 'Bài kiểm tra này được thiết lập chỉ cho phép làm bài đúng 1 lần duy nhất và bạn đã hoàn thành bài thi.'
@@ -649,7 +649,7 @@ export default function QuizTakePage() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-sm font-bold text-indigo-950">Chế Độ Xem Trước Đề Thi (Giảng Viên / Quản Trị Viên)</h2>
+                <h2 className="text-sm font-bold text-indigo-950">Chế độ xem trước đề thi (Giảng viên / quản trị viên)</h2>
                 <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
                   Preview Mode
                 </span>
@@ -776,7 +776,7 @@ export default function QuizTakePage() {
                 </div>
                 <div>
                   <h2 className="text-lg font-bold">
-                    {isAutoGrading ? 'Đang xử lý kết quả' : isFailedAutoGrading ? 'Kết quả cần được kiểm tra lại' : isPendingManual ? 'Bài làm đang chờ giảng viên chấm' : !showScore ? 'Đã nộp bài thành công' : result.isPassed ? '🎉 Chúc Mừng Bạn Đã Vượt Qua!' : 'Rất Tiếc, Bạn Chưa Đạt Yêu Cầu'}
+                    {isAutoGrading ? 'Đang xử lý kết quả' : isFailedAutoGrading ? 'Kết quả cần được kiểm tra lại' : isPendingManual ? 'Bài làm đang chờ giảng viên chấm' : !showScore ? 'Đã nộp bài thành công' : result.isPassed ? '🎉 Chúc mừng bạn đã vượt qua!' : 'Rất tiếc, bạn chưa đạt yêu cầu'}
                   </h2>
                   <p className="text-xs opacity-80 mt-0.5">
                     {isAutoGrading ? 'Bài làm đã được lưu. Kết quả sẽ tự cập nhật khi xử lý xong.' : isFailedAutoGrading ? 'Bài làm đã được lưu. Giảng viên sẽ kiểm tra kết quả.' : !showScore ? 'Điểm hiện chưa được công bố.' : !showReview ? 'Điểm đã được ghi nhận.' : `Đúng ${result.totalCorrect} / ${result.totalQuestions} câu hỏi (Yêu cầu đạt: ${result.passPercentage || quiz.pass_percentage}%)`}
@@ -790,12 +790,12 @@ export default function QuizTakePage() {
               </div>
             </div>
 
-            {/* Course Progress & Gradebook info banner */}
+            {/* Course Progress & gradebook info banner */}
             <div className="mt-5 pt-4 border-t border-slate-200/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2">
                   {isAwaitingGrade ? <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" /> : <CheckCheck className="w-4 h-4 text-emerald-600 shrink-0" />}
                   <span>
-                    {isAwaitingGrade ? 'Bài làm đã được lưu. Kết quả đang được xử lý; bạn không cần nộp lại.' : !showScore ? 'Điểm chưa được công bố. Bảng điểm sẽ hiển thị ?? cho đến khi được phép xem.' : <><strong className="font-bold">Điểm số {result.score}/10</strong> đã được ghi nhận vào <strong className="font-bold">Sổ Điểm</strong> khóa học.</>}
+                    {isAwaitingGrade ? 'Bài làm đã được lưu. Kết quả đang được xử lý; bạn không cần nộp lại.' : !showScore ? 'Điểm chưa được công bố. Bảng điểm sẽ hiển thị ?? cho đến khi được phép xem.' : <><strong className="font-bold">Điểm số {result.score}/10</strong> đã được ghi nhận vào <strong className="font-bold">Sổ điểm</strong> khóa học.</>}
                 </span>
               </div>
 
@@ -1016,7 +1016,7 @@ export default function QuizTakePage() {
               {isTeacherMode && q.explanation ? (
                 <div className="mt-4 p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 text-xs text-indigo-950 space-y-1">
                   <span className="font-bold text-indigo-900 flex items-center gap-1.5">
-                    💡 Hướng dẫn & Giải thích đáp án (Dành cho Giảng viên):
+                    💡 Hướng dẫn & giải thích đáp án (Dành cho Giảng viên):
                   </span>
                   <p className="leading-relaxed text-indigo-800">{q.explanation}</p>
                 </div>
@@ -1033,7 +1033,7 @@ export default function QuizTakePage() {
         })}
       </div>}
 
-      {/* Bottom Submit / Action Bar */}
+      {/* Bottom Submit / action Bar */}
       <div className="mt-8 pt-6 border-t border-slate-200 flex items-center justify-between">
         <Link
           href={`/courses/${courseId}/learn`}

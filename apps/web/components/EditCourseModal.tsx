@@ -102,7 +102,7 @@ export default function EditCourseModal({
               <BookOpen className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">Chỉnh Sửa Thông Tin Khóa Học</h3>
+              <h3 className="text-base font-bold text-slate-900">Chỉnh sửa thông tin khóa học</h3>
               <p className="text-xs text-slate-500">Cập nhật giáo trình, thời gian và thông tin tổng quan</p>
             </div>
           </div>
@@ -135,7 +135,7 @@ export default function EditCourseModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-bold text-slate-700 mb-1.5">Mã học phần / Môn học</label>
+              <label className="block font-bold text-slate-700 mb-1.5">Mã học phần / môn học</label>
               <input
                 type="text"
                 placeholder="VD: INT3306"
@@ -146,7 +146,7 @@ export default function EditCourseModal({
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1.5">Trình độ / Cấp độ</label>
+              <label className="block font-bold text-slate-700 mb-1.5">Trình độ / cấp độ</label>
               <select
                 value={level}
                 onChange={e => setLevel(e.target.value as any)}
@@ -290,7 +290,7 @@ export default function EditCourseModal({
               className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold shadow-md shadow-brand-500/20 flex items-center gap-1.5 disabled:opacity-50"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              Lưu Thay Đổi
+              Lưu thay đổi
             </button>
           </div>
         </form>

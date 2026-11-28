@@ -569,7 +569,7 @@ export default function QuizAttemptsGradingModal({ quiz, onClose }: Props) {
                       <IntegrityLog attempt={selected} />
 
                       {selected.status === 'FAILED' && <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
-                        <strong>Chấm Code tự động chưa hoàn tất.</strong>
+                        <strong>Chấm code tự động chưa hoàn tất.</strong>
                         <p className="mt-1">Bài làm đã lưu, sinh viên không cần nộp lại.</p>
                         <button type="button" onClick={() => { void retryCode(); }} disabled={retrying} className="mt-3 rounded-lg bg-rose-700 px-3 py-2 font-bold text-white disabled:opacity-50">{retrying ? 'Đang gửi...' : 'Chấm lại Code'}</button>
                       </div>}

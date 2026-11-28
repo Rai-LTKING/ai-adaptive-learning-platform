@@ -490,11 +490,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="inline-block px-3 py-1 rounded-full bg-red-100 text-red-800 text-xs font-bold mb-2 border border-red-200">
-              Tài Khoản Đã Bị Khóa
+              Tài khoản đã bị khóa
             </div>
 
             <h3 className="text-xl font-bold text-slate-900 mb-2">
-              Phiên Đăng Nhập Đã Bị Chấm Dứt
+              Phiên đăng nhập đã bị chấm dứt
             </h3>
 
             <div className="bg-amber-50/90 border border-amber-200/90 rounded-2xl p-4 my-4 text-left">
@@ -508,7 +508,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             </div>
 
             <p className="text-xs text-slate-500 mb-6 leading-relaxed">
-              Tài khoản của bạn đã bị tạm khóa bởi Ban Quản trị hệ thống. Bạn đã bị đăng xuất và không thể tiếp tục phiên thao tác. Vui lòng liên hệ hỗ trợ để được giải quyết.
+              Tài khoản của bạn đã bị tạm khóa bởi Ban quản trị hệ thống. Bạn đã bị đăng xuất và không thể tiếp tục phiên thao tác. Vui lòng liên hệ hỗ trợ để được giải quyết.
             </p>
 
             <button
@@ -519,7 +519,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               }}
               className="w-full py-3 px-4 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-bold rounded-xl text-xs sm:text-sm shadow-lg shadow-red-500/25 transition-ui"
             >
-              Đã Hiểu & Quay Về Trang Đăng Nhập
+              Đã hiểu & quay về trang đăng nhập
             </button>
           </div>
         </div>,
@@ -535,11 +535,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold mb-2 border border-amber-200">
-              Phiên Đăng Nhập Đã Hết Hạn
+              Phiên đăng nhập đã hết hạn
             </div>
 
             <h3 className="text-xl font-bold text-slate-900 mb-2">
-              Vui Lòng Đăng Nhập Lại
+              Vui lòng đăng nhập lại
             </h3>
 
             <p className="text-xs text-slate-500 mb-6 leading-relaxed">
@@ -554,7 +554,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               }}
               className="w-full py-3 px-4 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-bold rounded-xl text-xs sm:text-sm shadow-lg shadow-brand-500/25 transition-ui"
             >
-              Đăng Nhập Lại
+              Đăng nhập lại
             </button>
           </div>
         </div>,

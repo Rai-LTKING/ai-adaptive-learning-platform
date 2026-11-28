@@ -354,7 +354,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
       .slice(0, 5);
   }, [filteredEvents]);
 
-  // List View: Filtered & Sorted events
+  // List View: Filtered & sorted events
   const sortedListEvents = useMemo(() => {
     let list = [...filteredEvents];
 
@@ -479,12 +479,12 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
         >
           <HelpCircle className="w-3.5 h-3.5" />
           {isInstructorOrAdmin
-            ? 'Xem Trước Đề Thi'
+            ? 'Xem trước đề thi'
             : hasScore
-            ? `Đã Làm: ${ev.metadata.score}đ`
+            ? `Đã làm: ${ev.metadata.score}đ`
             : isSubmitted
-            ? 'Đã Nộp'
-            : 'Làm Bài Kiểm Tra'}
+            ? 'Đã nộp'
+            : 'Làm bài kiểm tra'}
         </a>
       );
     }
@@ -515,12 +515,12 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
         >
           <FileCheck className="w-3.5 h-3.5" />
           {isInstructorOrAdmin
-            ? 'Xem Danh Sách Bài Nộp'
+            ? 'Xem danh sách bài nộp'
             : isGraded
-            ? `Đã Chấm: ${ev.metadata.score}đ`
+            ? `Đã chấm: ${ev.metadata.score}đ`
             : isSubmitted
-            ? 'Đã Nộp (Cập nhật)'
-            : 'Nộp Bài Ngay'}
+            ? 'Đã nộp (Cập nhật)'
+            : 'Nộp bài ngay'}
         </a>
       );
     }
@@ -534,12 +534,12 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
           <>
             <a href={safeHref(meetingUrl)} target="_blank" rel="noopener noreferrer" className={`${btn} bg-purple-600 hover:bg-purple-700`}>
               <Video className="w-3.5 h-3.5" />
-              Vào Lớp Trực Tuyến
+              Vào lớp trực tuyến
             </a>
             {isClassSession && (
               <button type="button" onClick={() => openRoll(ev)} className={`${btn} bg-emerald-600 hover:bg-emerald-700`}>
                 <UserCheck className="w-3.5 h-3.5" />
-                Điểm Danh
+                Điểm danh
               </button>
             )}
           </>
@@ -548,7 +548,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
       return (
         <button type="button" onClick={() => openMeeting(ev)} className={`${btn} bg-purple-600 hover:bg-purple-700`}>
           <Video className="w-3.5 h-3.5" />
-          Vào Lớp Trực Tuyến
+          Vào lớp trực tuyến
         </button>
       );
     }
@@ -559,7 +559,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
           href={`/courses/${evCourseId}`}
           className={`px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-xs transition-ui flex items-center gap-1.5 ${isMini ? 'text-xs' : 'text-xs'}`}
         >
-          Trang Khóa Học
+          Trang khóa học
         </a>
       );
     }
@@ -746,7 +746,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
       {/* ========================================================================= */}
       {viewMode === 'list' ? (
         <div className="space-y-6">
-          {/* List View Controls: Search & Status Filters */}
+          {/* List View Controls: Search & status Filters */}
           <div className="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
             {/* Filter Tabs */}
             <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl border border-slate-200/80 w-full sm:w-auto overflow-x-auto">
@@ -1128,13 +1128,13 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
             </div>
           </div>
 
-          {/* Right 1 col: Upcoming Events & Quick Links */}
+          {/* Right 1 col: Upcoming Events & quick Links */}
           <div className="space-y-6">
             <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Clock className="w-4 h-4 text-brand-600" />
-                  Sự Kiện Sắp Tới
+                  Sự kiện sắp tới
                 </h3>
                 <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-brand-50 text-brand-700">
                   {upcomingEvents.length}
@@ -1242,7 +1242,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
               </div>
 
               <div className="flex justify-between items-center py-1">
-                <span className="font-semibold text-slate-500">Kết thúc / Hạn nộp:</span>
+                <span className="font-semibold text-slate-500">Kết thúc / hạn nộp:</span>
                 <span className="font-bold text-slate-800">
                   {new Date(activeEvent.end_time).toLocaleString('vi-VN', {
                     hour: '2-digit',
@@ -1282,7 +1282,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
               </div>
             )}
 
-            {/* Quick Action Navigation Card & Buttons */}
+            {/* Quick Action Navigation Card & buttons */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between pt-3 gap-3 border-t border-slate-100">
               {isInstructorOrAdmin && !activeEvent.is_deadline ? (
                 <button
@@ -1325,7 +1325,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                   <CalendarIcon className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Tạo Lịch Học / Sự Kiện Mới</h3>
+                  <h3 className="text-base font-bold text-slate-900">Tạo lịch học / sự kiện mới</h3>
                   <p className="text-xs text-slate-500">Thêm buổi học trực tuyến hoặc lịch hẹn cho học viên</p>
                 </div>
               </div>
@@ -1365,7 +1365,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                 </select>
               </div>
 
-              {/* Event Type & Title */}
+              {/* Event Type & title */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-1">
                   <label className="block font-bold text-slate-700 mb-1.5">Loại sự kiện *</label>
@@ -1384,7 +1384,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                   <input
                     type="text"
                     required
-                    placeholder="VD: Buổi 01: Giới thiệu môn học & Đồ án"
+                    placeholder="VD: Buổi 01: Giới thiệu môn học & đồ án"
                     value={newEventTitle}
                     onChange={(e) => setNewEventTitle(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs"
@@ -1422,7 +1422,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label className="block font-bold text-slate-700">
-                      Link phòng học trực tuyến (Jitsi Meet / Google Meet / Zoom)
+                      Link phòng học trực tuyến (Jitsi Meet / google Meet / zoom)
                     </label>
                     <button
                       type="button"
@@ -1438,7 +1438,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                   </div>
                   <input
                     type="url"
-                    placeholder="VD: https://meet.jit.si/LMS_Class_2026 hoặc link Google Meet / Zoom"
+                    placeholder="VD: https://meet.jit.si/LMS_Class_2026 hoặc link Google Meet / zoom"
                     value={newEventMeetingUrl}
                     onChange={(e) => setNewEventMeetingUrl(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-xs font-mono"
@@ -1448,7 +1448,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
 
               {/* Description */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1.5">Ghi chú / Nội dung chuẩn bị</label>
+                <label className="block font-bold text-slate-700 mb-1.5">Ghi chú / nội dung chuẩn bị</label>
                 <textarea
                   rows={3}
                   placeholder="Yêu cầu sinh viên chuẩn bị tài liệu hoặc cài đặt môi trường trước buổi học..."
@@ -1472,7 +1472,7 @@ export default function CalendarView({ courseId, canManage, isMini = false }: Ca
                   disabled={creating}
                   className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs shadow-md shadow-brand-500/20 transition-ui disabled:opacity-50"
                 >
-                  {creating ? 'Đang tạo...' : 'Xác Nhận Tạo Lịch'}
+                  {creating ? 'Đang tạo...' : 'Xác nhận tạo lịch'}
                 </button>
               </div>
             </form>

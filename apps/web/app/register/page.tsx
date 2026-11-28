@@ -77,8 +77,8 @@ export default function RegisterPage() {
   // Role Configurations (Only Student and Instructor)
   const roleConfig = {
     STUDENT: {
-      displayName: 'Sinh Viên',
-      subTitle: 'Người Học',
+      displayName: 'Sinh viên',
+      subTitle: 'Người học',
       badge: 'Đăng ký học tập',
       desc: 'Học tập tương tác, lộ trình cá nhân hóa và làm Quiz có AI hỗ trợ.',
       color: 'from-blue-600 to-indigo-600',
@@ -87,9 +87,9 @@ export default function RegisterPage() {
       pill: 'bg-blue-100 text-blue-800 border-blue-200',
     },
     INSTRUCTOR: {
-      displayName: 'Giảng Viên',
-      subTitle: 'Tác Giả & Giảng Dạy',
-      badge: 'Cần Ban Quản Trị Duyệt',
+      displayName: 'Giảng viên',
+      subTitle: 'Tác giả & giảng dạy',
+      badge: 'Cần ban quản trị duyệt',
       desc: 'Soạn thảo bài giảng, ngân hàng đề trắc nghiệm và quản lý lớp học trực tuyến.',
       color: 'from-emerald-600 to-teal-600',
       activeBorder: 'border-emerald-500 bg-emerald-50/60 text-emerald-800',
@@ -372,7 +372,7 @@ export default function RegisterPage() {
               {/* Full Name */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Họ và Tên
+                  Họ và tên
                 </label>
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
@@ -523,7 +523,7 @@ export default function RegisterPage() {
                   <KeyRound className="w-5 h-5" />
                 </div>
                 <h3 className="text-sm font-bold text-indigo-950">
-                  Xác Thực Email Kích Hoạt Tài Khoản
+                  Xác thực email kích hoạt tài khoản
                 </h3>
                 <p className="text-xs text-indigo-700 mt-1">
                   Mã xác thực OTP gồm 6 chữ số đã được gửi đến:{' '}
@@ -563,7 +563,7 @@ export default function RegisterPage() {
                 className={`w-full py-3 px-4 bg-gradient-to-r ${currentRole.color} hover:opacity-95 text-white font-bold rounded-xl shadow-lg shadow-indigo-500/25 transition-ui flex items-center justify-center gap-2 text-sm disabled:opacity-50`}
               >
                 <CheckCircle2 className="w-4 h-4" />
-                {loading ? 'Đang xác thực mã...' : 'Kích Hoạt Tài Khoản Ngay'}
+                {loading ? 'Đang xác thực mã...' : 'Kích hoạt tài khoản ngay'}
               </button>
 
               <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-200">
@@ -602,7 +602,7 @@ export default function RegisterPage() {
             <p className="text-xs text-slate-500">
               Bạn cần tài khoản Quản trị viên?{' '}
               <span className="font-semibold text-slate-700">
-                Liên hệ Ban Quản Trị để được cấp.
+                Liên hệ Ban quản trị để được cấp.
               </span>
             </p>
           </div>

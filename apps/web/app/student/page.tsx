@@ -84,7 +84,7 @@ export default function StudentDashboardPage() {
   const dailyQuery = useMyDaily(user?.role === 'STUDENT' ? user.id : null);
   const streak = learningStreak(dailyQuery.data ?? []);
 
-  // Tab Lịch / Phân tích tải lười: tải sẵn mã khi rảnh để bấm tab là hiện ngay.
+  // Tab Lịch / phân tích tải lười: tải sẵn mã khi rảnh để bấm tab là hiện ngay.
   useEffect(() => preloadWhenIdle([() => import('../../components/CalendarView'), () => import('../../components/analytics/StudentAnalyticsView')]), []);
 
   // Route Guard
@@ -143,7 +143,7 @@ export default function StudentDashboardPage() {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 mb-1">
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-500/30 text-blue-200 border border-blue-400/30">
-                  Cổng Sinh Viên
+                  Cổng sinh viên
                 </span>
                 {user?.student_code && (
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-white/10 text-white border border-white/20">
@@ -199,7 +199,7 @@ export default function StudentDashboardPage() {
               className="whitespace-nowrap px-4 py-2.5 rounded-xl bg-white text-brand-700 hover:bg-indigo-50 text-xs font-bold shadow-lg shadow-indigo-950/20 transition-ui hover:-translate-y-0.5 flex items-center gap-1.5"
             >
               <BookOpen className="w-4 h-4" />
-              Khám Phá Khóa Học
+              Khám phá khóa học
             </Link>
           )}
         </div>
@@ -240,9 +240,9 @@ export default function StudentDashboardPage() {
           value={dashboardTab}
           onChange={setDashboardTab}
           items={[
-            { value: 'courses', label: 'Khóa Học Của Tôi', icon: BookOpen, count: enrollments.length },
-            { value: 'calendar', label: 'Lịch Học & Hạn Nộp', icon: CalendarIcon },
-            { value: 'analytics', label: 'Phân Tích Học Tập', icon: TrendingUp },
+            { value: 'courses', label: 'Khóa học của tôi', icon: BookOpen, count: enrollments.length },
+            { value: 'calendar', label: 'Lịch học & hạn nộp', icon: CalendarIcon },
+            { value: 'analytics', label: 'Phân tích học tập', icon: TrendingUp },
           ]}
         />
 
@@ -256,7 +256,7 @@ export default function StudentDashboardPage() {
           <div className="grid items-start gap-6 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0">
                         <div className="mb-4 flex items-end justify-between gap-4">
-              <h2 className="text-xl font-bold text-slate-900 tracking-tight">Khóa Học Của Tôi</h2>
+              <h2 className="text-xl font-bold text-slate-900 tracking-tight">Khóa học của tôi</h2>
               <Link href="/" className="group shrink-0 whitespace-nowrap text-xs font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1">
                 Khám phá thêm <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
               </Link>
@@ -315,7 +315,7 @@ export default function StudentDashboardPage() {
               <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-4">
                 <BookOpen className="w-8 h-8" />
               </div>
-              <h3 className="text-lg font-bold text-slate-800 mb-1">Chưa Có Khóa Học Nào</h3>
+              <h3 className="text-lg font-bold text-slate-800 mb-1">Chưa có khóa học nào</h3>
               <p className="text-xs text-slate-500 mb-6">
                 Bạn chưa ghi danh khóa học nào.
               </p>
@@ -323,7 +323,7 @@ export default function StudentDashboardPage() {
                 href="/"
                 className="inline-flex items-center gap-2 py-3 px-6 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-xs shadow-md shadow-brand-500/20 transition-ui"
               >
-                Khám Phá Khóa Học Ngay
+                Khám phá khóa học ngay
               </Link>
             </div>
           ) : (
@@ -390,7 +390,7 @@ export default function StudentDashboardPage() {
                         href={`/courses/${c.id}`}
                         className="w-full py-2.5 px-4 bg-slate-50 hover:bg-brand-50 hover:text-brand-700 border border-slate-200 hover:border-brand-200 rounded-xl text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 transition-ui"
                       >
-                        <span className="whitespace-nowrap">Tiếp Tục Học Tập</span>
+                        <span className="whitespace-nowrap">Tiếp tục học tập</span>
                         <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
                       </Link>
                     </div>

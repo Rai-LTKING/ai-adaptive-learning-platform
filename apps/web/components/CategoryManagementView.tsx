@@ -35,7 +35,7 @@ export default function CategoryManagementView() {
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Modal Create / Edit
+  // Modal Create / edit
   const [showModal, setShowModal] = useState(false);
   useEscapeClose(showModal, () => setShowModal(false));
   const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(null);
@@ -276,7 +276,7 @@ export default function CategoryManagementView() {
         </div>
       </div>
 
-      {/* Categories Cards / Table */}
+      {/* Categories Cards / table */}
       {loading ? (
         <div className="p-12 text-center bg-white rounded-2xl border border-slate-200">
           <div className="animate-spin rounded-full h-8 w-8 border-4 border-purple-600 border-t-transparent mx-auto mb-3" />
@@ -355,7 +355,7 @@ export default function CategoryManagementView() {
                   <FolderTree className="w-4 h-4" />
                 </div>
                 <h3 className="text-base font-bold text-slate-900">
-                  {editingCategory ? 'Chỉnh Sửa Danh Mục' : 'Thêm Danh Mục Khóa Học Mới'}
+                  {editingCategory ? 'Chỉnh sửa danh mục' : 'Thêm danh mục khóa học mới'}
                 </h3>
               </div>
               <button
@@ -381,7 +381,7 @@ export default function CategoryManagementView() {
                 <input
                   type="text"
                   required
-                  placeholder="Ví dụ: Kỹ Thuật Dữ Liệu & Điện Toán Đám Mây"
+                  placeholder="Ví dụ: Kỹ Thuật Dữ Liệu & điện Toán Đám Mây"
                   value={name}
                   onChange={handleNameChange}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"
@@ -451,7 +451,7 @@ export default function CategoryManagementView() {
                   className="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/20 transition-ui flex items-center gap-2"
                 >
                   {submitting && <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />}
-                  {editingCategory ? 'Lưu Thay Đổi' : 'Tạo Danh Mục'}
+                  {editingCategory ? 'Lưu thay đổi' : 'Tạo danh mục'}
                 </button>
               </div>
             </form>
@@ -468,7 +468,7 @@ export default function CategoryManagementView() {
             </div>
 
             <h3 className="text-center text-lg font-bold text-slate-900 mb-2">
-              Xác Nhận Xóa Danh Mục?
+              Xác nhận xóa danh mục?
             </h3>
 
             <p className="text-center text-xs text-slate-600 leading-relaxed mb-4">
@@ -499,7 +499,7 @@ export default function CategoryManagementView() {
                 className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md shadow-red-500/20 transition-ui flex items-center gap-2"
               >
                 {deleting && <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />}
-                Xác Nhận Xóa
+                Xác nhận xóa
               </button>
             </div>
           </div>

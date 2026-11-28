@@ -126,7 +126,7 @@ export default function UserPublicProfilePage() {
         <div className="w-16 h-16 rounded-3xl bg-rose-50 text-rose-600 border border-rose-200 mx-auto flex items-center justify-center">
           <AlertCircle className="w-8 h-8" />
         </div>
-        <h2 className="text-xl font-bold text-slate-900">Không Thể Tải Hồ Sơ</h2>
+        <h2 className="text-xl font-bold text-slate-900">Không thể tải hồ sơ</h2>
         <p className="text-xs text-slate-500 leading-relaxed">{error || 'Người dùng không tồn tại hoặc đã bị xóa.'}</p>
         <div>
           <button
@@ -182,7 +182,7 @@ export default function UserPublicProfilePage() {
             <div>
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1.5">
                 <span className={`px-3 py-0.5 rounded-full text-xs font-bold border ${roleBadgeStyle}`}>
-                  {isTargetInstructor ? 'Giảng Viên' : isTargetStudent ? 'Học Viên' : 'Quản Trị Viên'}
+                  {isTargetInstructor ? 'Giảng viên' : isTargetStudent ? 'Học viên' : 'Quản trị viên'}
                 </span>
                 {targetUser.student_code && (
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
@@ -215,14 +215,14 @@ export default function UserPublicProfilePage() {
               disabled={startingChat}
               className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-xs font-bold transition-ui flex items-center gap-1.5 cursor-pointer"
             >
-              <MessageSquare className="w-3.5 h-3.5" /> {startingChat ? 'Đang mở...' : 'Nhắn Tin'}
+              <MessageSquare className="w-3.5 h-3.5" /> {startingChat ? 'Đang mở...' : 'Nhắn tin'}
             </button>
             {targetUser.email && (
               <a
                 href={`mailto:${targetUser.email}`}
                 className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-ui flex items-center gap-1.5"
               >
-                <Mail className="w-3.5 h-3.5" /> Gửi Email
+                <Mail className="w-3.5 h-3.5" /> Gửi email
               </a>
             )}
           </div>
@@ -240,7 +240,7 @@ export default function UserPublicProfilePage() {
             }`}
           >
             <User className="w-4 h-4" />
-            {isTargetInstructor ? 'Thông Tin & Chuyên Môn' : 'Thông Tin Học Vụ'}
+            {isTargetInstructor ? 'Thông tin & chuyên môn' : 'Thông tin học vụ'}
           </button>
 
           <button
@@ -254,8 +254,8 @@ export default function UserPublicProfilePage() {
           >
             <BookOpen className="w-4 h-4" />
             {isTargetInstructor
-              ? `Khóa Học Giảng Dạy (${targetUser.instructed_courses?.length || 0})`
-              : `Khóa Học Đã Ghi Danh (${targetUser.enrollments?.length || 0})`}
+              ? `Khóa học giảng dạy (${targetUser.instructed_courses?.length || 0})`
+              : `Khóa học đã ghi danh (${targetUser.enrollments?.length || 0})`}
           </button>
 
           {canViewGrades && (
@@ -269,7 +269,7 @@ export default function UserPublicProfilePage() {
               }`}
             >
               <Award className="w-4 h-4" />
-              Kết Quả Học Tập (Hồ Sơ Điểm)
+              Kết quả học tập (Hồ sơ điểm)
             </button>
           )}
         </div>
@@ -278,34 +278,34 @@ export default function UserPublicProfilePage() {
         {activeTab === 'OVERVIEW' && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="md:col-span-2 space-y-6">
-              {/* Bio & Intro */}
+              {/* Bio & intro */}
               <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm space-y-3">
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-brand-600" />
-                  Giới Thiệu & Tiểu Sử
+                  Giới thiệu & tiểu sử
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-line">
                   {targetUser.bio || targetUser.instructor?.bio || 'Chưa có thông tin giới thiệu cá nhân.'}
                 </p>
               </div>
 
-              {/* Specialization / Academic Details */}
+              {/* Specialization / academic Details */}
               {isTargetInstructor && (
                 <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm space-y-4">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <Briefcase className="w-4 h-4 text-emerald-600" />
-                    Lĩnh Vực Giảng Dạy & Nghiên Cứu
+                    Lĩnh vực giảng dạy & nghiên cứu
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                     <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
-                      <span className="text-slate-500 font-semibold block">Học hàm / Học vị:</span>
+                      <span className="text-slate-500 font-semibold block">Học hàm / học vị:</span>
                       <span className="font-bold text-slate-900 text-sm">
                         {targetUser.academic_title || targetUser.instructor?.academic_title || 'Chưa cập nhật'}
                       </span>
                     </div>
 
                     <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
-                      <span className="text-slate-500 font-semibold block">Khoa / Bộ môn:</span>
+                      <span className="text-slate-500 font-semibold block">Khoa / bộ môn:</span>
                       <span className="font-bold text-slate-900 text-sm">
                         {targetUser.department || targetUser.instructor?.department || 'Chưa cập nhật'}
                       </span>
@@ -325,7 +325,7 @@ export default function UserPublicProfilePage() {
                 <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm space-y-4">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <GraduationCap className="w-4 h-4 text-blue-600" />
-                    Thông Tin Đào Tạo & Lớp Học
+                    Thông tin đào tạo & lớp học
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                     <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
@@ -336,7 +336,7 @@ export default function UserPublicProfilePage() {
                     </div>
 
                     <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
-                      <span className="text-slate-500 font-semibold block">Lớp sinh hoạt / Khóa:</span>
+                      <span className="text-slate-500 font-semibold block">Lớp sinh hoạt / khóa:</span>
                       <span className="font-bold text-slate-900 text-sm">
                         {targetUser.student?.class_name || 'Chưa cập nhật'}
                       </span>
@@ -350,7 +350,7 @@ export default function UserPublicProfilePage() {
             <div className="space-y-6">
               <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-4">
                 <h3 className="text-xs font-bold text-slate-900">
-                  Thông Tin Cơ Bản
+                  Thông tin cơ bản
                 </h3>
                 <div className="space-y-3 text-xs">
                   <div className="flex items-center gap-2.5 text-slate-600">
@@ -381,7 +381,7 @@ export default function UserPublicProfilePage() {
               {/* Stats Highlight */}
               <div className="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-3xl p-6 shadow-md space-y-4">
                 <h3 className="text-xs font-bold text-slate-300">
-                  Thống Kê Nền Tảng
+                  Thống kê nền tảng
                 </h3>
                 <div className="grid grid-cols-2 gap-3 text-center">
                   <div className="p-3 bg-white/10 rounded-2xl border border-white/10">
@@ -391,7 +391,7 @@ export default function UserPublicProfilePage() {
                         : targetUser.enrollments?.length || 0}
                     </span>
                     <span className="text-xs text-slate-300 font-bold">
-                      {isTargetInstructor ? 'Khóa Giảng Dạy' : 'Môn Đã Học'}
+                      {isTargetInstructor ? 'Khóa giảng dạy' : 'Môn đã học'}
                     </span>
                   </div>
                   <div className="p-3 bg-white/10 rounded-2xl border border-white/10">
@@ -404,7 +404,7 @@ export default function UserPublicProfilePage() {
                         : targetUser.enrollments?.filter((e: any) => e.status === 'COMPLETED').length || 0}
                     </span>
                     <span className="text-xs text-slate-300 font-bold">
-                      {isTargetInstructor ? 'Học Viên Đã Dạy' : 'Môn Hoàn Thành'}
+                      {isTargetInstructor ? 'Học viên đã dạy' : 'Môn hoàn thành'}
                     </span>
                   </div>
                 </div>
@@ -417,7 +417,7 @@ export default function UserPublicProfilePage() {
         {activeTab === 'COURSES' && (
           <div className="space-y-4">
             <h3 className="text-sm font-bold text-slate-900">
-              {isTargetInstructor ? 'Các Khóa Học Giảng Viên Đang Giảng Dạy' : 'Danh Sách Khóa Học Sinh Viên Đang Tham Gia'}
+              {isTargetInstructor ? 'Các khóa học giảng viên đang giảng dạy' : 'Danh sách khóa học sinh viên đang tham gia'}
             </h3>
 
             {isTargetInstructor ? (
@@ -555,7 +555,7 @@ export default function UserPublicProfilePage() {
                   </div>
 
                   <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-1">
-                    <span className="text-xs font-bold text-slate-500">Tín Chỉ Hoàn Thành</span>
+                    <span className="text-xs font-bold text-slate-500">Tín chỉ hoàn thành</span>
                     <div className="text-2xl font-bold text-slate-900">
                       {transcript.summary?.totalPassedCredits || 0}
                       <span className="text-xs text-slate-500 font-semibold"> tín chỉ</span>
@@ -564,7 +564,7 @@ export default function UserPublicProfilePage() {
                   </div>
 
                   <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-1">
-                    <span className="text-xs font-bold text-slate-500">Môn Đã Có Điểm</span>
+                    <span className="text-xs font-bold text-slate-500">Môn đã có điểm</span>
                     <div className="text-2xl font-bold text-slate-900">
                       {transcript.summary?.gradedCoursesCount || 0}
                       <span className="text-xs text-slate-500 font-semibold"> / {transcript.summary?.totalCourses || 0}</span>
@@ -579,7 +579,7 @@ export default function UserPublicProfilePage() {
                     <div>
                       <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                         <Award className="w-4 h-4 text-brand-600" />
-                        Bảng Điểm Học Tập Các Môn Học
+                        Bảng điểm học tập các môn học
                       </h3>
                     </div>
                   </div>
@@ -589,14 +589,14 @@ export default function UserPublicProfilePage() {
                       <table className="w-full text-left text-xs tabular-nums">
                         <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 text-xs">
                           <tr>
-                            <th className="py-3 px-3">Môn Học</th>
+                            <th className="py-3 px-3">Môn học</th>
                             <th className="py-3 px-3 text-center">Mã HP</th>
                             <th className="py-3 px-3 text-center">Thường Kỳ (20%)</th>
                             <th className="py-3 px-3 text-center">Giữa Kỳ (30%)</th>
                             <th className="py-3 px-3 text-center">Cuối Kỳ (50%)</th>
-                            <th className="py-3 px-3 text-center font-bold">Điểm Hệ 10</th>
-                            <th className="py-3 px-3 text-center">Điểm Chữ</th>
-                            <th className="py-3 px-3 text-center">Đánh Giá</th>
+                            <th className="py-3 px-3 text-center font-bold">Điểm hệ 10</th>
+                            <th className="py-3 px-3 text-center">Điểm chữ</th>
+                            <th className="py-3 px-3 text-center">Đánh giá</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">

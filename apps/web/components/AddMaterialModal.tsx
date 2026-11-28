@@ -145,7 +145,7 @@ export default function AddMaterialModal({
               <Upload className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">Thêm Tài Liệu Môn Học</h3>
+              <h3 className="text-base font-bold text-slate-900">Thêm tài liệu môn học</h3>
             </div>
           </div>
           <button
@@ -172,7 +172,7 @@ export default function AddMaterialModal({
             }`}
           >
             <Upload className="w-3.5 h-3.5" />
-            Tải Tệp Lên
+            Tải tệp lên
           </button>
           <button
             type="button"
@@ -182,7 +182,7 @@ export default function AddMaterialModal({
             }`}
           >
             <LinkIcon className="w-3.5 h-3.5" />
-            Nhập Đường Dẫn Tệp (URL)
+            Nhập đường dẫn tệp (URL)
           </button>
         </div>
 
@@ -294,7 +294,7 @@ export default function AddMaterialModal({
               className="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold shadow-md shadow-brand-500/20 flex items-center gap-1.5 disabled:opacity-50"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-              Thêm Tài Liệu
+              Thêm tài liệu
             </button>
           </div>
         </form>

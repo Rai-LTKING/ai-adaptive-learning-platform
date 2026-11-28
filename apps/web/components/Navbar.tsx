@@ -32,10 +32,10 @@ function navItems(role: string | undefined, signedIn: boolean): NavItem[] {
   if (role === 'STUDENT') items.push({ href: '/assistant', label: 'Trợ lý AI', icon: Bot });
   if (role === 'INSTRUCTOR') items.push({ href: '/instructor', label: 'Không gian Giảng viên', short: 'Giảng dạy', icon: LayoutDashboard });
   if (role === 'ADMIN') {
-    items.push({ href: '/admin', label: 'Quản Trị Hệ Thống', short: 'Quản trị', icon: ShieldCheck });
+    items.push({ href: '/admin', label: 'Quản trị hệ thống', short: 'Quản trị', icon: ShieldCheck });
     items.push({ href: '/instructor', label: 'Quản lý Đào tạo', short: 'Đào tạo', icon: LayoutDashboard });
   }
-  if (signedIn) items.push({ href: '/workspaces', label: 'Không Gian Học Tập', short: 'Nhóm học', icon: Users });
+  if (signedIn) items.push({ href: '/workspaces', label: 'Không gian học tập', short: 'Nhóm học', icon: Users });
   return items;
 }
 
@@ -147,7 +147,7 @@ export default function Navbar() {
                     ? 'text-brand-600 bg-brand-50 shadow-xs'
                     : 'text-slate-600 hover:text-brand-600 hover:bg-slate-100'
                 }`}
-                title="Đoạn chat & Tin nhắn"
+                title="Đoạn chat & tin nhắn"
               >
                 <MessageSquare className="w-5 h-5" />
               </Link>
