@@ -756,9 +756,18 @@ function WorkspaceDetailPage() {
     if (!socket || !workspaceId) return;
 
     const handleNewMessage = (msg: any) => {
-      if (msg.workspace_id === workspaceId) {
-        setMessages((prev) => [...prev, msg]);
-      }
+      if (msg.workspace_id !== workspaceId) return;
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === msg.id)) return prev;
+        // Tin của chính mình đang hiện tạm (pending) → thay bằng bản thật thay vì thêm dòng trùng.
+        const pendingIndex = prev.findIndex((m) => m.pending && m.user_id === msg.user_id && m.message === msg.message);
+        if (pendingIndex >= 0) {
+          const next = [...prev];
+          next[pendingIndex] = msg;
+          return next;
+        }
+        return [...prev, msg];
+      });
     };
 
     const handleMessagePinnedBanner = (data: any) => {
@@ -975,16 +984,42 @@ function WorkspaceDetailPage() {
     setInputText('');
     sendTyping({ workspaceId, isTyping: false });
 
+    // Hiện tin ngay (mờ, "Đang gửi…") thay vì chờ server phát lại 2–3 giây; xác nhận xong thì thay bằng tin thật.
+    const tempId = `tmp-${Date.now()}`;
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: tempId,
+        pending: true,
+        type: 'TEXT',
+        workspace_id: workspaceId,
+        channel_id: activeChannelId,
+        message: text,
+        user_id: user?.id,
+        user: { id: user?.id, full_name: user?.full_name, avatar_url: user?.avatar_url, role: user?.role },
+        reactions: {},
+        created_at: new Date().toISOString(),
+      },
+    ]);
+
     try {
-      await sendMessage({
+      const saved = await sendMessage({
         workspaceId,
         channelId: activeChannelId,
         message: text,
         replyToId: replyingToMessage?.id,
       });
+      setMessages((prev) =>
+        saved?.id && !prev.some((m) => m.id === saved.id)
+          ? prev.map((m) => (m.id === tempId ? saved : m))
+          : prev.filter((m) => m.id !== tempId)
+      );
       setReplyingToMessage(null);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setInputText(text);
+      notify.error(err?.message || 'Không gửi được tin nhắn.');
     }
   };
 
@@ -1781,7 +1816,8 @@ function WorkspaceDetailPage() {
                       id={`msg-${m.id}`}
                       className={`group flex gap-2.5 relative min-w-0 rounded-xl transition-colors duration-300 ${
                         isMe ? 'justify-end' : 'justify-start'
-                      } ${highlightedMsgId === m.id ? 'bg-amber-500/20 ring-2 ring-amber-400/60' : ''}`}
+                      } ${highlightedMsgId === m.id ? 'bg-amber-500/20 ring-2 ring-amber-400/60' : ''} ${m.pending ? 'opacity-60' : ''}`}
+                      aria-busy={m.pending || undefined}
                     >
                       {!isMe && (
                         <Link
@@ -1877,7 +1913,10 @@ function WorkspaceDetailPage() {
                               </div>
                             </button>
                           ) : (
-                            <p className="whitespace-pre-wrap">{m.message}</p>
+                            <>
+                              <p className="whitespace-pre-wrap">{m.message}</p>
+                              {m.pending && <p className="mt-0.5 text-[10px] text-slate-300/80">Đang gửi…</p>}
+                            </>
                           )}
                         </div>
 
