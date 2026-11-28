@@ -1064,7 +1064,7 @@ function viDuBaiHoc() {
               }}
               className="px-2.5 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 rounded-xl border border-brand-200/80 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-2xs"
             >
-              <span>+ Chèn Phần Tử</span>
+              <span>+ Chèn phần tử</span>
               <ChevronDown className="w-3 h-3 text-brand-600" />
             </button>
 

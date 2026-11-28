@@ -6,8 +6,9 @@ const STOP_WORDS = new Set(['va', 'and', 'cho', 'voi', 'cua', 'the', 'of', 'for'
 
 export function courseCodePrefix(title: string): string {
   const words = title
+    .replace(/^\s*(?:[\[(][^\])]*[\])]\s*)+/, '') // bỏ nhãn đầu tên như "[TEST]", "(Bản mới)"
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[đĐ]/g, 'd')
     .split(/[^A-Za-z0-9]+/)
     .filter((word) => /^[A-Za-z]/.test(word) && !STOP_WORDS.has(word.toLowerCase()));

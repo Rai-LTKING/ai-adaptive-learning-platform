@@ -7,6 +7,8 @@ test('course code prefix: initials without diacritics, max 3 letters, skips fill
   assert.equal(courseCodePrefix('Lập trình Python cho Khoa học dữ liệu'), 'LTP');
   assert.equal(courseCodePrefix('Đồ họa'), 'DH');
   assert.equal(courseCodePrefix('Kiến Trúc Microservices & Cloud-Native Systems'), 'KTM');
+  assert.equal(courseCodePrefix('[TEST] Mạng máy tính nâng cao'), 'MMT');
+  assert.equal(courseCodePrefix('(Học kỳ 2) [Lớp A] Cơ sở dữ liệu'), 'CSD');
   assert.equal(courseCodePrefix('Java'), 'MH');
   assert.equal(courseCodePrefix('  '), 'MH');
 });

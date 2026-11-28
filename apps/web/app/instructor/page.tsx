@@ -92,6 +92,7 @@ function InstructorDashboard() {
   const [newStartDate, setNewStartDate] = useState('');
   const [newEndDate, setNewEndDate] = useState('');
   const [createDateError, setCreateDateError] = useState('');
+  const [createTitleError, setCreateTitleError] = useState('');
   const [creating, setCreating] = useState(false);
 
   // Add Lesson states
@@ -144,6 +145,11 @@ function InstructorDashboard() {
 
   const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!newTitle.trim()) {
+      setCreateTitleError('Vui lòng nhập tiêu đề khóa học.');
+      return;
+    }
+    setCreateTitleError('');
     if (newStartDate && newEndDate && newEndDate < newStartDate) {
       setCreateDateError('Ngày kết thúc phải sau ngày bắt đầu.');
       return;
@@ -1050,17 +1056,20 @@ function InstructorDashboard() {
           <div className="bg-white rounded-3xl p-8 max-w-lg w-full shadow-2xl space-y-4">
             <h2 className="text-xl font-bold text-slate-900">Tạo khóa học mới</h2>
 
-            <form onSubmit={handleCreateCourse} className="space-y-4 text-xs">
+            <form noValidate onSubmit={handleCreateCourse} className="space-y-4 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Tiêu đề khóa học</label>
+                <label htmlFor="new-course-title" className="block font-bold text-slate-700 mb-1">Tiêu đề khóa học</label>
                 <input
+                  id="new-course-title"
                   type="text"
                   required
                   value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
+                  onChange={(e) => { setNewTitle(e.target.value); setCreateTitleError(''); }}
+                  aria-invalid={createTitleError ? true : undefined}
                   placeholder="VD: Lập trình Backend NestJS & Microservices"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 outline-none"
+                  className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 outline-none ${createTitleError ? 'border-rose-400' : 'border-slate-200'}`}
                 />
+                {createTitleError && <p className="mt-1 text-xs font-semibold text-rose-600" role="alert">{createTitleError}</p>}
               </div>
 
               <div>
