@@ -89,6 +89,10 @@ function InstructorDashboard() {
   const [newDesc, setNewDesc] = useState('');
   const [newThumbnailUrl, setNewThumbnailUrl] = useState('');
   const [newIsPrivate, setNewIsPrivate] = useState(false);
+  const [newCourseCode, setNewCourseCode] = useState('');
+  const [newStartDate, setNewStartDate] = useState('');
+  const [newEndDate, setNewEndDate] = useState('');
+  const [createDateError, setCreateDateError] = useState('');
   const [creating, setCreating] = useState(false);
 
   // Add Lesson states
@@ -141,6 +145,11 @@ function InstructorDashboard() {
 
   const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (newStartDate && newEndDate && newEndDate < newStartDate) {
+      setCreateDateError('Ngày kết thúc phải sau ngày bắt đầu.');
+      return;
+    }
+    setCreateDateError('');
     setCreating(true);
 
     try {
@@ -154,6 +163,9 @@ function InstructorDashboard() {
           thumbnail_url: newThumbnailUrl || undefined,
           status: 'PUBLISHED',
           is_private: newIsPrivate,
+          course_code: newCourseCode.trim() || undefined,
+          start_date: newStartDate ? new Date(newStartDate).toISOString() : null,
+          end_date: newEndDate ? new Date(newEndDate).toISOString() : null,
         }),
       });
 
@@ -163,6 +175,9 @@ function InstructorDashboard() {
         setNewDesc('');
         setNewThumbnailUrl('');
         setNewIsPrivate(false);
+        setNewCourseCode('');
+        setNewStartDate('');
+        setNewEndDate('');
         await loadData();
         showAlert('Tạo khóa học mới thành công!', 'success');
       }
@@ -1067,6 +1082,19 @@ function InstructorDashboard() {
               </div>
 
               <div>
+                <label htmlFor="new-course-code" className="block font-bold text-slate-700 mb-1">Mã môn <span className="font-normal text-slate-400">(không bắt buộc)</span></label>
+                <input
+                  id="new-course-code"
+                  type="text"
+                  value={newCourseCode}
+                  onChange={(e) => setNewCourseCode(e.target.value.toUpperCase())}
+                  maxLength={20}
+                  placeholder="Ví dụ: INT3306"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 outline-none"
+                />
+              </div>
+
+              <div>
                 <label className="block font-bold text-slate-700 mb-1">Cấp độ</label>
                 <select
                   value={newLevel}
@@ -1077,6 +1105,34 @@ function InstructorDashboard() {
                   <option value="INTERMEDIATE">Trung cấp (Intermediate)</option>
                   <option value="ADVANCED">Nâng cao (Advanced)</option>
                 </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="new-course-start" className="block font-bold text-slate-700 mb-1">Ngày bắt đầu</label>
+                  <input
+                    id="new-course-start"
+                    type="date"
+                    value={newStartDate}
+                    onChange={(e) => { setNewStartDate(e.target.value); setCreateDateError(''); }}
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 outline-none bg-white"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="new-course-end" className="block font-bold text-slate-700 mb-1">Ngày kết thúc</label>
+                  <input
+                    id="new-course-end"
+                    type="date"
+                    value={newEndDate}
+                    min={newStartDate || undefined}
+                    onChange={(e) => { setNewEndDate(e.target.value); setCreateDateError(''); }}
+                    aria-invalid={createDateError ? true : undefined}
+                    className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 outline-none bg-white ${createDateError ? 'border-rose-400' : 'border-slate-200'}`}
+                  />
+                </div>
+                <p className={`sm:col-span-2 text-xs ${createDateError ? 'text-rose-600 font-semibold' : 'text-slate-500'}`} role={createDateError ? 'alert' : undefined}>
+                  {createDateError || 'Không bắt buộc. Có ngày kết thúc thì analytics tính được tiến độ dự kiến.'}
+                </p>
               </div>
 
               <div>

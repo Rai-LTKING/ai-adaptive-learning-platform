@@ -21,6 +21,7 @@ import { publishContentEvent } from '../services/learning-events.service';
 import { publishToUser } from '../services/realtime-bridge.service';
 import { sendServerError } from '../middlewares/server-error';
 import { clampWeight } from '../modules/gradebook/assessment-link';
+import { COURSE_DATES_MESSAGE, courseDatesInvalid } from '../modules/course/course-dates';
 
 const router = Router();
 
@@ -233,6 +234,11 @@ router.get('/:id', optionalAuth, async (req: AuthenticatedRequest, res) => {
 router.post('/', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), async (req: AuthenticatedRequest, res) => {
   try {
     const validated = courseSchema.parse(req.body);
+    const startDate = validated.start_date ? new Date(validated.start_date) : null;
+    const endDate = validated.end_date ? new Date(validated.end_date) : null;
+    if (courseDatesInvalid(startDate, endDate)) {
+      return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: COURSE_DATES_MESSAGE });
+    }
 
     const course = await prisma.courses.create({
       data: {
@@ -244,8 +250,8 @@ router.post('/', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN]), 
         level: validated.level,
         status: validated.status,
         is_private: validated.is_private ?? false,
-        start_date: validated.start_date ? new Date(validated.start_date) : null,
-        end_date: validated.end_date ? new Date(validated.end_date) : null,
+        start_date: startDate,
+        end_date: endDate,
         instructor_id: req.user!.id
       },
       include: {
@@ -294,6 +300,11 @@ router.put('/:id', authenticateToken, requireRole([Role.INSTRUCTOR, Role.ADMIN])
     }
     if ('end_date' in validated) {
       updateData.end_date = validated.end_date ? new Date(validated.end_date) : null;
+    }
+    const nextStart = 'start_date' in updateData ? updateData.start_date : existingCourse.start_date;
+    const nextEnd = 'end_date' in updateData ? updateData.end_date : existingCourse.end_date;
+    if (courseDatesInvalid(nextStart, nextEnd)) {
+      return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: COURSE_DATES_MESSAGE });
     }
 
     const updatedCourse = await prisma.courses.update({
