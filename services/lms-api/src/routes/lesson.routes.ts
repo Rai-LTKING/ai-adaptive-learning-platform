@@ -24,11 +24,12 @@ const router = Router({ mergeParams: true });
 
 const lessonSchema = z.object({
   title: z.string().min(2, 'Tiêu đề bài học tối thiểu 2 ký tự'),
-  content: z.string().max(2_000_000).optional().transform((value) => (value === undefined ? undefined : sanitizeRichHtml(value))),
-  video_url: httpUrl('Liên kết video phải bắt đầu bằng http:// hoặc https://').optional().or(z.literal('')),
-  order_index: z.number().int().default(1),
+  // null được coi như bỏ trống (form sửa bài gửi null cho ô để trống, client khác có thể gửi null khi tạo).
+  content: z.string().max(2_000_000).nullish().transform((value) => (value == null ? undefined : sanitizeRichHtml(value))),
+  video_url: httpUrl('Liên kết video phải bắt đầu bằng http:// hoặc https://').or(z.literal('')).nullish().transform((value) => value ?? undefined),
+  order_index: z.number({ invalid_type_error: 'Thứ tự bài học phải là số' }).int().default(1),
   is_preview: z.boolean().default(false),
-  summary: z.string().optional()
+  summary: z.string().nullish().transform((value) => value ?? undefined)
 });
 
 // 1. Get Lesson Detail
