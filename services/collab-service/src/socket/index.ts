@@ -848,6 +848,8 @@ export function initSocketIO(httpServer: HttpServer): Server {
           });
 
           io.to(`workspace:${data.workspaceId}`).emit('task_created_sync', newTask);
+          // Trả lời người tạo ngay; thông báo cho người được giao chạy sau, lỗi của nó không làm hỏng việc tạo thẻ.
+          if (ack) ack({ success: true, data: newTask });
 
           // Notify the assigned user personally (ephemeral banner + persisted notification)
           if (data.assigneeId && data.assigneeId !== user.id) {
@@ -855,16 +857,18 @@ export function initSocketIO(httpServer: HttpServer): Server {
               task: newTask,
               assignedBy: { id: user.id, full_name: user.full_name },
             });
-            await createNotification(io, {
-              userId: data.assigneeId,
-              title: 'Bạn được giao một công việc mới',
-              message: `${user.full_name} đã giao cho bạn công việc "${data.title}".`,
-              type: 'TASK_ASSIGNED',
-              linkUrl: `/workspaces/${data.workspaceId}`,
-            });
+            try {
+              await createNotification(io, {
+                userId: data.assigneeId,
+                title: 'Bạn được giao một công việc mới',
+                message: `${user.full_name} đã giao cho bạn công việc "${data.title}".`,
+                type: 'TASK_ASSIGNED',
+                linkUrl: `/workspaces/${data.workspaceId}`,
+              });
+            } catch (notifyErr) {
+              console.error('Error notifying task assignee:', notifyErr);
+            }
           }
-
-          if (ack) ack({ success: true, data: newTask });
         } catch (err: any) {
           console.error('Error creating task:', err);
           if (ack) ack({ success: false, error: err.message });

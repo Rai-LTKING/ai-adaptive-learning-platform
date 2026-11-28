@@ -824,7 +824,13 @@ function WorkspaceDetailPage() {
     };
 
     const handleTaskCreated = (task: any) => {
-      setTasks((prev) => [...prev, task]);
+      setTasks((prev) => {
+        if (prev.some((t) => t.id === task.id)) return prev.map((t) => (t.id === task.id ? task : t));
+        // Bản broadcast của chính mình có thể tới trước phản hồi: thay thẻ tạm cùng tiêu đề.
+        const pendingIndex = prev.findIndex((t) => t.pending && t.title === task.title);
+        if (pendingIndex >= 0) return prev.map((t, index) => (index === pendingIndex ? task : t));
+        return [...prev, task];
+      });
     };
 
     const handleTaskUpdated = (task: any) => {
@@ -1339,20 +1345,48 @@ function WorkspaceDetailPage() {
   };
 
   // 6. Kanban Tasks Logic — use socket-context helpers
+  // Chuyển cột hiện ngay, lỗi thì trả về cột cũ.
   const handleMoveTask = (taskId: string, newStatus: string) => {
-    sendTaskStatusChange(workspaceId, taskId, newStatus);
+    const previous = tasks.find((t) => t.id === taskId)?.status;
+    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t)));
+    sendTaskStatusChange(workspaceId, taskId, newStatus).catch(() => {
+      setTasks((prev) => prev.map((t) => (t.id === taskId && previous ? { ...t, status: previous } : t)));
+      notify.error('Không chuyển được công việc, thử lại nhé.');
+    });
   };
 
+  // Thẻ mới hiện ngay ở trạng thái "Đang lưu…", thay bằng bản của server khi có phản hồi.
   const handleCreateTask = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTaskTitle.trim()) return;
+    const title = newTaskTitle.trim();
+    if (!title) return;
+
+    const tempId = `temp-${Date.now()}`;
+    const assignee = newTaskAssignee
+      ? workspace?.members?.find((m: any) => (m.user?.id || m.user_id) === newTaskAssignee)?.user || null
+      : null;
+    setTasks((prev) => [
+      ...prev,
+      { id: tempId, title, priority: newTaskPriority, status: 'TODO', assignee_id: newTaskAssignee || null, assignee, pending: true },
+    ]);
 
     sendCreateTask({
       workspaceId,
-      title: newTaskTitle.trim(),
+      title,
       priority: newTaskPriority,
       assigneeId: newTaskAssignee || undefined,
-    }).catch(console.error);
+    })
+      .then((task: any) => {
+        setTasks((prev) => {
+          const rest = prev.filter((t) => t.id !== tempId);
+          if (!task?.id) return rest;
+          return rest.some((t) => t.id === task.id) ? rest : [...rest, task];
+        });
+      })
+      .catch(() => {
+        setTasks((prev) => prev.filter((t) => t.id !== tempId));
+        notify.error('Không tạo được công việc, thử lại nhé.');
+      });
 
     setNewTaskTitle('');
     setShowAddTaskModal(false);
@@ -2765,15 +2799,20 @@ function WorkspaceDetailPage() {
                         {colTasks.map((t) => (
                           <div
                             key={t.id}
-                            className="p-3 bg-slate-800 border border-slate-700 rounded-xl shadow-sm text-xs hover:border-indigo-500 transition group"
+                            aria-busy={t.pending ? true : undefined}
+                            className={`p-3 bg-slate-800 border border-slate-700 rounded-xl shadow-sm text-xs hover:border-indigo-500 transition group ${t.pending ? 'opacity-60' : ''}`}
                           >
                             <div className="flex items-start justify-between gap-2">
                               <h4 className="font-semibold text-slate-100 flex-1">{t.title}</h4>
+                              {t.pending ? (
+                                <span className="shrink-0 text-xs text-slate-400">Đang lưu…</span>
+                              ) : (
                               <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition flex-shrink-0">
                                 <button
                                   onClick={() => openEditTask(t)}
                                   className="p-1 text-slate-500 hover:text-indigo-400 hover:bg-slate-700 rounded transition"
                                   title="Sửa công việc"
+                                  aria-label="Sửa công việc"
                                 >
                                   <Pencil className="w-3 h-3" />
                                 </button>
@@ -2781,10 +2820,12 @@ function WorkspaceDetailPage() {
                                   onClick={() => handleDeleteTask(t.id)}
                                   className="p-1 text-slate-500 hover:text-rose-400 hover:bg-slate-700 rounded transition"
                                   title="Xóa công việc"
+                                  aria-label="Xóa công việc"
                                 >
                                   <Trash2 className="w-3 h-3" />
                                 </button>
                               </div>
+                              )}
                             </div>
 
                             {t.assignee && (
@@ -2807,6 +2848,8 @@ function WorkspaceDetailPage() {
                               {/* Quick Move Status */}
                               <select
                                 value={t.status}
+                                disabled={t.pending}
+                                aria-label="Chuyển trạng thái"
                                 onChange={(e) => handleMoveTask(t.id, e.target.value)}
                                 className="bg-slate-900 border border-slate-700 rounded text-xs text-slate-300 px-1 py-0.5"
                               >
