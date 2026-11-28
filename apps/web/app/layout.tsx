@@ -39,7 +39,9 @@ export default function RootLayout({
                 </Suspense>
                 <Navbar />
                 <ActiveQuizResumePopup />
-                <main className="flex-1 flex flex-col">{children}</main>
+                {/* Khung trang dạng `mx-auto max-w-*` nằm trong flex-col sẽ co theo nội dung thay vì giãn theo màn hình;
+                    ép mọi con trực tiếp rộng 100% để bảng/lưới rộng không đẩy cả trang tràn ngang trên điện thoại. */}
+                <main className="flex-1 flex flex-col [&>*]:w-full">{children}</main>
                 <FloatingChatBubble />
                 <Footer />
               </ModalProvider>

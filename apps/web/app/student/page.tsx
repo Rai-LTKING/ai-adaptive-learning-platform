@@ -253,7 +253,7 @@ export default function StudentDashboardPage() {
             <CalendarView />
           </div>
                 ) : (
-          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="grid items-start gap-6 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0">
                         <div className="mb-4 flex items-end justify-between gap-4">
               <h2 className="text-xl font-bold text-slate-900 tracking-tight">Khóa Học Của Tôi</h2>
@@ -403,7 +403,7 @@ export default function StudentDashboardPage() {
           </div>
 
           {/* Cột phụ: việc sắp đến hạn và gợi ý học tiếp (chỉ ở tab Khóa học để các tab khác gọn) */}
-          <aside className="order-first space-y-6 lg:order-none lg:sticky lg:top-24">
+          <aside className="order-first min-w-0 space-y-6 lg:order-none lg:sticky lg:top-24">
             {user ? <UpcomingStrip userId={user.id} variant="list" /> : null}
                         <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-card">
               <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900">
