@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   BookmarkPlus,
   CheckCircle2,
+  ChevronDown,
   Cpu,
   Eye,
   EyeOff,
@@ -19,7 +20,6 @@ import {
   Save,
   Search,
   Server,
-  Sparkles,
   Trash2,
   Zap,
 } from 'lucide-react';
@@ -48,12 +48,89 @@ interface Props {
 }
 
 const REASONING_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: '', label: 'Mặc định theo model' },
-  { value: 'none', label: 'none (Tắt suy nghĩ - nhanh nhất)' },
-  { value: 'low', label: 'low (Suy nghĩ ngắn - khuyên dùng)' },
-  { value: 'medium', label: 'medium (Suy nghĩ vừa)' },
-  { value: 'high', label: 'high (Suy nghĩ sâu - tốn token)' },
+  { value: '', label: 'Mặc định' },
+  { value: 'none', label: 'Tắt' },
+  { value: 'low', label: 'Thấp' },
+  { value: 'medium', label: 'Vừa' },
+  { value: 'high', label: 'Cao' },
 ];
+
+const inputCls =
+  'w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500';
+const labelCls = 'block text-[11px] font-semibold text-slate-500 space-y-1';
+const ghostBtn =
+  'px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 disabled:opacity-50';
+
+type ChipTone = 'ok' | 'bad' | 'muted';
+const CHIP_TONE: Record<ChipTone, string> = {
+  ok: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  bad: 'bg-rose-50 text-rose-700 border-rose-200',
+  muted: 'bg-slate-50 text-slate-600 border-slate-200',
+};
+
+function StatusChip({ label, value, tone, title }: { label: string; value: string; tone: ChipTone; title?: string }) {
+  return (
+    <span title={title} className={`inline-flex max-w-full items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] ${CHIP_TONE[tone]}`}>
+      <span className="opacity-70">{label}</span>
+      <span className="font-semibold truncate">{value}</span>
+    </span>
+  );
+}
+
+function Notice({ notice }: { notice: { type: 'ok' | 'err'; text: string } | null }) {
+  if (!notice) return null;
+  const ok = notice.type === 'ok';
+  return (
+    <div
+      className={`rounded-xl px-3 py-2 text-xs font-medium flex items-start gap-2 border ${
+        ok ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'
+      }`}
+    >
+      {ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
+      <span className="break-words min-w-0">{notice.text}</span>
+    </div>
+  );
+}
+
+function KeyField({
+  label,
+  value,
+  onChange,
+  show,
+  onToggleShow,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  show: boolean;
+  onToggleShow: () => void;
+  placeholder: string;
+}) {
+  return (
+    <label className={labelCls}>
+      <span>{label}</span>
+      <div className="relative flex items-center">
+        <input
+          type={show ? 'text' : 'password'}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          autoComplete="off"
+          className={`${inputCls} pr-9 font-mono`}
+        />
+        <button
+          type="button"
+          onClick={onToggleShow}
+          className="absolute right-2.5 text-slate-400 hover:text-slate-600"
+          aria-label={show ? 'Ẩn key' : 'Hiện key'}
+        >
+          {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+        </button>
+      </div>
+    </label>
+  );
+}
 
 export default function AiServerConfigPanel({ initialLlm, onConfigChanged }: Props) {
   // 1. Địa chỉ máy chủ AI Service (Frontend Endpoint Override)
@@ -104,6 +181,10 @@ export default function AiServerConfigPanel({ initialLlm, onConfigChanged }: Pro
   const [savingLlm, setSavingLlm] = useState<boolean>(false);
   const [resettingLlm, setResettingLlm] = useState<boolean>(false);
   const [llmNotice, setLlmNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Giao diện: khung đổi máy chủ và form LLM chỉ mở khi cần.
+  const [showEndpoint, setShowEndpoint] = useState<boolean>(false);
+  const [showLlm, setShowLlm] = useState<boolean>(false);
 
   const populateForm = useCallback((cfg: AiLlmConfig) => {
     setLlmConfig(cfg);
@@ -181,7 +262,7 @@ export default function AiServerConfigPanel({ initialLlm, onConfigChanged }: Pro
     setEndpointNotice(null);
     const normalized = normalizeAiBaseUrl(customAiUrlInput);
     if (!normalized) {
-      setEndpointNotice({ type: 'err', text: 'Vui lòng nhập địa chỉ URL của máy chủ AI (vd: https://ai.example.com hoặc http://localhost:8000).' });
+      setEndpointNotice({ type: 'err', text: 'Nhập URL máy chủ AI.' });
       return;
     }
     const probe = await checkHealth(normalized);
@@ -190,13 +271,13 @@ export default function AiServerConfigPanel({ initialLlm, onConfigChanged }: Pro
     setCustomAiUrlInput(applied);
     setIsCustomEndpoint(applied !== DEFAULT_AI_BASE_URL);
     if (probe.ok) {
-      setEndpointNotice({ type: 'ok', text: `Đã chuyển máy chủ AI sang ${applied} (${probe.latencyMs}ms).` });
+      setEndpointNotice({ type: 'ok', text: `Đã chuyển sang ${applied} (${probe.latencyMs}ms).` });
       await loadLlmConfig();
       onConfigChanged?.();
     } else {
       setEndpointNotice({
         type: 'err',
-        text: `Đã lưu địa chỉ ${applied} nhưng máy chủ chưa phản hồi /health (${probe.error || 'không rõ lỗi'}).`,
+        text: `Đã lưu ${applied} nhưng máy chủ chưa phản hồi (${probe.error || 'không rõ lỗi'}).`,
       });
     }
   };
@@ -211,8 +292,8 @@ export default function AiServerConfigPanel({ initialLlm, onConfigChanged }: Pro
     setEndpointNotice({
       type: probe.ok ? 'ok' : 'err',
       text: probe.ok
-        ? `Đã khôi phục về máy chủ AI mặc định (${applied}).`
-        : `Đã quay về địa chỉ mặc định (${applied}) nhưng máy chủ chưa phản hồi.`,
+        ? 'Đã về máy chủ mặc định.'
+        : 'Đã về máy chủ mặc định nhưng chưa phản hồi.',
     });
     if (probe.ok) {
       await loadLlmConfig();
@@ -231,7 +312,7 @@ export default function AiServerConfigPanel({ initialLlm, onConfigChanged }: Pro
     setReasoningFast(tpl.llm_reasoning_fast);
     setLlmNotice({
       type: 'ok',
-      text: `Đã điền mẫu "${tpl.label}". Hãy nhập API Key (nếu cần) rồi bấm "Test thử LLM" hoặc "Lưu & Áp dụng ngay".`,
+      text: `Đã điền mẫu ${tpl.label}. Nhập key nếu cần rồi Test hoặc Lưu.`,
     });
   };
 
@@ -247,12 +328,12 @@ export default function AiServerConfigPanel({ initialLlm, onConfigChanged }: Pro
       setDiscovered(res);
       const total = Object.values(res.providers || {}).reduce((acc, list) => acc + list.length, 0);
       if (total > 0) {
-        setLlmNotice({ type: 'ok', text: `Tìm thấy ${total} model khả dụng từ nhà cung cấp.` });
+        setLlmNotice({ type: 'ok', text: `Tìm thấy ${total} model.` });
       } else {
         const errText = Object.entries(res.errors || {})
           .map(([k, v]) => `${k}: ${v}`)
           .join(' | ');
-        setLlmNotice({ type: 'err', text: errText || 'Không tìm thấy model nào từ nhà cung cấp.' });
+        setLlmNotice({ type: 'err', text: errText || 'Không tìm thấy model nào.' });
       }
     } catch (err: any) {
       setLlmNotice({ type: 'err', text: err.message || 'Không lấy được danh sách model.' });
@@ -319,7 +400,7 @@ export default function AiServerConfigPanel({ initialLlm, onConfigChanged }: Pro
       await checkHealth();
       setLlmNotice({
         type: 'ok',
-        text: 'Đã lưu và nạp nóng (Hot-Reload) cấu hình LLM thành công! Mọi yêu cầu AI áp dụng ngay lập tức.',
+        text: 'Đã lưu và áp dụng cấu hình LLM.',
       });
       onConfigChanged?.();
     } catch (err: any) {
@@ -341,7 +422,7 @@ export default function AiServerConfigPanel({ initialLlm, onConfigChanged }: Pro
         populateForm(res.llm);
       }
       await checkHealth();
-      setLlmNotice({ type: 'ok', text: 'Đã khôi phục cấu hình LLM về mặc định của file .env.' });
+      setLlmNotice({ type: 'ok', text: 'Đã khôi phục cấu hình theo .env.' });
       onConfigChanged?.();
     } catch (err: any) {
       setLlmNotice({ type: 'err', text: err.message || 'Không khôi phục được cấu hình mặc định.' });
@@ -353,7 +434,7 @@ export default function AiServerConfigPanel({ initialLlm, onConfigChanged }: Pro
   // --- Quản lý Preset dự phòng ---
   const handleSavePreset = async () => {
     if (!presetName.trim()) {
-      setLlmNotice({ type: 'err', text: 'Nhập tên Preset (vd: "Proxy CatieCLI dự phòng" hoặc "Gemini Key 2") trước khi lưu.' });
+      setLlmNotice({ type: 'err', text: 'Nhập tên preset trước khi lưu.' });
       return;
     }
     setSavingPreset(true);
@@ -370,7 +451,7 @@ export default function AiServerConfigPanel({ initialLlm, onConfigChanged }: Pro
         populateForm(res.llm);
       }
       setPresetName('');
-      setLlmNotice({ type: 'ok', text: `Đã lưu Preset "${presetName.trim()}" vào danh sách dự phòng.` });
+      setLlmNotice({ type: 'ok', text: `Đã lưu preset "${presetName.trim()}".` });
     } catch (err: any) {
       setLlmNotice({ type: 'err', text: err.message || 'Không lưu được Preset.' });
     } finally {
@@ -391,7 +472,7 @@ export default function AiServerConfigPanel({ initialLlm, onConfigChanged }: Pro
       await checkHealth();
       setLlmNotice({
         type: 'ok',
-        text: `Đã kích hoạt Preset "${preset.name}" và nạp nóng vào AI Service!`,
+        text: `Đã kích hoạt preset "${preset.name}".`,
       });
       onConfigChanged?.();
     } catch (err: any) {
@@ -411,7 +492,7 @@ export default function AiServerConfigPanel({ initialLlm, onConfigChanged }: Pro
       if (res?.llm) {
         setLlmConfig(res.llm);
       }
-      setLlmNotice({ type: 'ok', text: 'Đã xóa Preset dự phòng.' });
+      setLlmNotice({ type: 'ok', text: 'Đã xóa preset.' });
     } catch (err: any) {
       setLlmNotice({ type: 'err', text: err.message || 'Không xóa được Preset.' });
     } finally {
@@ -433,710 +514,499 @@ export default function AiServerConfigPanel({ initialLlm, onConfigChanged }: Pro
     return entries;
   }, [discovered, modelSearch]);
 
-  const runtimeStatus = llmConfig?.status;
+  const health = healthProbe?.data;
+  const providers = (health?.llm?.providers || []) as Array<{ name: string; available: boolean }>;
+  const chatModel = health?.llm?.models?.chat?.[0] || llmConfig?.status?.models?.chat?.[0] || '';
+  const okTone = (v?: string): ChipTone => (v === 'ok' || v === 'ready' ? 'ok' : v ? 'bad' : 'muted');
 
   return (
-    <div className="space-y-5">
-      {/* KHỐI 1: ĐỊA CHỈ MÁY CHỦ AI SERVICE (FRONTEND ENDPOINT SWITCHER) */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <Server className="w-5 h-5 text-violet-600" />
-              <h3 className="text-base font-bold text-slate-900">Kết nối Máy chủ AI Service (Endpoint & Failover)</h3>
-              {isCustomEndpoint ? (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">
-                  Đang dùng URL tùy chỉnh
-                </span>
-              ) : (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">
-                  Mặc định ({DEFAULT_AI_BASE_URL})
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Nếu máy chủ AI chính bảo trì hoặc đổi sang Tunnel / Cloud khác (ngrok, Cloudflare Tunnel, Render, VPS dự phòng), bạn có thể đổi trực tiếp địa chỉ tại đây mà không cần build lại Frontend.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {healthProbe ? (
+    <div className="space-y-4">
+      {/* Trạng thái máy chủ AI */}
+      <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <Server className="w-4 h-4 text-violet-600 shrink-0" />
+            <h3 className="text-sm font-bold text-slate-900">Máy chủ AI</h3>
+            {healthProbe && (
               <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                   healthProbe.ok ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'
                 }`}
               >
-                <span className={`w-2 h-2 rounded-full ${healthProbe.ok ? 'bg-emerald-500' : 'bg-rose-500'}`} />
-                {healthProbe.ok ? `AI Server Online (${healthProbe.latencyMs}ms)` : 'AI Server Không phản hồi'}
+                <span className={`w-1.5 h-1.5 rounded-full ${healthProbe.ok ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                {healthProbe.ok ? `Online · ${healthProbe.latencyMs}ms` : 'Không phản hồi'}
               </span>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => void checkHealth(customAiUrlInput)}
-              disabled={probingHealth}
-              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5"
-            >
-              {probingHealth ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Activity className="w-3.5 h-3.5 text-violet-600" />}
-              Ping /health
-            </button>
-          </div>
-        </div>
-
-        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
-          <div className="relative">
-            <Globe className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={customAiUrlInput}
-              onChange={(e) => setCustomAiUrlInput(e.target.value)}
-              placeholder="Ví dụ: http://localhost:8000/api/ai hoặc https://ai-backup.trycloudflare.com/api/ai"
-              className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void handleApplyAiEndpoint()}
-              disabled={probingHealth}
-              className="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
-            >
-              <Zap className="w-3.5 h-3.5" /> Đổi sang AI Server này
-            </button>
+            )}
             {isCustomEndpoint && (
-              <button
-                type="button"
-                onClick={() => void handleResetAiEndpoint()}
-                disabled={probingHealth}
-                className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5"
-              >
-                <RotateCcw className="w-3.5 h-3.5" /> Mặc định
-              </button>
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">URL tùy chỉnh</span>
             )}
           </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => void checkHealth(activeAiUrl)} disabled={probingHealth} className={ghostBtn}>
+              {probingHealth ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Activity className="w-3.5 h-3.5" />}
+              Kiểm tra
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowEndpoint((v) => !v)}
+              aria-expanded={showEndpoint}
+              className={`${ghostBtn} ${showEndpoint ? 'border-violet-300 bg-violet-50 text-violet-700' : ''}`}
+            >
+              <Globe className="w-3.5 h-3.5" /> Đổi máy chủ
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowLlm((v) => !v)}
+              aria-expanded={showLlm}
+              className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+            >
+              <Cpu className="w-3.5 h-3.5" /> Cấu hình LLM
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showLlm ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
         </div>
 
-        {healthProbe?.data && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
-            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 px-3 py-2">
-              <p className="text-[11px] font-semibold text-slate-500">Cơ sở dữ liệu & Vector</p>
-              <p className="text-xs font-bold text-slate-800 mt-0.5">
-                PG: <span className={healthProbe.data.database === 'ok' ? 'text-emerald-600' : 'text-rose-600'}>{healthProbe.data.database || '—'}</span>
-                {' · '}
-                Qdrant: <span className={healthProbe.data.qdrant === 'ok' ? 'text-emerald-600' : 'text-rose-600'}>{healthProbe.data.qdrant || '—'}</span>
-              </p>
-            </div>
-            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 px-3 py-2">
-              <p className="text-[11px] font-semibold text-slate-500">Embedding Local</p>
-              <p className="text-xs font-bold text-slate-800 mt-0.5 truncate" title={healthProbe.data.embedding?.model}>
-                {healthProbe.data.embedding?.model || '—'} ({healthProbe.data.embedding?.status || '—'})
-              </p>
-            </div>
-            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 px-3 py-2">
-              <p className="text-[11px] font-semibold text-slate-500">LLM Providers đang bật</p>
-              <p className="text-xs font-bold text-slate-800 mt-0.5">
-                {(healthProbe.data.llm?.providers || []).length
-                  ? (healthProbe.data.llm.providers as Array<{ name: string; available: boolean }>)
-                      .map((p) => `${p.name} (${p.available ? 'OK' : 'tạm ngắt'})`)
-                      .join(', ')
-                  : 'Chưa cấu hình key'}
-              </p>
-            </div>
-            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 px-3 py-2">
-              <p className="text-[11px] font-semibold text-slate-500">Model Chat & Risk ML</p>
-              <p className="text-xs font-bold text-slate-800 mt-0.5 truncate">
-                {healthProbe.data.llm?.models?.chat?.[0] || 'Chưa chọn'} · ML: {healthProbe.data.risk_model || '—'}
-              </p>
-            </div>
+        {health && (
+          <div className="flex flex-wrap gap-1.5">
+            <StatusChip label="Postgres" value={health.database || '—'} tone={okTone(health.database)} />
+            <StatusChip label="Qdrant" value={health.qdrant || '—'} tone={okTone(health.qdrant)} />
+            <StatusChip
+              label="Embedding"
+              value={health.embedding?.status || '—'}
+              tone={okTone(health.embedding?.status)}
+              title={health.embedding?.model}
+            />
+            <StatusChip
+              label="LLM"
+              value={providers.length ? providers.map((p) => p.name).join(', ') : 'chưa có key'}
+              tone={providers.length ? (providers.some((p) => p.available) ? 'ok' : 'bad') : 'bad'}
+            />
+            <StatusChip label="Model" value={chatModel || '—'} tone={chatModel ? 'muted' : 'bad'} />
+            <StatusChip label="Risk ML" value={health.risk_model || '—'} tone="muted" />
           </div>
         )}
 
-        {endpointNotice && (
-          <div
-            className={`rounded-2xl px-3.5 py-2.5 text-xs font-semibold flex items-center gap-2 ${
-              endpointNotice.type === 'ok' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'
-            }`}
-          >
-            {endpointNotice.type === 'ok' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
-            <span>{endpointNotice.text}</span>
-          </div>
-        )}
-      </div>
-
-      {/* KHỐI 2: CẤU HÌNH ĐỘNG LLM PROVIDER, API KEY, MODEL & PRESET DỰ PHÒNG */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <Cpu className="w-5 h-5 text-indigo-600" />
-              <h3 className="text-base font-bold text-slate-900">Tùy chỉnh LLM Provider, API Key & Model (Hot-Reload)</h3>
-              {llmConfig?.has_custom_override ? (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800">
-                  Đã lưu trong DB & .env
-                </span>
-              ) : (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">
-                  Theo file .env gốc
-                </span>
+        {showEndpoint && (
+          <div className="flex flex-col sm:flex-row gap-2 pt-1">
+            <input
+              type="url"
+              value={customAiUrlInput}
+              onChange={(e) => setCustomAiUrlInput(e.target.value)}
+              placeholder="https://…/api/ai"
+              aria-label="URL máy chủ AI"
+              className={`${inputCls} font-mono flex-1`}
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => void handleApplyAiEndpoint()}
+                disabled={probingHealth}
+                className="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Zap className="w-3.5 h-3.5" /> Áp dụng
+              </button>
+              {isCustomEndpoint && (
+                <button type="button" onClick={() => void handleResetAiEndpoint()} disabled={probingHealth} className={ghostBtn}>
+                  <RotateCcw className="w-3.5 h-3.5" /> Mặc định
+                </button>
               )}
             </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Đổi trực tiếp Base URL của Proxy (OpenAI-compatible), Gemini API Key, Model chính/phụ/dự phòng ngay trên trình duyệt. Khi một Proxy hết lượt hoặc sập, chuyển sang Proxy hoặc Key khác trong 1 giây mà không cần khởi động lại server.
-            </p>
+          </div>
+        )}
+
+        <Notice notice={endpointNotice} />
+      </section>
+
+      {/* Cấu hình LLM (mở khi cần) */}
+      {showLlm && (
+        <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-bold text-slate-900">Cấu hình LLM</h3>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                  llmConfig?.has_custom_override ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                {llmConfig?.has_custom_override ? 'Đã tùy chỉnh' : 'Theo .env'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadLlmConfig()}
+              disabled={loadingLlm}
+              className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-500"
+              aria-label="Tải lại cấu hình"
+              title="Tải lại cấu hình"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingLlm ? 'animate-spin' : ''}`} />
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void loadLlmConfig()}
-            disabled={loadingLlm}
-            className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loadingLlm ? 'animate-spin' : ''}`} /> Làm mới cấu hình
-          </button>
-        </div>
-
-        {/* Thanh chọn Mẫu nhà cung cấp nhanh (Quick Provider Templates) */}
-        <div className="space-y-2">
-          <p className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" /> Điền nhanh mẫu nhà cung cấp (OpenAI-compatible / Gemini):
-          </p>
-          <div className="flex flex-wrap gap-2">
+          {/* Mẫu nhanh */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-slate-500 mr-1">Mẫu nhanh</span>
             {QUICK_PROVIDER_TEMPLATES.map((tpl) => (
               <button
                 key={tpl.id}
                 type="button"
                 onClick={() => handleApplyQuickTemplate(tpl)}
                 title={tpl.description}
-                className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700 text-xs font-bold text-slate-700 transition-colors"
+                className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-violet-50 hover:border-violet-200 hover:text-violet-700 text-[11px] font-semibold text-slate-700 transition-colors"
               >
                 {tpl.label}
               </button>
             ))}
           </div>
-        </div>
 
-        {/* Danh sách Preset dự phòng đã lưu trên Server */}
-        {llmConfig?.presets && llmConfig.presets.length > 0 && (
-          <div className="rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3.5 space-y-2.5">
-            <p className="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-indigo-600" /> Cấu hình dự phòng đã lưu (Chuyển nhanh 1 cú nhấp khi Proxy đang dùng gặp sự cố):
-            </p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {llmConfig.presets.map((preset) => (
-                <div
-                  key={preset.id}
-                  className="bg-white rounded-xl border border-indigo-100 p-3 flex items-center justify-between gap-2 shadow-2xs"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900 truncate">{preset.name}</p>
-                    <p className="text-[11px] text-slate-500 font-mono truncate">
-                      {preset.llm_base_url || preset.gemini_base_url} · {preset.llm_model_chat || '(chưa đặt model)'}
-                    </p>
-                    <p className="text-[10px] text-slate-500 mt-0.5">
-                      Proxy Key: <span className="font-mono">{preset.proxy_api_key_masked || 'trống'}</span>
-                      {preset.has_gemini_api_key ? ` · Gemini Key: ${preset.gemini_api_key_masked}` : ''}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => void handleActivatePreset(preset)}
-                      disabled={activatingPresetId === preset.id}
-                      className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold inline-flex items-center gap-1 disabled:opacity-50"
-                    >
-                      {activatingPresetId === preset.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Zap className="w-3 h-3" />}
-                      Kích hoạt
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLlmBaseUrl(preset.llm_base_url || llmBaseUrl);
-                        setGeminiBaseUrl(preset.gemini_base_url || geminiBaseUrl);
-                        setModelChat(preset.llm_model_chat || '');
-                        setModelFast(preset.llm_model_fast || '');
-                        setModelFallbacks(preset.llm_model_fallbacks || '');
-                        setReasoningChat(preset.llm_reasoning_chat || '');
-                        setReasoningFast(preset.llm_reasoning_fast || '');
-                        setTimeoutSeconds(Number(preset.llm_timeout_seconds) || 60);
-                        setPresetName(preset.name);
-                      }}
-                      className="px-2 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-bold"
-                    >
-                      Nạp form
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleDeletePreset(preset.id)}
-                      disabled={deletingPresetId === preset.id}
-                      className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
-                      aria-label="Xóa preset"
-                    >
-                      {deletingPresetId === preset.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Form cấu hình 2 Provider: Proxy chính & Gemini dự phòng */}
-        <div className="grid gap-4 lg:grid-cols-2">
-          {/* Provider 1: OpenAI-Compatible Proxy */}
-          <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-slate-50/50">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                <KeyRound className="w-3.5 h-3.5 text-violet-600" />
-                1. Provider chính (OpenAI-Compatible Proxy / Custom API)
+          {/* Preset đã lưu */}
+          {llmConfig?.presets && llmConfig.presets.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5" /> Preset đã lưu
               </p>
-              {llmConfig?.has_proxy_api_key ? (
-                <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px] font-mono font-bold">
-                  Key: {llmConfig.proxy_api_key_masked}
-                </span>
-              ) : (
-                <span className="px-2 py-0.5 rounded-md bg-slate-200 text-slate-600 text-[11px] font-bold">
-                  Chưa lưu key
-                </span>
-              )}
-            </div>
-
-            <label className="block text-xs font-bold text-slate-600">
-              LLM Base URL (`LLM_BASE_URL`)
-              <input
-                type="text"
-                value={llmBaseUrl}
-                onChange={(e) => setLlmBaseUrl(e.target.value)}
-                placeholder="https://gcli.ggchan.dev/v1 hoặc https://catiecli.sukaka.top/v1"
-                className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono text-slate-800"
-              />
-              <span className="text-[11px] font-normal text-slate-500">
-                Nếu chỉ nhập tên miền gốc (vd: `https://catiecli.sukaka.top`), hệ thống tự động chuẩn hóa thành `/v1`.
-              </span>
-            </label>
-
-            <label className="block text-xs font-bold text-slate-600">
-              Proxy API Key (`PROXY_API_KEY`)
-              <div className="mt-1 relative flex items-center">
-                <input
-                  type={showProxyKey ? 'text' : 'password'}
-                  value={proxyApiKey}
-                  onChange={(e) => {
-                    setProxyApiKey(e.target.value);
-                    if (e.target.value) setClearProxyKey(false);
-                  }}
-                  placeholder={
-                    clearProxyKey
-                      ? 'Sẽ xóa key hiện tại khi bấm Lưu'
-                      : llmConfig?.has_proxy_api_key
-                        ? `Để trống để giữ key hiện tại (${llmConfig.proxy_api_key_masked})`
-                        : 'Nhập API Key của Proxy (vd: gg-gcli-... hoặc cat-...)'
-                  }
-                  className="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono text-slate-800"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowProxyKey((v) => !v)}
-                  className="absolute right-2.5 text-slate-400 hover:text-slate-600"
-                  aria-label="Hiện/ẩn Proxy API Key"
-                >
-                  {showProxyKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </label>
-
-            {llmConfig?.has_proxy_api_key && (
-              <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={clearProxyKey}
-                  onChange={(e) => {
-                    setClearProxyKey(e.target.checked);
-                    if (e.target.checked) setProxyApiKey('');
-                  }}
-                  className="rounded border-slate-300"
-                />
-                <span>Xóa Proxy API Key đang lưu (chỉ dùng Gemini Direct)</span>
-              </label>
-            )}
-          </div>
-
-          {/* Provider 2: Google Gemini Direct / Backup */}
-          <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-slate-50/50">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                <KeyRound className="w-3.5 h-3.5 text-sky-600" />
-                2. Provider dự phòng (Google Gemini Direct / Backup Server)
-              </p>
-              {llmConfig?.has_gemini_api_key ? (
-                <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px] font-mono font-bold">
-                  Key: {llmConfig.gemini_api_key_masked}
-                </span>
-              ) : (
-                <span className="px-2 py-0.5 rounded-md bg-slate-200 text-slate-600 text-[11px] font-bold">
-                  Chưa lưu key
-                </span>
-              )}
-            </div>
-
-            <label className="block text-xs font-bold text-slate-600">
-              Gemini / Backup Base URL (`GEMINI_BASE_URL`)
-              <input
-                type="text"
-                value={geminiBaseUrl}
-                onChange={(e) => setGeminiBaseUrl(e.target.value)}
-                placeholder="https://generativelanguage.googleapis.com/v1beta/openai/"
-                className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono text-slate-800"
-              />
-              <span className="text-[11px] font-normal text-slate-500">
-                Tự động tiếp quản khi Provider 1 lỗi, hết hạn mức hoặc bị ngắt bởi Circuit Breaker.
-              </span>
-            </label>
-
-            <label className="block text-xs font-bold text-slate-600">
-              Gemini / Backup API Key (`GEMINI_API_KEY`)
-              <div className="mt-1 relative flex items-center">
-                <input
-                  type={showGeminiKey ? 'text' : 'password'}
-                  value={geminiApiKey}
-                  onChange={(e) => {
-                    setGeminiApiKey(e.target.value);
-                    if (e.target.value) setClearGeminiKey(false);
-                  }}
-                  placeholder={
-                    clearGeminiKey
-                      ? 'Sẽ xóa key dự phòng khi bấm Lưu'
-                      : llmConfig?.has_gemini_api_key
-                        ? `Để trống để giữ key hiện tại (${llmConfig.gemini_api_key_masked})`
-                        : 'Nhập Gemini API Key từ Google AI Studio (AIza...)'
-                  }
-                  className="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono text-slate-800"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowGeminiKey((v) => !v)}
-                  className="absolute right-2.5 text-slate-400 hover:text-slate-600"
-                  aria-label="Hiện/ẩn Gemini API Key"
-                >
-                  {showGeminiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </label>
-
-            {llmConfig?.has_gemini_api_key && (
-              <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={clearGeminiKey}
-                  onChange={(e) => {
-                    setClearGeminiKey(e.target.checked);
-                    if (e.target.checked) setGeminiApiKey('');
-                  }}
-                  className="rounded border-slate-300"
-                />
-                <span>Xóa Gemini API Key dự phòng</span>
-              </label>
-            )}
-          </div>
-        </div>
-
-        {/* Khối chọn Model & Lấy danh sách Model trực tiếp từ Provider */}
-        <div className="rounded-2xl border border-slate-200 p-4 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-bold text-slate-900">3. Cấu hình Model theo vai trò & Mức suy luận (Reasoning)</p>
-              <p className="text-[11px] text-slate-500">
-                Nếu Model chính gặp lỗi 404/429/5xx, hệ thống tự động xoay vòng qua danh sách Model dự phòng.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void handleDiscoverModels()}
-              disabled={discoveringModels}
-              className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
-            >
-              {discoveringModels ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-              Lấy danh sách Model từ Server/Proxy
-            </button>
-          </div>
-
-          {discovered && (
-            <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                  <span>Nhấp vào model bên dưới để gán vào:</span>
-                  {(
-                    [
-                      { id: 'chat', label: 'Model chính (Chat)' },
-                      { id: 'fast', label: 'Model phụ (Fast)' },
-                      { id: 'fallback', label: '+ Thêm vào Dự phòng' },
-                    ] as const
-                  ).map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setModelTargetRole(tab.id)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
-                        modelTargetRole === tab.id ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  type="text"
-                  value={modelSearch}
-                  onChange={(e) => setModelSearch(e.target.value)}
-                  placeholder="Lọc tên model (vd: gemini, flash, pro...)"
-                  className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs w-56"
-                />
-              </div>
-
-              <div className="max-h-40 overflow-y-auto flex flex-wrap gap-1.5 pt-1">
-                {filteredModels.length === 0 ? (
-                  <p className="text-xs text-slate-500 py-2">Không có model khớp bộ lọc.</p>
-                ) : (
-                  filteredModels.map(({ provider, model, warnings }) => {
-                    const isSelectedChat = modelChat.trim() === model;
-                    const isSelectedFast = modelFast.trim() === model;
-                    return (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {llmConfig.presets.map((preset) => (
+                  <div key={preset.id} className="rounded-xl border border-slate-200 px-3 py-2 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-slate-900 truncate">{preset.name}</p>
+                      <p className="text-[11px] text-slate-500 font-mono truncate" title={preset.llm_base_url || preset.gemini_base_url}>
+                        {preset.llm_model_chat || '—'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
-                        key={`${provider}:${model}`}
                         type="button"
-                        onClick={() => handlePickDiscoveredModel(model)}
-                        title={warnings.length ? `Lưu ý: ${warnings.join('; ')}` : `Provider: ${provider}`}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-mono border transition-colors inline-flex items-center gap-1 ${
-                          isSelectedChat
-                            ? 'bg-violet-600 text-white border-violet-600 font-bold'
-                            : isSelectedFast
-                              ? 'bg-sky-600 text-white border-sky-600 font-bold'
-                              : 'bg-white hover:bg-indigo-50 text-slate-700 border-slate-200'
-                        }`}
+                        onClick={() => void handleActivatePreset(preset)}
+                        disabled={activatingPresetId === preset.id}
+                        className="px-2.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 disabled:opacity-50"
                       >
-                        <span className="opacity-70">[{provider}]</span> {model}
-                        {warnings.length > 0 && <span className="text-amber-500 font-sans">⚠</span>}
+                        {activatingPresetId === preset.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Zap className="w-3 h-3" />}
+                        Dùng
                       </button>
-                    );
-                  })
-                )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLlmBaseUrl(preset.llm_base_url || llmBaseUrl);
+                          setGeminiBaseUrl(preset.gemini_base_url || geminiBaseUrl);
+                          setModelChat(preset.llm_model_chat || '');
+                          setModelFast(preset.llm_model_fast || '');
+                          setModelFallbacks(preset.llm_model_fallbacks || '');
+                          setReasoningChat(preset.llm_reasoning_chat || '');
+                          setReasoningFast(preset.llm_reasoning_fast || '');
+                          setTimeoutSeconds(Number(preset.llm_timeout_seconds) || 60);
+                          setPresetName(preset.name);
+                        }}
+                        className="px-2 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold"
+                      >
+                        Sửa
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeletePreset(preset.id)}
+                        disabled={deletingPresetId === preset.id}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                        aria-label={`Xóa preset ${preset.name}`}
+                      >
+                        {deletingPresetId === preset.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block text-xs font-bold text-slate-600">
-              Model chính (`LLM_MODEL_CHAT`)
-              <input
-                type="text"
-                value={modelChat}
-                onChange={(e) => setModelChat(e.target.value)}
-                placeholder="pg-gemini-3.8-flash"
-                className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono text-slate-800"
+          {/* Provider */}
+          <div className="grid gap-3 lg:grid-cols-2">
+            <fieldset className="rounded-xl border border-slate-200 p-3 space-y-2.5">
+              <legend className="px-1 text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <KeyRound className="w-3.5 h-3.5 text-violet-600" /> Provider chính
+                <span className="font-mono font-normal text-[11px] text-slate-500">
+                  {llmConfig?.has_proxy_api_key ? `· ${llmConfig.proxy_api_key_masked}` : '· chưa có key'}
+                </span>
+              </legend>
+              <label className={labelCls}>
+                <span>Base URL</span>
+                <input
+                  type="text"
+                  value={llmBaseUrl}
+                  onChange={(e) => setLlmBaseUrl(e.target.value)}
+                  placeholder="https://…/v1"
+                  className={`${inputCls} font-mono`}
+                />
+              </label>
+              <KeyField
+                label="API key"
+                value={proxyApiKey}
+                onChange={(v) => {
+                  setProxyApiKey(v);
+                  if (v) setClearProxyKey(false);
+                }}
+                show={showProxyKey}
+                onToggleShow={() => setShowProxyKey((v) => !v)}
+                placeholder={clearProxyKey ? 'Sẽ xóa khi lưu' : llmConfig?.has_proxy_api_key ? 'Để trống = giữ key cũ' : 'Nhập key'}
               />
-              <span className="text-[11px] font-normal text-slate-500">Dùng cho AI Tutor, tóm tắt bài, sinh câu hỏi quiz.</span>
-            </label>
+              {llmConfig?.has_proxy_api_key && (
+                <label className="inline-flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={clearProxyKey}
+                    onChange={(e) => {
+                      setClearProxyKey(e.target.checked);
+                      if (e.target.checked) setProxyApiKey('');
+                    }}
+                    className="rounded border-slate-300"
+                  />
+                  Xóa key đang lưu
+                </label>
+              )}
+            </fieldset>
 
-            <label className="block text-xs font-bold text-slate-600">
-              Model tác vụ phụ (`LLM_MODEL_FAST`)
-              <input
-                type="text"
-                value={modelFast}
-                onChange={(e) => setModelFast(e.target.value)}
-                placeholder="Để trống = dùng Model chính"
-                className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono text-slate-800"
+            <fieldset className="rounded-xl border border-slate-200 p-3 space-y-2.5">
+              <legend className="px-1 text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <KeyRound className="w-3.5 h-3.5 text-sky-600" /> Dự phòng (Gemini)
+                <span className="font-mono font-normal text-[11px] text-slate-500">
+                  {llmConfig?.has_gemini_api_key ? `· ${llmConfig.gemini_api_key_masked}` : '· chưa có key'}
+                </span>
+              </legend>
+              <label className={labelCls}>
+                <span>Base URL</span>
+                <input
+                  type="text"
+                  value={geminiBaseUrl}
+                  onChange={(e) => setGeminiBaseUrl(e.target.value)}
+                  placeholder="https://generativelanguage.googleapis.com/v1beta/openai/"
+                  className={`${inputCls} font-mono`}
+                />
+              </label>
+              <KeyField
+                label="API key"
+                value={geminiApiKey}
+                onChange={(v) => {
+                  setGeminiApiKey(v);
+                  if (v) setClearGeminiKey(false);
+                }}
+                show={showGeminiKey}
+                onToggleShow={() => setShowGeminiKey((v) => !v)}
+                placeholder={clearGeminiKey ? 'Sẽ xóa khi lưu' : llmConfig?.has_gemini_api_key ? 'Để trống = giữ key cũ' : 'AIza…'}
               />
-              <span className="text-[11px] font-normal text-slate-500">Dùng để viết lại câu hỏi ngắn theo ngữ cảnh hội thoại.</span>
-            </label>
-
-            <label className="block text-xs font-bold text-slate-600">
-              Model dự phòng (`LLM_MODEL_FALLBACKS`)
-              <input
-                type="text"
-                value={modelFallbacks}
-                onChange={(e) => setModelFallbacks(e.target.value)}
-                placeholder="gemini-2.5-flash, gemini-2.5-pro"
-                className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono text-slate-800"
-              />
-              <span className="text-[11px] font-normal text-slate-500">Cách nhau dấu phẩy, tự chuyển khi model chính lỗi.</span>
-            </label>
+              {llmConfig?.has_gemini_api_key && (
+                <label className="inline-flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={clearGeminiKey}
+                    onChange={(e) => {
+                      setClearGeminiKey(e.target.checked);
+                      if (e.target.checked) setGeminiApiKey('');
+                    }}
+                    className="rounded border-slate-300"
+                  />
+                  Xóa key đang lưu
+                </label>
+              )}
+            </fieldset>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block text-xs font-bold text-slate-600">
-              Mức suy luận Model chính (`LLM_REASONING_CHAT`)
-              <select
-                value={reasoningChat}
-                onChange={(e) => setReasoningChat(e.target.value)}
-                className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800"
-              >
-                {REASONING_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+          {/* Model */}
+          <div className="rounded-xl border border-slate-200 p-3 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-slate-800">Model</p>
+              <button type="button" onClick={() => void handleDiscoverModels()} disabled={discoveringModels} className={ghostBtn}>
+                {discoveringModels ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+                Lấy danh sách
+              </button>
+            </div>
 
-            <label className="block text-xs font-bold text-slate-600">
-              Mức suy luận Model phụ (`LLM_REASONING_FAST`)
-              <select
-                value={reasoningFast}
-                onChange={(e) => setReasoningFast(e.target.value)}
-                className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800"
-              >
-                {REASONING_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {discovered && (
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5" role="group" aria-label="Gán model vào">
+                    {(
+                      [
+                        { id: 'chat', label: 'Chính' },
+                        { id: 'fast', label: 'Phụ' },
+                        { id: 'fallback', label: 'Dự phòng' },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setModelTargetRole(tab.id)}
+                        aria-pressed={modelTargetRole === tab.id}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold ${
+                          modelTargetRole === tab.id ? 'bg-violet-600 text-white' : 'text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="search"
+                    value={modelSearch}
+                    onChange={(e) => setModelSearch(e.target.value)}
+                    placeholder="Lọc model…"
+                    aria-label="Lọc model"
+                    className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs w-44"
+                  />
+                </div>
+                <div className="max-h-36 overflow-y-auto flex flex-wrap gap-1.5">
+                  {filteredModels.length === 0 ? (
+                    <p className="text-xs text-slate-500 py-1">Không có model.</p>
+                  ) : (
+                    filteredModels.map(({ provider, model, warnings }) => {
+                      const isChat = modelChat.trim() === model;
+                      const isFast = modelFast.trim() === model;
+                      return (
+                        <button
+                          key={`${provider}:${model}`}
+                          type="button"
+                          onClick={() => handlePickDiscoveredModel(model)}
+                          title={warnings.length ? warnings.join('; ') : provider}
+                          className={`px-2 py-1 rounded-md text-[11px] font-mono border transition-colors ${
+                            isChat
+                              ? 'bg-violet-600 text-white border-violet-600'
+                              : isFast
+                                ? 'bg-sky-600 text-white border-sky-600'
+                                : 'bg-white hover:bg-violet-50 text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          {model}
+                          {warnings.length > 0 && <span className="ml-1 text-amber-500">⚠</span>}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
 
-            <label className="block text-xs font-bold text-slate-600">
-              Thời gian chờ tối đa (`LLM_TIMEOUT_SECONDS`)
-              <input
-                type="number"
-                min={5}
-                max={300}
-                value={timeoutSeconds}
-                onChange={(e) => setTimeoutSeconds(Number(e.target.value) || 60)}
-                className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800"
-              />
-            </label>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className={labelCls}>
+                <span>Model chính</span>
+                <input type="text" value={modelChat} onChange={(e) => setModelChat(e.target.value)} placeholder="gemini-2.5-flash" className={`${inputCls} font-mono`} />
+              </label>
+              <label className={labelCls}>
+                <span>Model phụ</span>
+                <input type="text" value={modelFast} onChange={(e) => setModelFast(e.target.value)} placeholder="Trống = dùng model chính" className={`${inputCls} font-mono`} />
+              </label>
+              <label className={labelCls}>
+                <span>Model dự phòng</span>
+                <input type="text" value={modelFallbacks} onChange={(e) => setModelFallbacks(e.target.value)} placeholder="model-a, model-b" className={`${inputCls} font-mono`} />
+              </label>
+              <label className={labelCls}>
+                <span>Suy luận · chính</span>
+                <select value={reasoningChat} onChange={(e) => setReasoningChat(e.target.value)} className={inputCls}>
+                  {REASONING_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={labelCls}>
+                <span>Suy luận · phụ</span>
+                <select value={reasoningFast} onChange={(e) => setReasoningFast(e.target.value)} className={inputCls}>
+                  {REASONING_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={labelCls}>
+                <span>Timeout (giây)</span>
+                <input
+                  type="number"
+                  min={5}
+                  max={300}
+                  value={timeoutSeconds}
+                  onChange={(e) => setTimeoutSeconds(Number(e.target.value) || 60)}
+                  className={inputCls}
+                />
+              </label>
+            </div>
           </div>
-        </div>
 
-        {/* Khối Test kết nối trực tiếp & Lưu Preset dự phòng */}
-        <div className="grid gap-3 lg:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 p-3.5 space-y-2.5 bg-slate-50/40">
-            <p className="text-xs font-bold text-slate-800">Kiểm tra phản hồi LLM (Test với cấu hình đang nhập trên form)</p>
+          {/* Test */}
+          <div className="space-y-2">
             <div className="flex gap-2">
               <input
                 type="text"
                 value={testPrompt}
                 onChange={(e) => setTestPrompt(e.target.value)}
-                placeholder="Câu hỏi thử nghiệm gửi tới LLM..."
-                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                placeholder="Câu hỏi thử…"
+                aria-label="Câu hỏi thử"
+                className={`${inputCls} flex-1`}
               />
               <button
                 type="button"
                 onClick={() => void handleTestLlm('chat')}
                 disabled={testingLlm}
-                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50"
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50"
               >
                 {testingLlm ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
-                Test thử LLM
+                Test
               </button>
             </div>
-
-            {testResult && (
-              <div
-                className={`rounded-xl p-3 text-xs space-y-1 border ${
-                  testResult.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-800'
-                }`}
-              >
-                {testResult.ok ? (
-                  <>
-                    <p className="font-bold flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      Thành công: [{testResult.provider}] {testResult.model} · {testResult.latency_ms}ms
-                      {testResult.fallback_used ? ' (Đã tự chuyển sang dự phòng)' : ''}
-                    </p>
-                    <p className="text-slate-700 bg-white/80 rounded-lg p-2 border border-emerald-100">{testResult.reply}</p>
-                  </>
-                ) : (
-                  <p className="font-bold flex items-center gap-1.5">
-                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                    Lỗi kết nối LLM: {testResult.error}
+            {testResult &&
+              (testResult.ok ? (
+                <div className="rounded-xl p-3 text-xs space-y-1.5 border bg-emerald-50 border-emerald-200 text-emerald-900">
+                  <p className="font-semibold flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    {testResult.provider} · {testResult.model} · {testResult.latency_ms}ms
+                    {testResult.fallback_used ? ' · đã dùng dự phòng' : ''}
                   </p>
-                )}
-              </div>
-            )}
+                  <p className="text-slate-700">{testResult.reply}</p>
+                </div>
+              ) : (
+                <Notice notice={{ type: 'err', text: testResult.error || 'Test thất bại.' }} />
+              ))}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 p-3.5 space-y-2.5 bg-slate-50/40">
-            <p className="text-xs font-bold text-slate-800">Lưu cấu hình trên form thành Preset dự phòng</p>
-            <div className="flex gap-2">
+          <Notice notice={llmNotice} />
+
+          {/* Thanh lưu */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+            <div className="flex gap-2 lg:max-w-sm w-full">
               <input
                 type="text"
                 value={presetName}
                 onChange={(e) => setPresetName(e.target.value)}
-                placeholder="Tên Preset (vd: CatieCLI Backup, Gemini Key 2...)"
-                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                placeholder="Tên preset"
+                aria-label="Tên preset"
+                className={`${inputCls} flex-1`}
               />
-              <button
-                type="button"
-                onClick={() => void handleSavePreset()}
-                disabled={savingPreset}
-                className="px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50"
-              >
+              <button type="button" onClick={() => void handleSavePreset()} disabled={savingPreset} className={`${ghostBtn} shrink-0`}>
                 {savingPreset ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BookmarkPlus className="w-3.5 h-3.5" />}
-                Lưu Preset
+                Lưu preset
               </button>
             </div>
-            <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer pt-1">
-              <input
-                type="checkbox"
-                checked={syncEnv}
-                onChange={(e) => setSyncEnv(e.target.checked)}
-                className="rounded border-slate-300"
-              />
-              <span>Đồng bộ cả vào file `services/ai-service/.env` trên máy chủ (nếu có quyền ghi)</span>
-            </label>
-          </div>
-        </div>
 
-        {llmNotice && (
-          <div
-            className={`rounded-2xl px-4 py-3 text-xs font-semibold flex items-center gap-2 ${
-              llmNotice.type === 'ok' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'
-            }`}
-          >
-            {llmNotice.type === 'ok' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
-            <span>{llmNotice.text}</span>
+            <div className="flex flex-wrap items-center gap-2 justify-end">
+              <label className="inline-flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer mr-1" title="Ghi cả vào services/ai-service/.env nếu máy chủ cho phép">
+                <input type="checkbox" checked={syncEnv} onChange={(e) => setSyncEnv(e.target.checked)} className="rounded border-slate-300" />
+                Ghi vào .env
+              </label>
+              <button type="button" onClick={() => void handleResetLlmConfig()} disabled={resettingLlm || savingLlm} className={ghostBtn}>
+                {resettingLlm ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                Khôi phục .env
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSaveLlmConfig()}
+                disabled={savingLlm}
+                className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+              >
+                {savingLlm ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                Lưu & áp dụng
+              </button>
+            </div>
           </div>
-        )}
-
-        {/* Thanh nút Lưu & Khôi phục */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-          <div className="text-xs text-slate-500">
-            {runtimeStatus ? (
-              <span>
-                Đang chạy:{' '}
-                <strong className="text-slate-800">
-                  {runtimeStatus.models.chat[0] || '(chưa đặt model)'}
-                </strong>{' '}
-                · Providers:{' '}
-                <strong className="text-slate-800">
-                  {runtimeStatus.providers.map((p) => p.name).join(', ') || 'chưa có'}
-                </strong>
-              </span>
-            ) : (
-              <span>Đang kiểm tra trạng thái LLM...</span>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void handleResetLlmConfig()}
-              disabled={resettingLlm || savingLlm}
-              className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
-            >
-              {resettingLlm ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
-              Khôi phục mặc định .env
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleSaveLlmConfig()}
-              disabled={savingLlm}
-              className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-50"
-            >
-              {savingLlm ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              Lưu & Áp dụng ngay (Hot-Reload)
-            </button>
-          </div>
-        </div>
-      </div>
+        </section>
+      )}
     </div>
   );
 }

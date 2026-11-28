@@ -433,26 +433,16 @@ export default function AdminDashboardPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 pb-6 border-b border-slate-200 animate-fade-up">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5 animate-fade-up">
         <div className="flex min-w-0 items-center gap-4">
-          <span aria-hidden className="hidden sm:grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-brand-600 text-white shadow-glow-brand">
-            <ShieldCheck className="h-7 w-7" />
+          <span aria-hidden className="hidden sm:grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-brand-600 text-white shadow-glow-brand">
+            <ShieldCheck className="h-6 w-6" />
           </span>
           <div className="min-w-0">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-violet-100 text-violet-800 text-xs font-bold mb-2">
-            <ShieldCheck className="w-4 h-4 text-violet-700" />
-            Admin Management Console
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-            {adminTab === 'USERS' ? 'Quản Trị Người Dùng & Học Viên' : adminTab === 'AI' ? 'Thống Kê & Cấu Hình AI' : 'Quản Lý Danh Mục Khóa Học'}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            {adminTab === 'USERS'
-              ? 'Quản lý sinh viên theo mã số, import danh sách hàng loạt, phê duyệt giảng viên & kiểm soát bảo mật.'
-              : adminTab === 'AI'
-                ? 'Lượt dùng, token, tỷ lệ lỗi, độ trễ, đánh giá của sinh viên; hạn mức mỗi ngày và bật/tắt AI theo khóa.'
-                                : 'Thiết lập danh mục chuyên ngành chuẩn hóa cho toàn hệ thống để Giảng viên chọn khi tạo khóa học.'}
-          </p>
+            <p className="text-xs font-semibold text-violet-700">Quản trị</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+              {adminTab === 'USERS' ? 'Người dùng' : adminTab === 'AI' ? 'AI' : 'Danh mục khóa học'}
+            </h1>
           </div>
         </div>
 
@@ -464,7 +454,7 @@ export default function AdminDashboardPage() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-500/20 transition-ui hover:-translate-y-0.5 whitespace-nowrap"
             >
               <GraduationCap className="w-4 h-4" />
-              + Thêm Sinh Viên
+              Thêm sinh viên
             </button>
 
             {/* Import Students CSV */}
@@ -476,7 +466,7 @@ export default function AdminDashboardPage() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-500/20 transition-ui hover:-translate-y-0.5 whitespace-nowrap"
             >
               <Upload className="w-4 h-4" />
-              📥 Import Danh Sách SV
+              Import CSV
             </button>
 
             {/* General User */}
@@ -485,7 +475,7 @@ export default function AdminDashboardPage() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/20 transition-ui hover:-translate-y-0.5 whitespace-nowrap"
             >
               <UserPlus className="w-4 h-4" />
-              + Tạo Tài Khoản Khác
+              Tạo GV / Admin
             </button>
 
             <button
@@ -508,9 +498,9 @@ export default function AdminDashboardPage() {
         value={adminTab}
         onChange={setAdminTab}
         items={[
-          { value: 'USERS', label: 'Tài Khoản & Sinh Viên', icon: Users, count: totalCount },
-          { value: 'CATEGORIES', label: 'Danh Mục Khóa Học', icon: FolderTree },
-          { value: 'AI', label: 'Thống Kê AI', icon: Bot },
+          { value: 'USERS', label: 'Người dùng', icon: Users, count: totalCount },
+          { value: 'CATEGORIES', label: 'Danh mục', icon: FolderTree },
+          { value: 'AI', label: 'AI', icon: Bot },
         ]}
       />
 
@@ -542,11 +532,11 @@ export default function AdminDashboardPage() {
       )}
 
       {/* KPI Stats Grid — bấm để lọc bảng */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-8">
-        <StatCard icon={Users} tone="neutral" label="Tất Cả Tài Khoản" value={totalCount} active={roleFilter === 'ALL'} onClick={() => setRoleFilter('ALL')} />
-        <StatCard icon={GraduationCap} tone="info" label="Học Viên" value={studentCount} active={roleFilter === 'STUDENT'} onClick={() => setRoleFilter('STUDENT')} />
-        <StatCard icon={Briefcase} tone="success" label="Giảng Viên" value={instructorCount} active={roleFilter === 'INSTRUCTOR'} onClick={() => setRoleFilter('INSTRUCTOR')} />
-        <StatCard icon={Clock} tone="accent" label="Chờ Phê Duyệt" value={pendingCount} active={roleFilter === 'PENDING_INSTRUCTOR'} onClick={() => setRoleFilter('PENDING_INSTRUCTOR')} />
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-6">
+        <StatCard icon={Users} tone="neutral" label="Tất cả" value={totalCount} active={roleFilter === 'ALL'} onClick={() => setRoleFilter('ALL')} />
+        <StatCard icon={GraduationCap} tone="info" label="Sinh viên" value={studentCount} active={roleFilter === 'STUDENT'} onClick={() => setRoleFilter('STUDENT')} />
+        <StatCard icon={Briefcase} tone="success" label="Giảng viên" value={instructorCount} active={roleFilter === 'INSTRUCTOR'} onClick={() => setRoleFilter('INSTRUCTOR')} />
+        <StatCard icon={Clock} tone="accent" label="Chờ duyệt" value={pendingCount} active={roleFilter === 'PENDING_INSTRUCTOR'} onClick={() => setRoleFilter('PENDING_INSTRUCTOR')} />
       </div>
 
       {/* Main Table Container */}
@@ -585,22 +575,22 @@ export default function AdminDashboardPage() {
         {/* Table Content */}
         {loading ? (
           <div className="p-12 text-center text-slate-500 text-xs font-medium">
-            Đang nạp danh sách tài khoản...
+            Đang tải…
           </div>
         ) : filteredUsers.length === 0 ? (
           <div className="py-16 text-center text-slate-500 text-xs">
-            Không tìm thấy tài khoản người dùng nào phù hợp.
+            Không có tài khoản phù hợp.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-bold text-xs">
                 <tr>
-                  <th className="py-3.5 px-4 sm:px-6">Người Dùng / Mã Định Danh</th>
-                  <th className="py-3.5 px-4">Vai Trò</th>
-                  <th className="py-3.5 px-4">Trạng Thái First Login</th>
-                  <th className="py-3.5 px-4">Tài Khoản</th>
-                  <th className="py-3.5 px-4 sm:px-6 text-right">Hành Động</th>
+                  <th className="py-3.5 px-4 sm:px-6">Người dùng</th>
+                  <th className="py-3.5 px-4">Vai trò</th>
+                  <th className="py-3.5 px-4">Kích hoạt</th>
+                  <th className="py-3.5 px-4">Trạng thái</th>
+                  <th className="py-3.5 px-4 sm:px-6 text-right"><span className="sr-only">Thao tác</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -629,11 +619,6 @@ export default function AdminDashboardPage() {
                           <div>
                             <div className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
                               {u.full_name}
-                              {u.is_locked && (
-                                <span className="text-xs text-red-600 font-semibold bg-red-100 px-1.5 py-0.5 rounded border border-red-200">
-                                  Bị Khóa
-                                </span>
-                              )}
                             </div>
 
                             <div className="flex items-center gap-2 mt-0.5 text-xs">
@@ -679,20 +664,20 @@ export default function AdminDashboardPage() {
                         {isStudent ? (
                           u.must_change_password || !u.first_login_completed ? (
                             <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
-                              <KeyRound className="w-3 h-3 text-amber-600" /> Chưa kích hoạt (Cần đổi MK)
+                              <KeyRound className="w-3 h-3 text-amber-600" /> Chưa đổi MK
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Đã Kích Hoạt
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Đã kích hoạt
                             </span>
                           )
                         ) : isPending ? (
                           <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
-                            <Clock className="w-3 h-3 text-amber-600" /> Chờ Admin Duyệt
+                            <Clock className="w-3 h-3 text-amber-600" /> Chờ duyệt
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Bình Thường
+                            <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Đã kích hoạt
                           </span>
                         )}
                       </td>
@@ -701,11 +686,11 @@ export default function AdminDashboardPage() {
                       <td className="py-3.5 px-4">
                         {u.is_locked ? (
                           <span className="inline-flex items-center gap-1 text-xs font-bold text-red-700 bg-red-100/90 px-2.5 py-1 rounded-full border border-red-200">
-                            <Lock className="w-3 h-3 text-red-600" /> Bị Khóa
+                            <Lock className="w-3 h-3 text-red-600" /> Bị khóa
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Hoạt Động
+                            <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Hoạt động
                           </span>
                         )}
                       </td>
@@ -720,7 +705,7 @@ export default function AdminDashboardPage() {
                               title="Cấp mật khẩu tạm mới"
                               className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold rounded-lg text-xs flex items-center gap-1 transition-ui"
                             >
-                              <KeyRound className="w-3 h-3 text-amber-600" /> Reset Pass
+                              <KeyRound className="w-3 h-3 text-amber-600" /> Reset MK
                             </button>
                           )}
 
@@ -811,7 +796,7 @@ export default function AdminDashboardPage() {
                 <GraduationCap className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-slate-900">Thêm Học Viên Mới</h3>
+                <h3 className="text-lg font-bold text-slate-900">Thêm sinh viên</h3>
               </div>
             </div>
 
@@ -824,29 +809,26 @@ export default function AdminDashboardPage() {
             <form onSubmit={handleCreateStudentSubmit} className="space-y-4">
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-bold text-slate-700">Mã Số Học Viên (Student ID)</label>
+                  <label className="block text-xs font-bold text-slate-700">Mã sinh viên</label>
                   <button
                     type="button"
                     onClick={handleAutoGenerateStudentCode}
                     className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 hover:underline cursor-pointer"
                   >
-                    <Sparkles className="w-3 h-3 text-blue-500" /> Tự động tạo mã
+                    <Sparkles className="w-3 h-3 text-blue-500" /> Tự tạo mã
                   </button>
                 </div>
                 <input
                   type="text"
                   value={studentCode}
                   onChange={(e) => setStudentCode(e.target.value)}
-                  placeholder="Để trống để hệ thống tự cấp mã (VD: 26xxxxxx)"
+                  placeholder="Trống = tự cấp (26xxxxxx)"
                   className="w-full px-3.5 py-2.5 text-xs sm:text-sm font-mono rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                 />
-                <p className="text-xs text-slate-500 mt-1">
-                  8 chữ số, bắt đầu bằng 2 số cuối của năm (VD: 26xxxxxx).
-                </p>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Họ và Tên Học Viên *</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Họ tên *</label>
                 <input
                   type="text"
                   required
@@ -858,7 +840,7 @@ export default function AdminDashboardPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Địa Chỉ Email (Tùy chọn)</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Email</label>
                 <input
                   type="email"
                   value={studentEmail}
@@ -906,7 +888,7 @@ export default function AdminDashboardPage() {
                   disabled={createStudentLoading}
                   className="flex-1 py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-md shadow-blue-500/20 transition-ui disabled:opacity-60"
                 >
-                  {createStudentLoading ? 'Đang tạo...' : 'Tạo Tài Khoản Sinh Viên'}
+                  {createStudentLoading ? 'Đang tạo…' : 'Tạo'}
                 </button>
               </div>
             </form>
@@ -930,8 +912,8 @@ export default function AdminDashboardPage() {
                 <FileSpreadsheet className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-slate-900">Import Danh Sách Học Viên Hàng Loạt</h3>
-                <p className="text-xs text-slate-500">Dán danh sách định dạng: <code>Mã SV, Họ Tên, Email (tùy chọn)</code></p>
+                <h3 className="text-lg font-bold text-slate-900">Import sinh viên</h3>
+                <p className="text-xs text-slate-500">Mỗi dòng: <code>Mã SV, Họ tên, Email</code></p>
               </div>
             </div>
 
@@ -957,9 +939,7 @@ export default function AdminDashboardPage() {
 
             <form onSubmit={handleImportStudentsSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Danh Sách Sinh Viên (mỗi dòng 1 sinh viên)
-                </label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Danh sách</label>
                 <textarea
                   rows={7}
                   required
@@ -969,8 +949,6 @@ export default function AdminDashboardPage() {
                   className="w-full p-3 font-mono text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 text-slate-800"
                 />
               </div>
-
-              <p className="text-xs text-slate-500">Mật khẩu tạm của từng sinh viên hiện sau khi import.</p>
 
               <div className="flex gap-2 pt-2">
                 <button
@@ -985,7 +963,7 @@ export default function AdminDashboardPage() {
                   disabled={importLoading}
                   className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-md shadow-emerald-500/20 transition-ui disabled:opacity-60"
                 >
-                  {importLoading ? 'Đang xử lý import...' : 'Thực Hiện Import'}
+                  {importLoading ? 'Đang import…' : 'Import'}
                 </button>
               </div>
             </form>
@@ -1009,8 +987,7 @@ export default function AdminDashboardPage() {
                 <UserPlus className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-slate-900">Tạo Tài Khoản Mới</h3>
-                <p className="text-xs text-slate-500">Khởi tạo tài khoản Giảng viên hoặc Quản trị viên</p>
+                <h3 className="text-lg font-bold text-slate-900">Tạo tài khoản</h3>
               </div>
             </div>
 

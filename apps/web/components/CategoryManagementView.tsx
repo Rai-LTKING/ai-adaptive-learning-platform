@@ -14,7 +14,6 @@ import {
   RefreshCw,
   X,
   Layers,
-  Sparkles,
   ExternalLink
 } from 'lucide-react';
 import { useEscapeClose } from './ui/Overlay';
@@ -222,35 +221,25 @@ export default function CategoryManagementView() {
       )}
 
       {/* KPI Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 gap-4">
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-slate-500">Tổng Số Danh Mục</p>
+            <p className="text-xs font-bold text-slate-500">Danh mục</p>
             <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
               <FolderTree className="w-4 h-4" />
             </div>
           </div>
           <div className="text-3xl font-bold text-slate-900 mt-2">{categories.length}</div>
-          <p className="text-xs text-slate-500 mt-1">Danh mục chuyên ngành chuẩn hóa</p>
         </div>
 
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-slate-500">Khóa Học Đã Phân Loại</p>
+            <p className="text-xs font-bold text-slate-500">Khóa học đã phân loại</p>
             <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
               <BookOpen className="w-4 h-4" />
             </div>
           </div>
           <div className="text-3xl font-bold text-slate-900 mt-2">{totalCourses}</div>
-          <p className="text-xs text-slate-500 mt-1">Gắn kết chặt chẽ trong hệ thống</p>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-gradient-to-br from-purple-900 to-indigo-900 text-white shadow-md">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-purple-200">Chuẩn Hóa Đào Tạo</p>
-            <Sparkles className="w-4 h-4 text-amber-400" />
-          </div>
-          <p className="text-xs text-purple-200 mt-1">Giảng viên chỉ việc chọn khi tạo môn</p>
         </div>
       </div>
 
@@ -282,7 +271,7 @@ export default function CategoryManagementView() {
             className="inline-flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/20 transition-ui"
           >
             <Plus className="w-4 h-4" />
-            + Thêm Danh Mục Mới
+            Thêm danh mục
           </button>
         </div>
       </div>
@@ -291,13 +280,13 @@ export default function CategoryManagementView() {
       {loading ? (
         <div className="p-12 text-center bg-white rounded-2xl border border-slate-200">
           <div className="animate-spin rounded-full h-8 w-8 border-4 border-purple-600 border-t-transparent mx-auto mb-3" />
-          <p className="text-xs text-slate-500 font-bold">Đang tải danh sách danh mục...</p>
+          <p className="text-xs text-slate-500 font-bold">Đang tải…</p>
         </div>
       ) : filteredCategories.length === 0 ? (
         <div className="p-12 text-center bg-white rounded-2xl border border-slate-200">
           <FolderTree className="w-10 h-10 text-slate-300 mx-auto mb-3" />
           <h3 className="text-sm font-bold text-slate-700">Không tìm thấy danh mục nào</h3>
-          <p className="text-xs text-slate-500 mt-1">Thử thay đổi từ khóa tìm kiếm hoặc bấm nút "+ Thêm Danh Mục Mới".</p>
+          <p className="text-xs text-slate-500 mt-1">Thử từ khóa khác.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
