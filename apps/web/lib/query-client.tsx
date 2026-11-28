@@ -22,15 +22,26 @@ function createQueryClient() {
   return client;
 }
 
-/** Bộ nhớ đệm dữ liệu dùng chung cho các trang; đổi / đăng xuất tài khoản thì xóa sạch để không lộ dữ liệu người trước. */
+/**
+ * Bộ nhớ đệm dữ liệu dùng chung cho các trang.
+ * - Đổi sang tài khoản khác hoặc đăng xuất: xóa sạch để không lộ dữ liệu người trước.
+ * - Khách vừa đăng nhập / phiên vừa khôi phục (null → user): cache chỉ có dữ liệu công khai, nên chỉ đánh dấu cũ.
+ *   `clear()` ở đây sẽ hủy các request đang chạy (CancelledError) và làm trang đang tải báo "không tìm thấy".
+ */
 export function QueryProvider({ children }: { children: React.ReactNode }) {
   const [client] = useState(createQueryClient);
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const previous = useRef(userId);
   useEffect(() => {
-    if (previous.current !== userId) client.clear();
+    const before = previous.current;
     previous.current = userId;
+    if (before === userId) return;
+    if (before === null) {
+      void client.invalidateQueries(undefined, { cancelRefetch: false });
+    } else {
+      client.clear();
+    }
   }, [client, userId]);
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }

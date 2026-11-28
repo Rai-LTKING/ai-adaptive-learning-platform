@@ -10,7 +10,7 @@ import { useAuth } from '../../../lib/auth-context';
 import { trackClientEvent } from '../../../lib/learning-tracker';
 import { useModal } from '../../../lib/modal-context';
 import { fetchApi } from '../../../lib/api';
-import { useQueryClient } from '@tanstack/react-query';
+import { isCancelledError, useQueryClient } from '@tanstack/react-query';
 import { courseQuery, enrollStatusQuery, qk } from '../../../lib/queries';
 import { notify } from '../../../lib/notify';
 import { preloadWhenIdle } from '../../../lib/idle-preload';
@@ -164,7 +164,7 @@ export default function CourseDetailPage() {
    * Tải khóa học. Lần mở trang: nếu đã có trong cache (vừa xem, hoặc tải trước khi rê chuột vào thẻ) thì hiện ngay,
    * rồi luôn lấy bản mới ở nền. Gọi lại sau khi sửa/xóa nội dung để thấy thay đổi.
    */
-  const fetchCourse = async () => {
+  const fetchCourse = async (attempt = 0): Promise<void> => {
     try {
       const cachedCourse = queryClient.getQueryData(qk.course(courseId));
       if (cachedCourse) {
@@ -178,10 +178,12 @@ export default function CourseDetailPage() {
       loadAssignments();
       await applyCourse(res, enrollCheck, true);
     } catch (err) {
+      // Request bị hủy (bộ nhớ đệm vừa được làm mới khi phiên đăng nhập khôi phục) không có nghĩa là khóa học không tồn tại:
+      // tải lại thay vì để trang rơi vào "Không tìm thấy khóa học này".
+      if (isCancelledError(err) && attempt < 2) return fetchCourse(attempt + 1);
       console.error(err);
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   };
 
   useEffect(() => {
@@ -425,7 +427,21 @@ export default function CourseDetailPage() {
   }
 
   if (!course) {
-    return <div className="text-center py-24 text-slate-500 font-bold">Không tìm thấy khóa học này.</div>;
+    return (
+      <div className="text-center py-24 space-y-4">
+        <p className="text-slate-500 font-bold">Không tìm thấy khóa học này.</p>
+        <button
+          type="button"
+          onClick={() => {
+            setLoading(true);
+            void fetchCourse();
+          }}
+          className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          Thử lại
+        </button>
+      </div>
+    );
   }
 
   const counts = {
