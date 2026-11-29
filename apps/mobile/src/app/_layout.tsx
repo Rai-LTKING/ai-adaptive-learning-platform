@@ -9,6 +9,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { SessionNoticeSheet } from '@/components/auth/SessionNoticeSheet';
 import { RealtimeBridge } from '@/components/collab/RealtimeBridge';
+import { HeadsUp } from '@/components/notify/HeadsUp';
 import { useSessionWatch } from '@/hooks/useSession';
 import { homeHref } from '@/lib/roles';
 import { AppProviders } from '@/providers/AppProviders';
@@ -47,6 +48,7 @@ function RootNavigator() {
         <Stack.Screen name="practice/[sessionId]" options={{ animation: 'fade' }} />
         <Stack.Screen name="dev/gallery" />
       </Stack>
+      <HeadsUp />
       <RealtimeBridge />
       <SessionNoticeSheet />
     </>
