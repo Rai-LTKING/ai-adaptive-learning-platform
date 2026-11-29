@@ -26,6 +26,10 @@ export default function QuizOverviewScreen() {
   const active = quiz?.my_attempts.find((a) => a.status === 'IN_PROGRESS');
   const availability = quiz?.availability;
   const attemptsLeft = quiz && quiz.max_attempts > 0 ? Math.max(0, quiz.max_attempts - quiz.my_attempts_count) : null;
+  // Đã nộp bài và không thể làm thêm (hết hạn / hết lượt): báo "Đã hoàn thành" thay vì "quá hạn", ẩn quy chế làm bài.
+  const submittedAttempts = quiz?.my_attempts.filter((a) => a.status !== 'IN_PROGRESS') ?? [];
+  const bestScore = submittedAttempts.reduce<number | null>((best, a) => (a.score != null && (best == null || a.score > best) ? a.score : best), null);
+  const finished = submittedAttempts.length > 0 && !active && !availability?.canStart;
   const draftCount = active ? Object.keys(drafts[active.id]?.answers ?? {}).length : 0;
 
   return (
@@ -70,7 +74,9 @@ export default function QuizOverviewScreen() {
           <View className="gap-4 px-4 pt-2">
             <View className="gap-2">
               <AppText variant="display">{q.title}</AppText>
-              {q.due_date ? (
+              {finished ? (
+                <Badge label={bestScore != null ? `Đã hoàn thành · ${formatScore(bestScore)}/10 điểm` : 'Đã hoàn thành'} tone="success" icon={AlarmClock} />
+              ) : q.due_date ? (
                 <Badge label={`Hạn: ${formatDateTime(q.due_date)} · ${dueLabel(q.due_date)}`} tone={dueUrgency(q.due_date) === 'later' ? 'neutral' : 'danger'} icon={AlarmClock} />
               ) : null}
             </View>
@@ -99,6 +105,7 @@ export default function QuizOverviewScreen() {
               </AppCard>
             </View>
 
+            {finished ? null : (
             <AppCard className="gap-2">
               <AppText variant="h2">Quy chế làm bài</AppText>
               <AppText variant="body" tone="fg2">
@@ -117,6 +124,7 @@ export default function QuizOverviewScreen() {
                 </AppText>
               </View>
             </AppCard>
+            )}
 
             {active ? (
               <AppCard className="gap-1 border-primary bg-primary-soft">
