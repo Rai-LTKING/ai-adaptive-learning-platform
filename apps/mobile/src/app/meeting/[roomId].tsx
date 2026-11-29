@@ -6,7 +6,7 @@ import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton, AppText, EmptyState, Header, IconButton, OfflineBanner } from '@/components/ui';
 import { lmsApi } from '@/lib/api/client';
-import { jitsiUrl, sanitizeRoomCode } from '@/lib/chat';
+import { isMeetingEndUrl, jitsiUrl, sanitizeRoomCode } from '@/lib/chat';
 import { useAuth } from '@/stores/auth';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -109,6 +109,11 @@ export default function MeetingScreen() {
             onShouldStartLoadWithRequest={(request) => {
               // Chặn chuyển sang app Jitsi/Play Store: giữ người dùng trong phòng họp web.
               if (/^(intent|market|org\.jitsi):/i.test(request.url)) return false;
+              // Đã cúp máy trong Jitsi: quay về màn trước thay vì hiện trang quảng cáo của Jitsi.
+              if (isMeetingEndUrl(request.url)) {
+                leave();
+                return false;
+              }
               return true;
             }}
           />

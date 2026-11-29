@@ -205,6 +205,23 @@ export function jitsiUrl(room: string, displayName?: string): string {
   return `https://meet.jit.si/${sanitizeRoomCode(room)}?lang=vi#${params.join('&')}`;
 }
 
+/**
+ * Bấm nút cúp máy của Jitsi thì trang chuyển sang trang "đã rời" (`/static/close*.html`, quảng cáo jitsi.org) hoặc trang
+ * chủ meet.jit.si. Trong app đó là lúc quay về màn trước thay vì để người dùng kẹt ở trang quảng cáo.
+ */
+export function isMeetingEndUrl(url: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (host === 'jitsi.org' || host.endsWith('.jitsi.org') || host === '8x8.vc' || host.endsWith('.8x8.vc')) return true;
+  if (host !== 'meet.jit.si') return false;
+  return parsed.pathname === '/' || parsed.pathname.startsWith('/static/close');
+}
+
 /** Mã phòng mới cho nhóm chưa có phòng họp. */
 export function newRoomCode(seed: string): string {
   return sanitizeRoomCode(`smartlms-${seed.slice(0, 8)}-${Math.random().toString(36).slice(2, 8)}`);

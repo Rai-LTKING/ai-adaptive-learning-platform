@@ -7,6 +7,7 @@ import {
   conversationSearch,
   groupTasks,
   isUnread,
+  isMeetingEndUrl,
   jitsiUrl,
   mergeMessage,
   messageInTarget,
@@ -155,6 +156,15 @@ describe('meetings', () => {
     expect(url).toContain('config.prejoinConfig.enabled=false');
     expect(url).toContain(`config.defaultLanguage=${encodeURIComponent('"vi"')}`);
     expect(url).toContain(`userInfo.displayName=${encodeURIComponent('"Trần Minh Khoa"')}`);
+  });
+
+  it('treats Jitsi hang-up pages as leaving the meeting, but not the room itself', () => {
+    expect(isMeetingEndUrl('https://meet.jit.si/static/close3.html')).toBe(true);
+    expect(isMeetingEndUrl('https://jitsi.org/jitsi-meet/')).toBe(true);
+    expect(isMeetingEndUrl('https://meet.jit.si/')).toBe(true);
+    expect(isMeetingEndUrl(jitsiUrl('LMS-428f11-9054', 'GV'))).toBe(false);
+    expect(isMeetingEndUrl('https://github.com/login')).toBe(false);
+    expect(isMeetingEndUrl('not a url')).toBe(false);
   });
 
   it('opens meeting links from notifications inside the app', () => {
