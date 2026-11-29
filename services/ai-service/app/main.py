@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from fastapi.exceptions import HTTPException, RequestValidationError
 from sqlalchemy import text
 
-from . import db, events, realtime
+from . import db, events, json_time, realtime
 from .config import get_settings
 from .errors import validation_message
 from .security import SecurityHeadersMiddleware, cors_options
@@ -33,6 +33,7 @@ from .routes import adaptive, admin, flashcards, generate, internal, practice, r
 from .system_settings import load_llm_config
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
+json_time.install()
 log = logging.getLogger("ai-service")
 # Thư viện HTTP (Qdrant, HuggingFace, OpenAI) log mọi request ở mức INFO: chỉ giữ cảnh báo.
 for noisy in ("httpx", "httpcore", "huggingface_hub"):

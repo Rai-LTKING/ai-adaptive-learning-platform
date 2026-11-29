@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -89,6 +90,28 @@ async def list_conversations(user_id: str, course_id: str) -> list[dict]:
             {"u": user_id, "c": course_id},
         )).mappings().all()
     return [dict(row) for row in rows]
+
+
+# Câu hỏi "về chính bài đang học" (chip gợi ý trên app: "Cho mình một ví dụ minh họa", "Tóm tắt nội dung trong 5 ý"...)
+# không có từ khóa chủ đề nên truy xuất không tìm ra nguồn; ghép tên bài vào câu truy xuất cho những câu dạng này.
+_LESSON_SCOPED = re.compile(
+    r"bài (này|học này|đang học)|tóm tắt|ý chính|khái niệm (chính|quan trọng)|ví dụ|minh họa|lỗi thường gặp|"
+    r"nội dung (chính|bài)|giải thích (lại|giúp)|ôn tập|trọng tâm",
+    re.IGNORECASE,
+)
+
+
+def lesson_scoped_query(query: str, lesson_title: str | None) -> str:
+    if not lesson_title or lesson_title.lower() in query.lower() or not _LESSON_SCOPED.search(query):
+        return query
+    return f'{query} (bài "{lesson_title}")'
+
+
+async def lesson_title(lesson_id: str | None) -> str | None:
+    if not lesson_id:
+        return None
+    async with connect() as conn:
+        return (await conn.execute(text("SELECT title FROM lessons WHERE id = :l"), {"l": lesson_id})).scalar()
 
 
 async def lesson_in_course(lesson_id: str, course_id: str) -> bool:
@@ -307,7 +330,7 @@ async def run_turn(ctx: TurnContext, stream: TurnStream) -> None:
     try:
         mark = time.perf_counter()
         stream.emit("status", {"stage": "searching"})
-        query = await _condense(ctx.question, ctx.history)
+        query = lesson_scoped_query(await _condense(ctx.question, ctx.history), await lesson_title(ctx.lesson_id))
         timings["condense"] = _ms(mark)
         mark = time.perf_counter()
         # Giảng viên được xem lời giải đầy đủ; sinh viên: so khớp đề bài tập song song với truy xuất.
