@@ -42,7 +42,7 @@ describe('Expo Router app (mock mode)', () => {
     await visit('/chat/cv-vy', 'Nhớ thêm tài liệu Postman nữa nha');
     await visit('/workspace/w-1', 'Mình nhận phần giao diện đăng nhập');
     await visit('/grades', 'Bảng điểm');
-    await visit('/analytics', 'Theo khóa học');
+    await visit('/learning-analytics', 'Theo khóa học');
     await visit('/flashcards?courseId=c-web', 'Ôn thẻ ghi nhớ');
     await visit('/account/password', 'Mật khẩu hiện tại');
   });

@@ -16,6 +16,8 @@ const LEVEL: Record<EngagementLevel, { label: string; tone: 'success' | 'warning
   LOW: { label: 'Cần cố gắng', tone: 'danger' },
 };
 
+// Route riêng "/learning-analytics": "/analytics" trùng URL với tab Phân tích của giảng viên ((instructor)/(tabs)/analytics),
+// sinh viên bị điều hướng vào khu vực giảng viên rồi bị đẩy ra liên tục -> màn hình chớp mà không hiện gì.
 /** Phân tích học tập cá nhân trên mọi khóa — chỉ hiển thị chỉ số tích cực, không có xác suất rủi ro. */
 export default function MyAnalyticsScreen() {
   const router = useRouter();

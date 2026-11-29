@@ -127,7 +127,7 @@ export default function StudentHome() {
                 </View>
                 <View className="flex-row gap-3">
                   <StatTile label="Hoàn thành" value={completedCount} icon={CheckCircle2} tone="success" />
-                  <StatTile label="Tiến độ TB" value={`${avgProgress}%`} icon={TrendingUp} tone="primary" onPress={() => router.push('/analytics')} />
+                  <StatTile label="Tiến độ TB" value={`${avgProgress}%`} icon={TrendingUp} tone="primary" onPress={() => router.push('/learning-analytics')} />
                 </View>
               </View>
 

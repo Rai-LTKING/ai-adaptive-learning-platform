@@ -16,7 +16,7 @@ export default function StudentProfile() {
           <AppCard padded={false}>
             <ListItem icon={GraduationCap} title="Bảng điểm" subtitle="Điểm tất cả khóa học, xếp loại" onPress={() => router.push('/grades')} chevron />
             <Divider inset={68} />
-            <ListItem icon={BarChart3} iconTone="violet" title="Phân tích học tập" subtitle="Gắn kết, thời gian học, tiến độ" onPress={() => router.push('/analytics')} chevron />
+            <ListItem icon={BarChart3} iconTone="violet" title="Phân tích học tập" subtitle="Gắn kết, thời gian học, tiến độ" onPress={() => router.push('/learning-analytics')} chevron />
             <Divider inset={68} />
             <ListItem icon={Layers} iconTone="success" title="Ôn thẻ ghi nhớ" subtitle="Lặp lại ngắt quãng theo SM-2" onPress={() => router.push('/flashcards')} chevron />
           </AppCard>
