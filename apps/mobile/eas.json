@@ -14,7 +14,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_USE_MOCK": "0"
+        "EXPO_PUBLIC_USE_MOCK": "0",
+        "EXPO_PUBLIC_GATEWAY_URL": "https://api-gateway-production-71a2d611.up.railway.app"
       }
     },
     "production": {
@@ -22,7 +23,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_USE_MOCK": "0"
+        "EXPO_PUBLIC_USE_MOCK": "0",
+        "EXPO_PUBLIC_GATEWAY_URL": "https://api-gateway-production-71a2d611.up.railway.app"
       }
     }
   }
