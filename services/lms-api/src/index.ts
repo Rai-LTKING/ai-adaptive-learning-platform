@@ -1,6 +1,7 @@
 import { createApp } from './app';
 import { verifySmtpConnection } from './services/mail.service';
 import { initRedis } from './services/redis.service';
+import { startDeadlineReminders } from './modules/notification/deadline-reminders';
 
 const app = createApp();
 const PORT = process.env.PORT || 4000;
@@ -15,4 +16,5 @@ app.listen(PORT, async () => {
 
   await verifySmtpConnection();
   initRedis();
+  startDeadlineReminders();
 });
