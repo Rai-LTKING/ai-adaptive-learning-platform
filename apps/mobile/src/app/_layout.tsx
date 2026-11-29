@@ -10,12 +10,15 @@ import { useEffect } from 'react';
 import { SessionNoticeSheet } from '@/components/auth/SessionNoticeSheet';
 import { RealtimeBridge } from '@/components/collab/RealtimeBridge';
 import { HeadsUp } from '@/components/notify/HeadsUp';
+import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { useSessionWatch } from '@/hooks/useSession';
+import { configurePushPresentation } from '@/lib/push';
 import { homeHref } from '@/lib/roles';
 import { AppProviders } from '@/providers/AppProviders';
 import { useAuth } from '@/stores/auth';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+configurePushPresentation();
 
 function RootNavigator() {
   const status = useAuth((state) => state.status);
@@ -26,6 +29,7 @@ function RootNavigator() {
   // đăng xuất nó lại rơi vào nhóm vừa bị khóa rồi bị đẩy ra tiếp: màn hình chớp liên tục, không tới được /login.
   const fallback = signedIn && role ? homeHref(role) : '/login';
   useSessionWatch();
+  usePushNotifications();
 
   return (
     <>

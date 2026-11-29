@@ -64,6 +64,14 @@
           "photosPermission": "Cho phép Smart LMS chọn ảnh để nộp bài và đổi ảnh đại diện.",
           "cameraPermission": "Cho phép Smart LMS chụp ảnh bài làm."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#4F46E5",
+          "defaultChannel": "default"
+        }
       ]
     ],
     "experiments": {

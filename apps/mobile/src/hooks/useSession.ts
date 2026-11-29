@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 import { AppState } from 'react-native';
 import { saveBiometricCredential, clearBiometricCredential } from '@/lib/biometric';
+import { unregisterPush } from '@/lib/push';
 import { homeHref } from '@/lib/roles';
 import { authService } from '@/services/auth';
 import { useAuth } from '@/stores/auth';
@@ -57,12 +58,16 @@ export function useCompleteSignIn() {
   );
 }
 
-/** Đăng xuất chủ động. Xóa cache truy vấn, giữ thông tin sinh trắc học nếu người dùng bật; `<Stack.Protected>` tự chuyển về `/login`. */
+/**
+ * Đăng xuất chủ động. Hủy nhận thông báo đẩy (khi còn phiên), xóa cache truy vấn, giữ thông tin sinh trắc học nếu
+ * người dùng bật; `<Stack.Protected>` tự chuyển về `/login`.
+ */
 export function useSignOut() {
   const queryClient = useQueryClient();
   const signOut = useAuth((state) => state.signOut);
   const biometricEnabled = usePrefs((state) => state.biometricEnabled);
   return useCallback(async () => {
+    await unregisterPush();
     if (!biometricEnabled) await clearBiometricCredential();
     await queryClient.cancelQueries();
     queryClient.clear();
