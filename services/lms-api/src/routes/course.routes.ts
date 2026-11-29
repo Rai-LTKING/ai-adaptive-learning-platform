@@ -22,6 +22,7 @@ import { publishToUser } from '../services/realtime-bridge.service';
 import { sendServerError } from '../middlewares/server-error';
 import { clampWeight } from '../modules/gradebook/assessment-link';
 import { COURSE_DATES_MESSAGE, courseDatesInvalid } from '../modules/course/course-dates';
+import { matchesSearch } from '../modules/course/search-text';
 import { courseCodePrefix, nextCourseCode } from '../modules/course/course-code';
 
 const router = Router();
@@ -71,13 +72,8 @@ router.get('/', optionalAuth, async (req: AuthenticatedRequest, res) => {
       whereClause.level = level as CourseLevel;
     }
 
-    if (search) {
-      whereClause.OR = [
-        { title: { contains: String(search), mode: 'insensitive' } },
-        { description: { contains: String(search), mode: 'insensitive' } },
-        { course_code: { contains: String(search), mode: 'insensitive' } }
-      ];
-    }
+    // Tìm theo từ khóa làm ở dưới (không phân biệt dấu): ILIKE của Postgres phân biệt dấu nên "mang" không ra "Mạng".
+    const searchText = typeof search === 'string' ? search : '';
 
     // Danh mục công khai (giống nhau với mọi người xem) được cache; danh sách nháp / riêng tư của giảng viên, admin thì không.
     const isPublicScope = whereClause.status === CourseStatus.PUBLISHED && whereClause.is_private === false;
@@ -96,7 +92,7 @@ router.get('/', optionalAuth, async (req: AuthenticatedRequest, res) => {
           }
         },
         orderBy: { created_at: 'desc' }
-      });
+      }).then((rows) => rows.filter((course) => matchesSearch([course.title, course.description, course.course_code], searchText)));
     const courses = isPublicScope ? await cached(catalogListKey(await catalogVersion(), req.query), CATALOG_TTL_SECONDS, load) : await load();
 
     return res.json({ success: true, data: { courses } });
