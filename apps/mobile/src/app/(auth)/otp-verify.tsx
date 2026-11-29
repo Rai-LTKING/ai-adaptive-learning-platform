@@ -1,6 +1,6 @@
-import { Redirect } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { MailCheck } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppButton, AppText, OtpInput, Screen, StickyFooter, useToast } from '@/components/ui';
 import { useCountdown } from '@/hooks/useCountdown';
@@ -13,6 +13,7 @@ import { useRegistration } from '@/stores/registration';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function OtpVerifyScreen() {
+  const router = useRouter();
   const draft = useRegistration((state) => state.draft);
   const setDraft = useRegistration((state) => state.setDraft);
   const completeSignIn = useCompleteSignIn();
@@ -23,8 +24,16 @@ export default function OtpVerifyScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
+  const redirected = useRef(false);
 
-  if (!draft) return <Redirect href="/register" />;
+  useEffect(() => {
+    if (!draft && !redirected.current) {
+      redirected.current = true;
+      router.replace('/register');
+    }
+  }, [draft, router]);
+
+  if (!draft) return null;
 
   const verify = async (code = otp) => {
     const invalid = validateOtp(code);

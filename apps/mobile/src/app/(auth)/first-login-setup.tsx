@@ -1,6 +1,6 @@
-import { Redirect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { Mail, ShieldCheck } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { PasswordChecklist } from '@/components/auth/PasswordChecklist';
 import { AppButton, AppInput, AppText, OtpInput, Screen, StickyFooter, useToast } from '@/components/ui';
@@ -32,8 +32,16 @@ export default function FirstLoginSetupScreen() {
   const [otp, setOtp] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const redirected = useRef(false);
 
-  if (!firstLogin) return <Redirect href="/login" />;
+  useEffect(() => {
+    if (!firstLogin && !redirected.current) {
+      redirected.current = true;
+      router.replace('/login');
+    }
+  }, [firstLogin, router]);
+
+  if (!firstLogin) return null;
   const { tempToken, user, currentPassword } = firstLogin;
 
   const run = async (task: () => Promise<void>) => {

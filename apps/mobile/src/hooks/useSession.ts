@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 import { AppState } from 'react-native';
@@ -56,14 +57,15 @@ export function useCompleteSignIn() {
   );
 }
 
-/** Đăng xuất chủ động. Giữ thông tin sinh trắc học nếu người dùng bật (để lần sau mở bằng vân tay). */
+/** Đăng xuất chủ động. Xóa cache truy vấn, giữ thông tin sinh trắc học nếu người dùng bật; `<Stack.Protected>` tự chuyển về `/login`. */
 export function useSignOut() {
-  const router = useRouter();
+  const queryClient = useQueryClient();
   const signOut = useAuth((state) => state.signOut);
   const biometricEnabled = usePrefs((state) => state.biometricEnabled);
   return useCallback(async () => {
     if (!biometricEnabled) await clearBiometricCredential();
+    await queryClient.cancelQueries();
+    queryClient.clear();
     await signOut();
-    router.replace('/login');
-  }, [router, signOut, biometricEnabled]);
+  }, [queryClient, signOut, biometricEnabled]);
 }
