@@ -62,6 +62,7 @@ async function getWorkspaceManagerContext(workspaceId: string, userId: string, u
     where: { id: workspaceId },
     select: {
       id: true,
+      name: true,
       created_by: true,
       workspace_type: true,
       parent_workspace_id: true,
@@ -1164,7 +1165,7 @@ router.post('/:id/members/:targetUserId/approve', async (req: AuthenticatedReque
     await createNotification(getIO(req), {
       userId: targetUserId,
       title: 'Yêu cầu tham gia nhóm đã được duyệt! 🎉',
-      message: `Bạn đã được chấp nhận vào nhóm "${(workspace as any)?.name || ''}". Hãy bắt đầu tham gia thảo luận!`,
+      message: `Bạn đã được chấp nhận vào nhóm "${workspace?.name || 'học tập'}". Hãy bắt đầu tham gia thảo luận!`,
       type: 'WORKSPACE_MEMBER_APPROVED',
       linkUrl: `/workspaces/${id}`,
     });
