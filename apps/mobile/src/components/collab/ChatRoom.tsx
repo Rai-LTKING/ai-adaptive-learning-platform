@@ -3,7 +3,8 @@ import { cdnImage } from '@/lib/cdn-image';
 import { useRouter } from 'expo-router';
 import { AlertCircle, Camera, Clock, CornerUpLeft, FileText, Images, MessagesSquare, Paperclip, Pin, PinOff, Plus, Send, Trash2, Undo2, X } from 'lucide-react-native';
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
+import { FlatList, Platform, Pressable, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { AppText, Avatar, BottomSheet, Divider, EmptyState, ErrorState, ListItem, SkeletonList, useToast } from '@/components/ui';
 import { useChatRoom } from '@/hooks/useChatRoom';
 import { errorMessage } from '@/lib/api/errors';
@@ -216,7 +217,7 @@ export function ChatRoom({ target, readOnly, readOnlyHint }: ChatRoomProps) {
   );
 
   return (
-    <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+    <KeyboardAvoidingView className="flex-1" behavior="padding" keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
       {pinned ? (
         <View className="flex-row items-center gap-2 border-b border-border bg-warning-soft px-4 py-2" accessibilityRole="summary">
           <Pin size={14} color={colors.warning} />

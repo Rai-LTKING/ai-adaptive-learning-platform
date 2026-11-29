@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import { KeyRound, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { PasswordChecklist } from '@/components/auth/PasswordChecklist';
 import { AppButton, AppCard, AppInput, AppText, Screen, StickyFooter, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
@@ -47,7 +48,7 @@ export default function ChangePasswordScreen() {
   };
 
   return (
-    <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView className="flex-1" behavior="padding">
       <Screen
         back
         title="Đổi mật khẩu"

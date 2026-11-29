@@ -27,6 +27,8 @@ jest.mock('expo-network', () => ({
   addNetworkStateListener: () => ({ remove: () => undefined }),
 }));
 
+jest.mock('react-native-keyboard-controller', () => require('react-native-keyboard-controller/jest'));
+
 require('react-native-reanimated').setUpTests();
 require('react-native-gesture-handler/jestSetup');
 // Gesture Handler cài binding lên UI runtime của Worklets (không có trong Jest).

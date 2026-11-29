@@ -3,7 +3,8 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronLeft, ChevronRight, FileText, Minus, Plus, Save, UserX } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton, AppCard, AppInput, AppText, Avatar, Badge, Chip, EmptyState, ErrorState, Header, IconButton, OfflineBanner, Select, Skeleton, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
@@ -89,7 +90,7 @@ export default function SpeedGraderScreen() {
   const isImage = current?.file_url ? ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(fileExtension(current.file_url)) : false;
 
   return (
-    <KeyboardAvoidingView className="flex-1 bg-bg" behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ paddingTop: insets.top }}>
+    <KeyboardAvoidingView className="flex-1 bg-bg" behavior="padding" style={{ paddingTop: insets.top }}>
       <Header
         back
         title={data?.assignment.title ?? 'Chấm bài'}

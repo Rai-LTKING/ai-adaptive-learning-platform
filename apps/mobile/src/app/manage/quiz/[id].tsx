@@ -3,7 +3,8 @@ import { ATTEMPT_STATUS_META, type Tone } from '@khoaluanlms/ui-semantics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CheckCircle2, ChevronDown, ChevronUp, FileText, FileQuestion, MonitorX } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { QuestionContent } from '@/components/quiz/QuestionContent';
 import { AppButton, AppCard, AppInput, AppText, Avatar, Badge, EmptyState, QueryView, Screen, SegmentedControl, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
@@ -34,7 +35,7 @@ export default function QuizGradingScreen() {
   const attempts = useMemo(() => partitioned.filter((p) => filter === 'all' || p.parts.needsGrading.length > 0), [partitioned, filter]);
 
   return (
-    <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView className="flex-1" behavior="padding">
       <Screen back title={query.data?.quiz.title ?? 'Bài kiểm tra'} subtitle="Chấm câu tự luận & nộp tệp" scroll={false}>
         <View className="mb-3 border-b border-border px-4 pb-3">
           <SegmentedControl

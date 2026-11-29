@@ -3,7 +3,8 @@ import { createBatcher } from '@/lib/frame-batch';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Bot, FileText, History, Lock, MessageSquarePlus, Send, Sparkles, Square, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Markdown } from '@/components/ai/Markdown';
 import { CourseListCard } from '@/components/course/CourseCards';
@@ -224,7 +225,7 @@ export default function TutorScreen() {
     );
 
   return (
-    <KeyboardAvoidingView className="flex-1 bg-bg" behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ paddingTop: insets.top }}>
+    <KeyboardAvoidingView className="flex-1 bg-bg" behavior="padding" style={{ paddingTop: insets.top }}>
       <Header
         back
         title="Trợ lý học tập AI"

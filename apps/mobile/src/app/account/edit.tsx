@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import { Camera, Images, Mail, Save } from 'lucide-react-native';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { AppButton, AppCard, AppInput, AppText, Avatar, BottomSheet, Divider, ListItem, OtpInput, Screen, Select, StickyFooter, useToast } from '@/components/ui';
 import { useCountdown } from '@/hooks/useCountdown';
 import { errorMessage } from '@/lib/api/errors';
@@ -88,7 +89,7 @@ export default function EditProfileScreen() {
   };
 
   return (
-    <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView className="flex-1" behavior="padding">
       <Screen
         back
         title="Thông tin cá nhân"

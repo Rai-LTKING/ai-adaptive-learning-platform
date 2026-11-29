@@ -2,7 +2,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { AlertCircle, ArrowRight, Fingerprint, GraduationCap, IdCard, Lock, Mail } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeToggle } from '@/components/shell/ThemeToggle';
 import { AppButton, AppInput, AppText, OfflineBanner, PressableFade, SegmentedControl, type TextInputRef } from '@/components/ui';
@@ -108,7 +109,7 @@ export default function LoginScreen() {
         <View className="flex-row justify-end px-2">
           <ThemeToggle />
         </View>
-        <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView className="flex-1" behavior="padding">
           <ScrollView contentContainerClassName="flex-grow justify-center px-4 pb-8 gap-6" keyboardShouldPersistTaps="handled">
                         <Animated.View entering={FadeIn.duration(220)}>
             <View className="items-center gap-3">

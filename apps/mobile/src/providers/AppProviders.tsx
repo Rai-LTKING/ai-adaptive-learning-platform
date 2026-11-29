@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/ui/Toast';
 import { ApiError } from '@/lib/api/errors';
@@ -72,6 +73,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
+        {/* App chạy edge-to-edge: Android không co cửa sổ khi bàn phím hiện, KeyboardAvoidingView của RN không biết bàn phím
+            cao bao nhiêu nên ô nhập bị che. keyboard-controller đọc kích thước bàn phím trực tiếp từ hệ thống. */}
+        <KeyboardProvider>
         <PersistQueryClientProvider client={client} persistOptions={persistOptions}>
           <ThemeProvider>
             <ToastProvider>
@@ -80,6 +84,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
             </ToastProvider>
           </ThemeProvider>
         </PersistQueryClientProvider>
+        </KeyboardProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
