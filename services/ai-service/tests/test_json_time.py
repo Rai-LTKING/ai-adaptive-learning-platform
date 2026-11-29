@@ -1,13 +1,15 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 
-from fastapi.encoders import jsonable_encoder
+from pydantic import TypeAdapter
 
-from app import json_time
+from app.generation import jobs
 
 
-def test_naive_datetimes_are_encoded_as_utc():
-    json_time.install()
-    naive = datetime(2026, 11, 29, 10, 31, 0)
-    aware = datetime(2026, 11, 29, 17, 31, 0, tzinfo=timezone(timedelta(hours=7)))
-    assert jsonable_encoder({"created_at": naive}) == {"created_at": "2026-11-29T10:31:00+00:00"}
-    assert jsonable_encoder([aware]) == ["2026-11-29T17:31:00+07:00"]
+def test_job_timestamps_reach_clients_with_utc_offset():
+    """Route `-> dict` được pydantic chuyển JSON: mốc thời gian của job phải mang múi giờ để app không lệch 7 tiếng."""
+    row = {"id": "j1", "course_id": "c1", "kind": "NOTES", "status": "QUEUED", "progress": 0, "params": {},
+           "created_at": datetime(2026, 11, 29, 15, 13, 36, 455000), "updated_at": datetime(2026, 11, 29, 15, 13, 40), "approved_at": None}
+    payload = TypeAdapter(dict).dump_python({"job": jobs.serialize(row)}, mode="json")
+    assert payload["job"]["created_at"] == "2026-11-29T15:13:36.455000Z"
+    assert payload["job"]["updated_at"] == "2026-11-29T15:13:40Z"
+    assert payload["job"]["approved_at"] is None

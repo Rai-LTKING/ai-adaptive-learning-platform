@@ -56,3 +56,14 @@ export function pollInterval(base: number, { focused, realtimeOnline, coveredByR
   if (coveredByRealtime && realtimeOnline) return false;
   return base;
 }
+
+/**
+ * Lúc app bắt đầu chờ một tác vụ AI (để dừng hỏi lại sau một lúc). Tính bằng giờ của máy khi thấy tác vụ lần đầu, không dựa
+ * vào `created_at` của server: trước đây giờ server không kèm múi giờ bị hiểu lệch 7 tiếng, app tưởng tác vụ đã quá hạn
+ * chờ nên ngừng hỏi lại và kẹt ở "Đang xếp hàng…" dù server đã làm xong.
+ */
+const firstSeenAt = new Map<string, number>();
+export function jobStartedAt(jobId: string, now = Date.now()): number {
+  if (!firstSeenAt.has(jobId)) firstSeenAt.set(jobId, now);
+  return firstSeenAt.get(jobId) as number;
+}

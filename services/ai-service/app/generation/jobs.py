@@ -28,6 +28,7 @@ from sqlalchemy import text
 from .. import realtime
 from ..config import get_settings
 from ..db import connect, transaction
+from ..json_time import utc_fields
 from ..llm.client import LLMUnavailableError
 from ..system_settings import ai_limits
 from .registry import GeneratorSpec, get_spec
@@ -95,7 +96,7 @@ def serialize(row: dict[str, Any], *, with_content: bool = True) -> dict[str, An
     }
     if with_content:
         data["content"] = row.get("content")
-    return data
+    return utc_fields(data, "created_at", "updated_at", "approved_at")
 
 
 async def load_job(job_id: str) -> dict[str, Any] | None:
