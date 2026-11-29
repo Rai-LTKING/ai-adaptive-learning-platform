@@ -7,7 +7,7 @@
     "predev": "npm run build --workspace=@khoaluanlms/learning-events",
     "prebuild": "npm run build --workspace=@khoaluanlms/learning-events",
     "build": "tsc",
-    "test": "npm run build && node --test dist/services/access.service.test.js dist/services/message-page.test.js dist/services/user-directory.test.js dist/services/poll-rules.test.js dist/services/message-rules.test.js dist/services/room-access.test.js dist/middlewares/security.test.js",
+    "test": "npm run build && node --test dist/services/access.service.test.js dist/services/message-page.test.js dist/services/user-directory.test.js dist/services/poll-rules.test.js dist/services/message-rules.test.js dist/services/room-access.test.js dist/services/push.service.test.js dist/middlewares/security.test.js",
     "start": "node dist/index.js"
   },
   "dependencies": {

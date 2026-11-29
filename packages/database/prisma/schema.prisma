@@ -301,6 +301,7 @@ model Users {
   assignment_submissions    Assignment_Submissions[]
   grades                    Grades[]
   notifications             Notifications[]
+  push_tokens               Push_Tokens[]
   ai_predictions            AI_Analytics_Predictions[]
   learning_daily_stats      Learning_Daily_Stats[]
   course_metrics            Student_Course_Metrics[]
@@ -1745,6 +1746,21 @@ model Notifications {
   @@index([user_id, is_read])
   @@index([user_id, created_at])
   @@map("notifications")
+}
+
+/// Mã nhận thông báo đẩy (Expo push token) của từng thiết bị đã đăng nhập; một thiết bị chỉ thuộc một người dùng.
+model Push_Tokens {
+  id         String   @id @default(uuid())
+  user_id    String
+  token      String   @unique
+  platform   String   @default("android")
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  user       Users    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@map("push_tokens")
 }
 
 // -------------------------------------------------------------

@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { pushForMessage } from '../services/push.service';
 import { revokeRoomAccess } from '../services/room-access';
 import { directorySearch, directorySelect } from '../services/user-directory';
 import { Server } from 'socket.io';
@@ -1276,6 +1277,7 @@ router.post('/:id/polls', async (req: AuthenticatedRequest, res: Response) => {
     });
 
     getIO(req)?.to(`conv:${id}`).emit('new_message', pollMsg);
+    void pushForMessage(pollMsg);
     getIO(req)?.to(`conv:${id}`).emit('poll_created', { poll, conversationId: id });
 
     res.status(201).json({ success: true, data: { poll, message: pollMsg } });

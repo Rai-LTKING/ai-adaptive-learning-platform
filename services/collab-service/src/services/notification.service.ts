@@ -1,6 +1,7 @@
 import { NotificationType } from '@prisma/client';
 import { Server } from 'socket.io';
 import { prisma } from '../prisma';
+import { notificationPayload, sendPushToUsers } from './push.service';
 
 export interface CreateNotificationParams {
   userId: string;
@@ -29,6 +30,7 @@ export async function createNotification(io: Server | undefined, params: CreateN
     });
 
     io?.to(`user:${params.userId}`).emit('notification:new', notification);
+    void sendPushToUsers([params.userId], notificationPayload(notification), `n:${notification.id}`);
 
     return notification;
   } catch (error: any) {

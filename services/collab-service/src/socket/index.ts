@@ -4,6 +4,7 @@ import { checkOutgoingMessage, replyInSameRoom } from '../services/message-rules
 import { Server, Socket } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { pubClient, subClient, redisAvailable, subscribeToCollabSync } from '../redis';
+import { pushForMessage, pushForRoomEvent } from '../services/push.service';
 import { tokenVersionOf, verifyJwtToken } from '../middlewares/auth.middleware';
 import { prisma } from '../prisma';
 import { createNotification } from '../services/notification.service';
@@ -52,6 +53,8 @@ export function initSocketIO(httpServer: HttpServer): Server {
   // auto-provisioning a course workspace or syncing an enrollment) to the right room.
   subscribeToCollabSync(({ room, event, data }) => {
     io.to(room).emit(event, data);
+    // Thông báo từ lms-api / ai-service / analytics: đẩy tới điện thoại kể cả khi app đã tắt.
+    pushForRoomEvent(room, event, data);
     // lms-api xóa thành viên (sinh viên rời khóa): ra khỏi phòng ngay, không đợi cache quyền hết hạn.
     const revoked = roomsRevokedBySync(event, data);
     if (revoked) revokeRoomAccess(io, revoked.userId, revoked.rooms);
@@ -390,6 +393,8 @@ export function initSocketIO(httpServer: HttpServer): Server {
           if (finalWorkspaceId) newMsgRooms.push(`workspace:${finalWorkspaceId}`);
           if (finalConversationId) newMsgRooms.push(`conv:${finalConversationId}`);
           if (newMsgRooms.length) io.to(newMsgRooms).emit('new_message', newMsg);
+          // Người nhận đang tắt app vẫn thấy tin mới (thông báo đẩy).
+          if (finalConversationId) void pushForMessage(newMsg);
 
           // Update conversation last_activity_at
           if (finalConversationId) {

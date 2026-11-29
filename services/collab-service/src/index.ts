@@ -5,6 +5,8 @@ import { initSocketIO } from './socket';
 import workspaceRoutes from './routes/workspace.routes';
 import conversationRoutes from './routes/conversation.routes';
 import uploadRoutes from './routes/upload.routes';
+import pushRoutes from './routes/push.routes';
+import { ensurePushTable } from './services/push.service';
 import { queryStats } from './prisma';
 import { jsonResponse } from './middlewares/json-response';
 import { securityMiddleware } from './middlewares/security';
@@ -48,11 +50,14 @@ app.set('io', io);
 app.use('/api/workspaces', workspaceRoutes);
 app.use('/api/conversations', conversationRoutes);
 app.use(['/api/upload', '/api/collab/upload'], uploadRoutes);
+// Qua gateway: /api/collab/push-tokens → /api/push-tokens.
+app.use('/api/push-tokens', pushRoutes);
 
 const PORT = parseInt(process.env.COLLAB_PORT || process.env.PORT || '5002', 10);
 
 server.listen(PORT, () => {
   console.log(`🚀 [Collab Service] Realtime server listening on port ${PORT}`);
+  void ensurePushTable();
   console.log(`🌐 [Collab Service] Socket.IO mounted at ws://localhost:${PORT}`);
 });
 
