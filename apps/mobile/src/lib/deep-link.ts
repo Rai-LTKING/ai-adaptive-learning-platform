@@ -2,6 +2,8 @@
  * Ánh xạ `link_url` của thông báo (viết cho web, VD `/courses/:id?tab=grades`) sang route của app mobile.
  * Dùng cho trung tâm thông báo và (sau này) thông báo đẩy.
  */
+import type { Role } from '@/types/auth';
+
 export type DeepLinkTarget = { kind: 'route'; href: string } | { kind: 'external'; url: string } | null;
 
 function parse(link: string): { path: string; query: URLSearchParams } {
@@ -11,7 +13,21 @@ function parse(link: string): { path: string; query: URLSearchParams } {
 
 const enc = encodeURIComponent;
 
-export function resolveDeepLink(link: string | null | undefined): DeepLinkTarget {
+/**
+ * Link khóa học cho giảng viên / quản trị: mở màn quản lý (bài nộp, bài kiểm tra, học viên, nguy cơ) thay vì trang học
+ * của sinh viên (giảng viên không ghi danh nên trang đó báo "Bạn không theo học khóa học này").
+ */
+function staffCourseLink(role: Role, courseId: string, segments: string[], query: URLSearchParams): DeepLinkTarget {
+  if (segments[2] === 'quiz' && segments[3]) return { kind: 'route', href: `/manage/quiz/${enc(segments[3])}` };
+  const assignmentId = query.get('assignmentId');
+  if (assignmentId) return { kind: 'route', href: `/manage/assignment/${enc(assignmentId)}` };
+  const tab = query.get('tab');
+  if (tab === 'analytics' && role === 'INSTRUCTOR') return { kind: 'route', href: `/(instructor)/(tabs)/analytics?courseId=${enc(courseId)}` };
+  const mapped = tab === 'students' || tab === 'analytics' ? 'students' : segments[2] === 'learn' || tab === 'content' ? 'lessons' : tab === 'quizzes' ? 'quizzes' : null;
+  return { kind: 'route', href: mapped ? `/manage/course/${enc(courseId)}?tab=${mapped}` : `/manage/course/${enc(courseId)}` };
+}
+
+export function resolveDeepLink(link: string | null | undefined, role?: Role | null): DeepLinkTarget {
   if (!link || !link.trim()) return null;
   const trimmed = link.trim();
   if (/^https?:\/\//i.test(trimmed)) {
@@ -23,6 +39,7 @@ export function resolveDeepLink(link: string | null | undefined): DeepLinkTarget
   const { path, query } = parse(trimmed.startsWith('/') ? trimmed : `/${trimmed}`);
   const segments = path.split('/').filter(Boolean);
 
+  if (segments[0] === 'courses' && segments[1] && (role === 'INSTRUCTOR' || role === 'ADMIN')) return staffCourseLink(role, segments[1], segments, query);
   if (segments[0] === 'courses' && segments[1]) {
     const courseId = segments[1];
     if (segments[2] === 'learn') {

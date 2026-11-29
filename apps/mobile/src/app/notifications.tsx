@@ -17,6 +17,7 @@ import { notificationsService } from '@/services/engagement';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { Palette } from '@/theme/tokens';
 import type { AppNotification, NotificationType } from '@/types/domain';
+import { useAuth } from '@/stores/auth';
 
 type Filter = 'all' | 'unread' | 'study' | 'grades' | 'reminders' | 'social';
 
@@ -37,6 +38,7 @@ function typeMeta(type: string): { icon: LucideIcon; tone: keyof Palette } {
 
 export default function NotificationsScreen() {
   const router = useRouter();
+  const role = useAuth((s) => s.user?.role);
   const toast = useToast();
   const queryClient = useQueryClient();
   const { colors } = useTheme();
@@ -68,7 +70,7 @@ export default function NotificationsScreen() {
 
   const open = (item: AppNotification) => {
     if (!item.is_read) markRead.mutate(item.id);
-    const target = resolveDeepLink(item.link_url);
+    const target = resolveDeepLink(item.link_url, role);
     if (target?.kind === 'route') router.push(target.href as never);
     else if (target?.kind === 'external') void Linking.openURL(target.url);
   };

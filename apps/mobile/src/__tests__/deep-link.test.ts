@@ -26,6 +26,19 @@ describe('resolveDeepLink (web link_url → mobile route)', () => {
     expect(resolveDeepLink('/messages')).toEqual({ kind: 'route', href: '/inbox' });
   });
 
+  it('sends instructors and admins to the management screens, not the student course page', () => {
+    expect(resolveDeepLink('/courses/c1?tab=analytics&risk=HIGH', 'INSTRUCTOR')).toEqual({ kind: 'route', href: '/(instructor)/(tabs)/analytics?courseId=c1' });
+    expect(resolveDeepLink('/courses/c1?tab=analytics&risk=HIGH', 'ADMIN')).toEqual({ kind: 'route', href: '/manage/course/c1?tab=students' });
+    expect(resolveDeepLink('/courses/c1?tab=assignments&action=view_submissions&assignmentId=a9', 'INSTRUCTOR')).toEqual({ kind: 'route', href: '/manage/assignment/a9' });
+    expect(resolveDeepLink('/courses/c1?tab=students', 'INSTRUCTOR')).toEqual({ kind: 'route', href: '/manage/course/c1?tab=students' });
+    expect(resolveDeepLink('/courses/c1/quiz/q7', 'INSTRUCTOR')).toEqual({ kind: 'route', href: '/manage/quiz/q7' });
+    expect(resolveDeepLink('/courses/c1', 'INSTRUCTOR')).toEqual({ kind: 'route', href: '/manage/course/c1' });
+    // Sinh viên giữ nguyên trang học.
+    expect(resolveDeepLink('/courses/c1?tab=grades', 'STUDENT')).toEqual({ kind: 'route', href: '/course/c1?tab=grades' });
+    // Link không phải khóa học: như nhau cho mọi vai.
+    expect(resolveDeepLink('/workspaces/w1', 'INSTRUCTOR')).toEqual({ kind: 'route', href: '/workspace/w1' });
+  });
+
   it('opens Jitsi rooms in-app and other URLs externally', () => {
     expect(resolveDeepLink('https://meet.jit.si/smartlms-web-react')).toEqual({ kind: 'route', href: '/meeting/smartlms-web-react' });
     expect(resolveDeepLink('https://zoom.us/j/123')).toEqual({ kind: 'external', url: 'https://zoom.us/j/123' });

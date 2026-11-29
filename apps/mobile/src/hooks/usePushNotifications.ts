@@ -41,7 +41,7 @@ export function usePushNotifications() {
           .catch(() => undefined)
           .finally(() => void queryClient.invalidateQueries({ queryKey: qk.notifications }));
       }
-      const href = pushTarget(data);
+      const href = pushTarget(data, useAuth.getState().user?.role);
       if (href) router.push(href as never);
     };
     // App mở từ trạng thái tắt hẳn bằng cách chạm thông báo.

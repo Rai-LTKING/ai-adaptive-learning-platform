@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ShieldCheck, Users } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { CourseSelect, RISK_ICON, RiskStudentCard } from '@/components/instructor/InstructorParts';
 import { AppText, EmptyState, QueryView, Screen, SearchBar, Select } from '@/components/ui';
@@ -17,7 +17,12 @@ type Level = 'HIGH' | 'MEDIUM' | 'LOW' | 'NONE' | 'ALL';
 export default function RiskTab() {
   const router = useRouter();
   const { colors } = useTheme();
-  const [picked, setPicked] = useState<string | null>(null);
+  // Mở từ thông báo "Cảnh báo nguy cơ" (?courseId=…): chọn sẵn đúng khóa.
+  const { courseId: linkedCourse } = useLocalSearchParams<{ courseId?: string }>();
+  const [picked, setPicked] = useState<string | null>(linkedCourse ?? null);
+  useEffect(() => {
+    if (linkedCourse) setPicked(linkedCourse);
+  }, [linkedCourse]);
   const [level, setLevel] = useState<Level>('ALL');
   const [q, setQ] = useState('');
   const courses = useQuery({ queryKey: qk.teaching, queryFn: teachingService.myCourses });

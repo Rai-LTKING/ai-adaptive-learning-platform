@@ -19,9 +19,10 @@ type Tab = 'info' | 'lessons' | 'students' | 'quizzes';
 
 /** Trình quản lý khóa học trên điện thoại: thông tin & công tắc AI, bài học, học viên, bài kiểm tra. */
 export default function CourseEditorScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tab: initialTab } = useLocalSearchParams<{ id: string; tab?: string }>();
   const insets = useSafeAreaInsets();
-  const [tab, setTab] = useState<Tab>('info');
+  // Mở từ thông báo có thể kèm tab (vd. ?tab=students).
+  const [tab, setTab] = useState<Tab>(() => (['info', 'lessons', 'students', 'quizzes'].includes(initialTab ?? '') ? (initialTab as Tab) : 'info'));
   const course = useQuery({ queryKey: qk.course(id), queryFn: () => coursesService.detail(id) });
 
   return (

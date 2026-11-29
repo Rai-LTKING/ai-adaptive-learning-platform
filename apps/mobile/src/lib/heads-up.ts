@@ -3,6 +3,7 @@
  * trọng (sắp hết hạn nộp bài, lịch học…). Phần này chỉ quyết định hiện gì; giao diện ở components/notify/HeadsUp.
  */
 import { resolveDeepLink } from '@/lib/deep-link';
+import type { Role } from '@/types/auth';
 import type { ChatMessage, Conversation } from '@/types/collab';
 import type { AppNotification, NotificationType } from '@/types/domain';
 
@@ -62,9 +63,9 @@ export function messageHeadsUp(
 }
 
 /** Thông báo mới (chuông) → bong bóng; không hiện khi đang ở trang Thông báo. */
-export function notificationHeadsUp(n: AppNotification, ctx: { pathname: string }): HeadsUpItem | null {
+export function notificationHeadsUp(n: AppNotification, ctx: { pathname: string; role?: Role | null }): HeadsUpItem | null {
   if (SKIPPED_TYPES.includes(n.type) || ctx.pathname === '/notifications') return null;
-  const target = resolveDeepLink(n.link_url);
+  const target = resolveDeepLink(n.link_url, ctx.role);
   const href = target?.kind === 'route' ? target.href : null;
   if (href && href === ctx.pathname) return null;
   return { key: href ?? `notification:${n.id}`, kind: 'notification', title: n.title, body: n.message, href, urgent: URGENT_TYPES.includes(n.type), notificationId: n.id };

@@ -11,6 +11,7 @@ import { Platform } from 'react-native';
 import { collabApi } from '@/lib/api/client';
 import { config } from '@/lib/config';
 import { resolveDeepLink } from '@/lib/deep-link';
+import type { Role } from '@/types/auth';
 
 /** Kênh Android (tên hiện trong Cài đặt → Thông báo của máy). Mức HIGH để hiện nổi trên màn hình như Messenger. */
 export const PUSH_CHANNELS = [
@@ -76,10 +77,10 @@ export async function unregisterPush(): Promise<void> {
 }
 
 /** Màn cần mở khi chạm thông báo: `href` (tin nhắn) hoặc `link_url` web của thông báo; không rõ thì mở trang Thông báo. */
-export function pushTarget(data: unknown): string | null {
+export function pushTarget(data: unknown, role?: Role | null): string | null {
   const payload = (data ?? {}) as { href?: unknown; link_url?: unknown; notification_id?: unknown };
   if (typeof payload.href === 'string' && payload.href.startsWith('/')) return payload.href;
-  const target = resolveDeepLink(typeof payload.link_url === 'string' ? payload.link_url : null);
+  const target = resolveDeepLink(typeof payload.link_url === 'string' ? payload.link_url : null, role);
   if (target?.kind === 'route') return target.href;
   return payload.notification_id ? '/notifications' : null;
 }

@@ -28,13 +28,14 @@ export function HeadsUp() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const meId = useAuth((s) => (s.status === 'signedIn' ? s.user?.id : undefined));
+  const role = useAuth((s) => s.user?.role);
   const enabled = usePrefs((s) => s.pushEnabled) && !!meId;
   const [queue, setQueue] = useState<HeadsUpItem[]>([]);
   const current = queue[0];
 
   // Đọc trong handler qua ref để không phải đăng ký lại socket mỗi lần đổi màn.
-  const ctx = useRef({ pathname, meId });
-  ctx.current = { pathname, meId };
+  const ctx = useRef({ pathname, meId, role });
+  ctx.current = { pathname, meId, role };
 
   useEffect(() => {
     if (!enabled) {
