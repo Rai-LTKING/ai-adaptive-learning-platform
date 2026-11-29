@@ -63,6 +63,7 @@ import {
 } from 'lucide-react';
 import ForwardMessageModal from '../../../components/ForwardMessageModal';
 import { useEscapeClose } from '../../../components/ui/Overlay';
+import { jitsiEmbedUrl } from '../../../lib/class-attendance';
 
 const CHAT_EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 
@@ -3280,7 +3281,7 @@ function WorkspaceDetailPage() {
             </button>
           </div>
           <iframe
-            src={`https://meet.jit.si/${workspace.jitsi_room_code}`}
+            src={jitsiEmbedUrl(workspace.jitsi_room_code)}
             allow="camera; microphone; fullscreen; display-capture"
             className="flex-1 w-full h-full border-none"
             title="Jitsi Meet"

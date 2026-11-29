@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download, ExternalLink, UserCheck, Video, X } from 'lucide-react';
 import { fetchApi } from '../lib/api';
 import { safeHref } from '../lib/safe-href';
-import { ATTENDANCE_LABEL, AttendanceSummary, attendanceCsv, attendanceRate, formatMinutes, jitsiRoom } from '../lib/class-attendance';
+import { ATTENDANCE_LABEL, AttendanceSummary, attendanceCsv, attendanceRate, formatMinutes, jitsiEmbedUrl, jitsiRoom } from '../lib/class-attendance';
 import { useEscapeClose } from './ui/Overlay';
 
 interface SessionRef {
@@ -87,7 +87,7 @@ export function ClassMeetingModal({ session, onClose }: { session: SessionRef; o
       )}
 
       {state.kind === 'joined' && room && (
-        <iframe src={`https://meet.jit.si/${room}`} allow="camera; microphone; fullscreen; display-capture" className="flex-1 w-full h-full border-none" title="Phòng học trực tuyến" />
+        <iframe src={jitsiEmbedUrl(room)} allow="camera; microphone; fullscreen; display-capture" className="flex-1 w-full h-full border-none" title="Phòng học trực tuyến" />
       )}
 
       {state.kind === 'joined' && !room && (

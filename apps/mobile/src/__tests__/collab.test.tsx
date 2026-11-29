@@ -150,7 +150,7 @@ describe('meetings', () => {
   it('builds an in-app Jitsi link without the app prompt', () => {
     expect(sanitizeRoomCode('smart lms/room?x')).toBe('smartlmsroomx');
     const url = jitsiUrl('smartlms-web', 'Trần Minh Khoa');
-    expect(url.startsWith('https://meet.jit.si/smartlms-web#')).toBe(true);
+    expect(url.startsWith('https://meet.jit.si/smartlms-web?lang=vi#')).toBe(true);
     expect(url).toContain('config.disableDeepLinking=true');
     expect(url).toContain('config.prejoinConfig.enabled=false');
     expect(url).toContain(`config.defaultLanguage=${encodeURIComponent('"vi"')}`);

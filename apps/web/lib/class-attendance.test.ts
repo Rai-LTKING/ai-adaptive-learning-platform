@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { attendanceCsv, attendanceRate, formatMinutes, jitsiRoom } from './class-attendance.ts';
+import { attendanceCsv, attendanceRate, formatMinutes, jitsiEmbedUrl, jitsiRoom } from './class-attendance.ts';
 
 test('only meet.jit.si links are embedded', () => {
   assert.equal(jitsiRoom('https://meet.jit.si/LMS_Course_123'), 'LMS_Course_123');
@@ -27,4 +27,8 @@ test('csv escapes commas and starts with a BOM', () => {
   ]);
   assert.ok(csv.startsWith('﻿MSSV,'));
   assert.match(csv, /22692271,"Nguyễn, An",a@x,Đi muộn,2,80/);
+});
+
+test('embedded Jitsi rooms use the Vietnamese interface', () => {
+  assert.equal(jitsiEmbedUrl('LMS-428f11-9054'), 'https://meet.jit.si/LMS-428f11-9054?lang=vi');
 });

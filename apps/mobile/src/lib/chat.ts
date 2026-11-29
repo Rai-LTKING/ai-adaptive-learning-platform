@@ -201,7 +201,8 @@ export function jitsiUrl(room: string, displayName?: string): string {
     `config.defaultLanguage=${encodeURIComponent('"vi"')}`,
   ];
   if (displayName) params.push(`userInfo.displayName=${encodeURIComponent(JSON.stringify(displayName))}`);
-  return `https://meet.jit.si/${sanitizeRoomCode(room)}#${params.join('&')}`;
+  // `?lang=vi` (query) mới đổi được ngôn ngữ giao diện; `config.defaultLanguage` bị meet.jit.si bỏ qua.
+  return `https://meet.jit.si/${sanitizeRoomCode(room)}?lang=vi#${params.join('&')}`;
 }
 
 /** Mã phòng mới cho nhóm chưa có phòng họp. */

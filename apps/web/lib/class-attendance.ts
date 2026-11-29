@@ -30,6 +30,14 @@ export function jitsiRoom(url: string | null | undefined): string | null {
   return m ? m[1] : null;
 }
 
+/**
+ * Link nhúng phòng meet.jit.si với giao diện tiếng Việt. Không có `lang`, Jitsi lấy ngôn ngữ của máy/trình duyệt
+ * (máy đặt locale tiếng Nhật thì ra tiếng Nhật); tham số `?lang=` được ưu tiên hơn cả cài đặt đã lưu.
+ */
+export function jitsiEmbedUrl(room: string): string {
+  return `https://meet.jit.si/${encodeURIComponent(room)}?lang=vi`;
+}
+
 export const ATTENDANCE_LABEL: Record<AttendanceStatus, string> = {
   PRESENT: 'Có mặt',
   LATE: 'Đi muộn',
