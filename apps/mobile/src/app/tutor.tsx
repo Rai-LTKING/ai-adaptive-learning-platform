@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Markdown } from '@/components/ai/Markdown';
 import { CourseListCard } from '@/components/course/CourseCards';
 import { AppCard, AppText, Badge, BottomSheet, Divider, EmptyState, ErrorState, Header, IconButton, ListItem, OfflineBanner, QueryView, Skeleton, SkeletonList, useToast } from '@/components/ui';
-import { pendingToMessage, quotaLabel, reduceTutorEvent, sourceLabels, startPending, type PendingAnswer, type TutorMessage, type TutorSource } from '@/lib/ai-tutor-state';
+import { hasAnswerFor, pendingToMessage, quotaLabel, reduceTutorEvent, sourceLabels, startPending, type PendingAnswer, type TutorMessage, type TutorSource } from '@/lib/ai-tutor-state';
 import { ApiError, errorMessage } from '@/lib/api/errors';
 import { relativeTime } from '@/lib/format';
 import { qk } from '@/lib/query-keys';
@@ -20,6 +20,22 @@ import { fonts } from '@/theme/tokens';
 const SUGGESTIONS = ['Giải thích khái niệm chính của bài này', 'Cho mình một ví dụ minh họa', 'Tóm tắt nội dung trong 5 ý', 'Những lỗi thường gặp là gì?'];
 
 const STAGE_TEXT: Record<string, string> = { sending: 'Đang gửi câu hỏi…', searching: 'Đang tìm trong tài liệu môn học…', writing: 'Đang viết câu trả lời…' };
+
+type SavedThread = Awaited<ReturnType<typeof tutorService.get>>;
+
+/** Tải lại cuộc trò chuyện tới khi câu trả lời cho `question` đã được lưu (server lưu ngay trước sự kiện "done"). */
+async function loadSavedAnswer(conversationId: string, question: string): Promise<SavedThread | null> {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      const thread = await tutorService.get(conversationId);
+      if (hasAnswerFor(thread.messages, question)) return thread;
+    } catch {
+      return null;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+  }
+  return null;
+}
 
 function SourceChips({ sources, onOpen }: { sources: TutorSource[]; onOpen: (s: TutorSource) => void }) {
   const { colors } = useTheme();
@@ -133,7 +149,15 @@ export default function TutorScreen() {
         controller.signal,
       );
       batch.flush();
-      setLocal((list) => [...list, pendingToMessage(state, new Date().toISOString())]);
+      // Kết quả cuối lấy từ server: trên một số máy Android luồng SSE của expo/fetch về rỗng (không token nào),
+      // trước đây để lại bong bóng trống dù server đã trả lời và lưu xong.
+      const saved = await loadSavedAnswer(id, question);
+      if (saved) {
+        queryClient.setQueryData(qk.tutorConversation(id), saved);
+        setLocal([]);
+      } else {
+        setLocal((list) => [...list, pendingToMessage(state, new Date().toISOString())]);
+      }
       setPending(null);
       void queryClient.invalidateQueries({ queryKey: qk.tutorConversations(courseId) });
       void queryClient.invalidateQueries({ queryKey: qk.tutorStatus(courseId) });

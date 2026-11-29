@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Markdown } from '@/components/ai/Markdown';
-import { createSseParser, pendingToMessage, quotaLabel, reduceTutorEvent, sourceLabels, startPending, type SseEvent, type TutorSource } from '@/lib/ai-tutor-state';
+import { createSseParser, hasAnswerFor, pendingToMessage, quotaLabel, reduceTutorEvent, sourceLabels, startPending, type SseEvent, type TutorSource } from '@/lib/ai-tutor-state';
 import { ApiError } from '@/lib/api/errors';
 import { intervalLabel, nextQueue } from '@/lib/flashcards';
 import { parseInline, parseMarkdown } from '@/lib/markdown';
@@ -64,6 +64,18 @@ describe('ai-tutor-state (ported from web)', () => {
     expect(tutorErrorText(409)).toMatch(/câu trước/);
     expect(tutorErrorText(403, 'AI đã tắt')).toBe('AI đã tắt');
     expect(tutorErrorText(503)).toMatch(/khởi động/);
+  });
+});
+
+describe('hasAnswerFor (server copy after a stream)', () => {
+  const user = (message: string) => ({ sender: 'USER' as const, message });
+  const ai = (message: string) => ({ sender: 'AI_ASSISTANT' as const, message });
+  it('needs a non-empty AI reply right after the latest matching question', () => {
+    expect(hasAnswerFor([user('Ví dụ?'), ai('Đây là ví dụ [1].')], 'Ví dụ?')).toBe(true);
+    expect(hasAnswerFor([user('Ví dụ?')], 'Ví dụ?')).toBe(false);
+    expect(hasAnswerFor([user('Ví dụ?'), ai('  ')], 'Ví dụ?')).toBe(false);
+    expect(hasAnswerFor([user('Ví dụ?'), ai('cũ'), user('Ví dụ?')], 'Ví dụ?')).toBe(false);
+    expect(hasAnswerFor([user('Khác'), ai('x')], 'Ví dụ?')).toBe(false);
   });
 });
 

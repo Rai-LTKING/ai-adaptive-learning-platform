@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { AppText, Chip, ProgressBar, useToast } from '@/components/ui';
 import { createHeartbeat, type HeartbeatSource } from '@/lib/heartbeat';
+import { config } from '@/lib/config';
 import { resumePosition, watchedPercent, WatchTracker, youtubeVideoId } from '@/lib/lesson-video';
 import { lessonsService } from '@/services/lessons';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -98,12 +99,12 @@ function NativeVideo({ lessonId, url, progress, track, onProgress }: LessonVideo
  * Đọc vị trí YouTube mỗi 0,5s: ở tốc độ 2× mỗi lần đo cách nhau 1s video, vẫn dưới ngưỡng 1,5s phân biệt
  * phát bình thường với tua (MAX_NATURAL_STEP_SECONDS); đo thưa hơn sẽ khiến xem 2× bị coi là tua và bị kéo lại.
  */
-function youtubeHtml(videoId: string, start: number): string {
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#000;height:100%}#p{width:100%;height:100%}</style></head><body><div id="p"></div>
+function youtubeHtml(videoId: string, start: number, origin: string): string {
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body{margin:0;background:#000;height:100%}#p{width:100%;height:100%}</style></head><body><div id="p"></div>
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 var player;function post(m){window.ReactNativeWebView.postMessage(JSON.stringify(m));}
-function onYouTubeIframeAPIReady(){player=new YT.Player('p',{videoId:'${videoId}',playerVars:{playsinline:1,rel:0,modestbranding:1,start:${Math.floor(start)}},events:{onReady:function(){setInterval(function(){try{post({type:'time',t:player.getCurrentTime(),d:player.getDuration(),playing:player.getPlayerState()===1});}catch(e){}},500);}}});}
+function onYouTubeIframeAPIReady(){player=new YT.Player('p',{videoId:'${videoId}',playerVars:{playsinline:1,rel:0,modestbranding:1,start:${Math.floor(start)},origin:'${origin}',widget_referrer:'${origin}'},events:{onReady:function(){setInterval(function(){try{post({type:'time',t:player.getCurrentTime(),d:player.getDuration(),playing:player.getPlayerState()===1});}catch(e){}},500);}}});}
 window.cmd=function(c){if(!player)return;if(c.type==='seek')player.seekTo(c.t,true);if(c.type==='rate')player.setPlaybackRate(c.r);};
 </script></body></html>`;
 }
@@ -117,7 +118,7 @@ function YouTubeVideo({ lessonId, url, progress, track, onProgress }: LessonVide
   const tracker = useMemo(() => new WatchTracker(start, Math.max(start, progress?.last_position ?? 0)), [lessonId]);
   const position = useRef({ position: start, duration: 0 });
   const warned = useRef(false);
-  const html = useMemo(() => youtubeHtml(videoId, start), [videoId]);
+  const html = useMemo(() => youtubeHtml(videoId, start, config.embedOrigin), [videoId]);
   const send = (command: object) => ref.current?.injectJavaScript(`window.cmd(${JSON.stringify(command)});true;`);
 
   const onMessage = (event: WebViewMessageEvent) => {
@@ -147,7 +148,7 @@ function YouTubeVideo({ lessonId, url, progress, track, onProgress }: LessonVide
       <View className="bg-black" style={{ aspectRatio: 16 / 9 }}>
         <WebView
           ref={ref}
-          source={{ html, baseUrl: 'https://www.youtube.com' }}
+          source={{ html, baseUrl: config.embedOrigin }}
           onMessage={onMessage}
           allowsInlineMediaPlayback
           allowsFullscreenVideo

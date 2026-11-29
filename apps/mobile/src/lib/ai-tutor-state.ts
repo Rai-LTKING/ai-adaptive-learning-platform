@@ -168,3 +168,14 @@ export function quotaLabel(quota: TutorQuota | null | undefined): string | null 
   if (!quota || quota.daily_limit == null || quota.remaining_today == null) return null;
   return `Còn ${quota.remaining_today}/${quota.daily_limit} câu hỏi hôm nay`;
 }
+
+/** Đã có câu trả lời (không rỗng) của AI ngay sau câu hỏi gần nhất trùng `question` chưa. */
+export function hasAnswerFor(messages: Pick<TutorMessage, 'sender' | 'message'>[], question: string): boolean {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    if (messages[i].sender === 'USER' && messages[i].message.trim() === question.trim()) {
+      const next = messages[i + 1];
+      return !!next && next.sender !== 'USER' && next.message.trim().length > 0;
+    }
+  }
+  return false;
+}

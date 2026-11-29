@@ -23,6 +23,7 @@ const rawCollabUrl = process.env.EXPO_PUBLIC_COLLAB_URL;
 const rawAnalyticsUrl = process.env.EXPO_PUBLIC_ANALYTICS_URL;
 const rawAiUrl = process.env.EXPO_PUBLIC_AI_URL;
 const rawUseMock = process.env.EXPO_PUBLIC_USE_MOCK;
+const rawWebUrl = process.env.EXPO_PUBLIC_WEB_URL;
 
 const gatewayUrl = trimSlash(
   rawGatewayUrl,
@@ -37,6 +38,8 @@ export const config = {
   collabUrl: trimSlash(rawCollabUrl, gatewayUrl),
   analyticsUrl: trimSlash(rawAnalyticsUrl, `${gatewayUrl}/api/analytics`),
   aiUrl: trimSlash(rawAiUrl, `${gatewayUrl}/api/ai`),
+  /** Origin https dùng làm Referer khi nhúng YouTube trong WebView (YouTube từ chối origin giả "youtube.com": lỗi 152/153). */
+  embedOrigin: trimSlash(rawWebUrl, gatewayUrl),
   useMock: rawUseMock === '1' || (typeof __DEV__ !== 'undefined' && __DEV__ && !hasBackendUrl),
 };
 
