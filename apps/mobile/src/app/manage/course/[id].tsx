@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton, AppCard, AppInput, AppText, Avatar, Badge, BottomSheet, ConfirmSheet, Divider, EmptyState, ErrorState, Header, IconButton, ListItem, OfflineBanner, ProgressBar, SearchBar, Select, Skeleton, SkeletonList, TopTabs, useDebounced, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { COURSE_STATUS_META } from '@/lib/instructor';
+import { editableTextToHtml, hasRichFormatting, htmlToEditableText } from '@/lib/lesson-text';
 import { qk } from '@/lib/query-keys';
 import { coursesService, LEVEL_LABEL } from '@/services/courses';
 import { teachingService } from '@/services/instructor';
@@ -204,6 +205,8 @@ function LessonSheet({ course, lesson, onClose }: { course: CourseDetail; lesson
   const [title, setTitle] = useState('');
   const [video, setVideo] = useState('');
   const [content, setContent] = useState('');
+  // Chữ lúc mở: chỉ gửi nội dung mới khi người dùng sửa phần chữ (lưu tiêu đề không làm mất định dạng bài soạn trên web).
+  const [initialContent, setInitialContent] = useState('');
   const [preview, setPreview] = useState(false);
   const [touched, setTouched] = useState(false);
   const { colors } = useTheme();
@@ -212,17 +215,20 @@ function LessonSheet({ course, lesson, onClose }: { course: CourseDetail; lesson
     if (!lesson) return;
     setTitle(current?.title ?? '');
     setVideo(current?.video_url ?? '');
-    setContent(current?.content?.replace(/<[^>]+>/g, '').trim() ?? '');
+    const text = htmlToEditableText(current?.content);
+    setContent(text);
+    setInitialContent(text);
     setPreview(current?.is_preview ?? false);
     setTouched(false);
   }, [lesson, current]);
 
   const save = useMutation({
     mutationFn: () => {
-      const html = content.trim() ? content.trim().split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br/>')}</p>`).join('') : undefined;
+      const html = editableTextToHtml(content);
+      const contentChanged = content.trim() !== initialContent.trim();
       return isNew
         ? teachingService.createLesson(course.id, { title: title.trim(), video_url: video.trim(), content: html, is_preview: preview, order_index: course.lessons.length + 1 })
-        : teachingService.updateLesson(course.id, (current as LessonSummary).id, { title: title.trim(), video_url: video.trim(), is_preview: preview, ...(html && html !== current?.content ? { content: html } : {}) });
+        : teachingService.updateLesson(course.id, (current as LessonSummary).id, { title: title.trim(), video_url: video.trim(), is_preview: preview, ...(html && contentChanged ? { content: html } : {}) });
     },
     onSuccess: () => {
       toast(isNew ? 'Đã thêm bài học' : 'Đã lưu bài học', 'success');
@@ -257,7 +263,7 @@ function LessonSheet({ course, lesson, onClose }: { course: CourseDetail; lesson
       <View className="gap-4 pb-2">
         <AppInput label="Tiêu đề bài học" value={title} onChangeText={setTitle} error={titleError} onBlur={() => setTouched(true)} />
         <AppInput label="Link video (YouTube / Cloudinary)" value={video} onChangeText={setVideo} error={videoError} autoCapitalize="none" keyboardType="url" placeholder="https://…" />
-        <AppInput label="Nội dung (đoạn văn, cách nhau bằng dòng trống)" value={content} onChangeText={setContent} multiline textAlignVertical="top" hint={current?.content && /<(pre|img|table)/i.test(current.content) ? 'Bài có mã nguồn/ảnh/bảng: chỉnh nội dung trên web để giữ định dạng.' : undefined} />
+        <AppInput label="Nội dung (đoạn văn, cách nhau bằng dòng trống)" value={content} onChangeText={setContent} multiline textAlignVertical="top" hint={hasRichFormatting(current?.content) ? 'Bài có tiêu đề/mã nguồn/ảnh/bảng: sửa phần chữ ở đây sẽ mất định dạng, nên chỉnh nội dung trên web. Chỉ đổi tiêu đề, video thì vẫn giữ nguyên.' : undefined} />
         <View className="flex-row items-center gap-3">
           <Eye size={18} color={colors.muted} />
           <AppText variant="body" className="flex-1">
