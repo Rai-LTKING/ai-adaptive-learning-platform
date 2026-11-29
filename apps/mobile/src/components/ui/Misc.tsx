@@ -100,7 +100,8 @@ export function StatTile({ label, value, unit, icon: Icon, tone = 'primary', hin
       <View className="gap-0.5">
                 {/* Số và đơn vị cùng một dòng, cỡ chữ cố định để các ô cạnh nhau đều nhau. */}
         <View className="flex-row items-baseline gap-1">
-          <AppText variant="h1" style={{ color: colors[tone], flexShrink: 1 }} numberOfLines={1}>
+          {/* Giá trị dài ("13 giờ 10 phút") thu nhỏ cho vừa ô thay vì bị cắt "13 giờ 10 p…". */}
+          <AppText variant="h1" style={{ color: colors[tone], flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
             {value}
           </AppText>
           {unit ? (
