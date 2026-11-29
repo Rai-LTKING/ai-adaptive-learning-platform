@@ -2,6 +2,7 @@
 import { ACCOUNT_STATUS_META, type Tone } from '@khoaluanlms/ui-semantics';
 import type { Role } from '@/types/auth';
 import type { AdminUser, AiLimits, AiStats } from '@/types/admin';
+import { matchesSearch } from '@/lib/search';
 
 export type UserStatus = 'ACTIVE' | 'LOCKED' | 'PENDING' | 'REJECTED';
 
@@ -26,12 +27,12 @@ export interface UserFilters {
 }
 
 export function filterUsers<T extends Pick<AdminUser, 'full_name' | 'email' | 'student_code' | 'instructor_code' | 'role' | 'is_locked' | 'instructor_status'>>(users: T[], filters: UserFilters): T[] {
-  const needle = filters.q?.trim().toLowerCase() ?? '';
+  const needle = filters.q?.trim() ?? '';
   return users.filter(
     (u) =>
       (!filters.role || filters.role === 'ALL' || u.role === filters.role) &&
       (!filters.status || filters.status === 'ALL' || userStatus(u) === filters.status) &&
-      (!needle || [u.full_name, u.email, u.student_code, u.instructor_code].some((v) => v?.toLowerCase().includes(needle))),
+      (!needle || [u.full_name, u.email, u.student_code, u.instructor_code].some((v) => !!v && matchesSearch([v], needle))),
   );
 }
 

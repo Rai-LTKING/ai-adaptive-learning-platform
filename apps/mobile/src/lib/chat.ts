@@ -2,6 +2,7 @@
 import { TASK_PRIORITY_META, TASK_STATUS_META, TASK_STATUS_ORDER, type Tone } from '@khoaluanlms/ui-semantics';
 import type { ChatMessage, Conversation, Poll, TaskPriority, TaskStatus, WorkspaceTask } from '@/types/collab';
 import { formatDate, isSameDay, parseServerDate } from './format';
+import { matchesSearch } from '@/lib/search';
 
 /** Phòng chat: hội thoại (1-1/nhóm) hoặc kênh của workspace. */
 export type ChatTarget = { kind: 'conversation'; conversationId: string } | { kind: 'channel'; workspaceId: string; channelId: string };
@@ -114,9 +115,8 @@ export function isUnread(conversation: Pick<Conversation, 'id' | 'lastMessage'>,
 }
 
 export function conversationSearch<T extends Pick<Conversation, 'title' | 'otherUser'>>(list: T[], q: string): T[] {
-  const needle = q.trim().toLowerCase();
-  if (!needle) return list;
-  return list.filter((c) => [c.title, c.otherUser?.full_name, c.otherUser?.student_code, c.otherUser?.instructor_code].some((v) => v?.toLowerCase().includes(needle)));
+  if (!q.trim()) return list;
+  return list.filter((c) => [c.title, c.otherUser?.full_name, c.otherUser?.student_code, c.otherUser?.instructor_code].some((v) => !!v && matchesSearch([v], q)));
 }
 
 export function typingLabel(names: string[]): string | null {

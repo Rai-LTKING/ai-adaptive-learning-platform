@@ -7,6 +7,7 @@ import { fonts } from '@/theme/tokens';
 import { AppText } from './AppText';
 import { BottomSheet } from './BottomSheet';
 import { SearchBar } from './Misc';
+import { matchesSearch } from '@/lib/search';
 
 export interface SelectOption<T extends string> {
   value: T;
@@ -43,9 +44,8 @@ export function Select<T extends string>({ label, value, options, onChange, plac
   const current = options.find((o) => o.value === value);
   const withSearch = searchable ?? options.length > 8;
   const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    if (!needle) return options;
-    return options.filter((o) => `${o.label} ${o.description ?? ''}`.toLowerCase().includes(needle));
+    if (!q.trim()) return options;
+    return options.filter((o) => matchesSearch([o.label, o.description], q));
   }, [options, q]);
 
   const close = () => {

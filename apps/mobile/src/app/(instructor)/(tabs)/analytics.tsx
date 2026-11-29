@@ -9,6 +9,7 @@ import { RISK_META, riskCounts, riskOf, sortByRisk } from '@/lib/instructor';
 import { qk } from '@/lib/query-keys';
 import { insightService, teachingService } from '@/services/instructor';
 import { useTheme } from '@/theme/ThemeProvider';
+import { matchesSearch } from '@/lib/search';
 
 type Level = 'HIGH' | 'MEDIUM' | 'LOW' | 'NONE' | 'ALL';
 
@@ -25,8 +26,7 @@ export default function RiskTab() {
 
   const counts = riskCounts(students.data ?? []);
   const list = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return sortByRisk(students.data ?? []).filter((r) => (level === 'ALL' || riskOf(r) === level) && (!needle || `${r.student.full_name} ${r.student.student_code ?? ''}`.toLowerCase().includes(needle)));
+    return sortByRisk(students.data ?? []).filter((r) => (level === 'ALL' || riskOf(r) === level) && matchesSearch([r.student.full_name, r.student.student_code], q));
   }, [students.data, level, q]);
 
   return (

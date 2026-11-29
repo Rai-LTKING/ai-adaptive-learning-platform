@@ -11,6 +11,7 @@ import { LEVEL_LABEL } from '@/services/courses';
 import { teachingService } from '@/services/instructor';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { CourseStatus } from '@/types/domain';
+import { matchesSearch } from '@/lib/search';
 
 export default function InstructorCourses() {
   const router = useRouter();
@@ -19,8 +20,7 @@ export default function InstructorCourses() {
   const [q, setQ] = useState('');
   const query = useQuery({ queryKey: qk.teaching, queryFn: teachingService.myCourses });
   const list = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return (query.data ?? []).filter((c) => (status === 'ALL' || c.status === status) && (!needle || `${c.title} ${c.course_code ?? ''}`.toLowerCase().includes(needle)));
+    return (query.data ?? []).filter((c) => (status === 'ALL' || c.status === status) && matchesSearch([c.title, c.course_code], q));
   }, [query.data, status, q]);
   const count = (s: CourseStatus) => (query.data ?? []).filter((c) => c.status === s).length;
 

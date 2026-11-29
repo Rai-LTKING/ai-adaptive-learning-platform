@@ -5,6 +5,7 @@ import * as db from '@/mocks/data';
 import { mockMutation, mockQuery } from '@/mocks/runtime';
 import { mockStudent } from '@/mocks/users';
 import type { Category, Course, CourseDetail, CourseLevel, Enrollment } from '@/types/domain';
+import { matchesSearch } from '@/lib/search';
 
 export interface CourseFilters {
   search?: string;
@@ -13,13 +14,13 @@ export interface CourseFilters {
 }
 
 export function filterCourses<T extends Pick<Course, 'title' | 'description' | 'course_code' | 'level' | 'status'> & { category?: { id: string } | null }>(list: T[], filters: CourseFilters): T[] {
-  const q = (filters.search ?? '').trim().toLowerCase();
+  const q = filters.search ?? '';
   return list.filter(
     (course) =>
       course.status === 'PUBLISHED' &&
       (!filters.level || course.level === filters.level) &&
       (!filters.category_id || course.category?.id === filters.category_id) &&
-      (!q || `${course.title} ${course.description ?? ''} ${course.course_code ?? ''}`.toLowerCase().includes(q)),
+      matchesSearch([course.title, course.description, course.course_code], q),
   );
 }
 
