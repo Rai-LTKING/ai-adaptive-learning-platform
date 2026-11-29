@@ -86,6 +86,8 @@ export default function AssignmentDetailScreen() {
   const state = assignment ? assignmentState(assignment) : 'todo';
   const meta = ASSIGNMENT_STATE_META[state];
   const overdue = assignment ? dueUrgency(assignment.due_date) === 'overdue' : false;
+  // Đã nộp thì hạn không còn là việc cần làm: hiện thời điểm nộp thay vì "Quá hạn N ngày".
+  const submittedAt = submission?.submitted_at ?? null;
   const formOpen = !!assignment && (!submission || editing);
   const canSend = (content.trim().length > 0 || !!fileUrl) && !uploading;
 
@@ -127,10 +129,10 @@ export default function AssignmentDetailScreen() {
                     </View>
                   </View>
                 </View>
-                <View className={`flex-row items-center gap-2 rounded-md p-3 ${overdue ? 'bg-danger-soft' : 'bg-warning-soft'}`} accessibilityLiveRegion="polite">
-                  <Clock size={18} color={overdue ? colors.danger : colors.warning} />
-                  <AppText variant="bodyStrong" tone={overdue ? 'danger' : 'warning'} className="flex-1">
-                    {dueLabel(a.due_date)}
+                <View className={`flex-row items-center gap-2 rounded-md p-3 ${submittedAt ? 'bg-success-soft' : overdue ? 'bg-danger-soft' : 'bg-warning-soft'}`} accessibilityLiveRegion="polite">
+                  <Clock size={18} color={submittedAt ? colors.success : overdue ? colors.danger : colors.warning} />
+                  <AppText variant="bodyStrong" tone={submittedAt ? 'success' : overdue ? 'danger' : 'warning'} className="flex-1">
+                    {submittedAt ? `Đã nộp lúc ${formatDateTime(submittedAt)}` : dueLabel(a.due_date)}
                   </AppText>
                   <AppText variant="caption" tone="muted">
                     {formatDateTime(a.due_date)}
