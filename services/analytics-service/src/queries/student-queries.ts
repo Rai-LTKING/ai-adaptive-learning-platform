@@ -70,7 +70,7 @@ export async function classAverage(courseId: string) {
 /** Các khóa sinh viên đang học kèm chỉ số của bản thân (đã ẩn điểm chưa công bố). */
 export async function myCourses(userId: string) {
   const enrollments = await prisma.enrollments.findMany({
-    where: { user_id: userId, status: { not: 'DROPPED' } },
+    where: { user_id: userId, status: { not: 'DROPPED' }, course: { deleted_at: null } },
     select: {
       course_id: true, status: true, progress_percentage: true, last_accessed_at: true,
       course: { select: { id: true, title: true, thumbnail_url: true, course_code: true, instructor: { select: { full_name: true } } } },

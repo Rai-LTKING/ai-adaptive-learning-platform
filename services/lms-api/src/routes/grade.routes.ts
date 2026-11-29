@@ -228,9 +228,9 @@ gradeRouter.get(
         return res.status(404).json({ success: false, message: 'Không tìm thấy thông tin sinh viên.' });
       }
 
-      // Fetch all enrollments
+      // Fetch all enrollments (bỏ khóa đã xóa mềm: không còn hiện trong bảng điểm và không tính vào điểm TB)
       const enrollments = await prisma.enrollments.findMany({
-        where: { user_id: requestedStudentId },
+        where: { user_id: requestedStudentId, course: { deleted_at: null } },
         include: {
           course: {
             include: {
