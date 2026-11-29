@@ -4,8 +4,12 @@
  * Trước đây "/analytics" của sinh viên trùng tab Phân tích của giảng viên: màn hình chớp mà không hiện gì.
  * Trùng URL giữa các nhóm vai trò với nhau là chủ ý (mỗi lúc chỉ một nhóm được bật).
  */
-import fs from 'fs';
-import path from 'path';
+// tsconfig của app không có kiểu Node: khai báo tối thiểu phần fs/path mà test này dùng (Jest chạy trên Node).
+type DirEntry = { name: string; isDirectory(): boolean };
+declare const require: (id: string) => any;
+declare const __dirname: string;
+const fs: { readdirSync(dir: string, options: { withFileTypes: true }): DirEntry[] } = require('fs');
+const path: { join(...parts: string[]): string; relative(from: string, to: string): string } = require('path');
 
 const APP = path.join(__dirname, '..', 'app');
 const ROLE_GROUPS = ['(student)', '(instructor)', '(admin)'];

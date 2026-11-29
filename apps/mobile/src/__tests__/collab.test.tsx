@@ -152,6 +152,8 @@ describe('meetings', () => {
     const url = jitsiUrl('smartlms-web', 'Trần Minh Khoa');
     expect(url.startsWith('https://meet.jit.si/smartlms-web#')).toBe(true);
     expect(url).toContain('config.disableDeepLinking=true');
+    expect(url).toContain('config.prejoinConfig.enabled=false');
+    expect(url).toContain(`config.defaultLanguage=${encodeURIComponent('"vi"')}`);
     expect(url).toContain(`userInfo.displayName=${encodeURIComponent('"Trần Minh Khoa"')}`);
   });
 

@@ -192,7 +192,14 @@ export function sanitizeRoomCode(room: string): string {
 
 /** Link Jitsi tắt màn chờ & lời mời mở app để chạy gọn trong WebView. */
 export function jitsiUrl(room: string, displayName?: string): string {
-  const params = ['config.prejoinPageEnabled=false', 'config.disableDeepLinking=true', 'config.startWithAudioMuted=true'];
+  // meet.jit.si bản mới đọc `prejoinConfig.enabled` (bỏ qua `prejoinPageEnabled` cũ) — thiếu thì vẫn hiện màn "Join meeting".
+  const params = [
+    'config.prejoinPageEnabled=false',
+    'config.prejoinConfig.enabled=false',
+    'config.disableDeepLinking=true',
+    'config.startWithAudioMuted=true',
+    `config.defaultLanguage=${encodeURIComponent('"vi"')}`,
+  ];
   if (displayName) params.push(`userInfo.displayName=${encodeURIComponent(JSON.stringify(displayName))}`);
   return `https://meet.jit.si/${sanitizeRoomCode(room)}#${params.join('&')}`;
 }
