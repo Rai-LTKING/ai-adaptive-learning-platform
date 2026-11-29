@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Archive, Bot, Eye, FileQuestion, GraduationCap, Pencil, Plus, Rocket, Save, Trash2, UserPlus, Users } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, Switch, View } from 'react-native';
+import { KEYBOARD_BOTTOM_OFFSET, KeyboardScrollView } from '@/components/ui/keyboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton, AppCard, AppInput, AppText, Avatar, Badge, BottomSheet, ConfirmSheet, Divider, EmptyState, ErrorState, Header, IconButton, ListItem, OfflineBanner, ProgressBar, SearchBar, Select, Skeleton, SkeletonList, TopTabs, useDebounced, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
@@ -90,7 +91,7 @@ function InfoTab({ course }: { course: CourseDetail }) {
   };
 
   return (
-    <ScrollView contentContainerClassName="gap-4 p-4 pb-12" keyboardShouldPersistTaps="handled">
+    <KeyboardScrollView contentContainerClassName="gap-4 p-4 pb-12" keyboardShouldPersistTaps="handled" bottomOffset={KEYBOARD_BOTTOM_OFFSET}>
       <AppCard className="flex-row items-center gap-3">
         <Bot size={22} color={colors.cyan} />
         <View className="flex-1">
@@ -134,7 +135,7 @@ function InfoTab({ course }: { course: CourseDetail }) {
         onCancel={() => setConfirm(null)}
         onConfirm={() => confirm && update.mutate({ status: confirm }, { onSuccess: () => { setConfirm(null); toast('Đã cập nhật trạng thái khóa học', 'success'); } })}
       />
-    </ScrollView>
+    </KeyboardScrollView>
   );
 }
 

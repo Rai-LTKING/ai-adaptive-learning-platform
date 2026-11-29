@@ -1,7 +1,9 @@
 import { ArrowLeft } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl, View } from 'react-native';
+import { KeyboardStickyView } from 'react-native-keyboard-controller';
+import { KEYBOARD_BOTTOM_OFFSET, KeyboardScrollView } from './keyboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from './AppText';
@@ -69,18 +71,21 @@ export function Screen({ children, scroll = true, refreshing, onRefresh, footer,
       {headerless ? null : <Header {...header} />}
       <OfflineBanner />
       {scroll ? (
-        <ScrollView
+        // Tự cuộn ô đang gõ lên trên bàn phím (đăng ký, quên mật khẩu, OTP, ô tìm trong bài học...).
+        <KeyboardScrollView
           className="flex-1"
           contentContainerClassName={contentClassName ?? 'pb-8'}
           keyboardShouldPersistTaps="handled"
+          // Có thanh nút ở đáy (nổi lên theo bàn phím): chừa thêm chỗ để ô đang gõ không nằm dưới thanh nút.
+          bottomOffset={footer ? KEYBOARD_BOTTOM_OFFSET + 96 : KEYBOARD_BOTTOM_OFFSET}
           refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} /> : undefined}
         >
           {children}
-        </ScrollView>
+        </KeyboardScrollView>
       ) : (
         <View className="flex-1">{children}</View>
       )}
-      {footer}
+      {footer ? <KeyboardStickyView>{footer}</KeyboardStickyView> : null}
       {floating}
     </View>
   );

@@ -9,6 +9,7 @@ import { AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import '@/components/ui/keyboard';
 import { ToastProvider } from '@/components/ui/Toast';
 import { ApiError } from '@/lib/api/errors';
 import { PERSIST_BUSTER, PERSIST_MAX_AGE_MS, shouldPersistQuery, staleTimeFor } from '@/lib/query-policy';

@@ -3,7 +3,8 @@ import { usePreventScreenCapture } from 'expo-screen-capture';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Check, ChevronLeft, ChevronRight, CloudOff, Flag, Grid3x3, Send, ShieldAlert, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, BackHandler, Pressable, ScrollView, View } from 'react-native';
+import { AppState, BackHandler, Pressable, View } from 'react-native';
+import { KEYBOARD_BOTTOM_OFFSET, KeyboardScrollView } from '@/components/ui/keyboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QuestionContent } from '@/components/quiz/QuestionContent';
 import { QuestionStrip } from '@/components/quiz/QuestionStrip';
@@ -231,7 +232,7 @@ function TakeQuizScreenBody() {
         </View>
       ) : null}
 
-      <ScrollView className="flex-1" contentContainerClassName="gap-4 px-4 pb-8 pt-4" keyboardShouldPersistTaps="handled">
+      <KeyboardScrollView className="flex-1" contentContainerClassName="gap-4 px-4 pb-8 pt-4" keyboardShouldPersistTaps="handled" bottomOffset={KEYBOARD_BOTTOM_OFFSET}>
         <AppCard padded={false}>
           <View className="flex-row items-center gap-2 px-4 pb-3 pt-4">
             <View className="rounded-xl bg-primary px-3 py-1.5">
@@ -276,7 +277,7 @@ function TakeQuizScreenBody() {
           </View>
           <QuestionInput key={question.id} question={question} value={answers[question.id]} onChange={change} disabled={submitting} />
         </View>
-      </ScrollView>
+      </KeyboardScrollView>
 
       <StickyFooter>
         <AppButton label="Trước" icon={ChevronLeft} variant="secondary" size="lg" disabled={index === 0} onPress={() => go(index - 1)} />

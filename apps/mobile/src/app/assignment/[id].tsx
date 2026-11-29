@@ -5,7 +5,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Camera, ClipboardList, Clock, FileText, FileUp, Images, MessageSquareQuote, Paperclip, Send, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { AppButton, AppCard, AppInput, AppText, Badge, ConfirmSheet, Divider, KeyValue, ListItem, QueryView, Screen, Skeleton, StickyFooter, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
 import { dueLabel, dueUrgency, fileExtension, formatDateTime, formatScore } from '@/lib/format';
@@ -93,7 +92,7 @@ export default function AssignmentDetailScreen() {
   const canSend = (content.trim().length > 0 || !!fileUrl) && !uploading;
 
   return (
-    <KeyboardAvoidingView className="flex-1" behavior="padding">
+    <>
       <Screen
         back
         title="Bài tập"
@@ -240,7 +239,7 @@ export default function AssignmentDetailScreen() {
           onCancel={() => setConfirm(false)}
         />
       </Screen>
-    </KeyboardAvoidingView>
+    </>
   );
 }
 
