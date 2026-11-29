@@ -20,6 +20,7 @@ export const metadata = {
   applicationName: 'Smart LMS',
   title: 'Smart LMS - AI-Driven Adaptive Learning Platform',
   description: 'Nền tảng học tập thông minh Microservices với Learning Analytics và AI Tutor',
+  keywords: ['Smart LMS', 'Adaptive Learning', 'Learning Analytics', 'AI Tutor'],
   openGraph: {
     title: 'Smart LMS - AI-Driven Adaptive Learning Platform',
     description: 'Nền tảng học tập thông minh Microservices với Learning Analytics và AI Tutor',
