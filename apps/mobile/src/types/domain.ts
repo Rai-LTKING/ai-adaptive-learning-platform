@@ -130,6 +130,8 @@ export interface CalendarEvent {
   assignment_id?: string | null;
   quiz_id?: string | null;
   course?: { id: string; title: string };
+  /** Trạng thái của người xem với hạn nộp / hạn quiz (server gắn cho sinh viên). */
+  metadata?: { is_submitted?: boolean; submission_status?: string | null; score?: number | null; is_passed?: boolean } | null;
 }
 
 export type NotificationType =

@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { CALENDAR_EVENT_META, iconOf, toneColor } from '@/lib/semantics';
 import { AppText, Badge, PressableScale } from '@/components/ui';
 import { dueLabel, dueUrgency, formatTime, parseServerDate, weekdayShort } from '@/lib/format';
+import { deadlineDone } from '@/lib/calendar-grid';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, type Palette } from '@/theme/tokens';
 import type { CalendarEvent, CalendarEventType } from '@/types/domain';
@@ -69,7 +70,11 @@ export function AgendaRow({ event, onPress, variant = 'card' }: { event: Calenda
           </AppText>
         ) : null}
       </View>
-      {isDeadline && (urgency === 'urgent' || urgency === 'overdue') ? <Badge label={dueLabel(event.start_time)} tone="danger" icon={meta.icon} /> : null}
+      {isDeadline && deadlineDone(event) ? (
+        <Badge label={event.event_type === 'QUIZ_DEADLINE' ? 'Đã làm' : 'Đã nộp'} tone="success" />
+      ) : isDeadline && (urgency === 'urgent' || urgency === 'overdue') ? (
+        <Badge label={dueLabel(event.start_time)} tone="danger" icon={meta.icon} />
+      ) : null}
       {event.event_type === 'CLASS_SESSION' && event.meeting_url ? <Badge label="Trực tuyến" tone="cyan" /> : null}
     </PressableScale>
   );

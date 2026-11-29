@@ -64,3 +64,10 @@ export function agendaSections<T extends { start_time: string }>(events: T[], fr
     .filter((section) => new Date(section.date.getFullYear(), section.date.getMonth(), section.date.getDate()).getTime() >= startOfDay)
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 }
+
+/** Hạn nộp / hạn quiz mà người xem đã nộp bài (server gắn metadata cho sinh viên) — không báo "quá hạn" nữa. */
+export function deadlineDone(event: { event_type: string; metadata?: { is_submitted?: boolean; submission_status?: string | null } | null }): boolean {
+  if (event.event_type !== 'ASSIGNMENT_DEADLINE' && event.event_type !== 'QUIZ_DEADLINE') return false;
+  const meta = event.metadata;
+  return !!meta && (meta.is_submitted === true || (!!meta.submission_status && meta.submission_status !== 'NOT_SUBMITTED'));
+}
