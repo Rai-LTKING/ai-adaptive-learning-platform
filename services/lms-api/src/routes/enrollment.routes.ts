@@ -9,6 +9,7 @@ import { syncCourseMembership } from '../services/collab-provision.service';
 import { trackEvent } from '../services/learning-events.service';
 import { availabilityFromAttempts } from '../modules/quiz/availability.service';
 import { sendServerError } from '../middlewares/server-error';
+import { matchesSearch } from '../modules/course/search-text';
 
 const router = Router();
 
@@ -328,18 +329,11 @@ router.get(
       }
 
       const whereEnrollment: any = { course_id: courseId, status: { not: EnrollmentStatus.DROPPED } };
-      if (search) {
-        const q = String(search).trim();
-        whereEnrollment.user = {
-          OR: [
-            { student_code: { contains: q, mode: 'insensitive' } },
-            { full_name: { contains: q, mode: 'insensitive' } },
-            { email: { contains: q, mode: 'insensitive' } },
-          ],
-        };
-      }
+      // Lọc không phân biệt dấu ("tram" khớp "Trâm"): Postgres `contains` phân biệt dấu, lớp học chỉ vài chục người
+      // nên lọc sau khi tải.
+      const q = typeof search === 'string' ? search.trim() : '';
 
-      const enrollments = await prisma.enrollments.findMany({
+      const allEnrollments = await prisma.enrollments.findMany({
         where: whereEnrollment,
         include: {
           user: {
@@ -357,6 +351,9 @@ router.get(
         },
         orderBy: { enrolled_at: 'desc' },
       });
+      const enrollments = q
+        ? allEnrollments.filter((e) => [e.user.student_code, e.user.full_name, e.user.email].some((v) => !!v && matchesSearch([v], q)))
+        : allEnrollments;
 
       return res.json({
         success: true,
