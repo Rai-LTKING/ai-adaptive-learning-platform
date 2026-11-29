@@ -79,16 +79,7 @@ export default function QuizGradingScreen() {
                       {expanded ? <ChevronUp size={18} color={colors.muted} /> : <ChevronDown size={18} color={colors.muted} />}
                     </Pressable>
                     {expanded ? (
-                      <View className="gap-3 border-t border-border p-3">
-                        {(filter === 'pending' ? parts.needsGrading : [...parts.needsGrading, ...parts.reviewed.filter(({ answer }) => ['ESSAY', 'FILE_UPLOAD'].includes(answer.question.type))]).map(({ answer, questionNumber }) => (
-                          <AnswerGrader key={answer.id} quizId={id} attemptId={attempt.id} answer={answer} number={questionNumber} />
-                        ))}
-                        {parts.needsGrading.length === 0 && filter === 'pending' ? (
-                          <AppText variant="caption" tone="muted">
-                            Lượt làm này đã chấm xong.
-                          </AppText>
-                        ) : null}
-                      </View>
+                      <ExpandedAttempt quizId={id} attemptId={attempt.id} answers={filter === 'pending' ? parts.needsGrading : [...parts.needsGrading, ...parts.reviewed.filter(({ answer }) => MANUAL_TYPES.includes(answer.question.type))]} />
                     ) : null}
                   </AppCard>
                 );
@@ -98,6 +89,24 @@ export default function QuizGradingScreen() {
         </QueryView>
       </Screen>
     </KeyboardAvoidingView>
+  );
+}
+
+const MANUAL_TYPES = ['ESSAY', 'FILE_UPLOAD'];
+
+/** Phần mở rộng của một lượt làm: các câu tự luận / nộp tệp để chấm; không có câu nào thì nói rõ lý do thay vì để trống. */
+function ExpandedAttempt({ quizId, attemptId, answers }: { quizId: string; attemptId: string; answers: { answer: ReviewAnswer; questionNumber: number }[] }) {
+  return (
+    <View className="gap-3 border-t border-border p-3">
+      {answers.map(({ answer, questionNumber }) => (
+        <AnswerGrader key={answer.id} quizId={quizId} attemptId={attemptId} answer={answer} number={questionNumber} />
+      ))}
+      {answers.length === 0 ? (
+        <AppText variant="caption" tone="muted">
+          Lượt làm này không có câu tự luận hay nộp tệp: các câu đã được chấm tự động, không cần chấm tay.
+        </AppText>
+      ) : null}
+    </View>
   );
 }
 
