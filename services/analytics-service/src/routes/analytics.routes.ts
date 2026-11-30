@@ -296,14 +296,16 @@ router.get('/admin/overview', requireRole([Role.ADMIN]), asyncHandler(async (_re
   const now = new Date();
   const since7 = new Date(now.getTime() - 7 * 86_400_000);
   const since14 = new Date(now.getTime() - 14 * 86_400_000);
+  // Tài khoản / khóa đã xóa (xóa mềm) không tính, để khớp số trên trang Quản trị người dùng & danh mục.
+  const live = { user: { deleted_at: null }, course: { deleted_at: null } };
   const [usersByRole, courses, enrollments, active7d, eventsPerDay, engagement] = await Promise.all([
-    prisma.users.groupBy({ by: ['role'], _count: { _all: true } }),
-    prisma.courses.groupBy({ by: ['status'], _count: { _all: true } }),
-    prisma.enrollments.count({ where: { status: { not: 'DROPPED' } } }),
+    prisma.users.groupBy({ by: ['role'], where: { deleted_at: null }, _count: { _all: true } }),
+    prisma.courses.groupBy({ by: ['status'], where: { deleted_at: null }, _count: { _all: true } }),
+    prisma.enrollments.count({ where: { status: { not: 'DROPPED' }, ...live } }),
     prisma.$queryRaw<Array<{ users: bigint }>>`SELECT COUNT(DISTINCT user_id) AS users FROM activity_logs WHERE created_at >= ${since7}`,
     prisma.$queryRaw<Array<{ day: Date; events: number }>>`
       SELECT date AS day, SUM(events)::int AS events FROM learning_daily_stats WHERE date >= ${since14}::date GROUP BY date ORDER BY date`,
-    prisma.student_Course_Metrics.aggregate({ _avg: { engagement_score: true } }),
+    prisma.student_Course_Metrics.aggregate({ where: live, _avg: { engagement_score: true } }),
   ]);
   res.json({
     success: true,
