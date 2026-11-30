@@ -36,6 +36,13 @@ function typeMeta(type: string): { icon: LucideIcon; tone: keyof Palette } {
   return { icon: iconOf(meta.icon), tone: toneColor(meta.tone) };
 }
 
+/** Lời nhắc khi chưa có thông báo, theo vai trò (giảng viên / quản trị không nhận "lời nhắc của giảng viên"). */
+const EMPTY_BODY: Record<string, string> = {
+  STUDENT: 'Thông báo về bài tập, điểm, lịch học và lời nhắc của giảng viên sẽ xuất hiện ở đây.',
+  INSTRUCTOR: 'Bài nộp mới, sinh viên ghi danh, cảnh báo nguy cơ và tin nhóm học sẽ xuất hiện ở đây.',
+  ADMIN: 'Thông báo hệ thống và yêu cầu cần quản trị viên xử lý sẽ xuất hiện ở đây.',
+};
+
 export default function NotificationsScreen() {
   const router = useRouter();
   const role = useAuth((s) => s.user?.role);
@@ -97,7 +104,7 @@ export default function NotificationsScreen() {
           refreshing={query.isRefetching}
           ListEmptyComponent={
             filter === 'all' ? (
-              <EmptyState icon={Bell} title="Chưa có thông báo" body="Thông báo về bài tập, điểm, lịch học và lời nhắc của giảng viên sẽ xuất hiện ở đây." />
+              <EmptyState icon={Bell} title="Chưa có thông báo" body={EMPTY_BODY[role ?? 'STUDENT'] ?? EMPTY_BODY.STUDENT} />
             ) : (
               <EmptyState icon={BellOff} title="Không có thông báo phù hợp" body="Thử chọn bộ lọc khác." actionLabel="Xem tất cả" onAction={() => setFilter('all')} />
             )
