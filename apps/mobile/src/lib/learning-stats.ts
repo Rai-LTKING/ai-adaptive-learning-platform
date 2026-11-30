@@ -48,13 +48,20 @@ export const ENGAGEMENT_LABEL: Record<string, string> = {
   collaboration: 'Cộng tác',
 };
 
-/** Lời khuyên tích cực từ chỉ số (không hiển thị xác suất rủi ro thô cho sinh viên). */
-export function studyAdvice(metrics: { engagement_score: number; progress_percentage: number; expected_progress: number | null; active_days_14d: number } | null): string {
+/**
+ * Lời khuyên tích cực từ chỉ số (không hiển thị xác suất rủi ro thô cho sinh viên). `courseTitle`: khi tổng hợp nhiều
+ * khóa, nói rõ lời khuyên dành cho khóa nào (không thì "chậm hơn lộ trình" đọc như nói về mọi khóa).
+ */
+export function studyAdvice(
+  metrics: { engagement_score: number; progress_percentage: number; expected_progress: number | null; active_days_14d: number } | null,
+  courseTitle?: string,
+): string {
+  const where = courseTitle ? `Ở khóa “${courseTitle}”, b` : 'B';
   if (!metrics) return 'Hãy bắt đầu với bài học đầu tiên — mỗi ngày 15 phút là đủ để tạo thói quen.';
   if (metrics.expected_progress != null && metrics.progress_percentage + 10 < metrics.expected_progress) {
-    return `Bạn đang chậm hơn lộ trình khoảng ${Math.round(metrics.expected_progress - metrics.progress_percentage)}%. Thử dành thêm 20 phút mỗi ngày trong tuần này nhé.`;
+    return `${where}ạn đang chậm hơn lộ trình khoảng ${Math.round(metrics.expected_progress - metrics.progress_percentage)}%. Thử dành thêm 20 phút mỗi ngày trong tuần này nhé.`;
   }
-  if (metrics.active_days_14d < 5) return 'Học đều đặn quan trọng hơn học dồn. Đặt nhắc nhở mỗi tối để giữ chuỗi ngày học.';
+  if (metrics.active_days_14d < 5) return `${courseTitle ? `Ở khóa “${courseTitle}”, h` : 'H'}ọc đều đặn quan trọng hơn học dồn. Đặt nhắc nhở mỗi tối để giữ chuỗi ngày học.`;
   if (metrics.engagement_score >= 70) return 'Bạn đang học rất đều! Hãy thử luyện tập các chủ đề còn yếu để bứt phá điểm số.';
   return 'Bạn đang đi đúng hướng. Hoàn thành bài tiếp theo và ôn thẻ ghi nhớ để củng cố kiến thức.';
 }
@@ -62,10 +69,12 @@ export function studyAdvice(metrics: { engagement_score: number; progress_percen
 /** Tổng hợp nhiều khóa cho màn "Phân tích học tập": gắn kết trung bình, tổng phút 14 ngày, lời khuyên cho khóa yếu nhất. */
 export function learningOverview(
   metrics: ({ engagement_score: number; progress_percentage: number; expected_progress: number | null; active_days_14d: number; active_minutes_14d: number } | null)[],
+  titles: (string | undefined)[] = [],
 ): { engagement: number | null; minutes: number; advice: string } {
   const present = metrics.filter((m): m is NonNullable<typeof m> => m != null);
   const engagement = present.length ? Math.round(present.reduce((sum, m) => sum + m.engagement_score, 0) / present.length) : null;
   const minutes = present.reduce((sum, m) => sum + m.active_minutes_14d, 0);
   const weakest = present.length ? [...present].sort((a, b) => a.engagement_score - b.engagement_score)[0] : null;
-  return { engagement, minutes, advice: studyAdvice(weakest) };
+  const title = weakest && present.length > 1 ? titles[metrics.indexOf(weakest)] : undefined;
+  return { engagement, minutes, advice: studyAdvice(weakest, title) };
 }

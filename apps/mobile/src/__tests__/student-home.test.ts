@@ -69,6 +69,9 @@ describe('learning stats', () => {
     expect(studyAdvice(null)).toMatch(/bắt đầu/i);
     expect(studyAdvice({ engagement_score: 40, progress_percentage: 20, expected_progress: 45, active_days_14d: 6 })).toMatch(/chậm hơn lộ trình khoảng 25%/);
     expect(studyAdvice({ engagement_score: 80, progress_percentage: 60, expected_progress: 55, active_days_14d: 12 })).toMatch(/rất đều/);
+    expect(studyAdvice({ engagement_score: 10, progress_percentage: 0, expected_progress: 100, active_days_14d: 0 }, 'Trí Tuệ Nhân Tạo')).toBe(
+      'Ở khóa “Trí Tuệ Nhân Tạo”, bạn đang chậm hơn lộ trình khoảng 100%. Thử dành thêm 20 phút mỗi ngày trong tuần này nhé.',
+    );
   });
 });
 

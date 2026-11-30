@@ -28,7 +28,10 @@ export default function MyAnalyticsScreen() {
     <Screen back title="Phân tích học tập" subtitle="14 ngày gần nhất" onRefresh={() => void query.refetch()} refreshing={query.isRefetching}>
       <QueryView query={query} skeleton={<SkeletonDashboard />} empty={{ icon: BarChart3, title: 'Chưa có dữ liệu học tập', body: 'Ghi danh và học bài đầu tiên để xem phân tích của bạn.' }}>
         {(items) => {
-          const overview = learningOverview(items.map((i) => i.metrics));
+          const overview = learningOverview(
+            items.map((i) => i.metrics),
+            items.map((i) => i.course.title),
+          );
           return (
             <View className="gap-4 px-4 pt-2">
               <View className="flex-row gap-3">
