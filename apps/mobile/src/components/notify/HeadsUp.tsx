@@ -10,6 +10,7 @@ import { haptics } from '@/lib/haptics';
 import { HEADS_UP_MS, HEADS_UP_URGENT_MS, messageHeadsUp, notificationHeadsUp, pushHeadsUp, type HeadsUpItem } from '@/lib/heads-up';
 import { qk } from '@/lib/query-keys';
 import { realtime } from '@/lib/realtime';
+import { conversationsService } from '@/services/collab';
 import { notificationsService } from '@/services/engagement';
 import { useAuth } from '@/stores/auth';
 import { usePrefs } from '@/stores/prefs';
@@ -50,8 +51,16 @@ export function HeadsUp() {
     };
     const offs = [
       realtime.on('new_message', (msg: ChatMessage) => {
-        const conversations = queryClient.getQueryData<Conversation[]>(qk.conversations);
-        add(messageHeadsUp(msg, { ...ctx.current, conversations }));
+        const cached = queryClient.getQueryData<Conversation[]>(qk.conversations);
+        if (!msg.conversation_id || cached?.some((c) => c.id === msg.conversation_id)) {
+          add(messageHeadsUp(msg, { ...ctx.current, conversations: cached }));
+          return;
+        }
+        // Chưa có danh sách hội thoại (vd. đang ở trang chủ): tải để biết là nhóm (hiện tên nhóm) hay đã tắt thông báo.
+        void queryClient
+          .fetchQuery({ queryKey: qk.conversations, queryFn: conversationsService.list, staleTime: 30_000 })
+          .catch(() => cached)
+          .then((conversations) => add(messageHeadsUp(msg, { ...ctx.current, conversations })));
       }),
       realtime.on('notification:new', (n: AppNotification) => add(notificationHeadsUp(n, ctx.current))),
     ];

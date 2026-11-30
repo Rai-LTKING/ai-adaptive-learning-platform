@@ -8,6 +8,7 @@ import { HeadsUp } from '@/components/notify/HeadsUp';
 import { messageHeadsUp, messagePreview, notificationHeadsUp, pushHeadsUp, HEADS_UP_MS } from '@/lib/heads-up';
 import { qk } from '@/lib/query-keys';
 import { realtime, setRealtimeTransport, type RealtimeTransport } from '@/lib/realtime';
+import { conversationsService } from '@/services/collab';
 import { useAuth } from '@/stores/auth';
 import { usePrefs } from '@/stores/prefs';
 import type { ChatMessage, Conversation } from '@/types/collab';
@@ -100,9 +101,9 @@ describe('<HeadsUp />', () => {
     realtime.disconnect();
   });
 
-  async function mount() {
+  async function mount(cached = true) {
     const client = new QueryClient();
-    client.setQueryData(qk.conversations, [group]);
+    if (cached) client.setQueryData(qk.conversations, [group]);
     await render(
       <QueryClientProvider client={client}>
         <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 40, left: 0, right: 0, bottom: 0 } }}>
@@ -119,6 +120,15 @@ describe('<HeadsUp />', () => {
     expect(screen.getByText('Trần Vy: Tối nay họp nhóm nha')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(/Chạm để mở/));
     expect(mockPush).toHaveBeenCalledWith('/chat/cv-g');
+  });
+
+  it('loads the conversation list first so a group message shows the group name', async () => {
+    const list = jest.spyOn(conversationsService, 'list').mockResolvedValue([group]);
+    await mount(false);
+    await fire('new_message', msg({ conversation_id: 'cv-g' }));
+    expect(await screen.findByText('Nhóm đồ án')).toBeTruthy();
+    expect(screen.getByText('Trần Vy: Tối nay họp nhóm nha')).toBeTruthy();
+    list.mockRestore();
   });
 
   it('shows a deadline reminder and hides it after a while', async () => {
