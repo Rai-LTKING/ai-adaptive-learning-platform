@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "453616598571",
+    "project_id": "smart-lms-eb467",
+    "storage_bucket": "smart-lms-eb467.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:453616598571:android:2bc97cb4c207d0331d346e",
+        "android_client_info": {
+          "package_name": "vn.edu.iuh.smartlms"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCMRxc8D1Ifq2YxUGWZdLvzgoKQMuphg3g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
