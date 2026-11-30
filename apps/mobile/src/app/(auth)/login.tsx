@@ -2,8 +2,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { AlertCircle, ArrowRight, Fingerprint, GraduationCap, IdCard, Lock, Mail } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { View } from 'react-native';
+import { KeyboardScrollView } from '@/components/ui/keyboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeToggle } from '@/components/shell/ThemeToggle';
 import { AppButton, AppInput, AppText, OfflineBanner, PressableFade, SegmentedControl, type TextInputRef } from '@/components/ui';
@@ -21,6 +21,9 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { brandGradient, fonts } from '@/theme/tokens';
 
 type LoginMode = 'EMAIL' | 'CODE';
+
+/** Khoảng trống dưới ô đang gõ khi bàn phím mở: đủ cho dòng lỗi + nút đăng nhập. */
+const LOGIN_BUTTON_ROOM = 150;
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -109,8 +112,8 @@ export default function LoginScreen() {
         <View className="flex-row justify-end px-2">
           <ThemeToggle />
         </View>
-        <KeyboardAvoidingView className="flex-1" behavior="padding">
-          <ScrollView contentContainerClassName="flex-grow justify-center px-4 pb-8 gap-6" keyboardShouldPersistTaps="handled">
+        {/* Cuộn ô đang gõ lên trên bàn phím, chừa đủ chỗ để thấy luôn nút "Đăng nhập ngay" ngay dưới ô mật khẩu. */}
+        <KeyboardScrollView className="flex-1" bottomOffset={LOGIN_BUTTON_ROOM} contentContainerClassName="flex-grow justify-center px-4 pb-8 gap-6" keyboardShouldPersistTaps="handled">
                         <Animated.View entering={FadeIn.duration(220)}>
             <View className="items-center gap-3">
               <LinearGradient colors={brandGradient} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={{ width: 64, height: 64, borderRadius: 18, alignItems: 'center', justifyContent: 'center', shadowColor: '#4F46E5', shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 8 }}>
@@ -233,8 +236,7 @@ export default function LoginScreen() {
                 </AppText>
               </PressableFade>
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardScrollView>
         <View style={{ height: insets.bottom }} />
       </LinearGradient>
     </View>
