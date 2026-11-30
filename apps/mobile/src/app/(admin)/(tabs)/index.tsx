@@ -27,7 +27,7 @@ import {
 } from '@/components/ui';
 import { compactNumber, countByStatus } from '@/lib/admin';
 import { errorMessage } from '@/lib/api/errors';
-import { firstName } from '@/lib/format';
+import { firstName, formatScore } from '@/lib/format';
 import { qk } from '@/lib/query-keys';
 import { systemAdminService, usersAdminService } from '@/services/admin';
 import { useAuth } from '@/stores/auth';
@@ -90,7 +90,7 @@ export default function AdminOverviewScreen() {
               </View>
               <View className="flex-row gap-3">
                 <StatTile label="Khóa đang mở" value={o.courses.PUBLISHED ?? 0} icon={BookOpen} tone="cyan" hint={`${o.courses.DRAFT ?? 0} nháp · ${o.courses.ARCHIVED ?? 0} lưu trữ`} onPress={() => router.push('/(admin)/(tabs)/catalog')} />
-                <StatTile label="Lượt ghi danh" value={compactNumber(o.enrollments)} icon={GraduationCap} tone="violet" hint={o.avg_engagement != null ? `Gắn kết TB ${o.avg_engagement}` : undefined} />
+                <StatTile label="Lượt ghi danh" value={compactNumber(o.enrollments)} icon={GraduationCap} tone="violet" hint={o.avg_engagement != null ? `Gắn kết TB ${formatScore(o.avg_engagement, 1)}` : undefined} />
               </View>
             </View>
 
