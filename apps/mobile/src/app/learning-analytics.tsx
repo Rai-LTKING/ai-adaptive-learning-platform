@@ -51,7 +51,7 @@ export default function MyAnalyticsScreen() {
                 const m = item.metrics;
                 const level = m ? LEVEL[m.engagement_level] : null;
                 return (
-                  <AppCard key={item.course.id} className="gap-3" onPress={() => router.push(`/course/${item.course.id}?tab=analytics`)} accessibilityLabel={`${item.course.title}, gắn kết ${m?.engagement_score ?? 0}`}>
+                  <AppCard key={item.course.id} className="gap-3" onPress={() => router.push(`/course/${item.course.id}?tab=analytics`)} accessibilityLabel={`${item.course.title}, gắn kết ${Math.round(m?.engagement_score ?? 0)}`}>
                     <View className="flex-row items-center gap-3">
                       <ProgressRing value={m?.engagement_score ?? 0} size={56} stroke={6} label={String(Math.round(m?.engagement_score ?? 0))} tone={level?.tone ?? 'primary'} />
                       <View className="flex-1 gap-1">
