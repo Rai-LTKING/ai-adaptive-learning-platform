@@ -1,0 +1,8 @@
+{
+  "enabledPlugins": {
+    "frontend-design@anthropic-plugin-directory": true,
+    "vectorlab-ui-ux-skills@anthropic-plugin-directory": true,
+    "superdesign@anthropic-plugin-directory": true,
+    "platform-skills@anthropic-plugin-directory": true
+  }
+}
