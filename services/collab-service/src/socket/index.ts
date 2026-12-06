@@ -51,15 +51,17 @@ export function initSocketIO(httpServer: HttpServer): Server {
 
   // Cross-service bridge: re-broadcast events published by other services (e.g. lms-api
   // auto-provisioning a course workspace or syncing an enrollment) to the right room.
+  // Mỗi bản collab-service đều nhận tin collab:sync, nên chỉ phát cho socket của chính bản đó (io.local):
+  // io.to() đi qua Redis adapter tới cả các bản khác, chạy N bản thì client nhận N lần.
   subscribeToCollabSync(({ room, event, data }) => {
-    io.to(room).emit(event, data);
+    io.local.to(room).emit(event, data);
     // Thông báo từ lms-api / ai-service / analytics: đẩy tới điện thoại kể cả khi app đã tắt.
     pushForRoomEvent(room, event, data);
     // lms-api xóa thành viên (sinh viên rời khóa): ra khỏi phòng ngay, không đợi cache quyền hết hạn.
     const revoked = roomsRevokedBySync(event, data);
     if (revoked) revokeRoomAccess(io, revoked.userId, revoked.rooms);
     // lms-api thu hồi phiên (đặt lại mật khẩu, khóa, xóa): báo client rồi ngắt mọi socket của người đó.
-    if (event === 'session_revoked' && room.startsWith('user:')) io.in(room).disconnectSockets(true);
+    if (event === 'session_revoked' && room.startsWith('user:')) io.local.in(room).disconnectSockets(true);
   });
   startPresenceSweeper(io);
 
