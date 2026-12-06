@@ -32,9 +32,7 @@ Nền tảng học tập thích ứng thông minh ứng dụng Trí tuệ nhân 
 
 ## 🚀 Hướng Dẫn Khởi Chạy
 - Từng bước cài đặt, tài khoản, dữ liệu mẫu, kịch bản demo: [**`RUN_GUIDE.md`**](./RUN_GUIDE.md)
-- Chức năng đã làm tuần 10–12 theo từng vai trò: [**`docs/ChucNang_Tuan10-12.md`**](./docs/ChucNang_Tuan10-12.md)
-- Learning Analytics, AI Service, công thức và mô hình dự báo (tuần 10–11): [**`docs/TaiLieu_Tuan10-11.md`**](./docs/TaiLieu_Tuan10-11.md)
-- Adaptive Learning, sinh nội dung bằng AI, Trợ lý học tập AI (tuần 12): [**`docs/TaiLieu_Tuan12.md`**](./docs/TaiLieu_Tuan12.md)
+- Tài liệu chi tiết từng service (chức năng, API, sự kiện, dữ liệu, cấu hình): [`lms-api`](./docs/services/lms-api.md) · [`api-gateway`](./docs/services/api-gateway.md) · [`collab-service`](./docs/services/collab-service.md) · [`analytics-service`](./docs/services/analytics-service.md) · [`ai-service`](./docs/services/ai-service.md)
 - Hệ thống quiz, ma trận đề, XML và chấm điểm: [**`docs/QUIZ_SYSTEM.md`**](./docs/QUIZ_SYSTEM.md)
 
 ```bash

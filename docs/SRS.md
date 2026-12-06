@@ -123,7 +123,7 @@ Mức: ≥ 70 Cao, 40–69 Trung bình, < 40 Thấp. Chỉ số được tính l
 
 ## 6. ADAPTIVE LEARNING, NỘI DUNG DO AI TẠO, TRỢ LÝ HỌC TẬP — cập nhật Tuần 12
 
-Giải thích chi tiết: [`TaiLieu_Tuan12.md`](./TaiLieu_Tuan12.md); danh sách chức năng theo vai trò: [`ChucNang_Tuan10-12.md`](./ChucNang_Tuan10-12.md).
+Giải thích chi tiết: [`services/ai-service.md`](./services/ai-service.md) và [`services/analytics-service.md`](./services/analytics-service.md).
 
 ### 6.1. Chủ đề kiến thức và mức thành thạo
 - Giảng viên tạo chủ đề cho khóa (tên không trùng) và gắn chủ đề cho bài học; "Gợi ý chủ đề" chỉ đề xuất (cosine e5 ≥ 0.78, cách điểm cao nhất ≤ 0.015), giảng viên xác nhận.

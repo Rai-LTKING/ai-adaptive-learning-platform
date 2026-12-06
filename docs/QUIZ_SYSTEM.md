@@ -64,4 +64,4 @@ npm run build --workspace=apps/web
 
 Không dùng `db:push` trên môi trường đã có dữ liệu cho thay đổi này. Migration `202609220001_quiz_redesign` chứa phần backfill quiz, câu hỏi và attempt cũ.
 
-Cloudinary là bắt buộc cho snapshot XML authenticated và ảnh DOCX. Bài Code đã nộp ở trạng thái `AUTO_GRADING` cho tới khi worker xử lý xong; lỗi Docker được thử lại, không tính điểm 0 oan. Trên Windows, chạy `npm.cmd run setup:code-worker` để chuẩn bị image, sau đó chạy `npm.cmd run dev:code-worker` trong PowerShell riêng. Xem `docs/QUIZ_SMOKE_TESTS.md` để kiểm tra 10 ngôn ngữ và luồng chấm trên database test.
+Cloudinary là bắt buộc cho snapshot XML authenticated và ảnh DOCX. Bài Code đã nộp ở trạng thái `AUTO_GRADING` cho tới khi worker xử lý xong; lỗi Docker được thử lại, không tính điểm 0 oan. Trên Windows, chạy `npm.cmd run setup:code-worker` để chuẩn bị image, sau đó chạy `npm.cmd run dev:code-worker` trong PowerShell riêng. Kiểm tra 10 ngôn ngữ và luồng chấm trên database test bằng `npm run smoke:code-worker` và `npm run smoke:code-flow`.

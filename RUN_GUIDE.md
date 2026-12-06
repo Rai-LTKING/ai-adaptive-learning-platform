@@ -2,9 +2,7 @@
 ## Đề tài: AI-Driven Adaptive Learning Platform with Learning Analytics and Collaborative Workspace
 **Sinh viên thực hiện**: Lê Minh Tuấn & Lê Huỳnh Công Tiếp · *Cập nhật đến tuần 12*
 
-- Chức năng tuần 10–12 theo từng vai trò: [`docs/ChucNang_Tuan10-12.md`](./docs/ChucNang_Tuan10-12.md)
-- Tài liệu kỹ thuật Learning Analytics, AI Service, AI Tutor, mô hình dự báo (tuần 10–11): [`docs/TaiLieu_Tuan10-11.md`](./docs/TaiLieu_Tuan10-11.md)
-- Tài liệu kỹ thuật Adaptive Learning, sinh nội dung AI, Trợ lý AI (tuần 12): [`docs/TaiLieu_Tuan12.md`](./docs/TaiLieu_Tuan12.md)
+- Tài liệu chi tiết từng service (chức năng, API, sự kiện, dữ liệu, cấu hình): [`lms-api`](./docs/services/lms-api.md) · [`api-gateway`](./docs/services/api-gateway.md) · [`collab-service`](./docs/services/collab-service.md) · [`analytics-service`](./docs/services/analytics-service.md) · [`ai-service`](./docs/services/ai-service.md)
 
 ---
 
