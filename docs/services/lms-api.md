@@ -239,3 +239,23 @@ npm run test:routes --workspace=services/lms-api   # test route trên database _
 - Unit test bao phủ module auth, course, quiz (chấm điểm, phiên bản, XML, giám sát, chấm Code), gradebook, calendar, upload, cache. `routes.integration.test` dựng app trên cổng ngẫu nhiên với database có hậu tố `_test`.
 - Migration nằm ở `packages/database/prisma/migrations`, áp dụng bằng `npm run db:migrate:deploy` (xem [`../db/MIGRATIONS.md`](../db/MIGRATIONS.md)).
 - Railway: Root Directory `/`, build `npm run build:api`, start `npm run start:api`, không cần public domain (đi qua Gateway). Worker chấm Code là tiến trình riêng và cần Docker engine trên máy chạy nó.
+
+### Chạy worker chấm Code cho bản triển khai
+
+Railway không có Docker engine nên worker không chạy trên Railway. Worker chạy ở một máy có Docker Desktop (máy của nhóm hoặc VPS) và kéo job từ bảng `code_grading_jobs` của database production. Máy worker chỉ cần kết nối ra ngoài, không cần mở cổng. Khi không có worker nào chạy, bài có câu Code đứng ở "Đang chấm" và chấm tiếp ngay khi worker được bật.
+
+1. Bật Docker Desktop. Chạy `npm run setup:code-worker` một lần để tải và build image của 10 ngôn ngữ (khoảng 3 GB, lưu trong ổ dữ liệu của Docker).
+2. Tạo file `.env.worker` ở thư mục gốc. File này đã được `.gitignore` bỏ qua, không commit. Giá trị lấy ở tab **Variables** của từng card trên Railway:
+   ```env
+   DATABASE_URL="<DATABASE_PUBLIC_URL của card Postgres>"
+   REDIS_URL="<REDIS_PUBLIC_URL của card Redis>"
+   COLLAB_SYNC_REDIS_URL="<REDIS_PUBLIC_URL của card Redis>"
+   RABBITMQ_URL="<URL public của card RabbitMQ, qua TCP Proxy cổng 5672>"
+   ```
+   - `DATABASE_URL` là bắt buộc.
+   - Có Redis thì sinh viên và giảng viên thấy kết quả ngay (`quiz:graded`).
+   - Có RabbitMQ thì `QUIZ_GRADED` tới analytics và ai-service. Thiếu RabbitMQ, sự kiện được ghi thẳng vào `Activity_Logs` và chỉ số gắn kết chỉ cập nhật ở job chạy hằng đêm.
+   - Card RabbitMQ chưa có URL public thì bật **Settings → Networking → TCP Proxy** cho cổng 5672.
+3. `npm run dev:code-worker:remote`: script in ra host đang kết nối, từ chối chạy nếu `DATABASE_URL` trỏ về localhost, rồi chạy worker với các biến trên. Các biến này được ưu tiên hơn `.env`. Ctrl+C để dừng; job đang chấm dở sẽ được thử lại khi lease 90 giây hết hạn.
+
+Có thể chạy nhiều worker ở nhiều máy cùng lúc, `FOR UPDATE SKIP LOCKED` bảo đảm mỗi job chỉ một worker nhận. Mỗi worker chấm 2 job song song, mỗi test giới hạn RAM theo đề (tối đa 1 GB) và lúc biên dịch dùng tối đa 2 GB, nên máy worker nên còn trống 4–6 GB RAM cho Docker.
