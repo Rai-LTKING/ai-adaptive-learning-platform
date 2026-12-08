@@ -21,6 +21,7 @@
     "dev:web:cold": "npm run dev --workspace=apps/web",
     "preview:web": "npm run build --workspace=apps/web && npm run start --workspace=apps/web",
     "dev:code-worker": "npm run worker:code --workspace=services/lms-api",
+    "dev:code-worker:remote": "node scripts/run-code-worker-remote.mjs",
     "build": "npm run build --workspaces",
     "build:packages": "npm run db:generate && npm run build --workspace=@khoaluanlms/learning-events && npm run build --workspace=@khoaluanlms/quiz-domain && npm run build --workspace=@khoaluanlms/ui-semantics",
     "build:api": "npm run build:packages && npm run build --workspace=services/lms-api",
