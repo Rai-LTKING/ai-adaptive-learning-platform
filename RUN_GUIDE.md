@@ -204,6 +204,7 @@ npm run seed:quiz-templates   # 5 đề XML mẫu vào Thư viện đề (cần 
 Script thêm 4 khóa học có nội dung thật, 2 giảng viên, 36 sinh viên và khoảng 6 tuần lịch sử học tập (mục 5).
 Nếu ai-service và analytics-service đang chạy, script tự đưa nội dung vào Qdrant và tính Engagement + nguy cơ.
 Nếu chưa chạy, bật service rồi bấm "Tính lại" trong tab Phân tích học tập của từng khóa.
+Seed vào DB không nằm trên máy (ví dụ DB Railway) thì script không gọi service ở máy, vì chúng đọc một DB khác. Khi đó phải đăng nhập Admin trên web deploy → `/admin` → tab AI → "Lập chỉ mục lại", nếu không AI Tutor sẽ báo không tìm thấy tài liệu của các khóa mẫu.
 Sau `db:seed` mọi tài khoản được tạo lại nên phiên đăng nhập cũ trên trình duyệt / điện thoại hết hiệu lực: đăng nhập lại.
 
 ---

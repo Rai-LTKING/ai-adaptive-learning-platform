@@ -96,6 +96,16 @@ const localDayOf = (date) => Math.floor((date.getTime() + VN_OFFSET_MS) / DAY) *
 const studyHour = () => (chance(0.65) ? between(19, 23) : chance(0.5) ? between(13, 17) : between(8, 11));
 
 // ---------------------------------------------------------------- dịch vụ (không bắt buộc)
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]', 'host.docker.internal']);
+/** Tên máy trong URL (không kèm tài khoản / mật khẩu); URL hỏng thì trả chuỗi rỗng. */
+function hostOf(url) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return '';
+  }
+}
+const isLocalHost = (host) => LOCAL_HOSTS.has(host);
 async function callService(label, url, options) {
   try {
     const res = await fetch(url, { ...options, signal: AbortSignal.timeout(120_000) });
@@ -660,12 +670,34 @@ async function main() {
   console.log('\nĐồng bộ với các service (nếu đang chạy):');
   const aiBase = (process.env.AI_SERVICE_INTERNAL_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
   const analyticsBase = (process.env.ANALYTICS_INTERNAL_URL || 'http://127.0.0.1:5003/api').replace(/\/$/, '');
+  // Seed vào DB không nằm trên máy này (ví dụ DB Railway) thì service ở máy đọc một DB khác: gọi reindex /
+  // tính lại ở đó không đưa được khóa vừa tạo vào Qdrant của bản deploy, còn service trên Railway thì không gọi
+  // được từ ngoài. Bỏ qua và chỉ cách làm trên web deploy, thay vì báo "bỏ qua" như thể chỉ là service chưa bật.
+  const dbHost = hostOf(process.env.DATABASE_URL);
+  const remoteDb = !isLocalHost(dbHost);
+  const skipAi = remoteDb && isLocalHost(hostOf(aiBase));
+  const skipAnalytics = remoteDb && isLocalHost(hostOf(analyticsBase));
   for (const { course, instructor } of report) {
-    await callService(`ai-service ${course.course_code}`, `${aiBase}/internal/reindex`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Internal-Token': process.env.INTERNAL_SERVICE_TOKEN || '' }, body: JSON.stringify({ course_id: course.id }),
-    });
-    const token = jwt.sign({ id: instructor.id, role: instructor.role }, process.env.JWT_SECRET, { expiresIn: '10m' });
-    await callService(`analytics-service ${course.course_code}`, `${analyticsBase}/analytics/courses/${course.id}/recompute`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    if (!skipAi) {
+      await callService(`ai-service ${course.course_code}`, `${aiBase}/internal/reindex`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Internal-Token': process.env.INTERNAL_SERVICE_TOKEN || '' }, body: JSON.stringify({ course_id: course.id }),
+      });
+    }
+    if (!skipAnalytics) {
+      const token = jwt.sign({ id: instructor.id, role: instructor.role }, process.env.JWT_SECRET, { expiresIn: '10m' });
+      await callService(`analytics-service ${course.course_code}`, `${analyticsBase}/analytics/courses/${course.id}/recompute`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    }
+  }
+  if (skipAi || skipAnalytics) {
+    console.log(`   DB nằm ở ${dbHost}, không phải máy này: service chạy ở máy không đọc DB đó nên không gọi.`);
+    if (skipAi) {
+      console.log('   ⚠ Nội dung 4 khóa CHƯA có trong Qdrant, AI Tutor / tìm kiếm sẽ báo không tìm thấy tài liệu.');
+      console.log('     Đăng nhập Admin trên web deploy → /admin → tab AI → "Lập chỉ mục lại".');
+      console.log('     (Hoặc đặt AI_SERVICE_INTERNAL_URL + INTERNAL_SERVICE_TOKEN trỏ tới ai-service đọc cùng DB này rồi chạy lại.)');
+    }
+    if (skipAnalytics) {
+      console.log('   Engagement / nguy cơ chưa tính: bấm "Tính lại" trong tab Phân tích học tập của từng khóa, hoặc chờ job ban đêm.');
+    }
   }
 
   console.log('\nXong. Tài khoản đăng nhập:');
