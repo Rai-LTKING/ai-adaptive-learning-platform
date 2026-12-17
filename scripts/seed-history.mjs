@@ -145,7 +145,7 @@ const COHORTS = [
   { key: 'K25', prefix: '2511', count: 35, year: 25, semesters: ['S1', 'S2', 'S3'] },
   { key: 'K26', prefix: '2611', count: 27, year: 26, semesters: ['S3'] },
 ];
-const TRAITS = [['GIOI', 0.2], ['KHA', 0.4], ['NUOC_RUT', 0.17], ['GIAM_DAN', 0.13], ['BO_HOC', 0.1]];
+const TRAITS = [['GIOI', 0.24], ['KHA', 0.45], ['NUOC_RUT', 0.15], ['GIAM_DAN', 0.1], ['BO_HOC', 0.06]];
 const weighted = (pairs) => {
   let r = random();
   for (const [value, weight] of pairs) {
@@ -169,8 +169,8 @@ const BASE_STUDENTS = {
 // ---------------------------------------------------------------- kiểu hành vi (ngày theo nội dung gốc ~7 tuần)
 const PERSONAS = {
   GIOI: { active: () => 0.7, minutes: [40, 110], complete: 0.8, accuracy: [0.82, 0.97], submitHours: [-96, -20], quizDelay: [0, 2], pastQuiz: 1, openQuiz: 0.9, pastWork: 1, openWork: 0.7, finalWork: 0.3, score: [8, 9.8], chat: 0.1, ai: 0.18, attend: 0.9 },
-  KHA: { active: () => 0.48, minutes: [25, 75], complete: 0.65, accuracy: [0.66, 0.86], submitHours: [-48, -3], quizDelay: [1, 4], pastQuiz: 0.95, openQuiz: 0.55, pastWork: 0.95, openWork: 0.25, finalWork: 0.08, score: [6.5, 8.5], chat: 0.07, ai: 0.14, attend: 0.75 },
-  NUOC_RUT: { active: (near) => (near ? 0.85 : 0.16), minutes: [20, 120], complete: 0.55, accuracy: [0.45, 0.72], submitHours: [-8, 30], quizLastDay: true, pastQuiz: 0.85, openQuiz: 0.1, pastWork: 0.85, openWork: 0, finalWork: 0, score: [5, 7.4], chat: 0.04, ai: 0.25, attend: 0.4 },
+  KHA: { active: () => 0.48, minutes: [25, 75], complete: 0.65, accuracy: [0.66, 0.86], submitHours: [-48, -3], quizDelay: [1, 4], pastQuiz: 0.98, openQuiz: 0.55, pastWork: 0.98, openWork: 0.25, finalWork: 0.08, score: [6.5, 8.5], chat: 0.07, ai: 0.14, attend: 0.75 },
+  NUOC_RUT: { active: (near) => (near ? 0.85 : 0.16), minutes: [20, 120], complete: 0.55, accuracy: [0.45, 0.72], submitHours: [-8, 30], quizLastDay: true, pastQuiz: 0.92, openQuiz: 0.1, pastWork: 0.92, openWork: 0, finalWork: 0, score: [5, 7.4], chat: 0.04, ai: 0.25, attend: 0.4 },
   GIAM_DAN: { active: (near, d) => (d < 14 ? 0.65 : d < 24 ? 0.28 : 0.04), stopDay: 27, minutes: [25, 70], complete: 0.55, accuracy: [0.42, 0.65], submitHours: [-30, 12], quizDelay: [2, 5], pastQuiz: 0.7, openQuiz: 0, pastWork: 0.75, openWork: 0, finalWork: 0, score: [4, 6.5], chat: 0.05, ai: 0.08, attend: 0.55 },
   BO_HOC: { active: (near, d) => (d < 8 ? 0.5 : 0), stopDay: 8, minutes: [10, 40], complete: 0.45, accuracy: [0.3, 0.5], submitHours: [0, 0], pastQuiz: 0, openQuiz: 0, pastWork: 0, openWork: 0, finalWork: 0, score: [0, 0], chat: 0.02, ai: 0.03, attend: 0.3 },
   MOI_VAO: { active: () => 0.65, minutes: [30, 80], complete: 0.6, accuracy: [0.6, 0.82], submitHours: [-24, -2], quizDelay: [0, 1], pastQuiz: 0, openQuiz: 0.3, pastWork: 0, openWork: 0, finalWork: 0, score: [6, 8], chat: 0.05, ai: 0.2, attend: 0.7, lateEnrollment: true },
@@ -268,7 +268,8 @@ async function wipe() {
     pending = failed;
   }
   if (pending.length) throw new Error(`Không xóa được: ${pending.join(', ')}`);
-  const removed = await prisma.users.deleteMany({ where: { email: { notIn: KEEP_EMAILS } } });
+  // Kể cả tài khoản đã xóa mềm (email đã bị xóa về NULL).
+  const removed = await prisma.users.deleteMany({ where: { OR: [{ email: null }, { email: { notIn: KEEP_EMAILS } }] } });
   // Mẫu đề dùng chung trỏ tới khóa / quiz đã xóa: bỏ liên kết (SetNull đã làm), giữ mẫu.
   console.log(`   Đã xóa ${tables.length} bảng dữ liệu và ${removed.count} tài khoản không thuộc danh sách giữ lại.`);
 }
@@ -897,7 +898,7 @@ async function callService(label, url, options) {
   }
 }
 
-async function syncServices(currentOfferings, allOfferings) {
+async function syncServices(currentOfferings) {
   const gateway = (process.env.GATEWAY_URL || '').replace(/\/$/, '');
   const token = process.env.INTERNAL_SERVICE_TOKEN;
   if (!gateway || !token || !process.env.JWT_SECRET) {
@@ -905,12 +906,23 @@ async function syncServices(currentOfferings, allOfferings) {
     return;
   }
   console.log('\nĐồng bộ dịch vụ qua API Gateway:');
+  // ai-service lập chỉ mục từng lượt một (lượt sau nhận 409 khi lượt trước chưa xong): chờ rồi gọi lại.
   for (const { course } of currentOfferings) {
-    await callService(`Lập chỉ mục AI ${course.course_code}`, `${gateway}/internal/reindex`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Internal-Token': token }, body: JSON.stringify({ course_id: course.id }) });
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const res = await fetch(`${gateway}/internal/reindex`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Internal-Token': token }, body: JSON.stringify({ course_id: course.id }) }).catch(() => null);
+      if (res?.status === 409) {
+        await new Promise((r) => setTimeout(r, 10_000));
+        continue;
+      }
+      console.log(`   Lập chỉ mục AI ${course.course_code}: ${res?.ok ? 'đã bắt đầu' : `lỗi ${res?.status ?? 'mạng'}`}`);
+      break;
+    }
   }
-  for (const { course, instructor } of allOfferings) {
+  // Chỉ lớp đang mở: tính chỉ số kéo theo chấm nguy cơ, mà lớp đã lưu trữ không cần cảnh báo. Chỉ số của lớp lưu trữ
+  // do job ban đêm của analytics-service tính.
+  for (const { course, instructor } of currentOfferings) {
     const bearer = jwt.sign({ id: instructor.id, role: 'INSTRUCTOR' }, process.env.JWT_SECRET, { expiresIn: '15m' });
-    await callService(`Tính chỉ số ${course.course_code}${course.status === 'ARCHIVED' ? ' (lưu trữ)' : ''}`, `${gateway}/api/analytics/courses/${course.id}/recompute`, { method: 'POST', headers: { Authorization: `Bearer ${bearer}` } });
+    await callService(`Tính chỉ số ${course.course_code}`, `${gateway}/api/analytics/courses/${course.id}/recompute`, { method: 'POST', headers: { Authorization: `Bearer ${bearer}` } });
   }
   for (const { course } of currentOfferings) {
     await callService(`Tính nguy cơ ${course.course_code}`, `${gateway}/internal/risk/recompute`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Internal-Token': token }, body: JSON.stringify({ course_id: course.id }) });
@@ -1054,7 +1066,7 @@ async function main() {
   };
   console.log('\nTổng:', totals);
 
-  await syncServices(currentOfferings, allOfferings);
+  await syncServices(currentOfferings);
   console.log(`\nXong. Giảng viên mới: ${[...SAMPLE_INSTRUCTORS, ...NEW_INSTRUCTORS].map((i) => i.email).join(', ')} / ${INSTRUCTOR_PASSWORD}`);
   console.log(`Sinh viên mới: <MSSV> hoặc <MSSV>@sv.lms.edu.vn / ${STUDENT_PASSWORD}. Tài khoản seed giữ nguyên mật khẩu cũ.`);
 }
