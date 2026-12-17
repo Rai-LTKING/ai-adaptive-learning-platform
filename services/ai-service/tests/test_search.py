@@ -1,6 +1,6 @@
 from app.rag.retrieve import Hit, has_relevant_source, relevant_hits
 from app.rag.snippets import contains_all, distinctive_terms, find_matches, fold, highlight_terms, make_snippet, query_terms
-from app.routes.search import group_results
+from app.routes.search import group_results, search_hits
 
 
 def hit(point: str, dense: float | None, bm25: float | None = None, rank: int | None = None, **kw) -> Hit:
@@ -91,3 +91,17 @@ def test_highlight_prefers_phrases_and_distinctive_words():
     assert "phiền bởi" not in terms
     assert highlight_terms("LRS dùng để làm gì?") == ["lrs"]
     assert "engagement" in highlight_terms("Engagement Score tính thế nào")
+
+
+def test_search_falls_back_to_exact_keywords_for_short_queries():
+    """Ô tìm kiếm: "RAG" / "biến trong" có cosine thấp nhưng tài liệu chứa đúng các từ đó thì vẫn phải ra kết quả."""
+    rag = hit("a", 0.72, bm25=3.1, rank=1, text="RAG gồm ba bước: truy xuất, tăng cường và sinh câu trả lời.", lesson_id="l4")
+    other = hit("b", 0.74, text="Embedding biến văn bản thành vector.", lesson_id="l3")
+    assert relevant_hits([rag, other], "RAG") == []              # cổng của AI Tutor vẫn chặt như cũ
+    assert [h.point_id for h in search_hits([rag, other], "RAG")] == ["a"]
+    variables = hit("c", 0.70, bm25=2.0, rank=2, text="Biến gán trong hàm là biến cục bộ.")
+    assert [h.point_id for h in search_hits([variables], "bien trong")] == ["c"]  # không dấu vẫn khớp
+    assert search_hits([variables], "vòng lặp") == []           # từ khóa không có trong đoạn
+    assert search_hits([hit("d", 0.70, text="RAG")], "RAG") == []  # không nằm trong kết quả từ khóa (BM25)
+    results = group_results([rag, other], ["rag"], {"c1": "AI"}, limit=5, query="RAG")
+    assert [r["lesson_id"] for r in results] == ["l4"]

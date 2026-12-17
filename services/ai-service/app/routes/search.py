@@ -21,7 +21,7 @@ from ..db import connect
 from ..deps.access import accessible_course_ids, course_titles, is_course_staff, require_course_access
 from ..deps.auth import CurrentUser, current_user
 from ..rag.retrieve import Hit, relevant_hits, retrieve
-from ..rag.snippets import highlight_terms, make_snippet, query_terms
+from ..rag.snippets import contains_all, highlight_terms, make_snippet, query_terms
 from ..state import ModelState
 from ..usage import log_usage
 
@@ -39,10 +39,27 @@ def _cache() -> Redis:
     return _redis
 
 
+def search_hits(hits: list[Hit], query: str | None) -> list[Hit]:
+    """Nguồn hiển thị cho ô tìm kiếm.
+
+    Cổng liên quan của AI Tutor (`relevant_hits`) chặt để AI không trả lời bừa, nhưng ô tìm kiếm là tìm đúng chữ: truy
+    vấn ngắn như "RAG", "biến trong", "gateway" có cosine thấp nên bị loại hết dù tài liệu có đúng các từ đó. Khi cổng
+    không cho qua, vẫn trả các đoạn chứa đủ mọi từ khóa (không phân biệt dấu), xếp theo hạng BM25.
+    """
+    relevant = relevant_hits(hits, query)
+    if relevant or not query:
+        return relevant
+    terms = query_terms(query)
+    if not terms:
+        return []
+    keyword = [h for h in hits if h.sparse_rank is not None and contains_all(h.text, terms)]
+    return sorted(keyword, key=lambda h: h.sparse_rank or 0)
+
+
 def group_results(hits: list[Hit], terms: list[str], titles: dict[str, str], limit: int, query: str | None = None) -> list[dict]:
     """Mỗi tài liệu / bài học một kết quả (đoạn khớp nhất), kèm số đoạn khớp khác trong cùng nguồn."""
     groups: dict[str, dict] = {}
-    for hit in relevant_hits(hits, query):
+    for hit in search_hits(hits, query):
         group = groups.get(hit.source_key)
         if group:
             group["matches"] += 1
