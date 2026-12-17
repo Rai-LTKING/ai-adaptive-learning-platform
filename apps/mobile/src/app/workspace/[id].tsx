@@ -11,7 +11,7 @@ import { KanbanBoard, type TaskInput } from '@/components/collab/KanbanBoard';
 import { CreatePollSheet, PollCard } from '@/components/collab/PollCard';
 import { AppButton, AppCard, AppText, Avatar, Badge, Divider, EmptyState, ErrorState, Header, IconButton, ListItem, OfflineBanner, ProgressBar, Skeleton, SkeletonList, TopTabs, useToast } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
-import { applyTaskEvent, applyVote, newRoomCode, taskProgress, type ChatTarget } from '@/lib/chat';
+import { applyTaskEvent, applyVote, contributionShares, newRoomCode, taskProgress, type ChatTarget } from '@/lib/chat';
 import { haptics } from '@/lib/haptics';
 import { qk } from '@/lib/query-keys';
 import { realtime } from '@/lib/realtime';
@@ -178,7 +178,7 @@ export default function WorkspaceScreen() {
             <AppText variant="h2">Mức đóng góp</AppText>
           </View>
           <AppCard padded={false}>
-            {[...ws.members].sort((a, b) => (b.contribution_percentage ?? 0) - (a.contribution_percentage ?? 0)).map((m, i) => (
+            {contributionShares(ws.members).map((m, i) => (
               <View key={m.id}>
                 {i ? <Divider inset={68} /> : null}
                 <View className="gap-2 px-4 py-3">
@@ -193,7 +193,14 @@ export default function WorkspaceScreen() {
                     </View>
                     {m.user_id !== user?.id ? <IconButton icon={MessageCircle} label={`Nhắn tin cho ${m.user.full_name}`} tone="primary" onPress={() => message.mutate(m.user_id)} /> : null}
                   </View>
-                  {m.role !== 'MENTOR' ? <ProgressBar value={m.contribution_percentage ?? 0} height={6} label={`Đóng góp ${Math.round(m.contribution_percentage ?? 0)}%`} /> : null}
+                  {m.role !== 'MENTOR' ? (
+                    <View className="gap-1">
+                      <ProgressBar value={m.percent} height={6} label={`Đóng góp ${m.percent}%, ${m.points} điểm`} />
+                      <AppText variant="caption" tone="muted">
+                        {m.points} điểm · {m.percent}%
+                      </AppText>
+                    </View>
+                  ) : null}
                 </View>
               </View>
             ))}

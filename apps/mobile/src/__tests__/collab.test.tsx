@@ -7,6 +7,7 @@ import {
   conversationSearch,
   groupTasks,
   isUnread,
+  contributionShares,
   isMeetingEndUrl,
   jitsiUrl,
   mergeMessage,
@@ -235,5 +236,21 @@ describe('mock collab server', () => {
     const list = workspacesService.list();
     jest.advanceTimersByTime(500);
     expect((await list).map((w) => w.id)).toEqual(['w-1', 'w-2']);
+  });
+});
+
+describe('contribution shares', () => {
+  it('derives percentages from points (the server leaves contribution_percentage at 0)', () => {
+    const shares = contributionShares([
+      { id: 'a', role: 'MEMBER' as const, contribution_points: 2, contribution_percentage: 0 },
+      { id: 'b', role: 'OWNER' as const, contribution_points: 1, contribution_percentage: 0 },
+      { id: 'c', role: 'MEMBER' as const, contribution_points: 7, contribution_percentage: 0 },
+    ]);
+    expect(shares.map((m) => [m.id, m.points, m.percent])).toEqual([
+      ['b', 1, 10],
+      ['c', 7, 70],
+      ['a', 2, 20],
+    ]);
+    expect(contributionShares([{ role: 'MEMBER' as const }])[0].percent).toBe(0);
   });
 });

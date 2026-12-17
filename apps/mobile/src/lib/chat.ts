@@ -1,6 +1,6 @@
 /** Logic thuần cho chat, Kanban, bình chọn và phòng họp — test được, không phụ thuộc UI. */
 import { TASK_PRIORITY_META, TASK_STATUS_META, TASK_STATUS_ORDER, type Tone } from '@khoaluanlms/ui-semantics';
-import type { ChatMessage, Conversation, Poll, TaskPriority, TaskStatus, WorkspaceTask } from '@/types/collab';
+import type { ChatMessage, Conversation, Poll, TaskPriority, TaskStatus, WorkspaceMember, WorkspaceTask } from '@/types/collab';
 import { formatDate, isSameDay, parseServerDate } from './format';
 import { matchesSearch } from '@/lib/search';
 
@@ -225,4 +225,18 @@ export function isMeetingEndUrl(url: string): boolean {
 /** Mã phòng mới cho nhóm chưa có phòng họp. */
 export function newRoomCode(seed: string): string {
   return sanitizeRoomCode(`smartlms-${seed.slice(0, 8)}-${Math.random().toString(36).slice(2, 8)}`);
+}
+
+/**
+ * Mức đóng góp trong nhóm, tính từ điểm đóng góp như bản web: máy chủ không cập nhật `contribution_percentage` (luôn 0),
+ * nên dùng nó làm mọi người hiện "0%". Nhóm trưởng đứng đầu, sau đó người nhiều điểm nhất.
+ */
+export function contributionShares<T extends Pick<WorkspaceMember, 'role' | 'contribution_points'>>(members: T[]): (T & { points: number; percent: number })[] {
+  const total = members.reduce((sum, m) => sum + (m.contribution_points ?? 0), 0);
+  return members
+    .map((m) => {
+      const points = m.contribution_points ?? 0;
+      return { ...m, points, percent: total > 0 ? Math.round((points / total) * 100) : 0 };
+    })
+    .sort((a, b) => Number(b.role === 'OWNER') - Number(a.role === 'OWNER') || b.points - a.points);
 }
