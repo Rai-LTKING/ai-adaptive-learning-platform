@@ -310,8 +310,11 @@ async def courses_with_students() -> list[str]:
         rows = await conn.execute(
             text(
                 """
-                SELECT DISTINCT e.course_id FROM enrollments e JOIN users u ON u.id = e.user_id
+                SELECT DISTINCT e.course_id FROM enrollments e
+                JOIN users u ON u.id = e.user_id
+                JOIN courses c ON c.id = e.course_id
                 WHERE e.status::text <> 'DROPPED' AND u.role::text = 'STUDENT'
+                  AND c.status::text = 'PUBLISHED' AND c.deleted_at IS NULL
                 """
             )
         )

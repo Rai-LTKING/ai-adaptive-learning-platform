@@ -64,7 +64,9 @@ async def course_context(conn, course_id: str) -> CourseContext | None:
                      WHERE COALESCE(q.course_id, l.course_id) = c.id AND q.status::text = 'PUBLISHED') AS quizzes,
                    (SELECT COUNT(*) FROM assignments a WHERE a.course_id = c.id) AS assignments,
                    (SELECT COUNT(*) FROM workspaces w WHERE w.course_id = c.id) AS workspaces
-            FROM courses c WHERE c.id = :id
+            FROM courses c
+            -- Chỉ khóa đang mở: khóa đã lưu trữ / đã xóa không còn lớp đang học, không chấm nguy cơ hay cảnh báo.
+            WHERE c.id = :id AND c.status::text = 'PUBLISHED' AND c.deleted_at IS NULL
             """
         ),
         {"id": course_id},
