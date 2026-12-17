@@ -43,6 +43,7 @@
     "seed:quiz-templates": "node scripts/seed-quiz-templates.mjs",
     "build:quiz-samples": "node scripts/build-quiz-samples.mjs",
     "seed:sample:reset": "node scripts/seed-sample-data.mjs --reset",
+    "seed:history": "node scripts/seed-history.mjs --wipe",
     "seed:analytics-demo": "node scripts/seed-analytics-demo.mjs",
     "seed:analytics-demo:reset": "node scripts/seed-analytics-demo.mjs --reset",
     "smoke:postgres": "node scripts/smoke-postgres.mjs",
