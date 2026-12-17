@@ -3208,25 +3208,30 @@ function WorkspaceDetailPage() {
         )}
         <aside
           aria-label="Đóng góp của thành viên"
-          className={`${showContribution ? 'flex fixed inset-y-0 right-0 z-50 shadow-2xl max-w-[85vw]' : 'hidden'} xl:static xl:z-auto xl:flex xl:shadow-none w-72 bg-slate-800 xl:bg-slate-800/80 border-l border-slate-700/60 flex-col flex-shrink-0`}
+          className={`${showContribution ? 'flex fixed inset-y-0 right-0 z-50 shadow-2xl max-w-[85vw]' : 'hidden'} xl:static xl:z-auto xl:flex xl:shadow-none w-72 min-h-0 bg-slate-800 xl:bg-slate-800/80 border-l border-slate-700/60 flex-col flex-shrink-0`}
         >
-          {/* Contribution Analytics Section */}
-          <div className="p-3 border-t border-slate-700/60 bg-slate-800/40">
-            <h4 className="font-bold text-xs text-slate-500 mb-2 flex items-center gap-1.5">
+          {/* Contribution Analytics Section: lớp đông (vài chục SV) thì danh sách tự cuộn trong panel thay vì tràn ra ngoài. */}
+          <div className="p-3 border-t border-slate-700/60 bg-slate-800/40 flex-1 min-h-0 flex flex-col">
+            <h4 className="shrink-0 font-bold text-xs text-slate-500 mb-2 flex items-center gap-1.5">
               <Award className="w-3.5 h-3.5 text-amber-400" />
               <span className="flex-1">Đóng góp của thành viên</span>
               <button type="button" onClick={() => setShowContribution(false)} aria-label="Đóng" className="xl:hidden p-1.5 -m-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700">
                 <X className="w-4 h-4" />
               </button>
             </h4>
-            <div className="space-y-2 text-xs">
+            {/* pb-16: chừa chỗ cho nút "Hỏi AI Tutor" nổi ở góc dưới để không che dòng cuối. */}
+            <div className="space-y-2 text-xs flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 pb-16">
               {workspace.members?.length > 0 ? (() => {
                 // Compute real contribution percentages from DB data
                 const totalPts = workspace.members.reduce(
                   (sum: number, m: any) => sum + (m.contribution_points || 0),
                   0
                 );
-                return workspace.members.map((m: any) => {
+                // Nhóm trưởng trước, sau đó người đóng góp nhiều nhất lên đầu.
+                const ranked = [...workspace.members].sort(
+                  (a: any, b: any) => Number(b.role === 'OWNER') - Number(a.role === 'OWNER') || (b.contribution_points || 0) - (a.contribution_points || 0),
+                );
+                return ranked.map((m: any) => {
                   const pts = m.contribution_points || 0;
                   const percent = totalPts > 0 ? Math.round((pts / totalPts) * 100) : 0;
                   const roleColor =
