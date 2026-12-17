@@ -304,14 +304,16 @@ export default function ProfilePage() {
             <div aria-hidden className="absolute inset-0 -z-10 bg-dots bg-dot-grid opacity-10" />
             <div aria-hidden className="absolute -right-10 -top-16 -z-10 h-48 w-48 rounded-full bg-amber-300/30 blur-3xl" />
           </div>
-          <div className="flex flex-col gap-5 px-6 pb-6 sm:flex-row sm:items-end sm:justify-between sm:px-8">
-            <div className="-mt-12 flex flex-col items-center gap-4 text-center sm:flex-row sm:items-end sm:text-left">
+          {/* Chỉ ảnh đại diện nhô lên đè ảnh bìa (z-10 để nằm trên ảnh bìa); tên, email nằm hẳn dưới ảnh bìa. Trước đây cả
+              khối bị kéo lên nên ảnh bìa (phần tử relative, vẽ sau cùng lớp) che mất nhãn vai trò và tên. */}
+          <div className="relative z-10 flex flex-col gap-5 px-6 pb-6 sm:flex-row sm:items-end sm:justify-between sm:px-8">
+            <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:items-end sm:text-left">
               <img
                 src={user.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.full_name)}&background=random`}
                 alt={user.full_name}
-                className="h-24 w-24 shrink-0 rounded-3xl object-cover shadow-card-hover ring-4 ring-white sm:h-28 sm:w-28"
+                className="-mt-12 h-24 w-24 shrink-0 rounded-3xl bg-white object-cover sm:self-start shadow-card-hover ring-4 ring-white sm:h-28 sm:w-28"
               />
-              <div className="min-w-0 pb-1">
+              <div className="min-w-0 pb-1 sm:pt-4">
                 <div className="mb-1.5 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
                   <span className={`whitespace-nowrap px-3 py-0.5 rounded-full text-xs font-bold border ${roleBadgeStyle}`}>{ROLE_NAME[user.role] ?? user.role}</span>
                   {user.student_code && (
