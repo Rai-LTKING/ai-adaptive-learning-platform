@@ -2,8 +2,9 @@
 
 Quy trình: lấy đoạn nguồn (bài học / chủ đề) -> LLM sinh câu hỏi JSON kèm `source_ref` -> kiểm tra từng câu
 (một lựa chọn đúng 1 đáp án, lựa chọn không trùng, đáp án nằm trong lựa chọn, cấm "tất cả các đáp án trên",
-số chỗ trống khớp số đáp án, cặp ghép / bước sắp xếp không trùng...) -> loại câu trùng với ngân hàng đề / quiz
-của khóa (cosine e5) -> đổi sang đúng định dạng câu hỏi của lms-api. Thiếu câu thì sinh bù đúng 1 lần.
+số chỗ trống khớp số đáp án, cặp ghép / bước sắp xếp không trùng, câu lập trình chấm được bằng stdin/stdout...)
+-> loại câu trùng với ngân hàng đề / quiz của khóa (cosine e5) -> đổi sang đúng định dạng câu hỏi của lms-api.
+Thiếu câu thì sinh bù đúng 1 lần.
 
 AI soạn được 14/18 loại câu; IMAGE_CHOICE / HOTSPOT cần hình ảnh, RATING / LIKERT là câu khảo sát không có đáp án
 từ tài liệu nên không nằm trong danh sách.
@@ -66,10 +67,38 @@ TYPE_RULES = {
     "DRAG_DROP": "DRAG_DROP: `groups` gồm 2–4 nhóm {{zone, items}}; mỗi nhóm 1–4 mục thuộc về nhóm đó, các mục không trùng nhau.",
     "ESSAY": "ESSAY: câu hỏi mở cần lập luận; `rubric` gồm 2–5 tiêu chí chấm; `explanation` là gợi ý đáp án.",
     "CODE": 'CODE: bài lập trình nhỏ đọc stdin, in stdout; `language` = "{language}", `starter_code` là khung mã (có thể rỗng), '
-            "`test_cases` gồm 2–4 phần tử {{stdin, expected_output}} mà lời giải đúng chắc chắn in ra; `explanation` là hướng giải.",
+            "`test_cases` gồm 2–4 phần tử {{stdin, expected_output}} mà lời giải đúng chắc chắn in ra; `explanation` là hướng giải. "
+            "Bộ chấm chạy MỘT tệp mã, không mạng, chỉ có thư viện chuẩn, rồi so stdout với `expected_output` từng ký tự, nên bắt buộc: "
+            "(1) đề là chương trình hoàn chỉnh đọc dữ liệu từ stdin và in kết quả; nếu yêu cầu viết hàm thì ghi rõ chương trình đọc input, "
+            "gọi hàm và in giá trị trả về; "
+            "(2) chỉ dùng thư viện chuẩn của ngôn ngữ, KHÔNG numpy, pandas, scipy, requests...; KHÔNG đọc/ghi tệp (.csv, .txt...): "
+            "dữ liệu dạng bảng thì đưa qua stdin; "
+            "(3) `content` mô tả chính xác định dạng đầu vào và đầu ra (mỗi giá trị trên dòng nào, phân cách bằng gì); "
+            "(4) kết quả là số thực thì `content` phải chốt “làm tròn đúng k chữ số thập phân” và mọi `expected_output` in đủ k chữ số "
+            "(ví dụ k = 4: 0.8100, 0.7290); "
+            "(5) Java / Kotlin dùng lớp chính tên Main; "
+            "(6) tự tính `expected_output` cẩn thận theo đúng định dạng đã chốt.",
     "FILE_UPLOAD": "FILE_UPLOAD: bài thực hành sinh viên làm rồi nộp tệp (báo cáo, mã nguồn...); `rubric` gồm 2–5 tiêu chí chấm.",
 }
 CODE_LANGUAGES = ("javascript", "typescript", "python", "java", "c", "cpp", "csharp", "go", "rust", "kotlin")
+# Bộ chấm Code của lms-api (code-runner.service.ts) chạy đúng một tệp mã trong image gốc của ngôn ngữ (không mạng,
+# không thư viện ngoài, không tệp dữ liệu) rồi so stdout với expectedOutput từng ký tự. Câu vi phạm các điều này thì
+# không lời giải nào chấm đúng, nên loại ngay khi sinh.
+CODE_EXTERNAL_LIB = re.compile(
+    r"\b(?:numpy|pandas|scipy|sklearn|scikit-learn|matplotlib|seaborn|tensorflow|torch|keras|requests|opencv|cv2|lodash|axios|boost)\b"
+    r"|\bimport\s+(?:np|pd)\b|\b(?:np|pd)\.\w+\(",
+    re.IGNORECASE,
+)
+CODE_FILE_IO = re.compile(
+    r"\b[\w-]+\.(?:csv|tsv|txt|json|xlsx?|xml|dat|db|sqlite)\b"
+    r"|\b(?:fopen|ifstream|ofstream|FileReader|FileWriter|FileInputStream|read_csv|readFileSync|ReadAllText)\b|(?<![\w.])open\s*\(",
+    re.IGNORECASE,
+)
+CODE_INPUT_WORDS = ("stdin", "dau vao", "du lieu vao", "input", "nhap", "doc vao", "doc tu")
+CODE_OUTPUT_WORDS = ("stdout", "in ra", "dau ra", "output", "xuat ra", "in ket qua", "in gia tri")
+CODE_DECIMAL = re.compile(r"(?<![\w.])-?\d+\.(\d+)(?![\w.])")
+CODE_DECIMAL_RULE = ("chu so thap phan", "lam tron", "decimal")
+CODE_MAIN_CLASS = re.compile(r"\bclass\s+Main\b|\bobject\s+Main\b|\bfun\s+main\s*\(")
 DIFFICULTIES = ("EASY", "MEDIUM", "HARD")
 BLOOM_LEVELS = ("REMEMBER", "UNDERSTAND", "APPLY", "ANALYZE", "EVALUATE", "CREATE")
 BANNED_OPTIONS = (
@@ -260,6 +289,31 @@ def _blank_issue(question: GenQuestion) -> str | None:
     return None
 
 
+def _code_issue(question: GenQuestion) -> str | None:
+    """Câu lập trình mà bộ chấm tự động không chấm đúng được (xem CODE_EXTERNAL_LIB ở trên)."""
+    language = (question.language or "").lower()
+    if language not in CODE_LANGUAGES:
+        return "Ngôn ngữ lập trình không được hỗ trợ."
+    cases = [case for case in question.test_cases if case.expected_output.strip()]
+    if not 2 <= len(cases) <= 5:
+        return "Câu lập trình cần 2–5 test case có kết quả mong đợi."
+    code_text = f"{question.content}\n{question.starter_code}"
+    if CODE_EXTERNAL_LIB.search(code_text):
+        return "Câu lập trình dùng thư viện ngoài (numpy, pandas...) mà bộ chấm không có."
+    if CODE_FILE_IO.search(code_text):
+        return "Câu lập trình đọc / ghi tệp; bộ chấm chỉ đưa dữ liệu qua stdin."
+    content = norm(question.content)
+    if not any(word in content for word in CODE_INPUT_WORDS) or not any(word in content for word in CODE_OUTPUT_WORDS):
+        return "Câu lập trình phải nói rõ đọc gì từ stdin và in gì ra."
+    decimals = {len(match) for case in cases for match in CODE_DECIMAL.findall(case.expected_output)}
+    if decimals and (len(decimals) > 1 or not any(word in content for word in CODE_DECIMAL_RULE)):
+        # Bộ chấm so chuỗi: 0.81 và 0.8100 là hai kết quả khác nhau, nên đề phải chốt số chữ số và mọi test in đúng số đó.
+        return "Kết quả số thực phải chốt số chữ số thập phân trong đề và mọi test case in đúng số chữ số đó."
+    if language in ("java", "kotlin") and question.starter_code.strip() and not CODE_MAIN_CLASS.search(question.starter_code):
+        return "Mã khởi tạo Java / Kotlin phải có lớp chính tên Main."
+    return None
+
+
 def validate(question: GenQuestion, *, allowed_types: list[str], refs: set[str]) -> str | None:
     """Lý do loại câu hỏi (tiếng Việt), hoặc None nếu hợp lệ."""
     if question.type not in allowed_types:
@@ -309,10 +363,7 @@ def validate(question: GenQuestion, *, allowed_types: list[str], refs: set[str])
         rubric = [item for item in question.rubric if item.strip()]
         return None if 2 <= len(rubric) <= 6 else "Cần 2–6 tiêu chí chấm."
     if question.type == "CODE":
-        if (question.language or "").lower() not in CODE_LANGUAGES:
-            return "Ngôn ngữ lập trình không được hỗ trợ."
-        cases = [case for case in question.test_cases if case.expected_output.strip()]
-        return None if 2 <= len(cases) <= 5 else "Câu lập trình cần 2–5 test case có kết quả mong đợi."
+        return _code_issue(question)
     answers = [answer.strip() for answer in question.accepted_answers if answer.strip()]
     if not answers:
         return "Thiếu đáp án chấp nhận được."

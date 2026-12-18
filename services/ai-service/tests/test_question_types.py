@@ -66,13 +66,48 @@ def test_manual_and_code_types():
     upload = to_contract(q("FILE_UPLOAD", rubric=["a", "b"]), points=1, topic_id=None, source=None)
     assert upload["interaction_config"]["allowedExtensions"] and upload["grading_config"]["mode"] == "MANUAL"
 
-    code = q("CODE", language="python", test_cases=[{"stdin": "1 2", "expected_output": "3"}, {"stdin": "5 5", "expected_output": "10"}])
+    code = q("CODE", language="python", content="Đọc hai số nguyên a b trên một dòng từ stdin, in ra tổng a + b.",
+             test_cases=[{"stdin": "1 2", "expected_output": "3"}, {"stdin": "5 5", "expected_output": "10"}])
     assert ok(code)
     contract = to_contract(code, points=2, topic_id=None, source=None)
     assert contract["interaction_config"]["languages"] == ["python"]
     assert [case["hidden"] for case in contract["grading_config"]["testCases"]] == [False, True]
     assert not ok(code.model_copy(update={"language": "cobol"}))
     assert not ok(code.model_copy(update={"test_cases": code.test_cases[:1]}))
+
+
+def code_question(content: str, cases: list[tuple[str, str]], **overrides) -> GenQuestion:
+    return q("CODE", language=overrides.pop("language", "python"), content=content,
+             test_cases=[{"stdin": stdin, "expected_output": out} for stdin, out in cases], **overrides)
+
+
+def test_code_questions_the_grader_cannot_run_are_rejected():
+    # Chỉ định nghĩa hàm, không đọc stdin / in kết quả: stdout rỗng, không bao giờ khớp.
+    assert not ok(code_question("Viết hàm xep_loai(diem, nguong_dat=5.0) trả về 'Đạt' nếu điểm >= ngưỡng, ngược lại 'Chưa đạt'.",
+                                [("7", "Đạt"), ("3", "Chưa đạt")]))
+    # Thư viện ngoài: image chấm chỉ có thư viện chuẩn.
+    assert not ok(code_question("Cho một mảng NumPy điểm số đọc từ dòng đầu của stdin, in ra mean và max.",
+                                [("1 2 3", "2.00\n3"), ("4 6", "5.00\n6")]))
+    # Đọc tệp: sandbox chỉ có tệp mã nguồn.
+    assert not ok(code_question("Đọc bảng điểm từ file diem.csv, in ra số hàng có cột diem >= 5.0.", [("", "3"), ("", "4")]))
+    assert not ok(code_question("Đọc từ stdin rồi in ra kết quả.", [("1", "1"), ("2", "2")], starter_code="with open('a.txt') as f:\n    pass"))
+    # Số thực không chốt định dạng: 0.81 và 0.729 lệch số chữ số, bộ chấm so chuỗi nên lời giải in 0.8100 bị chấm sai.
+    unformatted = code_question("Đọc số nguyên N từ stdin, in ra xác suất 0.9^N để N dịch vụ đều thành công.", [("2", "0.81"), ("3", "0.729")])
+    assert not ok(unformatted)
+    assert not ok(code_question("Đọc số nguyên N từ stdin, in ra xác suất 0.9^N.", [("2", "0.8100"), ("3", "0.7290")]))
+    assert ok(code_question("Đọc số nguyên N từ stdin, in ra xác suất 0.9^N làm tròn đúng 4 chữ số thập phân.",
+                            [("2", "0.8100"), ("3", "0.7290")]))
+    # Java phải có lớp Main (bộ chấm chạy `java Main`).
+    java = "Đọc hai số nguyên từ stdin, in ra tổng."
+    assert not ok(code_question(java, [("1 2", "3"), ("2 2", "4")], language="java", starter_code="public class Solution {}"))
+    assert ok(code_question(java, [("1 2", "3"), ("2 2", "4")], language="java", starter_code="public class Main {\n}"))
+    # Không nhầm địa chỉ IP / phiên bản với số thực.
+    assert ok(code_question("Đọc một địa chỉ IPv4 từ stdin, in ra địa chỉ mạng /24.", [("192.168.1.7", "192.168.1.0"), ("10.0.0.9", "10.0.0.0")]))
+
+
+def test_code_prompt_states_grader_limits():
+    prompt = _prompt([Slot(1, ["CODE"])], [SourceChunk("S1", "nội dung", "Bài 1")], [], "Viết tiếng Việt.")
+    assert "thư viện chuẩn" in prompt and "numpy" in prompt and "chữ số thập phân" in prompt and "Main" in prompt
 
 
 def test_prompt_only_mentions_requested_types_and_teacher_note():
