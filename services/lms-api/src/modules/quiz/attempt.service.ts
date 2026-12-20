@@ -15,6 +15,7 @@ import { hasWatchedRequiredVideo } from '../lesson/video-progress.service';
 import { emitQuizGraded, emitQuizStarted, emitQuizSubmitted, publishAttemptStatus } from './quiz-events';
 import { ensureLinkedAssessment } from '../gradebook/assessment-link';
 import { roundHalfUp } from '../format/vn';
+import { attemptDeadline, isPastDeadline } from './attempt-deadline';
 
 function record(value: unknown): Record<string, any> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {};
@@ -60,8 +61,11 @@ export async function startQuizAttempt(quizId: string, userId: string) {
     const selectedIds = snapshot ? chooseQuestionIds(snapshot) : quiz.questions.map((question) => question.id);
     const selected = snapshot ? selectedQuestions(snapshot.questions, selectedIds) : quiz.questions;
     startedCourseId = courseId;
+    const startedAt = new Date();
     return tx.quiz_Attempts.create({
       data: {
+        started_at: startedAt,
+        deadline_at: attemptDeadline(startedAt, snapshot?.settings.time_limit ?? quiz.time_limit),
         user_id: userId,
         quiz_id: quizId,
         quiz_version_id: version.id,
@@ -97,10 +101,11 @@ function questionsForAttempt(attempt: any): QuizVersionQuestion[] {
 export async function saveAttemptAnswers(attemptId: string, userId: string, answers: Array<{ questionId: string; answer?: unknown }>) {
   const attempt = await prisma.quiz_Attempts.findFirst({
     where: { id: attemptId, user_id: userId },
-    select: { id: true, status: true, selected_question_ids: true },
+    select: { id: true, status: true, selected_question_ids: true, deadline_at: true },
   });
   if (!attempt) throw Object.assign(new Error('Attempt not found.'), { status: 404 });
   if (attempt.status !== 'IN_PROGRESS') throw Object.assign(new Error('Only in-progress attempts can be updated.'), { status: 409 });
+  if (isPastDeadline(attempt.deadline_at)) throw Object.assign(new Error('Đã hết giờ làm bài, đáp án mới không được lưu.'), { status: 409, code: 'ATTEMPT_EXPIRED' });
   const latest = latestAnswers(answers);
   const answeredIds = latest.map((answer) => answer.questionId);
 
@@ -178,7 +183,9 @@ export async function gradeAttempt(attemptId: string, userId?: string, inlineAns
   const answers = new Map(attempt.answers.map((answer) => [answer.question_id, answer]));
   const questions = questionsForAttempt(attempt);
   const questionMap = new Map(questions.map((question) => [question.id, question]));
-  for (const item of inlineAnswers) {
+  // Quá hạn: không nhận đáp án gửi kèm, chỉ chấm phần đã lưu nháp trước hạn và chốt giờ nộp tại hạn nộp.
+  const expired = attempt.status === 'IN_PROGRESS' && isPastDeadline(attempt.deadline_at);
+  for (const item of expired ? [] : inlineAnswers) {
     const question = questionMap.get(item.questionId);
     if (!question) throw Object.assign(new Error('Question does not belong to this quiz.'), { status: 400 });
     if (question.type === 'CODE') parseCodeSubmission(item.answer, question.interaction_config);
@@ -269,7 +276,7 @@ export async function gradeAttempt(attemptId: string, userId?: string, inlineAns
       score: completed ? score : 0,
       total_correct: totalCorrect,
       is_passed: isPassed,
-      submitted_at: attempt.submitted_at || new Date(),
+      submitted_at: attempt.submitted_at || (expired ? attempt.deadline_at : new Date()),
       finished_at: completed ? new Date() : null,
       grading_error: gradingError,
     },

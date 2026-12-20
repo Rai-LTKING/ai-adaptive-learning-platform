@@ -506,3 +506,45 @@ guarded('online class attendance: enrolled students join and leave, outsiders an
 
   assert.equal((await call('DELETE', `/api/courses/${course.id}`, { token: gv })).status, 200);
 });
+
+guarded('quiz deadline is enforced by the server: late answers are dropped, drafts are graded', async () => {
+  const { prisma } = await import('./prisma');
+  const student = (await login('22692271', 'Sinhvien@123456')).data;
+  const { course_id } = await prisma.enrollments.findFirstOrThrow({ where: { user_id: student.user.id, status: 'ACTIVE' }, select: { course_id: true } });
+  const quiz = await prisma.quizzes.create({
+    data: {
+      title: 'Kiểm thử hạn nộp', course_id, status: 'PUBLISHED', time_limit: 15,
+      questions: { create: [0, 1].map((order_index) => ({ content: `Câu ${order_index + 1}`, type: 'SHORT_ANSWER' as const, order_index, correct_answer: 'đúng' })) },
+    },
+    include: { questions: { orderBy: { order_index: 'asc' } } },
+  });
+  const [drafted, late] = quiz.questions;
+  const answer = (questionId: string) => ({ answers: [{ questionId, answer: { text: 'đúng' } }] });
+  try {
+    const started = await call('POST', `/api/quizzes/${quiz.id}/attempts/start`, { token: student.accessToken });
+    assert.equal(started.status, 201, JSON.stringify(started.json));
+    const attempt = started.json.data.attempt;
+    assert.equal(new Date(attempt.deadline_at).getTime() - new Date(attempt.started_at).getTime(), 15 * 60_000);
+
+    const save = (questionId: string) => call('PUT', `/api/quizzes/attempts/${attempt.id}/answers`, { token: student.accessToken, body: answer(questionId) });
+    assert.equal((await save(drafted.id)).status, 200);
+
+    const deadline = new Date(Date.now() - 5 * 60_000);
+    await prisma.quiz_Attempts.update({ where: { id: attempt.id }, data: { deadline_at: deadline } });
+    const rejected = await save(late.id);
+    assert.equal(rejected.status, 409);
+    assert.equal(rejected.json.code, 'ATTEMPT_EXPIRED');
+
+    const submitted = await call('POST', `/api/quizzes/attempts/${attempt.id}/submit`, { token: student.accessToken, body: answer(late.id) });
+    assert.equal(submitted.status, 200, JSON.stringify(submitted.json));
+    const stored = await prisma.quiz_Attempts.findUniqueOrThrow({ where: { id: attempt.id }, include: { answers: true } });
+    const payload = (questionId: string) => stored.answers.find((item) => item.question_id === questionId)?.answer_payload ?? null;
+    assert.deepEqual(payload(drafted.id), { text: 'đúng' });
+    assert.equal(payload(late.id), null, 'answer sent after the deadline is not stored');
+    assert.equal(stored.submitted_at?.getTime(), deadline.getTime());
+    assert.notEqual(stored.status, 'IN_PROGRESS');
+  } finally {
+    await prisma.quiz_Attempts.deleteMany({ where: { quiz_id: quiz.id } });
+    await prisma.quizzes.delete({ where: { id: quiz.id } });
+  }
+});

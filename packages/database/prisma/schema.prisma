@@ -621,6 +621,7 @@ model Quiz_Attempts {
   total_correct Int
   is_passed     Boolean
   started_at    DateTime  @default(now())
+  deadline_at   DateTime? // Hạn nộp do server chốt khi bắt đầu (started_at + time_limit); null = không giới hạn
   finished_at   DateTime?
   submitted_at  DateTime?
   status        AttemptStatus @default(IN_PROGRESS)
