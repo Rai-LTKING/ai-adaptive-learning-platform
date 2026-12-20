@@ -1,0 +1,51 @@
+/**
+ * Nền sáng cho màn không gian nhóm. Trang gốc viết bằng các lớp slate tối; tệp này đổi lại bảng màu
+ * trong phạm vi `.workspace-light`, không đụng các trang khác. Bỏ lớp `workspace-light` là về nền tối cũ.
+ */
+.workspace-light { background-color: #f8fafc; color: #1e293b; }
+
+.workspace-light .bg-slate-900 { background-color: #ffffff; }
+.workspace-light .bg-slate-800 { background-color: #ffffff; }
+.workspace-light [class*='bg-slate-900/'],
+.workspace-light [class*='bg-slate-800/'] { background-color: #f8fafc; }
+.workspace-light .bg-slate-700 { background-color: #e2e8f0; }
+.workspace-light [class*='bg-slate-700/'] { background-color: #f1f5f9; }
+.workspace-light .bg-slate-600 { background-color: #cbd5e1; }
+
+.workspace-light [class*='border-slate-8'],
+.workspace-light [class*='border-slate-7'],
+.workspace-light [class*='border-slate-6'],
+.workspace-light [class*='border-slate-5'] { border-color: #e2e8f0; }
+
+.workspace-light [class*='hover:bg-slate-']:hover { background-color: #e2e8f0; }
+
+.workspace-light .text-white,
+.workspace-light .text-slate-100,
+.workspace-light .text-slate-200 { color: #0f172a; }
+.workspace-light .text-slate-300,
+.workspace-light [class*='text-slate-300/'] { color: #334155; }
+.workspace-light .text-slate-400 { color: #64748b; }
+.workspace-light .text-slate-500 { color: #475569; }
+.workspace-light .text-slate-600 { color: #64748b; }
+.workspace-light [class*='hover:text-white']:hover,
+.workspace-light [class*='hover:text-slate-']:hover { color: #0f172a; }
+
+.workspace-light .text-indigo-100,
+.workspace-light .text-indigo-200,
+.workspace-light .text-indigo-300,
+.workspace-light .text-indigo-400 { color: #4f46e5; }
+.workspace-light .text-purple-300,
+.workspace-light .text-purple-400 { color: #7c3aed; }
+.workspace-light .text-amber-100,
+.workspace-light .text-amber-300,
+.workspace-light .text-amber-400 { color: #b45309; }
+.workspace-light .text-emerald-400 { color: #047857; }
+.workspace-light .text-rose-400 { color: #be123c; }
+.workspace-light .text-sky-400 { color: #0369a1; }
+
+/* Chữ trắng giữ nguyên trên nền có màu: nút chính, tin nhắn của mình, ảnh đại diện. */
+.workspace-light :is([class*=' bg-indigo-600'], [class^='bg-indigo-600'], [class~='bg-indigo-500'], [class~='bg-emerald-600'], [class~='bg-rose-600'], [class~='bg-rose-500'], [class*='bg-gradient']),
+.workspace-light :is([class*=' bg-indigo-600'], [class^='bg-indigo-600'], [class~='bg-indigo-500'], [class~='bg-emerald-600'], [class~='bg-rose-600'], [class*='bg-gradient']) :is(.text-white, .text-slate-100, .text-slate-200, .text-indigo-100, .text-indigo-200) { color: #ffffff; }
+
+.workspace-light :is(input, textarea, select) { color: #0f172a; }
+.workspace-light :is(input, textarea)::placeholder { color: #94a3b8; }

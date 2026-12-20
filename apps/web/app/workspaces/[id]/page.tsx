@@ -1,5 +1,6 @@
 'use client';
 
+import './workspace-light.css';
 import AuthGate from '../../../components/AuthGate';
 import React, { useState, useEffect, useRef } from 'react';
 import AiTutorPanel from '../../../components/ai/AiTutorPanel';
@@ -1478,7 +1479,7 @@ function WorkspaceDetailPage() {
   const isOwner = user?.role === 'ADMIN' || workspace.members?.some((m: any) => m.user_id === user?.id && m.role === 'OWNER');
 
   return (
-    <div className="flex-1 flex flex-col h-[calc(100dvh-65px)] max-h-[calc(100dvh-65px)] overflow-hidden bg-slate-900 text-slate-100">
+    <div className="flex-1 flex flex-col h-[calc(100dvh-65px)] max-h-[calc(100dvh-65px)] overflow-hidden workspace-light">
       {/* 1. TOP NAVIGATION BAR */}
       <header className="h-14 bg-slate-800/90 backdrop-blur border-b border-slate-700/60 px-4 flex items-center justify-between flex-shrink-0">
         <div className="flex items-center gap-3">
